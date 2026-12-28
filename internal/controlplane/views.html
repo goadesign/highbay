@@ -133359,12 +133359,12 @@ settled: isChecked
 });
 }
 if (!preparing && testerStatus !== void 0) {
-let isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== void 0), assignedLive = testerStatus.state === "assigned" && !isAttention && !paused, assignedStep = assignedLive ? buildWorkerStep(testerReport) : void 0, isActive = !testerStatus.ready && !isAttention && !paused && (testerStatus.active || assignedStep !== void 0), status = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep2 = assignedStep ?? (isActive ? buildWorkerStep(testerReport) : void 0);
+let isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== void 0), followsWork = !testerStatus.ready && !isAttention && !paused && (testerStatus.active || testerStatus.state === "assigned"), currentStep2 = followsWork ? buildWorkerStep(testerReport) : void 0, isActive = followsWork && (testerStatus.active || currentStep2 !== void 0), status = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
 rows.push({
 key: "tests",
 kind: "tests",
 title: "Acceptance tests",
-summary: isActive || assignedLive ? buildWorkerSummary(testerStatus.label, testerReport) : testerStatus.label,
+summary: followsWork ? buildWorkerSummary(testerStatus.label, testerReport) : testerStatus.label,
 currentStep: currentStep2,
 status,
 pulse: status === "active" && !offline && (currentStep2 !== void 0 || testerStatus.state === "reported"),

@@ -469,19 +469,19 @@ export function BuildView({
   }
   if (!preparing && testerStatus !== undefined) {
     const isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== undefined);
-    const assignedLive = testerStatus.state === "assigned" && !isAttention && !paused;
-    const assignedStep = assignedLive ? buildWorkerStep(testerReport) : undefined;
-    const isActive = !testerStatus.ready && !isAttention && !paused &&
-      (testerStatus.active || assignedStep !== undefined);
+    // followsWork: an unfinished Tester that needs nothing on a running build
+    // shows its reported work, when its status is active or its tests are
+    // assigned; an assigned row is active only while the Tester reports a step.
+    const followsWork = !testerStatus.ready && !isAttention && !paused &&
+      (testerStatus.active || testerStatus.state === "assigned");
+    const currentStep = followsWork ? buildWorkerStep(testerReport) : undefined;
+    const isActive = followsWork && (testerStatus.active || currentStep !== undefined);
     const status: BuildRowStatus = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
-    const currentStep = assignedStep ?? (isActive ? buildWorkerStep(testerReport) : undefined);
     rows.push({
       key: "tests",
       kind: "tests",
       title: "Acceptance tests",
-      summary: isActive || assignedLive
-        ? buildWorkerSummary(testerStatus.label, testerReport)
-        : testerStatus.label,
+      summary: followsWork ? buildWorkerSummary(testerStatus.label, testerReport) : testerStatus.label,
       currentStep,
       status,
       pulse: status === "active" && !offline && (currentStep !== undefined || testerStatus.state === "reported"),
