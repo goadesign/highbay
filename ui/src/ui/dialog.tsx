@@ -61,7 +61,8 @@ export function resolveDialogReturnFocus(input: {
 }
 
 // restoreDialogReturnFocus checks whether a connected opener accepted focus.
-// If a resize hid it, recover only while the page still has no newer focus.
+// Let focus reveal the target when it is outside its scroll area. If the
+// opener cannot take focus, try the fallback while no newer focus has arrived.
 export function restoreDialogReturnFocus(
   doc: Document,
   dialog: Node | null,
@@ -80,12 +81,10 @@ export function restoreDialogReturnFocus(
   };
   const target = resolveDialogReturnFocus(input);
   if (target === null || target === doc.activeElement) return;
-  const options = input.active === nativeReturn &&
-    isUsableFocusTarget(input.active, input.body, input.documentElement) ? { preventScroll: true } : undefined;
-  target.focus(options);
+  target.focus();
   if (target === opener && doc.activeElement !== opener) {
     const alternate = resolveDialogReturnFocus({ ...input, active: doc.activeElement, opener: null });
-    if (alternate !== opener && alternate !== doc.activeElement) alternate?.focus(options);
+    if (alternate !== opener && alternate !== doc.activeElement) alternate?.focus();
   }
 }
 
