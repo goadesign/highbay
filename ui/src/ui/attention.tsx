@@ -7,7 +7,7 @@ import { describeActivitySubject, questionActivitySubject } from "../domain/acti
 import {
   teamMessageRefID, teamMessageRefKey, teamMessageRefMatches, type QuestionDismissal,
 } from "../domain/conversation";
-import { architectNeedsStart, drawingReviewStep } from "../domain/drawing-review";
+import { architectRefreshRecovery, drawingReviewStep } from "../domain/drawing-review";
 import type { WorkspaceAddress } from "../domain/journey";
 import { startupAttention } from "../domain/service-startup";
 import { copyReviewTitle, formatRelativeTime, formatSenderName, needsYouLabel, uncommittedCopyFiles, type ChangeTitle } from "../domain/roles";
@@ -40,6 +40,7 @@ export interface NeedsYouTrayProps {
   waiting: WorkspaceOverview["waiting"];
   changes: readonly ChangeTitle[];
   designing?: WorkspaceOverview["designing"];
+  activity?: WorkspaceOverview["activity"];
   build?: WorkspaceOverview["open_build"];
   unreadable: WorkspaceOverview["unreadable"];
   roles: readonly TeamRoleState[];
@@ -70,6 +71,7 @@ export function NeedsYouTray({
   waiting,
   changes,
   designing = [],
+  activity = [],
   build,
   unreadable,
   roles,
@@ -103,7 +105,12 @@ export function NeedsYouTray({
   );
   const startupNeedsYou = startup?.kind === "review" || (startup?.kind === "blocked" && startup.canRetry);
   const reviewCount = waiting.length + (startupNeedsYou ? 1 : 0);
-  const startArchitect = architectNeedsStart(roles);
+  const architectRecovery = architectRefreshRecovery(roles, activity)?.kind;
+  const hasGuideRestartRow = waiting.some(({ request }) =>
+    request.type === "agent" && request.value.role === "guide" &&
+    (request.value.kind === "error" || request.value.kind === "first_turn_without_tools"));
+  const proposalArchitectRecovery = hasGuideRestartRow && architectRecovery === "restart"
+    ? undefined : architectRecovery;
   const orderedWaiting = useOpenListOrder(open, waiting, waitingRequestKey);
 
   function closeForAction() {
@@ -364,7 +371,7 @@ export function NeedsYouTray({
                     ? designing.find((change) => change.change_id === request.value.change_id &&
                         change.request_revision === request.value.request_revision)
                     : undefined;
-                  const drawingReview = drawingReviewStep(pairedChange?.separate_repair, startArchitect);
+                  const drawingReview = drawingReviewStep(pairedChange?.separate_repair, proposalArchitectRecovery);
                   const badgeVariant = drawingReview !== undefined
                     ? drawingReview.variant
                     : request.type === "design_update" || request.type === "review_recovery"

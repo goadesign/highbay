@@ -19,7 +19,7 @@ import {
   type ModelActionFailure,
 } from "../../domain/launch-choices";
 import {
-  ROLE_TITLES, canStartRoleSession, describeRoleChip, formatRoleModelBadge, formatSenderName,
+  ROLE_TITLES, canStartRoleInModels, describeRoleChip, formatRoleModelBadge, formatSenderName,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "../../domain/roles";
 import { AgentChoiceFields, Button, CheckInstalledAgentsButton, LaunchOptionsNotice, WorkspaceReloadContext,
@@ -181,11 +181,7 @@ export function ModelsView({
                     skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected);
                   const nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent);
                   const instances = team.roles.filter((item) => item.role === role);
-                  const startableInstances = instances.filter((item) => {
-                    // Needs you owns recovery for an existing Architect terminal.
-                    const guideNeedsRestart = item.role === "guide" && item.state === "error" && item.has_terminal;
-                    return canStartRoleSession(item) && !guideNeedsRestart;
-                  });
+                  const startableInstances = instances.filter(canStartRoleInModels);
                   const startTargets = role === "guide" && instances.length === 0
                     ? [{ handle: undefined, service_key: undefined }]
                     : startableInstances;

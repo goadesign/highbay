@@ -2,7 +2,7 @@
 import React, { useLayoutEffect } from "react";
 import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage, WorkspaceWriteButton, restoreWorkReadingPlace } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
-import { architectNeedsStart, drawingReviewStep, pendingDrawingReviewTitles } from "../../domain/drawing-review";
+import { architectRefreshRecovery, drawingReviewStep, pendingDrawingReviewTitles } from "../../domain/drawing-review";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
 import { baselineRepairUnderway, discardedRepairNotice } from "../../domain/test-repair";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview, WorkspaceProposal } from "../../types";
@@ -162,7 +162,7 @@ export function ProjectHome({
   const repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption);
   const discardedNotice = discardedRepairNotice(workspace.test_repair);
   const drawingReviewTitles = pendingDrawingReviewTitles(workspace.designing);
-  const startArchitect = architectNeedsStart(workspace.team.roles);
+  const architectRecovery = architectRefreshRecovery(workspace.team.roles, workspace.activity)?.kind;
   const request = composer === null ? null : <section className="project-composer-card">{composer}</section>;
   return (
     <WorkspaceStage layout="project" view="project">
@@ -209,7 +209,7 @@ export function ProjectHome({
           const reviewIncomplete = change.review_recovery !== undefined;
           const proposalRequest = workspace.waiting.find(({ request }) => (request.type === "proposal" || request.type === "question") &&
             request.value.change_id === change.change_id && request.value.request_revision === change.request_revision)?.request.type;
-          const drawingReview = drawingReviewStep(change.separate_repair, startArchitect);
+          const drawingReview = drawingReviewStep(change.separate_repair, architectRecovery);
           const kept = change.deferral;
           const count = kept?.question_keys.length ?? 0;
           const deliveryState = deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration);

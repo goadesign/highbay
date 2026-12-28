@@ -35302,7 +35302,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
       availability = "available",
       blocker,
       onHold,
-      onOpenModels,
+      architectAction,
       reassurance = "The build uses this proposal and its design doc. Nothing is deployed.",
       includeEvidence = true,
     } = overrides;
@@ -35335,7 +35335,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
         visit,
         designAddress: (position) => ({ kind: "change", id: changeID, proposal: { revision, design: position } }),
         onRequestDesignChange: () => { designChanges += 1; },
-        onOpenModels,
+        architectAction,
         onRefresh: async () => {
           refreshes += 1;
           return refreshHandler();
@@ -35953,6 +35953,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     assert.equal(host.querySelector(".proposal-architecture-header .ui-badge")?.getAttribute("data-variant"), "default",
       "running Architect keeps Proposal waiting badge neutral");
     assert.equal(findBtn("Open Models"), undefined, "running Architect hides Open Models");
+    assert.equal(findBtn("Open activity"), undefined, "running Architect hides Open activity");
 
     let openedModels = 0;
     await render({
@@ -35963,7 +35964,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
         },
       }),
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
-      onOpenModels: () => { openedModels += 1; },
+      architectAction: { kind: "start", onOpen: () => { openedModels += 1; } },
       visit: 24,
     });
     assert.match(host.textContent, /Proposal waiting/);
@@ -35979,21 +35980,56 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     await React.act(async () => openModelsBtn.click());
     assert.equal(openedModels, 1, "Open Models invokes callback when Architect is stopped during refresh");
 
-    // Notice owed keeps precedence over stopped Architect on Proposal.
-    await render({
-      evidence: drawingReviewEvidence({
-        separate_repair: {
-          type: "revising_feature",
-          value: { change_id: "chg-repair-1", branch: "main", commit: descendantCommit, continuation_version: "cv-2", notice: "continue" },
-        },
-      }),
-      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
-      onOpenModels: () => { openedModels += 1; },
-      visit: 24,
-    });
-    assert.equal(findBtn("Send to Architect")?.getAttribute("data-variant"), "primary",
-      "Send to Architect keeps primary precedence even when Architect is stopped");
-    assert.equal(findBtn("Open Models"), undefined, "notice owed hides Open Models until notice is sent");
+    // Failed session and first-turn recovery link to Open activity and name the exact Activity restart button.
+    let openedActivity = 0;
+    for (const restartLabel of ["Restart", "Restart Architect"]) {
+      openedActivity = 0;
+      await render({
+        evidence: drawingReviewEvidence({
+          separate_repair: {
+            type: "revising_feature",
+            value: { change_id: "chg-repair-1", branch: "main", commit: descendantCommit, continuation_version: "cv-2", notice: "none" },
+          },
+        }),
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
+        architectAction: { kind: "restart", restartLabel, onOpen: () => { openedActivity += 1; } },
+        visit: 24,
+      });
+      assert.equal(host.querySelector(".proposal-architecture-header .ui-badge")?.getAttribute("data-variant"), "warning",
+        `${restartLabel} elevates Proposal waiting badge to warning`);
+      assert.match(host.textContent, new RegExp(`ready to refresh on main at 4444444, but the Architect needs a restart\\. Open Activity, then choose ${restartLabel}\\.`));
+      assert.equal((host.textContent.match(/4444444/g) ?? []).length, 1, "branch/commit detail appears once without repetition");
+      assert.equal(findBtn("Open Models"), undefined, `${restartLabel} never renders competing Open Models`);
+      const openActivityBtn = findBtn("Open activity");
+      assert.equal(openActivityBtn?.getAttribute("data-variant"), "primary",
+        `Open activity takes primary emphasis for ${restartLabel}`);
+      assert.match(document.getElementById(openActivityBtn.getAttribute("aria-describedby"))?.textContent ?? "",
+        new RegExp(`Open Activity, then choose ${restartLabel}\\.`));
+      await React.act(async () => openActivityBtn.click());
+      assert.equal(openedActivity, 1, `Open activity invokes callback for ${restartLabel}`);
+    }
+
+    // Notice owed keeps precedence over both stopped and failed Architect on Proposal.
+    for (const [notice, expectedLabel, architectAction] of [
+      ["continue", "Send to Architect", { kind: "start", onOpen: () => { openedModels += 1; } }],
+      ["retry", "Retry notification", { kind: "restart", restartLabel: "Restart", onOpen: () => { openedActivity += 1; } }],
+    ]) {
+      await render({
+        evidence: drawingReviewEvidence({
+          separate_repair: {
+            type: "revising_feature",
+            value: { change_id: "chg-repair-1", branch: "main", commit: descendantCommit, continuation_version: "cv-2", notice },
+          },
+        }),
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
+        architectAction,
+        visit: 24,
+      });
+      assert.equal(findBtn(expectedLabel)?.getAttribute("data-variant"), "primary",
+        `${expectedLabel} keeps primary precedence over Architect recovery`);
+      assert.equal(findBtn("Open Models"), undefined, `${notice} hides Open Models until notice is sent`);
+      assert.equal(findBtn("Open activity"), undefined, `${notice} hides Open activity until notice is sent`);
+    }
 
     // Standalone drawing-review blocker (no proposal_architecture payload) links back to original feature.
     await render({
@@ -36527,7 +36563,7 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
     prominent = true,
     reload = false,
     visit = 1,
-    onOpenModels = undefined,
+    architectAction = undefined,
   } = {}) => React.act(async () => {
     root.render(React.createElement(WorkspaceReloadContext.Provider, {
       value: reload ? { message: "Reload this page before sending changes.", run() {} } : undefined,
@@ -36554,7 +36590,7 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
         expectedCommit: commit,
         visit,
         designAddress: (position) => ({ kind: "change", id: "chg-feat-1", proposal: { revision: "rev-1", design: position } }),
-        onOpenModels,
+        architectAction,
         onRefresh: async () => {
           refreshes++;
           return typeof refreshResult === "function" ? refreshResult() : refreshResult;
@@ -36853,10 +36889,19 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
       prominent: false,
       separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-3", branch: "main", commit: landed, continuation_version: "cv-5", notice: "none" } },
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-3", message: "Refreshing." }],
-      onOpenModels: () => {},
+      architectAction: { kind: "start", onOpen: () => {} },
     });
     assert.equal(buttonNamed("Open Models")?.getAttribute("data-variant"), "secondary", "Open Models renders as secondary when Open in Work leads");
     assert.equal(host.querySelector('[data-primary-action="true"]'), null, "Open Models stays secondary when Open in Work leads");
+    await render({
+      visit: 4,
+      prominent: false,
+      separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-3", branch: "main", commit: landed, continuation_version: "cv-5", notice: "none" } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-3", message: "Refreshing." }],
+      architectAction: { kind: "restart", restartLabel: "Restart", onOpen: () => {} },
+    });
+    assert.equal(buttonNamed("Open activity")?.getAttribute("data-variant"), "secondary", "Open activity renders as secondary when Open in Work leads");
+    assert.equal(host.querySelector('[data-primary-action="true"]'), null, "Open activity stays secondary when Open in Work leads");
     await render({ visit: 4, prominent: false });
     await React.act(async () => { box().click(); });
     assert.equal(host.querySelector('[data-primary-action="true"]'), null, "Agree and Review drawings separately stay secondary when Open in Work leads");
@@ -36900,6 +36945,9 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
       contents: [
         `export { ProjectHome } from "./src/features/project/project-view.tsx";`,
         `export { NeedsYouTray } from "./src/ui/attention.tsx";`,
+        `export { architectRefreshRecovery } from "./src/domain/drawing-review.ts";`,
+        `export { canStartRoleInModels } from "./src/domain/roles.ts";`,
+        `export { agentActivityRestartAction } from "./src/domain/activity.ts";`,
       ].join("\n"),
       resolveDir: dirname,
       loader: "tsx",
@@ -36916,7 +36964,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
     require: (id) => id.startsWith("@xterm/") ? {} : uiRequire(id),
     setTimeout, clearTimeout, queueMicrotask, ...runtime,
   });
-  const { ProjectHome, NeedsYouTray } = mod.exports;
+  const { ProjectHome, NeedsYouTray, architectRefreshRecovery, canStartRoleInModels, agentActivityRestartAction } = mod.exports;
   const host = document.getElementById("root");
   const root = createRoot(host);
   const commit = "a".repeat(40);
@@ -36929,8 +36977,34 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
   const stoppedGuide = [{
     role: "guide", handle: "architect-1", state: "ended", availability: "stopped", has_terminal: false,
   }];
+  const stoppedTerminalGuide = [{
+    role: "guide", handle: "architect-1", state: "ended", availability: "stopped", has_terminal: true,
+  }];
+  const failedOpenGuide = [{
+    role: "guide", handle: "architect-1", state: "error", availability: "running", has_terminal: true,
+  }];
+  const failedExitedGuide = [{
+    role: "guide", handle: "architect-1", state: "error", availability: "stopped", has_terminal: false,
+  }];
+  const firstTurnGuide = [{
+    role: "guide", handle: "architect-1", state: "waiting", availability: "running", has_terminal: true,
+    terminal_managed: true, first_turn_without_tools: true,
+  }];
+  const guideActivity = (state) => [{
+    subject: { type: "change", value: "chg-feat-1" },
+    work: [{ actor: { type: "agent", value: { handle: "architect-1", state } } }],
+  }];
+  const failedOpenActivity = guideActivity({ type: "current", value: { status: "error", steps: [] } });
+  const failedExitedActivity = guideActivity({
+    type: "stopped",
+    value: { reason: "stopped", last_report: { type: "none", value: {} } },
+  });
+  const firstTurnActivity = guideActivity({ type: "current", value: { status: "first_turn_without_tools", steps: [] } });
+  const agentWaitingRow = (kind, summary) => ({
+    request: { type: "agent", value: { role: "guide", handle: "architect-1", kind, summary } },
+  });
 
-  const renderBoth = ({ separateRepair, inNeedsYou, deferral, roles = [] } = {}) => {
+  const renderBoth = ({ separateRepair, inNeedsYou, deferral, roles = [], activity = [], extraWaiting = [] } = {}) => {
     const change = {
       change_id: "chg-feat-1",
       summary: "Keep refunds bounded",
@@ -36940,19 +37014,22 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
       ...(separateRepair === undefined ? {} : { separate_repair: separateRepair }),
       ...(deferral === undefined ? {} : { deferral }),
     };
-    const waiting = inNeedsYou ? [{
-      request: {
-        type: "proposal",
-        value: { change_id: "chg-feat-1", summary: "Keep refunds bounded", request_revision: "rev-1" },
-      },
-    }] : [];
+    const waiting = [
+      ...(inNeedsYou ? [{
+        request: {
+          type: "proposal",
+          value: { change_id: "chg-feat-1", summary: "Keep refunds bounded", request_revision: "rev-1" },
+        },
+      }] : []),
+      ...extraWaiting,
+    ];
     const workspace = {
       version: "v-1",
       target_branch: "main",
       target_branch_commit: commit,
       has_current_design: true,
       team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles },
-      activity: [],
+      activity,
       designing: [
         change,
         { change_id: "chg-repair-1", summary: "Repair the existing architecture drawings", state: "reading", actions: { notice: "none", plan: false, start: false } },
@@ -36982,11 +37059,12 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
           onRetry() {},
         }),
         React.createElement(NeedsYouTray, {
-          open: inNeedsYou === true,
+          open: waiting.length > 0,
           onOpenChange() {},
           waiting,
           changes: workspace.designing,
           designing: workspace.designing,
+          activity,
           unreadable: [],
           roles,
           messages: [],
@@ -37063,6 +37141,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
       [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "continue" } }, "Proposal waiting · Send to Architect", stoppedGuide],
       [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "retry" } }, "Proposal waiting · Retry notification", stoppedGuide],
       [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "none" } }, "Proposal waiting · Start Architect", stoppedGuide],
+      [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "none" } }, "Proposal waiting · Start Architect", stoppedTerminalGuide],
     ]) {
       navigations.length = 0;
       await renderBoth({ separateRepair, inNeedsYou: true, roles });
@@ -37096,6 +37175,72 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
         { from: "work", address: { kind: "change", id: "chg-feat-1", proposal: { revision: "rev-1" } } },
         { from: "needs-you", address: { kind: "change", id: "chg-feat-1", proposal: { revision: "rev-1" } } },
       ]);
+    }
+
+    // 3b. Shared Models/Activity eligibility owners: failed (open terminal or exited) and
+    // first-turn recovery route to Restart in Activity (never Start Architect), notice
+    // precedence wins over failed/first-turn, and Needs you avoids competing restart prompts.
+    assert.equal(canStartRoleInModels(stoppedGuide[0]), true);
+    assert.equal(canStartRoleInModels(stoppedTerminalGuide[0]), true);
+    assert.equal(canStartRoleInModels(failedOpenGuide[0]), false);
+    assert.equal(canStartRoleInModels({ ...failedExitedGuide[0], has_terminal: true }), false);
+    assert.equal(agentActivityRestartAction(failedOpenGuide[0], failedOpenActivity[0].work[0].actor.value.state, "Architect"), "Restart");
+    assert.equal(agentActivityRestartAction(failedExitedGuide[0], failedExitedActivity[0].work[0].actor.value.state, "Architect"), "Restart");
+    assert.equal(agentActivityRestartAction(firstTurnGuide[0], firstTurnActivity[0].work[0].actor.value.state, "Architect"), "Restart Architect");
+    assert.equal(agentActivityRestartAction(failedOpenGuide[0], { type: "idle", value: {} }, "Architect"), undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(architectRefreshRecovery(failedOpenGuide, failedOpenActivity))), { kind: "restart", handle: "architect-1", label: "Restart" });
+    assert.deepEqual(JSON.parse(JSON.stringify(architectRefreshRecovery(failedExitedGuide, failedExitedActivity))), { kind: "restart", handle: "architect-1", label: "Restart" });
+    assert.deepEqual(JSON.parse(JSON.stringify(architectRefreshRecovery(firstTurnGuide, firstTurnActivity))), { kind: "restart", handle: "architect-1", label: "Restart Architect" });
+    assert.deepEqual(JSON.parse(JSON.stringify(architectRefreshRecovery(stoppedGuide, []))), { kind: "start" });
+    assert.deepEqual(JSON.parse(JSON.stringify(architectRefreshRecovery(stoppedTerminalGuide, []))), { kind: "start" });
+    assert.equal(architectRefreshRecovery(failedOpenGuide, []), undefined, "no Activity row means no broken restart link");
+    assert.equal(architectRefreshRecovery([{ ...failedExitedGuide[0], has_terminal: true }], []), undefined,
+      "errored guide with terminal never falls back to hidden Models Start");
+
+    for (const [label, roles, activity, waitingRow] of [
+      ["failed with open terminal", failedOpenGuide, failedOpenActivity, agentWaitingRow("error", "Agent session failed")],
+      ["failed without terminal", failedExitedGuide, failedExitedActivity, agentWaitingRow("error", "Agent session failed")],
+      ["first-turn recovery", firstTurnGuide, firstTurnActivity, agentWaitingRow("first_turn_without_tools", "Finished the first turn without using Highbay's tools")],
+    ]) {
+      await renderBoth({
+        separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "none" } },
+        inNeedsYou: false,
+        roles,
+        activity,
+        extraWaiting: [waitingRow],
+      });
+      const workRow = [...host.querySelectorAll('section[aria-label="Requests and designs"] a')]
+        .find((a) => a.textContent.includes("Keep refunds bounded"));
+      assert.match(workRow?.textContent ?? "", /Proposal waiting · Restart Architect/, `${label} surfaces Restart Architect in Work`);
+      assert.doesNotMatch(workRow?.textContent ?? "", /Start Architect/, `${label} never claims Start Architect`);
+      const tray = document.getElementById("highbay-needs-you-tray");
+      assert.equal(tray?.querySelectorAll("li").length, 1, `${label} keeps exactly one recovery row in Needs you`);
+      assert.match(tray?.textContent ?? "", /Open activity/, `${label} Needs you links to Open activity`);
+
+      // Even if a proposal row coexists alongside the agent restart row in Needs you, it avoids a competing Restart prompt.
+      await renderBoth({
+        separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "none" } },
+        inNeedsYou: true,
+        roles,
+        activity,
+        extraWaiting: [waitingRow],
+      });
+      const proposalTrayRow = [...(document.getElementById("highbay-needs-you-tray")?.querySelectorAll("a") ?? [])]
+        .find((a) => a.textContent.includes("Keep refunds bounded"));
+      assert.doesNotMatch(proposalTrayRow?.textContent ?? "", /Restart Architect|Start Architect/,
+        `${label} avoids competing restart prompt when Needs you already shows the Architect recovery row`);
+
+      // Notice precedence wins over failed/first-turn Architect.
+      await renderBoth({
+        separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "retry" } },
+        inNeedsYou: true,
+        roles,
+        activity,
+      });
+      const retryWorkRow = [...host.querySelectorAll('section[aria-label="Requests and designs"] a')]
+        .find((a) => a.textContent.includes("Keep refunds bounded"));
+      assert.match(retryWorkRow?.textContent ?? "", /Proposal waiting · Retry notification/,
+        `${label} preserves notice precedence over Architect restart`);
     }
 
     // 4. Ordinary proposal without separate_repair keeps Review design / Review proposal unchanged.

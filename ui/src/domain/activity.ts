@@ -76,12 +76,24 @@ export function agentActivityTone(state: WorkspaceAgentActivity["state"]): "work
 // offered by the activity. A running agent that skipped Highbay gets a
 // role-specific action so the user knows which live terminal will change.
 export function agentActivityRestartLabel(
-  role: TeamRoleState, state: WorkspaceAgentActivity["state"], name: string,
+  role: Pick<TeamRoleState, "role" | "state" | "availability">, state: WorkspaceAgentActivity["state"], name: string,
 ): string | undefined {
   if (state.type === "current" && state.value.status === "first_turn_without_tools") {
     return `Restart ${name}`;
   }
   if (canRestartErroredRole(role)) return "Restart";
+  return undefined;
+}
+
+// agentActivityRestartAction names the live Restart button Activity renders
+// for this observed agent row, or undefined when Activity does not offer Restart.
+export function agentActivityRestartAction(
+  role: Pick<TeamRoleState, "role" | "state" | "availability">, state: WorkspaceAgentActivity["state"], name: string,
+): string | undefined {
+  if (state.type === "stopped" ||
+      (state.type === "current" && (state.value.status === "error" || state.value.status === "first_turn_without_tools"))) {
+    return agentActivityRestartLabel(role, state, name);
+  }
   return undefined;
 }
 

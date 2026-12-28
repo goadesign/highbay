@@ -39554,6 +39554,10 @@ return role !== "test_repair" && role !== "legacy_cleanup";
 function canStartRoleSession(role) {
 return role.availability === "stopped" && isConfigurableAgentRole(role.role) && (role.role === "guide" || role.assignment === "unread" || role.assignment === "nothing_owed");
 }
+function canStartRoleInModels(role) {
+let guideNeedsRestart = role.role === "guide" && role.state === "error" && role.has_terminal;
+return canStartRoleSession(role) && !guideNeedsRestart;
+}
 function canRestartErroredRole(role) {
 return role.state === "error" && isConfigurableAgentRole(role.role) && (role.availability === "running" || role.availability === "stopped");
 }
@@ -39927,6 +39931,10 @@ function agentActivityRestartLabel(role, state, name) {
 if (state.type === "current" && state.value.status === "first_turn_without_tools")
 return "Restart ".concat(name);
 if (canRestartErroredRole(role)) return "Restart";
+}
+function agentActivityRestartAction(role, state, name) {
+if (state.type === "stopped" || state.type === "current" && (state.value.status === "error" || state.value.status === "first_turn_without_tools"))
+return agentActivityRestartLabel(role, state, name);
 }
 function agentReportStep({ steps, headline }) {
 let current = steps.findIndex((step) => step.status === "in_progress"), position = current >= 0 ? current + 1 : steps.filter((step) => step.status === "done").length;
@@ -116845,11 +116853,21 @@ reviewID !== void 0 && !titles.has(reviewID) && titles.set(reviewID, "Drawing re
 }
 return titles;
 }
-function architectNeedsStart(roles) {
+function architectRefreshRecovery(roles, activity = []) {
 let guide = roles.find((role) => role.role === "guide");
-return guide !== void 0 && canStartRoleSession(guide);
+if (guide !== void 0) {
+for (let group of activity)
+for (let { actor } of group.work) {
+if (actor.type !== "agent" || actor.value.handle !== guide.handle) continue;
+let label = agentActivityRestartAction(guide, actor.value.state, ROLE_TITLES.guide);
+if (label !== void 0)
+return { kind: "restart", handle: guide.handle, label };
 }
-function drawingReviewStep(repair, needsArchitectStart = !1) {
+if (canStartRoleInModels(guide))
+return { kind: "start" };
+}
+}
+function drawingReviewStep(repair, architectRecovery) {
 switch (repair?.type) {
 case "waiting":
 return {
@@ -116908,7 +116926,11 @@ variant: "warning"
 badge: "Proposal waiting",
 summary: "Proposal waiting \xB7 Retry notification",
 variant: "warning"
-} : needsArchitectStart ? {
+} : architectRecovery === "restart" ? {
+badge: "Proposal waiting",
+summary: "Proposal waiting \xB7 Restart Architect",
+variant: "warning"
+} : architectRecovery === "start" ? {
 badge: "Proposal waiting",
 summary: "Proposal waiting \xB7 Start Architect",
 variant: "warning"
@@ -116956,6 +116978,7 @@ onOpenChange,
 waiting,
 changes,
 designing = [],
+activity = [],
 build,
 unreadable,
 roles,
@@ -116982,7 +117005,7 @@ buildTarget.phase,
 buildTarget.paused,
 buildTarget.service_startup,
 buildTarget.verification?.latest_attempt
-), startupNeedsYou = startup?.kind === "review" || startup?.kind === "blocked" && startup.canRetry, reviewCount = waiting.length + (startupNeedsYou ? 1 : 0), startArchitect = architectNeedsStart(roles), orderedWaiting = useOpenListOrder(open2, waiting, waitingRequestKey);
+), startupNeedsYou = startup?.kind === "review" || startup?.kind === "blocked" && startup.canRetry, reviewCount = waiting.length + (startupNeedsYou ? 1 : 0), architectRecovery = architectRefreshRecovery(roles, activity)?.kind, proposalArchitectRecovery = waiting.some(({ request }) => request.type === "agent" && request.value.role === "guide" && (request.value.kind === "error" || request.value.kind === "first_turn_without_tools")) && architectRecovery === "restart" ? void 0 : architectRecovery, orderedWaiting = useOpenListOrder(open2, waiting, waitingRequestKey);
 function closeForAction() {
 suppressCloseFocusRef.current = !0, onOpenChange(!1);
 }
@@ -117164,7 +117187,7 @@ focus: "review-recovery"
 revision: request.value.request_revision,
 decision: request.type === "question" ? request.value.decision_key : void 0
 }
-}, pairedChange = request.type === "proposal" ? designing.find((change) => change.change_id === request.value.change_id && change.request_revision === request.value.request_revision) : void 0, drawingReview = drawingReviewStep(pairedChange?.separate_repair, startArchitect), badgeVariant = drawingReview !== void 0 ? drawingReview.variant : request.type === "design_update" || request.type === "review_recovery" ? "warning" : request.type === "question" ? "accent" : request.type === "verdict" ? "success" : "default", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = drawingReview !== void 0 ? drawingReview.summary : request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Verification passed. Review result" : request.type === "review_recovery" ? "Review incomplete" : "Review proposal";
+}, pairedChange = request.type === "proposal" ? designing.find((change) => change.change_id === request.value.change_id && change.request_revision === request.value.request_revision) : void 0, drawingReview = drawingReviewStep(pairedChange?.separate_repair, proposalArchitectRecovery), badgeVariant = drawingReview !== void 0 ? drawingReview.variant : request.type === "design_update" || request.type === "review_recovery" ? "warning" : request.type === "question" ? "accent" : request.type === "verdict" ? "success" : "default", badgeLabel = request.type === "design_update" ? "Design update" : request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design", detailText = drawingReview !== void 0 ? drawingReview.summary : request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt : request.type === "verdict" ? "Verification passed. Review result" : request.type === "review_recovery" ? "Review incomplete" : "Review proposal";
 return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("li", { className: "needs-you-tray-row", children: /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(
 WorkspaceLink,
 {
@@ -126998,7 +127021,7 @@ fileState.value === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx
 
 var import_jsx_runtime60 = __toESM(require_jsx_runtime(), 1);
 function agreementArchitectureForProposal(input2) {
-let { currentDesign, saved, snapshot, visit: visit2, designAddress, onRequestDesignChange, onOpenModels, onRefresh } = input2, blockers = snapshot.agreement?.blockers ?? [];
+let { currentDesign, saved, snapshot, visit: visit2, designAddress, onRequestDesignChange, architectAction, onRefresh } = input2, blockers = snapshot.agreement?.blockers ?? [];
 if (!currentDesign || saved === !0 || snapshot.proposal_architecture === void 0 && !blockers.some(({ kind }) => kind === "architecture_repair"))
 return;
 let evidence = snapshot.proposal_architecture, views = architectureViews(snapshot), drawings = [evidence?.system_context_view_keys[0], evidence?.services_view_keys[0]].map((key) => views.find((view) => view.authored && view.view_key === key)).filter((view) => view !== void 0);
@@ -127010,7 +127033,7 @@ expectedCommit: snapshot.repository_document_commit,
 visit: visit2,
 designAddress,
 onRequestDesignChange,
-onOpenModels,
+architectAction,
 onRefresh
 };
 }
@@ -127059,7 +127082,7 @@ canAcceptArchitecture,
 keepArchitecture,
 onToggleKeepArchitecture,
 onRequestDesignChange,
-onOpenModels,
+architectAction,
 designAddress,
 onNavigate,
 request,
@@ -127240,7 +127263,7 @@ ArchitectureStatusBadge,
 repair,
 hasEvidenceBlocker,
 hasStandaloneRepairBlocker: standaloneRepairBlocker,
-architectNeedsStart: onOpenModels !== void 0
+architectRecovery: architectAction?.kind
 }
 )
 ] }),
@@ -127250,7 +127273,7 @@ architecture === void 0 && repairBlocker.target_key !== void 0 ? /* @__PURE__ */
 ] }) : null,
 fallbackFeedback,
 linkedRepairID === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "proposal-architecture-repair", children: [
-/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { id: repairDescriptionID, className: "proposal-architecture-copy", children: drawingReviewDescription(repair, inheritedCount, onOpenModels !== void 0) }),
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("p", { id: repairDescriptionID, className: "proposal-architecture-copy", children: drawingReviewDescription(repair, inheritedCount, architectAction) }),
 /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)("div", { className: "workspace-actions", children: [
 repair?.type === "ready_to_continue" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 WorkspaceWriteButton,
@@ -127296,7 +127319,7 @@ repair.value.continuation_version
 ),
 children: repair.value.notice === "retry" ? "Retry notification" : "Send to Architect"
 }
-) : repair?.type === "revising_feature" && onOpenModels !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
+) : repair?.type === "revising_feature" && architectAction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Button,
 {
 ref: recoverActionFocus,
@@ -127304,8 +127327,8 @@ variant: repairActionProminent ? "primary" : "secondary",
 availability,
 disabled: busy,
 "aria-describedby": repairDescriptionID,
-onClick: (event) => onOpenModels(event.currentTarget),
-children: "Open Models"
+onClick: (event) => architectAction.kind === "restart" ? architectAction.onOpen() : architectAction.onOpen(event.currentTarget),
+children: architectAction.kind === "restart" ? "Open activity" : "Open Models"
 }
 ) : repairRowHasRefresh ? /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(
 Button,
@@ -127463,10 +127486,10 @@ onClose: () => setScoped((prev) => ({ ...prev, importsOpen: !1 }))
 ) : null
 ] });
 }
-function ArchitectureStatusBadge({ repair, hasEvidenceBlocker, hasStandaloneRepairBlocker, architectNeedsStart: architectNeedsStart2 }) {
+function ArchitectureStatusBadge({ repair, hasEvidenceBlocker, hasStandaloneRepairBlocker, architectRecovery }) {
 if (hasEvidenceBlocker) return /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: "warning", children: "Missing drawings" });
 if (hasStandaloneRepairBlocker) return /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: "warning", children: "Drawing review blocked" });
-let step = drawingReviewStep(repair, architectNeedsStart2);
+let step = drawingReviewStep(repair, architectRecovery);
 return step === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(Badge, { variant: step.variant, children: step.badge });
 }
 function isSupersededFeedback(feedback, currentTargetKey) {
@@ -127510,7 +127533,7 @@ function keepConsentLabel(originalGap, inheritedCount) {
 let hasImports = inheritedCount !== void 0 && inheritedCount > 0, importsLabel = inheritedCount === 1 ? "1 existing import exception" : "".concat(inheritedCount ?? 0, " existing import exceptions");
 return originalGap && hasImports ? "Include the architecture drawings and accept ".concat(importsLabel, " with this feature") : hasImports ? "Accept ".concat(importsLabel, " with this feature") : "Include the architecture drawings with this feature";
 }
-function drawingReviewDescription(repair, inheritedCount, architectNeedsStart2) {
+function drawingReviewDescription(repair, inheritedCount, architectAction) {
 let hasInheritedImports = inheritedCount !== void 0 && inheritedCount > 0, exceptionsNoun = inheritedCount === 1 ? "the import exception below" : "the import exceptions below", continueImportNote = hasInheritedImports ? " Continuing won\u2019t accept ".concat(exceptionsNoun, ".") : "", refreshImportNote = hasInheritedImports ? " Refreshing won\u2019t accept ".concat(exceptionsNoun, ".") : "";
 switch (repair?.type) {
 case "waiting":
@@ -127590,7 +127613,15 @@ return notice === "continue" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(im
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { title: commit, children: shortCommit(commit) }),
 "."
-] }) : architectNeedsStart2 ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
+] }) : architectAction?.kind === "restart" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
+"This proposal is ready to refresh on ",
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { children: branch }),
+" at ",
+/* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { title: commit, children: shortCommit(commit) }),
+", but the Architect needs a restart. Open Activity, then choose ",
+architectAction.restartLabel,
+"."
+] }) : architectAction?.kind === "start" ? /* @__PURE__ */ (0, import_jsx_runtime60.jsxs)(import_jsx_runtime60.Fragment, { children: [
 "This proposal is ready to refresh on ",
 /* @__PURE__ */ (0, import_jsx_runtime60.jsx)("code", { children: branch }),
 " at ",
@@ -127963,7 +127994,7 @@ onRetry
 (0, import_react38.useLayoutEffect)(() => {
 workspace.initializing_phase === void 0 && restoreWorkReadingPlace();
 });
-let repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption), discardedNotice = discardedRepairNotice(workspace.test_repair), drawingReviewTitles = pendingDrawingReviewTitles(workspace.designing), startArchitect = architectNeedsStart(workspace.team.roles), request = composer === null ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("section", { className: "project-composer-card", children: composer });
+let repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption), discardedNotice = discardedRepairNotice(workspace.test_repair), drawingReviewTitles = pendingDrawingReviewTitles(workspace.designing), architectRecovery = architectRefreshRecovery(workspace.team.roles, workspace.activity)?.kind, request = composer === null ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("section", { className: "project-composer-card", children: composer });
 return /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(WorkspaceStage, { layout: "project", view: "project", children: [
 repair === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
 adoptionFirst ? adoptionPanel : null,
@@ -128013,7 +128044,7 @@ children: [
 workspace.designing.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("section", { className: "project-band", "aria-label": "Requests and designs", children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("h2", { children: "Requests and designs" }),
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("ul", { className: "workspace-rows", children: workspace.designing.map((change) => {
-let reviewIncomplete = change.review_recovery !== void 0, proposalRequest = workspace.waiting.find(({ request: request2 }) => (request2.type === "proposal" || request2.type === "question") && request2.value.change_id === change.change_id && request2.value.request_revision === change.request_revision)?.request.type, drawingReview = drawingReviewStep(change.separate_repair, startArchitect), kept = change.deferral, count3 = kept?.question_keys.length ?? 0, deliveryState = deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration), keptLabel = kept === void 0 ? void 0 : [
+let reviewIncomplete = change.review_recovery !== void 0, proposalRequest = workspace.waiting.find(({ request: request2 }) => (request2.type === "proposal" || request2.type === "question") && request2.value.change_id === change.change_id && request2.value.request_revision === change.request_revision)?.request.type, drawingReview = drawingReviewStep(change.separate_repair, architectRecovery), kept = change.deferral, count3 = kept?.question_keys.length ?? 0, deliveryState = deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration), keptLabel = kept === void 0 ? void 0 : [
 "Kept for later",
 ...count3 === 0 ? [] : ["".concat(count3, " ").concat(count3 === 1 ? "question" : "questions")],
 ...reviewIncomplete ? ["Review incomplete"] : drawingReview !== void 0 ? [drawingReview.summary] : kept.agreement_ready ? ["Ready to review"] : [],
@@ -138736,10 +138767,7 @@ let firstRole = group.roles[0], secondRole = group.roles[1], firstChoice = first
 return /* @__PURE__ */ (0, import_jsx_runtime93.jsxs)("section", { className: "models-pair", "aria-label": group.title, children: [
 /* @__PURE__ */ (0, import_jsx_runtime93.jsx)("h2", { className: "models-pair-title", children: group.title }),
 group.roles.map((role) => {
-let selected = resolveChoice(role), agent = installedClient(agents, selected), available = agent !== void 0, unattended = selected !== void 0 && skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected), nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent), instances = team.roles.filter((item) => item.role === role), startableInstances = instances.filter((item) => {
-let guideNeedsRestart = item.role === "guide" && item.state === "error" && item.has_terminal;
-return canStartRoleSession(item) && !guideNeedsRestart;
-}), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), startFailureTarget = actionFailure !== null && actionFailure.target.kind === "start" && actionFailure.target.role === role && actionFailure.target.deliveryMessageKey === void 0 ? actionFailure.target : null, unmatchedStartFailure = startFailureTarget !== null && actionFailure !== null && !startTargets.some(({ service_key }) => matchesStart(startFailureTarget, role, service_key)) && !instances.some((item) => item.service_key === startFailureTarget.serviceKey && agentStartResolved(item)) ? {
+let selected = resolveChoice(role), agent = installedClient(agents, selected), available = agent !== void 0, unattended = selected !== void 0 && skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected), nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent), instances = team.roles.filter((item) => item.role === role), startableInstances = instances.filter(canStartRoleInModels), startTargets = role === "guide" && instances.length === 0 ? [{ handle: void 0, service_key: void 0 }] : startableInstances, mismatchedRunning = instances.filter((item) => item.availability === "running" && item.launched !== void 0 && (!choicesEqual(item.launched, selected) || selected !== void 0 && item.launched.skip_permissions !== nextSkipsPrompts)), startFailureTarget = actionFailure !== null && actionFailure.target.kind === "start" && actionFailure.target.role === role && actionFailure.target.deliveryMessageKey === void 0 ? actionFailure.target : null, unmatchedStartFailure = startFailureTarget !== null && actionFailure !== null && !startTargets.some(({ service_key }) => matchesStart(startFailureTarget, role, service_key)) && !instances.some((item) => item.service_key === startFailureTarget.serviceKey && agentStartResolved(item)) ? {
 label: formatSenderName(role, startFailureTarget.serviceKey, serviceTitles, singleServiceKey),
 message: actionFailure.message
 } : void 0, roleDraft = draft[role], savedOrSuggested = shownAgentModel(team.saved_choices[role], options?.suggested_choices[role]), hasUnsavedDraft = roleDraft !== void 0 && available && !choicesEqual(roleDraft, savedOrSuggested), savingDraft = pendingAction?.kind === "model" && pendingAction.role === role, autoSavingModel = savingDraft && pendingAction.source === "auto", explicitSavingModel = savingDraft && pendingAction.source === "explicit", showExplicitSave = hasUnsavedDraft && !autoSavingModel || explicitSavingModel, showPermission = selected !== void 0 && !explicitSavingModel && (!hasUnsavedDraft || autoSavingModel && savedOrSuggested !== void 0 && sameExecutable(selected, savedOrSuggested)), hasPending = showExplicitSave || startTargets.length > 0 || mismatchedRunning.length > 0 || unmatchedStartFailure !== void 0;
@@ -139893,7 +139921,7 @@ disabled: disabled || requiresReload || agents.state.pendingModelAction !== null
 onClick: () => void agents.startModelRole(roleKind, role.service_key)
 } : void 0, startFailure = agents.state.modelActionFailure, showStart = start !== void 0 && !agents.state.modelsOpen, startError2 = !agents.state.modelsOpen && !agentStartResolved(role) && startFailure !== null && matchesStart(startFailure.target, roleKind, role.service_key) ? "Couldn't start ".concat(name, ". ").concat(startFailure.message) : void 0, restartFailure = agents.state.restartFailure, restartError;
 restartFailure?.handle === role.handle && (restartFailure.source === "workspace" ? restartError = restartFailure.message : showStart && (restartError = "Couldn't restart ".concat(name, ". ").concat(restartFailure.message)));
-let firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools", restartLabel = agentActivityRestartLabel(role, state, name), restart = restartLabel !== void 0 ? {
+let firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools", restartLabel = agentActivityRestartAction(role, state, name), restart = restartLabel !== void 0 ? {
 id: "recovery",
 label: agents.state.restartingHandle === role.handle ? "Restarting\u2026" : restartLabel,
 disabled: disabled || requiresReload || agents.state.restartRole,
@@ -139910,7 +139938,7 @@ question: "Waiting for you in terminal",
 error: describeRoleError(role.availability),
 first_turn_without_tools: firstTurnWithoutTools(name),
 input: needsYouLabel
-}[state.value.status], tone = agentActivityTone(state), action = tone === "you" ? terminal : void 0, recovery = state.type === "stopped" ? restart ?? start : firstTurnRecovery || state.type === "current" && state.value.status === "error" ? restart : void 0, shelfAction = firstTurnRecovery && recovery !== void 0 && agents.state.restartingHandle !== role.handle ? { ...recovery, compact: { verb: "Restart", subject: name } } : recovery ?? action, receipt;
+}[state.value.status], tone = agentActivityTone(state), action = tone === "you" ? terminal : void 0, recovery = restart ?? (state.type === "stopped" ? start : void 0), shelfAction = firstTurnRecovery && recovery !== void 0 && agents.state.restartingHandle !== role.handle ? { ...recovery, compact: { verb: "Restart", subject: name } } : recovery ?? action, receipt;
 if ((tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent)
 switch (delivery.phase) {
 case "waking":
@@ -140956,6 +140984,7 @@ onOpenChange: agents.setNeedsYouOpen,
 waiting,
 changes,
 designing: workspace.designing,
+activity: workspace.activity,
 build: workspace.open_build,
 unreadable,
 roles: team.roles,
@@ -141554,7 +141583,7 @@ editingStartCommit !== void 0 && editingStartCommit === currentCommit && startOp
 let currentCommitShort = shortCommit(currentCommit), staleDelivery = scopeRecheck === void 0 && !postMigrationReady && delivery !== void 0 && currentCommit !== void 0 && delivery.commit !== currentCommit, canStartSaved = brief.actions.start && currentCommit !== void 0 && (onStartSaved !== void 0 || importReview !== void 0), planHandler = onPlanSaved ?? (brief.actions.start ? void 0 : onStartSaved), canPlanSaved = brief.actions.plan && currentCommit !== void 0 && planHandler !== void 0, moveRequestAfterStart = staleDelivery && canStartSaved && (savedStartSummary !== void 0 || startChoiceRequired), check2 = hasServiceCheck(adoption, heldByMigration ? migration : void 0) ? adoption : void 0, dependencyFailure = dependencyCheckFailure(check2), noticeID = (0, import_react79.useId)(), headingRef = (0, import_react79.useRef)(null), recoverFocus = useFocusOnRemoval(headingRef), migrationIntent = check2 === void 0 && scopeRecheck === void 0 && (!postMigrationReady && heldByMigration || startsSeparateMigration), stopHeld = !hasDesign && (checkoutStep === "restart_check" || adoption?.baseline?.state === "stopping" || adoption?.dependency_check?.state === "stopping"), notice = postMigrationReady || scopeRecheck !== void 0 || stopHeld ? void 0 : designStartNotice(adoption, {
 migration: migrationIntent,
 commit: staleDelivery ? currentCommitShort : void 0
-}), adoptionLeads = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || canPlanSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !hasArchitectProgress && (delivery === void 0 || delivery.state === "saved" || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, retryMigrationNotice = brief.actions.notice === "retry" && delivery?.strategy === "migrate_first", retryingDelivery = delivery?.state === "retry", retryCheckNotice = brief.actions.notice === "retry" && delivery !== void 0 && !retryMigrationNotice && !retryingDelivery, checkingRequest = !heldByMigration && adoption !== void 0 && delivery !== void 0 && delivery.commit === adoption.repository.commit && (adoption.next_action === "wait_for_baseline" || adoption.next_action === "checking_design_dependencies" || adoption.next_action === "checking_service_imports"), architectStopped = !hasArchitectProgress && !hasDesign && !adoptionLeads && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), architectNeedsStart2 = !retryCheckNotice && (brief.architect_read_at !== void 0 || recheckPlan) && !hasDesign && !adoptionLeads && sent && architect !== void 0 && canStartRoleSession(architect), showManualRetry = brief.actions.notice === "retry" && (retryMigrationNotice || retryCheckNotice || retryingDelivery || !architectStopped && (adoptionLeads || !running)), continueNotice = brief.actions.notice === "continue" && !heldByMigration, showSend = showManualRetry || continueNotice || sending && !running && !architectStopped, startBlock = canStartSaved && currentCommitShort !== void 0, planBlock = canPlanSaved && !canStartSaved && currentCommitShort !== void 0, startWithPlan = startBlock && canPlanSaved && !startsSeparateMigration, missedPlanRetry = !offline && !staleDelivery && !blockedByTests && (startBlock && hasMissedPlanNotice(delivery, brief.actions, currentCommit) || delivery?.planning === !0 && sending), standaloneSend = showSend && !missedPlanRetry, startRunsChecks = notice !== void 0 && !(adoption?.next_action === "wait_for_baseline" && adoption.repository.class === "go"), starting = start === "starting", startingStart = starting && startProgress2 !== "plan", startButton = /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(
+}), adoptionLeads = (adoptionPending || heldByMigration) && (check2 !== void 0 || canStartSaved || canPlanSaved || heldByMigration || repositoryHeading !== void 0 || activeRepair !== void 0 || !hasArchitectProgress && (delivery === void 0 || delivery.state === "saved" || delivery.state === "queued" || delivery.state === "retry" || staleDelivery)), architect = team?.roles.find((role) => role.role === "guide"), offline = team?.chorus_status === "unavailable", running = agentIsRunning(architect), sent = delivery?.state === "sent" && !staleDelivery, retryMigrationNotice = brief.actions.notice === "retry" && delivery?.strategy === "migrate_first", retryingDelivery = delivery?.state === "retry", retryCheckNotice = brief.actions.notice === "retry" && delivery !== void 0 && !retryMigrationNotice && !retryingDelivery, checkingRequest = !heldByMigration && adoption !== void 0 && delivery !== void 0 && delivery.commit === adoption.repository.commit && (adoption.next_action === "wait_for_baseline" || adoption.next_action === "checking_design_dependencies" || adoption.next_action === "checking_service_imports"), architectStopped = !hasArchitectProgress && !hasDesign && !adoptionLeads && !staleDelivery && architect?.availability === "stopped" && (architect.state === "ended" || architect.state === "error" || sent), architectNeedsStart = !retryCheckNotice && (brief.architect_read_at !== void 0 || recheckPlan) && !hasDesign && !adoptionLeads && sent && architect !== void 0 && canStartRoleSession(architect), showManualRetry = brief.actions.notice === "retry" && (retryMigrationNotice || retryCheckNotice || retryingDelivery || !architectStopped && (adoptionLeads || !running)), continueNotice = brief.actions.notice === "continue" && !heldByMigration, showSend = showManualRetry || continueNotice || sending && !running && !architectStopped, startBlock = canStartSaved && currentCommitShort !== void 0, planBlock = canPlanSaved && !canStartSaved && currentCommitShort !== void 0, startWithPlan = startBlock && canPlanSaved && !startsSeparateMigration, missedPlanRetry = !offline && !staleDelivery && !blockedByTests && (startBlock && hasMissedPlanNotice(delivery, brief.actions, currentCommit) || delivery?.planning === !0 && sending), standaloneSend = showSend && !missedPlanRetry, startRunsChecks = notice !== void 0 && !(adoption?.next_action === "wait_for_baseline" && adoption.repository.class === "go"), starting = start === "starting", startingStart = starting && startProgress2 !== "plan", startButton = /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(
 WorkspaceWriteButton,
 {
 ref: missedPlanRetry ? void 0 : recoverFocus,
@@ -141583,7 +141612,7 @@ startSavedLabel,
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime106.jsx)("code", { children: currentCommitShort }),
 "."
-] }) }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || confirmHeld || stopHeld || canStartSaved && (startingBaseline || notice !== void 0 && importReview === void 0), waitHeadingLeads = headingNamesCheckout && adoption?.next_action === "wait_for_repository_check", commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !hasArchitectProgress || waitHeadingLeads), showDeliveryStatus = requestLeads && setupHeading === void 0 && !adoptionLeads && !staleDelivery && !canStartSaved && !architectNeedsStart2 && !showSend, guideState = guideWork?.state, waitingWithoutProgress = guideState?.type === "current" && guideState.value.status === "waiting_to_open" && guideState.value.headline === void 0 && guideState.value.steps.length === 0, architectReport = guideWork === void 0 || waitingWithoutProgress && (showDeliveryStatus || staleDelivery || adoptionLeads) ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(ArchitectWork, { work: guideWork }), reachedArchitect = sent || brief.architect_read_at !== void 0 || direction !== void 0, planDelivery = delivery?.planning === !0 && !staleDelivery && delivery.state !== "saved" ? delivery : void 0, deliveryStatus = planDelivery !== void 0 ? direction !== void 0 ? "The Architect reported the scope and outcomes." : brief.architect_read_at !== void 0 ? "The Architect read this request." : planDelivery.state === "sent" ? "Sent to the Architect for planning." : planDelivery.state === "sending" ? "Sending to the Architect for planning." : "Saved. Highbay couldn\u2019t confirm that the Architect received this request for planning." : showSavedStatus && !waitsOnCheck || incompleteCheck !== void 0 && !staleDelivery && !canStartSaved || delivery?.state === "saved" ? "Your request is saved." : direction !== void 0 ? "The Architect reported the scope and outcomes." : brief.architect_read_at !== void 0 ? "The Architect read this request." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved." : canStartSaved ? "Saved. Choose ".concat(startSavedLabel, " to continue.") : adoptionLeads ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect.", migrationCardSaysSaved = heldByMigration && migration.state === "waiting_for_baseline" && check2 === void 0, planningOnFailed = blockedByTests && !staleDelivery && !heldByMigration && delivery?.state !== "saved" && !canPlanSaved, requestStatus = blockedByTests && !planningOnFailed ? null : planningOnFailed && direction !== void 0 ? architectReport ?? null : architectNeedsStart2 ? /* @__PURE__ */ (0, import_jsx_runtime106.jsxs)(import_jsx_runtime106.Fragment, { children: [
+] }) }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || confirmHeld || stopHeld || canStartSaved && (startingBaseline || notice !== void 0 && importReview === void 0), waitHeadingLeads = headingNamesCheckout && adoption?.next_action === "wait_for_repository_check", commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !hasArchitectProgress || waitHeadingLeads), showDeliveryStatus = requestLeads && setupHeading === void 0 && !adoptionLeads && !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend, guideState = guideWork?.state, waitingWithoutProgress = guideState?.type === "current" && guideState.value.status === "waiting_to_open" && guideState.value.headline === void 0 && guideState.value.steps.length === 0, architectReport = guideWork === void 0 || waitingWithoutProgress && (showDeliveryStatus || staleDelivery || adoptionLeads) ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(ArchitectWork, { work: guideWork }), reachedArchitect = sent || brief.architect_read_at !== void 0 || direction !== void 0, planDelivery = delivery?.planning === !0 && !staleDelivery && delivery.state !== "saved" ? delivery : void 0, deliveryStatus = planDelivery !== void 0 ? direction !== void 0 ? "The Architect reported the scope and outcomes." : brief.architect_read_at !== void 0 ? "The Architect read this request." : planDelivery.state === "sent" ? "Sent to the Architect for planning." : planDelivery.state === "sending" ? "Sending to the Architect for planning." : "Saved. Highbay couldn\u2019t confirm that the Architect received this request for planning." : showSavedStatus && !waitsOnCheck || incompleteCheck !== void 0 && !staleDelivery && !canStartSaved || delivery?.state === "saved" ? "Your request is saved." : direction !== void 0 ? "The Architect reported the scope and outcomes." : brief.architect_read_at !== void 0 ? "The Architect read this request." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved." : canStartSaved ? "Saved. Choose ".concat(startSavedLabel, " to continue.") : adoptionLeads ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect.", migrationCardSaysSaved = heldByMigration && migration.state === "waiting_for_baseline" && check2 === void 0, planningOnFailed = blockedByTests && !staleDelivery && !heldByMigration && delivery?.state !== "saved" && !canPlanSaved, requestStatus = blockedByTests && !planningOnFailed ? null : planningOnFailed && direction !== void 0 ? architectReport ?? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime106.jsxs)(import_jsx_runtime106.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime106.jsx)("p", { className: "stage-subtitle", children: brief.architect_read_at !== void 0 ? "The Architect read this request. Open Models, then choose Start Architect." : "Open Models, then choose Start Architect." }),
 /* @__PURE__ */ (0, import_jsx_runtime106.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(Button, { variant: "primary", disabled, onClick: (event) => onOpenModels(event.currentTarget), children: "Open Models" }) })
 ] }) : settledRepair !== void 0 ? null : recheckPlan ? architectReport ?? null : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || waitsOnCheck && !reachedArchitect || (continueNotice || showManualRetry && retryingDelivery) && !reachedArchitect || landedMigrationReady && canStartSaved || heldByMigration && (!showSavedStatus || migrationCardSaysSaved) || planningOnFailed && !reachedArchitect ? null : deliveryStatus), repairPlanLeads = blockedByTests && activeRepair !== void 0, planStatusLeads = planDelivery !== void 0 && (startBlock || planningOnFailed) && typeof requestStatus == "string", statusBesideRequest = typeof requestStatus != "string" ? requestStatus : planStatusLeads ? null : /* @__PURE__ */ (0, import_jsx_runtime106.jsx)("p", { className: "stage-subtitle", children: requestStatus }), stage = missedPlanRetry ? { text: "The Architect may not have received your request", namesRequest: !1 } : setupStage ?? (repairLeads ? { text: repairResult, namesRequest: !1 } : canStartSaved ? scopeRecheck !== void 0 ? scopeRecheck.service.type === "choose" && scopeRecheck.service.value.main_packages.length > 0 ? { text: "Choose what Highbay should design", namesRequest: !1 } : { text: "Ready to start design", namesRequest: !1 } : importReview !== void 0 ? { text: "Review existing service boundaries", namesRequest: !1 } : hasArchitectProgress && !staleDelivery && delivery?.planning !== !0 ? { text: "Your request", namesRequest: !0 } : mergedRepairReady ? { text: "Ready to start design", namesRequest: !1 } : staleDelivery ? { text: "Repository is at a different commit", namesRequest: !1 } : needsServiceChoice(adoption) ? { text: "Choose what Highbay should design", namesRequest: !1 } : { text: "Ready to start design", namesRequest: !1 } : hasDesign ? direction !== void 0 ? { text: "What the design covers", namesRequest: !1 } : { text: "Your request", namesRequest: !0 } : direction !== void 0 ? { text: "What the proposal will cover", namesRequest: !1 } : { text: "Your request", namesRequest: !0 }), railTitle = blockedByTests || underway !== void 0 || savedDecision ? void 0 : "Your request", original = /* @__PURE__ */ (0, import_jsx_runtime106.jsx)(
@@ -149608,7 +149637,7 @@ canAcceptArchitecture: onlyArchChoice !== void 0 && blocker === void 0,
 keepArchitecture,
 onToggleKeepArchitecture: (keep) => setArchConsent({ scope: archScope, keep }),
 onRequestDesignChange: architecture.onRequestDesignChange,
-onOpenModels: architecture.onOpenModels,
+architectAction: architecture.architectAction,
 designAddress: architecture.designAddress,
 onNavigate,
 request,
@@ -152394,7 +152423,11 @@ design.revision.summary,
 { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] }
 ), (address.proposal?.walk !== void 0 || address.proposal?.design !== void 0) && onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
 },
-onOpenModels: architectNeedsStart(workspace.team.roles) ? agents.openModels : void 0,
+architectAction: (() => {
+let recovery2 = architectRefreshRecovery(workspace.team.roles, workspace.activity);
+if (recovery2 !== void 0)
+return recovery2.kind === "restart" ? { kind: "restart", restartLabel: recovery2.label, onOpen: () => agents.focusActivityRole(recovery2.handle) } : { kind: "start", onOpen: agents.openModels };
+})(),
 onRefresh
 }),
 launchUnavailable: buildAction.kind === "start_new" && launchUnavailable,

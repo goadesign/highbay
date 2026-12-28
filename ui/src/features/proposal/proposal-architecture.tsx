@@ -25,6 +25,12 @@ interface DrawingLink {
   title: string;
 }
 
+// ArchitectRefreshAction binds the one live destination the owner can open
+// when an authorized proposal refresh waits on a stopped or failed Architect.
+export type ArchitectRefreshAction =
+  | { kind: "start"; onOpen: (opener: HTMLButtonElement) => void }
+  | { kind: "restart"; restartLabel: string; onOpen: () => void };
+
 // AgreementArchitecture binds the server's ProposalArchitecture evidence and
 // blockers to the ProposalAgreement surface across Overview and Walk.
 export interface AgreementArchitecture {
@@ -35,7 +41,7 @@ export interface AgreementArchitecture {
   visit?: number;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onRequestDesignChange?: () => void;
-  onOpenModels?: (opener: HTMLButtonElement) => void;
+  architectAction?: ArchitectRefreshAction;
   onRefresh: () => Promise<boolean>;
 }
 
@@ -48,10 +54,10 @@ export function agreementArchitectureForProposal(input: {
   visit?: number;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onRequestDesignChange?: () => void;
-  onOpenModels?: (opener: HTMLButtonElement) => void;
+  architectAction?: ArchitectRefreshAction;
   onRefresh: () => Promise<boolean>;
 }): AgreementArchitecture | undefined {
-  const { currentDesign, saved, snapshot, visit, designAddress, onRequestDesignChange, onOpenModels, onRefresh } = input;
+  const { currentDesign, saved, snapshot, visit, designAddress, onRequestDesignChange, architectAction, onRefresh } = input;
   const blockers = snapshot.agreement?.blockers ?? [];
   if (!currentDesign || saved === true ||
       (snapshot.proposal_architecture === undefined && !blockers.some(({ kind }) => kind === "architecture_repair"))) {
@@ -70,7 +76,7 @@ export function agreementArchitectureForProposal(input: {
     visit,
     designAddress,
     onRequestDesignChange,
-    onOpenModels,
+    architectAction,
     onRefresh,
   };
 }
@@ -141,7 +147,7 @@ export interface ProposalArchitectureProps {
   keepArchitecture: boolean;
   onToggleKeepArchitecture: (keep: boolean) => void;
   onRequestDesignChange?: () => void;
-  onOpenModels?: (opener: HTMLButtonElement) => void;
+  architectAction?: ArchitectRefreshAction;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   request: WorkspaceRequest;
@@ -192,7 +198,7 @@ export function canOfferAgreementAction(readiness: StudioAgreementReadiness | un
 // drawing-review lifecycle controls from the server's single ProposalArchitecture state.
 export function ProposalArchitectureReview({
   changeID, revision, expectedCommit, visit, architecture, drawings, blockers, availability, prominent, canAcceptArchitecture, keepArchitecture,
-  onToggleKeepArchitecture, onRequestDesignChange, onOpenModels, designAddress, onNavigate, request, onRefresh,
+  onToggleKeepArchitecture, onRequestDesignChange, architectAction, designAddress, onNavigate, request, onRefresh,
 }: ProposalArchitectureProps) {
   const repair = architecture?.separate_repair;
   const linkedRepairID = acceptedDrawingReviewID(repair);
@@ -483,7 +489,7 @@ export function ProposalArchitectureReview({
         <h3 ref={sectionHeadingRef} className="proposal-architecture-title" tabIndex={-1}>Architecture review</h3>
         <ArchitectureStatusBadge repair={repair} hasEvidenceBlocker={hasEvidenceBlocker}
           hasStandaloneRepairBlocker={standaloneRepairBlocker}
-          architectNeedsStart={onOpenModels !== undefined} />
+          architectRecovery={architectAction?.kind} />
       </div>
 
       {/* Standalone architecture_repair blocker (closed/invalid drawing review or post-abandon checkout drift) */}
@@ -505,7 +511,7 @@ export function ProposalArchitectureReview({
       {linkedRepairID === undefined ? null : (
         <div className="proposal-architecture-repair">
           <p id={repairDescriptionID} className="proposal-architecture-copy">
-            {drawingReviewDescription(repair, inheritedCount, onOpenModels !== undefined)}
+            {drawingReviewDescription(repair, inheritedCount, architectAction)}
           </p>
           <div className="workspace-actions">
             {repair?.type === "ready_to_continue" ? (
@@ -535,11 +541,13 @@ export function ProposalArchitectureReview({
                 )}>
                 {repair.value.notice === "retry" ? "Retry notification" : "Send to Architect"}
               </WorkspaceWriteButton>
-            ) : repair?.type === "revising_feature" && onOpenModels !== undefined ? (
+            ) : repair?.type === "revising_feature" && architectAction !== undefined ? (
               <Button ref={recoverActionFocus} variant={repairActionProminent ? "primary" : "secondary"}
                 availability={availability} disabled={busy} aria-describedby={repairDescriptionID}
-                onClick={(event) => onOpenModels(event.currentTarget)}>
-                Open Models
+                onClick={(event) => architectAction.kind === "restart"
+                  ? architectAction.onOpen()
+                  : architectAction.onOpen(event.currentTarget)}>
+                {architectAction.kind === "restart" ? "Open activity" : "Open Models"}
               </Button>
             ) : repairRowHasRefresh ? (
               <Button ref={recoverActionFocus} variant={checkStatusLeads ? "primary" : "secondary"}
@@ -721,15 +729,15 @@ export function ProposalArchitectureReview({
 }
 
 // ArchitectureStatusBadge highlights active drawing review or missing-evidence states.
-function ArchitectureStatusBadge({ repair, hasEvidenceBlocker, hasStandaloneRepairBlocker, architectNeedsStart }: {
+function ArchitectureStatusBadge({ repair, hasEvidenceBlocker, hasStandaloneRepairBlocker, architectRecovery }: {
   repair?: ProposalArchitecture["separate_repair"];
   hasEvidenceBlocker: boolean;
   hasStandaloneRepairBlocker: boolean;
-  architectNeedsStart: boolean;
+  architectRecovery?: ArchitectRefreshAction["kind"];
 }) {
   if (hasEvidenceBlocker) return <Badge variant="warning">Missing drawings</Badge>;
   if (hasStandaloneRepairBlocker) return <Badge variant="warning">Drawing review blocked</Badge>;
-  const step = drawingReviewStep(repair, architectNeedsStart);
+  const step = drawingReviewStep(repair, architectRecovery);
   return step === undefined ? null : <Badge variant={step.variant}>{step.badge}</Badge>;
 }
 
@@ -828,7 +836,7 @@ function keepConsentLabel(originalGap: boolean, inheritedCount: number | undefin
 function drawingReviewDescription(
   repair: ProposalArchitecture["separate_repair"] | undefined,
   inheritedCount: number | undefined,
-  architectNeedsStart: boolean,
+  architectAction: ArchitectRefreshAction | undefined,
 ): React.ReactNode {
   const hasInheritedImports = inheritedCount !== undefined && inheritedCount > 0;
   const exceptionsNoun = inheritedCount === 1 ? "the import exception below" : "the import exceptions below";
@@ -895,7 +903,13 @@ function drawingReviewDescription(
           <code title={commit}>{shortCommit(commit)}</code>.
         </>;
       }
-      if (architectNeedsStart) {
+      if (architectAction?.kind === "restart") {
+        return <>
+          This proposal is ready to refresh on <code>{branch}</code> at <code title={commit}>{shortCommit(commit)}</code>,
+          but the Architect needs a restart. Open Activity, then choose {architectAction.restartLabel}.
+        </>;
+      }
+      if (architectAction?.kind === "start") {
         return <>
           This proposal is ready to refresh on <code>{branch}</code> at <code title={commit}>{shortCommit(commit)}</code>,
           but the Architect isn’t running. Open Models, then choose Start Architect.
