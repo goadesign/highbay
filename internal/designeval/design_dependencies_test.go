@@ -3,6 +3,9 @@
 package designeval
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -63,6 +66,55 @@ func TestDesignDependencyDigestsRefusesUnverifiableArchives(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := designDependencyDigests(designLoad{modules: map[string]bool{dependency: true}}, tc.resolved, nil)
 			require.ErrorContains(t, err, tc.message)
+		})
+	}
+}
+
+// TestVerifySelectedDependenciesComparesTheCompletedTestModule reads the
+// listing Go writes last. The test command's imports can raise a version, and
+// a replacement counts as the code Go loads in its place.
+func TestVerifySelectedDependenciesComparesTheCompletedTestModule(t *testing.T) {
+	t.Parallel()
+	agreed := map[string]string{
+		"./internal/limits":    "sha256:project-package",
+		"example.com/shared":   "v1.0.0#h1:shared",
+		"example.com/contract": "example.com/fork@v1.2.4#h1:fork",
+		"example.com/platform": "local:example.com/platform@v0.0.0#sha256:platform",
+		"example.com/unloaded": "v1.0.0#h1:unloaded",
+	}
+	const listing = `{}
+{"Module":{"Path":"example.com/system/eval","Main":true}}
+{"Module":{"Path":"example.com/shared","Version":"v1.0.0","Sum":"h1:shared"}}
+{"Module":{"Path":"example.com/contract","Version":"v1.2.3","Replace":{"Path":"example.com/fork","Version":"v1.2.4","Sum":"h1:fork"}}}
+{"Module":{"Path":"example.com/platform","Version":"v0.0.0","Replace":{"Path":"../platform","Dir":"/stage/platform"}}}
+{"Module":{"Path":"example.com/test-only","Version":"v2.0.0","Sum":"h1:test"}}
+`
+	for _, tc := range []struct {
+		name, old, new string
+		want           []suiteDependencyDifference
+	}{
+		{name: "same selections"},
+		{"the command raises a shared module", `"v1.0.0","Sum":"h1:shared"`, `"v1.1.0","Sum":"h1:raised"`,
+			[]suiteDependencyDifference{{"example.com/shared", "v1.0.0#h1:shared", "v1.1.0#h1:raised"}}},
+		{"another fork version", `"v1.2.4","Sum":"h1:fork"`, `"v1.2.5","Sum":"h1:other"`,
+			[]suiteDependencyDifference{{"example.com/contract", "example.com/fork@v1.2.4#h1:fork", "example.com/fork@v1.2.5#h1:other"}}},
+		{"the local replacement no longer applies", `,"Replace":{"Path":"../platform","Dir":"/stage/platform"}`, `,"Sum":"h1:archive"`,
+			[]suiteDependencyDifference{{"example.com/platform", "local:example.com/platform@v0.0.0#sha256:platform", "v0.0.0#h1:archive"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			file := filepath.Join(t.TempDir(), "load.json")
+			require.NoError(t, os.WriteFile(file, []byte(strings.Replace(listing, tc.old, tc.new, 1)), 0o600))
+			selected, err := readPackageModules(file)
+			require.NoError(t, err)
+			err = verifySelectedDependencies(agreed, selected, map[string]string{"/stage/platform": "sha256:platform"})
+			if tc.want == nil {
+				assert.NoError(t, err)
+				return
+			}
+			var difference *suiteDependencyError
+			require.ErrorAs(t, err, &difference)
+			assert.Equal(t, tc.want, difference.differences)
 		})
 	}
 }

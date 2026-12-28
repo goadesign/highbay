@@ -626,6 +626,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	assert.Contains(t, string(published), "github.com/goadesign/highbay "+runtimeVersion)
 	assert.NoDirExists(t, filepath.Join(repo, "eval"))
 	assertDrawingReviewStopsOnVersions(t, cp, repo, base, saved)
+	assertProposalNamesTestModuleProblem(t, cp, repo, base, saved)
 
 	// Submitting the startup proposal releases the ordinary test assignment
 	// while the owner reviews the setup. Preparation must use the same base.
@@ -1129,4 +1130,41 @@ func assertDrawingReviewStopsOnVersions(
 	assert.Contains(t, reason, "resolve the versions with that feature")
 	assert.Contains(t, reason, "goa.design/goa/v3 (project v3.0.1, test module v3.")
 	assert.True(t, strings.HasSuffix(reason, "…"), "a shortened version list says so: %s", reason)
+}
+
+// assertProposalNamesTestModuleProblem resolves saved's new test module when
+// two flows share a test name, then when the project selects an older version.
+// The Architect gets each cause and who acts. Studio gets neither.
+func assertProposalNamesTestModuleProblem(
+	t *testing.T, cp *ControlPlane, repo, base string, saved storedChangeCard,
+) {
+	t.Helper()
+	files, entryDir, err := cp.cards.readDesignCommit(t.Context(), saved.designCommit)
+	require.NoError(t, err)
+	authored, manifests := splitAuthoredAndManifests(files, entryDir)
+	explain := func(evaluated designeval.SystemEvaluation) (string, string) {
+		_, err := cp.resolveDraftSuiteAt(t.Context(), repo, "", base, preparedDesignCommit{commit: saved.designCommit},
+			authored, manifests, entryDir, &evaluated)
+		require.Error(t, err)
+		diagnostic, details := storyRefreshDiagnostic(err, storyRefreshResolvingTests, time.Minute, false)
+		return diagnostic.Message, details
+	}
+	conflicting := *saved.systemEval
+	conflicting.Stories = append(slices.Clone(conflicting.Stories), designeval.StorySummary{
+		Name: "Refunds", Flows: []designeval.StoryFlow{{Key: "a-b", Complete: true}, {Key: "a_b", Complete: true}},
+	})
+	message, details := explain(conflicting)
+	assert.Equal(t, "Story refresh failed while resolving the test module. Check the design again after resolving the problem.", message)
+	assert.Contains(t, details, `flow "a-b" in story "Refunds" and flow "a_b" in story "Refunds" both map to scenario "a_b"`)
+	assert.NotContains(t, details, "go get", "a name conflict is not a version problem")
+
+	older := *saved.systemEval
+	older.DesignDeps = maps.Clone(older.DesignDeps)
+	older.DesignDeps["goa.design/goa/v3"] = "v3.0.1#h1:older"
+	message, details = explain(older)
+	assert.Contains(t, message, "goa.design/goa/v3 (project v3.0.1, test module v3.")
+	assert.NotContains(t, message, "go get", "the command is the Architect's to pass on")
+	assert.Contains(t, details, "Tell the owner which versions differ")
+	assert.Contains(t, details, "If they agree, they run this in the project folder, then commit go.mod and go.sum: "+
+		"GOWORK=off go get goa.design/goa/v3@v3.")
 }

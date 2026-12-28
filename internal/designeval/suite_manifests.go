@@ -4,8 +4,10 @@ package designeval
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"path"
@@ -24,8 +26,10 @@ import (
 // With a finished flow it generates the test command in private files and
 // resolves what that command imports. The generator refuses a module without
 // a scenario, so with none it resolves only the module's design. A later call
-// with a finished flow completes the manifests. Neither files nor the system's
-// own modules are changed.
+// with a finished flow completes the manifests. The command's imports can
+// raise a version the design also loads, so the final selection is compared
+// with designDeps before it is returned. Neither files nor the system's own
+// modules are changed.
 func (e *Evaluator) ResolveSuiteManifests(
 	ctx context.Context, snapshot SystemSnapshot, designDeps map[string]string,
 	stories []StorySummary, files map[string]string,
@@ -83,8 +87,9 @@ func (e *Evaluator) ResolveSuiteManifests(
 		if err := stageRootEmbeddedFiles(ctx, dir, snapshot.Authored, embedded, snapshot.EntryDir); err != nil {
 			return err
 		}
-		if _, err := stagePackageInputs(ctx, dir, parent, snapshot.Source, snapshot.Authored,
-			authoredDesignPatterns(snapshot.Authored, ".", snapshot.EntryDir)); err != nil {
+		packageStage, err := stagePackageInputs(ctx, dir, parent, snapshot.Source, snapshot.Authored,
+			authoredDesignPatterns(snapshot.Authored, ".", snapshot.EntryDir))
+		if err != nil {
 			return err
 		}
 		suiteDir := filepath.Join(dir, gomod.TestModuleDir)
@@ -102,9 +107,10 @@ func (e *Evaluator) ResolveSuiteManifests(
 			return err
 		}
 		goCmd := goCommand{bin: filepath.Join(toolchain.goroot, "bin", "go"), modCache: toolchain.modCache}
+		listing := filepath.Join(dir, "load.json")
 		resolve := func(packages ...string) error {
-			args := append([]string{"list", "-mod=mod", "-deps", "./design/..."}, packages...)
-			if err := goCmd.run(ctx, suiteDir, filepath.Join(dir, "load.log"), args...); err != nil {
+			args := append([]string{"list", "-mod=mod", "-deps", "-json=Module", "./design/..."}, packages...)
+			if err := goCmd.runTo(ctx, suiteDir, filepath.Join(dir, "load.log"), listing, args...); err != nil {
 				return fmt.Errorf("resolve the new eval/ module against the project design: %w", err)
 			}
 			manifests, err := readSuiteManifests(suiteDir)
@@ -148,7 +154,14 @@ func (e *Evaluator) ResolveSuiteManifests(
 		if err := stageSnapshot(suiteDir, outputs); err != nil {
 			return err
 		}
-		return resolve(command)
+		if err := resolve(command); err != nil {
+			return err
+		}
+		selected, err := readPackageModules(listing)
+		if err != nil {
+			return err
+		}
+		return verifySelectedDependencies(designDeps, selected, packageStage.replacementDigests())
 	})
 	return resolved, err
 }
@@ -180,4 +193,27 @@ func readSuiteManifests(suiteDir string) (map[string]string, error) {
 		manifests[name] = string(data)
 	}
 	return manifests, nil
+}
+
+// readPackageModules reads the modules that provide the packages in a saved
+// go list -json=Module listing. A standard library package names no module.
+func readPackageModules(listing string) (map[string]listedModule, error) {
+	f, err := os.Open(listing)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	modules := make(map[string]listedModule)
+	dec := json.NewDecoder(f)
+	for {
+		var pkg struct{ Module *listedModule }
+		if err := dec.Decode(&pkg); errors.Is(err, io.EOF) {
+			return modules, nil
+		} else if err != nil {
+			return nil, fmt.Errorf("decode go list output: %w", err)
+		}
+		if pkg.Module != nil {
+			modules[pkg.Module.Path] = *pkg.Module
+		}
+	}
 }

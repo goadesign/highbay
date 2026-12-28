@@ -200,13 +200,18 @@ func designDiagnosticDetails(err error, phase string) string {
 	return designDiagnosticRemedies(err, phase) + designDiagnosticOutput(err)
 }
 
-// designDiagnosticOutput returns validation or command output for the
-// evaluated draft's author, independently of known recovery steps.
+// designDiagnosticOutput returns validation errors, flows that cannot name
+// their tests, and command output for the evaluated draft's author,
+// independently of known recovery steps.
 func designDiagnosticOutput(err error) string {
 	message := ""
 	var validation *snapshotValidationError
 	if errors.As(err, &validation) {
 		message += "\n" + validation.Error()
+	}
+	var flow *storyFlowError
+	if errors.As(err, &flow) {
+		message += "\nThe " + flow.Error() + ". Change the flow's key or example IDs in the design."
 	}
 	var output *commandOutputError
 	if errors.As(err, &output) && output.output != "" {
