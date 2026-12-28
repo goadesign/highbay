@@ -702,24 +702,29 @@ expect(action.body.agreement.change_id === input.older.ChangeID &&
 // A waiting request leaves no build, so the server reports no build effect.
 expect(action.status === 200 && JSON.parse(action.answer).build === "unchanged",
   "Build did not save Set aside from waiting: " + action.status + " " + action.answer);
+// The page keeps reading the workspace, so its newest read can still be
+// unanswered while it shows the list from an earlier one. The check takes
+// the newest read once it is answered, together with the list it shows, and
+// never an older answer in its place.
+let read;
 try {
-  await until(() => page.text(waiting).includes(input.fixTitle) &&
-    !page.text(waiting).includes(input.olderTitle) && page.text(waiting).includes("Ready to add"),
-    "the waiting list did not update after setting aside the blocker");
+  await until(() => {
+    read = page.sent("GET", "/workspace/overview").at(-1);
+    return read?.status !== undefined && page.text(waiting).includes(input.fixTitle) &&
+      !page.text(waiting).includes(input.olderTitle) && page.text(waiting).includes("Ready to add");
+  }, "the waiting list did not update after setting aside the blocker");
 } catch (error) {
-  const response = page.sent("GET", "/workspace/overview").at(-1);
-  const overview = response?.status === 200 ? JSON.parse(response.answer) : null;
-  throw new Error(error.message + ": " + JSON.stringify({ status: response?.status,
+  const overview = read?.status === 200 ? JSON.parse(read.answer) : null;
+  throw new Error(error.message + ": " + JSON.stringify({ status: read?.status ?? "unanswered",
     ready: overview?.ready_agreements, waiting: overview?.waiting_agreements, page: page.text("main") }));
 }
-// The page's read after the Set aside keeps the required fix and lists the
+// That read, made after the Set aside, keeps the required fix and lists the
 // saved placement.
-const read = page.sent("GET", "/workspace/overview").at(-1);
-const current = read?.status === 200 ? JSON.parse(read.answer) : null;
+const current = read.status === 200 ? JSON.parse(read.answer) : null;
 expect(current?.waiting_agreement_details.approval_blockers.some(item =>
   item.change_id === input.fix.ChangeID && item.request_revision === input.fix.RequestRevision) &&
   current.set_aside_agreements.some(item => item.change_id === input.older.ChangeID),
-  "the workspace read after Set aside did not keep the required fix and the saved placement");
+  "the workspace read after Set aside did not keep the required fix and the saved placement: " + read.status);
 // The notice's link opens Work, which lists the request under Set aside; the
 // notice stays there, now without a link to the page it is on.
 page.$(notice + " a").click();
