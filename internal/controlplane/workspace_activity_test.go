@@ -677,7 +677,9 @@ func TestSlotCheckActivityFollowsTheCheckHoldingTheSlot(t *testing.T) {
 	stopped := func(check, op string) []stoppedCheck {
 		return []stoppedCheck{{Target: goa, Check: check, OpID: op}}
 	}
-	testing2 := checkHelperProgress{Step: checkStepTests, Packages: &goTestPackageCounts{Finished: 2}}
+	testing2 := checkHelperProgress{Step: checkStepTests, Packages: &goTestProgress{
+		Finished: 2, LastCompleted: &goTestPackageResult{Package: "example.com/shop/no_tests", Action: "skip"},
+	}}
 	comparing := checkHelperProgress{Step: checkStepDependencies}
 	unsaved := &genhighbay.UnsavedRepositoryCheck{Reason: "no_space"}
 	observing := func(op string, progress checkHelperProgress) *runningCheckObservation {
@@ -691,8 +693,14 @@ func TestSlotCheckActivityFollowsTheCheckHoldingTheSlot(t *testing.T) {
 	}
 	observed := func(check, op string, progress genhighbay.RepositoryCheckProgress) *genhighbay.RepositoryCheckActivity {
 		return activity(genhighbay.NewRepositoryCheckActivityStateProgress(&genhighbay.ObservedRepositoryCheck{
-			Check: check, Observation: &genhighbay.RunningRepositoryCheck{OpID: op, Progress: progress},
+			Check: check, Observation: &genhighbay.RepositoryCheckObservation{OpID: op, Progress: progress},
 		}))
+	}
+	testingActivity := observed(stoppedBaseline, baselineOp, testing2.view())
+	testingObservation, ok := testingActivity.State.AsProgress()
+	require.True(t, ok)
+	testingObservation.Observation.LastCompleted = &genhighbay.GoTestPackageResult{
+		Package: "example.com/shop/no_tests", Result: "skipped",
 	}
 	stopping := func(check string) *genhighbay.RepositoryCheckActivity {
 		return activity(genhighbay.NewRepositoryCheckActivityStateStopping(&genhighbay.StoppingRepositoryCheck{Check: check}))
@@ -712,7 +720,7 @@ func TestSlotCheckActivityFollowsTheCheckHoldingTheSlot(t *testing.T) {
 		{
 			name: "running baseline tests", saved: savedAdoption{Baseline: baseline("running"), BaselineTarget: goa},
 			active: baselineOp, observed: observing(baselineOp, testing2), following: true,
-			want: observed(stoppedBaseline, baselineOp, testing2.view()),
+			want: testingActivity,
 		},
 		{
 			name:  "baseline tests an earlier server started",
@@ -785,7 +793,7 @@ func TestSlotCheckActivityFollowsTheCheckHoldingTheSlot(t *testing.T) {
 				Dependencies: dependencies("passed"), Baseline: baseline("running"), BaselineTarget: goa,
 			},
 			active: baselineOp, observed: observing(baselineOp, testing2), following: true,
-			want: observed(stoppedBaseline, baselineOp, testing2.view()),
+			want: testingActivity,
 		},
 		{
 			name: "a dependency check beside an older passed baseline",

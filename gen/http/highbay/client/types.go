@@ -3260,7 +3260,7 @@ type StartTestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Live progress of the candidate check or a separate original test execution,
 	// identified by its operation ID. Present while this server runs that check.
-	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
+	RunningCheck *RepositoryCheckObservationResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
@@ -3291,7 +3291,7 @@ type ApproveTestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Live progress of the candidate check or a separate original test execution,
 	// identified by its operation ID. Present while this server runs that check.
-	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
+	RunningCheck *RepositoryCheckObservationResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
@@ -3322,7 +3322,7 @@ type DiscardTestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Live progress of the candidate check or a separate original test execution,
 	// identified by its operation ID. Present while this server runs that check.
-	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
+	RunningCheck *RepositoryCheckObservationResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
@@ -18797,18 +18797,31 @@ type ObservedRepositoryCheckResponseBody struct {
 	// runs the module's tests.
 	Check *string `form:"check,omitempty" json:"check,omitempty" xml:"check,omitempty"`
 	// Highbay's latest observation of the check, read with the slot.
-	Observation *RunningRepositoryCheckResponseBody `form:"observation,omitempty" json:"observation,omitempty" xml:"observation,omitempty"`
+	Observation *RepositoryCheckObservationResponseBody `form:"observation,omitempty" json:"observation,omitempty" xml:"observation,omitempty"`
 }
 
-// RunningRepositoryCheckResponseBody is used to define fields on response body
-// types.
-type RunningRepositoryCheckResponseBody struct {
+// RepositoryCheckObservationResponseBody is used to define fields on response
+// body types.
+type RepositoryCheckObservationResponseBody struct {
+	// The most recent package that Go reported finishing for this operation.
+	// Present after the first package completion while this server observes its
+	// tests.
+	LastCompleted *GoTestPackageResultResponseBody `form:"last_completed,omitempty" json:"last_completed,omitempty" xml:"last_completed,omitempty"`
 	// Operation ID of the running check this observation describes.
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
 	// What the check reported last, that Highbay cannot observe it, or that
 	// Highbay is still saving its result. Only a check reporting preparing or
 	// testing can be stopped.
 	Progress *RepositoryCheckProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+}
+
+// GoTestPackageResultResponseBody is used to define fields on response body
+// types.
+type GoTestPackageResultResponseBody struct {
+	// The Go import name from the package-level test event.
+	Package *string `form:"package,omitempty" json:"package,omitempty" xml:"package,omitempty"`
+	// The package passed, failed its build or tests, or was skipped by Go.
+	Result *string `form:"result,omitempty" json:"result,omitempty" xml:"result,omitempty"`
 }
 
 // RepositoryCheckPreparationResponseBody is used to define fields on response
@@ -19737,6 +19750,17 @@ type BaselineCheckResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// RunningRepositoryCheckResponseBody is used to define fields on response body
+// types.
+type RunningRepositoryCheckResponseBody struct {
+	// Operation ID of the running check this observation describes.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// What the check reported last, that Highbay cannot observe it, or that
+	// Highbay is still saving its result. Only a check reporting preparing or
+	// testing can be stopped.
+	Progress *RepositoryCheckProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+}
+
 // DependencyCheckResponseBody is used to define fields on response body types.
 type DependencyCheckResponseBody struct {
 	// Server-issued operation ID. Pass it to stop_repository_check while the check
@@ -19901,7 +19925,7 @@ type TestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Live progress of the candidate check or a separate original test execution,
 	// identified by its operation ID. Present while this server runs that check.
-	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
+	RunningCheck *RepositoryCheckObservationResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable *bool `form:"diff_available,omitempty" json:"diff_available,omitempty" xml:"diff_available,omitempty"`
@@ -55092,7 +55116,7 @@ func NewStartTestRepairTestRepairAccepted(body *StartTestRepairResponseBody) *hi
 		v.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(body.Candidate)
 	}
 	if body.RunningCheck != nil {
-		v.RunningCheck = unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(body.RunningCheck)
+		v.RunningCheck = unmarshalRepositoryCheckObservationResponseBodyToHighbayRepositoryCheckObservation(body.RunningCheck)
 	}
 	switch string(body.Approval.Kind()) {
 	case "available":
@@ -55229,7 +55253,7 @@ func NewApproveTestRepairTestRepairOK(body *ApproveTestRepairResponseBody) *high
 		v.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(body.Candidate)
 	}
 	if body.RunningCheck != nil {
-		v.RunningCheck = unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(body.RunningCheck)
+		v.RunningCheck = unmarshalRepositoryCheckObservationResponseBodyToHighbayRepositoryCheckObservation(body.RunningCheck)
 	}
 	switch string(body.Approval.Kind()) {
 	case "available":
@@ -55441,7 +55465,7 @@ func NewDiscardTestRepairTestRepairOK(body *DiscardTestRepairResponseBody) *high
 		v.Candidate = unmarshalRepairCandidateResponseBodyToHighbayRepairCandidate(body.Candidate)
 	}
 	if body.RunningCheck != nil {
-		v.RunningCheck = unmarshalRunningRepositoryCheckResponseBodyToHighbayRunningRepositoryCheck(body.RunningCheck)
+		v.RunningCheck = unmarshalRepositoryCheckObservationResponseBodyToHighbayRepositoryCheckObservation(body.RunningCheck)
 	}
 	switch string(body.Approval.Kind()) {
 	case "available":
@@ -66556,7 +66580,7 @@ func ValidateStartTestRepairResponseBody(body *StartTestRepairResponseBody) (err
 		}
 	}
 	if body.RunningCheck != nil {
-		if err2 := validateRunningRepositoryCheckResponseBody(body.RunningCheck, "body.running_check"); err2 != nil {
+		if err2 := validateRepositoryCheckObservationResponseBody(body.RunningCheck, "body.running_check"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -66653,7 +66677,7 @@ func ValidateApproveTestRepairResponseBody(body *ApproveTestRepairResponseBody) 
 		}
 	}
 	if body.RunningCheck != nil {
-		if err2 := validateRunningRepositoryCheckResponseBody(body.RunningCheck, "body.running_check"); err2 != nil {
+		if err2 := validateRepositoryCheckObservationResponseBody(body.RunningCheck, "body.running_check"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -66750,7 +66774,7 @@ func ValidateDiscardTestRepairResponseBody(body *DiscardTestRepairResponseBody) 
 		}
 	}
 	if body.RunningCheck != nil {
-		if err2 := validateRunningRepositoryCheckResponseBody(body.RunningCheck, "body.running_check"); err2 != nil {
+		if err2 := validateRepositoryCheckObservationResponseBody(body.RunningCheck, "body.running_check"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -94668,7 +94692,7 @@ func ValidateObservedRepositoryCheckResponseBody(body *ObservedRepositoryCheckRe
 		}
 	}
 	if body.Observation != nil {
-		if err2 := validateRunningRepositoryCheckResponseBody(body.Observation, "body.observation"); err2 != nil {
+		if err2 := validateRepositoryCheckObservationResponseBody(body.Observation, "body.observation"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -94690,21 +94714,26 @@ func validateObservedRepositoryCheckResponseBody(body *ObservedRepositoryCheckRe
 		}
 	}
 	if body.Observation != nil {
-		if err2 := validateRunningRepositoryCheckResponseBody(body.Observation, path+".observation"); err2 != nil {
+		if err2 := validateRepositoryCheckObservationResponseBody(body.Observation, path+".observation"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
 }
 
-// ValidateRunningRepositoryCheckResponseBody runs the validations defined on
-// RunningRepositoryCheck
-func ValidateRunningRepositoryCheckResponseBody(body *RunningRepositoryCheckResponseBody) (err error) {
+// ValidateRepositoryCheckObservationResponseBody runs the validations defined
+// on RepositoryCheckObservation
+func ValidateRepositoryCheckObservationResponseBody(body *RepositoryCheckObservationResponseBody) (err error) {
 	if body.OpID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
 	}
 	if body.Progress == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if body.LastCompleted != nil {
+		if err2 := validateGoTestPackageResultResponseBody(body.LastCompleted, "body.last_completed"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if body.Progress != nil {
 
@@ -94740,14 +94769,20 @@ func ValidateRunningRepositoryCheckResponseBody(body *RunningRepositoryCheckResp
 	return
 }
 
-// validateRunningRepositoryCheckResponseBody checks RunningRepositoryCheck and
-// reports errors using the path supplied by its caller
-func validateRunningRepositoryCheckResponseBody(body *RunningRepositoryCheckResponseBody, path string) (err error) {
+// validateRepositoryCheckObservationResponseBody checks
+// RepositoryCheckObservation and reports errors using the path supplied by its
+// caller
+func validateRepositoryCheckObservationResponseBody(body *RepositoryCheckObservationResponseBody, path string) (err error) {
 	if body.OpID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", path))
 	}
 	if body.Progress == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("progress", path))
+	}
+	if body.LastCompleted != nil {
+		if err2 := validateGoTestPackageResultResponseBody(body.LastCompleted, path+".last_completed"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if body.Progress != nil {
 
@@ -94779,6 +94814,50 @@ func validateRunningRepositoryCheckResponseBody(body *RunningRepositoryCheckResp
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateGoTestPackageResultResponseBody runs the validations defined on
+// GoTestPackageResult
+func ValidateGoTestPackageResultResponseBody(body *GoTestPackageResultResponseBody) (err error) {
+	if body.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", "body"))
+	}
+	if body.Result == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("result", "body"))
+	}
+	if body.Package != nil {
+		if utf8.RuneCountInString(*body.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package", *body.Package, utf8.RuneCountInString(*body.Package), 1, true))
+		}
+	}
+	if body.Result != nil {
+		if !(*body.Result == "passed" || *body.Result == "failed" || *body.Result == "skipped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.result", *body.Result, []any{"passed", "failed", "skipped"}))
+		}
+	}
+	return
+}
+
+// validateGoTestPackageResultResponseBody checks GoTestPackageResult and
+// reports errors using the path supplied by its caller
+func validateGoTestPackageResultResponseBody(body *GoTestPackageResultResponseBody, path string) (err error) {
+	if body.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", path))
+	}
+	if body.Result == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("result", path))
+	}
+	if body.Package != nil {
+		if utf8.RuneCountInString(*body.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".package", *body.Package, utf8.RuneCountInString(*body.Package), 1, true))
+		}
+	}
+	if body.Result != nil {
+		if !(*body.Result == "passed" || *body.Result == "failed" || *body.Result == "skipped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".result", *body.Result, []any{"passed", "failed", "skipped"}))
+		}
 	}
 	return
 }
@@ -98815,6 +98894,92 @@ func validateBaselineCheckResponseBody(body *BaselineCheckResponseBody, path str
 	return
 }
 
+// ValidateRunningRepositoryCheckResponseBody runs the validations defined on
+// RunningRepositoryCheck
+func ValidateRunningRepositoryCheckResponseBody(body *RunningRepositoryCheckResponseBody) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateRepositoryCheckPreparationResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "testing":
+				actual, _ := body.Progress.AsTesting()
+				if actual != nil {
+					if err2 := validateGoTestPackagesResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved":
+				actual, _ := body.Progress.AsUnsaved()
+				if actual != nil {
+					if err2 := validateUnsavedRepositoryCheckResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateRunningRepositoryCheckResponseBody checks RunningRepositoryCheck and
+// reports errors using the path supplied by its caller
+func validateRunningRepositoryCheckResponseBody(body *RunningRepositoryCheckResponseBody, path string) (err error) {
+	if body.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", path))
+	}
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", path))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateRepositoryCheckPreparationResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "testing":
+				actual, _ := body.Progress.AsTesting()
+				if actual != nil {
+					if err2 := validateGoTestPackagesResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved":
+				actual, _ := body.Progress.AsUnsaved()
+				if actual != nil {
+					if err2 := validateUnsavedRepositoryCheckResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
 // ValidateDependencyCheckResponseBody runs the validations defined on
 // DependencyCheck
 func ValidateDependencyCheckResponseBody(body *DependencyCheckResponseBody) (err error) {
@@ -99401,7 +99566,7 @@ func ValidateTestRepairResponseBody(body *TestRepairResponseBody) (err error) {
 		}
 	}
 	if body.RunningCheck != nil {
-		if err2 := validateRunningRepositoryCheckResponseBody(body.RunningCheck, "body.running_check"); err2 != nil {
+		if err2 := validateRepositoryCheckObservationResponseBody(body.RunningCheck, "body.running_check"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -99498,7 +99663,7 @@ func validateTestRepairResponseBody(body *TestRepairResponseBody, path string) (
 		}
 	}
 	if body.RunningCheck != nil {
-		if err2 := validateRunningRepositoryCheckResponseBody(body.RunningCheck, path+".running_check"); err2 != nil {
+		if err2 := validateRepositoryCheckObservationResponseBody(body.RunningCheck, path+".running_check"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}

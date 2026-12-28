@@ -4,13 +4,15 @@ import React, { useCallback, useId, useLayoutEffect, useRef, useState } from "re
 import { Badge, Button, DetailPane, LinkButton, PillSwitch, Select, WorkspaceLink, WorkspaceWriteButton, useFocusOnRemoval, type ActionAvailability } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type {
-  BaselineTestFailure, DependencyFloorBlock, RepositoryFindingFileSummary, RepositoryInspection, WorkspaceAdoption, WorkspaceChange,
+  BaselineTestFailure, DependencyFloorBlock, RepositoryFindingFileSummary, RepositoryInspection,
+  WorkspaceActivity, WorkspaceAdoption, WorkspaceChange,
 } from "../../types";
+import { selectRunningCheckObservation } from "../../domain/check-progress";
 import {
   baselineAwaitsCleanup, baselineRecovery, baselineSummary, baselineTestsPurpose, canRunFirstBaseline, dependencyCheckFailure,
   failedBaselineCopy, findingBadge, hasServiceCheck, isGoRepositoryClass,
   heldDesign, repositoryBlockers, repositoryCheckWaitDetail, repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, restartableCheck,
-  retryableBaselineCleanup, runningCheckFor, setupHeadingNamesBaseline, shortCommit, stopHoldsDesign, stoppableCheck,
+  retryableBaselineCleanup, setupHeadingNamesBaseline, shortCommit, stopHoldsDesign, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type BaselineEvidence, type BaselineFailureList, type BaselineOutputState,
   type BoundaryChoice, type BoundaryReview, type OpenBaselineTestFailure, type OpenCheckOutput, type OpenRequestCheck, type StartState,
 } from "../../domain/adoption";
@@ -25,7 +27,9 @@ import {
 } from "./repository-check-actions";
 import { RepositoryBlockers, type FindingFilesRenderer } from "./repository-blockers";
 import { hasRepositoryLayoutReason, RepositoryLayoutReason } from "./repository-layout-reason";
-import { RepositoryReadinessBadge, RunningCheckBadge, RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
+import {
+  RepositoryReadinessBadge, RunningCheckBadge, RunningCheckLastFinished, RunningCheckNotice, runningCheckStopDescription,
+} from "./running-check-status";
 
 export interface ServiceCheckActionState {
   brief?: Pick<WorkspaceChange, "change_id" | "summary" | "actions">;
@@ -37,6 +41,7 @@ export interface ServiceCheckActionState {
 
 interface AdoptionPanelProps {
   adoption: WorkspaceAdoption;
+  activity?: readonly WorkspaceActivity[];
   disabled: boolean;
   // availability is the page's action availability. The failed baseline
   // preview's controls follow it, so they wait while Highbay reconnects.
@@ -134,6 +139,7 @@ export function DependencyUpdate({
 // baseline check state driven strictly by the server's WorkspaceAdoption state.
 export function AdoptionPanel({
   adoption,
+  activity,
   disabled,
   availability,
   startingBaseline,
@@ -239,7 +245,7 @@ export function AdoptionPanel({
   // its own commit the notice says what the check reported; a check another
   // step waits for, or one on an earlier commit, keeps the card's detail and
   // reports its progress beside the contact time.
-  const runningCheck = summary === undefined ? undefined : runningCheckFor(adoption, baseline?.op_id);
+  const runningCheck = summary === undefined ? undefined : selectRunningCheckObservation(baseline?.op_id, activity, adoption.running_check);
   const currentRun = runningCheck !== undefined && adoption.repository_check_wait === undefined && !summary?.stale;
   const baselineDetail = firstCommitTest ? undefined : canRunBaseline
     ? [summary?.detail, baselineRunNote ?? (incompleteCheck ? undefined : "Runs your tests locally.")].filter(Boolean).join(" ")
@@ -362,7 +368,7 @@ export function AdoptionPanel({
         {firstCommitTest ? <div className="adoption-actions">{baselineAction}</div> : null}
         {(showBaseline && !showReview && !servicePending && !dependencyRestart) || (checkoutNamedByStage && dependencyRestart) ||
           (inFeatureBrief && servicePending && openRequest !== "waits") ? null : (
-            <RepositoryReadinessBadge adoption={adoption} requestSaved={requestSaved} showsDependencyCheck={checkControls?.onStop !== undefined} />
+            <RepositoryReadinessBadge adoption={adoption} activity={activity} requestSaved={requestSaved} showsDependencyCheck={checkControls?.onStop !== undefined} />
           )}
       </header>}
       {compactRecovery ? null : repositoryFindings}
@@ -408,7 +414,7 @@ export function AdoptionPanel({
 
       {checkControls === undefined ? null : (
         <DependencyCheckSection
-          adoption={adoption} openRequest={openRequest} discoverOpening={discoverOpening} controls={checkControls}
+          adoption={adoption} activity={activity} openRequest={openRequest} discoverOpening={discoverOpening} controls={checkControls}
           disabled={disabled} recoverFocus={discoverOpening ? undefined : recoverFocus}
         />
       )}
@@ -523,6 +529,7 @@ export function AdoptionPanel({
               </Button>
             ) : null}
           </div>
+          <RunningCheckLastFinished running={runningCheck} />
         </div>
       ) : next === "resolve_findings" ? (
         <div className="adoption-actions">

@@ -130,7 +130,7 @@ var ObservedRepositoryCheck = Type("ObservedRepositoryCheck", func() {
 	Attribute("check", String, "Which check holds the slot: dependencies selects Go modules, and baseline runs the module's tests.", func() {
 		Enum("dependencies", "baseline")
 	})
-	Attribute("observation", RunningRepositoryCheck, "Highbay's latest observation of the check, read with the slot.")
+	Attribute("observation", RepositoryCheckObservation, "Highbay's latest observation of the check, read with the slot.")
 	Required("check", "observation")
 })
 

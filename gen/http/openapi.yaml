@@ -24891,6 +24891,30 @@ definitions:
             - name
             - kind
             - definition
+    GoTestPackageResult:
+        title: GoTestPackageResult
+        type: object
+        properties:
+            package:
+                type: string
+                description: The Go import name from the package-level test event.
+                example: 7fk
+                minLength: 1
+            result:
+                type: string
+                description: The package passed, failed its build or tests, or was skipped by Go.
+                example: failed
+                enum:
+                    - passed
+                    - failed
+                    - skipped
+        description: A package completion the project owner sees with its check's package counts.
+        example:
+            package: 7fk
+            result: failed
+        required:
+            - package
+            - result
     GoTestPackages:
         title: GoTestPackages
         type: object
@@ -56360,16 +56384,18 @@ definitions:
                     - dependencies
                     - baseline
             observation:
-                $ref: '#/definitions/RunningRepositoryCheck'
+                $ref: '#/definitions/RepositoryCheckObservation'
         description: A baseline or design dependency check holding the slot, with Highbay's latest observation of it.
         example:
             check: baseline
             observation:
-                op_id: Deserunt tenetur nesciunt est minus architecto.
+                last_completed:
+                    package: 7fk
+                    result: failed
+                op_id: Laborum aut culpa qui impedit voluptates ut.
                 progress:
-                    type: unsaved
-                    value:
-                        reason: storage
+                    type: unobserved
+                    value: {}
         required:
             - check
             - observation
@@ -61655,6 +61681,79 @@ definitions:
                 value: {}
         required:
             - state
+    RepositoryCheckObservation:
+        title: RepositoryCheckObservation
+        type: object
+        properties:
+            last_completed:
+                $ref: '#/definitions/GoTestPackageResult'
+            op_id:
+                type: string
+                description: Operation ID of the running check this observation describes.
+                example: Laborum aut culpa qui impedit voluptates ut.
+            progress:
+                type: object
+                description: What the check reported last, that Highbay cannot observe it, or that Highbay is still saving its result. Only a check reporting preparing or testing can be stopped.
+                example:
+                    type: unobserved
+                    value: {}
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - preparing
+                        value:
+                            $ref: '#/definitions/RepositoryCheckPreparation'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - testing
+                        value:
+                            $ref: '#/definitions/GoTestPackages'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - unobserved
+                        value:
+                            $ref: '#/definitions/UnobservedRepositoryCheck'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - unsaved
+                        value:
+                            $ref: '#/definitions/UnsavedRepositoryCheck'
+                      required:
+                        - type
+                        - value
+        description: The project owner's observation of an operation, with a package result and its counts taken from one live report.
+        example:
+            last_completed:
+                package: 7fk
+                result: failed
+            op_id: Laborum aut culpa qui impedit voluptates ut.
+            progress:
+                type: unobserved
+                value: {}
+        required:
+            - op_id
+            - progress
     RepositoryCheckPreparation:
         title: RepositoryCheckPreparation
         type: object
@@ -81897,7 +81996,7 @@ definitions:
                 example: 7704542efcce2b9fb23190347d0a500a
                 pattern: ^[0-9a-f]{32}$
             running_check:
-                $ref: '#/definitions/RunningRepositoryCheck'
+                $ref: '#/definitions/RepositoryCheckObservation'
             state:
                 type: string
                 description: Progress of the isolated repair.
@@ -82015,11 +82114,13 @@ definitions:
                           resolved_version: o
             repair_id: 7704542efcce2b9fb23190347d0a500a
             running_check:
-                op_id: Deserunt tenetur nesciunt est minus architecto.
+                last_completed:
+                    package: 7fk
+                    result: failed
+                op_id: Laborum aut culpa qui impedit voluptates ut.
                 progress:
-                    type: unsaved
-                    value:
-                        reason: storage
+                    type: unobserved
+                    value: {}
             state: ready_for_approval
             target_branch: Occaecati distinctio nihil quod.
             worker_action: resume
@@ -91420,11 +91521,13 @@ definitions:
                               resolved_version: o
                 repair_id: 7704542efcce2b9fb23190347d0a500a
                 running_check:
-                    op_id: Deserunt tenetur nesciunt est minus architecto.
+                    last_completed:
+                        package: 7fk
+                        result: failed
+                    op_id: Laborum aut culpa qui impedit voluptates ut.
                     progress:
-                        type: unsaved
-                        value:
-                            reason: storage
+                        type: unobserved
+                        value: {}
                 state: ready_for_approval
                 target_branch: Occaecati distinctio nihil quod.
                 worker_action: resume

@@ -3894,7 +3894,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   // the operation in the list and in the announcement.
   const closedLine = (fact) => new RegExp(`activity-panel-separator">·</span> ${fact}</span>`);
   assert.match(repairActivity, closedLine("1 failed · 3 packages checked"));
-  assert.match(repairActivity, /Checking the original tests · Running tests: 3 packages checked, 1 failed\./);
+  assert.match(repairActivity, /Checking the original tests · 3 packages checked, 1 failed\./);
   assert.match(repairActivity, /data-tone="working"/);
   const unsavedRepairActivity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true, stageAgents: [], working: new Set(),
@@ -3934,10 +3934,10 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     address, changes: [{ change_id: "chg-1", summary: "Add CSV export" }], serviceTitles: new Map(),
     agents: { state: { agentMessageDrafts: new Map() } }, disconnected: false,
   }));
-  const observing = (check, opID, progress, address = { kind: "project" }) => slotActivity({
-    type: "progress", value: { check, observation: { op_id: opID, progress } },
+  const observing = (check, opID, progress, address = { kind: "project" }, last_completed) => slotActivity({
+    type: "progress", value: { check, observation: { op_id: opID, progress, ...(last_completed === undefined ? {} : { last_completed }) } },
   }, address);
-  const testsAt = (progress) => observing("baseline", baselineOp, progress);
+  const testsAt = (progress, lastCompleted) => observing("baseline", baselineOp, progress, { kind: "project" }, lastCompleted);
   const dependenciesAt = (progress, address = { kind: "project" }) => observing("dependencies", dependencyOp, progress, address);
   const stoppingCheck = (check) => slotActivity({ type: "stopping", value: { check } });
   const preparingReason = "Preparing the repository to read this commit’s Go module versions";
@@ -3948,12 +3948,14 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const earlierServer = "After a restart, Highbay can’t track or stop this check. This page updates automatically when it ends.";
   const otherCommitProgress = /9 packages checked|4 failed/;
   for (const [name, html, closed, open, tone, absent] of [
-    ["running tests", testsAt(testing(2, 0)),
-      "2 packages checked", "Checking baseline tests · Running tests: 2 packages checked.", "working", /Checking the repository/],
-    ["failing tests", testsAt(testing(14, 1)),
-      "1 failed · 14 packages checked", "Checking baseline tests · Running tests: 14 packages checked, 1 failed.", "working", /test packages/],
-    ["tests before their first package", testsAt(testing(0, 0)),
-      "No package checked yet", "Checking baseline tests · Running tests. No package checked yet.", "working", /0 packages/],
+    ["running tests", testsAt(testing(2, 0), { package: "example.com/orders/billing", result: "passed" }),
+      "2 packages checked", "Checking baseline tests · 2 packages checked. Last finished: example.com/orders/billing (Passed).", "working", /Checking the repository|Running tests:/],
+    ["failing tests", testsAt(testing(14, 1), { package: "example.com/orders/report", result: "failed" }),
+      "1 failed · 14 packages checked", "Checking baseline tests · 14 packages checked, 1 failed. Last finished: example.com/orders/report (Failed).", "working", /test packages|Running tests:/],
+    ["skipped package test", testsAt(testing(3, 0), { package: "example.com/orders/empty", result: "skipped" }),
+      "3 packages checked", "Checking baseline tests · 3 packages checked. Last finished: example.com/orders/empty (Skipped).", "working", /Checking the repository|Running tests:/],
+    ["tests before their first package", testsAt(testing(0, 0), { package: "example.com/orders/ignored", result: "passed" }),
+      "Running tests", "Checking baseline tests · Running tests.", "working", /0 packages|No package checked|Last finished:/],
     ["stopping tests", stoppingCheck("baseline"),
       "Stopping baseline tests", "Stopping baseline tests", "working", /Checking baseline tests|Running tests/],
     ["tests from an earlier server", testsAt(unobserved),
@@ -11767,13 +11769,14 @@ test("live check contact transitions update Activity once without heartbeat chur
     const built = buildSync({
       stdin: {
         contents: [
-          `export { confirmServerContact } from "./src/server-contact.ts";`,
+          `export { confirmServerContact, loseServerContact, noteServerAnswer } from "./src/server-contact.ts";`,
+          `export { selectRunningCheckObservation } from "./src/domain/check-progress.ts";`,
           `export { selectStageActivity } from "./src/workspace-stage-activity.ts";`,
           `export { WorkspaceActivity } from "./src/workspace-activity.tsx";`,
           `export { AdoptionPanel } from "./src/features/project/adoption-panel.tsx";`,
           `export { RepositoryMigrationPanel } from "./src/features/project/migration-panel.tsx";`,
           `export { UnconfirmedCheckNotice } from "./src/features/project/unconfirmed-check.tsx";`,
-          `export { RunningCheckBadge } from "./src/features/project/running-check-status.tsx";`,
+          `export { RunningCheckBadge, RunningCheckNotice } from "./src/features/project/running-check-status.tsx";`,
         ].join("\n"),
         resolveDir: dirname, loader: "ts",
       },
@@ -11786,7 +11789,8 @@ test("live check contact transitions update Activity once without heartbeat chur
       require: (id) => id.startsWith("@xterm/") || id.includes("model-viewer") ? {} : uiRequire(id),
     });
     const {
-      confirmServerContact, selectStageActivity, WorkspaceActivity, AdoptionPanel, RepositoryMigrationPanel, UnconfirmedCheckNotice, RunningCheckBadge,
+      confirmServerContact, loseServerContact, noteServerAnswer, selectRunningCheckObservation, selectStageActivity,
+      WorkspaceActivity, AdoptionPanel, RepositoryMigrationPanel, UnconfirmedCheckNotice, RunningCheckBadge, RunningCheckNotice,
     } = mod.exports;
 
     const commit = "a".repeat(40), opDep = "1".repeat(32), opBase = "2".repeat(32), opRep = "3".repeat(32);
@@ -11828,13 +11832,18 @@ test("live check contact transitions update Activity once without heartbeat chur
 
     try {
       const ws = wsFor(depWork);
-      confirmServerContact(ws, "v1", 1000);
+      confirmServerContact(ws, "v1");
       await renderActivity(ws);
       const observedMutations = [];
       const observer = new window.MutationObserver((records) => observedMutations.push(...records));
       observer.observe(rootEl, { subtree: true, childList: true, characterData: true, attributes: true });
       const commitsBeforeHeartbeats = activityCommits;
-      await React.act(async () => { confirmServerContact(ws, "v1", 5000); confirmServerContact(ws, "v1", 9000); });
+      await React.act(async () => { confirmServerContact(ws, "v1"); confirmServerContact(ws, "v1"); });
+      // An answer about a newer version moves the deadline and nothing else.
+      const deadline = () => timers.filter((t) => t.ms === 10_000 && !t.cleared);
+      const [beforeAnswer] = deadline();
+      await React.act(async () => { noteServerAnswer(); });
+      assert.ok(beforeAnswer.cleared && deadline().length === 1, "an unshown answer replaces the contact deadline");
       assert.equal(activityCommits - commitsBeforeHeartbeats, 0, "4s contact heartbeats trigger no Activity work");
       assert.equal(observedMutations.length, 0, "4s contact heartbeats cause no DOM or status-region churn");
       observer.disconnect();
@@ -11843,7 +11852,7 @@ test("live check contact transitions update Activity once without heartbeat chur
       const guide = { role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "active", has_terminal: false, terminal_managed: true, availability: "running" };
       const teamWithGuide = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [guide], recent_messages: [] };
       const mixedWs = wsFor([{ subject: { type: "project", value: {} }, work: [...depWork[0].work, agentActivityFixture("guide-1", "working")] }], { team: teamWithGuide });
-      await React.act(async () => { confirmServerContact(mixedWs, "v1", 10_000); });
+      await React.act(async () => { confirmServerContact(mixedWs, "v1"); });
       await renderActivity(mixedWs);
       await fireStale();
       assert.equal(document.querySelector("#highbay-agents-subject")?.textContent, "Highbay");
@@ -11851,8 +11860,19 @@ test("live check contact transitions update Activity once without heartbeat chur
       const staleToggleText = document.querySelector("#highbay-agents-toggle")?.textContent ?? "";
       assert.ok(staleToggleText.includes("No recent update") && !staleToggleText.includes("No recent update ·"));
       assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Comparing this commit’s Go module versions"));
-      assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Waiting for an update from Highbay."));
+      assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Waiting for current results."));
       assert.equal(document.querySelector(".ui-badge")?.textContent, "No recent update");
+      // Only a read the page shows ends a late or lost contact.
+      const deadlinesSet = () => timers.filter((t) => t.ms === 10_000).length;
+      const lateDeadlines = deadlinesSet();
+      await React.act(async () => { noteServerAnswer(); });
+      assert.equal(document.querySelector(".ui-badge")?.textContent, "No recent update", "an unshown answer ended a late contact");
+      assert.equal(deadlinesSet(), lateDeadlines, "an unshown answer restarted a late contact's deadline");
+      await React.act(async () => { loseServerContact(); });
+      const lostBadge = document.querySelector(".ui-badge")?.textContent;
+      await React.act(async () => { noteServerAnswer(); });
+      assert.equal(document.querySelector(".ui-badge")?.textContent, lostBadge, "an unshown answer ended reconnecting");
+      assert.equal(deadlinesSet(), lateDeadlines, "an unshown answer started a deadline while reconnecting");
 
       // Stale repair_check follows the same contact path; unbound project agent keeps "· Project".
       const repairWs = wsFor([{ subject: { type: "project", value: {} }, work: [{ actor: { type: "highbay", value: "repair_check" } }] }], {
@@ -11862,13 +11882,13 @@ test("live check contact transitions update Activity once without heartbeat chur
           running_check: { op_id: opRep, progress: { type: "testing", value: { finished: 2, failed: 0 } } },
         },
       });
-      await React.act(async () => { confirmServerContact(repairWs, "v1", 12_000); });
+      await React.act(async () => { confirmServerContact(repairWs, "v1"); });
       await renderActivity(repairWs);
       await fireStale();
       const staleRepairToggle = document.querySelector("#highbay-agents-toggle")?.textContent ?? "";
       assert.ok(staleRepairToggle.includes("No recent update") && !staleRepairToggle.includes("No recent update ·"));
       assert.ok(document.querySelector('[role="status"]')?.textContent.includes("2 packages checked"));
-      assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Waiting for an update from Highbay."));
+      assert.ok(document.querySelector('[role="status"]')?.textContent.includes("Waiting for current results."));
 
       // A post-merge migration recovery running_check shares the same contact tracking when adoption is absent.
       const recoveryWs = wsFor(depWork, {
@@ -11879,7 +11899,7 @@ test("live check contact transitions update Activity once without heartbeat chur
           recovery: depAdoption(depLive),
         },
       });
-      await React.act(async () => { confirmServerContact(recoveryWs, "v1", 15_000); });
+      await React.act(async () => { confirmServerContact(recoveryWs, "v1"); });
       await renderActivity(recoveryWs);
       await fireStale();
       assert.equal(document.querySelector(".ui-badge")?.textContent, "No recent update", "migration recovery running_check tracks stale server contact");
@@ -11888,14 +11908,14 @@ test("live check contact transitions update Activity once without heartbeat chur
 
       // Expanded Activity shares one dot tone across live, stale, idle, disconnected, and attention independently of active tab, and recovers lost card focus.
       const activityTabDot = () => document.querySelector('#highbay-agents [role="tab"] .activity-panel-dot');
-      await React.act(async () => { confirmServerContact(ws, "v1", 20_000); });
+      await React.act(async () => { confirmServerContact(ws, "v1"); });
       await renderActivity(ws, { open: true });
       assert.equal(activityTabDot()?.dataset.tone, "working");
       assert.equal(activityTabDot()?.hasAttribute("data-working"), false);
       assert.equal(activityTabDot()?.hasAttribute("data-needs-you"), false);
       await fireStale();
       assert.equal(activityTabDot()?.dataset.tone, "unconfirmed");
-      await React.act(async () => { confirmServerContact(ws, "v1", 25_000); });
+      await React.act(async () => { confirmServerContact(ws, "v1"); });
       await renderActivity(ws, { open: true });
       document.querySelector(".activity-panel-role").focus();
       await renderActivity(ws, { open: true, disconnected: true });
@@ -11931,9 +11951,89 @@ test("live check contact transitions update Activity once without heartbeat chur
       assert.equal(document.activeElement === other, true, "deliberate focus stays put when Stop disappears");
 
       const baseAdoption = (running_check) => ({ repository: repo, next_action: "wait_for_baseline", baseline: { op_id: opBase, commit, module_path: "example.com/orders", state: "running" }, running_check });
+      // selectRunningCheckObservation selects one whole Activity sample matching opID without mixing fallback counts.
+      const activityBaseObs = {
+        op_id: opBase,
+        progress: { type: "testing", value: { finished: 4, failed: 1 } },
+        last_completed: { package: "example.com/orders/internal/billing/invoices", result: "failed" },
+      };
+      const baseActivity = [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "repository_check", value: { state: { type: "progress", value: { check: "baseline", observation: activityBaseObs } } } } }] }];
+      const fallbackOlder = { op_id: opBase, progress: { type: "testing", value: { finished: 2, failed: 0 } } };
+      assert.strictEqual(selectRunningCheckObservation(opBase, baseActivity, fallbackOlder), activityBaseObs,
+        "matching Activity observation is selected whole over adoption fallback");
+      assert.strictEqual(selectRunningCheckObservation(opDep, baseActivity, depLive), depLive,
+        "mismatched Activity op_id does not leak into another check");
+      assert.strictEqual(selectRunningCheckObservation(opRep, baseActivity, depLive), undefined,
+        "mismatched fallback op_id is rejected");
+      assert.strictEqual(selectRunningCheckObservation(undefined, baseActivity, depLive), undefined,
+        "undefined op_id never leaks an unrelated fallback observation");
+
+      // RunningCheckNotice renders one linear cue, truthful full package results, and concise stale/reconnecting framing without timestamps.
+      const renderRunningAdoption = (runningCheck, activity) => React.act(async () => root.render(React.createElement(AdoptionPanel, {
+        adoption: baseAdoption(runningCheck), activity, disabled: false, startingBaseline: false, baselineError: null,
+        checkControls: controls, onRunBaseline: noop, onOpenOutput: noop, onRefresh: noop, renderFindingFiles: () => null,
+      })));
+      const zeroTesting = { op_id: opBase, progress: { type: "testing", value: { finished: 0, failed: 0 } } };
+      await React.act(async () => { confirmServerContact(wsFor([], { adoption: baseAdoption(zeroTesting) }), "v1"); });
+      await renderRunningAdoption(zeroTesting, []);
+      assert.equal(document.querySelector(".running-check-track")?.dataset.state, "live");
+      assert.equal(document.querySelector(".adoption-baseline-copy")?.textContent, "Running tests.");
+      assert.equal(document.querySelector(".running-check-last"), null);
+      assert.equal(rootEl.textContent?.includes("Highbay last answered"), false);
+
+      for (const [result, label] of [["passed", "Passed"], ["failed", "Failed"], ["skipped", "Skipped"]]) {
+        const obs = {
+          op_id: opBase,
+          progress: { type: "testing", value: { finished: 4, failed: result === "failed" ? 1 : 0 } },
+          last_completed: { package: "example.com/orders/internal/billing/invoices", result },
+        };
+        const obsActivity = [{ subject: { type: "project", value: {} }, work: [{ actor: { type: "repository_check", value: { state: { type: "progress", value: { check: "baseline", observation: obs } } } } }] }];
+        await React.act(async () => { confirmServerContact(wsFor(obsActivity, { adoption: baseAdoption(fallbackOlder) }), "v1"); });
+        await renderRunningAdoption(fallbackOlder, obsActivity);
+        const pkgEl = document.querySelector(".running-check-last-package");
+        const resEl = document.querySelector(".running-check-last-result");
+        const noticeText = document.querySelector(".adoption-baseline-copy")?.textContent ?? "";
+        assert.equal(pkgEl?.textContent, "example.com/orders/internal/billing/invoices", `${result}: full package rendered`);
+        assert.equal(pkgEl?.querySelectorAll("wbr").length, 4, `${result}: slash breakpoints inserted for clean path wrapping`);
+        assert.equal(pkgEl?.hasAttribute("title"), false, `${result}: no hover-only title clipping`);
+        assert.equal(resEl?.textContent, label, `${result}: readable result label`);
+        assert.equal(resEl?.dataset.result, result, `${result}: semantic data-result`);
+        assert.equal(noticeText.includes("4 packages checked") && !noticeText.includes("Running tests:"), true,
+          `${result}: count comes from Activity sample without repeated Running tests prefix`);
+        const actionsEl = document.querySelector(".adoption-actions");
+        const lastEl = document.querySelector(".running-check-last");
+        assert.ok(actionsEl !== null && lastEl !== null &&
+          (actionsEl.compareDocumentPosition(lastEl) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+          `${result}: last_completed renders below Stop so changing package lengths never move Stop`);
+      }
+
+      // Stale and reconnecting pause the track, mark last_completed stale, and omit duplicate reconnect lines when holds is absent.
+      await fireStale();
+      assert.equal(document.querySelector(".running-check-track")?.dataset.state, "paused");
+      assert.equal(document.querySelector(".running-check-last")?.hasAttribute("data-stale"), true);
+      assert.equal(document.querySelector(".adoption-baseline-copy")?.textContent.includes("Waiting for current results."), true);
+      assert.equal(rootEl.textContent?.includes("Highbay last answered"), false);
+      await React.act(async () => { loseServerContact(); });
+      assert.equal(document.querySelector(".running-check-track")?.dataset.state, "paused");
+      assert.equal(document.querySelector(".running-check-last")?.textContent,
+        "Last finished when last heard: example.com/orders/internal/billing/invoices Skipped");
+      await React.act(async () => root.render(React.createElement(RunningCheckNotice, {
+        running: activityBaseObs, id: "repair-notice-test",
+      })));
+      assert.equal(document.getElementById("repair-notice-test")?.textContent,
+        "4 packages checked, 1 failed, when last heard.");
+      assert.equal(rootEl.textContent?.includes("Reconnecting to Highbay."), false);
+
+      // Unobserved and unsaved checks never render a motion track or last_completed.
+      await renderRunningAdoption({ op_id: opBase, progress: { type: "unobserved", value: {} } }, []);
+      assert.equal(document.querySelector(".running-check-track"), null);
+      assert.equal(document.querySelector(".running-check-last"), null);
+
       await renderAdoption(baseAdoption({ op_id: opBase, progress: { type: "testing", value: { finished: 1, failed: 0 } } }));
       buttonNamed("Stop tests").focus();
       await renderAdoption(baseAdoption({ op_id: opBase, progress: { type: "unsaved", value: { reason: "no_space" } } }));
+      assert.equal(document.querySelector(".running-check-track"), null);
+      assert.equal(document.querySelector(".running-check-last"), null);
       assert.equal(document.activeElement === document.querySelector(".adoption-card h2"), true, "baseline Stop recovers to card heading");
 
       // Same-card and cross-card recovery using one marked destination under main.
@@ -23360,6 +23460,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "highbay-menu-in",
     "highbay-focus-wash",
     "highbay-count-bump",
+    "highbay-check-indeterminate",
     "highbay-check-settle",
     "highbay-pane-in",
     // The rail pane's top travels on the window scroll timeline between

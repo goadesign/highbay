@@ -27,17 +27,28 @@ type (
 	checkHelperProgress struct {
 		// Step names the work this check has reached.
 		Step string `json:"step"`
-		// Packages counts what go test reported. Present exactly when Step is
+		// Packages reports go test's package results. Present exactly when Step is
 		// checkStepTests.
-		Packages *goTestPackageCounts `json:"packages,omitempty"`
+		Packages *goTestProgress `json:"packages,omitempty"`
 	}
 
-	// goTestPackageCounts counts packages from go test's JSON events.
-	goTestPackageCounts struct {
+	// goTestProgress holds the package counts and their latest terminal result
+	// as one observation from go test's JSON events.
+	goTestProgress struct {
 		// Finished counts package-level pass, fail and skip events.
 		Finished int `json:"finished"`
 		// Failed counts package-level fail events.
 		Failed int `json:"failed"`
+		// LastCompleted is absent before the first package result.
+		LastCompleted *goTestPackageResult `json:"last_completed,omitempty"`
+	}
+
+	// goTestPackageResult identifies the package and terminal action Go reported.
+	goTestPackageResult struct {
+		// Package is Go's import name for the checked package.
+		Package string `json:"package"`
+		// Action is Go's package-level pass, fail, or skip event.
+		Action string `json:"action"`
 	}
 
 	// checkHelperStream receives a helper's stdout while the helper runs:
@@ -108,8 +119,8 @@ type (
 	runningRepairCheck struct {
 		// opID names this candidate or original test execution.
 		opID string
-		// progress is the phase the check reported or why its result is unsaved.
-		progress atomic.Pointer[genhighbay.RepositoryCheckProgress]
+		// observation is this operation's latest report for the owner.
+		observation atomic.Pointer[genhighbay.RepositoryCheckObservation]
 	}
 )
 
@@ -143,17 +154,17 @@ func (r *checkProgressReporter) step(step string) {
 	defer r.mu.Unlock()
 	r.latest, r.sent = checkHelperProgress{Step: step}, false
 	if step == checkStepTests {
-		r.latest.Packages = &goTestPackageCounts{}
+		r.latest.Packages = &goTestProgress{}
 	}
 	r.send()
 }
 
-// packages reports go test's package counts, at once when the interval since
-// the last record has passed and otherwise when it ends.
-func (r *checkProgressReporter) packages(counts goTestPackageCounts) {
+// packages reports go test's latest package observation, at once when the
+// interval since the last record has passed and otherwise when it ends.
+func (r *checkProgressReporter) packages(progress goTestProgress) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.latest = checkHelperProgress{Step: checkStepTests, Packages: &counts}
+	r.latest = checkHelperProgress{Step: checkStepTests, Packages: &progress}
 	r.sent = false
 	if r.closed || r.timer != nil {
 		return
@@ -295,9 +306,31 @@ func (p checkHelperProgress) validate() error {
 			return errors.New("progress for the module download carries package counts")
 		}
 	case checkStepTests:
-		counts := p.Packages
-		if counts == nil || counts.Failed < 0 || counts.Failed > counts.Finished {
+		progress := p.Packages
+		if progress == nil || progress.Failed < 0 || progress.Failed > progress.Finished {
 			return errors.New("progress for go test needs valid package counts")
+		}
+		last := progress.LastCompleted
+		if progress.Finished == 0 {
+			if last != nil {
+				return errors.New("progress for go test reports a package before any finished")
+			}
+			return nil
+		}
+		if last == nil || last.Package == "" {
+			return errors.New("progress for go test lacks a named completed package")
+		}
+		switch last.Action {
+		case "pass", "skip":
+			if progress.Failed == progress.Finished {
+				return errors.New("the latest go test package result disagrees with the package counts")
+			}
+		case "fail":
+			if progress.Failed == 0 {
+				return errors.New("the latest go test package result disagrees with the package counts")
+			}
+		default:
+			return errors.New("progress for go test needs a terminal package action")
 		}
 	default:
 		return fmt.Errorf("unknown check progress step %q", p.Step)
@@ -315,6 +348,25 @@ func (p checkHelperProgress) view() genhighbay.RepositoryCheckProgress {
 	return genhighbay.NewRepositoryCheckProgressPreparing(&genhighbay.RepositoryCheckPreparation{
 		Step: genhighbay.RepositoryCheckStep(p.Step),
 	})
+}
+
+// lastCompletedPackage returns the named result only for owner observations.
+// The progress counts shared with the Architect are projected separately.
+func (p checkHelperProgress) lastCompletedPackage() *genhighbay.GoTestPackageResult {
+	if p.Packages == nil || p.Packages.LastCompleted == nil {
+		return nil
+	}
+	last := p.Packages.LastCompleted
+	var result string
+	switch last.Action {
+	case "pass":
+		result = "passed"
+	case "fail":
+		result = "failed"
+	case "skip":
+		result = "skipped"
+	}
+	return &genhighbay.GoTestPackageResult{Package: last.Package, Result: result}
 }
 
 // beginRunningCheck starts observing the operation at its first preparation step.
@@ -430,22 +482,25 @@ func newRunningRepairCheck(opID string) *runningRepairCheck {
 
 // observe replaces this operation's report without blocking its helper.
 func (check *runningRepairCheck) observe(progress checkHelperProgress) {
-	view := progress.view()
-	check.progress.Store(&view)
+	check.observation.Store(&genhighbay.RepositoryCheckObservation{
+		OpID: check.opID, Progress: progress.view(), LastCompleted: progress.lastCompletedPackage(),
+	})
 }
 
 // reportUnsaved replaces progress after this check reaches a result that
 // could not be published. The check's helper has already returned.
 func (check *runningRepairCheck) reportUnsaved(err error) {
-	progress := genhighbay.NewRepositoryCheckProgressUnsaved(&genhighbay.UnsavedRepositoryCheck{
-		Reason: checkSaveFailure(err),
+	check.observation.Store(&genhighbay.RepositoryCheckObservation{
+		OpID: check.opID,
+		Progress: genhighbay.NewRepositoryCheckProgressUnsaved(&genhighbay.UnsavedRepositoryCheck{
+			Reason: checkSaveFailure(err),
+		}),
 	})
-	check.progress.Store(&progress)
 }
 
 // runningRepairProgress describes the operation still running in the saved
 // repair. A superseded report cannot describe a different check. Caller holds mu.
-func (c *ControlPlane) runningRepairProgress(repair testRepairRecord) *genhighbay.RunningRepositoryCheck {
+func (c *ControlPlane) runningRepairProgress(repair testRepairRecord) *genhighbay.RepositoryCheckObservation {
 	running := repair.recordedRunningCheck()
 	if running == nil {
 		return nil
@@ -454,5 +509,5 @@ func (c *ControlPlane) runningRepairProgress(repair testRepairRecord) *genhighba
 	if task == nil || task.repairCheck == nil || task.repairCheck.opID != running.OpID {
 		return nil
 	}
-	return &genhighbay.RunningRepositoryCheck{OpID: running.OpID, Progress: *task.repairCheck.progress.Load()}
+	return task.repairCheck.observation.Load()
 }

@@ -708,6 +708,11 @@ export interface GoSourceSymbol {
   name: string;
 }
 
+export interface GoTestPackageResult {
+  package: string;
+  result: "passed" | "failed" | "skipped";
+}
+
 export interface GoTestPackages {
   failed: number;
   finished: number;
@@ -914,7 +919,7 @@ export type NotComparedCommits = Record<string, never>;
 
 export interface ObservedRepositoryCheck {
   check: "dependencies" | "baseline";
-  observation: RunningRepositoryCheck;
+  observation: RepositoryCheckObservation;
 }
 
 export interface OpenDesignDocumentRequestBody {
@@ -1142,6 +1147,12 @@ export interface ReportedAgentActivity {
 
 export interface RepositoryCheckActivity {
   state: ({ "type": "progress"; "value": ObservedRepositoryCheck } | { "type": "stopping"; "value": StoppingRepositoryCheck } | { "type": "dependencies_passed"; "value": PassedDependencyCheck } | { "type": "service_imports"; "value": ServiceImportCheck });
+}
+
+export interface RepositoryCheckObservation {
+  last_completed?: GoTestPackageResult;
+  op_id: string;
+  progress: ({ "type": "preparing"; "value": RepositoryCheckPreparation } | { "type": "testing"; "value": GoTestPackages } | { "type": "unobserved"; "value": UnobservedRepositoryCheck } | { "type": "unsaved"; "value": UnsavedRepositoryCheck });
 }
 
 export interface RepositoryCheckPreparation {
@@ -2218,7 +2229,7 @@ export interface TestRepair {
   message?: string;
   reason: ({ "type": "failed_baseline"; "value": BaselineCheck } | { "type": "dependency_floor"; "value": DependencyFloorBlock });
   repair_id: string;
-  running_check?: RunningRepositoryCheck;
+  running_check?: RepositoryCheckObservation;
   state: "preparing" | "working" | "checking" | "ready_for_approval" | "interrupted" | "merging" | "merged" | "discarding" | "discarded" | "setup_failed";
   target_branch: string;
   worker_action: "none" | "resume" | "retry";
@@ -9552,6 +9563,27 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "GoTestPackageResult": {
+    "type": "object",
+    "required": [
+      "package",
+      "result"
+    ],
+    "properties": {
+      "package": {
+        "type": "string"
+      },
+      "result": {
+        "type": "string",
+        "enum": [
+          "passed",
+          "failed",
+          "skipped"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "GoTestPackages": {
     "type": "object",
     "required": [
@@ -10616,7 +10648,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         ]
       },
       "observation": {
-        "$ref": "#/$defs/RunningRepositoryCheck"
+        "$ref": "#/$defs/RepositoryCheckObservation"
       }
     },
     "additionalProperties": false
@@ -11743,6 +11775,103 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/ServiceImportCheck"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "RepositoryCheckObservation": {
+    "type": "object",
+    "required": [
+      "op_id",
+      "progress"
+    ],
+    "properties": {
+      "last_completed": {
+        "$ref": "#/$defs/GoTestPackageResult"
+      },
+      "op_id": {
+        "type": "string"
+      },
+      "progress": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RepositoryCheckPreparation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "testing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/GoTestPackages"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unobserved"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/UnobservedRepositoryCheck"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unsaved"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/UnsavedRepositoryCheck"
               }
             },
             "additionalProperties": false
@@ -17634,7 +17763,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "running_check": {
-        "$ref": "#/$defs/RunningRepositoryCheck"
+        "$ref": "#/$defs/RepositoryCheckObservation"
       },
       "state": {
         "type": "string",

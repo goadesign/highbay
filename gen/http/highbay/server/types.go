@@ -3260,7 +3260,7 @@ type StartTestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Live progress of the candidate check or a separate original test execution,
 	// identified by its operation ID. Present while this server runs that check.
-	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
+	RunningCheck *RepositoryCheckObservationResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
@@ -3291,7 +3291,7 @@ type ApproveTestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Live progress of the candidate check or a separate original test execution,
 	// identified by its operation ID. Present while this server runs that check.
-	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
+	RunningCheck *RepositoryCheckObservationResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
@@ -3322,7 +3322,7 @@ type DiscardTestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Live progress of the candidate check or a separate original test execution,
 	// identified by its operation ID. Present while this server runs that check.
-	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
+	RunningCheck *RepositoryCheckObservationResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
@@ -18797,18 +18797,31 @@ type ObservedRepositoryCheckResponseBody struct {
 	// runs the module's tests.
 	Check string `form:"check" json:"check" xml:"check"`
 	// Highbay's latest observation of the check, read with the slot.
-	Observation *RunningRepositoryCheckResponseBody `form:"observation" json:"observation" xml:"observation"`
+	Observation *RepositoryCheckObservationResponseBody `form:"observation" json:"observation" xml:"observation"`
 }
 
-// RunningRepositoryCheckResponseBody is used to define fields on response body
-// types.
-type RunningRepositoryCheckResponseBody struct {
+// RepositoryCheckObservationResponseBody is used to define fields on response
+// body types.
+type RepositoryCheckObservationResponseBody struct {
+	// The most recent package that Go reported finishing for this operation.
+	// Present after the first package completion while this server observes its
+	// tests.
+	LastCompleted *GoTestPackageResultResponseBody `form:"last_completed,omitempty" json:"last_completed,omitempty" xml:"last_completed,omitempty"`
 	// Operation ID of the running check this observation describes.
 	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
 	// What the check reported last, that Highbay cannot observe it, or that
 	// Highbay is still saving its result. Only a check reporting preparing or
 	// testing can be stopped.
 	Progress RepositoryCheckProgressResponseBody `form:"progress" json:"progress" xml:"progress"`
+}
+
+// GoTestPackageResultResponseBody is used to define fields on response body
+// types.
+type GoTestPackageResultResponseBody struct {
+	// The Go import name from the package-level test event.
+	Package string `form:"package" json:"package" xml:"package"`
+	// The package passed, failed its build or tests, or was skipped by Go.
+	Result string `form:"result" json:"result" xml:"result"`
 }
 
 // RepositoryCheckPreparationResponseBody is used to define fields on response
@@ -19737,6 +19750,17 @@ type BaselineCheckResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// RunningRepositoryCheckResponseBody is used to define fields on response body
+// types.
+type RunningRepositoryCheckResponseBody struct {
+	// Operation ID of the running check this observation describes.
+	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
+	// What the check reported last, that Highbay cannot observe it, or that
+	// Highbay is still saving its result. Only a check reporting preparing or
+	// testing can be stopped.
+	Progress RepositoryCheckProgressResponseBody `form:"progress" json:"progress" xml:"progress"`
+}
+
 // DependencyCheckResponseBody is used to define fields on response body types.
 type DependencyCheckResponseBody struct {
 	// Server-issued operation ID. Pass it to stop_repository_check while the check
@@ -19901,7 +19925,7 @@ type TestRepairResponseBody struct {
 	Candidate *RepairCandidateResponseBody `form:"candidate,omitempty" json:"candidate,omitempty" xml:"candidate,omitempty"`
 	// Live progress of the candidate check or a separate original test execution,
 	// identified by its operation ID. Present while this server runs that check.
-	RunningCheck *RunningRepositoryCheckResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
+	RunningCheck *RepositoryCheckObservationResponseBody `form:"running_check,omitempty" json:"running_check,omitempty" xml:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool `form:"diff_available" json:"diff_available" xml:"diff_available"`
@@ -48367,7 +48391,7 @@ func NewStartTestRepairResponseBody(res *highbay.TestRepair) *StartTestRepairRes
 		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
 	}
 	if res.RunningCheck != nil {
-		body.RunningCheck = marshalHighbayRunningRepositoryCheckToRunningRepositoryCheckResponseBody(res.RunningCheck)
+		body.RunningCheck = marshalHighbayRepositoryCheckObservationToRepositoryCheckObservationResponseBody(res.RunningCheck)
 	}
 	if res.Approval.Kind() != "" {
 		switch string(res.Approval.Kind()) {
@@ -48432,7 +48456,7 @@ func NewApproveTestRepairResponseBody(res *highbay.TestRepair) *ApproveTestRepai
 		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
 	}
 	if res.RunningCheck != nil {
-		body.RunningCheck = marshalHighbayRunningRepositoryCheckToRunningRepositoryCheckResponseBody(res.RunningCheck)
+		body.RunningCheck = marshalHighbayRepositoryCheckObservationToRepositoryCheckObservationResponseBody(res.RunningCheck)
 	}
 	if res.Approval.Kind() != "" {
 		switch string(res.Approval.Kind()) {
@@ -48497,7 +48521,7 @@ func NewDiscardTestRepairResponseBody(res *highbay.TestRepair) *DiscardTestRepai
 		body.Candidate = marshalHighbayRepairCandidateToRepairCandidateResponseBody(res.Candidate)
 	}
 	if res.RunningCheck != nil {
-		body.RunningCheck = marshalHighbayRunningRepositoryCheckToRunningRepositoryCheckResponseBody(res.RunningCheck)
+		body.RunningCheck = marshalHighbayRepositoryCheckObservationToRepositoryCheckObservationResponseBody(res.RunningCheck)
 	}
 	if res.Approval.Kind() != "" {
 		switch string(res.Approval.Kind()) {

@@ -8,7 +8,7 @@ import type { RepairCheck, TestRepair } from "../../types";
 import { shortCommit, type CheckDetails, type OpenCheckOutput } from "../../domain/adoption";
 import { SavedPatch } from "./saved-patch";
 import { CheckedFileSourceContent } from "./checked-file-source";
-import { RunningCheckBadge, RunningCheckNotice } from "./running-check-status";
+import { RunningCheckBadge, RunningCheckLastFinished, RunningCheckNotice } from "./running-check-status";
 import { displayFilePath } from "../../domain/file-paths";
 import {
   canDiscardTestRepair, isRunningOriginalTestProof, partitionRepairFiles,
@@ -293,6 +293,8 @@ export function TestRepairPanel({
       {!canApproveNow && error !== null ? (
         <p className="workspace-error" role="alert">{error}</p>
       ) : null}
+
+      <RunningCheckLastFinished running={running} />
 
       {candidate !== undefined ? (
         <div className="repair-evidence">

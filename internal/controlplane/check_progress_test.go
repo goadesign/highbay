@@ -36,8 +36,9 @@ type (
 func TestCheckHelperStream(t *testing.T) {
 	const (
 		modules = `{"progress":{"step":"modules"}}` + "\n"
-		tests   = `{"progress":{"step":"tests","packages":{"finished":2,"failed":1}}}` + "\n"
-		result  = `{"baseline":{"state":"tests_failed","message":"Go tests failed."}}` + "\n"
+		tests   = `{"progress":{"step":"tests","packages":{"finished":2,"failed":1,` +
+			`"last_completed":{"package":"example.com/store","action":"fail"}}}}` + "\n"
+		result = `{"baseline":{"state":"tests_failed","message":"Go tests failed."}}` + "\n"
 	)
 	for _, tc := range []struct {
 		name     string
@@ -52,7 +53,9 @@ func TestCheckHelperStream(t *testing.T) {
 			chunks: []string{modules[:9], modules[9:] + tests[:20], tests[20:] + result},
 			observed: []checkHelperProgress{
 				{Step: checkStepModules},
-				{Step: checkStepTests, Packages: &goTestPackageCounts{Finished: 2, Failed: 1}},
+				{Step: checkStepTests, Packages: &goTestProgress{
+					Finished: 2, Failed: 1, LastCompleted: &goTestPackageResult{Package: "example.com/store", Action: "fail"},
+				}},
 			},
 			state: "tests_failed",
 		},
@@ -86,6 +89,41 @@ func TestCheckHelperStream(t *testing.T) {
 			name: "more failed than finished packages", tool: checkToolBaseline,
 			chunks: []string{`{"progress":{"step":"tests","packages":{"finished":1,"failed":2}}}` + "\n", result},
 			err:    "valid package counts",
+		},
+		{
+			name: "zero finished has no package", tool: checkToolBaseline,
+			chunks:   []string{`{"progress":{"step":"tests","packages":{"finished":0,"failed":0}}}` + "\n", result},
+			observed: []checkHelperProgress{{Step: checkStepTests, Packages: &goTestProgress{}}},
+			state:    "tests_failed",
+		},
+		{
+			name: "missing package for a nonzero count", tool: checkToolBaseline,
+			chunks: []string{`{"progress":{"step":"tests","packages":{"finished":1,"failed":0}}}` + "\n", result},
+			err:    "lacks a named completed package",
+		},
+		{
+			name: "named package before any finished", tool: checkToolBaseline,
+			chunks: []string{`{"progress":{"step":"tests","packages":{"finished":0,"failed":0,` +
+				`"last_completed":{"package":"example.com/store","action":"pass"}}}}` + "\n", result},
+			err: "reports a package before any finished",
+		},
+		{
+			name: "empty package name", tool: checkToolBaseline,
+			chunks: []string{`{"progress":{"step":"tests","packages":{"finished":1,"failed":0,` +
+				`"last_completed":{"package":"","action":"skip"}}}}` + "\n", result},
+			err: "lacks a named completed package",
+		},
+		{
+			name: "a start is not a completed package", tool: checkToolBaseline,
+			chunks: []string{`{"progress":{"step":"tests","packages":{"finished":1,"failed":0,` +
+				`"last_completed":{"package":"example.com/store","action":"start"}}}}` + "\n", result},
+			err: "needs a terminal package action",
+		},
+		{
+			name: "latest package failed with no failure counted", tool: checkToolBaseline,
+			chunks: []string{`{"progress":{"step":"tests","packages":{"finished":1,"failed":0,` +
+				`"last_completed":{"package":"example.com/store","action":"fail"}}}}` + "\n", result},
+			err: "disagrees with the package counts",
 		},
 		{
 			name: "the source step, which only serve records", tool: checkToolBaseline,
@@ -132,16 +170,21 @@ func TestCheckHelperStream(t *testing.T) {
 }
 
 // TestCheckProgressReporter drives the helper's reporter on a fake clock: a
-// step goes out at once, the first counts too, later counts wait for the
-// interval, the latest counts still go out after a burst, and nothing
+// step goes out at once, the first package too, later results wait for the
+// interval, the latest result still goes out after a burst, and nothing
 // follows the result or a failed write.
 func TestCheckProgressReporter(t *testing.T) {
-	counts := func(finished, failed int) string {
+	line := func(progress goTestProgress) string {
 		raw, err := json.Marshal(checkHelperResult{Progress: &checkHelperProgress{
-			Step: checkStepTests, Packages: &goTestPackageCounts{Finished: finished, Failed: failed},
+			Step: checkStepTests, Packages: &progress,
 		}})
 		require.NoError(t, err)
 		return string(raw)
+	}
+	first := goTestProgress{Finished: 1, LastCompleted: &goTestPackageResult{Package: "example.com/a", Action: "pass"}}
+	second := goTestProgress{Finished: 2, LastCompleted: &goTestPackageResult{Package: "example.com/b", Action: "skip"}}
+	third := goTestProgress{
+		Finished: 3, Failed: 1, LastCompleted: &goTestPackageResult{Package: "example.com/c", Action: "fail"},
 	}
 	result := `{"baseline":{"state":"passed","message":"ok"}}` + "\n"
 	t.Run("burst then quiet", func(t *testing.T) {
@@ -151,11 +194,11 @@ func TestCheckProgressReporter(t *testing.T) {
 			defer r.close()
 			r.step(checkStepModules)
 			r.step(checkStepTests)
-			r.packages(goTestPackageCounts{Finished: 1})
-			r.packages(goTestPackageCounts{Finished: 2})
-			r.packages(goTestPackageCounts{Finished: 3, Failed: 1})
+			r.packages(first)
+			r.packages(second)
+			r.packages(third)
 			assert.Equal(t, []string{
-				`{"progress":{"step":"modules"}}`, counts(0, 0), counts(1, 0),
+				`{"progress":{"step":"modules"}}`, line(goTestProgress{}), line(first),
 			}, out.lines())
 			time.Sleep(checkProgressInterval - time.Nanosecond)
 			synctest.Wait()
@@ -164,8 +207,8 @@ func TestCheckProgressReporter(t *testing.T) {
 			synctest.Wait()
 			require.NoError(t, r.finish([]byte(result)))
 			assert.Equal(t, []string{
-				`{"progress":{"step":"modules"}}`, counts(0, 0), counts(1, 0), counts(3, 1), strings.TrimSuffix(result, "\n"),
-			}, out.lines(), "the latest counts go out when the interval ends, before the result")
+				`{"progress":{"step":"modules"}}`, line(goTestProgress{}), line(first), line(third), strings.TrimSuffix(result, "\n"),
+			}, out.lines(), "the latest package and counts go out together before the result")
 		})
 	})
 	t.Run("the result ends progress", func(t *testing.T) {
@@ -173,14 +216,14 @@ func TestCheckProgressReporter(t *testing.T) {
 			out := &progressRecorder{}
 			r := newCheckProgressReporter(out, checkProgressInterval)
 			r.step(checkStepTests)
-			r.packages(goTestPackageCounts{Finished: 1})
-			r.packages(goTestPackageCounts{Finished: 2})
+			r.packages(first)
+			r.packages(second)
 			require.NoError(t, r.finish([]byte(result)))
-			r.packages(goTestPackageCounts{Finished: 3})
+			r.packages(third)
 			r.step(checkStepModules)
 			time.Sleep(2 * checkProgressInterval)
 			synctest.Wait()
-			assert.Equal(t, []string{counts(0, 0), counts(1, 0), strings.TrimSuffix(result, "\n")}, out.lines())
+			assert.Equal(t, []string{line(goTestProgress{}), line(first), strings.TrimSuffix(result, "\n")}, out.lines())
 		})
 	})
 	t.Run("a failed write stops progress", func(t *testing.T) {
@@ -191,7 +234,7 @@ func TestCheckProgressReporter(t *testing.T) {
 			out.mu.Lock()
 			out.err = nil
 			out.mu.Unlock()
-			r.packages(goTestPackageCounts{Finished: 1})
+			r.packages(first)
 			time.Sleep(2 * checkProgressInterval)
 			synctest.Wait()
 			assert.Empty(t, out.lines())
@@ -205,7 +248,7 @@ func TestCheckProgressReporter(t *testing.T) {
 // it belongs to and ends with it.
 func TestObserveCheckProgress(t *testing.T) {
 	c := &ControlPlane{}
-	tests := checkHelperProgress{Step: checkStepTests, Packages: &goTestPackageCounts{Finished: 4}}
+	tests := checkHelperProgress{Step: checkStepTests, Packages: &goTestProgress{Finished: 4}}
 	c.observeCheckProgress("a", tests)
 	assert.Nil(t, c.runningCheck.Load(), "no progress before the check is accepted")
 	assert.False(t, c.canStopRepositoryCheck("a"))
@@ -264,24 +307,43 @@ func TestRunningRepairProgress(t *testing.T) {
 	repair := testRepairRecord{ID: repairID, State: "checking", Candidate: &genhighbay.RepairCandidate{
 		CandidateCheck: &genhighbay.RepairCheck{OpID: "candidate", State: "running"},
 	}}
-	candidate.observe(checkHelperProgress{Step: checkStepTests, Packages: &goTestPackageCounts{Finished: 4}})
+	candidate.observe(checkHelperProgress{Step: checkStepTests, Packages: &goTestProgress{
+		Finished: 4, LastCompleted: &goTestPackageResult{Package: "example.com/shop/candidate", Action: "pass"},
+	}})
 	running := c.runningRepairProgress(repair)
 	require.NotNil(t, running)
 	tests, ok := running.Progress.AsTesting()
 	require.True(t, ok)
 	assert.Equal(t, 4, tests.Finished)
+	assert.Equal(t, &genhighbay.GoTestPackageResult{Package: "example.com/shop/candidate", Result: "passed"}, running.LastCompleted)
 
 	repair.Candidate.CandidateCheck.State = "passed"
 	repair.Candidate.OriginalTestProof = &genhighbay.RepairCheck{OpID: "original", State: "running"}
 	assert.Nil(t, c.runningRepairProgress(repair), "outdated candidate output cannot describe the original tests")
 	c.repositoryWork.repairCheck = proof
-	candidate.observe(checkHelperProgress{Step: checkStepTests, Packages: &goTestPackageCounts{Finished: 9}})
+	candidate.observe(checkHelperProgress{Step: checkStepTests, Packages: &goTestProgress{Finished: 9}})
 	running = c.runningRepairProgress(repair)
 	require.NotNil(t, running)
 	assert.Equal(t, "original", running.OpID)
 	preparing, ok := running.Progress.AsPreparing()
 	require.True(t, ok)
 	assert.EqualValues(t, checkStepSource, preparing.Step)
+	assert.Nil(t, running.LastCompleted)
+	proof.observe(checkHelperProgress{Step: checkStepTests, Packages: &goTestProgress{
+		Finished: 1, Failed: 1, LastCompleted: &goTestPackageResult{Package: "example.com/shop/original", Action: "fail"},
+	}})
+	running = c.runningRepairProgress(repair)
+	require.NotNil(t, running)
+	assert.Equal(t, "original", running.OpID)
+	tests, ok = running.Progress.AsTesting()
+	require.True(t, ok)
+	assert.Equal(t, &genhighbay.GoTestPackages{Finished: 1, Failed: 1}, tests)
+	assert.Equal(t, &genhighbay.GoTestPackageResult{Package: "example.com/shop/original", Result: "failed"}, running.LastCompleted)
+	proof.reportUnsaved(unix.ENOSPC)
+	running = c.runningRepairProgress(repair)
+	require.NotNil(t, running)
+	assert.Equal(t, genhighbay.RepositoryCheckProgressKindUnsaved, running.Progress.Kind())
+	assert.Nil(t, running.LastCompleted)
 	_, ok = c.runningCheckProgress(c.runningCheck.Load(), "baseline").AsPreparing()
 	assert.True(t, ok, "the first-use check remains independent")
 

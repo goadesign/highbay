@@ -381,7 +381,9 @@ func (c *ControlPlane) slotCheckActivity(
 		check := saved.Stopped[stop].Check
 		if saving := c.stoppingCheckProgress(observed, active); saving != nil {
 			state = genhighbay.NewRepositoryCheckActivityStateProgress(
-				&genhighbay.ObservedRepositoryCheck{Check: check, Observation: saving},
+				&genhighbay.ObservedRepositoryCheck{Check: check, Observation: &genhighbay.RepositoryCheckObservation{
+					OpID: saving.OpID, Progress: saving.Progress,
+				}},
 			)
 		} else {
 			state = genhighbay.NewRepositoryCheckActivityStateStopping(
@@ -396,10 +398,14 @@ func (c *ControlPlane) slotCheckActivity(
 	case check == stoppedDependencies && saved.Dependencies.State == "passed":
 		state = genhighbay.NewRepositoryCheckActivityStateDependenciesPassed(&genhighbay.PassedDependencyCheck{})
 	case check != "":
+		observation := &genhighbay.RepositoryCheckObservation{
+			OpID: active, Progress: c.runningCheckProgress(observed, active),
+		}
+		if observation.Progress.Kind() == genhighbay.RepositoryCheckProgressKindTesting {
+			observation.LastCompleted = observed.progress.lastCompletedPackage()
+		}
 		state = genhighbay.NewRepositoryCheckActivityStateProgress(&genhighbay.ObservedRepositoryCheck{
-			Check: check, Observation: &genhighbay.RunningRepositoryCheck{
-				OpID: active, Progress: c.runningCheckProgress(observed, active),
-			},
+			Check: check, Observation: observation,
 		})
 	default:
 		return nil

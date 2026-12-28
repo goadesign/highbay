@@ -60,3 +60,20 @@ var RunningRepositoryCheck = Type("RunningRepositoryCheck", func() {
 	})
 	Required("op_id", "progress")
 })
+
+// GoTestPackageResult is the latest package completion Go reported to a check.
+var GoTestPackageResult = Type("GoTestPackageResult", func() {
+	Description("A package completion the project owner sees with its check's package counts.")
+	Attribute("package", String, "The Go import name from the package-level test event.", func() { MinLength(1) })
+	Attribute("result", String, "The package passed, failed its build or tests, or was skipped by Go.", func() {
+		Enum("passed", "failed", "skipped")
+	})
+	Required("package", "result")
+})
+
+// RepositoryCheckObservation is a live check report for the project owner.
+var RepositoryCheckObservation = Type("RepositoryCheckObservation", func() {
+	Description("The project owner's observation of an operation, with a package result and its counts taken from one live report.")
+	Extend(RunningRepositoryCheck)
+	Attribute("last_completed", GoTestPackageResult, "The most recent package that Go reported finishing for this operation. Present after the first package completion while this server observes its tests.")
+})
