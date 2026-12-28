@@ -16,8 +16,10 @@ import (
 
 // RunChecksAgain starts a checks-only build at the checked-out project commit
 // and retains the earlier merge under its original target. Once the build is
-// saved, its setup runs even when the save's flush failed, and every later
-// failure is a fault, never a declared refusal saying that nothing changed.
+// saved, its setup runs even when the save could not finish (a failed flush,
+// or files of the build it closed that Highbay couldn't remove), and every
+// later failure is a fault, never a declared refusal saying that nothing
+// changed.
 func (c *ControlPlane) RunChecksAgain(
 	ctx context.Context, p *genhighbay.RunChecksAgainPayload,
 ) (*genhighbay.BuildTargetProgress, error) {

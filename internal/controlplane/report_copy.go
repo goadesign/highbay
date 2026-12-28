@@ -254,8 +254,9 @@ func (c *ControlPlane) recheckReportedTesterCopy(
 // any review, naming retry, until it returns, and any other gone copy saves
 // id's could_not_run verdict and answers with its reason, which the page
 // shows after reading the build again. A verdict whose save published but
-// failed to flush is a fault (buildEffectFault) naming the same reason, so
-// the page reads the build again instead of taking it as a refusal. Any
+// did not finish (savePublished) is a fault (buildEffectFault) naming the
+// same reason and the risk the failure leaves (publishedSaveCaveat), so the
+// page reads the build again instead of taking it as a refusal. Any
 // other err returns as it is. The caller holds reportMu.
 func (c *ControlPlane) refuseGoneReportCopy(
 	ctx context.Context, id reportIdentity, review selectedCopyReview, retry string, err error,

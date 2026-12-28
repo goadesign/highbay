@@ -9819,7 +9819,8 @@ test("Button keeps the person's place: a reconnect or their own request ignores 
 });
 
 test("a reply to Run checks again, Retry build setup or Check again that settles nothing keeps the server's answer, or stays unknown until its facts change", () => {
-  const { settlesFromRead, pressNotice, placePressNotice, pressNoticeText } = bundleChannelModule("src/workspace-build-unconfirmed.ts");
+  const { settlesFromRead, pressNotice, keptPressNotice, placePressNotice, pressNoticeText } =
+    bundleChannelModule("src/workspace-build-unconfirmed.ts");
   const checks = { operation: "run_checks_again", payload: { target_id: "merged-1" } };
   const retry = { operation: "finish_build_setup", payload: { target_id: "target-2" } };
   const recheck = { operation: "check_build_working_copy", payload: { target_id: "target-2", review_id: "review-1" } };
@@ -9876,22 +9877,27 @@ test("a reply to Run checks again, Retry build setup or Check again that settles
   ], [undefined, undefined, undefined, undefined]);
   assert.notEqual(pressNotice(recheck, read({ open: "refunds" }),
     read({ open: "refunds", blockers: [review("10:00"), { ...review("10:05"), blocker: { ...review("10:05").blocker, id: "review-2" } }] }), lost), undefined);
-  // A later read keeps the unknown notice beside its control while those facts
-  // hold, and drops it once they change, as when a late reply or another tab's
-  // press opens the build.
+  // Later reads keep the unknown notice beside its control while those facts
+  // hold, and end it once they change, as when a late reply or another tab's
+  // press opens the build. It doesn't come back when a read shows the same
+  // facts again, as when the setup started and stopped again the same way.
   // where names, in this realm, where placePressNotice put a notice and what
-  // the moved notice says.
+  // the moved notice says; after is the notice that the reads keep.
   const where = (notice, shown) => {
     const placed = placePressNotice(notice, shown);
     return placed.beside !== undefined ? ["beside", placed.beside] : placed.build !== undefined ? ["build", said(placed.build)] : [];
   };
+  const after = (notice, reads) => reads.reduce((kept, shown) => keptPressNotice(kept, shown), notice);
   const pressed = pressNotice(checks, read(), read(), lost);
-  assert.deepEqual(where(pressed, read()), ["beside", pressed]);
-  assert.deepEqual(where(pressed, read({ merges: [], open: "refunds" })), []);
+  assert.deepEqual(where(after(pressed, [read(), read()]), read()), ["beside", pressed]);
+  assert.equal(after(pressed, [read({ merges: [], open: "refunds" })]), undefined);
   const setupPress = pressNotice(retry, read({ open: "refunds" }), read({ open: "refunds" }), lost);
-  assert.deepEqual(where(setupPress, read({ open: "refunds" })), ["beside", setupPress]);
-  assert.deepEqual(where(setupPress, read({ open: "refunds", setup: { state: "preparing", step: "prepare_workers" } })), []);
-  assert.deepEqual(where(undefined, read()), []);
+  const preparing = read({ open: "refunds", setup: { state: "preparing", step: "prepare_workers" } });
+  assert.deepEqual([
+    after(setupPress, [read({ open: "refunds" })]), after(setupPress, [preparing]),
+    after(setupPress, [read({ open: "refunds" }), preparing, read({ open: "refunds" })]),
+  ], [setupPress, undefined, undefined], "an unknown outcome ends at the read that shows its facts changed, for good");
+  assert.deepEqual([after(undefined, [read()]), where(undefined, read())], [undefined, []]);
 
   // The server's answer keeps its own words, whatever the read shows: beside
   // the control while it is still shown, as when the read failed and the page
@@ -9900,6 +9906,7 @@ test("a reply to Run checks again, Retry build setup or Check again that settles
   const moved = read({ open: "refunds", setup: { state: "preparing", step: "prepare_workers" } });
   const answered = pressNotice(retry, read({ open: "refunds" }), moved, fault);
   assert.equal(said(answered), warning);
+  assert.equal(after(answered, [moved, read({ open: "refunds" })]), answered, "no read ends the server's answer");
   assert.deepEqual(where(answered, moved), ["build", warning]);
   const unread = pressNotice(retry, read({ open: "refunds" }), read({ open: "refunds" }), fault);
   assert.deepEqual(where(unread, read({ open: "refunds" })), ["beside", unread]);

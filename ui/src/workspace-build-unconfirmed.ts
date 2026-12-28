@@ -12,12 +12,12 @@ import type { BuildOperation } from "./workspace-route";
 // took effect and what a failed disk write leaves at risk. Without an answer
 // the outcome is unknown. facts are the exact merged target, setup or review
 // (shownFacts) as the person saw them when they pressed. An unknown outcome
-// sits under the pressed control while a read shows those facts; once they
-// change, the build itself shows what happened, so it needs no notice. An
-// answer sits under the control while the control is shown, and moves to
-// Build's notice once it goes, so its warning stays readable. The page never
-// says which actor changed the facts: the press, another tab, or Highbay's
-// own recovery.
+// sits under the pressed control until a read shows those facts changed
+// (keptPressNotice): the build then shows what happened, and the notice ends,
+// even if a later read shows the same facts again. An answer sits under the
+// control while the control is shown, and moves to Build's notice once it
+// goes, so its warning stays readable. The page never says which actor
+// changed the facts: the press, another tab, or Highbay's own recovery.
 export type BuildPressNotice = PressedControl & { facts: string; answer?: string };
 
 // PlacedPressNotice is where a press notice shows on the current read: under
@@ -76,11 +76,19 @@ export function pressNotice(
   return facts === shownFacts(pressed, shown) ? { ...pressed, facts } : undefined;
 }
 
-// placePressNotice places notice for shown, the workspace the page shows now.
+// keptPressNotice is what remains of notice after read, a workspace the
+// server returned. An unknown outcome ends once read shows the press's facts
+// changed. The server's answer stays: it is a warning, not a guess.
+export function keptPressNotice(notice: BuildPressNotice | undefined, read: WorkspaceOverview): BuildPressNotice | undefined {
+  return notice === undefined || notice.answer !== undefined || shownFacts(notice, read) === notice.facts ? notice : undefined;
+}
+
+// placePressNotice places notice for shown, the workspace the page shows now,
+// whose read kept it (keptPressNotice).
 export function placePressNotice(notice: BuildPressNotice | undefined, shown: WorkspaceOverview | null): PlacedPressNotice {
   if (notice === undefined) return {};
   if (notice.answer !== undefined) return controlShown(notice, shown) ? { beside: notice } : { build: notice };
-  return shownFacts(notice, shown) === notice.facts ? { beside: notice } : {};
+  return { beside: notice };
 }
 
 // pressNoticeText says notice in the person's words. A press of Run checks

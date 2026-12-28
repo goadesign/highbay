@@ -410,8 +410,16 @@ const fetchChecks = page.win.fetch;
 const refused = "Highbay couldn’t start these checks.";
 let presses = 0;
 let releaseUnreadable;
+let hideMerge = false;
 page.win.fetch = async (url, init) => {
   const path = new URL(url, page.win.location.href).pathname;
+  if (hideMerge && path === "/workspace/overview") {
+    const reply = await fetchChecks(url, init);
+    if (reply.status !== 200) return reply;
+    const workspace = JSON.parse(await reply.text());
+    workspace.checkable_merges = [];
+    return {...reply, text: async () => JSON.stringify(workspace)};
+  }
   if (path !== retryPath || init?.method !== "POST") return fetchChecks(url, init);
   presses++;
   if (presses === 1) {
@@ -433,7 +441,7 @@ page.win.fetch = async (url, init) => {
     name: "fault", id: "checks-save-unflushed", message: answer, fault: true, temporary: false, timeout: false,
   }) };
 };
-const checks = await until(() => { const item = button(page, checksLabel); return item && !item.disabled && item; },
+let checks = await until(() => { const item = button(page, checksLabel); return item && !item.disabled && item; },
   "the page did not offer " + checksLabel);
 checks.focus();
 checks.click();
@@ -446,6 +454,22 @@ await until(() => page.$('section[aria-label="Merged"] [role="status"]')?.textCo
   "an unreadable reply did not leave its outcome unknown under the merge it named");
 expect(page.$('main[data-view="project"]') && presses === 1 && page.sent("POST", retryPath).length === 0,
   "an unreadable reply left Work or sent the press again");
+// A read that no longer offers the merge ends the unknown outcome, which
+// stays gone when a later read offers the merge again. Showing the tab again
+// reads the workspace without leaving the page.
+hideMerge = true;
+page.setHidden(true);
+page.setHidden(false);
+await until(() => !button(page, checksLabel) && !page.win.document.body.textContent.includes("couldn’t confirm"),
+  "a read that no longer offered the merge kept its unknown outcome");
+hideMerge = false;
+page.setHidden(true);
+page.setHidden(false);
+checks = await until(() => { const item = button(page, checksLabel); return item && !item.disabled && item; },
+  "the merge was not offered again");
+expect(!page.win.document.body.textContent.includes("couldn’t confirm") && presses === 1,
+  "an unknown outcome came back when a read showed its facts again");
+checks.focus();
 // The server's answer is kept in its own words. While the read shows no
 // build for the merge, the answer stays under the merge it names and the
 // page stays on Work.

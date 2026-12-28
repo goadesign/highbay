@@ -795,8 +795,16 @@ func TestRunChecksAgain(t *testing.T) {
 	})
 	_, err = cp.RunChecksAgain(user, &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(second.ID)})
 	assertRefused(t, err, "conflict")
+	// The checks-only build closes the taken build. A file where the merge
+	// comparisons folder belongs makes the removal of the taken build's
+	// comparison fail for every user after the new build is saved, so the
+	// answer is a fault that says so, and the build still opens.
+	comparisons := filepath.Join(cp.cards.dir, mergeReviewDirectory)
+	require.NoError(t, os.RemoveAll(comparisons))
+	require.NoError(t, os.WriteFile(comparisons, nil, 0o600))
 	_, err = cp.RunChecksAgain(user, &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(first.ID)})
-	require.NoError(t, err)
+	assertRefusalSays(t, err, "fault",
+		"Highbay opened a checks-only build for these changes, but Highbay couldn't remove files it no longer uses")
 	reopened := mustOpenBuildFile(t, cp)
 	assert.Equal(t, 5, reopened.Number)
 	assert.Equal(t, first.Agreements, reopened.newestAcceptedTarget().Agreements)

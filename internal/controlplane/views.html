@@ -130744,8 +130744,11 @@ if (pressed === void 0) return;
 let facts = shownFacts(pressed, pressedOn);
 return reply.body !== void 0 ? { ...pressed, facts, answer: reply.message } : facts === shownFacts(pressed, shown2) ? { ...pressed, facts } : void 0;
 }
+function keptPressNotice(notice, read) {
+return notice === void 0 || notice.answer !== void 0 || shownFacts(notice, read) === notice.facts ? notice : void 0;
+}
 function placePressNotice(notice, shown2) {
-return notice === void 0 ? {} : notice.answer !== void 0 ? controlShown(notice, shown2) ? { beside: notice } : { build: notice } : shownFacts(notice, shown2) === notice.facts ? { beside: notice } : {};
+return notice === void 0 ? {} : notice.answer !== void 0 ? controlShown(notice, shown2) ? { beside: notice } : { build: notice } : { beside: notice };
 }
 function pressNoticeText(notice, row) {
 let merge2 = notice.operation === "run_checks_again" ? mergeTitle(notice.agreements, row) : void 0;
@@ -150120,7 +150123,7 @@ announceProposalUpdate(selected, read.selected), read.selected !== void 0 && (se
 }
 }
 if (controller.signal.aborted) return !1;
-workspace = latest, placement.observe(latest), buildAdmission !== void 0 && pendingBuild?.payload !== buildAdmission.request && visibleAddition(buildAdmission.request, latest.open_build, void 0) && (buildAdmission = void 0), adoption.reconcileWorkspace(activeRepositoryChecks(latest), latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery), adoption.reconcileOpenBuild(latest.open_build), agents.reconcileRoles(latest.team.roles, latest.waiting), reconnecting = !1, confirmServerContact(latest), readError = null, documentDrafts.resume(), render(preserveStage || address !== current);
+workspace = latest, placement.observe(latest), buildPress = keptPressNotice(buildPress, latest), buildAdmission !== void 0 && pendingBuild?.payload !== buildAdmission.request && visibleAddition(buildAdmission.request, latest.open_build, void 0) && (buildAdmission = void 0), adoption.reconcileWorkspace(activeRepositoryChecks(latest), latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery), adoption.reconcileOpenBuild(latest.open_build), agents.reconcileRoles(latest.team.roles, latest.waiting), reconnecting = !1, confirmServerContact(latest), readError = null, documentDrafts.resume(), render(preserveStage || address !== current);
 let agreement = selected?.design?.snapshot.agreement?.state;
 return agents.state.waitingForInstalledChoices && (current.kind === "project" || agreement === "ready" || agreement === "skeptic_running") && agents.refreshInstalledChoices(), !0;
 }

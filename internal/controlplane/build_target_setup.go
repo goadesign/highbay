@@ -109,8 +109,10 @@ func buildEffectFault(ctx context.Context, err error, message string) error {
 // startPreparedBuildWorkers starts workers after releasing the copy turns.
 // The owner still receives a ready target if a worker cannot be started.
 // Every caller saved the target first, so a preparation that failed without
-// a saved stopped setup (the server stopping, or a failed or unflushed save of
-// its outcome) is a fault, never a refusal saying that nothing changed.
+// a saved stopped setup is a fault, never a refusal saying that nothing
+// changed: a wait for the copy turns that ran out of time, a failed read of
+// the build before preparing, the server stopping, or a failed or unflushed
+// save of the stopped setup.
 func (c *ControlPlane) startPreparedBuildWorkers(
 	ctx context.Context, team Team, targetID string, prepareErr error,
 ) (*genhighbay.BuildTargetProgress, error) {
@@ -119,7 +121,8 @@ func (c *ControlPlane) startPreparedBuildWorkers(
 		return nil, err
 	}
 	if prepareErr != nil && progress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindStopped {
-		return nil, buildEffectFault(ctx, prepareErr, "Highbay saved this build, but couldn't finish saving the outcome of its setup.")
+		return nil, buildEffectFault(ctx, prepareErr,
+			"Highbay saved this build, but its setup didn't finish, and Highbay couldn't record where it stopped.")
 	}
 	if progress.Paused {
 		if progress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindPreparing {

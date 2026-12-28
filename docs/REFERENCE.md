@@ -5429,9 +5429,13 @@ clears, the review leaves Build and Needs you. Highbay reissues the assignment
 or resumes checking the Tester's already submitted report. A replaced target returns `target_changed`
 (`409`). A busy copy or paused build returns `conflict` (`409`). If Git has
 an unfinished operation or an index lock, the response identifies it and Build
-keeps the last completed review. If the checkout or proposed update has changed,
-the check returns `conflict` and lets Highbay retry with a fresh check before
-writing. A missing copy, a folder Highbay can't verify as the worker's copy,
+keeps the last completed review. If the checkout or proposed update changed
+since the saved review, Highbay clears the review as it does when the
+obstruction clears, saves that, and returns `conflict`: it checks the next
+update before writing to the copy. If the Tester's folder no longer holds the
+copy its submitted report was made in, or Highbay can't verify that it does,
+Highbay saves that the report's check could not run and returns `conflict`
+with that reason. A missing copy, a folder Highbay can't verify as the worker's copy,
 a failed Git read or a record write that saved nothing returns `unavailable`
 (`503`). A result that was saved but whose save could not finish returns
 `fault` (`500`), with a message that says what was saved and what the failure
@@ -6069,11 +6073,14 @@ compares it with the latest accepted target, including one still in setup.
 | `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
 
 A `fault` (`500`) from a build control means the action may have changed the
-build. Its message says what took effect and what is at risk, for example
-"Highbay retried this build's setup, but a disk error means restarting this
-computer can undo it.", or "Highbay couldn't read the build after this
-action." `unavailable` (`503`) and the other declared refusals mean nothing
-was saved.
+build. Where Highbay knows what took effect, the message says so and what is
+at risk, for example "Highbay retried this build's setup, but a disk error
+means restarting this computer can undo it.", or "Highbay couldn't read the
+build after this action." From **Run checks again** and **Retry build
+setup**, `unavailable` (`503`) and the other declared refusals mean nothing
+was saved. From **Check again**, `unavailable` means nothing was saved, but a
+`conflict` (`409`) can follow a saved check, as
+[`check_build_working_copy`](#check_build_working_copy) describes.
 
 After a fault, or a lost or unreadable reply, to **Run checks again**,
 **Retry build setup** or **Check again**, Build reads the workspace again and
@@ -6086,13 +6093,20 @@ is safe: a finished setup refuses another retry with "Setup is already
 complete for this target.", and an open build refuses **Run checks again**
 with "Finish the open build before running these checks again."
 
-Whatever the reply to **Run checks again**, Build opens the build the press
-started once the workspace read shows it: a build with the merge's agreements
-in the same order, which after a confirmed press must also be the target the
-server accepted. A build another tab opened for other changes, or a target
-replaced since the reply, is not followed, and Work stays open. When that
-read fails, Build opens the accepted target of a confirmed press, and nothing
-after a lost reply.
+After **Run checks again**, Build follows the build the press started once
+the workspace read shows a build with the merge's agreements in the same
+order:
+
+- After a confirmed reply, that build must also be the target the server
+  accepted. A target replaced since the reply is not followed.
+- After a fault, or a lost or unreadable reply, a matching build shows that
+  the merge's checks are running, not which tab started them, and Build
+  opens it.
+- A build another tab opened for other changes is never followed, and Work
+  stays open.
+- When the read fails, Build opens the accepted target of a confirmed reply,
+  and nothing after a fault or a lost or unreadable reply.
+- A declared refusal shows the server's message and opens nothing.
 
 If an earlier target or dependency update stopped during setup, adding or
 setting aside an agreement saves the new selection and keeps the stopped step

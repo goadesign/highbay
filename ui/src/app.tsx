@@ -31,7 +31,7 @@ import { createAgentsController } from "./workspace-agents-controller";
 import { createSetAsideController } from "./workspace-set-aside-controller";
 import { createBriefController } from "./workspace-brief-controller";
 import { admissionNotice, buildErrorNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition, type BuildAdmissionNotice, type BuildErrorNotice } from "./workspace-build-admission";
-import { placePressNotice, pressNotice, pressNoticeText, settlesFromRead, type BuildPressNotice } from "./workspace-build-unconfirmed";
+import { keptPressNotice, placePressNotice, pressNotice, pressNoticeText, settlesFromRead, type BuildPressNotice } from "./workspace-build-unconfirmed";
 import { buildWorkspaceAgreementLists, checksBuild, hasMissingAgreementTitle, setAsideOffers } from "./workspace-build-agreements";
 import { createCompanionController } from "./workspace-companion-controller";
 import { createCurrentDesignReader } from "./workspace-current-design";
@@ -347,6 +347,7 @@ function openWorkspace(
     if (controller.signal.aborted) return false;
     workspace = latest;
     placement.observe(latest);
+    buildPress = keptPressNotice(buildPress, latest); // An unknown press outcome ends at the read that settles it.
     if (buildAdmission !== undefined && pendingBuild?.payload !== buildAdmission.request &&
         visibleAddition(buildAdmission.request, latest.open_build, undefined)) buildAdmission = undefined;
     adoption.reconcileWorkspace(activeRepositoryChecks(latest), latest.test_repair, latest.migration?.cleanup, latest.tester_check_recovery);
