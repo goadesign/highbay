@@ -360,6 +360,8 @@ func validateCopyUpdates(updates []workingCopyUpdate) error {
 }
 
 // validatePreparations checks current and legacy preparation records together.
+// A preparation starts after the checkout is gone, so the filesystem can give
+// the new folder the deleted checkout's device and inode.
 func (update workingCopyUpdate) validatePreparations() error {
 	prep := update.Preparation
 	legacy := update.Recreation
@@ -372,13 +374,12 @@ func (update workingCopyUpdate) validatePreparations() error {
 	if prep.Stage != "" {
 		if prep.Folder.Inode == 0 || prep.Registration.Inode == 0 ||
 			!commitIDPattern.MatchString(prep.Source.Head) || prep.Source.Index == "" ||
-			(prep.RegistrationID != "" && !workspaceTokenPattern.MatchString(prep.RegistrationID)) ||
-			(update.Advance.Folder != (testwriter.WorkingCopyFolder{}) && prep.Folder == update.Advance.Folder) {
+			(prep.RegistrationID != "" && !workspaceTokenPattern.MatchString(prep.RegistrationID)) {
 			return errors.New("the project has an invalid working copy preparation")
 		}
 	}
 	if (legacy.Stage == "") != (legacy.Folder == (testwriter.WorkingCopyFolder{})) ||
-		(legacy.Stage != "" && (legacy.Folder.Inode == 0 || legacy.Folder == update.Advance.Folder)) {
+		(legacy.Stage != "" && legacy.Folder.Inode == 0) {
 		return errors.New("the project has an invalid working copy recreation")
 	}
 	if update.PreparationToPreserve != "" && prep.Stage == "" && legacy.Stage == "" {
