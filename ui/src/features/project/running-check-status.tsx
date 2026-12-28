@@ -124,14 +124,12 @@ export function RunningCheckLastFinished({ running }: { running?: RepositoryChec
   const contactState = useCheckContactState(running?.op_id);
   const reconnecting = contactState === "reconnecting";
   const stale = contactState === "stale";
-  const lastCompleted = running === undefined ? undefined : runningCheckReport(running, reconnecting).lastCompleted;
+  const lastCompleted = running === undefined ? undefined : runningCheckReport(running).lastCompleted;
   if (lastCompleted === undefined) return null;
   const segments = lastCompleted.package.split("/");
   return (
     <p className="running-check-last" data-stale={stale || reconnecting || undefined}>
-      <span className="running-check-last-label">
-        {reconnecting ? "Last finished when last heard:" : "Last finished:"}
-      </span>{" "}
+      <span className="running-check-last-label">Last finished:</span>{" "}
       <code className="running-check-last-package">
         {segments.map((segment, index) => (
           <React.Fragment key={index}>

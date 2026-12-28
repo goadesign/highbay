@@ -134,14 +134,13 @@ export function runningCheckWaitLabel(
 // implies remaining work; the short count leads with failures, which a narrow
 // row must not cut off. A step's sentence says why the step runs when no
 // other line of its card does. A failed save says nothing about the check's
-// commands, which only its saved result reports. lastHeard dates a step or
-// count to the page's last answer from Highbay.
+// commands, which only its saved result reports. During reconnecting, the
+// step or counts are from the last update the page confirmed.
 export function runningCheckReport(
   { progress, last_completed }: RepositoryCheckObservation,
-  lastHeard = false,
+  reconnecting = false,
 ): RunningCheckReport {
-  const heard = lastHeard ? " when last heard" : "";
-  const observed = (fact: string) => lastHeard ? `Last heard: ${fact}` : fact;
+  const observed = (fact: string) => reconnecting ? `Last update: ${fact}` : fact;
   switch (progress.type) {
     case "preparing": {
       // The dependency check's card has no other line that says why it
@@ -160,27 +159,21 @@ export function runningCheckReport(
         repair_design: { fact: "Evaluating the committed design", sentence: "Evaluating the committed design" },
       } satisfies Record<typeof progress.value.step, { fact: string; sentence: string }>;
       const step = steps[progress.value.step];
-      return { fact: observed(step.fact), sentence: lastHeard ? `Last heard: ${step.sentence}.` : `${step.sentence}.` };
+      return { fact: observed(step.fact), sentence: `${observed(step.sentence)}.` };
     }
     case "testing": {
       const { finished, failed } = progress.value;
       if (finished === 0) {
-        return {
-          fact: observed("Running tests"),
-          sentence: lastHeard ? "Running tests when last heard." : "Running tests.",
-        };
+        const status = observed("Running tests");
+        return { fact: status, sentence: `${status}.` };
       }
       const checked = `${finished} ${finished === 1 ? "package" : "packages"} checked`;
       // A narrow row cuts its end, so the short form leads with failures.
       // Once results exist, omit the repeated "Running tests:" prefix because
       // the card heading, badge, and Activity label already name the check.
-      return failed === 0
-        ? { fact: observed(checked), sentence: `${checked}${heard}.`, lastCompleted: last_completed }
-        : {
-          fact: observed(`${failed} failed · ${checked}`),
-          sentence: `${checked}, ${failed} failed${heard && `,${heard}`}.`,
-          lastCompleted: last_completed,
-        };
+      const fact = failed === 0 ? checked : `${failed} failed · ${checked}`;
+      const sentence = failed === 0 ? checked : `${checked}, ${failed} failed`;
+      return { fact: observed(fact), sentence: `${observed(sentence)}.`, lastCompleted: last_completed };
     }
     case "unobserved":
       return {

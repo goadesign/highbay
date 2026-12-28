@@ -124103,8 +124103,8 @@ if (kind === "baseline") return "Baseline tests started earlier";
 if (kind === "dependencies") return "Dependency check started earlier";
 }
 }
-function runningCheckReport({ progress, last_completed }, lastHeard = !1) {
-let heard = lastHeard ? " when last heard" : "", observed = (fact) => lastHeard ? "Last heard: ".concat(fact) : fact;
+function runningCheckReport({ progress, last_completed }, reconnecting = !1) {
+let observed = (fact) => reconnecting ? "Last update: ".concat(fact) : fact;
 switch (progress.type) {
 case "preparing": {
 let step = {
@@ -124120,21 +124120,16 @@ sentence: "Comparing this commit\u2019s Go module versions with the versions Hig
 },
 repair_design: { fact: "Evaluating the committed design", sentence: "Evaluating the committed design" }
 }[progress.value.step];
-return { fact: observed(step.fact), sentence: lastHeard ? "Last heard: ".concat(step.sentence, ".") : "".concat(step.sentence, ".") };
+return { fact: observed(step.fact), sentence: "".concat(observed(step.sentence), ".") };
 }
 case "testing": {
 let { finished, failed } = progress.value;
-if (finished === 0)
-return {
-fact: observed("Running tests"),
-sentence: lastHeard ? "Running tests when last heard." : "Running tests."
-};
-let checked = "".concat(finished, " ").concat(finished === 1 ? "package" : "packages", " checked");
-return failed === 0 ? { fact: observed(checked), sentence: "".concat(checked).concat(heard, "."), lastCompleted: last_completed } : {
-fact: observed("".concat(failed, " failed \xB7 ").concat(checked)),
-sentence: "".concat(checked, ", ").concat(failed, " failed").concat(heard && ",".concat(heard), "."),
-lastCompleted: last_completed
-};
+if (finished === 0) {
+let status = observed("Running tests");
+return { fact: status, sentence: "".concat(status, ".") };
+}
+let checked = "".concat(finished, " ").concat(finished === 1 ? "package" : "packages", " checked"), fact = failed === 0 ? checked : "".concat(failed, " failed \xB7 ").concat(checked), sentence = failed === 0 ? checked : "".concat(checked, ", ").concat(failed, " failed");
+return { fact: observed(fact), sentence: "".concat(observed(sentence), "."), lastCompleted: last_completed };
 }
 case "unobserved":
 return {
@@ -129159,11 +129154,11 @@ holds === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { i
 ] });
 }
 function RunningCheckLastFinished({ running }) {
-let contactState = useCheckContactState(running?.op_id), reconnecting = contactState === "reconnecting", stale = contactState === "stale", lastCompleted = running === void 0 ? void 0 : runningCheckReport(running, reconnecting).lastCompleted;
+let contactState = useCheckContactState(running?.op_id), reconnecting = contactState === "reconnecting", stale = contactState === "stale", lastCompleted = running === void 0 ? void 0 : runningCheckReport(running).lastCompleted;
 if (lastCompleted === void 0) return null;
 let segments = lastCompleted.package.split("/");
 return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("p", { className: "running-check-last", "data-stale": stale || reconnecting || void 0, children: [
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("span", { className: "running-check-last-label", children: reconnecting ? "Last finished when last heard:" : "Last finished:" }),
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("span", { className: "running-check-last-label", children: "Last finished:" }),
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("code", { className: "running-check-last-package", children: segments.map((segment, index2) => /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)(import_react42.default.Fragment, { children: [
 index2 > 0 ? /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)(import_jsx_runtime63.Fragment, { children: [

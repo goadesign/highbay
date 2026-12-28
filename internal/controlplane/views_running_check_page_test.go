@@ -29,8 +29,8 @@ import (
 // gives the same count and last finished package. When a wait is held past ten
 // seconds it says no update arrived, keeping the count, the paused track, the
 // last finished package and Stop. The held wait's late answer restores contact.
-// A failed wait shows Reconnecting with the count and last finished package as
-// last heard, the paused track, and Stop disabled without what stopping holds,
+// A failed wait shows Reconnecting with the last update's count and package,
+// the paused track, and Stop disabled without what stopping holds,
 // while the tests report the second package. The retry shows that count and
 // second package. A wait that answers while the page reconnects after a failed
 // read is not contact: Reconnecting stays until a read succeeds. A reload shows
@@ -137,7 +137,6 @@ const staleWait = "Waiting for current results.";
 const one = "1 package checked.";
 const two = "2 packages checked.";
 const firstPkg = "Last finished: example.com/orders Passed";
-const firstPkgHeard = "Last finished when last heard: example.com/orders Passed";
 const secondPkg = "Last finished: example.com/orders/lookup Passed";
 const page = await openPage(origin, { link: input.link });
 const stale = page.holdTimeout(10000);
@@ -174,20 +173,20 @@ await showing(page, "the late answer did not restore contact", (view) =>
   view.head.includes("Running") && view.track === "live" && view.lastFinished === firstPkg && !view.lastStale &&
   view.copy[0] === one);
 
-// Disconnected: a failed wait pauses the track, marks the last-known package as last heard, and disables Stop.
+// Disconnected: a failed wait pauses the track, keeps the last package, and disables Stop.
 const retry = page.holdTimeout(4000);
 await control(origin, "reply", {
   key: wait, status: 500,
   body: { name: "fault", id: "x", message: "Disconnected.", temporary: false, timeout: false, fault: true },
 });
 view = await showing(page, "a failed wait did not show Reconnecting", (view) =>
-  view.head.includes("Reconnecting") && view.track === "paused" && view.lastFinished === firstPkgHeard && view.lastStale &&
+  view.head.includes("Reconnecting") && view.track === "paused" && view.lastFinished === firstPkg && view.lastStale &&
   view.stop === "disabled");
-expectCopy(view, ["1 package checked when last heard. Stop is available after reconnecting.", purpose], "Reconnecting");
+expectCopy(view, ["Last update: 1 package checked. Stop is available after reconnecting.", purpose], "Reconnecting");
 expect(JSON.stringify(view.described) === JSON.stringify([view.copy[0], holds]),
   "the disabled Stop lost part of its description: " + JSON.stringify(view.described));
 await control(origin, "act", { key: "release first" });
-expect(shown(page).lastFinished === firstPkgHeard, "the last finished package changed while reconnecting");
+expect(shown(page).lastFinished === firstPkg, "the last finished package changed while reconnecting");
 
 // Reconnected: the retry shows the count and package reported meanwhile.
 await retry();
@@ -212,7 +211,7 @@ await control(origin, "reply", {
 Array.from(page.$$(".adoption-baseline .adoption-actions button")).find((button) => button.textContent.trim() === "Stop tests").click();
 view = await showing(page, "the failed read after Stop did not show Reconnecting", (view) =>
   view.head.includes("Reconnecting") && view.track === "paused" &&
-  view.copy[0] === "2 packages checked when last heard. Stop is available after reconnecting." &&
+  view.copy[0] === "Last update: 2 packages checked. Stop is available after reconnecting." &&
   view.stop === "disabled");
 await control(origin, "hold", { key: "GET /workspace/overview" });
 await control(origin, "release", { key: wait });

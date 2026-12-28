@@ -12016,13 +12016,19 @@ test("live check contact transitions update Activity once without heartbeat chur
       await React.act(async () => { loseServerContact(); });
       assert.equal(document.querySelector(".running-check-track")?.dataset.state, "paused");
       assert.equal(document.querySelector(".running-check-last")?.textContent,
-        "Last finished when last heard: example.com/orders/internal/billing/invoices Skipped");
+        "Last finished: example.com/orders/internal/billing/invoices Skipped");
       await React.act(async () => root.render(React.createElement(RunningCheckNotice, {
         running: activityBaseObs, id: "repair-notice-test",
       })));
       assert.equal(document.getElementById("repair-notice-test")?.textContent,
-        "4 packages checked, 1 failed, when last heard.");
+        "Last update: 4 packages checked, 1 failed.");
       assert.equal(rootEl.textContent?.includes("Reconnecting to Highbay."), false);
+      await renderActivity(wsFor(baseActivity, { adoption: baseAdoption(fallbackOlder) }));
+      assert.ok(document.querySelector("#highbay-agents-toggle")?.textContent.includes("Last update: 1 failed · 4 packages checked"),
+        "the collapsed Agents observation still leads its counts with failures");
+      assert.ok(document.querySelector('[role="status"]')?.textContent.includes(
+        "Last update: 4 packages checked, 1 failed. Last finished: example.com/orders/internal/billing/invoices (Failed)."),
+        "the Activity announcement labels the last update once");
 
       // Unobserved and unsaved checks never render a motion track or last_completed.
       await renderRunningAdoption({ op_id: opBase, progress: { type: "unobserved", value: {} } }, []);
