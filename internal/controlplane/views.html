@@ -126477,7 +126477,7 @@ onRefresh
 }) {
 let repair = architecture?.separate_repair, linkedRepairID = acceptedDrawingReviewID(repair), abandonRepairID = repair?.type === "waiting" || repair?.type === "checkout_changed" && repair.value.step === "merge_repair" ? repair.value.change_id : void 0, scopeKey = JSON.stringify([changeID, revision, expectedCommit ?? ""]), [scoped, setScoped] = (0, import_react36.useState)(() => initialScopedRepairState(scopeKey, visit2));
 scoped.scope !== scopeKey || scoped.visit !== visit2 ? setScoped(initialScopedRepairState(scopeKey, visit2)) : scoped.confirmAbandon !== null && scoped.confirmAbandon.repairID !== abandonRepairID && setScoped({ ...scoped, confirmAbandon: null });
-let active = scoped.scope === scopeKey && scoped.visit === visit2 ? scoped : initialScopedRepairState(scopeKey, visit2), confirmation = active.confirmAbandon?.repairID === abandonRepairID ? active.confirmAbandon : null, [pendingAction, setPendingAction] = (0, import_react36.useState)(null), [importsOpener, setImportsOpener] = (0, import_react36.useState)(), choiceCheckboxID = (0, import_react36.useId)(), sectionHeadingRef = (0, import_react36.useRef)(null), recoverActionFocus = useFocusOnRemoval(sectionHeadingRef), recoverSectionFocus = useFocusOnRemoval(sectionHeadingRef, "h1[tabindex='-1'], h2[tabindex='-1']"), requiresReload = (0, import_react36.useContext)(WorkspaceReloadContext) !== void 0, writeAvailability = workspaceWriteAvailability(availability, requiresReload), mountedRef = (0, import_react36.useRef)(!0), scopeRef = (0, import_react36.useRef)(scopeKey), visitRef = (0, import_react36.useRef)(visit2), onNavigateRef = (0, import_react36.useRef)(onNavigate);
+let active = scoped.scope === scopeKey && scoped.visit === visit2 ? scoped : initialScopedRepairState(scopeKey, visit2), confirmation = active.confirmAbandon?.repairID === abandonRepairID ? active.confirmAbandon : null, [pendingAction, setPendingAction] = (0, import_react36.useState)(null), [importsOpener, setImportsOpener] = (0, import_react36.useState)(), choiceCheckboxID = (0, import_react36.useId)(), repairDescriptionID = (0, import_react36.useId)(), sectionHeadingRef = (0, import_react36.useRef)(null), recoverActionFocus = useFocusOnRemoval(sectionHeadingRef), recoverSectionFocus = useFocusOnRemoval(sectionHeadingRef, "h1[tabindex='-1'], h2[tabindex='-1']"), requiresReload = (0, import_react36.useContext)(WorkspaceReloadContext) !== void 0, writeAvailability = workspaceWriteAvailability(availability, requiresReload), mountedRef = (0, import_react36.useRef)(!0), scopeRef = (0, import_react36.useRef)(scopeKey), visitRef = (0, import_react36.useRef)(visit2), onNavigateRef = (0, import_react36.useRef)(onNavigate);
 scopeRef.current = scopeKey, visitRef.current = visit2, onNavigateRef.current = onNavigate, (0, import_react36.useEffect)(() => (mountedRef.current = !0, () => {
 mountedRef.current = !1;
 }), []);
@@ -126489,7 +126489,7 @@ if (active.pendingNavigation === null) return;
 let repairID = active.pendingNavigation;
 setScoped((prev) => prev.scope === scopeKey && prev.visit === visit2 && prev.pendingNavigation === repairID ? { ...prev, pendingNavigation: null } : prev), repair?.type === "waiting" && repair.value.change_id === repairID && onNavigateRef.current({ kind: "change", id: repairID });
 }, [active.pendingNavigation, repair, scopeKey, visit2]), !architectureNeedsReview(architecture, blockers)) return null;
-let evidenceBlocker = blockers.find(({ kind }) => kind === "architecture_evidence"), hasEvidenceBlocker = evidenceBlocker !== void 0, hasChoiceBlocker = blockers.some(({ kind }) => kind === "architecture_choice"), repairBlocker = blockers.find(({ kind }) => kind === "architecture_repair"), hasRepairBlocker = repairBlocker !== void 0, missingFlowBlocker = blockers.some(({ kind }) => kind === "missing_flow_or_example"), originalGap = architecture !== void 0 && (architecture.original.system_context === "missing" || architecture.original.services === "missing"), inheritedCount = architecture?.inherited_imports.type === "checked" ? architecture.inherited_imports.value.occurrences : void 0, hasInheritedImports = inheritedCount !== void 0 && inheritedCount > 0, importsUnavailable = architecture?.inherited_imports.type === "unavailable", pending = pendingAction !== null && pendingAction.scope === scopeKey && pendingAction.visit === visit2 ? pendingAction.op : null, busy = pending !== null, canAct = writeAvailability === "available" && !busy;
+let evidenceBlocker = blockers.find(({ kind }) => kind === "architecture_evidence"), hasEvidenceBlocker = evidenceBlocker !== void 0, hasChoiceBlocker = blockers.some(({ kind }) => kind === "architecture_choice"), repairBlocker = blockers.find(({ kind }) => kind === "architecture_repair"), hasRepairBlocker = repairBlocker !== void 0, missingFlowBlocker = blockers.some(({ kind }) => kind === "missing_flow_or_example"), originalGap = architecture !== void 0 && (architecture.original.system_context === "missing" || architecture.original.services === "missing"), inheritedCount = architecture?.inherited_imports.type === "checked" ? architecture.inherited_imports.value.occurrences : void 0, hasInheritedImports = inheritedCount !== void 0 && inheritedCount > 0, importsUnavailable = architecture?.inherited_imports.type === "unavailable", showOriginalProposal = linkedRepairID !== void 0 && (drawings.length > 0 || hasInheritedImports || importsUnavailable || hasEvidenceBlocker), reviewKeepsImports = hasInheritedImports ? " The drawing review leaves existing imports unchanged." : "", pending = pendingAction !== null && pendingAction.scope === scopeKey && pendingAction.visit === visit2 ? pendingAction.op : null, busy = pending !== null, canAct = writeAvailability === "available" && !busy;
 async function handleRefreshStatus() {
 if (busy || availability !== "available") return;
 let startedScope = scopeKey, startedVisit = visit2, samePlace = () => mountedRef.current && scopeRef.current === startedScope && visitRef.current === startedVisit;
@@ -126604,30 +126604,8 @@ standaloneRepairBlocker ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", 
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "proposal-architecture-copy", children: repairBlocker.message }),
 architecture === void 0 && repairBlocker.target_key !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(WorkspaceLink, { variant: "accent", address: { kind: "change", id: repairBlocker.target_key }, onNavigate, children: "Open original feature" }) }) : null
 ] }) : null,
-evidenceBlocker !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "proposal-architecture-copy", children: evidenceBlocker.message }) : originalGap && architecture !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "proposal-architecture-copy", children: describeOriginalGap(architecture) }) : null,
-drawings.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "workspace-actions", children: drawings.map((drawing) => /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(
-WorkspaceLink,
-{
-variant: "accent",
-address: designAddress({ kind: "architecture", viewKey: drawing.view_key }),
-onNavigate,
-children: [
-"Open ",
-drawing.title
-]
-},
-drawing.view_key
-)) }) : null,
-hasInheritedImports ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "proposal-architecture-imports", children: [
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "proposal-architecture-copy", children: inheritedCount === 1 ? "1 existing import in committed files conflicts with the proposed service boundaries." : "".concat(inheritedCount, " existing imports in committed files conflict with the proposed service boundaries.") }),
-expectedCommit === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "secondary", availability, onClick: (event) => {
-setImportsOpener(event.currentTarget), setScoped((prev) => ({ ...prev, importsOpen: !0 }));
-}, children: "Review affected files" }) })
-] }) : importsUnavailable && !hasEvidenceBlocker ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "proposal-architecture-copy", children: "Highbay could not finish comparing existing imports on the committed files." }) : null,
-repair?.type === "needs_finished_flow" ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "proposal-architecture-note", children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "proposal-architecture-copy", children: missingFlowBlocker ? "The starting architecture has no complete Flow to verify in a separate drawing review, and this proposal still needs a complete Flow. Request a design change so the Architect adds one first." : "The starting architecture has no complete Flow to verify in a separate drawing review. Review the drawings here and include the architecture with this feature, which supplies the complete Flow." }) }) : null,
-showRequestDesignChange ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "secondary", availability, onClick: onRequestDesignChange, children: "Request a design change" }) }) : null,
 linkedRepairID === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "proposal-architecture-repair", children: [
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "proposal-architecture-copy", children: drawingReviewDescription(repair) }),
+/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { id: repairDescriptionID, className: "proposal-architecture-copy", children: drawingReviewDescription(repair, hasInheritedImports) }),
 /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "workspace-actions", children: [
 repair?.type === "ready_to_continue" ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
 WorkspaceWriteButton,
@@ -126638,6 +126616,7 @@ availability,
 busy: pending === "continue",
 busyLabel: "Continuing\u2026",
 disabled: busy && pending !== "continue",
+"aria-describedby": repairDescriptionID,
 onClick: () => void handleContinueFeature(repair.value.change_id, repair.value.landed_commit),
 children: "Continue this feature"
 }
@@ -126656,6 +126635,29 @@ children: "Abandon drawing review"
 )
 ] })
 ] }),
+showOriginalProposal ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("h4", { className: "proposal-architecture-title", children: "Original proposal" }) : null,
+evidenceBlocker !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "proposal-architecture-copy", children: evidenceBlocker.message }) : linkedRepairID === void 0 && originalGap ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "proposal-architecture-copy", children: describeOriginalGap(architecture) }) : null,
+drawings.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "workspace-actions", children: drawings.map((drawing) => /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(
+WorkspaceLink,
+{
+variant: "accent",
+address: designAddress({ kind: "architecture", viewKey: drawing.view_key }),
+onNavigate,
+children: [
+"Open ",
+drawing.title
+]
+},
+drawing.view_key
+)) }) : null,
+hasInheritedImports ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "proposal-architecture-imports", children: [
+/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "proposal-architecture-copy", children: inheritedCount === 1 ? "1 import from the starting commit conflicts with this proposal\u2019s service boundaries." : "".concat(inheritedCount, " imports from the starting commit conflict with this proposal\u2019s service boundaries.") }),
+expectedCommit === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "secondary", availability, onClick: (event) => {
+setImportsOpener(event.currentTarget), setScoped((prev) => ({ ...prev, importsOpen: !0 }));
+}, children: "Review affected files" }) })
+] }) : importsUnavailable && !hasEvidenceBlocker ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "proposal-architecture-copy", children: "Highbay could not finish comparing existing imports on the committed files." }) : null,
+repair?.type === "needs_finished_flow" ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "proposal-architecture-note", children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "proposal-architecture-copy", children: missingFlowBlocker ? "The starting architecture has no complete Flow to verify in a separate drawing review, and this proposal still needs a complete Flow. Request a design change so the Architect adds one first." : "The starting architecture has no complete Flow to verify in a separate drawing review. Review the drawings here and include the architecture with this feature, which supplies the complete Flow." }) }) : null,
+showRequestDesignChange ? /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Button, { variant: "secondary", availability, onClick: onRequestDesignChange, children: "Request a design change" }) }) : null,
 hasChoiceBlocker && !hasEvidenceBlocker && !hasRepairBlocker && (canAcceptArchitecture || repair?.type === "available" && expectedCommit !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "proposal-architecture-choice", children: [
 canAcceptArchitecture ? /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("label", { className: "proposal-architecture-consent", htmlFor: choiceCheckboxID, children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(
@@ -126687,7 +126689,10 @@ onClick: () => void handleStartRepair(repair.value.repair_change_id),
 children: "Review drawings separately"
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime59.jsx)("p", { className: "proposal-architecture-copy", children: hasInheritedImports ? "Your feature waits until you merge the drawings. Imports stay unchanged." : "Your feature waits until you merge the drawings." })
+/* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("p", { className: "proposal-architecture-copy", children: [
+"Merge the drawings separately, then return here to continue this feature.",
+reviewKeepsImports
+] })
 ] }) : null
 ] }) : null,
 visibleUnconfirmed === null ? null : /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "proposal-architecture-feedback", children: [
@@ -126798,26 +126803,28 @@ children: "Refresh status"
 }
 function describeOriginalGap(architecture) {
 let missingOriginal = [];
-if (architecture.original.system_context === "missing" && missingOriginal.push("System context"), architecture.original.services === "missing" && missingOriginal.push("Services"), missingOriginal.length === 0) return "";
-let names = missingOriginal.join(" and ");
-return "The starting repository was missing ".concat(missingOriginal.length === 1 ? "a " : "").concat(names, " architecture ").concat(missingOriginal.length === 1 ? "drawing" : "drawings", ", which this proposal adds.");
+return architecture.original.system_context === "missing" && missingOriginal.push("System context"), architecture.original.services === "missing" && missingOriginal.push("Services"), missingOriginal.length === 0 ? "" : "This proposal adds missing ".concat(missingOriginal.join(" and "), " coverage.");
 }
 function keepConsentLabel(originalGap, inheritedCount) {
 let hasImports = inheritedCount !== void 0 && inheritedCount > 0, importsLabel = inheritedCount === 1 ? "1 existing import exception" : "".concat(inheritedCount ?? 0, " existing import exceptions");
 return originalGap && hasImports ? "Include the architecture drawings and accept ".concat(importsLabel, " with this feature") : hasImports ? "Accept ".concat(importsLabel, " with this feature") : "Include the architecture drawings with this feature";
 }
-function drawingReviewDescription(repair) {
+function drawingReviewDescription(repair, hasInheritedImports) {
+let continueImportNote = hasInheritedImports ? " Continuing doesn\u2019t accept any import exceptions." : "";
 switch (repair?.type) {
 case "waiting":
-return "Your feature waits until you merge the drawings. Your submitted request and this proposal stay readable here.";
+return "Merge the drawing review, then return here and choose Continue this feature.";
 case "checkout_changed":
-return checkoutChangedMessage(repair.value.branch, repair.value.commit, repair.value.step);
+return /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)(import_jsx_runtime59.Fragment, { children: [
+checkoutChangedMessage(repair.value.branch, repair.value.commit, repair.value.step),
+repair.value.step === "continue_feature" ? continueImportNote : ""
+] });
 case "landing_unavailable":
-return "Highbay couldn\u2019t confirm the merge for the separate drawing review. Your original proposal and submitted request stay readable here. Open the drawing review to inspect its merge.";
+return "Check the merge in the drawing review.";
 case "ready_to_continue":
-return "The separate drawing review merged. Continue this feature so the Architect updates this proposal on the merged drawings before Agreement.";
+return "Continue to have the Architect update your proposal with the merged drawings.".concat(continueImportNote);
 case "revising_feature":
-return "The Architect is updating this proposal on the merged drawings. Your submitted request and earlier review stay readable here. Agreement opens once the updated proposal arrives.";
+return "The Architect is updating your proposal with the merged drawings.";
 default:
 return null;
 }

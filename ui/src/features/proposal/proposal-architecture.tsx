@@ -212,6 +212,7 @@ export function ProposalArchitectureReview({
   const [pendingAction, setPendingAction] = useState<PendingRepairAction | null>(null);
   const [importsOpener, setImportsOpener] = useState<HTMLButtonElement>();
   const choiceCheckboxID = useId();
+  const repairDescriptionID = useId();
   const sectionHeadingRef = useRef<HTMLHeadingElement>(null);
   const recoverActionFocus = useFocusOnRemoval(sectionHeadingRef);
   const recoverSectionFocus = useFocusOnRemoval(sectionHeadingRef, "h1[tabindex='-1'], h2[tabindex='-1']");
@@ -268,6 +269,9 @@ export function ProposalArchitectureReview({
     ? architecture.inherited_imports.value.occurrences : undefined;
   const hasInheritedImports = inheritedCount !== undefined && inheritedCount > 0;
   const importsUnavailable = architecture?.inherited_imports.type === "unavailable";
+  const showOriginalProposal = linkedRepairID !== undefined &&
+    (drawings.length > 0 || hasInheritedImports || importsUnavailable || hasEvidenceBlocker);
+  const reviewKeepsImports = hasInheritedImports ? " The drawing review leaves existing imports unchanged." : "";
   const pending = pendingAction !== null && pendingAction.scope === scopeKey && pendingAction.visit === visit
     ? pendingAction.op : null;
   const busy = pending !== null;
@@ -426,10 +430,40 @@ export function ProposalArchitectureReview({
         </div>
       ) : null}
 
+      {linkedRepairID === undefined ? null : (
+        <div className="proposal-architecture-repair">
+          <p id={repairDescriptionID} className="proposal-architecture-copy">
+            {drawingReviewDescription(repair, hasInheritedImports)}
+          </p>
+          <div className="workspace-actions">
+            {repair?.type === "ready_to_continue" ? (
+              <WorkspaceWriteButton ref={recoverActionFocus} variant={prominent ? "primary" : "secondary"}
+                availability={availability} busy={pending === "continue"}
+                busyLabel="Continuing…" disabled={busy && pending !== "continue"}
+                aria-describedby={repairDescriptionID}
+                onClick={() => void handleContinueFeature(repair.value.change_id, repair.value.landed_commit)}>
+                Continue this feature
+              </WorkspaceWriteButton>
+            ) : null}
+            <WorkspaceLink variant="accent" address={{ kind: "change", id: linkedRepairID }} onNavigate={onNavigate}>
+              Open drawing review
+            </WorkspaceLink>
+            {abandonRepairID === undefined ? null : (
+              <Button ref={recoverActionFocus} variant="ghost" availability={availability} disabled={busy}
+                onClick={(event) => openAbandonConfirmation(abandonRepairID, event.currentTarget)}>
+                Abandon drawing review
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showOriginalProposal ? <h4 className="proposal-architecture-title">Original proposal</h4> : null}
+
       {/* Drawing coverage summary and deep links into Architecture views */}
       {evidenceBlocker !== undefined ? (
         <p className="proposal-architecture-copy">{evidenceBlocker.message}</p>
-      ) : originalGap && architecture !== undefined ? (
+      ) : linkedRepairID === undefined && originalGap ? (
         <p className="proposal-architecture-copy">{describeOriginalGap(architecture)}</p>
       ) : null}
       {drawings.length > 0 ? (
@@ -448,8 +482,8 @@ export function ProposalArchitectureReview({
         <div className="proposal-architecture-imports">
           <p className="proposal-architecture-copy">
             {inheritedCount === 1
-              ? "1 existing import in committed files conflicts with the proposed service boundaries."
-              : `${inheritedCount} existing imports in committed files conflict with the proposed service boundaries.`}
+              ? "1 import from the starting commit conflicts with this proposal’s service boundaries."
+              : `${inheritedCount} imports from the starting commit conflict with this proposal’s service boundaries.`}
           </p>
           {expectedCommit === undefined ? null : (
             <div className="workspace-actions">
@@ -488,31 +522,6 @@ export function ProposalArchitectureReview({
         </div>
       ) : null}
 
-      {linkedRepairID === undefined ? null : (
-        <div className="proposal-architecture-repair">
-          <p className="proposal-architecture-copy">{drawingReviewDescription(repair)}</p>
-          <div className="workspace-actions">
-            {repair?.type === "ready_to_continue" ? (
-              <WorkspaceWriteButton ref={recoverActionFocus} variant={prominent ? "primary" : "secondary"}
-                availability={availability} busy={pending === "continue"}
-                busyLabel="Continuing…" disabled={busy && pending !== "continue"}
-                onClick={() => void handleContinueFeature(repair.value.change_id, repair.value.landed_commit)}>
-                Continue this feature
-              </WorkspaceWriteButton>
-            ) : null}
-            <WorkspaceLink variant="accent" address={{ kind: "change", id: linkedRepairID }} onNavigate={onNavigate}>
-              Open drawing review
-            </WorkspaceLink>
-            {abandonRepairID === undefined ? null : (
-              <Button ref={recoverActionFocus} variant="ghost" availability={availability} disabled={busy}
-                onClick={(event) => openAbandonConfirmation(abandonRepairID, event.currentTarget)}>
-                Abandon drawing review
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* Explicit consent to keep architecture (when ready for Agreement) + optional separate drawing review */}
       {hasChoiceBlocker && !hasEvidenceBlocker && !hasRepairBlocker &&
         (canAcceptArchitecture || (repair?.type === "available" && expectedCommit !== undefined)) ? (
@@ -537,9 +546,7 @@ export function ProposalArchitectureReview({
                 Review drawings separately
               </WorkspaceWriteButton>
               <p className="proposal-architecture-copy">
-                {hasInheritedImports
-                  ? "Your feature waits until you merge the drawings. Imports stay unchanged."
-                  : "Your feature waits until you merge the drawings."}
+                Merge the drawings separately, then return here to continue this feature.{reviewKeepsImports}
               </p>
             </div>
           ) : null}
@@ -675,8 +682,7 @@ function describeOriginalGap(architecture: ProposalArchitecture): string {
   if (architecture.original.system_context === "missing") missingOriginal.push("System context");
   if (architecture.original.services === "missing") missingOriginal.push("Services");
   if (missingOriginal.length === 0) return "";
-  const names = missingOriginal.join(" and ");
-  return `The starting repository was missing ${missingOriginal.length === 1 ? "a " : ""}${names} architecture ${missingOriginal.length === 1 ? "drawing" : "drawings"}, which this proposal adds.`;
+  return `This proposal adds missing ${missingOriginal.join(" and ")} coverage.`;
 }
 
 // keepConsentLabel names the exact architecture commitment the person accepts.
@@ -696,18 +702,25 @@ function keepConsentLabel(originalGap: boolean, inheritedCount: number | undefin
 
 // drawingReviewDescription explains what the feature is waiting for and how
 // someone can advance the accepted drawing review.
-function drawingReviewDescription(repair: ProposalArchitecture["separate_repair"] | undefined): React.ReactNode {
+function drawingReviewDescription(
+  repair: ProposalArchitecture["separate_repair"] | undefined,
+  hasInheritedImports: boolean,
+): React.ReactNode {
+  const continueImportNote = hasInheritedImports ? " Continuing doesn’t accept any import exceptions." : "";
   switch (repair?.type) {
     case "waiting":
-      return "Your feature waits until you merge the drawings. Your submitted request and this proposal stay readable here.";
+      return "Merge the drawing review, then return here and choose Continue this feature.";
     case "checkout_changed":
-      return checkoutChangedMessage(repair.value.branch, repair.value.commit, repair.value.step);
+      return <>
+        {checkoutChangedMessage(repair.value.branch, repair.value.commit, repair.value.step)}
+        {repair.value.step === "continue_feature" ? continueImportNote : ""}
+      </>;
     case "landing_unavailable":
-      return "Highbay couldn’t confirm the merge for the separate drawing review. Your original proposal and submitted request stay readable here. Open the drawing review to inspect its merge.";
+      return "Check the merge in the drawing review.";
     case "ready_to_continue":
-      return "The separate drawing review merged. Continue this feature so the Architect updates this proposal on the merged drawings before Agreement.";
+      return `Continue to have the Architect update your proposal with the merged drawings.${continueImportNote}`;
     case "revising_feature":
-      return "The Architect is updating this proposal on the merged drawings. Your submitted request and earlier review stay readable here. Agreement opens once the updated proposal arrives.";
+      return "The Architect is updating your proposal with the merged drawings.";
     default:
       return null;
   }

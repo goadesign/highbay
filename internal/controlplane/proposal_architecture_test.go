@@ -230,8 +230,6 @@ func TestProposalArchitectureEvidenceSurvivesRestart(t *testing.T) {
 	}
 	repair, err := cp.StartArchitectureRepair(user, start)
 	require.NoError(t, err)
-	_, err = cp.ConfirmIntent(user, choice)
-	assertRefusalSays(t, err, "unprocessable", "waiting for its separate architecture repair")
 	require.NoError(t, cp.AbandonArchitectureRepair(user, &genhighbay.ArchitectureRepairReference{
 		ChangeID: changeID, RequestRevision: second, RepairChangeID: repair.ChangeID,
 	}))

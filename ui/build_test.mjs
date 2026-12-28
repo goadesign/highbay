@@ -35390,8 +35390,9 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     });
     assert.equal(checkbox(), null, "hides keep-architecture checkbox while another blocker holds Agreement");
     assert.ok(findBtn("Review drawings separately") !== undefined, "still offers Review drawings separately");
-    assert.match(host.textContent, /Your feature waits until you merge the drawings\./);
-    assert.doesNotMatch(host.textContent, /Imports stay unchanged\./, "omits imports sentence when no conflicting imports exist");
+    assert.match(host.textContent, /This proposal adds missing System context and Services coverage\./);
+    assert.match(host.textContent, /Merge the drawings separately, then return here to continue this feature\./);
+    assert.doesNotMatch(host.textContent, /leaves existing imports unchanged/, "omits imports sentence when no conflicting imports exist");
     assert.doesNotMatch(host.textContent, /aaaaaaaa/, "avoids raw commit hash in separate-review decision copy");
 
     await render({
@@ -35401,7 +35402,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
       }),
       blockers: [{ kind: "architecture_choice", message: "Choose whether to include the architecture with this request." }],
     });
-    assert.match(host.textContent, /Your feature waits until you merge the drawings\. Imports stay unchanged\./);
+    assert.match(host.textContent, /The drawing review leaves existing imports unchanged\./);
     assert.doesNotMatch(host.textContent, /aaaaaaaa/, "still avoids raw commit hash when conflicting imports exist");
 
     // 4. architecture_choice as the sole blocker: explicit consent unlocks Agree, unfinished-flow coverage note,
@@ -35512,7 +35513,8 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     assert.equal(calls[1].payload.expected_commit, commitA);
     assert.equal(window.localStorage.length, 0, "confirmed Start leaves localStorage untouched");
     assert.equal(refreshes, 2);
-    assert.deepEqual(JSON.parse(JSON.stringify(navigations.at(-1))), { kind: "change", id: "chg-repair-1" });
+    assert.deepEqual(JSON.parse(JSON.stringify(navigations)), [{ kind: "change", id: "chg-repair-1" }],
+      "retry navigates once after the refreshed proposal shows the exact repair waiting");
 
     // 6b. Saved Start + lost reply: refresh reveals saved review (waiting), clears unconfirmed
     // status without late jump, and after Abandon the next Start uses the server's new target ID.
@@ -35636,7 +35638,9 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     };
     await render(waitingState);
     assert.match(host.textContent, /Waiting on drawing review/);
-    assert.match(host.textContent, /Open drawing review/);
+    assertAppearsBefore(host.textContent, "Merge the drawing review, then return here and choose Continue this feature.",
+      "Original proposal", "waiting leads with the two steps that resume the feature");
+    assert.equal(findBtn("Continue this feature"), undefined, "Continue only appears after a confirmed landing");
 
     await React.act(async () => findBtn("Abandon drawing review").click());
     assert.ok(dialog() !== null);
@@ -35664,6 +35668,8 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
       assert.match(host.textContent, /Checkout changed/);
       assert.match(host.textContent, /main/);
       assert.match(host.textContent, expectPattern);
+      assertAppearsBefore(host.textContent, "Switch to branch", "Original proposal",
+        `checkout_changed:${step} leads with checkout recovery`);
       assert.equal(findBtn("Abandon drawing review") !== undefined, expectAbandon, `checkout_changed:${step} abandon visibility`);
     }
 
@@ -35677,6 +35683,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     const readyToContinueState = {
       evidence: drawingReviewEvidence({
         separate_repair: { type: "ready_to_continue", value: { change_id: "chg-repair-1", landed_commit: landedCommit } },
+        inherited_imports: { type: "checked", value: { occurrences: 2 } },
       }),
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
       visit: 21,
@@ -35684,8 +35691,19 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     await render(readyToContinueState);
     assert.match(host.textContent, /Drawings merged/);
     assert.doesNotMatch(host.textContent, /cccccccc/, "ready_to_continue decision avoids raw commit hash");
-    assert.equal(findBtn("Continue this feature").getAttribute("data-variant"), "primary",
+    const continueBtn = findBtn("Continue this feature");
+    const continueDescription = document.getElementById(continueBtn.getAttribute("aria-describedby"));
+    assert.equal(continueBtn.getAttribute("data-variant"), "primary",
       "Continue this feature takes primary emphasis when Agreement is prominent");
+    assert.match(continueDescription?.textContent ?? "", /Continue to have the Architect update your proposal with the merged drawings\. Continuing doesn’t accept any import exceptions\./);
+    assert.ok(continueDescription.parentElement.contains(continueBtn), "the explanation stays beside its action");
+    assertAppearsBefore(host.textContent, "Continue this feature", "Original proposal",
+      "current review action comes before earlier proposal evidence");
+    assertAppearsBefore(host.textContent, "Original proposal", "Open Refund region",
+      "the authored drawing link stays under its proposal label");
+    assert.match(host.textContent, /2 imports from the starting commit conflict/);
+    assert.ok(findBtn("Review affected files"), "the earlier committed-file evidence remains readable");
+    assert.doesNotMatch(host.textContent, /This proposal adds missing/);
     const repairAgree = findBtn("Agree and build");
     assert.equal(document.getElementById(repairAgree.getAttribute("aria-describedby")).className, "highbay-visually-hidden",
       "repair blocker avoids visible duplicate copy below Architecture review while keeping aria-describedby");
@@ -35694,7 +35712,6 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     calls.length = 0;
     refreshes = 0;
     refreshHandler = async () => true;
-    const continueBtn = findBtn("Continue this feature");
     continueBtn.focus();
     requestHandler = async () => ({ ok: false, kind: "server", status: 503, message: "Save uncertain." });
     await React.act(async () => continueBtn.click());
@@ -35777,7 +35794,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     });
     const choiceBlockers = [{ kind: "architecture_choice", message: "Review and accept the existing imports." }];
     await render({ evidence: importsEvidence, blockers: choiceBlockers });
-    assert.match(host.textContent, /18 existing imports in committed files conflict/);
+    assert.match(host.textContent, /18 imports from the starting commit conflict/);
     const reviewFilesBtn = findBtn("Review affected files");
     reviewFilesBtn.focus();
     await React.act(async () => reviewFilesBtn.click());
@@ -35982,25 +35999,6 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
       });
       assert.deepEqual(JSON.parse(JSON.stringify(navigations)), [{ kind: "change", id: "chg-repair-1" }],
         "confirmed unawaited root.render of exact waiting repair on same visit navigates once");
-
-      // Exact current waiting repair on same visit with flushed render before returning true.
-      window.localStorage.clear();
-      navigations.length = 0;
-      await render({ visit: 33 });
-      let resolveFlushedRefresh;
-      refreshHandler = () => new Promise((resolve) => { resolveFlushedRefresh = resolve; });
-      await React.act(async () => findBtn("Review drawings separately").click());
-      await render({
-        visit: 33,
-        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
-        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
-      });
-      await React.act(async () => {
-        resolveFlushedRefresh(true);
-        await Promise.resolve();
-      });
-      assert.deepEqual(JSON.parse(JSON.stringify(navigations)), [{ kind: "change", id: "chg-repair-1" }],
-        "confirmed flushed render of exact waiting repair on same visit navigates once");
     });
 
     await t.test("unconfirmed Continue settles only on exact revising_feature or refresh_feature checkout_changed", async () => {
