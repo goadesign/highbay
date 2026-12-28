@@ -45,6 +45,9 @@ export interface BuildTesterStatus {
   detail?: string;
   // step names who acts next on a stopped check, as GetBuild derives it.
   step?: string;
+  // note is the plain-English detail line for an assigned build when no
+  // blocker, notice, or rendered worker report provides more specific evidence.
+  note?: string;
   // preparation carries the server's typed recovery contract when preparing
   // required tests stopped before the Tester's first report.
   preparation?: TestPreparationRecovery;
@@ -368,10 +371,19 @@ export function buildTesterStatus(
       }
     }
     case "assigned":
-      return {
-        state: "assigned", label: "Writing tests", ready: false, active: true, attention: false,
-        owesWork: true, asksForReport: false,
-      };
+      return saved.test_writer.read
+        ? {
+            state: "assigned",
+            label: "Waiting for the test report",
+            note: "The Tester received the assignment. Highbay will check the tests when they’re submitted.",
+            ready: false, active: false, attention: false, owesWork: true, asksForReport: false,
+          }
+        : {
+            state: "assigned",
+            label: "Waiting for the Tester",
+            note: "The Tester will prepare the tests when it picks up this assignment.",
+            ready: false, active: false, attention: false, owesWork: true, asksForReport: false,
+          };
   }
 }
 
@@ -556,9 +568,23 @@ export function buildStageWorkers(
     serverTesterBlocker !== undefined && (!target.paused || serverTesterBlocker.blocker.kind === "working_copy_review")
     ? workerBlockerSummary(serverTesterBlocker.blocker)
     : undefined;
-  const testerStatus = blockedTester === undefined || baseTesterStatus === undefined
-    ? baseTesterStatus
-    : { ...baseTesterStatus, label: blockedTester, active: false, attention: true };
+  const pausedTester = blockedTester === undefined && baseTesterStatus?.state === "assigned" && target.paused
+    ? target.running_attached_workers.some((worker) => worker.role === "test_writer")
+      ? "Terminal open"
+      : "Paused"
+    : undefined;
+  const testerStatus = baseTesterStatus === undefined
+    ? undefined
+    : blockedTester !== undefined
+      ? { ...baseTesterStatus, label: blockedTester, note: undefined, active: false, attention: true }
+      : pausedTester !== undefined
+        ? {
+            ...baseTesterStatus,
+            label: pausedTester,
+            note: "Build paused. Resume the build to continue acceptance tests.",
+            active: false,
+          }
+        : baseTesterStatus;
   return { currentDetails, usesTester, testerStatus, testerRole, testerBlocker };
 }
 
@@ -686,7 +712,10 @@ export function buildVerifySummary(
 // in the List-Detail Build view until the user manually clicks another row.
 // A paused build has no running worker to follow, so it opens on the first
 // unfinished worker, where the work resumes, and on Verify once every worker
-// is done.
+// is done. On a running build, when all services are done (including
+// zero-service builds) and Acceptance tests are pending, it selects
+// Acceptance tests so the person sees what holds up verification and can
+// message the Tester.
 export function defaultSelectedBuildRow(
   rows: readonly BuildStageListItem[],
   phase: BuildTargetProgress["phase"],
@@ -709,6 +738,9 @@ export function defaultSelectedBuildRow(
   const unfinishedWorker = paused
     ? rows.find((row) => (row.kind === "service" || row.kind === "tests") && row.status !== "done") : undefined;
   if (unfinishedWorker !== undefined) return unfinishedWorker.key;
+  const pendingTests = !paused && rows.every((row) => row.kind !== "service" || row.status === "done")
+    ? rows.find((row) => row.kind === "tests" && row.status === "pending") : undefined;
+  if (pendingTests !== undefined) return pendingTests.key;
   return findKind("verify") ?? rows[0].key;
 }
 

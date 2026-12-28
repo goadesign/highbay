@@ -613,8 +613,8 @@ export function BuildDetailPane({
         <BuildWorkerControls role={role} activity={service.activity} actions={workerActions} wait={wait}
           offline={offline} busy={busy} serviceTitles={serviceTitles} onReviewFiles={reviewFiles}>
           {service.report === undefined ? null : (
-            <BuildWorkerReport role={role} activity={service.report} label="Builder checklist"
-              offline={offline} targetID={targetID} serviceTitles={serviceTitles} />
+            <BuildWorkerReport report={describeWorkerReport(role, service.report, targetID, serviceTitles)}
+              label="Builder checklist" offline={offline} />
           )}
         </BuildWorkerControls>
       )}
@@ -623,6 +623,8 @@ export function BuildDetailPane({
 
   if (selectedRow.kind === "tests" && testerStatus !== undefined) {
     const wait = testerStatus.ready ? undefined : workerWait(testerBlocker);
+    const testerReportView = testerReport === undefined ? undefined
+      : describeWorkerReport(testerRole, testerReport, targetID, serviceTitles);
     return (
       <BuildTestsDetail
         projectName={projectName}
@@ -634,6 +636,7 @@ export function BuildDetailPane({
         testerRole={testerRole}
         testerActivity={testerActivity}
         testerBlocker={testerBlocker}
+        hasWorkerReport={testerReportView?.hasContent === true}
         hasRecovery={hasRecovery}
         paused={paused}
         offline={offline}
@@ -647,9 +650,8 @@ export function BuildDetailPane({
         workerControls={testerActivity === undefined ? undefined : (
           <BuildWorkerControls role={testerRole} activity={testerActivity} actions={workerActions} wait={wait}
             offline={offline} busy={busy} serviceTitles={serviceTitles}>
-            {testerReport === undefined ? null : (
-              <BuildWorkerReport role={testerRole} activity={testerReport} label="Tester checklist"
-                offline={offline} targetID={targetID} serviceTitles={serviceTitles} />
+            {testerReportView === undefined ? null : (
+              <BuildWorkerReport report={testerReportView} label="Tester checklist" offline={offline} />
             )}
           </BuildWorkerControls>
         )}
@@ -945,16 +947,15 @@ function BuildWorkerControls({ role, activity, actions, wait, offline, busy, ser
   </>;
 }
 
-// BuildWorkerReport shows the worker's latest report: the line that dates it
-// and its checklist, or the agent's recorded milestones without one.
-function BuildWorkerReport({ role, activity, label, offline, targetID, serviceTitles }: {
-  role?: TeamRoleState;
-  activity: WorkspaceAgentActivity;
-  label: string;
-  offline: boolean;
-  targetID?: string;
-  serviceTitles?: ReadonlyMap<string, string>;
-}) {
+// describeWorkerReport computes the dated history line, checklist steps, and
+// whether BuildWorkerReport renders visible evidence so BuildDetailPane and
+// BuildWorkerReport share one owner for report visibility.
+function describeWorkerReport(
+  role: TeamRoleState | undefined,
+  activity: WorkspaceAgentActivity,
+  targetID: string | undefined,
+  serviceTitles?: ReadonlyMap<string, string>,
+) {
   const { state } = activity;
   const working = agentActivityIsWorking(state);
   const scope: WorkspaceActivity["subject"] = targetID === undefined ? { type: "project", value: {} } : { type: "build", value: targetID };
@@ -963,11 +964,26 @@ function BuildWorkerReport({ role, activity, label, offline, targetID, serviceTi
   const lastReport = state.type === "reported"
     ? agentReportHeading(state.value.last_report, scope, true, [], serviceTitles)
     : agentReportHistoryLine(state, scope, [], serviceTitles);
+  const milestones = role?.milestones;
+  const hasContent = lastReport !== undefined ||
+    (steps !== undefined && steps.length > 0) ||
+    (milestones !== undefined && milestones.length > 0);
+  return { state, working, steps, lastReport, milestones, hasContent };
+}
+
+// BuildWorkerReport shows the worker's latest report: the line that dates it
+// and its checklist, or the agent's recorded milestones without one.
+function BuildWorkerReport({ report, label, offline }: {
+  report: ReturnType<typeof describeWorkerReport>;
+  label: string;
+  offline: boolean;
+}) {
+  const { state, working, steps, lastReport, milestones } = report;
   return <>
     {lastReport === undefined ? null : (
       <p className="build-detail-note">{state.type === "stopped" ? "Stopped · " : null}{lastReport}</p>
     )}
-    {steps === undefined ? null : <ProgressChecklist label={label} steps={steps} milestones={role?.milestones} animate={!offline && working} />}
-    {steps !== undefined || role?.milestones === undefined || role.milestones.length === 0 ? null : <ProgressChecklist label={label} steps={[]} milestones={role.milestones} animate={!offline && working} />}
+    {steps === undefined ? null : <ProgressChecklist label={label} steps={steps} milestones={milestones} animate={!offline && working} />}
+    {steps !== undefined || milestones === undefined || milestones.length === 0 ? null : <ProgressChecklist label={label} steps={[]} milestones={milestones} animate={!offline && working} />}
   </>;
 }

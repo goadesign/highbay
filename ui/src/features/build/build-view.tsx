@@ -469,14 +469,19 @@ export function BuildView({
   }
   if (!preparing && testerStatus !== undefined) {
     const isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== undefined);
-    const isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active;
+    const assignedLive = testerStatus.state === "assigned" && !isAttention && !paused;
+    const assignedStep = assignedLive ? buildWorkerStep(testerReport) : undefined;
+    const isActive = !testerStatus.ready && !isAttention && !paused &&
+      (testerStatus.active || assignedStep !== undefined);
     const status: BuildRowStatus = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
-    const currentStep = isActive ? buildWorkerStep(testerReport) : undefined;
+    const currentStep = assignedStep ?? (isActive ? buildWorkerStep(testerReport) : undefined);
     rows.push({
       key: "tests",
       kind: "tests",
       title: "Acceptance tests",
-      summary: isActive ? buildWorkerSummary(testerStatus.label, testerReport) : testerStatus.label,
+      summary: isActive || assignedLive
+        ? buildWorkerSummary(testerStatus.label, testerReport)
+        : testerStatus.label,
       currentStep,
       status,
       pulse: status === "active" && !offline && (currentStep !== undefined || testerStatus.state === "reported"),

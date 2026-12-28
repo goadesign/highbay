@@ -250,7 +250,9 @@ export function WorkspaceBuildStage({
   );
   const shownTesterStatus = testerStatus === undefined || testerStatus.ready ? testerStatus
     : testerCopyHeld || testerCheck !== undefined ? {
-      ...testerStatus, label: "Needs you", active: false, attention: true, detail: undefined,
+      ...testerStatus, label: "Needs you", active: false, attention: true, detail: undefined, note: undefined,
+    } : testerRecovery !== undefined ? {
+      ...testerStatus, note: undefined,
     } : testerStatus;
   const prepareAgainNext = testerStatus?.preparation?.next.action === "prepare_again"
     ? testerStatus.preparation.next : undefined;

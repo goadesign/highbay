@@ -40280,11 +40280,21 @@ return actor;
 }
 }
 case "assigned":
-return {
+return saved.test_writer.read ? {
 state: "assigned",
-label: "Writing tests",
+label: "Waiting for the test report",
+note: "The Tester received the assignment. Highbay will check the tests when they\u2019re submitted.",
 ready: !1,
-active: !0,
+active: !1,
+attention: !1,
+owesWork: !0,
+asksForReport: !1
+} : {
+state: "assigned",
+label: "Waiting for the Tester",
+note: "The Tester will prepare the tests when it picks up this assignment.",
+ready: !1,
+active: !1,
 attention: !1,
 owesWork: !0,
 asksForReport: !1
@@ -40355,7 +40365,12 @@ slices.filter((slice) => slice.state !== "checked" || slice.conflict_paths.lengt
 return phase === "repairing" ? { label: "Repairing", tone: "progress", pulse } : phase === "verification_failed" ? { label: "Verification failed", tone: "failed", pulse: !1 } : { label: openBuild.checked_slices !== void 0 && openBuild.total_slices !== void 0 && openBuild.total_slices > 1 ? "Building \xB7 ".concat(openBuild.checked_slices, " of ").concat(openBuild.total_slices) : "Building", tone: "progress", pulse };
 }
 function buildStageWorkers(target, saved, roles) {
-let buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id)), currentDetails = buildDetailsForTarget(target.target.id, saved), usesTester = currentDetails !== null && currentDetails.test_writer.tests.state !== "not_used", baseTesterStatus = target.setup.progress.state === "ready" ? buildTesterStatus(currentDetails, usesTester) : void 0, serverTesterBlocker = workerBlockerForTester(target.worker_blockers), testerBlocker = baseTesterStatus?.ready === !0 ? void 0 : serverTesterBlocker, testerRole = baseTesterStatus !== void 0 ? roles.find((role) => role.role === "test_writer" && role.handle === testerBlocker?.worker.handle) ?? roles.find((role) => role.role === "test_writer" && (role.progress?.change_id !== void 0 && buildChangeIDs.has(role.progress.change_id) || role.active_change_id !== void 0 && buildChangeIDs.has(role.active_change_id))) ?? roles.find((role) => role.role === "test_writer" && role.assignment !== "no_work") ?? roles.find((role) => role.role === "test_writer") : void 0, blockedTester = baseTesterStatus !== void 0 && !baseTesterStatus.ready && !baseTesterStatus.attention && serverTesterBlocker !== void 0 && (!target.paused || serverTesterBlocker.blocker.kind === "working_copy_review") ? workerBlockerSummary(serverTesterBlocker.blocker) : void 0, testerStatus = blockedTester === void 0 || baseTesterStatus === void 0 ? baseTesterStatus : { ...baseTesterStatus, label: blockedTester, active: !1, attention: !0 };
+let buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id)), currentDetails = buildDetailsForTarget(target.target.id, saved), usesTester = currentDetails !== null && currentDetails.test_writer.tests.state !== "not_used", baseTesterStatus = target.setup.progress.state === "ready" ? buildTesterStatus(currentDetails, usesTester) : void 0, serverTesterBlocker = workerBlockerForTester(target.worker_blockers), testerBlocker = baseTesterStatus?.ready === !0 ? void 0 : serverTesterBlocker, testerRole = baseTesterStatus !== void 0 ? roles.find((role) => role.role === "test_writer" && role.handle === testerBlocker?.worker.handle) ?? roles.find((role) => role.role === "test_writer" && (role.progress?.change_id !== void 0 && buildChangeIDs.has(role.progress.change_id) || role.active_change_id !== void 0 && buildChangeIDs.has(role.active_change_id))) ?? roles.find((role) => role.role === "test_writer" && role.assignment !== "no_work") ?? roles.find((role) => role.role === "test_writer") : void 0, blockedTester = baseTesterStatus !== void 0 && !baseTesterStatus.ready && !baseTesterStatus.attention && serverTesterBlocker !== void 0 && (!target.paused || serverTesterBlocker.blocker.kind === "working_copy_review") ? workerBlockerSummary(serverTesterBlocker.blocker) : void 0, pausedTester = blockedTester === void 0 && baseTesterStatus?.state === "assigned" && target.paused ? target.running_attached_workers.some((worker) => worker.role === "test_writer") ? "Terminal open" : "Paused" : void 0, testerStatus = baseTesterStatus === void 0 ? void 0 : blockedTester !== void 0 ? { ...baseTesterStatus, label: blockedTester, note: void 0, active: !1, attention: !0 } : pausedTester !== void 0 ? {
+...baseTesterStatus,
+label: pausedTester,
+note: "Build paused. Resume the build to continue acceptance tests.",
+active: !1
+} : baseTesterStatus;
 return { currentDetails, usesTester, testerStatus, testerRole, testerBlocker };
 }
 function buildStageWork(target, saved, roles, activity) {
@@ -40419,7 +40434,9 @@ if (blockedWorker !== void 0) return blockedWorker.key;
 let activeWorker = rows.find((row) => (row.kind === "service" || row.kind === "tests") && row.status === "active");
 if (activeWorker !== void 0) return activeWorker.key;
 let unfinishedWorker = paused ? rows.find((row) => (row.kind === "service" || row.kind === "tests") && row.status !== "done") : void 0;
-return unfinishedWorker !== void 0 ? unfinishedWorker.key : findKind("verify") ?? rows[0].key;
+if (unfinishedWorker !== void 0) return unfinishedWorker.key;
+let pendingTests = !paused && rows.every((row) => row.kind !== "service" || row.status === "done") ? rows.find((row) => row.kind === "tests" && row.status === "pending") : void 0;
+return pendingTests !== void 0 ? pendingTests.key : findKind("verify") ?? rows[0].key;
 }
 function buildPreparationSteps(target) {
 if (target.setup.progress.state !== "preparing") return [];
@@ -131487,6 +131504,7 @@ testerRecovery,
 testerRole,
 testerActivity,
 testerBlocker,
+hasWorkerReport = !1,
 hasRecovery,
 paused,
 offline,
@@ -131541,6 +131559,7 @@ testerStatus.state === "could_not_run" ? /* @__PURE__ */ (0, import_jsx_runtime7
 testerStatus.detail
 ] }),
 testerStatus.step === void 0 || testerRecovery !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: testerStatus.step }),
+testerStatus.note === void 0 || hasWorkerReport || testerRecovery !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: testerStatus.note }),
 blockerText === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: blockerText }),
 testFeedback
 ] }),
@@ -132698,12 +132717,9 @@ onReviewFiles: reviewFiles,
 children: service.report === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
 BuildWorkerReport,
 {
-role,
-activity: service.report,
+report: describeWorkerReport(role, service.report, targetID, serviceTitles),
 label: "Builder checklist",
-offline,
-targetID,
-serviceTitles
+offline
 }
 )
 }
@@ -132711,7 +132727,7 @@ serviceTitles
 ] });
 }
 if (selectedRow.kind === "tests" && testerStatus !== void 0) {
-let wait = testerStatus.ready ? void 0 : workerWait(testerBlocker);
+let wait = testerStatus.ready ? void 0 : workerWait(testerBlocker), testerReportView = testerReport === void 0 ? void 0 : describeWorkerReport(testerRole, testerReport, targetID, serviceTitles);
 return /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
 BuildTestsDetail,
 {
@@ -132724,6 +132740,7 @@ testerRecovery,
 testerRole,
 testerActivity,
 testerBlocker,
+hasWorkerReport: testerReportView?.hasContent === !0,
 hasRecovery,
 paused,
 offline,
@@ -132744,17 +132761,7 @@ wait,
 offline,
 busy,
 serviceTitles,
-children: testerReport === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
-BuildWorkerReport,
-{
-role: testerRole,
-activity: testerReport,
-label: "Tester checklist",
-offline,
-targetID,
-serviceTitles
-}
-)
+children: testerReportView === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(BuildWorkerReport, { report: testerReportView, label: "Tester checklist", offline })
 }
 )
 }
@@ -132978,15 +132985,19 @@ wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("span", {
 ] })
 ] });
 }
-function BuildWorkerReport({ role, activity, label, offline, targetID, serviceTitles }) {
-let { state } = activity, working = agentActivityIsWorking(state), scope = targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID }, steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : void 0, lastReport = state.type === "reported" ? agentReportHeading(state.value.last_report, scope, !0, [], serviceTitles) : agentReportHistoryLine(state, scope, [], serviceTitles);
+function describeWorkerReport(role, activity, targetID, serviceTitles) {
+let { state } = activity, working = agentActivityIsWorking(state), scope = targetID === void 0 ? { type: "project", value: {} } : { type: "build", value: targetID }, steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : void 0, lastReport = state.type === "reported" ? agentReportHeading(state.value.last_report, scope, !0, [], serviceTitles) : agentReportHistoryLine(state, scope, [], serviceTitles), milestones = role?.milestones, hasContent = lastReport !== void 0 || steps !== void 0 && steps.length > 0 || milestones !== void 0 && milestones.length > 0;
+return { state, working, steps, lastReport, milestones, hasContent };
+}
+function BuildWorkerReport({ report, label, offline }) {
+let { state, working, steps, lastReport, milestones } = report;
 return /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(import_jsx_runtime74.Fragment, { children: [
 lastReport === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("p", { className: "build-detail-note", children: [
 state.type === "stopped" ? "Stopped \xB7 " : null,
 lastReport
 ] }),
-steps === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(ProgressChecklist, { label, steps, milestones: role?.milestones, animate: !offline && working }),
-steps !== void 0 || role?.milestones === void 0 || role.milestones.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(ProgressChecklist, { label, steps: [], milestones: role.milestones, animate: !offline && working })
+steps === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(ProgressChecklist, { label, steps, milestones, animate: !offline && working }),
+steps !== void 0 || milestones === void 0 || milestones.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(ProgressChecklist, { label, steps: [], milestones, animate: !offline && working })
 ] });
 }
 
@@ -133348,12 +133359,12 @@ settled: isChecked
 });
 }
 if (!preparing && testerStatus !== void 0) {
-let isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== void 0), isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active, status = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep2 = isActive ? buildWorkerStep(testerReport) : void 0;
+let isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== void 0), assignedLive = testerStatus.state === "assigned" && !isAttention && !paused, assignedStep = assignedLive ? buildWorkerStep(testerReport) : void 0, isActive = !testerStatus.ready && !isAttention && !paused && (testerStatus.active || assignedStep !== void 0), status = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending", currentStep2 = assignedStep ?? (isActive ? buildWorkerStep(testerReport) : void 0);
 rows.push({
 key: "tests",
 kind: "tests",
 title: "Acceptance tests",
-summary: isActive ? buildWorkerSummary(testerStatus.label, testerReport) : testerStatus.label,
+summary: isActive || assignedLive ? buildWorkerSummary(testerStatus.label, testerReport) : testerStatus.label,
 currentStep: currentStep2,
 status,
 pulse: status === "active" && !offline && (currentStep2 !== void 0 || testerStatus.state === "reported"),
@@ -142081,7 +142092,11 @@ testerCheckNotice
 label: "Needs you",
 active: !1,
 attention: !0,
-detail: void 0
+detail: void 0,
+note: void 0
+} : testerRecovery !== void 0 ? {
+...testerStatus,
+note: void 0
 } : testerStatus, prepareAgainNext = testerStatus?.preparation?.next.action === "prepare_again" ? testerStatus.preparation.next : void 0, prepareTests = prepareAgainNext === void 0 ? void 0 : {
 busy: pendingBuild?.operation === "prepare_tests_again" && pendingBuild.payload.target_id === prepareAgainNext.target_id && pendingBuild.payload.attempt === prepareAgainNext.attempt,
 unconfirmed: buildPress?.operation === "prepare_tests_again" && buildPress.targetID === prepareAgainNext.target_id && buildPress.attempt === prepareAgainNext.attempt ? pressNoticeText(buildPress, agreementRow) : void 0,

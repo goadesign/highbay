@@ -34,7 +34,7 @@ type CopyFeedback = { kind: "copied" | "failed" } |
 // keyboard focus on its heading if Prepare tests again unmounts after retry.
 export function BuildTestsDetail({
   projectName, statusMark, rowDescription, testerStatus, prepareTests, testerRecovery, testerRole,
-  testerActivity, testerBlocker, hasRecovery, paused, offline, busy, availability,
+  testerActivity, testerBlocker, hasWorkerReport = false, hasRecovery, paused, offline, busy, availability,
   checkedStatusNote, serviceTitles, testFeedback, onFocusAgent, onMessageTester, workerControls,
 }: {
   projectName?: string;
@@ -46,6 +46,7 @@ export function BuildTestsDetail({
   testerRole?: TeamRoleState;
   testerActivity?: WorkspaceAgentActivity;
   testerBlocker?: BuildWorkerBlocker;
+  hasWorkerReport?: boolean;
   hasRecovery: boolean;
   paused: boolean;
   offline: boolean;
@@ -116,6 +117,9 @@ export function BuildTestsDetail({
       {/* A notice in this row already holds the next step and its controls. */}
       {testerStatus.step === undefined || testerRecovery !== undefined ? null : (
         <p className="build-detail-note">{testerStatus.step}</p>
+      )}
+      {testerStatus.note === undefined || hasWorkerReport || testerRecovery !== undefined ? null : (
+        <p className="build-detail-note">{testerStatus.note}</p>
       )}
       {blockerText === undefined ? null : <p className="build-detail-note">{blockerText}</p>}
       {testFeedback}

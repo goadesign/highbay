@@ -19523,8 +19523,35 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
 
   const assignedWorkers = buildStageWorkers(targetProgress, savedBuild, [baseRole, testerRole]);
   assert.equal(assignedWorkers.usesTester, true);
-  assert.equal(assignedWorkers.testerStatus?.label, "Writing tests");
+  assert.equal(assignedWorkers.testerStatus?.label, "Waiting for the test report");
+  assert.equal(assignedWorkers.testerStatus?.active, false);
+  assert.equal(typeof assignedWorkers.testerStatus?.note, "string");
   assert.equal(assignedWorkers.testerRole?.handle, "tester-1");
+
+  const unreadAssignedBuild = { ...savedBuild, test_writer: { read: false, report: 0, tests: { state: "assigned" } } };
+  const unreadAssigned = buildStageWorkers(targetProgress, unreadAssignedBuild, [baseRole, testerRole]);
+  assert.equal(unreadAssigned.testerStatus?.label, "Waiting for the Tester");
+  assert.equal(unreadAssigned.testerStatus?.active, false);
+  assert.equal(typeof unreadAssigned.testerStatus?.note, "string");
+
+  const pausedAssigned = buildStageWorkers({ ...targetProgress, paused: true }, unreadAssignedBuild, [baseRole, testerRole]);
+  assert.equal(pausedAssigned.testerStatus?.label, "Paused");
+  assert.equal(pausedAssigned.testerStatus?.active, false);
+  assert.equal(typeof pausedAssigned.testerStatus?.note, "string");
+  const pausedAttachedAssigned = buildStageWorkers(
+    { ...targetProgress, paused: true, running_attached_workers: [{ role: "test_writer", handle: "tester-1" }] },
+    savedBuild, [baseRole, testerRole],
+  );
+  assert.equal(pausedAttachedAssigned.testerStatus?.label, "Terminal open");
+  assert.equal(pausedAttachedAssigned.testerStatus?.active, false);
+  assert.equal(typeof pausedAttachedAssigned.testerStatus?.note, "string");
+  const stoppedAssigned = buildStageWorkers(
+    { ...targetProgress, worker_blockers: [{ worker: { role: "test_writer", handle: "tester-1" }, blocker: { kind: "ended_managed" } }] },
+    unreadAssignedBuild, [baseRole, testerRole],
+  );
+  assert.equal(stoppedAssigned.testerStatus?.label, "Stopped");
+  assert.equal(stoppedAssigned.testerStatus?.note, undefined, "a confirmed blocker clears the generic assigned note");
+  assert.equal(stoppedAssigned.testerStatus?.attention, true);
 
   // Queued slices stay calm (active=false), while active unavailable slices flag attention=true.
   const mixedServices = buildServices(
@@ -19714,8 +19741,15 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     onFocusAgent: () => {},
     availability: "available",
   }));
-  assert.ok(waitingForTestsHtml.includes('data-build-row="tests"') && waitingForTestsHtml.includes(">Tester</button>"),
-    "auto-follow selects active Acceptance tests row once services are checked");
+  assert.ok(
+    waitingForTestsHtml.includes('id="build-tab-tests"') &&
+    waitingForTestsHtml.includes('data-status="pending" data-build-stage="tests"') &&
+    waitingForTestsHtml.includes('<span class="build-status-mark" data-status="pending"') &&
+    !waitingForTestsHtml.includes('data-animated="true"') &&
+    waitingForTestsHtml.includes('data-build-row="tests"') &&
+    waitingForTestsHtml.includes(">Tester</button>"),
+    "auto-follow selects pending Acceptance tests row (with pending row and mark) once services are checked",
+  );
 
   // Build rows report the blocked slice. Activity and Needs you own terminal actions.
   const blockedBuilder = { ...baseRole, state: "needs_you", attention: "permission", progress: undefined };
@@ -19825,7 +19859,27 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     defaultSelectedBuildRow(pausedRows("done"), "implementing", true),
     defaultSelectedBuildRow(pausedRows("done").map((row) => ({ ...row, status: "done" })), "implementing", true),
     defaultSelectedBuildRow(pausedRows("done"), "implementing", false),
-  ], ["service:b", "verify", "verify"], "a paused build opens on its first unfinished worker");
+    defaultSelectedBuildRow([
+      { key: "service:a", kind: "service", title: "A", summary: "Checked", status: "done", pulse: false, settled: true },
+      { key: "tests", kind: "tests", title: "Acceptance tests", summary: "Waiting for the Tester", status: "pending", pulse: false, settled: false },
+      { key: "verify", kind: "verify", title: "Verify", summary: "Waiting for the acceptance tests", status: "pending", pulse: false, settled: false },
+    ], "implementing", false),
+    defaultSelectedBuildRow([
+      { key: "tests", kind: "tests", title: "Acceptance tests", summary: "Waiting for the Tester", status: "pending", pulse: false, settled: false },
+      { key: "verify", kind: "verify", title: "Verify", summary: "Waiting for the acceptance tests", status: "pending", pulse: false, settled: false },
+    ], "implementing", false),
+    defaultSelectedBuildRow([
+      { key: "service:a", kind: "service", title: "A", summary: "Waiting", status: "pending", pulse: false, settled: false },
+      { key: "tests", kind: "tests", title: "Acceptance tests", summary: "Waiting for the Tester", status: "pending", pulse: false, settled: false },
+      { key: "verify", kind: "verify", title: "Verify", summary: "Waiting for service checks", status: "pending", pulse: false, settled: false },
+    ], "implementing", false),
+    defaultSelectedBuildRow([
+      { key: "service:a", kind: "service", title: "A", summary: "Checked", status: "done", pulse: false, settled: true },
+      { key: "tests", kind: "tests", title: "Acceptance tests", summary: "Tests accepted", status: "done", pulse: false, settled: true },
+      { key: "verify", kind: "verify", title: "Verify", summary: "Starting…", status: "active", pulse: true, settled: false },
+    ], "implementing", false),
+  ], ["service:b", "verify", "verify", "tests", "tests", "verify", "verify"],
+    "defaultSelectedBuildRow opens pending Acceptance tests only when all services are done (including zero-service builds) and keeps paused and Verify fallbacks");
 
   const offlineHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Service checked",
@@ -20357,11 +20411,16 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     await React.act(() => prepBtn.click());
     assert.equal(prepareClicks, 1);
     await React.act(() => root.render(createElement(mounted.BuildDetailPane, prepProps({
-      testerStatus: { state: "assigned", label: "Writing tests", ready: false, active: true, attention: false, owesWork: true, asksForReport: false },
+      testerStatus: {
+        state: "assigned", label: "Waiting for the Tester",
+        note: "The Tester will prepare the tests when it picks up this assignment.",
+        ready: false, active: false, attention: false, owesWork: true, asksForReport: false,
+      },
       prepareTests: undefined,
     }))));
     assert.equal(window.document.activeElement?.tagName, "H2", "unmounting Prepare tests again moves focus to Acceptance tests heading");
     assert.equal(window.document.activeElement?.textContent, "Acceptance tests");
+    assert.match(window.document.body.textContent, /The Tester will prepare the tests when it picks up this assignment\./);
 
     // WorkspaceBuildStage wiring: a paused check notice labels the
     // Acceptance tests row "Needs you" (never "Waiting for confirmation"),
@@ -20442,6 +20501,219 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     assert.ok(stagePrepBtn);
     await React.act(() => stagePrepBtn.click());
     assert.deepEqual(structuredClone(stageActions), [{ operation: "prepare_tests_again", payload: { target_id: "tgt-orders", attempt: 3 } }]);
+
+    // Assigned Tester states share one status owner across rail and detail:
+    // running (unread -> read), absent role (no unconfirmed connection claim),
+    // stopped/unavailable recovery, permission attention, paused, and live activity.
+    if (typeof window.matchMedia !== "function") {
+      window.matchMedia = () => ({ matches: false });
+    }
+    const renderAssignedStage = async ({
+      read = false, paused = false, roles = [], activity = [], worker_blockers = [], running_attached_workers = [],
+      tests = { state: "assigned" },
+    } = {}) => {
+      const target = { ...targetProgress, paused, worker_blockers, running_attached_workers };
+      const saved = { ...buildSaved, target_progress: target, test_writer: { report: 0, read, tests } };
+      const ws = {
+        ...stageWorkspace(undefined),
+        team: { ...stageWorkspace(undefined).team, roles },
+        activity,
+        open_build: { ...stageWorkspace(undefined).open_build, target_progress: target },
+      };
+      await React.act(() => root.render(createElement(WorkspaceBuildStage, {
+        ...stageBaseProps,
+        workspace: ws,
+        work: buildStageWork(target, saved, roles, activity),
+      })));
+      const testsTab = window.document.getElementById("build-tab-tests");
+      assert.ok(testsTab, "Acceptance tests tab renders");
+      if (testsTab.getAttribute("aria-selected") !== "true") {
+        await React.act(() => testsTab.click());
+      }
+      const mark = testsTab.querySelector(".build-status-mark");
+      return {
+        tabDesc: window.document.getElementById("build-tab-description-tests")?.textContent ?? "",
+        tabStatus: testsTab.getAttribute("data-status") ?? "",
+        markStatus: mark?.getAttribute("data-status") ?? "",
+        selectedRow: window.document.getElementById("build-stage-detail")?.getAttribute("data-build-row") ?? "",
+        detailText: window.document.getElementById("build-stage-detail")?.textContent ?? "",
+        animated: mark?.getAttribute("data-animated") === "true",
+      };
+    };
+    const runningTesterRole = {
+      role: "test_writer", handle: "tester-1", availability: "running", state: "waiting",
+      has_terminal: true, terminal_managed: true, attention: "none", assignment: "unread",
+    };
+
+    const unreadRunning = await renderAssignedStage({ read: false, roles: [runningTesterRole] });
+    assert.equal(unreadRunning.tabDesc, "Waiting for the Tester");
+    assert.equal(unreadRunning.tabStatus, "pending");
+    assert.equal(unreadRunning.markStatus, "pending");
+    assert.equal(unreadRunning.selectedRow, "tests");
+    assert.equal(unreadRunning.animated, false);
+    assert.match(unreadRunning.detailText, /The Tester will prepare the tests when it picks up this assignment\./);
+    assert.match(unreadRunning.detailText, /Message/);
+    assert.equal(unreadRunning.detailText.includes("Writing tests"), false);
+
+    const readRunning = await renderAssignedStage({
+      read: true, roles: [{ ...runningTesterRole, assignment: "nothing_owed" }],
+    });
+    assert.equal(readRunning.tabDesc, "Waiting for the test report");
+    assert.equal(readRunning.tabStatus, "pending");
+    assert.equal(readRunning.markStatus, "pending");
+    assert.equal(readRunning.selectedRow, "tests");
+    assert.equal(readRunning.animated, false);
+    assert.match(readRunning.detailText, /The Tester received the assignment\. Highbay will check the tests when they’re submitted\./);
+    assert.match(readRunning.detailText, /Message/);
+    assert.equal(readRunning.detailText.includes("Writing tests"), false);
+
+    // Missing role alone never claims disconnected state or shows an unactionable start prompt.
+    const absentNoBlocker = await renderAssignedStage({ read: false, roles: [] });
+    assert.equal(absentNoBlocker.tabDesc, "Waiting for the Tester");
+    assert.equal(absentNoBlocker.tabStatus, "pending");
+    assert.equal(absentNoBlocker.markStatus, "pending");
+    assert.match(absentNoBlocker.detailText, /The Tester will prepare the tests when it picks up this assignment\./);
+    assert.equal(absentNoBlocker.detailText.includes("No Tester is connected"), false);
+    assert.equal(absentNoBlocker.detailText.includes("Start or connect"), false);
+
+    // Confirmed stopped/unavailable blocker keeps Start the agents recovery without duplicating the note.
+    const stoppedTester = await renderAssignedStage({
+      read: false,
+      roles: [{ ...runningTesterRole, availability: "stopped", state: "ended" }],
+      worker_blockers: [{ worker: { role: "test_writer", handle: "tester-1" }, blocker: { kind: "ended_managed" } }],
+    });
+    assert.equal(stoppedTester.tabDesc, "Stopped");
+    assert.equal(stoppedTester.tabStatus, "attention");
+    assert.equal(stoppedTester.markStatus, "attention");
+    assert.match(stoppedTester.detailText, /Start the agents/);
+    assert.equal(stoppedTester.detailText.includes("The Tester will prepare"), false);
+
+    // Permission attention preserves Needs you, Open terminal, and permission wait text.
+    const permissionTester = await renderAssignedStage({
+      read: true,
+      roles: [{ ...runningTesterRole, state: "needs_you", attention: "permission", assignment: "nothing_owed" }],
+      worker_blockers: [{ worker: { role: "test_writer", handle: "tester-1" }, blocker: { kind: "needs_attention", reason: "permission" } }],
+      activity: [{
+        subject: { type: "build", value: "tgt-orders" },
+        work: [{ actor: { type: "agent", value: { handle: "tester-1", state: { type: "current", value: { status: "permission", steps: [] } } } } }],
+      }],
+    });
+    assert.equal(permissionTester.tabDesc, "Needs you");
+    assert.equal(permissionTester.tabStatus, "attention");
+    assert.equal(permissionTester.markStatus, "attention");
+    assert.match(permissionTester.detailText, /Needs permission\./);
+    assert.match(permissionTester.detailText, /Open terminal/);
+    assert.equal(permissionTester.detailText.includes("Highbay will check the tests"), false);
+
+    // Paused build uses Paused / Terminal open and preserves Resume build without Message.
+    const pausedTester = await renderAssignedStage({ read: false, paused: true, roles: [runningTesterRole] });
+    assert.equal(pausedTester.tabDesc, "Paused");
+    assert.equal(pausedTester.tabStatus, "pending");
+    assert.equal(pausedTester.markStatus, "pending");
+    assert.match(pausedTester.detailText, /Build paused\. Resume the build to continue acceptance tests\./);
+    assert.equal(pausedTester.detailText.includes("Message"), false);
+    assert.match(window.document.body.textContent, /Resume build/);
+
+    // Live checklist elevates assigned row to active + pulse and suppresses the fallback note.
+    const liveChecklist = await renderAssignedStage({
+      read: true,
+      roles: [{ ...runningTesterRole, state: "working", assignment: "nothing_owed" }],
+      activity: [{
+        subject: { type: "build", value: "tgt-orders" },
+        work: [{
+          actor: {
+            type: "agent",
+            value: {
+              handle: "tester-1",
+              state: { type: "current", value: { status: "working", headline: "Stale headline", steps: [{ title: "Write checkout tests", status: "in_progress" }] } },
+            },
+          },
+        }],
+      }],
+    });
+    assert.equal(liveChecklist.tabDesc, "Write checkout tests · 1 of 1");
+    assert.equal(liveChecklist.tabStatus, "active");
+    assert.equal(liveChecklist.markStatus, "active");
+    assert.equal(liveChecklist.animated, true);
+    assert.match(liveChecklist.detailText, /Write checkout tests/);
+    assert.equal(liveChecklist.detailText.includes("Highbay will check the tests"), false);
+
+    // Current working activity with empty steps keeps BuildWorkerReport unchanged (ignores stale headline)
+    // and retains the fallback detail note so the panel is never blank.
+    const liveEmptySteps = await renderAssignedStage({
+      read: true,
+      roles: [{ ...runningTesterRole, state: "working", assignment: "nothing_owed" }],
+      activity: [{
+        subject: { type: "build", value: "tgt-orders" },
+        work: [{
+          actor: {
+            type: "agent",
+            value: {
+              handle: "tester-1",
+              state: { type: "current", value: { status: "working", headline: "Stale headline", steps: [] } },
+            },
+          },
+        }],
+      }],
+    });
+    assert.equal(liveEmptySteps.tabDesc, "Working");
+    assert.equal(liveEmptySteps.tabStatus, "active");
+    assert.equal(liveEmptySteps.markStatus, "active");
+    assert.equal(liveEmptySteps.animated, true);
+    assert.match(liveEmptySteps.detailText, /The Tester received the assignment\. Highbay will check the tests when they’re submitted\./);
+    assert.equal(liveEmptySteps.detailText.includes("Stale headline"), false);
+
+    // Between steps keeps the row motionless and displays Between steps.
+    const betweenSteps = await renderAssignedStage({
+      read: true,
+      roles: [{ ...runningTesterRole, state: "waiting", assignment: "nothing_owed" }],
+      activity: [{
+        subject: { type: "build", value: "tgt-orders" },
+        work: [{
+          actor: {
+            type: "agent",
+            value: {
+              handle: "tester-1",
+              state: { type: "current", value: { status: "between_steps", steps: [{ title: "Read flows", status: "done" }] } },
+            },
+          },
+        }],
+      }],
+    });
+    assert.equal(betweenSteps.tabDesc, "Between steps");
+    assert.equal(betweenSteps.tabStatus, "pending");
+    assert.equal(betweenSteps.markStatus, "pending");
+    assert.equal(betweenSteps.animated, false);
+    assert.match(betweenSteps.detailText, /Read flows/);
+    assert.equal(betweenSteps.detailText.includes("Highbay will check the tests"), false);
+
+    // Non-assigned states keep existing activity behavior (do not elevate could_not_run on live step),
+    // and zero-service pending tests after a stopped report still select Acceptance tests.
+    const nonAssignedLive = await renderAssignedStage({
+      read: true,
+      roles: [{ ...runningTesterRole, state: "working", assignment: "nothing_owed" }],
+      tests: {
+        state: "could_not_run", reason: "Earlier check failed.", step: "Tester will resubmit.",
+        next_actor: "test_writer", checked_at: "2026-12-28T09:00:00Z",
+      },
+      activity: [{
+        subject: { type: "build", value: "tgt-orders" },
+        work: [{
+          actor: {
+            type: "agent",
+            value: {
+              handle: "tester-1",
+              state: { type: "current", value: { status: "working", steps: [{ title: "Resubmit tests", status: "in_progress" }] } },
+            },
+          },
+        }],
+      }],
+    });
+    assert.equal(nonAssignedLive.tabDesc, "Waiting for the Tester");
+    assert.equal(nonAssignedLive.tabStatus, "pending");
+    assert.equal(nonAssignedLive.markStatus, "pending");
+    assert.equal(nonAssignedLive.selectedRow, "tests");
+    assert.equal(nonAssignedLive.animated, false);
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -22280,8 +22552,10 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     blockedBuildHtml.includes('data-status="attention"') &&
     blockedBuildHtml.includes("Agent error") &&
     (blockedBuildHtml.match(/Needs you/g) ?? []).length >= 2 &&
-    !blockedBuildHtml.includes("Writing tests"),
-    "blocked service and Tester rows replace active Building / Writing tests labels with attention status",
+    !blockedBuildHtml.includes("Writing tests") &&
+    !blockedBuildHtml.includes("Waiting for the test report") &&
+    !blockedBuildHtml.includes("Waiting for the Tester"),
+    "blocked service and Tester rows replace active/waiting labels with attention status",
   );
 
   // The stage tells Verify which suite the saved build details name, so only a
@@ -24189,7 +24463,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
         { title: "Read the build target", status: "done" }, { title: "Run the unit tests", status: "pending" },
       ]).actor.value,
     }],
-    testerStatus: { state: "assigned", label: "Writing tests", ready: false, active: true, attention: false },
+    testerStatus: { state: "assigned", label: "Waiting for the test report", ready: false, active: false, attention: false },
     offline: false,
   }));
   assert.equal(idleWaitingHtml.includes('data-animated="true"'), false,
@@ -24203,7 +24477,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     preparationSteps: [],
     workChangeIDs: new Set(["chg-1"]),
     services: [{ id: "orders", title: "Orders", detail: "Building", checked: false, active: true, conflicts: [], builder: attachedBuilder }],
-    testerStatus: { state: "assigned", label: "Writing tests", ready: false, active: true, attention: false },
+    testerStatus: { state: "assigned", label: "Waiting for the test report", ready: false, active: false, attention: false },
     testerRole: { ...attachedBuilder, role: "test_writer", handle: "tester-attached", service_key: undefined },
     offline: false,
   }));
