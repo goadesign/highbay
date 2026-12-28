@@ -260,9 +260,19 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 				prep := op.Record()
 				prepared := recorded
 				prepared.Preparation = prep
-				require.NoError(t, cp.saveCopyRecreation(t.Context(), recorded, prepared))
+				// Linux can give this private folder the deleted checkout's
+				// device and inode. Prove that the update can be saved and read.
+				recycled := prepared
+				recycled.Advance.Folder = prep.Folder
+				require.NoError(t, cp.saveCopyRecreation(t.Context(), recorded, recycled))
+				readBack, err := cp.savedCopyUpdate(journal.update.ID)
+				require.NoError(t, err)
+				require.Equal(t, recycled, readBack)
+				// Use the originally observed numbers to exercise rebinding on restart.
+				require.NoError(t, cp.saveCopyRecreation(t.Context(), readBack, prepared))
 				const replacementContents = "unrelated file\n"
-				require.NoError(t, os.WriteFile(copy.Dir(), []byte(replacementContents), 0o600))
+				require.NoError(t, os.Mkdir(copy.Dir(), 0o700))
+				require.NoError(t, os.WriteFile(filepath.Join(copy.Dir(), "notes.txt"), []byte(replacementContents), 0o600))
 				review, err = cp.GetWorkingCopyUpdate(user, read)
 				require.NoError(t, err)
 				assert.Equal(t, "copy_replaced", review.Status)
@@ -273,7 +283,7 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 				assertRefused(t, err, "conflict")
 				backup := filepath.Join(t.TempDir(), "unrelated")
 				require.NoError(t, os.Rename(copy.Dir(), backup))
-				assertFileContent(t, backup, replacementContents)
+				assertFileContent(t, filepath.Join(backup, "notes.txt"), replacementContents)
 
 				// Stop right after real Git publication, before build.json
 				// records the new folder identity. An editor writes immediately.
