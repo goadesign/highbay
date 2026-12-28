@@ -1,22 +1,23 @@
 // Proposal architecture evidence, inherited import file review, explicit
-// keep-architecture consent, and separate architecture repair controls.
-import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+// keep-architecture consent, and separate drawing-review lifecycle controls.
+import React, { useContext, useEffect, useId, useRef, useState } from "react";
 import {
-  Badge, Button, Checkbox, DetailPane, FileReviewPager, FileReviewRows, LinkButton, ModalDialog,
-  ServiceImportSource, WorkspaceLink, WorkspaceReloadContext, WorkspaceWriteButton,
-  useFocusOnRemoval, workspaceWriteAvailability, type FileReviewEntry,
+  Badge, Button, Checkbox, ModalDialog, WorkspaceLink, WorkspaceReloadContext, WorkspaceWriteButton,
+  useFocusOnRemoval, workspaceWriteAvailability,
 } from "../../ui";
 import { shortCommit } from "../../domain/adoption";
 import { architectureViews } from "../../domain/design-path";
-import { acceptedDrawingReviewID, architectureRepairTargetKey, drawingReviewStep } from "../../domain/drawing-review";
-import { displayFilePath } from "../../domain/file-paths";
+import {
+  acceptedDrawingReviewID, architectureRepairTargetKey, drawingReviewBlockedMessage,
+  drawingReviewPrerequisiteNote, drawingReviewStep,
+} from "../../domain/drawing-review";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { replyUnconfirmed, type Failure, type Outcome } from "../../transport";
 import type {
-  ProposalArchitecture, ProposalImportFile, ProposalImportFiles,
-  StudioAgreementBlocker, StudioAgreementReadiness, StudioSnapshot,
+  DrawingReviewContinuation, ProposalArchitecture, StudioAgreementBlocker, StudioAgreementReadiness, StudioSnapshot,
 } from "../../types";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
+import { ProposalImportFilesPane } from "./proposal-import-files";
 
 // DrawingLink names the same authored drawing the Architecture picker opens.
 interface DrawingLink {
@@ -34,11 +35,12 @@ export interface AgreementArchitecture {
   visit?: number;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onRequestDesignChange?: () => void;
+  onOpenModels?: (opener: HTMLButtonElement) => void;
   onRefresh: () => Promise<boolean>;
 }
 
 // agreementArchitectureForProposal returns the architecture review binding only
-// for the active unsaved proposal when evidence or a repair blocker is present.
+// for the active unsaved proposal when evidence or a drawing-review blocker is present.
 export function agreementArchitectureForProposal(input: {
   currentDesign: boolean;
   saved?: true;
@@ -46,9 +48,10 @@ export function agreementArchitectureForProposal(input: {
   visit?: number;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onRequestDesignChange?: () => void;
+  onOpenModels?: (opener: HTMLButtonElement) => void;
   onRefresh: () => Promise<boolean>;
 }): AgreementArchitecture | undefined {
-  const { currentDesign, saved, snapshot, visit, designAddress, onRequestDesignChange, onRefresh } = input;
+  const { currentDesign, saved, snapshot, visit, designAddress, onRequestDesignChange, onOpenModels, onRefresh } = input;
   const blockers = snapshot.agreement?.blockers ?? [];
   if (!currentDesign || saved === true ||
       (snapshot.proposal_architecture === undefined && !blockers.some(({ kind }) => kind === "architecture_repair"))) {
@@ -67,28 +70,28 @@ export function agreementArchitectureForProposal(input: {
     visit,
     designAddress,
     onRequestDesignChange,
+    onOpenModels,
     onRefresh,
   };
 }
 
-const IMPORT_PAGE_SIZE = 15;
-
-// UnconfirmedRepairAction tracks a repair write whose HTTP reply was lost or
-// returned an unconfirmed 503 so saved state can settle it without automatic
-// background retries.
+// UnconfirmedRepairAction tracks a drawing-review write whose HTTP reply was
+// lost or returned an unconfirmed 503 so saved state can settle it without
+// automatic background retries.
 type UnconfirmedRepairAction =
   | { op: "start"; repairID: string }
   | { op: "abandon"; repairID: string }
-  | { op: "continue"; repairID: string; landedCommit: string };
+  | { op: "continue"; kind: "continue" | "refresh"; repairID: string; branch: string; commit: string; continuationVersion: string }
+  | { op: "notify"; repairID: string; branch: string; commit: string; continuationVersion: string };
 
 interface PendingRepairAction {
   scope: string;
   visit: number | undefined;
-  op: "start" | "abandon" | "continue" | "refresh";
+  op: "start" | "abandon" | "continue" | "notify" | "refresh";
 }
 
-// RepairActionFeedback binds a refused repair request to the exact drawing
-// review identity on screen when the user triggered it so a confirmed
+// RepairActionFeedback binds a refused drawing-review request to the exact
+// target identity on screen when the user triggered it so a confirmed
 // superseding refresh replaces the raw refusal without losing unresolved errors.
 type RepairActionFeedback =
   | { kind: "conflict"; op: UnconfirmedRepairAction["op"]; targetKey: string; message: string }
@@ -129,8 +132,8 @@ export interface ProposalArchitectureProps {
   drawings: readonly DrawingLink[];
   blockers: readonly StudioAgreementBlocker[];
   availability: WorkspaceActionAvailability;
-  // prominent allows Continue this feature to take primary button emphasis
-  // only when Agreement itself owns the view's primary action.
+  // prominent allows the primary recovery or continuation button to take
+  // primary emphasis only when Agreement itself owns the view's primary action.
   prominent: boolean;
   // canAcceptArchitecture is true when architecture_choice is the only
   // remaining non-Skeptic blocker, so toggling explicit consent unlocks Agree.
@@ -138,6 +141,7 @@ export interface ProposalArchitectureProps {
   keepArchitecture: boolean;
   onToggleKeepArchitecture: (keep: boolean) => void;
   onRequestDesignChange?: () => void;
+  onOpenModels?: (opener: HTMLButtonElement) => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   request: WorkspaceRequest;
@@ -145,7 +149,7 @@ export interface ProposalArchitectureProps {
 }
 
 // architectureNeedsReview reports whether this proposal has an active
-// architecture blocker or separate-repair state to present before Agreement.
+// architecture blocker or separate drawing-review state to present before Agreement.
 export function architectureNeedsReview(
   architecture: ProposalArchitecture | undefined,
   blockers: readonly StudioAgreementBlocker[],
@@ -185,18 +189,17 @@ export function canOfferAgreementAction(readiness: StudioAgreementReadiness | un
 
 // ProposalArchitectureReview renders architecture drawing coverage, affected
 // inherited import files, explicit keep-architecture consent, and separate
-// repair lifecycle controls from the server's single ProposalArchitecture state.
+// drawing-review lifecycle controls from the server's single ProposalArchitecture state.
 export function ProposalArchitectureReview({
   changeID, revision, expectedCommit, visit, architecture, drawings, blockers, availability, prominent, canAcceptArchitecture, keepArchitecture,
-  onToggleKeepArchitecture, onRequestDesignChange, designAddress, onNavigate, request, onRefresh,
+  onToggleKeepArchitecture, onRequestDesignChange, onOpenModels, designAddress, onNavigate, request, onRefresh,
 }: ProposalArchitectureProps) {
   const repair = architecture?.separate_repair;
   const linkedRepairID = acceptedDrawingReviewID(repair);
-  const abandonRepairID = repair?.type === "waiting"
+  const inOpenBuild = (repair?.type === "waiting" || repair?.type === "checkout_changed") && repair.value.in_open_build;
+  const abandonRepairID = (repair?.type === "waiting" || repair?.type === "checkout_changed") && !repair.value.in_open_build
     ? repair.value.change_id
-    : repair?.type === "checkout_changed" && repair.value.step === "merge_repair"
-      ? repair.value.change_id
-      : undefined;
+    : undefined;
   const scopeKey = JSON.stringify([changeID, revision, expectedCommit ?? ""]);
   const [scoped, setScoped] = useState(() => initialScopedRepairState(scopeKey, visit));
   // Reset local confirmation, feedback, unconfirmed status, pending navigation,
@@ -243,8 +246,8 @@ export function ProposalArchitectureReview({
       ? { ...prev, unconfirmed: null } : prev);
   }, [confirmedUnconfirmed, active.unconfirmed, scopeKey, visit]);
 
-  // Open a newly started repair only after a confirmed refresh on the same
-  // proposal scope and initiating visit proves that exact repair is waiting.
+  // Open a newly started review only after a confirmed refresh on the same
+  // proposal scope and initiating visit proves that exact review is waiting.
   useEffect(() => {
     if (active.pendingNavigation === null) return;
     const repairID = active.pendingNavigation;
@@ -387,7 +390,7 @@ export function ProposalArchitectureReview({
     }), { navigationID: (result) => result.change_id });
   }
 
-  // openAbandonConfirmation binds the dialog to the clicked button and repair ID.
+  // openAbandonConfirmation binds the dialog to the clicked button and review ID.
   function openAbandonConfirmation(repairID: string, opener: HTMLButtonElement) {
     setScoped((prev) => ({ ...prev, confirmAbandon: { repairID, opener } }));
   }
@@ -398,15 +401,81 @@ export function ProposalArchitectureReview({
     }), { closeAbandonModal: true });
   }
 
-  async function handleContinueFeature(repairChangeID: string, landedCommit: string) {
-    await runRepairWrite("continue", { op: "continue", repairID: repairChangeID, landedCommit }, () => request("continue_after_architecture_repair", {
-      change_id: changeID, request_revision: revision, repair_change_id: repairChangeID, landed_commit: landedCommit,
+  async function handleContinueFeature(
+    continuation: DrawingReviewContinuation,
+    kind: "continue" | "refresh",
+  ) {
+    await runRepairWrite("continue", {
+      op: "continue",
+      kind,
+      repairID: continuation.change_id,
+      branch: continuation.branch,
+      commit: continuation.commit,
+      continuationVersion: continuation.continuation_version,
+    }, () => request("continue_after_architecture_repair", {
+      change_id: changeID,
+      request_revision: revision,
+      repair_change_id: continuation.change_id,
+      branch: continuation.branch,
+      commit: continuation.commit,
+      continuation_version: continuation.continuation_version,
+    }));
+  }
+
+  async function handleNotifyArchitect(
+    repairChangeID: string, branch: string, commit: string, continuationVersion: string,
+  ) {
+    await runRepairWrite("notify", {
+      op: "notify", repairID: repairChangeID, branch, commit, continuationVersion,
+    }, () => request("send_brief_to_architect", {
+      change_id: changeID,
     }));
   }
 
   const standaloneRepairBlocker = repairBlocker !== undefined && (repair === undefined || repair.type === "unavailable");
   const showRequestDesignChange = onRequestDesignChange !== undefined &&
     (hasEvidenceBlocker || (repair?.type === "needs_finished_flow" && missingFlowBlocker));
+  const showSeparateChoice = hasChoiceBlocker && !hasEvidenceBlocker && !hasRepairBlocker &&
+    repair?.type === "available" && expectedCommit !== undefined;
+  const repairRowHasRefresh = repair?.type === "merge_pending" || repair?.type === "landing_unavailable" ||
+    repair?.type === "checkout_required";
+  const blockedHasRefresh = repair?.type === "blocked" && repair.value.reason === "prerequisites_unavailable";
+  // When a linked drawing-review write is uncertain or a 409 refresh fails,
+  // direct primary emphasis to Check status while leaving retry enabled.
+  const checkStatusLeads = linkedRepairID !== undefined && prominent &&
+    (visibleUnconfirmed !== null ||
+      (active.feedback?.kind === "refresh_failed" && currentTargetKey === active.feedback.targetKey));
+  const repairActionProminent = prominent && !checkStatusLeads;
+
+  // Place lost-reply notices, Check status, and action errors immediately
+  // beneath the button row that caused them instead of at the bottom of the card.
+  function renderFeedback(omitCheckButton: boolean): React.ReactNode {
+    const unconfirmedBlock = visibleUnconfirmed === null ? null : (
+      <div className="proposal-architecture-feedback">
+        <p className="proposal-architecture-copy" role="status">{unconfirmedRepairMessage(visibleUnconfirmed)}</p>
+        {omitCheckButton ? null : (
+          <div className="workspace-actions">
+            <Button ref={recoverActionFocus} variant={checkStatusLeads ? "primary" : "secondary"}
+              availability={availability} busy={pending === "refresh"} busyLabel="Checking…"
+              disabled={busy && pending !== "refresh"} onClick={() => void handleRefreshStatus()}>
+              Check status
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+    const feedbackBlock = renderActionFeedback(
+      active.feedback, currentTargetKey, availability, pending, busy, recoverActionFocus,
+      () => void handleRefreshStatus(), omitCheckButton, checkStatusLeads,
+    );
+    return (unconfirmedBlock !== null || feedbackBlock !== null) ? <>{unconfirmedBlock}{feedbackBlock}</> : null;
+  }
+
+  const feedbackInRepairRow = linkedRepairID !== undefined;
+  const feedbackInSeparateRow = !feedbackInRepairRow && showSeparateChoice;
+  const feedbackInBlockedRow = !feedbackInRepairRow && !feedbackInSeparateRow && blockedHasRefresh;
+  const fallbackFeedback = !feedbackInRepairRow && !feedbackInSeparateRow && !feedbackInBlockedRow
+    ? renderFeedback(false) : null;
 
   return (
     <section ref={recoverSectionFocus} className="proposal-architecture" aria-label="Architecture review">
@@ -416,7 +485,7 @@ export function ProposalArchitectureReview({
           hasStandaloneRepairBlocker={standaloneRepairBlocker} />
       </div>
 
-      {/* Standalone architecture_repair blocker (closed/invalid repair proposal or post-abandon checkout drift) */}
+      {/* Standalone architecture_repair blocker (closed/invalid drawing review or post-abandon checkout drift) */}
       {standaloneRepairBlocker ? (
         <div className="proposal-architecture-repair">
           <p className="proposal-architecture-copy">{repairBlocker.message}</p>
@@ -430,20 +499,57 @@ export function ProposalArchitectureReview({
         </div>
       ) : null}
 
+      {fallbackFeedback}
+
       {linkedRepairID === undefined ? null : (
         <div className="proposal-architecture-repair">
           <p id={repairDescriptionID} className="proposal-architecture-copy">
-            {drawingReviewDescription(repair, hasInheritedImports)}
+            {drawingReviewDescription(repair, hasInheritedImports, onOpenModels !== undefined)}
           </p>
           <div className="workspace-actions">
             {repair?.type === "ready_to_continue" ? (
-              <WorkspaceWriteButton ref={recoverActionFocus} variant={prominent ? "primary" : "secondary"}
+              <WorkspaceWriteButton ref={recoverActionFocus} variant={repairActionProminent ? "primary" : "secondary"}
                 availability={availability} busy={pending === "continue"}
                 busyLabel="Continuing…" disabled={busy && pending !== "continue"}
                 aria-describedby={repairDescriptionID}
-                onClick={() => void handleContinueFeature(repair.value.change_id, repair.value.landed_commit)}>
+                onClick={() => void handleContinueFeature(repair.value, "continue")}>
                 Continue this feature
               </WorkspaceWriteButton>
+            ) : repair?.type === "external_merge" || repair?.type === "new_checkout" ? (
+              <WorkspaceWriteButton ref={recoverActionFocus} variant={repairActionProminent ? "primary" : "secondary"}
+                availability={availability} busy={pending === "continue"}
+                busyLabel="Refreshing proposal…" disabled={busy && pending !== "continue"}
+                aria-describedby={repairDescriptionID}
+                onClick={() => void handleContinueFeature(repair.value, "refresh")}>
+                Refresh proposal
+              </WorkspaceWriteButton>
+            ) : repair?.type === "revising_feature" && repair.value.notice !== "none" ? (
+              <WorkspaceWriteButton ref={recoverActionFocus} variant={repairActionProminent ? "primary" : "secondary"}
+                availability={availability} busy={pending === "notify"}
+                busyLabel={repair.value.notice === "retry" ? "Retrying…" : "Sending…"}
+                disabled={busy && pending !== "notify"}
+                aria-describedby={repairDescriptionID}
+                onClick={() => void handleNotifyArchitect(
+                  repair.value.change_id, repair.value.branch, repair.value.commit, repair.value.continuation_version,
+                )}>
+                {repair.value.notice === "retry" ? "Retry notification" : "Send to Architect"}
+              </WorkspaceWriteButton>
+            ) : repair?.type === "revising_feature" && onOpenModels !== undefined ? (
+              <Button ref={recoverActionFocus} variant="secondary" availability={availability} disabled={busy}
+                onClick={(event) => onOpenModels(event.currentTarget)}>
+                Open Models
+              </Button>
+            ) : repairRowHasRefresh ? (
+              <Button ref={recoverActionFocus} variant={checkStatusLeads ? "primary" : "secondary"}
+                availability={availability} busy={pending === "refresh"} busyLabel="Checking…"
+                disabled={busy && pending !== "refresh"} onClick={() => void handleRefreshStatus()}>
+                Check status
+              </Button>
+            ) : null}
+            {inOpenBuild ? (
+              <WorkspaceLink variant="accent" address={{ kind: "build" }} onNavigate={onNavigate}>
+                Open build
+              </WorkspaceLink>
             ) : null}
             <WorkspaceLink variant="accent" address={{ kind: "change", id: linkedRepairID }} onNavigate={onNavigate}>
               Open drawing review
@@ -455,6 +561,7 @@ export function ProposalArchitectureReview({
               </Button>
             )}
           </div>
+          {renderFeedback(repairRowHasRefresh)}
         </div>
       )}
 
@@ -502,7 +609,7 @@ export function ProposalArchitectureReview({
         </p>
       ) : null}
 
-      {/* Separate drawing review lifecycle states */}
+      {/* Separate drawing review pre-start notes (missing flow, moved checkout, or blocked prerequisites) */}
       {repair?.type === "needs_finished_flow" ? (
         <div className="proposal-architecture-note">
           <p className="proposal-architecture-copy">
@@ -510,6 +617,27 @@ export function ProposalArchitectureReview({
               ? "The starting architecture has no complete Flow to verify in a separate drawing review, and this proposal still needs a complete Flow. Request a design change so the Architect adds one first."
               : "The starting architecture has no complete Flow to verify in a separate drawing review. Review the drawings here and include the architecture with this feature, which supplies the complete Flow."}
           </p>
+        </div>
+      ) : repair?.type === "starting_checkout_changed" ? (
+        <div className="proposal-architecture-note">
+          <p className="proposal-architecture-copy">
+            Separate drawing review is available only on a local branch at commit{" "}
+            <code title={repair.value.starting_commit}>{shortCommit(repair.value.starting_commit)}</code>.
+          </p>
+        </div>
+      ) : repair?.type === "blocked" ? (
+        <div className="proposal-architecture-note">
+          <p className="proposal-architecture-copy">{drawingReviewBlockedMessage(repair.value.reason)}</p>
+          {blockedHasRefresh ? (
+            <div className="workspace-actions">
+              <Button ref={recoverActionFocus} variant="secondary" availability={availability}
+                busy={pending === "refresh"} busyLabel="Checking…" disabled={busy && pending !== "refresh"}
+                onClick={() => void handleRefreshStatus()}>
+                Check status
+              </Button>
+            </div>
+          ) : null}
+          {feedbackInBlockedRow ? renderFeedback(true) : null}
         </div>
       ) : null}
 
@@ -523,8 +651,7 @@ export function ProposalArchitectureReview({
       ) : null}
 
       {/* Explicit consent to keep architecture (when ready for Agreement) + optional separate drawing review */}
-      {hasChoiceBlocker && !hasEvidenceBlocker && !hasRepairBlocker &&
-        (canAcceptArchitecture || (repair?.type === "available" && expectedCommit !== undefined)) ? (
+      {hasChoiceBlocker && !hasEvidenceBlocker && !hasRepairBlocker && (canAcceptArchitecture || showSeparateChoice) ? (
         <div className="proposal-architecture-choice">
           {canAcceptArchitecture ? (
             <label className="proposal-architecture-consent" htmlFor={choiceCheckboxID}>
@@ -538,7 +665,7 @@ export function ProposalArchitectureReview({
               <span>{keepConsentLabel(originalGap, inheritedCount)}</span>
             </label>
           ) : null}
-          {repair?.type === "available" && expectedCommit !== undefined ? (
+          {showSeparateChoice && repair?.type === "available" ? (
             <div className="proposal-architecture-separate">
               <WorkspaceWriteButton ref={recoverActionFocus} variant="secondary" availability={availability}
                 busy={pending === "start"} busyLabel="Starting drawing review…" disabled={busy && pending !== "start"}
@@ -547,26 +674,13 @@ export function ProposalArchitectureReview({
               </WorkspaceWriteButton>
               <p className="proposal-architecture-copy">
                 Merge the drawings separately, then return here to continue this feature.{reviewKeepsImports}
+                {drawingReviewPrerequisiteNote(repair.value.prerequisites)}
               </p>
+              {renderFeedback(false)}
             </div>
           ) : null}
         </div>
       ) : null}
-
-      {visibleUnconfirmed === null ? null : (
-        <div className="proposal-architecture-feedback">
-          <p className="proposal-architecture-copy" role="status">{unconfirmedRepairMessage(visibleUnconfirmed.op)}</p>
-          <div className="workspace-actions">
-            <Button ref={recoverActionFocus} variant="secondary" availability={availability}
-              busy={pending === "refresh"} busyLabel="Refreshing…" disabled={busy && pending !== "refresh"}
-              onClick={() => void handleRefreshStatus()}>
-              Refresh status
-            </Button>
-          </div>
-        </div>
-      )}
-      {renderActionFeedback(active.feedback, currentTargetKey, availability, pending, busy, recoverActionFocus,
-        () => void handleRefreshStatus())}
 
       {abandonRepairID === undefined ? null : (
         <ModalDialog id="workspace-abandon-architecture-repair" open={confirmation !== null}
@@ -634,6 +748,8 @@ function supersededRefusalMessage(op: UnconfirmedRepairAction["op"]): string {
       return "The drawing review changed. Highbay couldn’t abandon that review.";
     case "continue":
       return "The drawing review changed. Highbay couldn’t continue this feature.";
+    case "notify":
+      return "The drawing review changed. Highbay couldn’t notify the Architect.";
   }
 }
 
@@ -648,6 +764,8 @@ function renderActionFeedback(
   busy: boolean,
   recoverFocus: React.RefCallback<HTMLElement>,
   onRefreshStatus: () => void,
+  omitCheckButton: boolean,
+  prominentCheck: boolean,
 ): React.ReactNode {
   if (feedback === null) return null;
   if (feedback.kind === "error") {
@@ -661,15 +779,17 @@ function renderActionFeedback(
     return (
       <div className="proposal-architecture-feedback">
         <p className="workspace-error" role="alert">
-          The drawing review changed, and Highbay couldn’t refresh its status.
+          The drawing review changed, and Highbay couldn’t load its current status. Check status to try again.
         </p>
-        <div className="workspace-actions">
-          <Button ref={recoverFocus} variant="secondary" availability={availability}
-            busy={pending === "refresh"} busyLabel="Refreshing…" disabled={busy && pending !== "refresh"}
-            onClick={onRefreshStatus}>
-            Refresh status
-          </Button>
-        </div>
+        {omitCheckButton ? null : (
+          <div className="workspace-actions">
+            <Button ref={recoverFocus} variant={prominentCheck ? "primary" : "secondary"}
+              availability={availability} busy={pending === "refresh"} busyLabel="Checking…"
+              disabled={busy && pending !== "refresh"} onClick={onRefreshStatus}>
+              Check status
+            </Button>
+          </div>
+        )}
       </div>
     );
   }
@@ -701,64 +821,99 @@ function keepConsentLabel(originalGap: boolean, inheritedCount: number | undefin
 }
 
 // drawingReviewDescription explains what the feature is waiting for and how
-// someone can advance the accepted drawing review.
+// someone can advance the accepted drawing review without rewinding Git.
 function drawingReviewDescription(
   repair: ProposalArchitecture["separate_repair"] | undefined,
   hasInheritedImports: boolean,
+  architectNeedsStart: boolean,
 ): React.ReactNode {
   const continueImportNote = hasInheritedImports ? " Continuing doesn’t accept any import exceptions." : "";
+  const refreshImportNote = hasInheritedImports ? " Refreshing doesn’t accept any import exceptions." : "";
   switch (repair?.type) {
     case "waiting":
-      return "Merge the drawing review, then return here and choose Continue this feature.";
-    case "checkout_changed":
-      return <>
-        {checkoutChangedMessage(repair.value.branch, repair.value.commit, repair.value.step)}
-        {repair.value.step === "continue_feature" ? continueImportNote : ""}
+      return repair.value.in_open_build
+        ? "This drawing review is in the open build. Merge it there, then return here and choose Continue this feature, or open Build to set it aside first."
+        : "Merge the drawing review, then return here and choose Continue this feature.";
+    case "checkout_changed": {
+      const short = shortCommit(repair.value.commit);
+      return repair.value.in_open_build ? <>
+        This drawing review can merge only when branch <code>{repair.value.branch}</code> is at commit <code title={repair.value.commit}>{short}</code>.
+        Open Build to set it aside before abandoning it to keep working on your current checkout instead.
+      </> : <>
+        This drawing review can merge only when branch <code>{repair.value.branch}</code> is at commit <code title={repair.value.commit}>{short}</code>.
+        Abandon the drawing review to keep working on your current checkout instead.
       </>;
+    }
+    case "merge_pending":
+      return "A drawing review merge is still pending. Open the drawing review to check it, or check status here.";
     case "landing_unavailable":
-      return "Check the merge in the drawing review.";
-    case "ready_to_continue":
+      return "Highbay couldn’t read the drawing review’s merge status right now. Check status to try again, or open the drawing review.";
+    case "checkout_required":
+      return "Check out a local branch, then check status to continue this feature.";
+    case "ready_to_continue": {
+      const { branch, commit, landed_commit: landed } = repair.value;
+      if (commit !== landed) {
+        return <>
+          The merged drawings (<code title={landed}>{shortCommit(landed)}</code>) are in the history of{" "}
+          <code>{branch}</code> at <code title={commit}>{shortCommit(commit)}</code>.
+          The Architect will update this proposal using that commit.{continueImportNote}
+        </>;
+      }
       return `Continue to have the Architect update your proposal with the merged drawings.${continueImportNote}`;
-    case "revising_feature":
-      return "The Architect is updating your proposal with the merged drawings.";
+    }
+    case "external_merge": {
+      const { branch, commit } = repair.value;
+      return <>
+        The Architect will update this proposal using <code>{branch}</code> at{" "}
+        <code title={commit}>{shortCommit(commit)}</code>.{refreshImportNote}
+      </>;
+    }
+    case "new_checkout": {
+      const { branch, commit } = repair.value;
+      return <>
+        Highbay couldn’t confirm the drawings were merged into <code>{branch}</code> at{" "}
+        <code title={commit}>{shortCommit(commit)}</code>. The Architect will update this proposal using that commit.
+        {refreshImportNote}
+      </>;
+    }
+    case "revising_feature": {
+      const { branch, commit, notice } = repair.value;
+      if (notice === "continue") {
+        return <>
+          This proposal is ready to refresh on <code>{branch}</code> at <code title={commit}>{shortCommit(commit)}</code>,
+          and Highbay still needs to notify the Architect.
+        </>;
+      }
+      if (notice === "retry") {
+        return <>
+          Highbay couldn’t confirm whether the Architect received the notification to refresh this proposal on <code>{branch}</code> at{" "}
+          <code title={commit}>{shortCommit(commit)}</code>.
+        </>;
+      }
+      if (architectNeedsStart) {
+        return <>
+          This proposal is ready to refresh on <code>{branch}</code> at <code title={commit}>{shortCommit(commit)}</code>,
+          but the Architect isn’t running. Open Models, then choose Start Architect.
+        </>;
+      }
+      return <>
+        Waiting for the Architect to update this proposal on <code>{branch}</code> at <code title={commit}>{shortCommit(commit)}</code>.
+      </>;
+    }
     default:
       return null;
   }
 }
 
-// checkoutChangedMessage states the exact branch, commit, and recovery step.
-function checkoutChangedMessage(
-  branch: string,
-  commit: string,
-  step: "merge_repair" | "continue_feature" | "refresh_feature",
-): React.ReactNode {
-  const short = shortCommit(commit);
-  switch (step) {
-    case "merge_repair":
-      return <>
-        Switch to branch <code>{branch}</code> at commit <code title={commit}>{short}</code> to merge the separate drawing review,
-        or take it out of the build and abandon it to keep working on your current checkout.
-      </>;
-    case "continue_feature":
-      return <>
-        Switch to branch <code>{branch}</code> at commit <code title={commit}>{short}</code> to continue this feature on the merged drawings.
-      </>;
-    case "refresh_feature":
-      return <>
-        Switch to branch <code>{branch}</code> at commit <code title={commit}>{short}</code> so the Architect can update this proposal.
-      </>;
-  }
-}
-
 // isUnconfirmedRepairReply treats lost replies and 503 save/read failures on
-// the three architecture repair routes as unconfirmed so the page reads saved
-// state instead of reporting an immediate transport error.
+// drawing-review writes as unconfirmed so the page reads saved state instead
+// of reporting an immediate transport error.
 function isUnconfirmedRepairReply(failure: Failure): boolean {
   return failure.status === 503 || replyUnconfirmed(failure);
 }
 
 // isUnconfirmedSettled reports whether saved server state affirmatively
-// confirms the outcome of an architecture repair write whose reply was lost.
+// confirms the outcome of a drawing-review write whose reply was lost.
 function isUnconfirmedSettled(
   action: UnconfirmedRepairAction,
   repair: ProposalArchitecture["separate_repair"] | undefined,
@@ -768,174 +923,43 @@ function isUnconfirmedSettled(
       return acceptedDrawingReviewID(repair) !== undefined ||
         (repair?.type === "available" && repair.value.repair_change_id !== action.repairID);
     case "abandon": {
-      if (repair?.type === "available" || repair?.type === "needs_finished_flow") return true;
+      if (repair?.type === "available" || repair?.type === "needs_finished_flow" ||
+          repair?.type === "starting_checkout_changed" || repair?.type === "blocked") {
+        return true;
+      }
       const reviewID = acceptedDrawingReviewID(repair);
       return reviewID !== undefined && reviewID !== action.repairID;
     }
     case "continue":
-      switch (repair?.type) {
-        case "revising_feature":
-          return repair.value.change_id === action.repairID &&
-            repair.value.landed_commit === action.landedCommit;
-        case "checkout_changed":
-          return repair.value.step === "refresh_feature" &&
-            repair.value.change_id === action.repairID &&
-            repair.value.commit === action.landedCommit;
-        default:
-          return false;
-      }
+      return repair?.type === "revising_feature" &&
+        repair.value.change_id === action.repairID &&
+        repair.value.branch === action.branch &&
+        repair.value.commit === action.commit &&
+        repair.value.continuation_version === action.continuationVersion;
+    case "notify":
+      return repair?.type === "revising_feature" &&
+        repair.value.change_id === action.repairID &&
+        repair.value.branch === action.branch &&
+        repair.value.commit === action.commit &&
+        repair.value.continuation_version === action.continuationVersion &&
+        repair.value.notice === "none";
   }
 }
 
 // unconfirmedRepairMessage states calmly that the server reply could not be
-// confirmed and leaves refreshing or retrying to the owner without automatic
-// background retries.
-function unconfirmedRepairMessage(op: UnconfirmedRepairAction["op"]): string {
-  switch (op) {
+// confirmed, directs the owner to check status first, and leaves retrying
+// available without automatic background retries.
+function unconfirmedRepairMessage(action: UnconfirmedRepairAction): string {
+  switch (action.op) {
     case "start":
-      return "Highbay couldn’t confirm whether the separate drawing review started.";
+      return "Highbay couldn’t confirm whether the separate drawing review started. Check status before trying again.";
     case "abandon":
-      return "Highbay couldn’t confirm whether the separate drawing review was abandoned.";
+      return "Highbay couldn’t confirm whether the separate drawing review was abandoned. Check status before trying again.";
     case "continue":
-      return "Highbay couldn’t confirm whether this feature continued.";
+      return action.kind === "refresh"
+        ? "Highbay couldn’t confirm whether the proposal refresh started. Check status before trying again."
+        : "Highbay couldn’t confirm whether this feature continued. Check status before trying again.";
+    case "notify":
+      return "Highbay couldn’t confirm whether the Architect was notified. Check status before trying again.";
   }
-}
-
-// ProposalImportFilesPane lists committed files whose imports newly conflict
-// with this proposal's service boundaries and opens individual file highlights
-// in one non-modal side pane while preserving focus across reconnects.
-function ProposalImportFilesPane({
-  changeID, revision, expectedCommit, availability, opener, request, onClose,
-}: {
-  changeID: string;
-  revision: string;
-  expectedCommit: string;
-  availability: WorkspaceActionAvailability;
-  opener?: HTMLButtonElement;
-  request: WorkspaceRequest;
-  onClose: () => void;
-}) {
-  const [offset, setOffset] = useState(0);
-  const [listAttempt, setListAttempt] = useState(0);
-  const [listState, setListState] = useState<{
-    page?: ProposalImportFiles; loading: boolean; error?: string;
-  }>({ loading: true });
-  const [selectedPath, setSelectedPath] = useState<string>();
-  const [fileAttempt, setFileAttempt] = useState(0);
-  const [fileState, setFileState] = useState<{
-    value?: ProposalImportFile; loading: boolean; error?: string;
-  }>({ loading: false });
-  const body = useRef<HTMLDivElement>(null);
-  const back = useRef<HTMLButtonElement>(null);
-  const rowRef = useRef<HTMLButtonElement | null>(null);
-  const listScrollTop = useRef(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setListState((prev) => ({ page: prev.page, loading: true, error: undefined }));
-    void request("list_proposal_import_files", {
-      change_id: changeID,
-      request_revision: revision,
-      expected_commit: expectedCommit,
-      offset,
-    }, controller.signal).then((result) => {
-      if (controller.signal.aborted) return;
-      if (result.ok) setListState({ page: result.result, loading: false });
-      else setListState((prev) => ({ page: prev.page, loading: false, error: result.message }));
-    });
-    return () => controller.abort();
-  }, [changeID, revision, expectedCommit, offset, listAttempt, request]);
-
-  useEffect(() => {
-    if (selectedPath === undefined) return;
-    const controller = new AbortController();
-    setFileState({ loading: true });
-    void request("get_proposal_import_file", {
-      change_id: changeID,
-      request_revision: revision,
-      expected_commit: expectedCommit,
-      path: selectedPath,
-    }, controller.signal).then((result) => {
-      if (controller.signal.aborted) return;
-      if (result.ok) setFileState({ value: result.result, loading: false });
-      else setFileState({ loading: false, error: result.message });
-    });
-    return () => controller.abort();
-  }, [changeID, revision, expectedCommit, selectedPath, fileAttempt, request]);
-
-  useLayoutEffect(() => {
-    if (body.current === null) return;
-    if (selectedPath !== undefined) {
-      body.current.scrollTop = 0;
-      back.current?.focus({ preventScroll: true });
-    } else if (rowRef.current !== null && rowRef.current.isConnected) {
-      body.current.scrollTop = listScrollTop.current;
-      rowRef.current.focus({ preventScroll: true });
-      rowRef.current = null;
-    }
-  }, [selectedPath]);
-
-  const page = listState.page;
-  const entries: FileReviewEntry[] = (page?.files ?? []).map((item) => ({
-    key: item.path,
-    name: item.path,
-  }));
-  const hasPrevious = page !== undefined && page.offset > 0;
-  const hasNext = page !== undefined && page.offset + page.files.length < page.total;
-
-  return (
-    <DetailPane place="side" title={selectedPath === undefined ? "Affected files" : displayFilePath(selectedPath)}
-      returnTo={selectedPath === undefined ? "the proposal" : "affected files"}
-      returnFocusTo={opener} bodyRef={body} sourcePositionKey={selectedPath} onClose={onClose}
-      back={selectedPath === undefined ? undefined : { ref: back, onClick: () => setSelectedPath(undefined) }}>
-      <div className="file-review-list" hidden={selectedPath !== undefined} aria-busy={listState.loading}>
-        {listState.loading && page === undefined ? <p role="status">Loading affected files…</p> : null}
-        {listState.error === undefined ? null : (
-          <>
-            <p className="workspace-error" role="alert">{listState.error}</p>
-            <Button variant="secondary" availability={availability}
-              onClick={() => setListAttempt((n) => n + 1)}>
-              Try again
-            </Button>
-          </>
-        )}
-        {page === undefined ? null : page.total === 0 ? (
-          <p role="status">No affected files found.</p>
-        ) : (
-          <>
-            <FileReviewPager offset={page.offset} shown={page.files.length} total={page.total} unit="file"
-              navigation={!hasPrevious && !hasNext ? undefined : {
-                busy: listState.loading,
-                availability,
-                onPrevious: hasPrevious ? () => setOffset(Math.max(0, page.offset - IMPORT_PAGE_SIZE)) : undefined,
-                onNext: hasNext ? () => setOffset(page.offset + IMPORT_PAGE_SIZE) : undefined,
-              }} />
-            <FileReviewRows label="Affected files" files={entries} disabled={listState.loading}
-              availability={availability} onOpen={(filePath, button) => {
-                rowRef.current = button;
-                listScrollTop.current = body.current?.scrollTop ?? 0;
-                setSelectedPath(filePath);
-              }} />
-          </>
-        )}
-      </div>
-      {selectedPath === undefined ? null : (
-        <div className="service-import-detail" aria-busy={fileState.loading}>
-          {fileState.loading ? <p role="status">Loading file…</p> : null}
-          {fileState.error === undefined ? null : (
-            <>
-              <p className="workspace-error" role="alert">{fileState.error}</p>
-              <LinkButton variant="text" availability={availability}
-                onClick={() => setFileAttempt((n) => n + 1)}>
-                Try again
-              </LinkButton>
-            </>
-          )}
-          {fileState.value === undefined ? null : (
-            <ServiceImportSource file={{ ...fileState.value, commit: expectedCommit }} />
-          )}
-        </div>
-      )}
-    </DetailPane>
-  );
 }
