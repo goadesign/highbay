@@ -19427,21 +19427,23 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
 
   assert.equal(buildTesterStatus(null, true), undefined,
     "unresolved GetBuild never invents an assigned or active Tester phase");
-  const stoppedCheck = (next_actor) => buildTesterStatus({ state: "started", test_writer: { tests: {
+  const stoppedCheck = (next_actor, report = 1) => buildTesterStatus({ state: "started", test_writer: { report, tests: {
     state: "could_not_run", reason: "Highbay stopped this check.", step: "The next step.", next_actor,
     checked_at: "2026-12-27T12:00:00Z",
   } } }, true);
   assert.deepEqual(["user", "highbay", "test_writer"].map((actor) => {
-    const { label, detail, step, attention, active, owesWork } = stoppedCheck(actor);
-    return { label, detail, step, attention, active, owesWork };
+    const { label, detail, step, attention, active, owesWork, asksForReport } = stoppedCheck(actor);
+    return { label, detail, step, attention, active, owesWork, asksForReport };
   }), [
     { label: "Needs you", detail: "Highbay stopped this check.", step: "The next step.", attention: true, active: false,
-      owesWork: false },
+      owesWork: false, asksForReport: true },
     { label: "Finishing the last check", detail: "Highbay stopped this check.", step: "The next step.",
-      attention: false, active: true, owesWork: false },
+      attention: false, active: true, owesWork: false, asksForReport: false },
     { label: "Waiting for the Tester", detail: "Highbay stopped this check.", step: "The next step.",
-      attention: false, active: false, owesWork: true },
+      attention: false, active: false, owesWork: true, asksForReport: false },
   ], "a stopped check's label says who acts next, keeps why the check stopped, and owes work only to the Tester");
+  assert.equal(stoppedCheck("user", 0).asksForReport, false,
+    "a preparation that stopped before any report is built again, so the person asks for no report");
   assert.deepEqual(
     JSON.parse(JSON.stringify(buildVerifySummary("implementing", undefined, undefined))),
     { status: "pending", summary: "Waiting", pulse: false, settled: false },
@@ -20047,6 +20049,21 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     messages({ testerRole: { ...tester, availability: "unknown" }, testerStatus: owed }),
     messages({ testerRole: stopped, testerStatus: owed, paused: true }),
   ], [1, 0, 0, 1, 0, 0], "Message shows only where a message reaches a Tester that acts on it");
+  // After a report's check stopped, the person's step is to ask the Tester for
+  // a new report: a stopped Tester takes that message too, and its receipt
+  // offers Start. A notice that holds the check keeps the step, and a live
+  // Tester keeps its Message beside the notice.
+  const idle = { ...stopped, assignment: "nothing_owed" };
+  const askAgain = { ...testerStatus, owesWork: false, asksForReport: true };
+  const notice = createElement("p", null, "Confirm commands stopped");
+  assert.deepEqual([
+    messages({ testerRole: idle, testerStatus: askAgain }),
+    messages({ testerRole: idle, testerStatus: askAgain, testerRecovery: notice }),
+    messages({ testerRole: idle, testerStatus: askAgain, paused: true }),
+    messages({ testerRole: { ...idle, assignment: "no_work" }, testerStatus: askAgain }),
+    messages({ testerRole: { ...tester, availability: "unknown" }, testerStatus: askAgain }),
+    messages({ testerStatus: askAgain, testerRecovery: notice }),
+  ], [1, 0, 0, 0, 0, 1], "a stopped Tester is asked for a new report only while no notice holds the check");
   assert.match(renderToStaticMarkup(pane({ testerStatus: { ...testerStatus, ready: true } })),
     /class="build-detail-note">Acceptance tests are accepted\.(<!-- -->)? Ready for verification\.</,
     "accepted tests say what verification does next, as a checked service does");

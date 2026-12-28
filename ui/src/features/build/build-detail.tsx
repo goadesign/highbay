@@ -659,10 +659,11 @@ export function BuildDetailPane({
         {testFeedback}
       </>}
       {testerActivity === undefined ? <>
-        {/* A Tester with no activity listed for this build keeps the row's Message
-            while a message reaches it: a live session, or a stopped Tester that
-            owes work and starts to read it. A paused build's route is Resume. */}
-        {workerActions === undefined || testerStatus.ready || !testerTakesMessage(role, testerStatus, paused) ? null : (
+        {/* A Tester with no activity listed for this build keeps the row's Message while a
+            message reaches it: a live session, or a stopped Tester that owes work or is asked
+            for a new report while no notice here holds the check. Paused builds use Resume. */}
+        {workerActions === undefined || testerStatus.ready ||
+          !testerTakesMessage(role, testerStatus, paused, testerRecovery !== undefined) ? null : (
           <div className="workspace-actions">
             <Button variant="secondary" disabled={offline || busy} onClick={() => workerActions.message(role)}>Message</Button>
           </div>
@@ -718,7 +719,8 @@ export function BuildDetailPane({
   const missingNoun = missingCount === undefined ? undefined : missingTestsNoun(missingCount);
   const missingAfterRepair = missingNoun === undefined || missingOnly ? "" : ` After these repairs, the ${missingNoun} must pass too.`;
   const acceptedTests = testerStatus?.state === "accepted";
-  const askTester = acceptedTests && testerTakesMessage(testerRole, testerStatus, paused) && onMessageTester !== undefined;
+  const askTester = acceptedTests && testerTakesMessage(testerRole, testerStatus, paused, testerRecovery !== undefined) &&
+    onMessageTester !== undefined;
   const missingOnlyNext = missingNoun === undefined ? "" : `Every check that ran passed. ${askTester
     ? `Ask the Tester to add the ${missingNoun} and submit again.`
     : acceptedTests && testerRole?.state === "ended"

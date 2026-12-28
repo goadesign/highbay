@@ -40175,7 +40175,15 @@ let tests = saved.test_writer.tests;
 if (tests.state !== "not_used")
 switch (tests.state) {
 case "accepted":
-return { state: "accepted", label: "Tests accepted", ready: !0, active: !1, attention: !1, owesWork: !1 };
+return {
+state: "accepted",
+label: "Tests accepted",
+ready: !0,
+active: !1,
+attention: !1,
+owesWork: !1,
+asksForReport: !1
+};
 case "reported":
 return {
 state: "reported",
@@ -40183,7 +40191,8 @@ label: "Checking submitted tests",
 ready: !1,
 active: !0,
 attention: !1,
-owesWork: !1
+owesWork: !1,
+asksForReport: !1
 };
 case "needs_changes":
 return {
@@ -40192,7 +40201,8 @@ label: tests.finding_count === 1 ? "1 finding to fix" : "".concat(tests.finding_
 ready: !1,
 active: !1,
 attention: !0,
-owesWork: !0
+owesWork: !0,
+asksForReport: !1
 };
 case "could_not_run":
 switch (tests.next_actor) {
@@ -40205,7 +40215,8 @@ step: tests.step,
 ready: !1,
 active: !1,
 attention: !0,
-owesWork: !1
+owesWork: !1,
+asksForReport: saved.test_writer.report > 0
 };
 case "highbay":
 return {
@@ -40216,7 +40227,8 @@ step: tests.step,
 ready: !1,
 active: !0,
 attention: !1,
-owesWork: !1
+owesWork: !1,
+asksForReport: !1
 };
 case "test_writer":
 return {
@@ -40227,15 +40239,24 @@ step: tests.step,
 ready: !1,
 active: !1,
 attention: !1,
-owesWork: !0
+owesWork: !0,
+asksForReport: !1
 };
 }
 case "assigned":
-return { state: "assigned", label: "Writing tests", ready: !1, active: !0, attention: !1, owesWork: !0 };
+return {
+state: "assigned",
+label: "Writing tests",
+ready: !1,
+active: !0,
+attention: !1,
+owesWork: !0,
+asksForReport: !1
+};
 }
 }
-function testerTakesMessage(role, status, paused) {
-return role !== void 0 && !paused && (agentIsRunning(role) || status?.owesWork === !0 && canStartRoleSession(role));
+function testerTakesMessage(role, status, paused, checkHeld) {
+return role !== void 0 && !paused && (agentIsRunning(role) || (status?.owesWork === !0 || status?.asksForReport === !0 && !checkHeld) && canStartRoleSession(role));
 }
 function settledBuildWorkerHandles(target, saved, roles) {
 let settled = /* @__PURE__ */ new Set();
@@ -132237,7 +132258,7 @@ blockerText === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p
 testFeedback
 ] }),
 testerActivity === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_jsx_runtime73.Fragment, { children: [
-workerActions === void 0 || testerStatus.ready || !testerTakesMessage(role, testerStatus, paused) ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "secondary", disabled: offline || busy, onClick: () => workerActions.message(role), children: "Message" }) }),
+workerActions === void 0 || testerStatus.ready || !testerTakesMessage(role, testerStatus, paused, testerRecovery !== void 0) ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "secondary", disabled: offline || busy, onClick: () => workerActions.message(role), children: "Message" }) }),
 wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
 BuildWorkerControls,
@@ -132267,7 +132288,7 @@ serviceTitles
 let latest = verification?.latest_attempt, repair = verification?.repair_attempt, startup = paused ? void 0 : serviceStartup?.progress, attention = startupAttention(phase, paused, serviceStartup, latest), startupReview = attention?.kind === "review" ? attention.review : void 0, blocked = attention?.kind === "blocked" ? attention : void 0, startupNeedsYou = startupReview !== void 0 || blocked?.canRetry === !0, waits = [
 ...services.flatMap(({ id, title, blocker }) => blocker?.blocker.kind === "needs_attention" ? [{ worker: blocker.worker, key: "service:".concat(id), title }] : []),
 ...testerBlocker?.blocker.kind === "needs_attention" ? [{ worker: testerBlocker.worker, key: "tests", title: "Acceptance tests" }] : []
-], waitingNote = describeWorkersWaiting(waits.map(({ worker }) => worker), serviceTitles), failedAttempt = phase === "review_ready" ? void 0 : repair ?? (blocked === void 0 && latest?.state === "failed" ? latest : void 0), missingCount = failedAttempt?.missing_required_test_count, missingOnly = failedAttempt !== void 0 && attemptMissingTestsOnly(failedAttempt), missingLabel = missingCount === 1 ? "1 required test is missing" : "".concat(missingCount, " required tests are missing"), missingFact = missingCount === void 0 || missingOnly ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "build-detail-note", children: missingCount === 1 ? "1 required test is also missing." : "".concat(missingCount, " required tests are also missing.") }), missingNoun = missingCount === void 0 ? void 0 : missingTestsNoun(missingCount), missingAfterRepair = missingNoun === void 0 || missingOnly ? "" : " After these repairs, the ".concat(missingNoun, " must pass too."), acceptedTests = testerStatus?.state === "accepted", askTester = acceptedTests && testerTakesMessage(testerRole, testerStatus, paused) && onMessageTester !== void 0, missingOnlyNext = missingNoun === void 0 ? "" : "Every check that ran passed. ".concat(askTester ? "Ask the Tester to add the ".concat(missingNoun, " and submit again.") : acceptedTests && testerRole?.state === "ended" ? "The Tester\u2019s session has ended. The ".concat(missingNoun, " must pass before approval.") : "The ".concat(missingNoun, " must pass before approval.")), waitingActions = onOpenRow === void 0 ? null : waits.map(({ key, title }) => /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_react50.default.Fragment, { children: [
+], waitingNote = describeWorkersWaiting(waits.map(({ worker }) => worker), serviceTitles), failedAttempt = phase === "review_ready" ? void 0 : repair ?? (blocked === void 0 && latest?.state === "failed" ? latest : void 0), missingCount = failedAttempt?.missing_required_test_count, missingOnly = failedAttempt !== void 0 && attemptMissingTestsOnly(failedAttempt), missingLabel = missingCount === 1 ? "1 required test is missing" : "".concat(missingCount, " required tests are missing"), missingFact = missingCount === void 0 || missingOnly ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "build-detail-note", children: missingCount === 1 ? "1 required test is also missing." : "".concat(missingCount, " required tests are also missing.") }), missingNoun = missingCount === void 0 ? void 0 : missingTestsNoun(missingCount), missingAfterRepair = missingNoun === void 0 || missingOnly ? "" : " After these repairs, the ".concat(missingNoun, " must pass too."), acceptedTests = testerStatus?.state === "accepted", askTester = acceptedTests && testerTakesMessage(testerRole, testerStatus, paused, testerRecovery !== void 0) && onMessageTester !== void 0, missingOnlyNext = missingNoun === void 0 ? "" : "Every check that ran passed. ".concat(askTester ? "Ask the Tester to add the ".concat(missingNoun, " and submit again.") : acceptedTests && testerRole?.state === "ended" ? "The Tester\u2019s session has ended. The ".concat(missingNoun, " must pass before approval.") : "The ".concat(missingNoun, " must pass before approval.")), waitingActions = onOpenRow === void 0 ? null : waits.map(({ key, title }) => /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(import_react50.default.Fragment, { children: [
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)(LinkButton, { variant: "text", onClick: () => onOpenRow(key), children: [
 "Open ",

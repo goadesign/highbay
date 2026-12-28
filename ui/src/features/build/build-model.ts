@@ -51,6 +51,11 @@ export interface BuildTesterStatus {
   // owesWork says the Tester has work to do on this build: writing tests,
   // fixing findings, or a new report after Highbay gave its assignment again.
   owesWork: boolean;
+  // asksForReport says the person's step follows Highbay's check of a report
+  // the Tester made: once the person acts, the Tester reports again. GetBuild
+  // counts at least one report then. A preparation that stopped before any
+  // report is built again instead. The Tester owes no work until asked.
+  asksForReport: boolean;
 }
 
 // BuildStageWorkers captures the resolved saved build details and Tester
@@ -310,10 +315,14 @@ export function buildTesterStatus(
   if (tests.state === "not_used") return undefined;
   switch (tests.state) {
     case "accepted":
-      return { state: "accepted", label: "Tests accepted", ready: true, active: false, attention: false, owesWork: false };
+      return {
+        state: "accepted", label: "Tests accepted", ready: true, active: false, attention: false,
+        owesWork: false, asksForReport: false,
+      };
     case "reported":
       return {
-        state: "reported", label: "Checking submitted tests", ready: false, active: true, attention: false, owesWork: false,
+        state: "reported", label: "Checking submitted tests", ready: false, active: true, attention: false,
+        owesWork: false, asksForReport: false,
       };
     case "needs_changes":
       return {
@@ -323,6 +332,7 @@ export function buildTesterStatus(
         active: false,
         attention: true,
         owesWork: true,
+        asksForReport: false,
       };
     case "could_not_run":
       // The label says who acts next; the detail keeps why the check stopped.
@@ -331,32 +341,38 @@ export function buildTesterStatus(
           return {
             state: "could_not_run", label: "Needs you", detail: tests.reason, step: tests.step,
             ready: false, active: false, attention: true, owesWork: false,
+            asksForReport: saved.test_writer.report > 0,
           };
         case "highbay":
           return {
             state: "could_not_run", label: "Finishing the last check", detail: tests.reason, step: tests.step,
-            ready: false, active: true, attention: false, owesWork: false,
+            ready: false, active: true, attention: false, owesWork: false, asksForReport: false,
           };
         case "test_writer":
           return {
             state: "could_not_run", label: "Waiting for the Tester", detail: tests.reason,
-            step: tests.step, ready: false, active: false, attention: false, owesWork: true,
+            step: tests.step, ready: false, active: false, attention: false, owesWork: true, asksForReport: false,
           };
       }
     case "assigned":
-      return { state: "assigned", label: "Writing tests", ready: false, active: true, attention: false, owesWork: true };
+      return {
+        state: "assigned", label: "Writing tests", ready: false, active: true, attention: false,
+        owesWork: true, asksForReport: false,
+      };
   }
 }
 
-// testerTakesMessage reports whether a message can reach a Tester that acts
-// on it: a live session reads it now, and a stopped Tester that owes work on
-// this build starts to read it. A paused build's route is Resume. Build's
-// tests row and Verify's request for missing tests offer Message only then.
+// testerTakesMessage reports whether the Build tests row and Verify's request
+// for missing tests offer Message: a live session reads it now, and a stopped
+// Tester can be started from the message's receipt when it owes work on this
+// build, or when the person's step asks it for a new report and no notice
+// holds the check (checkHeld: a confirmation or a working copy update). A
+// paused build's route is Resume.
 export function testerTakesMessage(
-  role: TeamRoleState | undefined, status: BuildTesterStatus | undefined, paused: boolean,
+  role: TeamRoleState | undefined, status: BuildTesterStatus | undefined, paused: boolean, checkHeld: boolean,
 ): role is TeamRoleState {
-  return role !== undefined && !paused &&
-    (agentIsRunning(role) || (status?.owesWork === true && canStartRoleSession(role)));
+  return role !== undefined && !paused && (agentIsRunning(role) ||
+    ((status?.owesWork === true || (status?.asksForReport === true && !checkHeld)) && canStartRoleSession(role)));
 }
 
 // settledBuildWorkerHandles returns Builder or Tester handles whose work on the
