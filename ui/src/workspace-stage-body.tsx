@@ -41,9 +41,11 @@ import {
 } from "./ui";
 import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
-import { architectNeedsStart } from "./domain/drawing-review";
+import { architectRefreshRecovery } from "./domain/drawing-review";
 import { roleNeedsUserInput, serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
-import { agreementArchitectureForProposal, canOfferAgreementAction } from "./features/proposal/proposal-architecture";
+import {
+  agreementArchitectureForProposal, canOfferAgreementAction, type ArchitectRefreshAction,
+} from "./features/proposal/proposal-architecture";
 import { installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { proposalWalkFlows } from "./domain/design-path";
@@ -702,7 +704,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] });
           if (address.proposal?.walk !== undefined || address.proposal?.design !== undefined) onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
         },
-        onOpenModels: architectNeedsStart(workspace.team.roles) ? agents.openModels : undefined,
+        architectAction: ((): ArchitectRefreshAction | undefined => {
+          const recovery = architectRefreshRecovery(workspace.team.roles, workspace.activity);
+          if (recovery === undefined) return undefined;
+          return recovery.kind === "restart"
+            ? { kind: "restart", restartLabel: recovery.label, onOpen: () => agents.focusActivityRole(recovery.handle) }
+            : { kind: "start", onOpen: agents.openModels };
+        })(),
         onRefresh,
       }),
       launchUnavailable: buildAction.kind === "start_new" && launchUnavailable,

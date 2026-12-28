@@ -1,8 +1,10 @@
 // Shared drawing-review target identity, pending Work titles, and status copy
 // across Proposal, Work, and Needs you so every surface reflects one server decision.
-import { canStartRoleSession } from "./roles";
+import { agentActivityRestartAction } from "./activity";
+import { ROLE_TITLES, canStartRoleInModels } from "./roles";
 import type {
-  DrawingReviewPrerequisiteBlocker, ProposalArchitecture, SeparateArchitectureRepairAvailable, TeamRoleState, WorkspaceChange,
+  DrawingReviewPrerequisiteBlocker, ProposalArchitecture, SeparateArchitectureRepairAvailable, TeamRoleState,
+  WorkspaceActivity, WorkspaceChange,
 } from "../types";
 
 export type DrawingReviewState = ProposalArchitecture["separate_repair"];
@@ -102,13 +104,36 @@ export function pendingDrawingReviewTitles(
   return titles;
 }
 
-// architectNeedsStart reports whether the observed Architect role is stopped
-// and can be started from Models so Work, Needs you, and Proposal agree.
-export function architectNeedsStart(
-  roles: readonly Pick<TeamRoleState, "role" | "availability" | "assignment">[],
-): boolean {
+// ArchitectRefreshRecovery names the single live destination action the owner
+// can take when an authorized proposal refresh is waiting on the Architect:
+// Restart in Activity or Start Architect in Models.
+export type ArchitectRefreshRecovery =
+  | { kind: "restart"; handle: string; label: string }
+  | { kind: "start" };
+
+// architectRefreshRecovery derives Architect recovery from Activity's and
+// Models' shared action eligibility so Work, Needs you, and Proposal only link
+// to a live control the person can actually take. Activity Restart takes
+// precedence over Models Start so errored sessions never split prompts.
+export function architectRefreshRecovery(
+  roles: readonly Pick<TeamRoleState, "role" | "handle" | "state" | "availability" | "assignment" | "has_terminal">[],
+  activity: readonly WorkspaceActivity[] = [],
+): ArchitectRefreshRecovery | undefined {
   const guide = roles.find((role) => role.role === "guide");
-  return guide !== undefined && canStartRoleSession(guide);
+  if (guide === undefined) return undefined;
+  for (const group of activity) {
+    for (const { actor } of group.work) {
+      if (actor.type !== "agent" || actor.value.handle !== guide.handle) continue;
+      const label = agentActivityRestartAction(guide, actor.value.state, ROLE_TITLES.guide);
+      if (label !== undefined) {
+        return { kind: "restart", handle: guide.handle, label };
+      }
+    }
+  }
+  if (canStartRoleInModels(guide)) {
+    return { kind: "start" };
+  }
+  return undefined;
 }
 
 // drawingReviewStep maps an accepted linked drawing-review state into its
@@ -116,7 +141,7 @@ export function architectNeedsStart(
 // when no accepted drawing review is linked to the proposal.
 export function drawingReviewStep(
   repair: DrawingReviewState | undefined,
-  needsArchitectStart = false,
+  architectRecovery?: ArchitectRefreshRecovery["kind"],
 ): DrawingReviewStep | undefined {
   switch (repair?.type) {
     case "waiting":
@@ -182,7 +207,14 @@ export function drawingReviewStep(
           variant: "warning",
         };
       }
-      if (needsArchitectStart) {
+      if (architectRecovery === "restart") {
+        return {
+          badge: "Proposal waiting",
+          summary: "Proposal waiting · Restart Architect",
+          variant: "warning",
+        };
+      }
+      if (architectRecovery === "start") {
         return {
           badge: "Proposal waiting",
           summary: "Proposal waiting · Start Architect",
