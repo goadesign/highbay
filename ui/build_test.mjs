@@ -186,6 +186,10 @@ const goaBaselinePurpose = "Highbay may download Go modules, then runs your test
 // Work brief tests.
 let briefControllerSource;
 
+// settledRequest is a request form with no request in flight and no message,
+// as the page that holds the form receives it.
+const settledRequest = { unsettled: false, message: null, clearMessage: () => {} };
+
 // workBriefPage loads the Work brief controller into a fresh context with
 // empty draft storage, as one open page. Its host implements the whole
 // BriefControllerHost contract: it shows no repository, refuses every request
@@ -532,11 +536,16 @@ test("while an earlier check waits for its stop to be confirmed, a request whose
   assert.equal(composer().submitHint, "Saves your request only. Start it after you confirm the earlier commands stopped.");
   assert.equal(composer().submitVariant, "secondary", "the confirmation card leads the page");
   assert.equal(composer().startNotice, undefined);
+  await submit();
+  assert.deepEqual([composer().message, page.controller.requestSendStatus().unsettled],
+    ["Highbay couldn’t accept this request: Try the request again.", false], "a refusal is settled and gives its reason");
   host.request = async (operation, payload) => {
     calls.push({ operation, payload });
     return { ok: false, kind: "server", status: 503, message: "Highbay is unavailable." };
   };
   await submit();
+  assert.deepEqual([composer().message, page.controller.requestSendStatus().unsettled],
+    ["Highbay is unavailable.", true], "a lost reply keeps its own message and leaves the request unsettled");
   assert.equal(calls.at(-1).operation, "start_repository_brief");
   assert.equal(calls.at(-1).payload.commit, adoption.repository.commit);
   assert.equal(calls.at(-1).payload.progress, "save");
@@ -547,6 +556,7 @@ test("while an earlier check waits for its stop to be confirmed, a request whose
   // via recover_brief_submission instead of resending start_repository_brief.
   page.reload();
   assert.equal(page.controller.state.draft.attempted, true, "reload restores attempted flag from storage after 503");
+  assert.equal(page.controller.requestSendStatus().unsettled, true, "the reloaded request is still unsettled");
   host.getAdoption = paused({ ...adoption.repository, class: "goa_off_path" }, false);
   assert.equal(composer().disabled, false, "a submission whose answer was lost can still be checked");
   assert.equal(composer().submitHint, undefined);
@@ -566,6 +576,8 @@ test("while an earlier check waits for its stop to be confirmed, a request whose
     },
   });
   await submit();
+  assert.deepEqual([composer().message, page.controller.requestSendStatus().unsettled],
+    ["No saved request found. Your draft is still here.", false], "an empty lookup says only what Highbay knows");
   host.getAdoption = paused({ ...adoption.repository, class: "goa_off_path" }, true);
   await submit();
   assert.equal(calls.at(-1).operation, "start_repository_brief");
@@ -7706,6 +7718,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     onStartSavedBrief: () => {},
     onSendBrief: () => {},
     composer: () => React.createElement("button", { type: "submit" }, "Start designing"),
+    requestSend: settledRequest,
     adoption: briefStageProps.adoption,
     serviceTitles: new Map(),
     singleServiceKey: undefined,
@@ -8611,6 +8624,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
           review: resolvedReview, discoverIntent: intent,
           onClearDiscoverIntent: intent === undefined ? undefined : () => { cleared++; renderOpening(undefined, adoption, review); },
           renderComposer: () => React.createElement("div", { "data-composer": "true" }, "Feature composer"),
+          requestSend: settledRequest,
           renderReadiness: () => null,
           recoveryOffered: false,
         }));
@@ -8758,7 +8772,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         renderNow = () => React.act(() => {
           root.render(React.createElement(ExistingRepositoryOpening, {
             key, scope: "discover-delta", projectName: "Shop", adoption, controller: adoptionController,
-            disabled: false, review,
+            disabled: false, review, requestSend: settledRequest,
             renderComposer: (keepImportsAt) => briefController.renderComposer(workspace, false, keepImportsAt),
             renderReadiness: () => null,
             recoveryOffered: false,
@@ -8958,7 +8972,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         renderNow = () => React.act(() => {
           root.render(React.createElement(ExistingRepositoryOpening, {
             key, scope: "discover-delta", projectName: "Shop", adoption, controller: adoptionController,
-            disabled: false, review, discoverIntent: currentIntent,
+            disabled: false, review, discoverIntent: currentIntent, requestSend: settledRequest,
             onClearDiscoverIntent: currentIntent === undefined ? undefined : () => {
               intentCleared++;
               currentIntent = undefined;
@@ -9022,14 +9036,16 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       //     an addressed import-fixes link still leave while the send waits.
       currentIntent = undefined;
       stored.set("highbay.discover-hold.discover-goal", "feature");
-      const mountSending = (adoption, requestSending, key, discoverIntent) => {
+      let messageCleared = 0;
+      const mountSending = (adoption, unsettled, key, discoverIntent, message = null) => {
         liveAdoption = adoption;
         const review = adoption.next_action === "review_service_imports"
           ? { baseline: adoption.baseline, findings: adoption.service_imports } : undefined;
         const workspace = { adoption, designing: [] };
         React.act(() => root.render(React.createElement(ExistingRepositoryOpening, {
           key, scope: "discover-hold", projectName: "Shop", adoption, controller: adoptionController,
-          disabled: false, review, requestSending, discoverIntent,
+          disabled: false, review, discoverIntent,
+          requestSend: { unsettled, message, clearMessage: () => { messageCleared++; } },
           renderComposer: (keepImportsAt) => briefController.renderComposer(workspace, false, keepImportsAt),
           renderReadiness: () => null, recoveryOffered: false,
         })));
@@ -9055,6 +9071,20 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       mountSending(plainRunBaseline, true, "held-intent", "import-fixes");
       assert.equal(!formShown() && /no pending service boundary review/.test(doc.body.textContent), true,
         "an addressed import-fixes link opens what it addresses while the send waits");
+      // A reply lost after the review arrived leaves the request unsettled, so
+      // a reopened page opens on the form. Once a check finds nothing saved,
+      // the review shows with its note and the form's message once, and the
+      // next choice drops that message.
+      const notSaved = "No saved request found. Your draft is still here.";
+      mountSending(availableMany, true, "lost-reload", undefined, "Highbay is unavailable.");
+      assert.equal(formShown(), true, "a page reopened with an unsettled request opens on its form");
+      mountSending(availableMany, false, "lost-reload", undefined, notSaved);
+      assert.deepEqual([formShown(), /Check results changed\. Review them again\./.test(doc.body.textContent),
+        [...doc.querySelectorAll('[role="alert"]')].map((node) => node.textContent)], [false, true, [notSaved]],
+      "once nothing saved is found, the review shows with its note and the form's message once");
+      messageCleared = 0;
+      React.act(() => goalButtons().find((b) => b.textContent.includes("Request a change")).click());
+      assert.equal(messageCleared, 1, "choosing Request a change drops the earlier message");
     } finally {
       await React.act(() => root.unmount());
       if (prevStorage) Object.defineProperty(dom.window, "localStorage", prevStorage);
@@ -11525,7 +11555,7 @@ test("Discover's opening states a stopped check's hold beside the step each view
           const render = (offered) => React.act(async () => root.render(React.createElement(ExistingRepositoryOpening, {
             key: label, scope: "orders", projectName: "Orders", adoption: { repository: repository(repositoryClass), ...held },
             controller, disabled: false, renderComposer: () => React.createElement("p", null, "Request form"),
-            recoveryOffered: offered,
+            requestSend: settledRequest, recoveryOffered: offered,
           })));
           await render(recoveryOffered);
           const landing = `Anything you start on this commit waits until you restart ${subject}.`;
@@ -11592,6 +11622,7 @@ test("Discover's opening states a stopped check's hold beside the step each view
         await React.act(async () => root.render(React.createElement(ExistingRepositoryOpening, {
           key: name, scope: "orders", projectName: "Orders", adoption: { repository: repository("goa_off_path"), ...held },
           controller, disabled: false, renderComposer: () => React.createElement("p", null, "Request form"), recoveryOffered: false,
+          requestSend: settledRequest,
         })));
         await React.act(async () => [...document.querySelectorAll("#root .discover-goals button")][0].click());
         const starts = [...document.querySelectorAll("#root dt")].find((term) => term.textContent === "What starts")?.nextElementSibling;

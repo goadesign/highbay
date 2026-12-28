@@ -5,6 +5,7 @@ import { draftKey } from "./browser-storage";
 import { type BriefDraft, briefSubmission, clearBriefDraft, newBriefDraft, restoreBriefDraft, storeBriefDraft } from "./features/brief/brief-model";
 import { BriefComposer } from "./features/brief/brief-composer";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/adoption-panel";
+import type { RequestSendStatus } from "./features/project/discover-opening";
 import { AgentDiscoveryNotice, Checkbox, LaunchChoicesBox, LinkButton } from "./ui";
 import {
   adoptionBlocksStart, canStartRepositoryBrief, checkoutSetupStep, currentServiceImports, firstRequestStrategyRepository,
@@ -386,7 +387,9 @@ export function createBriefController(host: BriefControllerHost) {
     if (!result.ok) state.draftMessage = result.message;
     else if (result.result.submission.type === "saved") acceptBrief(result.result.submission.value);
     else {
-      state.draftMessage = null;
+      // An empty lookup proves only that nothing is saved yet, not that the
+      // send never left: the message says what Highbay knows.
+      state.draftMessage = "No saved request found. Your draft is still here.";
       markAttempted(false);
     }
   }
@@ -453,13 +456,11 @@ export function createBriefController(host: BriefControllerHost) {
         : await host.request("submit_brief", payload);
       if (state.draft !== attempt) return;
       if (result.ok) acceptBrief(result.result, useAdoptionStart ? progress : undefined);
-      else {
-        state.draftMessage = result.message;
-        if (result.status === 400 || result.status === 409 || result.status === 422) {
-          markAttempted(false);
-        }
+      else if (result.status === 400 || result.status === 409 || result.status === 422) {
+        state.draftMessage = `Highbay couldn’t accept this request: ${result.message}`;
+        markAttempted(false);
         if (result.status === 409) void host.refresh();
-      }
+      } else state.draftMessage = result.message;
     } catch {
       state.draftMessage = "A selected file could not be read. Remove it and attach it again.";
     } finally {
@@ -470,10 +471,31 @@ export function createBriefController(host: BriefControllerHost) {
 
   // pendingChoices is what the form showed when the person pressed the choice
   // whose send waits for its reply, and undefined when no send waits. The form
-  // keeps these choices, and the page keeps the form open in its view, until
-  // the reply.
+  // keeps these choices until the reply.
   function pendingChoices(): ComposerChoices | undefined {
     return action?.kind === "submit" ? action.choices : undefined;
+  }
+
+  // sendUncertain is true when this draft may already have been sent and this
+  // page has no send of it in flight: after a reopen or a lost reply, the form
+  // checks the saved request instead of sending it again.
+  function sendUncertain(): boolean {
+    return state.draft.attempted && action?.kind !== "submit";
+  }
+
+  // requestSendStatus tells the page holding the form whether its request is
+  // unsettled (a send waits for its reply, or its reply was lost and the
+  // person has not checked it yet) and gives the form's message. clearMessage
+  // drops that message when the person moves on to another choice.
+  function requestSendStatus(): RequestSendStatus {
+    return {
+      unsettled: action?.kind === "submit" || sendUncertain(),
+      message: state.draftMessage,
+      clearMessage: () => {
+        state.draftMessage = null;
+        host.render();
+      },
+    };
   }
 
   async function startSavedBrief(
@@ -589,14 +611,11 @@ export function createBriefController(host: BriefControllerHost) {
     const adoption = workspace.adoption;
     const savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== undefined;
     const saving = action !== null;
-    // uncertainSend is true when this draft may already have been sent and
-    // this page has no send of it in flight: after a reopen or a lost reply,
-    // the form checks the saved request instead of sending it again. While
-    // the page's own send waits for its reply, the form keeps the choices as
-    // the person pressed them, with the pressed one busy; notices, evidence
-    // and checks stay current.
+    // While the page's own send waits for its reply, the form keeps the
+    // choices as the person pressed them, with the pressed one busy; notices,
+    // evidence and checks stay current.
     const pressed = pendingChoices();
-    const uncertainSend = state.draft.attempted && action?.kind !== "submit";
+    const uncertainSend = sendUncertain();
     const launch = launchPlan();
     const architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
     const agentsState = host.agents.state;
@@ -763,7 +782,7 @@ export function createBriefController(host: BriefControllerHost) {
     setSavedServiceChoice,
     setSavedStrategyChoice,
     recoverDraft,
-    pendingChoices,
+    requestSendStatus,
     startSavedBrief,
     sendBrief,
     continueDesign,

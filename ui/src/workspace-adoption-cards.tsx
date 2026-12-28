@@ -3,7 +3,7 @@
 import React from "react";
 import { BriefView } from "./features/brief/brief-view";
 import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
-import { ExistingRepositoryOpening, UnsentFeatureDraft } from "./features/project/discover-opening";
+import { ExistingRepositoryOpening, type RequestSendStatus, UnsentFeatureDraft } from "./features/project/discover-opening";
 import { RepositoryFindingFiles } from "./features/project/repository-finding-files";
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
@@ -67,7 +67,7 @@ export interface AdoptionCardsOptions {
 // places its check evidence. The composer retains its browser-owned draft.
 export function projectDiscoverEntry({
   scope, projectName, workspace, activeRepair, controller, disabled, composer, hasUnsavedRequest, planningDraftReady,
-  requestSending, discoverIntent, onClearDiscoverIntent, renderAdoptionPanel,
+  requestSend, discoverIntent, onClearDiscoverIntent, renderAdoptionPanel,
 }: {
   scope: string;
   projectName: string;
@@ -78,7 +78,7 @@ export function projectDiscoverEntry({
   composer: (keepImportsAt?: string) => React.ReactNode;
   hasUnsavedRequest: boolean;
   planningDraftReady?: boolean;
-  requestSending: boolean;
+  requestSend: RequestSendStatus;
   discoverIntent?: DiscoverIntent;
   onClearDiscoverIntent?: () => void;
   renderAdoptionPanel: (options: AdoptionCardsOptions) => React.ReactNode;
@@ -108,7 +108,7 @@ export function projectDiscoverEntry({
     <ExistingRepositoryOpening key={scope} scope={scope} projectName={projectName}
       adoption={adoption} controller={controller} disabled={disabled} review={review}
       discoverIntent={discoverIntent} onClearDiscoverIntent={onClearDiscoverIntent}
-      renderComposer={composer} requestSending={requestSending}
+      renderComposer={composer} requestSend={requestSend}
       recoveryOffered={checkRecoveryOffered(workspace)}
       renderReadiness={review === undefined ? undefined : (omitBaseline) =>
         renderAdoptionPanel({ ...options, omitBaseline })} />

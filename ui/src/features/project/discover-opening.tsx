@@ -12,6 +12,17 @@ import type { AdoptionController } from "../../workspace-adoption-controller";
 import { Button, DetailPane, Icon, LinkButton, WorkspaceWriteButton } from "../../ui";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./adoption-panel";
 
+// RequestSendStatus is what the request form's controller tells the page
+// that holds the form. unsettled is true while a send waits for its reply or
+// after a lost reply the person has not checked yet; the page then keeps the
+// form open. message is the form's own message, null when it has none, and
+// clearMessage drops it.
+export interface RequestSendStatus {
+  unsettled: boolean;
+  message: string | null;
+  clearMessage: () => void;
+}
+
 // DiscoverGoal selects the inputs shown before the owner authorizes work.
 type DiscoverGoal = "start" | "feature" | "migration";
 
@@ -47,11 +58,12 @@ function encodeStoredGoal(goal: StoredDiscoverGoal): string {
 // feature entry and standalone migration without changing a feature draft.
 // recoveryOffered says the check card below offers the step that unblocks
 // this commit, which is then the page's main action: the migration's start
-// stays available with less emphasis. requestSending says the request form's
-// own send waits for its reply: the form then stays open in this view.
+// stays available with less emphasis. requestSend says whether the request
+// form's request is unsettled, which keeps the form open in this view, and
+// carries the form's message.
 export function ExistingRepositoryOpening({
   scope, projectName, adoption, controller, disabled, review, discoverIntent, onClearDiscoverIntent,
-  renderComposer, requestSending, renderReadiness, recoveryOffered,
+  renderComposer, requestSend, renderReadiness, recoveryOffered,
 }: {
   scope: string;
   projectName: string;
@@ -62,7 +74,7 @@ export function ExistingRepositoryOpening({
   discoverIntent?: DiscoverIntent;
   onClearDiscoverIntent?: () => void;
   renderComposer: (keepImportsAt?: string) => React.ReactNode;
-  requestSending: boolean;
+  requestSend: RequestSendStatus;
   renderReadiness?: (omitBaseline: boolean) => React.ReactNode;
   recoveryOffered: boolean;
 }) {
@@ -110,13 +122,14 @@ export function ExistingRepositoryOpening({
     : goal.reviewKey !== undefined ? "start"
     : goal.kind === "migration" && !canOfferMigration ? "start"
     : goal.kind;
-  const previousView = useRef<DiscoverGoal>(currentView);
-  // The request form on screen stays open while its send waits for the reply,
-  // even when a check result arriving meanwhile would show the review: the
-  // check card below stays current. Back (show sets focus) or an addressed
-  // Discover intent still decides. After the reply the page shows what the
-  // current checks call for.
-  const view: DiscoverGoal = currentView === "start" && requestSending && discoverIntent === undefined &&
+  // The request form stays open while its request is unsettled, even when a
+  // check result arriving meanwhile would show the review: the check card
+  // below stays current. A page opened with an unsettled request opens on the
+  // form, so a lost reply's Check saved request stays in reach after a reload.
+  // Back (show sets focus) or an addressed Discover intent still decides.
+  // Once the request settles the page shows what the current checks call for.
+  const previousView = useRef<DiscoverGoal>(requestSend.unsettled && discoverIntent === undefined ? "feature" : currentView);
+  const view: DiscoverGoal = currentView === "start" && requestSend.unsettled && discoverIntent === undefined &&
     previousView.current === "feature" && focus.current === undefined ? "feature" : currentView;
   const serviceChoice = needsServiceChoice(adoption);
   const commit = repository.commit;
@@ -171,6 +184,8 @@ export function ExistingRepositoryOpening({
 
   function show(next: DiscoverGoal) {
     focus.current = next === "start" ? view : next;
+    // A message about the form's last request is stale once the person moves on.
+    requestSend.clearMessage();
     const nextGoal: StoredDiscoverGoal = next === "start"
       ? { kind: "start" }
       : { kind: next, reviewKey: currentReviewKey };
@@ -245,6 +260,11 @@ export function ExistingRepositoryOpening({
           <h1 tabIndex={-1} data-check-destination={review !== undefined ? "" : undefined}>{review === undefined ? layoutHeading : "Review service boundary exceptions"}</h1>
           {review !== undefined && displacedReviewKey === currentReviewKey ? (
             <p className="discover-goals-note" role="status">Check results changed. Review them again.</p>
+          ) : null}
+          {/* The review replaced the form: its message, such as why Highbay
+              couldn’t accept the request, shows here once instead. */}
+          {review !== undefined && displacedReviewKey === currentReviewKey && requestSend.message !== null ? (
+            <p className="workspace-error" role="alert">{requestSend.message}</p>
           ) : null}
           {review === undefined ? (
             <p className="discover-finding">

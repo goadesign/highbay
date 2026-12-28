@@ -18,6 +18,7 @@ import type { GuideStageWork } from "./workspace-stage-activity";
 import { projectDiscoverEntry, WorkspaceAdoptionCards, WorkspaceBriefStage, WorkspaceProposalCommitStart, type AdoptionCardsOptions, type WorkspaceBriefStageProps } from "./workspace-adoption-cards";
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { DependencyUpdate } from "./features/project/adoption-panel";
+import type { RequestSendStatus } from "./features/project/discover-opening";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
 import { attemptMissingTestsOnly, verificationCanMerge, verificationPassed } from "./domain/verification";
 import { unsentAnswerMessage, type ReadInlineAnswerDrafts, type UnsentProposalAnswer } from "./features/proposal/proposal-answer-drafts";
@@ -149,8 +150,9 @@ export interface WorkspaceStageBodyProps {
   onContinueDesign: WorkspaceBriefStageProps["onContinueDesign"];
   composer: (keepImportsAt?: string) => React.ReactNode;
   hasUnsavedRequest: boolean; planningDraftReady?: boolean;
-  // requestSending says the request form's own send waits for its reply.
-  requestSending: boolean;
+  // requestSend says whether the request form's request is unsettled and
+  // carries the form's message.
+  requestSend: RequestSendStatus;
   adoption: AdoptionController;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey: string | undefined;
@@ -178,7 +180,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     draftScope, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onDeferProposal, onUpdateProposal, requestActions, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
-    onSendBrief, onContinueDesign, composer, hasUnsavedRequest, planningDraftReady, requestSending, adoption,
+    onSendBrief, onContinueDesign, composer, hasUnsavedRequest, planningDraftReady, requestSend, adoption,
     reviewOpen, onToggleReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
     openCopyReview,
@@ -273,7 +275,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     }));
     const discover = projectDiscoverEntry({
       scope: draftScope, projectName, workspace, activeRepair, controller: adoption, disabled, composer, hasUnsavedRequest, planningDraftReady,
-      requestSending,
+      requestSend,
       discoverIntent: address.discover,
       onClearDiscoverIntent: address.discover === undefined ? undefined : () => onNavigate({ kind: "project" }),
       renderAdoptionPanel,

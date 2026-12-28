@@ -130243,7 +130243,7 @@ async function recoverDraft() {
 let draft = state.draft;
 if (action?.kind === "submit" || !draft.attempted) return;
 let read = ++recovery, result = await host.request("recover_brief_submission", { submission_key: draft.key });
-read !== recovery || state.draft !== draft || (result.ok ? result.result.submission.type === "saved" ? acceptBrief(result.result.submission.value) : (state.draftMessage = null, markAttempted(!1)) : state.draftMessage = result.message);
+read !== recovery || state.draft !== draft || (result.ok ? result.result.submission.type === "saved" ? acceptBrief(result.result.submission.value) : (state.draftMessage = "No saved request found. Your draft is still here.", markAttempted(!1)) : state.draftMessage = result.message);
 }
 async function submitDraft(shown2, choices, progress, decision) {
 if (action !== null || !host.canAct() || !state.draft.attempted && host.needsReload()) return;
@@ -130279,7 +130279,7 @@ strategy,
 import_check_op_id: decision?.importCheckOpID
 }) : await host.request("submit_brief", payload);
 if (state.draft !== attempt) return;
-result.ok ? acceptBrief(result.result, useAdoptionStart ? progress : void 0) : (state.draftMessage = result.message, (result.status === 400 || result.status === 409 || result.status === 422) && markAttempted(!1), result.status === 409 && host.refresh());
+result.ok ? acceptBrief(result.result, useAdoptionStart ? progress : void 0) : result.status === 400 || result.status === 409 || result.status === 422 ? (state.draftMessage = "Highbay couldn\u2019t accept this request: ".concat(result.message), markAttempted(!1), result.status === 409 && host.refresh()) : state.draftMessage = result.message;
 } catch {
 state.draftMessage = "A selected file could not be read. Remove it and attach it again.";
 } finally {
@@ -130289,6 +130289,18 @@ action = null, host.render();
 }
 function pendingChoices() {
 return action?.kind === "submit" ? action.choices : void 0;
+}
+function sendUncertain() {
+return state.draft.attempted && action?.kind !== "submit";
+}
+function requestSendStatus() {
+return {
+unsettled: action?.kind === "submit" || sendUncertain(),
+message: state.draftMessage,
+clearMessage: () => {
+state.draftMessage = null, host.render();
+}
+};
 }
 async function startSavedBrief(changeID, commit, service, strategy, progress, importCheckOpID) {
 if (startPending(state.requestActions) || !host.canAct() || host.needsReload()) return;
@@ -130337,7 +130349,7 @@ let result = await send2();
 result.ok && host.visit() === visit2 && host.announceStatus("The Architect was notified."), await settleAfterReread(changeID, action2, result, settle2);
 }
 function renderComposer(workspace, pageDisabled, keepImportsAt) {
-let migrationHolds = migrationHoldsComposer(workspace), disabled = pageDisabled || migrationHolds, adoption = workspace.adoption, savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== void 0, saving = action !== null, pressed = pendingChoices(), uncertainSend = state.draft.attempted && action?.kind !== "submit", launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, blocked = adoptionBlocksStart(adoption), review = !uncertainSend && (pressed?.reviewShown ?? adoption?.next_action === "review_service_imports") ? currentServiceImports(adoption) : void 0, strategyRepository = migrationHolds ? void 0 : firstRequestStrategyRepository(adoption), plainGo = strategyRepository?.class === "go", showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), ownerStep = adoption === void 0 ? void 0 : checkoutOwnerStep(adoption), selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), submission = pressed?.submission ?? composerSubmissionDecision(adoption, state.draft.strategy, migrationHolds), keepReviewedImports = keepImportsAt !== void 0 && keepImportsAt === review?.baseline.op_id && submission.progress === "start", keepCount = review?.findings.total ?? 0, submitLabel = keepReviewedImports ? keepCount === 1 ? "Keep exception and start design" : "Keep exceptions and start design" : submission.label, keepNotice = designStartNotice(adoption), startNotice = uncertainSend || submission.saveOnly || submission.planningOnFailed || migrationHolds ? void 0 : keepReviewedImports && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
+let migrationHolds = migrationHoldsComposer(workspace), disabled = pageDisabled || migrationHolds, adoption = workspace.adoption, savingForRepair = baselineRepairUnderway(workspace.test_repair, adoption) !== void 0, saving = action !== null, pressed = pendingChoices(), uncertainSend = sendUncertain(), launch = launchPlan(), architect = launch.guide?.availability === "connected" ? "Architect is in your attached session" : void 0, agentsState = host.agents.state, blocked = adoptionBlocksStart(adoption), review = !uncertainSend && (pressed?.reviewShown ?? adoption?.next_action === "review_service_imports") ? currentServiceImports(adoption) : void 0, strategyRepository = migrationHolds ? void 0 : firstRequestStrategyRepository(adoption), plainGo = strategyRepository?.class === "go", showServiceChoice = !blocked && canStartRepositoryBrief(adoption) && needsServiceChoice(adoption), ownerStep = adoption === void 0 ? void 0 : checkoutOwnerStep(adoption), selectedStrategy = strategyRepository === void 0 ? void 0 : resolveStrategySelection(state.draft.strategy), submission = pressed?.submission ?? composerSubmissionDecision(adoption, state.draft.strategy, migrationHolds), keepReviewedImports = keepImportsAt !== void 0 && keepImportsAt === review?.baseline.op_id && submission.progress === "start", keepCount = review?.findings.total ?? 0, submitLabel = keepReviewedImports ? keepCount === 1 ? "Keep exception and start design" : "Keep exceptions and start design" : submission.label, keepNotice = designStartNotice(adoption), startNotice = uncertainSend || submission.saveOnly || submission.planningOnFailed || migrationHolds ? void 0 : keepReviewedImports && review !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
 "Starting design keeps ",
 keepCount === 1 ? "this boundary exception" : "these ".concat(keepCount, " boundary exceptions"),
 " on commit ",
@@ -130465,7 +130477,7 @@ clearRequestErrors,
 setSavedServiceChoice,
 setSavedStrategyChoice,
 recoverDraft,
-pendingChoices,
+requestSendStatus,
 startSavedBrief,
 sendBrief,
 continueDesign,
@@ -139227,7 +139239,7 @@ review,
 discoverIntent,
 onClearDiscoverIntent,
 renderComposer,
-requestSending,
+requestSend,
 renderReadiness,
 recoveryOffered
 }) {
@@ -139235,7 +139247,7 @@ let viewKey = draftKey(scope, "discover-goal"), { repository } = adoption, outsi
 () => discoverIntent === "import-fixes" ? importFixesAvailable ? { kind: "migration", reviewKey: currentReviewKey } : { kind: "start" } : parseStoredGoal(storedValue(viewKey))
 ), [syncedIntent, setSyncedIntent] = (0, import_react78.useState)(discoverIntent), [displacedReviewKey, setDisplacedReviewKey] = (0, import_react78.useState)(), [service, setService] = (0, import_react78.useState)(), [comparison, setComparison] = (0, import_react78.useState)(), container = (0, import_react78.useRef)(null), featureButton = (0, import_react78.useRef)(null), migrationButton = (0, import_react78.useRef)(null), focus2 = (0, import_react78.useRef)(void 0), tabLocal = (0, import_react78.useRef)(discoverIntent !== void 0);
 discoverIntent !== void 0 && (tabLocal.current = !0), syncedIntent !== discoverIntent && (setSyncedIntent(discoverIntent), discoverIntent === "import-fixes" && (setGoal(importFixesAvailable ? { kind: "migration", reviewKey: currentReviewKey } : { kind: "start" }), setDisplacedReviewKey(void 0)));
-let staleImportIntent = discoverIntent === "import-fixes" && !importFixesAvailable, direct = !layoutChoice && review === void 0, goalMatchesReview = currentReviewKey !== void 0 && goal.reviewKey === currentReviewKey, currentView = direct ? "feature" : staleImportIntent ? "start" : review !== void 0 ? goal.kind === "migration" && canOfferMigration && goalMatchesReview ? "migration" : goal.kind === "feature" && goalMatchesReview ? "feature" : "start" : goal.reviewKey !== void 0 || goal.kind === "migration" && !canOfferMigration ? "start" : goal.kind, previousView = (0, import_react78.useRef)(currentView), view = currentView === "start" && requestSending && discoverIntent === void 0 && previousView.current === "feature" && focus2.current === void 0 ? "feature" : currentView, serviceChoice = needsServiceChoice(adoption), commit = repository.commit, branch = repository.branch, stopped = stoppedCheckName(adoption), startNotice = designStartNotice(adoption, { standalone: !0 }), ownerStep = checkoutSetupStep(adoption) === "fix_tests" ? "rerun the tests and they pass on this commit" : checkoutOwnerStep(adoption), serviceRequired = serviceChoice && repository.main_packages.length > 0 && (service === void 0 || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir)), action = controller.state.migration;
+let staleImportIntent = discoverIntent === "import-fixes" && !importFixesAvailable, direct = !layoutChoice && review === void 0, goalMatchesReview = currentReviewKey !== void 0 && goal.reviewKey === currentReviewKey, currentView = direct ? "feature" : staleImportIntent ? "start" : review !== void 0 ? goal.kind === "migration" && canOfferMigration && goalMatchesReview ? "migration" : goal.kind === "feature" && goalMatchesReview ? "feature" : "start" : goal.reviewKey !== void 0 || goal.kind === "migration" && !canOfferMigration ? "start" : goal.kind, previousView = (0, import_react78.useRef)(requestSend.unsettled && discoverIntent === void 0 ? "feature" : currentView), view = currentView === "start" && requestSend.unsettled && discoverIntent === void 0 && previousView.current === "feature" && focus2.current === void 0 ? "feature" : currentView, serviceChoice = needsServiceChoice(adoption), commit = repository.commit, branch = repository.branch, stopped = stoppedCheckName(adoption), startNotice = designStartNotice(adoption, { standalone: !0 }), ownerStep = checkoutSetupStep(adoption) === "fix_tests" ? "rerun the tests and they pass on this commit" : checkoutOwnerStep(adoption), serviceRequired = serviceChoice && repository.main_packages.length > 0 && (service === void 0 || service.type === "existing" && !repository.main_packages.includes(service.value.package_dir)), action = controller.state.migration;
 (0, import_react78.useLayoutEffect)(() => {
 let movedFrom = previousView.current;
 if (previousView.current = view, focus2.current !== void 0) {
@@ -139245,7 +139257,7 @@ return;
 movedFrom !== "start" && view === "start" && currentReviewKey !== void 0 && (setDisplacedReviewKey(currentReviewKey), container.current?.scrollIntoView?.({ block: "start" }), (document.activeElement === document.body || document.activeElement === null) && container.current?.querySelector("h1[tabindex='-1']")?.focus({ preventScroll: !0 }));
 }, [view, currentReviewKey]);
 function show(next) {
-focus2.current = next === "start" ? view : next;
+focus2.current = next === "start" ? view : next, requestSend.clearMessage();
 let nextGoal = next === "start" ? { kind: "start" } : { kind: next, reviewKey: currentReviewKey };
 if (setGoal(nextGoal), setDisplacedReviewKey(void 0), tabLocal.current) {
 discoverIntent !== void 0 && onClearDiscoverIntent?.();
@@ -139293,6 +139305,7 @@ commit === void 0 ? "this checkout" : /* @__PURE__ */ (0, import_jsx_runtime104.
 view === "start" ? /* @__PURE__ */ (0, import_jsx_runtime104.jsxs)("section", { className: "discover-choices", "aria-label": "Choose how to start", children: [
 /* @__PURE__ */ (0, import_jsx_runtime104.jsx)("h1", { tabIndex: -1, "data-check-destination": review !== void 0 ? "" : void 0, children: review === void 0 ? layoutHeading : "Review service boundary exceptions" }),
 review !== void 0 && displacedReviewKey === currentReviewKey ? /* @__PURE__ */ (0, import_jsx_runtime104.jsx)("p", { className: "discover-goals-note", role: "status", children: "Check results changed. Review them again." }) : null,
+review !== void 0 && displacedReviewKey === currentReviewKey && requestSend.message !== null ? /* @__PURE__ */ (0, import_jsx_runtime104.jsx)("p", { className: "workspace-error", role: "alert", children: requestSend.message }) : null,
 review === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime104.jsxs)("p", { className: "discover-finding", children: [
 plain ? "Highbay uses a Goa design to generate API code." : /* @__PURE__ */ (0, import_jsx_runtime104.jsxs)(import_jsx_runtime104.Fragment, { children: [
 "Highbay groups each service\u2019s Goa design with its code.",
@@ -139812,7 +139825,7 @@ disabled,
 composer,
 hasUnsavedRequest,
 planningDraftReady,
-requestSending,
+requestSend,
 discoverIntent,
 onClearDiscoverIntent,
 renderAdoptionPanel
@@ -139838,7 +139851,7 @@ review,
 discoverIntent,
 onClearDiscoverIntent,
 renderComposer: composer,
-requestSending,
+requestSend,
 recoveryOffered: checkRecoveryOffered(workspace),
 renderReadiness: review === void 0 ? void 0 : (omitBaseline) => renderAdoptionPanel({ ...options, omitBaseline })
 },
@@ -148754,7 +148767,7 @@ onContinueDesign,
 composer,
 hasUnsavedRequest,
 planningDraftReady,
-requestSending,
+requestSend,
 adoption,
 reviewOpen,
 onToggleReview,
@@ -148864,7 +148877,7 @@ disabled,
 composer,
 hasUnsavedRequest,
 planningDraftReady,
-requestSending,
+requestSend,
 discoverIntent: address.discover,
 onClearDiscoverIntent: address.discover === void 0 ? void 0 : () => onNavigate({ kind: "project" }),
 renderAdoptionPanel
@@ -150151,7 +150164,7 @@ onContinueDesign: (changeID, commit) => void brief.continueDesign(changeID, comm
 composer,
 hasUnsavedRequest: brief.hasUnsavedDraft(),
 planningDraftReady: brief.planningDraftReady(shown2),
-requestSending: brief.pendingChoices() !== void 0,
+requestSend: brief.requestSendStatus(),
 adoption,
 serviceTitles,
 singleServiceKey,
