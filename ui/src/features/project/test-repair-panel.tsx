@@ -593,6 +593,7 @@ export function RepairDiffDialog({
       variant="sheet"
       availability={hasServerAction ? availability : undefined}
       onClose={onClose}
+      opener={diff.opener}
       returnFocusTo={reviewReturnFocus}
       bodyRef={bodyRef}
       headingRef={headingRef}

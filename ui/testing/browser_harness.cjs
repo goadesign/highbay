@@ -9781,7 +9781,11 @@ async function runTestRepairScenario(dt, input, facts) {
   if (duringCheck.timed_out) throw new Error("The saved patch was not offered during the running repair check: " +
     await evaluate(tab, "document.querySelector('.repair-card')?.innerText"));
   await openRepairFiles(tab);
-  await activateLogControl(tab, reviewFilesAction("View full diff"));
+  const fullDiff = reviewFilesAction("View full diff");
+  await evaluate(tab, `(() => {
+    document.activeElement?.blur();
+    (${fullDiff}).click();
+  })()`);
   const earlyDiff = await until(tab,
     `Boolean(document.querySelector('#workspace-repair-diff[open]')?.textContent.includes('internal/calc/calc.go'))`);
   if (earlyDiff.timed_out) throw new Error("The running repair's saved patch did not open");
@@ -9789,7 +9793,10 @@ async function runTestRepairScenario(dt, input, facts) {
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
-  await until(tab, `!document.querySelector('#workspace-repair-diff[open]')`);
+  if ((await until(tab, `!document.querySelector('#workspace-repair-diff[open]') &&
+    document.activeElement === (${fullDiff})`)).timed_out) {
+    throw new Error("Escape did not return to View full diff after opening with focus on the page body.");
+  }
   const finderSearch = `document.querySelector('.dp input[type=search]')`;
   await evaluate(tab, `(${finderSearch}).focus()`);
   await tab.dt.send("Input.insertText", { text: "examples/" }, tab.sessionId);
@@ -10190,7 +10197,11 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
   await wait(patch, "Reading the restored patch changed the checked comparison");
   await closeTo(view);
   await openRepairFiles(tab);
-  await activate(full);
+  // Simulate a pointer activation that leaves focus on another control.
+  await evaluate(tab, `(() => {
+    document.querySelector(".dp input[type=search]").focus();
+    (${full}).click();
+  })()`);
   await wait(patch, "Reopening did not read the same first page");
   await captureRepairDiff(tab, input.capture_directory, "repair-saved-diff-reopened");
   await closeTo(full);

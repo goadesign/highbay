@@ -20157,7 +20157,7 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     "ModalDialog renders reconnect status above the action footer",
   );
 
-  const available = { isConnected: true, closest: () => null };
+  const available = { isConnected: true, closest: () => null, matches: () => false };
   const body = { ...available };
   const docEl = { ...available };
   const closeBtn = { ...available };
@@ -20191,8 +20191,12 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     null,
     "never steals focus when an action deliberately moved focus outside the dialog",
   );
-  for (const attribute of ["[hidden]", "[inert]"]) {
-    const unavailable = { ...available, closest: (selector) => selector.includes(attribute) ? {} : null };
+  for (const attribute of ["[hidden]", "[inert]", ":disabled"]) {
+    const unavailable = {
+      ...available,
+      closest: (selector) => selector.includes(attribute) ? {} : null,
+      matches: (selector) => selector === attribute,
+    };
     assert.equal(
       resolveDialogReturnFocus({ active: body, body, documentElement: docEl, dialog, opener: unavailable,
         fallback: () => fallback }),
@@ -20209,6 +20213,21 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
       resolveDialogReturnFocus({ active: unavailable, body, documentElement: docEl, dialog, opener }),
       opener,
       "can restore focus when the active element became " + attribute,
+    );
+  }
+
+  for (const shell of [body, docEl]) {
+    assert.equal(
+      resolveDialogReturnFocus({ active: shell, body, documentElement: docEl,
+        dialog, opener: shell, fallback: () => fallback }),
+      fallback,
+      "returns to the caller's fallback when the document held focus at open and close",
+    );
+    assert.equal(
+      resolveDialogReturnFocus({ active: shell, body, documentElement: docEl,
+        dialog, opener: null, fallback: () => shell }),
+      null,
+      "skips a document element supplied as the fallback",
     );
   }
 
@@ -20344,6 +20363,21 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     });
     assert.ok(dom.window.document.activeElement === fallbackBtn,
       "unmounting an open ModalDialog restores returnFocusTo fallback when opener detached");
+
+    const delayedOpener = dom.window.document.createElement("button");
+    delayedOpener.disabled = true;
+    dom.window.document.body.append(delayedOpener);
+    fallbackBtn.focus();
+    const renderDelayed = (open) => ReactDOM.flushSync(() => root.render(React.createElement(DomModalDialog, {
+      id: "delayed-opener-dialog", title: "Check result", open,
+      opener: delayedOpener, returnFocusTo: () => fallbackBtn, onClose: () => {},
+    }, React.createElement("button", { id: "delayed-inside" }, "Done"))));
+    renderDelayed(true);
+    dom.window.document.getElementById("delayed-inside").focus();
+    delayedOpener.disabled = false;
+    renderDelayed(false);
+    assert.ok(dom.window.document.activeElement === delayedOpener,
+      "closing returns to the original opener that became enabled after opening");
 
     root.unmount();
   } finally {

@@ -40438,9 +40438,9 @@ return (0, import_react2.useContext)(DialogPortalContext);
 }
 function resolveDialogReturnFocus(input2) {
 let { active, body, documentElement, dialog, opener, fallback } = input2;
-if (!(active === body || active === documentElement || !isAvailableFocusTarget(active) || dialog !== null && dialog.contains(active))) return null;
-let target = isAvailableFocusTarget(opener) ? opener : fallback?.();
-return isAvailableFocusTarget(target) ? target : null;
+if (!(!isUsableFocusTarget(active, body, documentElement) || dialog !== null && dialog.contains(active))) return null;
+let target = isUsableFocusTarget(opener, body, documentElement) ? opener : fallback?.();
+return isUsableFocusTarget(target, body, documentElement) ? target : null;
 }
 function restoreDialogReturnFocus(doc, dialog, opener, fallback) {
 let input2 = {
@@ -40473,13 +40473,20 @@ footer,
 bodyRef,
 headingRef
 }) {
-let dialogRef = (0, import_react2.useRef)(null), [portalContainer, setPortalContainer] = (0, import_react2.useState)(), pressedOutsideRef = (0, import_react2.useRef)(!1), reload = (0, import_react2.useContext)(WorkspaceReloadContext), notifiedCloseRef = (0, import_react2.useRef)(!0), wasOpenRef = (0, import_react2.useRef)(!1), openerRef = (0, import_react2.useRef)(null), onCloseRef = (0, import_react2.useRef)(onClose), returnFocusToRef = (0, import_react2.useRef)(returnFocusTo);
+let dialogRef = (0, import_react2.useRef)(null), [portalContainer, setPortalContainer] = (0, import_react2.useState)(), pressedOutsideRef = (0, import_react2.useRef)(!1), reload = (0, import_react2.useContext)(WorkspaceReloadContext), notifiedCloseRef = (0, import_react2.useRef)(!0), openingFocusRef = (0, import_react2.useRef)(null), onCloseRef = (0, import_react2.useRef)(onClose), returnFocusToRef = (0, import_react2.useRef)(returnFocusTo);
 onCloseRef.current = onClose, returnFocusToRef.current = returnFocusTo;
-let restoreFocus = (dialog2) => {
-if (!wasOpenRef.current) return;
-wasOpenRef.current = !1;
-let opener2 = openerRef.current;
-openerRef.current = null, !(typeof document > "u") && restoreDialogReturnFocus(document, dialog2, opener2, returnFocusToRef.current);
+let restoreFocus = (dialog2, closedWithFocusInside = !1) => {
+let opening = openingFocusRef.current;
+if (opening === null || (openingFocusRef.current = null, typeof document > "u")) return;
+let { activeElement, body, documentElement } = document, { opener: opener2, nativeReturn } = opening;
+if (closedWithFocusInside && activeElement === nativeReturn && activeElement !== opener2 && isUsableFocusTarget(activeElement, body, documentElement) && isUsableFocusTarget(opener2, body, documentElement)) {
+opener2.focus({ preventScroll: !0 });
+return;
+}
+restoreDialogReturnFocus(document, dialog2, opener2, returnFocusToRef.current);
+}, closeDialog = (dialog2) => {
+let hadFocus = dialog2.contains(dialog2.ownerDocument.activeElement);
+typeof dialog2.close == "function" ? dialog2.close() : dialog2.removeAttribute("open"), restoreFocus(dialog2, hadFocus);
 };
 (0, import_react2.useEffect)(() => {
 let dialog2 = dialogRef.current;
@@ -40488,7 +40495,10 @@ if (open2) {
 if (!dialog2.open) {
 pressedOutsideRef.current = !1;
 let active = document.activeElement;
-if (openerRef.current = opener ?? (active instanceof HTMLElement && !dialog2.contains(active) ? active : null), wasOpenRef.current = !0, typeof dialog2.showModal == "function")
+if (openingFocusRef.current = {
+opener: opener ?? (active instanceof HTMLElement && !dialog2.contains(active) ? active : null),
+nativeReturn: active
+}, typeof dialog2.showModal == "function")
 try {
 dialog2.showModal();
 } catch {
@@ -40499,7 +40509,7 @@ dialog2.setAttribute("open", "");
 initialFocus?.current?.focus({ preventScroll: !0 }), notifiedCloseRef.current = !1;
 }
 } else
-pressedOutsideRef.current = !1, notifiedCloseRef.current = !0, dialog2.open && (typeof dialog2.close == "function" ? dialog2.close() : dialog2.removeAttribute("open")), restoreFocus(dialog2);
+pressedOutsideRef.current = !1, notifiedCloseRef.current = !0, dialog2.open ? closeDialog(dialog2) : restoreFocus(dialog2);
 }), (0, import_react2.useEffect)(() => () => {
 restoreFocus(dialogRef.current);
 }, []), (0, import_react2.useEffect)(() => {
@@ -40511,11 +40521,7 @@ notifiedCloseRef.current || (notifiedCloseRef.current = !0, onCloseRef.current()
 }, handleClose = () => {
 dialog2.returnValue = "", !dialog2.open && (notifyClose(), restoreFocus(dialog2));
 }, handleCancel = (event) => {
-if (!dismissible || dialog2.querySelector("[data-radix-popper-content-wrapper]") !== null) {
-event.preventDefault();
-return;
-}
-notifyClose();
+event.preventDefault(), !(!dismissible || dialog2.querySelector("[data-radix-popper-content-wrapper]") !== null) && (closeDialog(dialog2), notifyClose());
 };
 return dialog2.addEventListener("close", handleClose), dialog2.addEventListener("cancel", handleCancel), () => {
 dialog2.removeEventListener("close", handleClose), dialog2.removeEventListener("cancel", handleCancel);
@@ -40582,8 +40588,8 @@ footer !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { classN
 );
 return typeof document > "u" ? dialog : (0, import_react_dom.createPortal)(dialog, document.body);
 }
-function isAvailableFocusTarget(element) {
-return element?.isConnected === !0 && element.closest("[hidden], [inert]") === null;
+function isUsableFocusTarget(element, body, documentElement) {
+return element?.isConnected === !0 && element !== body && element !== documentElement && element.closest("[hidden], [inert]") === null && !element.matches(":disabled");
 }
 
 var import_jsx_runtime4 = __toESM(require_jsx_runtime(), 1);
@@ -133917,6 +133923,7 @@ title,
 variant: "sheet",
 availability: hasServerAction ? availability : void 0,
 onClose,
+opener: diff.opener,
 returnFocusTo: reviewReturnFocus,
 bodyRef,
 headingRef,
