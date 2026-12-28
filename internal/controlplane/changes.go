@@ -503,6 +503,27 @@ func (c *ControlPlane) readProjectChanges(
 		}
 		team = workspaceTeam.Snapshot
 		retireSettledDesignWork(team, workspaceTeam.PendingActivities, records)
+		principal, _ := PrincipalFromContext(ctx)
+		if principal.Kind == CallerGuide || !architectWork && architectRecoveryNeedsWork(team.Roles) {
+			c.mu.RLock()
+			refreshes, err := c.pendingDrawingRefreshes(ctx, records)
+			c.mu.RUnlock()
+			if err != nil {
+				return nil, err
+			}
+			architectWork = architectWork || slices.ContainsFunc(refreshes, drawingRefreshOwesArchitect)
+			if principal.Kind == CallerGuide && len(refreshes) != 0 {
+				commits := make(map[string]genhighbay.RepositoryCommit, len(refreshes))
+				for _, refresh := range refreshes {
+					commits[refresh.task.ChangeID] = refresh.task.StartingCommit
+				}
+				for _, item := range items {
+					if commit, found := commits[item.ChangeID]; found {
+						item.DrawingRefresh = &genhighbay.PendingDrawingRefresh{Commit: commit}
+					}
+				}
+			}
+		}
 	}
 	baselineLayoutVer, err := c.baselineLayoutVersionDigest()
 	if err != nil {
@@ -719,8 +740,10 @@ func (c *ControlPlane) readProjectChanges(
 		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
 		Activity           []*genhighbay.WorkspaceActivity         `json:"activity,omitempty"`
+		TerminalRequests   []*genhighbay.WorkspaceAgentRequest     `json:"terminal_requests,omitempty"`
 	}{ViewsPageScriptSHA256, adoption, testRepair, migration, state.testerRecovery, state.copyUpdates, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, baselineLayoutVer, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
-		openBuild, targetWire, agreements, requiredFixes, checkable, unreadableNames, unknown, state.activity})
+		openBuild, targetWire, agreements, requiredFixes, checkable, unreadableNames, unknown, state.activity,
+		state.terminalRequests})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
 		span.RecordError(err)

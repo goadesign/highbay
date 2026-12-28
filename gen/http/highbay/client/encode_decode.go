@@ -31981,6 +31981,9 @@ func unmarshalChangeSummaryResponseBodyToHighbayChangeSummary(v *ChangeSummaryRe
 	if v.LastMerge != nil {
 		res.LastMerge = unmarshalMergedChangeResponseBodyToHighbayMergedChange(v.LastMerge)
 	}
+	if v.DrawingRefresh != nil {
+		res.DrawingRefresh = unmarshalPendingDrawingRefreshResponseBodyToHighbayPendingDrawingRefresh(v.DrawingRefresh)
+	}
 
 	return res
 }
@@ -32016,6 +32019,17 @@ func unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(
 			u.SetRunningScenarios((*highbay.VerificationScenarios)(obj))
 			res.Progress = u
 		}
+	}
+
+	return res
+}
+
+// unmarshalPendingDrawingRefreshResponseBodyToHighbayPendingDrawingRefresh
+// builds a value of type *highbay.PendingDrawingRefresh from a value of type
+// *PendingDrawingRefreshResponseBody.
+func unmarshalPendingDrawingRefreshResponseBodyToHighbayPendingDrawingRefresh(v *PendingDrawingRefreshResponseBody) *highbay.PendingDrawingRefresh {
+	res := &highbay.PendingDrawingRefresh{
+		Commit: highbay.RepositoryCommit(*v.Commit),
 	}
 
 	return res

@@ -1840,7 +1840,7 @@ paths:
             tags:
                 - highbay
             summary: list_changes highbay
-            description: List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. A card or pending brief that cannot be read is omitted from changes and designing and named in unreadable_changes instead of failing the list. Agents use it to find a change_id.
+            description: List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. For the Architect, a proposal with drawing_refresh is ready to revise on the returned commit. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. A card or pending brief that cannot be read is omitted from changes and designing and named in unreadable_changes instead of failing the list. Agents use it to find a change_id.
             operationId: highbay#list_changes
             responses:
                 "200":
@@ -21757,6 +21757,8 @@ definitions:
                 description: Saved Change Cards ordered by original brief submission, newest first.
                 example:
                     - change_id: Molestiae quam repudiandae error rerum.
+                      drawing_refresh:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                       last_merge:
                         change_id: "71"
                         landing:
@@ -21782,6 +21784,8 @@ definitions:
                       summary: Nemo esse exercitationem non.
                       verification_unreadable: false
                     - change_id: Molestiae quam repudiandae error rerum.
+                      drawing_refresh:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                       last_merge:
                         change_id: "71"
                         landing:
@@ -21807,6 +21811,8 @@ definitions:
                       summary: Nemo esse exercitationem non.
                       verification_unreadable: false
                     - change_id: Molestiae quam repudiandae error rerum.
+                      drawing_refresh:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                       last_merge:
                         change_id: "71"
                         landing:
@@ -21832,6 +21838,8 @@ definitions:
                       summary: Nemo esse exercitationem non.
                       verification_unreadable: false
                     - change_id: Molestiae quam repudiandae error rerum.
+                      drawing_refresh:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                       last_merge:
                         change_id: "71"
                         landing:
@@ -21931,6 +21939,8 @@ definitions:
             approval_available: false
             changes:
                 - change_id: Molestiae quam repudiandae error rerum.
+                  drawing_refresh:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                   last_merge:
                     change_id: "71"
                     landing:
@@ -21956,6 +21966,8 @@ definitions:
                   summary: Nemo esse exercitationem non.
                   verification_unreadable: false
                 - change_id: Molestiae quam repudiandae error rerum.
+                  drawing_refresh:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                   last_merge:
                     change_id: "71"
                     landing:
@@ -21981,6 +21993,8 @@ definitions:
                   summary: Nemo esse exercitationem non.
                   verification_unreadable: false
                 - change_id: Molestiae quam repudiandae error rerum.
+                  drawing_refresh:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                   last_merge:
                     change_id: "71"
                     landing:
@@ -22006,6 +22020,8 @@ definitions:
                   summary: Nemo esse exercitationem non.
                   verification_unreadable: false
                 - change_id: Molestiae quam repudiandae error rerum.
+                  drawing_refresh:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                   last_merge:
                     change_id: "71"
                     landing:
@@ -22158,6 +22174,8 @@ definitions:
                 type: string
                 description: Change Card identifier; get_change takes it.
                 example: Molestiae quam repudiandae error rerum.
+            drawing_refresh:
+                $ref: '#/definitions/PendingDrawingRefresh'
             last_merge:
                 $ref: '#/definitions/MergedChange'
             latest_verification:
@@ -22193,6 +22211,8 @@ definitions:
         description: One saved Change Card of the project as list_changes reports it.
         example:
             change_id: Molestiae quam repudiandae error rerum.
+            drawing_refresh:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             last_merge:
                 change_id: "71"
                 landing:
@@ -59718,6 +59738,20 @@ definitions:
                         number: 28548322967717569
         required:
             - subject
+    PendingDrawingRefresh:
+        title: PendingDrawingRefresh
+        type: object
+        properties:
+            commit:
+                type: string
+                description: The project commit the owner authorized for the refreshed proposal.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+        description: A feature proposal the owner asked the Architect to revise after drawing review. Call get_brief with this change's ID to resume it, even if a previous Architect opened the brief.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+        required:
+            - commit
     PermissionPrompts:
         title: PermissionPrompts
         type: object

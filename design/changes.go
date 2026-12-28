@@ -33,10 +33,18 @@ var ChangeSummary = Type("ChangeSummary", func() {
 	Attribute("verification_unreadable", Boolean, "True when Highbay cannot read this Change Card's latest verification or its verification history, so latest_verification is absent. Start verification again for this change to provide fresh evidence. False when the newest run reads normally or no run was started.")
 	Attribute("last_merge", MergedChange, "The latest landing Highbay recorded for this change, if one exists. It may name an earlier request_revision. get_build reports the open build's own result.")
 	Attribute("proposed_revision", String, "request_revision of the revision the guide proposed beside this confirmed change, while it waits for the user to adopt or decline it; absent otherwise. status and request_revision describe the revision in force.")
+	Attribute("drawing_refresh", PendingDrawingRefresh, "For the Architect, the work to refresh this proposal after the owner continued from its drawing review. Absent when the refresh cannot proceed on the checked-out commit or its revised proposal has been saved.")
 	Attribute("saved_at", String, "When the Change Card was last saved. It is not part of request_revision.", func() {
 		Format(FormatDateTime)
 	})
 	Required("change_id", "summary", "status", "request_revision", "verification_unreadable", "saved_at")
+})
+
+// PendingDrawingRefresh names the authorized project commit for a feature refresh.
+var PendingDrawingRefresh = Type("PendingDrawingRefresh", func() {
+	Description("A feature proposal the owner asked the Architect to revise after drawing review. Call get_brief with this change's ID to resume it, even if a previous Architect opened the brief.")
+	Attribute("commit", RepositoryCommit, "The project commit the owner authorized for the refreshed proposal.")
+	Required("commit")
 })
 
 // ChangeList is the project's change list at one moment.
@@ -180,9 +188,9 @@ func changeListMethods() {
 	})
 
 	Method("list_changes", func() {
-		Description("List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. A card or pending brief that cannot be read is omitted from changes and designing and named in unreadable_changes instead of failing the list. Agents use it to find a change_id.")
+		Description("List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. For the Architect, a proposal with drawing_refresh is ready to revise on the returned commit. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. A card or pending brief that cannot be read is omitted from changes and designing and named in unreadable_changes instead of failing the list. Agents use it to find a change_id.")
 		Result(ChangeList)
-		Tool("list_changes", "List this project's Change Cards, newest original brief submission first, with their summary, request_revision in force, proposed_revision (the request_revision of a revision proposed beside a confirmed card while it waits for the user to adopt or decline it), latest verification, last_merge, and save time. last_merge gives the latest landing Highbay recorded and may name an earlier revision. Use get_build for an open build's result. Briefs awaiting a first proposal are listed in designing. Open one with get_brief(change_id). Use migration_to_frame with begin_migration_change when the owner authorized a migration that is ready to frame. Read an evaluated card and its proposed revision with get_change(change_id). Cards or briefs that could not be read are omitted from changes and designing and named in unreadable_changes, so a change missing from changes is not necessarily absent: check unreadable_changes before concluding it does not exist.")
+		Tool("list_changes", "List this project's Change Cards, newest original brief submission first, with their summary, request_revision in force, proposed_revision (the request_revision of a revision proposed beside a confirmed card while it waits for the user to adopt or decline it), latest verification, last_merge, and save time. last_merge gives the latest landing Highbay recorded and may name an earlier revision. Use get_build for an open build's result. Briefs awaiting a first proposal are listed in designing. Open one with get_brief(change_id). When a change has drawing_refresh, call get_brief(change_id) to resume revising that proposal on its authorized commit. Use migration_to_frame with begin_migration_change when the owner authorized a migration that is ready to frame. Read an evaluated card and its proposed revision with get_change(change_id). Cards or briefs that could not be read are omitted from changes and designing and named in unreadable_changes, so a change missing from changes is not necessarily absent: check unreadable_changes before concluding it does not exist.")
 		HTTP(func() {
 			GET("/changes")
 			Response(StatusOK)

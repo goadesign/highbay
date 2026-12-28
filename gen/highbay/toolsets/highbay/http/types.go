@@ -3332,6 +3332,10 @@ type (
 		// change, while it waits for the user to adopt or decline it; absent
 		// otherwise. status and request_revision describe the revision in force.
 		ProposedRevision *string `json:"proposed_revision,omitempty"`
+		// For the Architect, the work to refresh this proposal after the owner
+		// continued from its drawing review. Absent when the refresh cannot proceed on
+		// the checked-out commit or its revised proposal has been saved.
+		DrawingRefresh *PendingDrawingRefreshTransport `json:"drawing_refresh,omitempty"`
 		// When the Change Card was last saved. It is not part of request_revision.
 		SavedAt *string `json:"saved_at"`
 	}
@@ -4364,6 +4368,14 @@ type (
 	PendingBriefCorrectionTransport struct {
 		// The subject in the current direction, even if another correction moved it.
 		Subject *BriefCorrectionSubjectTransport `json:"subject"`
+	}
+	// PendingDrawingRefreshTransport is the internal JSON transport type for PendingDrawingRefreshTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	PendingDrawingRefreshTransport struct {
+		// The project commit the owner authorized for the refreshed proposal.
+		Commit *RepositoryCommitTransport `json:"commit"`
 	}
 	// PersonQuestionAnswerTransport is the internal JSON transport type for PersonQuestionAnswerTransport.
 	// It lives in the toolset-local http package and is used only for JSON

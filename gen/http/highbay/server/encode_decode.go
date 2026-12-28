@@ -25398,6 +25398,9 @@ func marshalHighbayChangeSummaryToChangeSummaryResponseBody(v *highbay.ChangeSum
 	if v.LastMerge != nil {
 		res.LastMerge = marshalHighbayMergedChangeToMergedChangeResponseBody(v.LastMerge)
 	}
+	if v.DrawingRefresh != nil {
+		res.DrawingRefresh = marshalHighbayPendingDrawingRefreshToPendingDrawingRefreshResponseBody(v.DrawingRefresh)
+	}
 
 	return res
 }
@@ -25435,6 +25438,17 @@ func marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v 
 			progressValue = u
 		}
 		res.Progress = &progressValue
+	}
+
+	return res
+}
+
+// marshalHighbayPendingDrawingRefreshToPendingDrawingRefreshResponseBody
+// builds a value of type *PendingDrawingRefreshResponseBody from a value of
+// type *highbay.PendingDrawingRefresh.
+func marshalHighbayPendingDrawingRefreshToPendingDrawingRefreshResponseBody(v *highbay.PendingDrawingRefresh) *PendingDrawingRefreshResponseBody {
+	res := &PendingDrawingRefreshResponseBody{
+		Commit: string(v.Commit),
 	}
 
 	return res

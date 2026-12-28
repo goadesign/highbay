@@ -562,7 +562,11 @@ func (c *ControlPlane) proposalRequest(
 			if refresh.Notice != "none" {
 				request.architectureChoice = "Open the feature to send the Architect its refresh notice."
 			} else if team != nil && slices.ContainsFunc(team.Roles, func(role *genhighbay.TeamRoleState) bool {
-				return role != nil && role.Role == "guide" && role.Availability == "stopped"
+				if role == nil || role.Role != "guide" || role.Availability != "stopped" {
+					return false
+				}
+				_, _, needsAttention := workspaceRoleAttention(role, roleAttentionContext{architectOwesWork: true})
+				return !needsAttention
 			}) {
 				request.architectureChoice = "Open the feature and start the Architect from Models."
 			}

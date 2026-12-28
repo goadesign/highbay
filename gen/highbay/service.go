@@ -636,12 +636,14 @@ type Service interface {
 	// List the owner's saved Change Cards for this project, newest original brief
 	// submission first, with ties by change_id. Each card describes the revision
 	// in force, any waiting proposal, the latest verification run, the latest
-	// landing Highbay recorded, and when the card was last saved. An open build's
-	// result is available from get_build. The list also includes submitted briefs
-	// without a first proposal, whether the Architect has opened them, and whether
-	// this server can record approvals. A card or pending brief that cannot be
-	// read is omitted from changes and designing and named in unreadable_changes
-	// instead of failing the list. Agents use it to find a change_id.
+	// landing Highbay recorded, and when the card was last saved. For the
+	// Architect, a proposal with drawing_refresh is ready to revise on the
+	// returned commit. An open build's result is available from get_build. The
+	// list also includes submitted briefs without a first proposal, whether the
+	// Architect has opened them, and whether this server can record approvals. A
+	// card or pending brief that cannot be read is omitted from changes and
+	// designing and named in unreadable_changes instead of failing the list.
+	// Agents use it to find a change_id.
 	ListChanges(context.Context) (res *ChangeList, err error)
 	// Return the current workspace version when it differs from since, or after a
 	// bounded wait when it is unchanged. The version covers saved briefs and
@@ -3005,6 +3007,10 @@ type ChangeSummary struct {
 	// change, while it waits for the user to adopt or decline it; absent
 	// otherwise. status and request_revision describe the revision in force.
 	ProposedRevision *string
+	// For the Architect, the work to refresh this proposal after the owner
+	// continued from its drawing review. Absent when the refresh cannot proceed on
+	// the checked-out commit or its revised proposal has been saved.
+	DrawingRefresh *PendingDrawingRefresh
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt string
 }
@@ -5642,6 +5648,14 @@ type PausedBuildResume struct {
 type PendingBriefCorrection struct {
 	// The subject in the current direction, even if another correction moved it.
 	Subject *BriefCorrectionSubject
+}
+
+// A feature proposal the owner asked the Architect to revise after drawing
+// review. Call get_brief with this change's ID to resume it, even if a
+// previous Architect opened the brief.
+type PendingDrawingRefresh struct {
+	// The project commit the owner authorized for the refreshed proposal.
+	Commit RepositoryCommit
 }
 
 // The person kept permission prompts on: Highbay starts this role's agents
@@ -17242,6 +17256,10 @@ type jsonChangeSummaryTransport struct {
 	// change, while it waits for the user to adopt or decline it; absent
 	// otherwise. status and request_revision describe the revision in force.
 	ProposedRevision *string `json:"proposed_revision,omitempty"`
+	// For the Architect, the work to refresh this proposal after the owner
+	// continued from its drawing review. Absent when the refresh cannot proceed on
+	// the checked-out commit or its revised proposal has been saved.
+	DrawingRefresh *jsonPendingDrawingRefreshTransport `json:"drawing_refresh,omitempty"`
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt *string `json:"saved_at"`
 }
@@ -17281,6 +17299,11 @@ func validatejsonChangeSummaryTransport(value *jsonChangeSummaryTransport) (err 
 	}
 	if value.LastMerge != nil {
 		if err2 := validatejsonMergedChangeTransport(value.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.DrawingRefresh != nil {
+		if err2 := validatejsonPendingDrawingRefreshTransport(value.DrawingRefresh); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -24061,6 +24084,26 @@ func validatejsonPendingBriefCorrectionTransport(value *jsonPendingBriefCorrecti
 		if err2 := validatejsonBriefCorrectionSubjectTransport(value.Subject); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return err
+}
+
+// jsonPendingDrawingRefreshTransport stores JSON fields until they have been validated.
+type jsonPendingDrawingRefreshTransport struct {
+	// The project commit the owner authorized for the refreshed proposal.
+	Commit *jsonRepositoryCommitTransport `json:"commit"`
+}
+
+// validatejsonPendingDrawingRefreshTransport checks decoded JSON before it becomes a service value.
+func validatejsonPendingDrawingRefreshTransport(value *jsonPendingDrawingRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -46206,6 +46249,11 @@ func validateChangeSummaryOriginal(value *ChangeSummary) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.DrawingRefresh != nil {
+		if err2 := validatePendingDrawingRefreshOriginal(value.DrawingRefresh); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.saved_at", value.SavedAt, goa.FormatDateTime))
 	return err
 }
@@ -46240,6 +46288,12 @@ func validateVerificationRunSummaryOriginal(value *VerificationRunSummary) (err 
 		}
 	}
 
+	return err
+}
+
+// validatePendingDrawingRefreshOriginal checks the original typed value before JSON conversion.
+func validatePendingDrawingRefreshOriginal(value *PendingDrawingRefresh) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -85113,6 +85167,9 @@ func EncodeChangeSummary(in *ChangeSummary) ([]byte, error) {
 		if in.LastMerge != nil {
 			body.LastMerge = encodeMergedChangeToMergedChangeTransport3(in.LastMerge)
 		}
+		if in.DrawingRefresh != nil {
+			body.DrawingRefresh = encodePendingDrawingRefreshToPendingDrawingRefreshTransport(in.DrawingRefresh)
+		}
 	}
 	if err := validatejsonChangeSummaryTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ChangeSummary JSON: %w", err)
@@ -85156,6 +85213,9 @@ func ValidateChangeSummaryValue(in *ChangeSummary) error {
 		if in.LastMerge != nil {
 			body.LastMerge = encodeMergedChangeToMergedChangeTransport3(in.LastMerge)
 		}
+		if in.DrawingRefresh != nil {
+			body.DrawingRefresh = encodePendingDrawingRefreshToPendingDrawingRefreshTransport(in.DrawingRefresh)
+		}
 	}
 	if err := validatejsonChangeSummaryTransport(body); err != nil {
 		return fmt.Errorf("validate ChangeSummary value: %w", err)
@@ -85169,7 +85229,7 @@ func DecodeChangeSummary(data []byte) (out *ChangeSummary, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ChangeSummary JSON: %w", err)
 	}
-	if err := validateChangeListJSONValue3("", root, ""); err != nil {
+	if err := validateChangeListJSONValue4("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ChangeSummary JSON: %w", err)
 	}
 	var body *jsonChangeSummaryTransport
@@ -85202,6 +85262,9 @@ func DecodeChangeSummary(data []byte) (out *ChangeSummary, err error) {
 		}
 		if body.LastMerge != nil {
 			out.LastMerge = decodeMergedChangeTransportToMergedChange(body.LastMerge)
+		}
+		if body.DrawingRefresh != nil {
+			out.DrawingRefresh = decodePendingDrawingRefreshTransportToPendingDrawingRefresh(body.DrawingRefresh)
 		}
 	}
 	return out, nil
@@ -92136,7 +92199,7 @@ func DecodeDesigningChange(data []byte) (out *DesigningChange, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode DesigningChange JSON: %w", err)
 	}
-	if err := validateChangeListJSONValue6("", root, ""); err != nil {
+	if err := validateChangeListJSONValue8("", root, ""); err != nil {
 		return out, fmt.Errorf("decode DesigningChange JSON: %w", err)
 	}
 	var body *jsonDesigningChangeTransport
@@ -100569,7 +100632,7 @@ func DecodeMigrationAssignment(data []byte) (out *MigrationAssignment, err error
 	if err != nil {
 		return out, fmt.Errorf("decode MigrationAssignment JSON: %w", err)
 	}
-	if err := validateChangeListJSONValue7("", root, ""); err != nil {
+	if err := validateChangeListJSONValue9("", root, ""); err != nil {
 		return out, fmt.Errorf("decode MigrationAssignment JSON: %w", err)
 	}
 	var body *jsonMigrationAssignmentTransport
@@ -102441,7 +102504,7 @@ func DecodeOpenBuildSummary(data []byte) (out *OpenBuildSummary, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode OpenBuildSummary JSON: %w", err)
 	}
-	if err := validateChangeListJSONValue8("", root, ""); err != nil {
+	if err := validateChangeListJSONValue10("", root, ""); err != nil {
 		return out, fmt.Errorf("decode OpenBuildSummary JSON: %w", err)
 	}
 	var body *jsonOpenBuildSummaryTransport
@@ -103499,6 +103562,89 @@ func DecodePendingBriefCorrection(data []byte) (out *PendingBriefCorrection, err
 	{
 		out = &PendingBriefCorrection{}
 		out.Subject = decodeBriefCorrectionSubjectTransportToBriefCorrectionSubject(body.Subject)
+	}
+	return out, nil
+}
+
+// EncodePendingDrawingRefresh turns a service value into JSON using the field names in the Goa design.
+func EncodePendingDrawingRefresh(in *PendingDrawingRefresh) ([]byte, error) {
+	if err := checkPendingDrawingRefreshValue(in); err != nil {
+		return nil, fmt.Errorf("encode PendingDrawingRefresh JSON: %w", err)
+	}
+	if err := validatePendingDrawingRefreshOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate PendingDrawingRefresh value: %w", err)
+	}
+	var body *jsonPendingDrawingRefreshTransport
+	{
+		body = &jsonPendingDrawingRefreshTransport{}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonPendingDrawingRefreshTransport(body); err != nil {
+		return nil, fmt.Errorf("validate PendingDrawingRefresh JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode PendingDrawingRefresh JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidatePendingDrawingRefreshValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidatePendingDrawingRefreshValue(in *PendingDrawingRefresh) error {
+	if err := checkPendingDrawingRefreshValue(in); err != nil {
+		return fmt.Errorf("validate PendingDrawingRefresh value: %w", err)
+	}
+	if err := validatePendingDrawingRefreshOriginal(in); err != nil {
+		return fmt.Errorf("validate PendingDrawingRefresh value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "PendingDrawingRefresh")
+	}
+
+	var body *jsonPendingDrawingRefreshTransport
+	{
+		body = &jsonPendingDrawingRefreshTransport{}
+		commit := jsonRepositoryCommitTransport(in.Commit)
+		body.Commit = &commit
+	}
+	if err := validatejsonPendingDrawingRefreshTransport(body); err != nil {
+		return fmt.Errorf("validate PendingDrawingRefresh value: %w", err)
+	}
+	return nil
+}
+
+// DecodePendingDrawingRefresh checks JSON field names from the Goa design and returns a service value.
+func DecodePendingDrawingRefresh(data []byte) (out *PendingDrawingRefresh, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode PendingDrawingRefresh JSON: %w", err)
+	}
+	if err := validateChangeListJSONValue5("", root, ""); err != nil {
+		return out, fmt.Errorf("decode PendingDrawingRefresh JSON: %w", err)
+	}
+	var body *jsonPendingDrawingRefreshTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode PendingDrawingRefresh JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode PendingDrawingRefresh JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode PendingDrawingRefresh JSON after first value: %w", err)
+	}
+	if err := validatejsonPendingDrawingRefreshTransport(body); err != nil {
+		return out, fmt.Errorf("validate PendingDrawingRefresh JSON: %w", err)
+	}
+	{
+		out = &PendingDrawingRefresh{
+			Commit: RepositoryCommit(*body.Commit),
+		}
 	}
 	return out, nil
 }
@@ -136461,7 +136607,7 @@ func DecodeUnreadableWorkspaceChange(data []byte) (out *UnreadableWorkspaceChang
 	if err != nil {
 		return out, fmt.Errorf("decode UnreadableWorkspaceChange JSON: %w", err)
 	}
-	if err := validateChangeListJSONValue10("", root, ""); err != nil {
+	if err := validateChangeListJSONValue3("", root, ""); err != nil {
 		return out, fmt.Errorf("decode UnreadableWorkspaceChange JSON: %w", err)
 	}
 	var body *jsonUnreadableWorkspaceChangeTransport
@@ -139344,7 +139490,7 @@ func DecodeVerificationRunSummary(data []byte) (out *VerificationRunSummary, err
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationRunSummary JSON: %w", err)
 	}
-	if err := validateChangeListJSONValue4("", root, ""); err != nil {
+	if err := validateChangeListJSONValue6("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationRunSummary JSON: %w", err)
 	}
 	var body *jsonVerificationRunSummaryTransport
@@ -147317,6 +147463,9 @@ func decodeChangeSummaryTransportToChangeSummary(v *jsonChangeSummaryTransport) 
 	if v.LastMerge != nil {
 		res.LastMerge = decodeMergedChangeTransportToMergedChange(v.LastMerge)
 	}
+	if v.DrawingRefresh != nil {
+		res.DrawingRefresh = decodePendingDrawingRefreshTransportToPendingDrawingRefresh(v.DrawingRefresh)
+	}
 
 	return res
 }
@@ -149339,6 +149488,14 @@ func decodePausedBuildResumeTransportToPausedBuildResume(v *jsonPausedBuildResum
 func decodePendingBriefCorrectionTransportToPendingBriefCorrection(v *jsonPendingBriefCorrectionTransport) *PendingBriefCorrection {
 	res := &PendingBriefCorrection{}
 	res.Subject = decodeBriefCorrectionSubjectTransportToBriefCorrectionSubject(v.Subject)
+
+	return res
+}
+
+func decodePendingDrawingRefreshTransportToPendingDrawingRefresh(v *jsonPendingDrawingRefreshTransport) *PendingDrawingRefresh {
+	res := &PendingDrawingRefresh{
+		Commit: RepositoryCommit(*v.Commit),
+	}
 
 	return res
 }
@@ -157295,6 +157452,9 @@ func encodeChangeSummaryToChangeSummaryTransport(v *ChangeSummary) *jsonChangeSu
 	if v.LastMerge != nil {
 		res.LastMerge = encodeMergedChangeToMergedChangeTransport3(v.LastMerge)
 	}
+	if v.DrawingRefresh != nil {
+		res.DrawingRefresh = encodePendingDrawingRefreshToPendingDrawingRefreshTransport(v.DrawingRefresh)
+	}
 
 	return res
 }
@@ -159985,6 +160145,14 @@ func encodePausedBuildResumeToPausedBuildResumeTransport(v *PausedBuildResume) *
 func encodePendingBriefCorrectionToPendingBriefCorrectionTransport(v *PendingBriefCorrection) *jsonPendingBriefCorrectionTransport {
 	res := &jsonPendingBriefCorrectionTransport{}
 	res.Subject = encodeBriefCorrectionSubjectToBriefCorrectionSubjectTransport(v.Subject)
+
+	return res
+}
+
+func encodePendingDrawingRefreshToPendingDrawingRefreshTransport(v *PendingDrawingRefresh) *jsonPendingDrawingRefreshTransport {
+	res := &jsonPendingDrawingRefreshTransport{}
+	commit := jsonRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }
@@ -187128,7 +187296,7 @@ func validateChangeListJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "designing":
-			if err := validateChangeListJSONValue5(
+			if err := validateChangeListJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved briefs without a Change Card, most recently submitted first.",
 			); err != nil {
@@ -187149,14 +187317,14 @@ func validateChangeListJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "migration_to_frame":
-			if err := validateChangeListJSONValue7(
+			if err := validateChangeListJSONValue9(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "For the Architect, the accepted migration ready to frame on its checked starting commit. Absent before its checks pass or after the Architect frames it.",
 			); err != nil {
 				return err
 			}
 		case "open_build":
-			if err := validateChangeListJSONValue8(
+			if err := validateChangeListJSONValue10(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The project's open build and the last agreement in its newest accepted target. Absent after the build closes. version changes with it.",
 			); err != nil {
@@ -187170,7 +187338,7 @@ func validateChangeListJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "unreadable_changes":
-			if err := validateChangeListJSONValue9(
+			if err := validateChangeListJSONValue11(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved Change Cards and pending briefs that could not be read and are omitted from changes and designing. Each entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; an entry without one still means this list is short. Empty when every saved record read.",
 			); err != nil {
@@ -187218,7 +187386,7 @@ func validateChangeListJSONValue2(path string, value any, description string) er
 		if item == nil {
 			continue
 		}
-		if err := validateChangeListJSONValue3(
+		if err := validateChangeListJSONValue4(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -187228,8 +187396,8 @@ func validateChangeListJSONValue2(path string, value any, description string) er
 	return nil
 }
 
-// validateChangeListJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeListJSONValue3(path string, value any, description string) error {
+// validateChangeListJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeListJSONValue4(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -187255,6 +187423,13 @@ func validateChangeListJSONValue3(path string, value any, description string) er
 			); err != nil {
 				return err
 			}
+		case "drawing_refresh":
+			if err := validateChangeListJSONValue5(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "For the Architect, the work to refresh this proposal after the owner continued from its drawing review. Absent when the refresh cannot proceed on the checked-out commit or its revised proposal has been saved.",
+			); err != nil {
+				return err
+			}
 		case "last_merge":
 			if err := validateChangeBuildJSONValue26(
 				generatedJSONChildPath(path, key, false),
@@ -187263,7 +187438,7 @@ func validateChangeListJSONValue3(path string, value any, description string) er
 				return err
 			}
 		case "latest_verification":
-			if err := validateChangeListJSONValue4(
+			if err := validateChangeListJSONValue6(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The Change Card's most recently accepted verification run; absent when none was started, and absent while verification_unreadable is true.",
 			); err != nil {
@@ -187314,6 +187489,7 @@ func validateChangeListJSONValue3(path string, value any, description string) er
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
+				"drawing_refresh",
 				"last_merge",
 				"latest_verification",
 				"proposed_revision",
@@ -187328,8 +187504,44 @@ func validateChangeListJSONValue3(path string, value any, description string) er
 	return nil
 }
 
-// validateChangeListJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeListJSONValue4(path string, value any, description string) error {
+// validateChangeListJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeListJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The project commit the owner authorized for the refreshed proposal.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeListJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeListJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -187396,8 +187608,8 @@ func validateChangeListJSONValue4(path string, value any, description string) er
 	return nil
 }
 
-// validateChangeListJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeListJSONValue5(path string, value any, description string) error {
+// validateChangeListJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeListJSONValue7(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -187413,7 +187625,7 @@ func validateChangeListJSONValue5(path string, value any, description string) er
 		if item == nil {
 			continue
 		}
-		if err := validateChangeListJSONValue6(
+		if err := validateChangeListJSONValue8(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -187423,8 +187635,8 @@ func validateChangeListJSONValue5(path string, value any, description string) er
 	return nil
 }
 
-// validateChangeListJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeListJSONValue6(path string, value any, description string) error {
+// validateChangeListJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeListJSONValue8(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -187491,8 +187703,8 @@ func validateChangeListJSONValue6(path string, value any, description string) er
 	return nil
 }
 
-// validateChangeListJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeListJSONValue7(path string, value any, description string) error {
+// validateChangeListJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeListJSONValue9(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -187535,8 +187747,8 @@ func validateChangeListJSONValue7(path string, value any, description string) er
 	return nil
 }
 
-// validateChangeListJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeListJSONValue8(path string, value any, description string) error {
+// validateChangeListJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeListJSONValue10(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -187587,8 +187799,8 @@ func validateChangeListJSONValue8(path string, value any, description string) er
 	return nil
 }
 
-// validateChangeListJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeListJSONValue9(path string, value any, description string) error {
+// validateChangeListJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeListJSONValue11(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -187604,7 +187816,7 @@ func validateChangeListJSONValue9(path string, value any, description string) er
 		if item == nil {
 			continue
 		}
-		if err := validateChangeListJSONValue10(
+		if err := validateChangeListJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -187614,8 +187826,8 @@ func validateChangeListJSONValue9(path string, value any, description string) er
 	return nil
 }
 
-// validateChangeListJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeListJSONValue10(path string, value any, description string) error {
+// validateChangeListJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeListJSONValue3(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -213871,7 +214083,7 @@ func validateWorkspaceOverviewJSONValue3(path string, value any, description str
 		if item == nil {
 			continue
 		}
-		if err := validateChangeListJSONValue10(
+		if err := validateChangeListJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -224036,6 +224248,9 @@ func checkChangeListChangeSummaryValue(in *ChangeSummary, active map[any]bool) (
 				return generatedJSONChildPath("", "proposed_revision", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
+		if suffix, err := checkChangeListPendingDrawingRefreshValue(in.DrawingRefresh, active); err != nil {
+			return generatedJSONChildPath("", "drawing_refresh", false) + suffix, err
+		}
 		if !utf8.ValidString(string(in.SavedAt)) {
 			return generatedJSONChildPath("", "saved_at", false), fmt.Errorf("invalid UTF-8")
 		}
@@ -224074,6 +224289,24 @@ func checkChangeListVerificationRunSummaryValue(in *VerificationRunSummary, acti
 			if suffix, err := checkBuildTargetProgressVerificationScenariosValue(branch1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "progress", false), "value", false) + suffix, err
 			}
+		}
+	}
+	return "", nil
+}
+
+// checkChangeListPendingDrawingRefreshValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkChangeListPendingDrawingRefreshValue(in *PendingDrawingRefresh, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.Commit, active); err != nil {
+			return generatedJSONChildPath("", "commit", false) + suffix, err
 		}
 	}
 	return "", nil
@@ -230157,6 +230390,18 @@ func checkPendingBriefCorrectionValue(in *PendingBriefCorrection) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkArchitectBriefPendingBriefCorrectionValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkPendingDrawingRefreshValue checks text and cycles before conversion.
+func checkPendingDrawingRefreshValue(in *PendingDrawingRefresh) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkChangeListPendingDrawingRefreshValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

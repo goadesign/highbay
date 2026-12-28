@@ -1606,10 +1606,11 @@ returns the original brief. Different words or files with that UUID return
 A newly launched Architect receives the saved change ID in its first task
 and opens it with `get_brief`. A running or attached Architect receives the
 ID in a Project channel notice. If the Architect stops before opening a saved
-request, **Start the Architect** gives the replacement the oldest request
+request, **Start Architect** gives the replacement the oldest request
 that is ready and still unopened. With no unopened request, a new Architect
-can resume the oldest pending Design update or an authorized migration it
-has yet to start.
+can resume a pending feature refresh after a drawing review, even if a past
+session opened its brief. It can also resume a pending Design update or an
+authorized migration it has yet to start.
 
 #### `run_baseline_check`
 
@@ -2825,6 +2826,10 @@ Change Card exists. Each item has `change_id`, `summary`, `status`
 the [current verification progress](#get_verification), and a new stage
 changes the version returned by `wait_for_changes`. `last_merge` names the
 revision and exact verification run of the latest landing Highbay recorded.
+An Architect can use `drawing_refresh` on a Change Card to resume work after
+connecting from an editor or terminal. Call `get_brief` with that change ID
+and follow the action for the authorized commit. The refresh appears while
+that checkout is current and until the Architect saves the revised proposal.
 Use [`get_build`](#get_build) to see the open build's result, including a
 merge Highbay observed in Git before recording it.
 `approval_available` is

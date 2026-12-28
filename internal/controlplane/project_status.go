@@ -67,6 +67,15 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 	}
 	team := wt.Snapshot
 	c.retireSettledDesignWorkForRoles(ctx, team, wt.PendingActivities)
+	if !selected.work.architectOwesWork && architectRecoveryNeedsWork(team.Roles) {
+		c.mu.RLock()
+		refreshes, err := c.pendingDrawingRefreshes(ctx, selected.readable)
+		c.mu.RUnlock()
+		if err != nil {
+			return nil, err
+		}
+		selected.work.architectOwesWork = slices.ContainsFunc(refreshes, drawingRefreshOwesArchitect)
+	}
 
 	selected.work.restartingWorkers = wt.RestartingWorkers
 	status := &genproject.ProjectStatus{

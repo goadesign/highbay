@@ -5757,6 +5757,11 @@ func ValidateChangeSummaryTransport(body *ChangeSummaryTransport) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.DrawingRefresh != nil {
+		if err2 := ValidatePendingDrawingRefreshTransport(body.DrawingRefresh); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.SavedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.saved_at", *body.SavedAt, goa.FormatDateTime))
 	}
@@ -7550,6 +7555,17 @@ func ValidatePendingBriefCorrectionTransport(body *PendingBriefCorrectionTranspo
 		if err2 := ValidateBriefCorrectionSubjectTransport(body.Subject); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return
+}
+
+// ValidatePendingDrawingRefreshTransport runs the validations defined on PendingDrawingRefreshTransport.
+func ValidatePendingDrawingRefreshTransport(body *PendingDrawingRefreshTransport) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }

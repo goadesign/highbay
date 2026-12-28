@@ -21186,6 +21186,10 @@ type ChangeSummaryResponseBody struct {
 	// change, while it waits for the user to adopt or decline it; absent
 	// otherwise. status and request_revision describe the revision in force.
 	ProposedRevision *string `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// For the Architect, the work to refresh this proposal after the owner
+	// continued from its drawing review. Absent when the refresh cannot proceed on
+	// the checked-out commit or its revised proposal has been saved.
+	DrawingRefresh *PendingDrawingRefreshResponseBody `form:"drawing_refresh,omitempty" json:"drawing_refresh,omitempty" xml:"drawing_refresh,omitempty"`
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt string `form:"saved_at" json:"saved_at" xml:"saved_at"`
 }
@@ -21211,6 +21215,13 @@ type VerificationRunSummaryResponseBody struct {
 	// known after the suite declares it. In a run summary or attempt, this field
 	// is present exactly when state is running.
 	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+}
+
+// PendingDrawingRefreshResponseBody is used to define fields on response body
+// types.
+type PendingDrawingRefreshResponseBody struct {
+	// The project commit the owner authorized for the refreshed proposal.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
 }
 
 // DesigningChangeResponseBody is used to define fields on response body types.

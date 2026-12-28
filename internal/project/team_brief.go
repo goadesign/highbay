@@ -134,7 +134,7 @@ func parseLaunchTaskKey(label string) launchTaskKey {
 			key.ReturnID = fields[2]
 		}
 		return key
-	case controlplane.ArchitectMigration:
+	case controlplane.ArchitectMigration, controlplane.ArchitectDrawingRefresh:
 		separator := strings.LastIndexByte(identity, ':')
 		if separator <= 0 || separator == len(identity)-1 {
 			return launchTaskKey{}

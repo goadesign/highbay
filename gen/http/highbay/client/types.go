@@ -21186,6 +21186,10 @@ type ChangeSummaryResponseBody struct {
 	// change, while it waits for the user to adopt or decline it; absent
 	// otherwise. status and request_revision describe the revision in force.
 	ProposedRevision *string `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// For the Architect, the work to refresh this proposal after the owner
+	// continued from its drawing review. Absent when the refresh cannot proceed on
+	// the checked-out commit or its revised proposal has been saved.
+	DrawingRefresh *PendingDrawingRefreshResponseBody `form:"drawing_refresh,omitempty" json:"drawing_refresh,omitempty" xml:"drawing_refresh,omitempty"`
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt *string `form:"saved_at,omitempty" json:"saved_at,omitempty" xml:"saved_at,omitempty"`
 }
@@ -21211,6 +21215,13 @@ type VerificationRunSummaryResponseBody struct {
 	// known after the suite declares it. In a run summary or attempt, this field
 	// is present exactly when state is running.
 	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+}
+
+// PendingDrawingRefreshResponseBody is used to define fields on response body
+// types.
+type PendingDrawingRefreshResponseBody struct {
+	// The project commit the owner authorized for the refreshed proposal.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 }
 
 // DesigningChangeResponseBody is used to define fields on response body types.
@@ -105879,6 +105890,11 @@ func ValidateChangeSummaryResponseBody(body *ChangeSummaryResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.DrawingRefresh != nil {
+		if err2 := validatePendingDrawingRefreshResponseBody(body.DrawingRefresh, "body.drawing_refresh"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.SavedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.saved_at", *body.SavedAt, goa.FormatDateTime))
 	}
@@ -105918,6 +105934,11 @@ func validateChangeSummaryResponseBody(body *ChangeSummaryResponseBody, path str
 	}
 	if body.LastMerge != nil {
 		if err2 := validateMergedChangeResponseBody(body.LastMerge, path+".last_merge"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.DrawingRefresh != nil {
+		if err2 := validatePendingDrawingRefreshResponseBody(body.DrawingRefresh, path+".drawing_refresh"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -106023,6 +106044,30 @@ func validateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResp
 			}
 		}
 
+	}
+	return
+}
+
+// ValidatePendingDrawingRefreshResponseBody runs the validations defined on
+// PendingDrawingRefresh
+func ValidatePendingDrawingRefreshResponseBody(body *PendingDrawingRefreshResponseBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// validatePendingDrawingRefreshResponseBody checks PendingDrawingRefresh and
+// reports errors using the path supplied by its caller
+func validatePendingDrawingRefreshResponseBody(body *PendingDrawingRefreshResponseBody, path string) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }

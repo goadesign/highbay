@@ -497,6 +497,26 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	}
 	tool := mcp()
 	t.Cleanup(tool.Close)
+	listChanges := func(role string) *genhighbay.ChangeList {
+		t.Helper()
+		refusal, raw := mcpToolCall(t, tool.URL, role, "list_changes", "{}")
+		require.Empty(t, refusal)
+		result, err := genhighbay.DecodeChangeList(raw)
+		require.NoError(t, err)
+		return result
+	}
+	refreshFromList := func(
+		list *genhighbay.ChangeList, change string,
+	) *genhighbay.PendingDrawingRefresh {
+		t.Helper()
+		for _, item := range list.Changes {
+			if item.ChangeID == change {
+				return item.DrawingRefresh
+			}
+		}
+		t.Fatalf("%s is missing from the saved Change Cards", change)
+		return nil
+	}
 	readRepairBrief := func() *genhighbay.RepairDrawingEvidence {
 		t.Helper()
 		refusal, raw := mcpToolCall(t, tool.URL, "guide", "get_brief", fmt.Sprintf(`{"change_id":%q}`, started.ChangeID))
@@ -881,9 +901,13 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	teamState := team.Service.(*teamServiceFixture)
 	observeArchitect := func(availability genhighbay.RoleAvailability, state string) {
 		teamState.mu.Lock()
+		attention := "none"
+		if state == "needs_you" {
+			attention = "unknown"
+		}
 		teamState.snapshot.Roles = []*genhighbay.TeamRoleState{{
 			Role: "guide", Handle: "architect", Availability: availability, State: state,
-			Attention: "none", Assignment: "nothing_owed",
+			Attention: attention, Assignment: "nothing_owed", HasTerminal: availability == "running",
 		}}
 		teamState.mu.Unlock()
 	}
@@ -904,6 +928,18 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	assert.Zero(t, countProposalActions(), "the owner has nothing to do while the Architect works")
 	observeArchitect("stopped", "not_started")
 	assert.Equal(t, 1, countProposalActions(), "the owner needs to start the Architect")
+	observeArchitect("stopped", "error")
+	assert.Zero(t, countProposalActions(), "a failed Architect uses the terminal recovery row")
+	terminalRecovery := func() bool {
+		t.Helper()
+		view, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		return slices.ContainsFunc(view.Waiting, func(attention *genhighbay.WorkspaceAttention) bool {
+			role, ok := attention.Request.AsAgent()
+			return ok && role.Role == "guide" && role.Kind == "error"
+		})
+	}
+	assert.True(t, terminalRecovery())
 	settledBrief := readStoredBrief(changeID)
 	noticeOwed := settledBrief
 	delivery := *settledBrief.Delivery
@@ -917,6 +953,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, genhighbay.BriefNoticeAction("continue"), pendingNotice.Notice)
 	assert.Equal(t, 1, countProposalActions(), "only the owed notice asks for action")
+	assert.False(t, terminalRecovery(), "the owed notice takes precedence over refresh recovery")
 	cp.mu.Lock()
 	err = cp.cards.replaceBriefManifest(settledBrief)
 	cp.mu.Unlock()
@@ -950,6 +987,37 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	action, ok := guideBrief.NextAction.Action.AsContinueDesign()
 	require.True(t, ok)
 	assert.Equal(t, landed, action.Commit)
+	require.NotNil(t, readStoredBrief(changeID).ArchitectReadAt)
+	list := listChanges("guide")
+	assert.Equal(t, &genhighbay.PendingDrawingRefresh{Commit: landed}, refreshFromList(list, changeID))
+	assert.Nil(t, refreshFromList(listChanges("builder"), changeID))
+	observeArchitect("stopped", "not_started")
+	reopened, err := cp.NextArchitectTask(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, task, reopened, "a replacement receives the refresh after the first Architect opened it")
+	for _, tc := range []struct {
+		state string
+		text  string
+	}{
+		{state: "error", text: "Agent session failed"},
+		{state: "needs_you", text: "Waiting for input in terminal"},
+	} {
+		observeArchitect("running", tc.state)
+		view, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		assert.True(t, slices.ContainsFunc(view.Waiting, func(attention *genhighbay.WorkspaceAttention) bool {
+			role, ok := attention.Request.AsAgent()
+			return ok && role.Role == "guide" && role.Summary == tc.text
+		}), "the terminal still owes the refresh")
+	}
+	observeArchitect("running", "working")
+	require.NoError(t, cp.ContinueAfterArchitectureRepair(user, continueRequest))
+	teamState.mu.Lock()
+	wakes := slices.Clone(teamState.calls)
+	teamState.mu.Unlock()
+	assert.Equal(t, 1, len(slices.DeleteFunc(wakes, func(call string) bool {
+		return call != "wake-drawing-refresh:"+changeID
+	})), "opening, polling and replaying Continue do not deliver a second refresh notice")
 	assert.Equal(t, string(landed), productionBuildGit(t, repo, "rev-parse", "HEAD"))
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
@@ -968,6 +1036,8 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	writeWorkspaceFiles(t, repo, map[string]string{"notes.md": "Later work.\n"})
 	productionBuildGit(t, repo, "add", "--", "notes.md")
 	productionBuildGit(t, repo, "commit", "-m", "Save later work")
+	assert.Nil(t, refreshFromList(listChanges("guide"), changeID))
+	assert.NotEqual(t, list.Version, listChanges("guide").Version, "a moved checkout changes the offered work")
 	advanced, ok := read().ProposalArchitecture.SeparateRepair.AsReadyToContinue()
 	require.True(t, ok)
 	assert.Equal(t, "advanced-feature", advanced.Branch)
@@ -983,6 +1053,8 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	require.NoError(t, cp.Close())
 	tool.Close()
 	cp = openControlPlane()
+	tool = mcp()
+	t.Cleanup(tool.Close)
 	task, err = cp.NextArchitectTask(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, task.Kind)
@@ -1009,6 +1081,51 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	productionBuildGit(t, repo, "commit", "-m", "Use a different module")
 	assert.Equal(t, genhighbay.SeparateArchitectureRepairKindCheckoutRequired,
 		read().ProposalArchitecture.SeparateRepair.Kind(), "a different module cannot refresh this saved feature")
+	assert.Nil(t, refreshFromList(listChanges("guide"), changeID))
+	productionBuildGit(t, repo, "switch", "main")
+
+	// Two outstanding refreshes share the current checkout. The attached
+	// Architect can see both, and managed startup gives it the oldest first.
+	const laterChange = "later-feature"
+	saveDraftSourceCardFixture(t, cp, laterChange, map[string]string{document: draftText})
+	later := loadMetadataRecord(t, cp, laterChange)
+	resumed := loadMetadataRecord(t, cp, changeID)
+	laterRepair := *resumed.architectureRepair(second.ChangeID)
+	laterRepair.ChangeID, laterRepair.ProposalRevision = "later-drawing-review", later.card.RequestRevision
+	laterRepair.AcceptedAt = laterRepair.AcceptedAt.Add(time.Second)
+	later.architectureRepairs = []savedArchitectureRepair{laterRepair}
+	saveMetadataRecord(t, cp, later)
+	laterBrief := readStoredBrief(laterChange)
+	continuedBrief := readStoredBrief(changeID)
+	laterBrief.Delivery, laterBrief.ScopeRevision = continuedBrief.Delivery, continuedBrief.ScopeRevision
+	cp.mu.Lock()
+	err = cp.cards.replaceBriefManifest(laterBrief)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	both := listChanges("guide")
+	assert.Equal(t, &genhighbay.PendingDrawingRefresh{Commit: landed}, refreshFromList(both, changeID))
+	assert.Equal(t, &genhighbay.PendingDrawingRefresh{Commit: landed}, refreshFromList(both, laterChange))
+	task, err = cp.NextArchitectTask(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, changeID, task.ChangeID)
+
+	// The card saved by a successful revision supplies a new proposal ID.
+	// The old authorization remains recorded but no longer owns a task.
+	resumed.card.Summary = "Report orders using the reviewed drawings"
+	resumed.card.RequestRevision, err = computeRevisionWithArchitecture(
+		resumed.card, resumed.owner, resumed.designCommit, resumed.designDeps, resumed.stories, nil,
+		resumed.architectureReview.revisionIdentity(resumed.baselineCommit),
+	)
+	require.NoError(t, err)
+	require.NotEqual(t, revision, resumed.card.RequestRevision)
+	saveMetadataRecord(t, cp, resumed)
+	one := listChanges("guide")
+	assert.Nil(t, refreshFromList(one, changeID))
+	assert.Equal(t, &genhighbay.PendingDrawingRefresh{Commit: landed}, refreshFromList(one, laterChange))
+	assert.NotEqual(t, both.Version, one.Version)
+	task, err = cp.NextArchitectTask(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, ArchitectTask{Kind: ArchitectDrawingRefresh, ChangeID: laterChange, StartingCommit: landed}, task)
 }
 
 // saveDrawingReviewRun records a passing run for the candidate and suite the

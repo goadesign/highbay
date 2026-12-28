@@ -2795,6 +2795,10 @@ type (
 		// change, while it waits for the user to adopt or decline it; absent
 		// otherwise. status and request_revision describe the revision in force.
 		ProposedRevision *string
+		// For the Architect, the work to refresh this proposal after the owner
+		// continued from its drawing review. Absent when the refresh cannot proceed on
+		// the checked-out commit or its revised proposal has been saved.
+		DrawingRefresh *PendingDrawingRefresh
 		// When the Change Card was last saved. It is not part of request_revision.
 		SavedAt string
 	}
@@ -3533,6 +3537,11 @@ type (
 	PendingBriefCorrection = struct {
 		// The subject in the current direction, even if another correction moved it.
 		Subject *BriefCorrectionSubject
+	}
+	// PendingDrawingRefresh is a nested type used by the generated JSON contract.
+	PendingDrawingRefresh = struct {
+		// The project commit the owner authorized for the refreshed proposal.
+		Commit RepositoryCommit
 	}
 	// PersonQuestionAnswer is a nested type used by the generated JSON contract.
 	PersonQuestionAnswer = struct {

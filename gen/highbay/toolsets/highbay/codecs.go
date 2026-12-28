@@ -43963,6 +43963,16 @@ var listChangesResultFields = []tools.FieldMetadata{
 		Description: "request_revision of the revision the guide proposed beside this confirmed change, while it waits for the user to adopt or decline it; absent otherwise. status and request_revision describe the revision in force.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("drawing_refresh")},
+		JSONType:    "object",
+		Description: "For the Architect, the work to refresh this proposal after the owner continued from its drawing review. Absent when the refresh cannot proceed on the checked-out commit or its revised proposal has been saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("drawing_refresh"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "The project commit the owner authorized for the refreshed proposal.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("saved_at")},
 		JSONType:    "string",
 		Description: "When the Change Card was last saved. It is not part of request_revision.",
@@ -90651,6 +90661,13 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 			); err != nil {
 				return err
 			}
+		case "drawing_refresh":
+			if err := validateListChangesResultPendingDrawingRefreshTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "For the Architect, the work to refresh this proposal after the owner continued from its drawing review. Absent when the refresh cannot proceed on the checked-out commit or its revised proposal has been saved.",
+			); err != nil {
+				return err
+			}
 		case "last_merge":
 			if err := validateProposeChangeResultMergedChangeTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -90710,6 +90727,7 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
+				"drawing_refresh",
 				"last_merge",
 				"latest_verification",
 				"proposed_revision",
@@ -90718,6 +90736,42 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 				"status",
 				"summary",
 				"verification_unreadable",
+			})
+		}
+	}
+	return nil
+}
+
+// validateListChangesResultPendingDrawingRefreshTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultPendingDrawingRefreshTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The project commit the owner authorized for the refreshed proposal.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
 			})
 		}
 	}
@@ -111777,6 +111831,9 @@ func decodeChangeSummaryTransportToChangeSummary(v *toolhttp.ChangeSummaryTransp
 	if v.LastMerge != nil {
 		res.LastMerge = decodeMergedChangeTransportToMergedChange(v.LastMerge)
 	}
+	if v.DrawingRefresh != nil {
+		res.DrawingRefresh = decodePendingDrawingRefreshTransportToPendingDrawingRefresh(v.DrawingRefresh)
+	}
 
 	return res
 }
@@ -111808,6 +111865,13 @@ func decodeVerificationRunSummaryTransportToVerificationRunSummary(v *toolhttp.V
 			u.SetRunningScenarios((*VerificationScenarios)(obj))
 			res.Progress = u
 		}
+	}
+
+	return res
+}
+func decodePendingDrawingRefreshTransportToPendingDrawingRefresh(v *toolhttp.PendingDrawingRefreshTransport) *PendingDrawingRefresh {
+	res := &PendingDrawingRefresh{
+		Commit: RepositoryCommit(*v.Commit),
 	}
 
 	return res
@@ -111902,6 +111966,9 @@ func encodeChangeSummaryToChangeSummaryTransport(v *ChangeSummary) *toolhttp.Cha
 	if v.LastMerge != nil {
 		res.LastMerge = encodeMergedChangeToMergedChangeTransport(v.LastMerge)
 	}
+	if v.DrawingRefresh != nil {
+		res.DrawingRefresh = encodePendingDrawingRefreshToPendingDrawingRefreshTransport(v.DrawingRefresh)
+	}
 
 	return res
 }
@@ -111936,6 +112003,13 @@ func encodeVerificationRunSummaryToVerificationRunSummaryTransport(v *Verificati
 		}
 		res.Progress = &progressValue
 	}
+
+	return res
+}
+func encodePendingDrawingRefreshToPendingDrawingRefreshTransport(v *PendingDrawingRefresh) *toolhttp.PendingDrawingRefreshTransport {
+	res := &toolhttp.PendingDrawingRefreshTransport{}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }

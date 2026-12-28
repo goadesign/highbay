@@ -29289,6 +29289,10 @@ type ListChangesResultChangeSummaryTransport struct {
 	// change, while it waits for the user to adopt or decline it; absent
 	// otherwise. status and request_revision describe the revision in force.
 	ProposedRevision *string `json:"proposed_revision,omitempty"`
+	// For the Architect, the work to refresh this proposal after the owner
+	// continued from its drawing review. Absent when the refresh cannot proceed on
+	// the checked-out commit or its revised proposal has been saved.
+	DrawingRefresh *ListChangesResultPendingDrawingRefreshTransport `json:"drawing_refresh,omitempty"`
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt *string `json:"saved_at"`
 }
@@ -29328,6 +29332,11 @@ func ValidateListChangesResultChangeSummaryTransport(value *ListChangesResultCha
 	}
 	if value.LastMerge != nil {
 		if err2 := ValidateListChangesResultMergedChangeTransport(value.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.DrawingRefresh != nil {
+		if err2 := ValidateListChangesResultPendingDrawingRefreshTransport(value.DrawingRefresh); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -29541,6 +29550,26 @@ func ValidateListChangesResultOpenBuildSummaryTransport(value *ListChangesResult
 	}
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// ListChangesResultPendingDrawingRefreshTransport stores JSON fields until they have been validated.
+type ListChangesResultPendingDrawingRefreshTransport struct {
+	// The project commit the owner authorized for the refreshed proposal.
+	Commit *ListChangesResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateListChangesResultPendingDrawingRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultPendingDrawingRefreshTransport(value *ListChangesResultPendingDrawingRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -83275,6 +83304,9 @@ func encodeChangeSummaryToListChangesResultChangeSummaryTransport(v *highbay.Cha
 	if v.LastMerge != nil {
 		res.LastMerge = encodeMergedChangeToListChangesResultMergedChangeTransport(v.LastMerge)
 	}
+	if v.DrawingRefresh != nil {
+		res.DrawingRefresh = encodePendingDrawingRefreshToListChangesResultPendingDrawingRefreshTransport(v.DrawingRefresh)
+	}
 
 	return res
 }
@@ -90137,6 +90169,14 @@ func encodePendingBriefCorrectionToRecordBriefOutcomesResultPendingBriefCorrecti
 func encodePendingBriefCorrectionToRecordBriefOutcomesResultPendingBriefCorrectionTransport2(v *highbay.PendingBriefCorrection) *RecordBriefOutcomesResultPendingBriefCorrectionTransport {
 	res := &RecordBriefOutcomesResultPendingBriefCorrectionTransport{}
 	res.Subject = encodeBriefCorrectionSubjectToRecordBriefOutcomesResultBriefCorrectionSubjectTransport4(v.Subject)
+
+	return res
+}
+
+func encodePendingDrawingRefreshToListChangesResultPendingDrawingRefreshTransport(v *highbay.PendingDrawingRefresh) *ListChangesResultPendingDrawingRefreshTransport {
+	res := &ListChangesResultPendingDrawingRefreshTransport{}
+	commit := ListChangesResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }
