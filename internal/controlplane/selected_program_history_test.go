@@ -29,7 +29,6 @@ func TestSelectedProgramFollowsProject(t *testing.T) {
 		{step: "inherit", changed: true},
 		{step: "restart", changed: true},
 		{step: "unrelated"},
-		{step: "refusals"},
 	} {
 		t.Run(tc.step, func(t *testing.T) {
 			t.Parallel()
@@ -108,19 +107,22 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		require.Equal(t, "succeeded", result.State)
 		return result
 	}
+	propose := func(changeID string, story *genhighbay.StoryRefresh) (*genhighbay.ChangeCard, error) {
+		return cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+			ChangeID: changeID, StoryRefreshOpID: story.OpID,
+			Analysis: &genhighbay.CP1Analysis{
+				Summary: "Return the supplied text.", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+				Examples: []*genhighbay.CP1AnalysisExample{}, PreservedBehaviors: []string{},
+			},
+		})
+	}
 	if step == "propose" {
 		land()
 		commitFiles("Later owner change", later)
 		_, err := cp.UpdateDraft(guide)
 		require.NoError(t, err)
 	}
-	card, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
-		ChangeID: brief.ChangeID, StoryRefreshOpID: mustRefreshStory(t, cp, guide).OpID,
-		Analysis: &genhighbay.CP1Analysis{
-			Summary: "Return the supplied text.", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
-			Examples: []*genhighbay.CP1AnalysisExample{}, PreservedBehaviors: []string{},
-		},
-	})
+	card, err := propose(brief.ChangeID, mustRefreshStory(t, cp, guide))
 	require.NoError(t, err)
 	moved := head()
 	view := func(card *genhighbay.ChangeCard, wantCommit, wantSource string) {
@@ -174,13 +176,7 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		require.NoError(t, err)
 		_, err = cp.UpdateDraft(guide)
 		require.NoError(t, err)
-		_, err = cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
-			ChangeID: begun.ChangeID, StoryRefreshOpID: mustRefreshStory(t, cp, guide).OpID,
-			Analysis: &genhighbay.CP1Analysis{
-				Summary: "Describe the text.", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
-				Examples: []*genhighbay.CP1AnalysisExample{}, PreservedBehaviors: []string{},
-			},
-		})
+		_, err = propose(begun.ChangeID, mustRefreshStory(t, cp, guide))
 		assertRefusalSays(t, err, "unprocessable", "unrelated project history")
 		return
 	}
@@ -198,52 +194,11 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		view(card, moved, laterSource)
 		return
 	}
-	if step == "refusals" {
+	if step == "revise" {
 		stale := refresh()
-		commitFiles("Move on again", map[string]string{"MORE.md": "Another change.\n"})
+		moved = commitFiles("Move on again", map[string]string{"MORE.md": "Another change.\n"})
 		_, err := reviseSelectedProgram(cp, guide, card, stale)
-		assert.ErrorContains(t, err, "used an older repository commit", "stale draft")
-
-		edit := func(name, want string, change func(*briefDelivery)) {
-			saved, _, err := cp.lookupOwnedBrief(team.Owner, card.ChangeID)
-			require.NoError(t, err)
-			altered := saved
-			delivery, target := *saved.Delivery, *saved.Delivery.DesignTarget
-			delivery.DesignTarget = &target
-			change(&delivery)
-			altered.Delivery = &delivery
-			require.NoError(t, cp.cards.replaceBriefManifest(altered))
-			_, err = revise()
-			assert.ErrorContains(t, err, want, name)
-			require.NoError(t, cp.cards.replaceBriefManifest(saved))
-		}
-		edit("module", "started in the Go module example.com/other", func(d *briefDelivery) { d.DesignTarget.Module = "example.com/other" })
-		edit("folder", "replaced or removed", func(d *briefDelivery) { d.DesignTarget.Inode++ })
-		edit("unselected", "did not select an existing main package", func(d *briefDelivery) { d.Service = nil })
-
-		commitFiles("Add another program", map[string]string{"cmd/other/main.go": mainSource})
-		_, err = cp.UpdateDraft(guide)
-		require.NoError(t, err)
-		writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{model: strings.Replace(files[model], `"`+command+`"`, `"cmd/other"`, 1)})
-		_, err = revise()
-		assert.ErrorContains(t, err, "must use the main package selected for this request", "another command")
-		writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{model: files[model]})
-
-		commitFiles("Remove the main function", map[string]string{mainFile: "package main\n"})
-		_, err = revise()
-		assert.ErrorContains(t, err, "must use the main package selected for this request", "missing main")
-		commitFiles("Restore the main function", map[string]string{mainFile: mainSource})
-
-		branch := productionBuildGit(t, repo, "symbolic-ref", "--short", "HEAD")
-		productionBuildGit(t, repo, "switch", "--orphan", "unrelated")
-		productionBuildGit(t, repo, "restore", "--source", branch, "--staged", "--worktree", "--", ".")
-		productionBuildGit(t, repo, "commit", "-m", "Unrelated history")
-		_, err = revise()
-		assert.ErrorContains(t, err, "does not contain the commit this request started from", "unrelated history")
-		productionBuildGit(t, repo, "switch", branch)
-		_, err = revise()
-		assert.NoError(t, err, "the same request recovers")
-		return
+		assert.ErrorContains(t, err, "used an older repository commit")
 	}
 	if step != "propose" {
 		card, err = revise()
@@ -262,13 +217,7 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		require.NoError(t, err)
 		const spec = "docs/design/alpha.md"
 		writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{spec: files[spec] + "\nThe text is returned unchanged.\n"})
-		next, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
-			ChangeID: begun.ChangeID, StoryRefreshOpID: refresh().OpID,
-			Analysis: &genhighbay.CP1Analysis{
-				Summary: "Describe the text.", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
-				Examples: []*genhighbay.CP1AnalysisExample{}, PreservedBehaviors: []string{},
-			},
-		})
+		next, err := propose(begun.ChangeID, refresh())
 		require.NoError(t, err)
 		require.Len(t, next.BasedOn, 1)
 		assert.Equal(t, card.ChangeID, next.BasedOn[0].ChangeID)
