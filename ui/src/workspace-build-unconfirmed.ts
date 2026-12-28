@@ -1,9 +1,9 @@
 // Says what the page shows after a reply to Run checks again, Retry build
-// setup or Check again of a working copy that did not settle the press: a
-// lost or unreadable reply, or a server failure that is not a declared
-// refusal.
+// setup, Check again of a working copy, or Prepare tests again that did not
+// settle the press: a lost or unreadable reply, or a server failure that is
+// not a declared refusal.
 import { replyUnconfirmed, type Outcome } from "./transport";
-import type { BuildAgreement, WorkspaceOverview } from "./types";
+import type { BuildAgreement, ChangeBuild, WorkspaceOverview } from "./types";
 import { mergeTitle } from "./workspace-build-agreements";
 import type { BuildOperation } from "./workspace-route";
 
@@ -29,11 +29,13 @@ export interface PlacedPressNotice {
 
 // PressedControl is the control a press was for: Run checks again for a
 // merge, with the exact agreements Merged showed for it; Retry build setup for
-// a target; or Check again for one review of a target.
+// a target; Check again for one review of a target; or Prepare tests again for
+// one stopped preparation attempt on a target.
 type PressedControl =
   | { operation: "run_checks_again"; targetID: string; agreements: readonly BuildAgreement[] }
   | { operation: "finish_build_setup"; targetID: string }
-  | { operation: "check_build_working_copy"; targetID: string; reviewID: string };
+  | { operation: "check_build_working_copy"; targetID: string; reviewID: string }
+  | { operation: "prepare_tests_again"; targetID: string; attempt: number };
 
 // UnconfirmedOperation names the actions the page settles from a later read.
 type UnconfirmedOperation = PressedControl["operation"];
@@ -47,6 +49,7 @@ const unconfirmedResults: Record<UnconfirmedOperation, string> = {
   run_checks_again: "checks started again",
   finish_build_setup: "build setup started again",
   check_build_working_copy: "the working copy was checked again",
+  prepare_tests_again: "test preparation started again",
 };
 
 // settlesFromRead reports whether a reply to action leaves its outcome to a
@@ -67,27 +70,32 @@ export function settlesFromRead(action: BuildOperation, reply: Outcome<unknown>)
 // offered it.
 export function pressNotice(
   action: BuildOperation, pressedOn: WorkspaceOverview | null, shown: WorkspaceOverview | null, reply: Outcome<unknown>,
+  pressedBuild: ChangeBuild["build"] | null = null, shownBuild: ChangeBuild["build"] | null = null,
 ): BuildPressNotice | undefined {
   if (!settlesByRead(action) || reply.ok || !replyUnconfirmed(reply)) return undefined;
   const pressed = pressedControl(action, pressedOn);
   if (pressed === undefined) return undefined;
-  const facts = shownFacts(pressed, pressedOn);
+  const facts = shownFacts(pressed, pressedOn, pressedBuild);
   if (reply.body !== undefined) return { ...pressed, facts, answer: reply.message };
-  return facts === shownFacts(pressed, shown) ? { ...pressed, facts } : undefined;
+  return facts === shownFacts(pressed, shown, shownBuild) ? { ...pressed, facts } : undefined;
 }
 
 // keptPressNotice is what remains of notice after read, a workspace the
 // server returned. An unknown outcome ends once read shows the press's facts
 // changed. The server's answer stays: it is a warning, not a guess.
-export function keptPressNotice(notice: BuildPressNotice | undefined, read: WorkspaceOverview): BuildPressNotice | undefined {
-  return notice === undefined || notice.answer !== undefined || shownFacts(notice, read) === notice.facts ? notice : undefined;
+export function keptPressNotice(
+  notice: BuildPressNotice | undefined, read: WorkspaceOverview, build: ChangeBuild["build"] | null = null,
+): BuildPressNotice | undefined {
+  return notice === undefined || notice.answer !== undefined || shownFacts(notice, read, build) === notice.facts ? notice : undefined;
 }
 
 // placePressNotice places notice for shown, the workspace the page shows now,
 // whose read kept it (keptPressNotice).
-export function placePressNotice(notice: BuildPressNotice | undefined, shown: WorkspaceOverview | null): PlacedPressNotice {
+export function placePressNotice(
+  notice: BuildPressNotice | undefined, shown: WorkspaceOverview | null, build: ChangeBuild["build"] | null = null,
+): PlacedPressNotice {
   if (notice === undefined) return {};
-  if (notice.answer !== undefined) return controlShown(notice, shown) ? { beside: notice } : { build: notice };
+  if (notice.answer !== undefined) return controlShown(notice, shown, build) ? { beside: notice } : { build: notice };
   return { beside: notice };
 }
 
@@ -112,14 +120,37 @@ function pressedControl(action: UnconfirmedPress, pressedOn: WorkspaceOverview |
       return { operation: action.operation, targetID: action.payload.target_id };
     case "check_build_working_copy":
       return { operation: action.operation, targetID: action.payload.target_id, reviewID: action.payload.review_id };
+    case "prepare_tests_again":
+      return { operation: action.operation, targetID: action.payload.target_id, attempt: action.payload.attempt };
   }
+}
+
+// supersededPrepareConflict reports a 409 on prepare_tests_again after a
+// refresh proved another tab, pause, or target move already replaced that attempt.
+export function supersededPrepareConflict(
+  action: BuildOperation, reply: Outcome<unknown>, refreshed: boolean, build: ChangeBuild["build"] | null,
+): boolean {
+  return action.operation === "prepare_tests_again" && !reply.ok && reply.status === 409 &&
+    refreshed && !prepareAgainOffered(action.payload.target_id, action.payload.attempt, build);
+}
+
+// prepareAgainOffered reports whether GetBuild still offers Prepare tests again
+// for the exact target and failed preparation attempt.
+export function prepareAgainOffered(targetID: string, attempt: number, build: ChangeBuild["build"] | null): boolean {
+  if (build?.state !== "started" || build.target_progress?.target.id !== targetID) return false;
+  const tests = build.test_writer.tests;
+  return tests.state === "could_not_run" &&
+    tests.preparation?.next.action === "prepare_again" &&
+    tests.preparation.next.target_id === targetID &&
+    tests.preparation.next.attempt === attempt;
 }
 
 // shownFacts names what shown says about the exact thing pressed named, and
 // what its action would change: whether the merged target is still offered
-// for checks and which build is open; the open target and its setup; or the
-// open target and whether it still lists the review, as last observed.
-function shownFacts(pressed: PressedControl, shown: WorkspaceOverview | null): string {
+// for checks and which build is open; the open target and its setup; the open
+// target and whether it still lists the review; or the open target and its
+// saved test-writer preparation state.
+function shownFacts(pressed: PressedControl, shown: WorkspaceOverview | null, build: ChangeBuild["build"] | null): string {
   const open = shown?.open_build;
   const progress = open?.target_progress;
   switch (pressed.operation) {
@@ -139,13 +170,19 @@ function shownFacts(pressed: PressedControl, shown: WorkspaceOverview | null): s
         review === undefined || review.blocker.kind !== "working_copy_review" ? null : review.blocker.observed_at,
       ]);
     }
+    case "prepare_tests_again":
+      return JSON.stringify([
+        progress?.target.id ?? null,
+        progress?.paused ?? null,
+        build?.state === "started" && build.target_progress?.target.id === pressed.targetID ? build.test_writer.tests : null,
+      ]);
   }
 }
 
 // controlShown reports whether shown still offers the control pressed named:
 // Run checks again for its merge, Retry build setup for its stopped setup,
-// or Check again for its review.
-function controlShown(pressed: PressedControl, shown: WorkspaceOverview | null): boolean {
+// Check again for its review, or Prepare tests again for its exact attempt.
+function controlShown(pressed: PressedControl, shown: WorkspaceOverview | null, build: ChangeBuild["build"] | null): boolean {
   const progress = shown?.open_build?.target_progress;
   switch (pressed.operation) {
     case "run_checks_again":
@@ -155,6 +192,8 @@ function controlShown(pressed: PressedControl, shown: WorkspaceOverview | null):
     case "check_build_working_copy":
       return progress?.target.id === pressed.targetID &&
         progress.worker_blockers.some(({ blocker }) => blocker.kind === "working_copy_review" && blocker.id === pressed.reviewID);
+    case "prepare_tests_again":
+      return progress?.target.id === pressed.targetID && prepareAgainOffered(pressed.targetID, pressed.attempt, build);
   }
 }
 

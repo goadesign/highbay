@@ -30,6 +30,23 @@ type TrackedCheckAction<Step> = CheckAction<Step> & {
 // CheckSubject identifies where the owner can find a check after it changes.
 export type CheckSubject = "repository" | "tester";
 
+// testerConfirmedStatus announces the server-derived result of confirming a
+// stopped Tester check or test preparation without promising a fresh report
+// after a preparation or replaced-build release.
+function testerConfirmedStatus(confirmation: TesterCheckRecovery["confirmation"] | undefined): string {
+  switch (confirmation) {
+    case "prepare_tests":
+      return "Commands confirmed stopped. Highbay can prepare the required tests again.";
+    case "release_copy":
+      return "Commands confirmed stopped. Highbay released the Tester’s working copy.";
+    case "fresh_report":
+      return "Commands confirmed stopped. The Tester can submit a fresh report.";
+    case "resume_first":
+    case undefined:
+      return "Commands confirmed stopped.";
+  }
+}
+
 // changedCheckStatus points the owner to the surface that owns the check
 // when the action shown by the page is no longer available.
 export function changedCheckStatus(subject: CheckSubject): string {
@@ -164,6 +181,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     const subject = confirmationSubject(opID);
     if (!host.canAct() || subject === undefined ||
         confirmationFor(opID)?.pending === "confirm") return;
+    const confirmedTester = subject === "tester" ? host.getTesterCheckRecovery?.() : undefined;
     // The guide's subject ends with this confirmation, so it closes first.
     closeCheckGuide(opID);
     const action: TrackedCheckAction<"confirm"> = { opID, step: "confirm", pending: "confirm", error: null };
@@ -182,7 +200,7 @@ export function createCheckActions(host: CheckActionsHost, closeCheckGuide: (opI
     if (current === opID && !result.ok) confirmation = inlineRefusal(action, result, seq);
     else if (result.ok && (current === undefined || current === opID)) {
       host.announceStatus(subject === "tester"
-        ? "Commands confirmed stopped. The Tester can submit a fresh report."
+        ? testerConfirmedStatus(confirmedTester?.confirmation)
         : "Highbay removed the check’s temporary files.");
     } else if (serverAnswerAfterChange(result)) showNotice(seq, result.message);
     else host.announceStatus(changedCheckStatus(subject));

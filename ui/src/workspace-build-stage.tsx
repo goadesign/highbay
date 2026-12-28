@@ -32,6 +32,7 @@ import { WorkspaceCopyUpdates, type OpenCopyUpdateReview } from "./workspace-cop
 export interface WorkspaceBuildStageProps {
   workspace: WorkspaceOverview;
   draftScope: string;
+  projectName?: string;
   buildFocus?: BuildAddress;
   addWaiting?: BuildWaitingAction;
   proposalArrival?: ProposalArrival;
@@ -79,7 +80,7 @@ export interface WorkspaceBuildStageProps {
 // WorkspaceBuildStage shows the open build, the build being prepared, or
 // that the build ended. Its copy update notices open the page's review.
 export function WorkspaceBuildStage({
-  workspace, draftScope, buildFocus, addWaiting, proposalArrival, heading, buildVerdict,
+  workspace, draftScope, projectName, buildFocus, addWaiting, proposalArrival, heading, buildVerdict,
   missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
   buildError, buildPress, pendingBuild, subjectError, actionAvailability, buildAvailability, buildRunAction, disconnected, agents,
@@ -248,11 +249,24 @@ export function WorkspaceBuildStage({
     <>{copyUpdates([testerCopyUpdate], testerStatus !== undefined)}{testerCheckNotice}</>
   );
   const shownTesterStatus = testerStatus === undefined || testerStatus.ready ? testerStatus
-    : testerCopyHeld ? {
+    : testerCopyHeld || testerCheck !== undefined ? {
       ...testerStatus, label: "Needs you", active: false, attention: true, detail: undefined,
-    } : testerCheck === undefined ? testerStatus : {
-      ...testerStatus, label: "Waiting for confirmation", active: false, attention: true, detail: undefined,
-    };
+    } : testerStatus;
+  const prepareAgainNext = testerStatus?.preparation?.next.action === "prepare_again"
+    ? testerStatus.preparation.next : undefined;
+  const prepareTests = prepareAgainNext === undefined ? undefined : {
+    busy: pendingBuild?.operation === "prepare_tests_again" &&
+      pendingBuild.payload.target_id === prepareAgainNext.target_id &&
+      pendingBuild.payload.attempt === prepareAgainNext.attempt,
+    unconfirmed: buildPress?.operation === "prepare_tests_again" &&
+      buildPress.targetID === prepareAgainNext.target_id &&
+      buildPress.attempt === prepareAgainNext.attempt
+      ? pressNoticeText(buildPress, agreementRow) : undefined,
+    run: () => onUpdateBuild({
+      operation: "prepare_tests_again",
+      payload: { target_id: prepareAgainNext.target_id, attempt: prepareAgainNext.attempt },
+    }),
+  };
   // The files pane keeps what the person opened for the whole Build. A check
   // or a successor target of the same Build leaves it as earlier evidence,
   // and only the person opens the current source.
@@ -351,6 +365,7 @@ export function WorkspaceBuildStage({
     <BuildView
       key={build}
       replacedBuild={replacedBuild}
+      projectName={projectName}
       targetID={activeTarget.id}
       heading={heading}
       phase={phase}
@@ -359,6 +374,7 @@ export function WorkspaceBuildStage({
       loadingSlices={loadingSlices}
       services={services}
       testerStatus={shownTesterStatus}
+      prepareTests={prepareTests}
       checkNotice={combinedNotice(unmatchedUpdates)}
       testerRecovery={testerRecovery}
       testerRole={testerRole}

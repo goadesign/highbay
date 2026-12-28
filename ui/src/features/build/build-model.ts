@@ -11,7 +11,7 @@ import {
 } from "../../domain/roles";
 import type {
   AutoVerifyFailure, BuilderSliceProgress, BuildTargetProgress, BuildVerificationProgress,
-  BuildWorker, BuildWorkerBlocker, ChangeBuild, TeamRoleState, WorkspaceActivity, WorkspaceActivityWork,
+  BuildWorker, BuildWorkerBlocker, ChangeBuild, TeamRoleState, TestPreparationRecovery, WorkspaceActivity, WorkspaceActivityWork,
   WorkspaceAgentActivity, WorkspaceOpenBuild,
 } from "../../types";
 
@@ -45,6 +45,9 @@ export interface BuildTesterStatus {
   detail?: string;
   // step names who acts next on a stopped check, as GetBuild derives it.
   step?: string;
+  // preparation carries the server's typed recovery contract when preparing
+  // required tests stopped before the Tester's first report.
+  preparation?: TestPreparationRecovery;
   ready: boolean;
   active: boolean;
   attention: boolean;
@@ -334,26 +337,36 @@ export function buildTesterStatus(
         owesWork: true,
         asksForReport: false,
       };
-    case "could_not_run":
-      // The label says who acts next; the detail keeps why the check stopped.
-      switch (tests.next_actor) {
+    case "could_not_run": {
+      // The label says who acts next; the detail keeps why preparation or the check stopped.
+      const actor = tests.next_actor;
+      switch (actor) {
         case "user":
           return {
             state: "could_not_run", label: "Needs you", detail: tests.reason, step: tests.step,
+            preparation: tests.preparation,
             ready: false, active: false, attention: true, owesWork: false,
             asksForReport: saved.test_writer.report > 0,
           };
         case "highbay":
           return {
-            state: "could_not_run", label: "Finishing the last check", detail: tests.reason, step: tests.step,
+            state: "could_not_run",
+            label: tests.preparation !== undefined ? "Preparing tests" : "Finishing the last check",
+            detail: tests.reason, step: tests.step, preparation: tests.preparation,
             ready: false, active: true, attention: false, owesWork: false, asksForReport: false,
           };
         case "test_writer":
           return {
             state: "could_not_run", label: "Waiting for the Tester", detail: tests.reason,
-            step: tests.step, ready: false, active: false, attention: false, owesWork: true, asksForReport: false,
+            step: tests.step, preparation: tests.preparation,
+            ready: false, active: false, attention: false, owesWork: true, asksForReport: false,
           };
+        default: {
+          const exhaustive: never = actor;
+          return exhaustive;
+        }
       }
+    }
     case "assigned":
       return {
         state: "assigned", label: "Writing tests", ready: false, active: true, attention: false,

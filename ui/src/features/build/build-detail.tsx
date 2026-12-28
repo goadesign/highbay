@@ -13,14 +13,16 @@ import { startupAttention, type StartupChanges } from "../../domain/service-star
 import { attemptMissingTestsOnly, missingTestsNoun } from "../../domain/verification";
 import type {
   AutoVerifyFailure, BuilderSliceProgress, BuildTargetProgress, BuildVerificationProgress,
-  BuildWorkerBlocker, TeamRoleState, VerificationAttempt, VerificationFailure, WorkspaceActivity, WorkspaceAgentActivity,
+  BuildWorkerBlocker, TeamRoleState, VerificationAttempt, VerificationFailure,
+  WorkspaceActivity, WorkspaceAgentActivity,
 } from "../../types";
 import {
   describeWorkerBlocker, describeWorkersWaiting, describeWorkerWait, isStartableBlocker, serviceFilesSource, testerTakesMessage,
   workerWait,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus, type WorkerWait,
 } from "./build-model";
-import type { WorkspaceRequest } from "../../workspace-route";
+import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
+import { BuildTestsDetail, type BuildPrepareTestsAction } from "./build-tests-detail";
 import { IgnoredCollisionPaths } from "./ignored-collision-paths";
 import { ServiceStartupReviewCard } from "./service-startup-review";
 import { VerificationFailureReply, type VerificationReplyActions } from "./verification-failure-reply";
@@ -70,6 +72,7 @@ export interface BuildFlowLabel {
 }
 
 export interface BuildDetailPaneProps {
+  projectName?: string;
   selectedRow?: BuildStageListItem;
   targetID?: string;
   workerActions?: BuildWorkerActions;
@@ -77,12 +80,14 @@ export interface BuildDetailPaneProps {
   paused: boolean;
   offline: boolean;
   busy: boolean;
+  availability?: WorkspaceActionAvailability;
   nowMs: number;
   allReady?: boolean;
   loadingSlices?: boolean;
   preparationSteps: readonly BuildSetupStepRow[];
   services: readonly BuildServiceDetailRow[];
   testerStatus?: BuildTesterStatus;
+  prepareTests?: BuildPrepareTestsAction;
   testerRecovery?: React.ReactNode;
   testerRole?: TeamRoleState;
   // testerActivity is the Tester's activity while it owes work, for its actions.
@@ -462,9 +467,9 @@ export function BuildCopyReview({
 
 // BuildDetailPane displays the selected stage row inside the fixed-height detail surface.
 export function BuildDetailPane({
-  selectedRow, targetID, workerActions, phase, paused, offline, busy, nowMs,
+  projectName, selectedRow, targetID, workerActions, phase, paused, offline, busy, availability, nowMs,
   allReady = false, loadingSlices = false, preparationSteps, services,
-  testerStatus, testerRecovery, testerRole, testerActivity, testerReport, testerBlocker, verification, verificationReplies, autoVerifyFailure, hasRecovery,
+  testerStatus, prepareTests, testerRecovery, testerRole, testerActivity, testerReport, testerBlocker, verification, verificationReplies, autoVerifyFailure, hasRecovery,
   serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
   onNavigate, onFocusAgent, onReviewFiles, onVerifyNow, onApproveStartup, onMessageTester, onOpenRow, serviceStartup,
   startupChanges,
@@ -472,6 +477,8 @@ export function BuildDetailPane({
   if (selectedRow === undefined) {
     return <p className="build-detail-note">{loadingSlices ? "Loading build progress…" : "Preparing build workspace…"}</p>;
   }
+
+  const prepareAvailability: WorkspaceActionAvailability = availability ?? (offline || busy ? "unavailable" : "available");
 
   const rowDescription = `build-tab-description-${selectedRow.key}`;
   const setupStopped = phase === "setup_blocked";
@@ -615,70 +622,39 @@ export function BuildDetailPane({
   }
 
   if (selectedRow.kind === "tests" && testerStatus !== undefined) {
-    const role = testerRole;
-    // As for a Builder, a waiting Tester says why in its terminal row.
     const wait = testerStatus.ready ? undefined : workerWait(testerBlocker);
-    const blockerText = testerBlocker !== undefined && !(hasRecovery && isStartableBlocker(testerBlocker))
-      ? describeWorkerBlocker(testerBlocker, serviceTitles)
-      : undefined;
-    return <>
-      <div className="build-detail-head">
-        <div className="build-detail-title">
-          <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
-          <h2 tabIndex={-1} aria-describedby={rowDescription}>Acceptance tests</h2>
-        </div>
-      </div>
-      {role === undefined ? null : (
-        <div className="build-detail-worker">
-          <RoleAvatar role="test_writer" />
-          {onFocusAgent === undefined ? (
-            <span className="build-detail-worker-name">Tester</span>
-          ) : (
-            <LinkButton variant="quiet" onClick={(event) => onFocusAgent(role, event.currentTarget)}>Tester</LinkButton>
-          )}
-          {!testerStatus.ready && role.availability === "connected" ? <span className="build-detail-model">in your session</span> : null}
-        </div>
-      )}
-      {testerRecovery}
-      {testerStatus.ready ? (
-        <p className="build-detail-note">
-          Acceptance tests are accepted.{checkedStatusNote === undefined ? null : ` ${checkedStatusNote}`}
-        </p>
-      ) : <>
-        {testerStatus.detail === undefined ? null : (
-          <p className="build-detail-note">
-            {testerStatus.state === "could_not_run" ? <><strong>Last test check.</strong>{" "}</> : null}
-            {testerStatus.detail}
-          </p>
+    return (
+      <BuildTestsDetail
+        projectName={projectName}
+        statusMark={<BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />}
+        rowDescription={rowDescription}
+        testerStatus={testerStatus}
+        prepareTests={prepareTests}
+        testerRecovery={testerRecovery}
+        testerRole={testerRole}
+        testerActivity={testerActivity}
+        testerBlocker={testerBlocker}
+        hasRecovery={hasRecovery}
+        paused={paused}
+        offline={offline}
+        busy={busy}
+        availability={prepareAvailability}
+        checkedStatusNote={checkedStatusNote}
+        serviceTitles={serviceTitles}
+        testFeedback={testFeedback}
+        onFocusAgent={onFocusAgent}
+        onMessageTester={workerActions === undefined ? undefined : (role) => workerActions.message(role)}
+        workerControls={testerActivity === undefined ? undefined : (
+          <BuildWorkerControls role={testerRole} activity={testerActivity} actions={workerActions} wait={wait}
+            offline={offline} busy={busy} serviceTitles={serviceTitles}>
+            {testerReport === undefined ? null : (
+              <BuildWorkerReport role={testerRole} activity={testerReport} label="Tester checklist"
+                offline={offline} targetID={targetID} serviceTitles={serviceTitles} />
+            )}
+          </BuildWorkerControls>
         )}
-        {/* A notice in this row already holds the next step and its controls. */}
-        {testerStatus.step === undefined || testerRecovery !== undefined ? null : (
-          <p className="build-detail-note">{testerStatus.step}</p>
-        )}
-        {blockerText === undefined ? null : <p className="build-detail-note">{blockerText}</p>}
-        {testFeedback}
-      </>}
-      {testerActivity === undefined ? <>
-        {/* A Tester with no activity listed for this build keeps the row's Message while a
-            message reaches it: a live session, or a stopped Tester that owes work or is asked
-            for a new report while no notice here holds the check. Paused builds use Resume. */}
-        {workerActions === undefined || testerStatus.ready ||
-          !testerTakesMessage(role, testerStatus, paused, testerRecovery !== undefined) ? null : (
-          <div className="workspace-actions">
-            <Button variant="secondary" disabled={offline || busy} onClick={() => workerActions.message(role)}>Message</Button>
-          </div>
-        )}
-        {wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>}
-      </> : (
-        <BuildWorkerControls role={role} activity={testerActivity} actions={workerActions} wait={wait}
-          offline={offline} busy={busy} serviceTitles={serviceTitles}>
-          {testerReport === undefined ? null : (
-            <BuildWorkerReport role={role} activity={testerReport} label="Tester checklist"
-              offline={offline} targetID={targetID} serviceTitles={serviceTitles} />
-          )}
-        </BuildWorkerControls>
-      )}
-    </>;
+      />
+    );
   }
 
   // Verify detail pane: Completion Hero, live attempt, persistent repair cause, or calm waiting.
