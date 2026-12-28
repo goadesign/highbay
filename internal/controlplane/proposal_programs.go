@@ -23,8 +23,9 @@ type proposalProgramLayout struct {
 
 // proposalProgramGrant ties a service's command to a saved request's choice.
 // An earlier grant names the exact revision that carried the choice and that
-// revision's project commit. The proposal presenting the command owns the
-// commit used to review its files.
+// revision's project commit. The current request's grant names its Start
+// commit. The proposal presenting the command owns the commit used to review
+// its files.
 type proposalProgramGrant struct {
 	request      changeRevision
 	commit       string
@@ -33,11 +34,65 @@ type proposalProgramGrant struct {
 	target       adoptionTarget
 }
 
-// checkProposedPrograms verifies the current and inherited scopes before
-// publication. The caller holds the card lock through the proposal write.
+// proposalPermission is what the project's Git history allowed one proposal to
+// use. The caller reads it before taking the card lock, so other requests
+// never wait for Git. Publication then confirms that the saved request and its
+// programs are the ones this check read.
+type proposalPermission struct {
+	// laterCommit is the accepted draft commit when it is not the Start commit.
+	laterCommit string
+	// programs are the existing programs whose commits share one history with the draft.
+	programs map[string]proposalProgramGrant
+}
+
+// readProposalPermission checks the draft's commit and its existing programs
+// against Git. commitFollowsStart says the draft must use the Start commit or
+// one that follows it. The caller must not hold the card lock.
+func (c *ControlPlane) readProposalPermission(
+	ctx context.Context, brief briefRecord, work architectureBriefWork,
+	basis []*genhighbay.ChangeRevision, snapshot refreshedSnapshot, commitFollowsStart bool,
+) (proposalPermission, error) {
+	var permission proposalPermission
+	if err := work.requireOpen(); err != nil || snapshot.madeFrom == nil {
+		return permission, err
+	}
+	commit := snapshot.madeFrom.projectCommit()
+	if commitFollowsStart && brief.Delivery != nil && commit != string(brief.Delivery.Commit) {
+		if err := c.checkLaterProposalCommit(ctx, *brief.Delivery, work, commit); err != nil {
+			return proposalPermission{}, err
+		}
+		permission.laterCommit = commit
+	}
+	c.mu.RLock()
+	programs, err := c.proposedPrograms(brief, basis, snapshot)
+	c.mu.RUnlock()
+	if err != nil {
+		return proposalPermission{}, err
+	}
+	permission.programs = programs
+	return permission, checkProgramHistories(ctx, programs, commit)
+}
+
+// checkProposedPrograms confirms under the card lock that the proposal still
+// uses exactly the programs its permission was read for.
 func (c *ControlPlane) checkProposedPrograms(
-	ctx context.Context, brief briefRecord, basis []*genhighbay.ChangeRevision, snapshot refreshedSnapshot,
+	brief briefRecord, basis []*genhighbay.ChangeRevision, snapshot refreshedSnapshot,
 ) error {
+	programs, err := c.proposedPrograms(brief, basis, snapshot)
+	if err != nil {
+		return err
+	}
+	if !maps.Equal(programs, snapshot.permission.programs) {
+		return genhighbay.MakeConflict(errors.New("the existing program selected for this request changed while the proposal was checked; open the brief again"))
+	}
+	return nil
+}
+
+// proposedPrograms binds the programs of an evaluated draft to the requests
+// that selected them. The caller holds the card lock.
+func (c *ControlPlane) proposedPrograms(
+	brief briefRecord, basis []*genhighbay.ChangeRevision, snapshot refreshedSnapshot,
+) (map[string]proposalProgramGrant, error) {
 	var plan proposalProgramLayout
 	if snapshot.madeFrom != nil {
 		plan.commit = snapshot.madeFrom.projectCommit()
@@ -45,17 +100,17 @@ func (c *ControlPlane) checkProposedPrograms(
 	if eval := snapshot.systemEval; eval != nil {
 		plan.locations, plan.newCode, plan.programs = eval.ServiceLocations, eval.NewServiceCode, eval.AdoptedPrograms
 	}
-	_, err := c.bindProposalPrograms(ctx, brief, basis, plan)
-	return err
+	return c.bindProposalPrograms(brief, basis, plan)
 }
 
 // bindProposalPrograms matches the pending programs in one evaluated design
 // to the current request and the exact earlier revisions in that design.
 // A later request may keep an earlier program on the same service. It
 // cannot use that choice to place a different command or change its owner.
-// The caller holds the card lock.
+// The caller holds the card lock, and compares the commits with
+// checkProgramHistories without it.
 func (c *ControlPlane) bindProposalPrograms(
-	ctx context.Context, brief briefRecord, basis []*genhighbay.ChangeRevision, plan proposalProgramLayout,
+	brief briefRecord, basis []*genhighbay.ChangeRevision, plan proposalProgramLayout,
 ) (map[string]proposalProgramGrant, error) {
 	earlier, err := c.earlierProposalPrograms(brief.Owner, basis)
 	if err != nil {
@@ -120,24 +175,30 @@ func (c *ControlPlane) bindProposalPrograms(
 			if grant.target.Directory == "" {
 				grant.target = target
 			}
-			if err := checkProgramHistory(ctx, grant.target, grant.commit, plan.commit); err != nil {
-				return nil, err
-			}
 			grants[key] = grant
 			continue
 		}
 		if selectedService != key {
 			return nil, unchosenProposalProgram(brief)
 		}
-		if err := checkProgramHistory(ctx, target, string(brief.Delivery.Commit), plan.commit); err != nil {
-			return nil, err
-		}
 		grants[key] = proposalProgramGrant{
 			request:  changeRevision{ChangeID: brief.ChangeID},
+			commit:   string(brief.Delivery.Commit),
 			location: plan.locations[key], modulePrefix: program.ModulePrefix, target: target,
 		}
 	}
 	return grants, nil
+}
+
+// checkProgramHistories checks every granted program against the commit that
+// uses it. It reads Git, so the caller must not hold the card lock.
+func checkProgramHistories(ctx context.Context, grants map[string]proposalProgramGrant, used string) error {
+	for _, key := range slices.Sorted(maps.Keys(grants)) {
+		if err := checkProgramHistory(ctx, grants[key].target, grants[key].commit, used); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // checkProgramHistory keeps a program's permission on the history where the
@@ -151,6 +212,8 @@ func checkProgramHistory(ctx context.Context, target adoptionTarget, given, used
 	if target.Directory == "" {
 		return unrelated
 	}
+	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
 	repo, _, err := resolveStarterRepo(ctx, target.Directory)
 	if err != nil {
 		return err

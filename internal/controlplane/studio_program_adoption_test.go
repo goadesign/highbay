@@ -36,7 +36,7 @@ func TestProposalProgramSelectionRefusesFreeCommand(t *testing.T) {
 			NewServiceCode: []string{"alpha"},
 		},
 	}
-	assertRefusalSays(t, new(ControlPlane).checkProposedPrograms(t.Context(), brief, nil, snapshot), "unprocessable", "cmd/ping")
+	assertRefusalSays(t, bindDraftPrograms(new(ControlPlane), brief, nil, snapshot), "unprocessable", "cmd/ping")
 }
 
 // TestProposalProgramsKeepEarlierSelections checks that two saved requests can
@@ -99,7 +99,7 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 			snapshot := refreshedSnapshot{
 				madeFrom: &madeFromSnapshot{Start: madeFromStart{ProjectCommit: string(commit)}}, systemEval: tc.layout,
 			}
-			require.NoError(t, cp.checkProposedPrograms(t.Context(), brief, basis, snapshot))
+			require.NoError(t, bindDraftPrograms(cp, brief, basis, snapshot))
 		})
 	}
 	t.Run("new service cannot adopt an unselected second program", func(t *testing.T) {
@@ -107,14 +107,14 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 		snapshot := refreshedSnapshot{
 			madeFrom: &madeFromSnapshot{Start: madeFromStart{ProjectCommit: string(commit)}}, systemEval: both,
 		}
-		assertRefusalSays(t, cp.checkProposedPrograms(t.Context(), brief, basis, snapshot), "unprocessable", "Name a free commandPackage")
+		assertRefusalSays(t, bindDraftPrograms(cp, brief, basis, snapshot), "unprocessable", "Name a free commandPackage")
 	})
 	t.Run("a serving repository with no selection gives an available next step", func(t *testing.T) {
 		brief := briefRecord{Owner: team.Owner, Delivery: queuedRepositoryDelivery(commit, genhighbay.AdoptionService{})}
 		snapshot := refreshedSnapshot{
 			madeFrom: &madeFromSnapshot{Start: madeFromStart{ProjectCommit: string(commit)}}, systemEval: both,
 		}
-		assertRefusalSays(t, cp.checkProposedPrograms(t.Context(), brief, basis, snapshot), "unprocessable", "Use an already linked service")
+		assertRefusalSays(t, bindDraftPrograms(cp, brief, basis, snapshot), "unprocessable", "Use an already linked service")
 	})
 	t.Run("an unavailable earlier revision supplies no selection", func(t *testing.T) {
 		brief := briefRecord{Owner: team.Owner, Delivery: queuedRepositoryDelivery(commit, addNew)}
@@ -124,7 +124,7 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 		stale := []*genhighbay.ChangeRevision{{
 			ChangeID: earlier.ChangeID, RequestRevision: strings.Repeat("0", 64),
 		}}
-		assertServiceError(t, cp.checkProposedPrograms(t.Context(), brief, stale, snapshot), "unprocessable")
+		assertServiceError(t, bindDraftPrograms(cp, brief, stale, snapshot), "unprocessable")
 	})
 	t.Run("the earlier service key keeps its placement", func(t *testing.T) {
 		brief := briefRecord{Owner: team.Owner, Delivery: queuedRepositoryDelivery(commit, alphaSelection)}
@@ -136,10 +136,13 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 		snapshot := refreshedSnapshot{
 			madeFrom: &madeFromSnapshot{Start: madeFromStart{ProjectCommit: string(commit)}}, systemEval: changed,
 		}
-		assertRefusalSays(t, cp.checkProposedPrograms(t.Context(), brief, basis, snapshot), "unprocessable", "restore the service alpha")
+		assertRefusalSays(t, bindDraftPrograms(cp, brief, basis, snapshot), "unprocessable", "restore the service alpha")
 	})
 
 	later := saveProgramProposalFixture(t, cp, "chg-second-program", commit, betaSelection, both, basis)
+	assertRefusalSays(t, cp.checkRevisedProposalBrief(architectureBriefWork{}, team.Owner, later.ChangeID, basis, refreshedSnapshot{
+		madeFrom: &madeFromSnapshot{Start: madeFromStart{ProjectCommit: string(commit)}}, systemEval: both,
+	}, nil), "conflict", "changed while the proposal was checked")
 	user := asCaller(team.Owner, CallerUser)
 	alphaList := &genhighbay.ListProposalCommandFilesPayload{
 		ChangeID: later.ChangeID, RequestRevision: later.RequestRevision, ServiceKey: "alpha",
@@ -237,22 +240,20 @@ func TestProposalProgramsReviewLaterCommit(t *testing.T) {
 		systemEval: laterEval,
 	}
 	t.Run("keep an earlier selection", func(t *testing.T) {
-		require.NoError(t, cp.checkProposedPrograms(t.Context(), brief, []*genhighbay.ChangeRevision{firstRef}, snapshot))
+		require.NoError(t, bindDraftPrograms(cp, brief, []*genhighbay.ChangeRevision{firstRef}, snapshot))
 	})
 	t.Run("keep both selections of the same service", func(t *testing.T) {
-		require.NoError(t, cp.checkProposedPrograms(t.Context(), brief, []*genhighbay.ChangeRevision{firstRef, laterRef}, snapshot))
+		require.NoError(t, bindDraftPrograms(cp, brief, []*genhighbay.ChangeRevision{firstRef, laterRef}, snapshot))
 	})
 	t.Run("a selecting request keeps its Start commit during setup", func(t *testing.T) {
 		selecting := briefRecord{Owner: team.Owner, Delivery: queuedRepositoryDelivery(originalCommit, selection)}
-		cp.mu.Lock()
-		defer cp.mu.Unlock()
-		assertRefusalSays(t, cp.checkProposalCommit(t.Context(), *selecting.Delivery, architectureBriefWork{}, string(laterCommit)),
+		assertRefusalSays(t, cp.checkLaterProposalCommit(t.Context(), *selecting.Delivery, architectureBriefWork{}, string(laterCommit)),
 			"unprocessable", "used an older repository commit")
 	})
 	t.Run("refuse a different command for the same service", func(t *testing.T) {
 		changed := snapshot
 		changed.systemEval = evaluate(laterCommit, "cmd/other")
-		assertRefusalSays(t, cp.checkProposedPrograms(t.Context(), brief, []*genhighbay.ChangeRevision{firstRef}, changed),
+		assertRefusalSays(t, bindDraftPrograms(cp, brief, []*genhighbay.ChangeRevision{firstRef}, changed),
 			"unprocessable", "restore the service alpha")
 	})
 	t.Run("refuse the inherited command without a main function", func(t *testing.T) {
@@ -263,7 +264,7 @@ func TestProposalProgramsReviewLaterCommit(t *testing.T) {
 		}
 		require.Len(t, changed.systemEval.Diagnostics, 1)
 		assert.Equal(t, "missing_program_entrypoint", changed.systemEval.Diagnostics[0].Code)
-		assertRefusalSays(t, cp.checkProposedPrograms(t.Context(), brief, []*genhighbay.ChangeRevision{firstRef}, changed),
+		assertRefusalSays(t, bindDraftPrograms(cp, brief, []*genhighbay.ChangeRevision{firstRef}, changed),
 			"unprocessable", "restore the service alpha")
 	})
 	combined := saveProgramProposalFixture(t, cp, "chg-combined-program", laterCommit, genhighbay.AdoptionService{},
@@ -572,4 +573,12 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	})
 	assertRefusalSays(t, err, "unprocessable", "the proposal must use the main package selected for this request in Discover")
 	assert.Equal(t, agreement.RequestRevision, loadChange(t, cp, agreement.ChangeID).latest().card.RequestRevision)
+}
+
+// bindDraftPrograms returns only whether an evaluated draft may use its programs.
+func bindDraftPrograms(
+	cp *ControlPlane, brief briefRecord, basis []*genhighbay.ChangeRevision, snapshot refreshedSnapshot,
+) error {
+	_, err := cp.proposedPrograms(brief, basis, snapshot)
+	return err
 }

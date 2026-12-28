@@ -109,9 +109,7 @@ func TestStartedRequestUsesCurrentCommitAfterFirstMerge(t *testing.T) {
 		target := *delivery.DesignTarget
 		delivery.DesignTarget = &target
 		edit(&delivery, &work)
-		cp.mu.Lock()
-		defer cp.mu.Unlock()
-		return cp.checkProposalCommit(t.Context(), delivery, work, current)
+		return cp.checkLaterProposalCommit(t.Context(), delivery, work, current)
 	}
 	unchanged := func(*briefDelivery, *architectureBriefWork) {}
 	assert.ErrorContains(t, check(unchanged), stale, "setup keeps the exact Start commit")

@@ -587,40 +587,65 @@ func (c *ControlPlane) checkProposalBrief(
 		return genhighbay.MakeConflict(errors.New("the owner changed this request's repository scope; open the brief again"))
 	}
 	if current.Delivery != nil && snapshot.madeFrom != nil {
-		if err := c.checkProposalCommit(ctx, *current.Delivery, work, snapshot.madeFrom.projectCommit()); err != nil {
+		if err := snapshot.permission.checkCommit(*current.Delivery, work, snapshot.madeFrom.projectCommit()); err != nil {
 			return err
 		}
 	}
 	basis := revisionReferences(precedingChangeRevisions(snapshot.revisions, current.ChangeID))
-	if err := c.checkProposedPrograms(ctx, current, basis, snapshot); err != nil {
+	if err := c.checkProposedPrograms(current, basis, snapshot); err != nil {
 		return err
 	}
 	return checkBriefSourcePrivacy(current, authored)
 }
 
-// checkProposalCommit admits a first proposal whose draft was made from commit.
-// The commit saved by the request's Start is always admitted. Once a project's
-// first merge ends setup, nothing moves that saved commit, so an ordinary
-// request may also use the project's current commit when it descends from the
-// saved one in the same folder and module. Setup, a plan, a migration and a
-// separate drawing review keep the exact commit. The caller holds the card lock.
-func (c *ControlPlane) checkProposalCommit(
-	ctx context.Context, delivery briefDelivery, work architectureBriefWork, commit string,
+// checkCommit admits a proposal whose draft was made from the commit saved by
+// the request's Start, or from the later commit its permission accepted. The
+// caller holds the card lock through the proposal write.
+func (permission proposalPermission) checkCommit(
+	delivery briefDelivery, work architectureBriefWork, commit string,
 ) error {
-	if commit == string(delivery.Commit) {
+	if commit == string(delivery.Commit) ||
+		commit == permission.laterCommit && proposalMayFollowProject(delivery, work) {
 		return nil
 	}
-	older := genhighbay.MakeUnprocessable(errors.New("the design draft used an older repository commit; update the draft and refresh the Story before proposing"))
-	if work.state != architectureBriefOrdinary || delivery.Planning || delivery.Migration != nil || delivery.DesignTarget == nil {
+	return olderProposalCommit()
+}
+
+// proposalMayFollowProject reports whether a request may use a commit after its
+// Start. A plan, a migration and a separate drawing review keep the exact commit.
+func proposalMayFollowProject(delivery briefDelivery, work architectureBriefWork) bool {
+	return work.state == architectureBriefOrdinary && !delivery.Planning &&
+		delivery.Migration == nil && delivery.DesignTarget != nil
+}
+
+// olderProposalCommit asks the Architect to move the draft to the current commit.
+func olderProposalCommit() error {
+	return genhighbay.MakeUnprocessable(errors.New("the design draft used an older repository commit; update the draft and refresh the Story before proposing"))
+}
+
+// checkLaterProposalCommit admits a draft made after the commit its Start saved.
+// Once a project's first merge ends setup, nothing moves that saved commit, so
+// an ordinary request may use the project's current commit when it descends
+// from the saved one in the same folder and module. During setup it keeps the
+// exact commit. It reads Git, so the caller must not hold the card lock.
+func (c *ControlPlane) checkLaterProposalCommit(
+	ctx context.Context, delivery briefDelivery, work architectureBriefWork, commit string,
+) error {
+	older := olderProposalCommit()
+	if !proposalMayFollowProject(delivery, work) {
 		return older
 	}
+	c.mu.RLock()
 	established, err := c.firstUseEnded(ctx)
+	c.mu.RUnlock()
 	if err != nil {
 		return err
 	}
 	if !established {
 		return older
 	}
+	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
 	target := *delivery.DesignTarget
 	root, err := openSavedAdoptionRoot(target)
 	if err != nil {
@@ -657,8 +682,8 @@ func (c *ControlPlane) checkProposalCommit(
 // commit a first proposal could use.
 // The caller holds the card lock through the proposal write.
 func (c *ControlPlane) checkRevisedProposalBrief(
-	ctx context.Context, work architectureBriefWork, owner, changeID string,
-	basis []*genhighbay.ChangeRevision, snapshot refreshedSnapshot, authored map[string]string,
+	work architectureBriefWork, owner, changeID string, basis []*genhighbay.ChangeRevision,
+	snapshot refreshedSnapshot, authored map[string]string,
 ) error {
 	brief, found, err := c.cards.loadBrief(changeID)
 	if err != nil {
@@ -668,11 +693,11 @@ func (c *ControlPlane) checkRevisedProposalBrief(
 		return genhighbay.MakeNotFound(errors.New("this change's saved brief is unavailable"))
 	}
 	if snapshot.madeFrom != nil && adoptsSelectedProgram(brief, snapshot.systemEval) {
-		if err := c.checkProposalCommit(ctx, *brief.Delivery, work, snapshot.madeFrom.projectCommit()); err != nil {
+		if err := snapshot.permission.checkCommit(*brief.Delivery, work, snapshot.madeFrom.projectCommit()); err != nil {
 			return err
 		}
 	}
-	if err := c.checkProposedPrograms(ctx, brief, basis, snapshot); err != nil {
+	if err := c.checkProposedPrograms(brief, basis, snapshot); err != nil {
 		return err
 	}
 	return checkBriefSourcePrivacy(brief, authored)

@@ -528,9 +528,11 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		return nil, err
 	}
 	showProgramFiles := true
+	var programs map[string]proposalProgramGrant
 	if isLatest && subjectKind == "proposal" && workflow != nil && workflow.Services != nil &&
 		len(workflow.Services.AdoptedPrograms) != 0 {
-		if _, err := c.revisionProgramGrants(ctx, record.owner, targetRev, workflow.Services); err != nil {
+		programs, err = c.revisionProgramGrants(record.owner, targetRev, workflow.Services)
+		if err != nil {
 			if !expectedRequestRefusal(err) {
 				c.mu.RUnlock()
 				return nil, err
@@ -555,6 +557,14 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
+	}
+	if len(programs) != 0 {
+		if err := checkProgramHistories(ctx, programs, targetRev.madeFrom.projectCommit()); err != nil {
+			if !expectedRequestRefusal(err) {
+				return nil, err
+			}
+			showProgramFiles = false
+		}
 	}
 	if err := c.cards.readRevisionDetail(&targetRev); err != nil {
 		return nil, err

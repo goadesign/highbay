@@ -16,8 +16,10 @@ import (
 )
 
 // proposalCommandScope identifies the exact committed module and project command.
+// The owner granted the command at the granted commit.
 type proposalCommandScope struct {
 	commit   string
+	granted  string
 	request  changeRevision
 	program  designeval.AdoptedProgram
 	location importguard.ServiceLocation
@@ -194,27 +196,34 @@ func (c *ControlPlane) currentProposalCommand(
 	if !found {
 		return proposalCommandScope{}, genhighbay.MakeNotFound(errors.New("this service does not adopt an existing command in the proposal"))
 	}
-	grants, err := c.revisionProgramGrants(ctx, owner.ID, selected.revision, services)
+	grants, err := c.revisionProgramGrants(owner.ID, selected.revision, services)
 	if err != nil {
-		if expectedRequestRefusal(err) {
-			return proposalCommandScope{}, genhighbay.MakeConflict(errors.New("the proposal's command scope changed; reopen the proposal"))
-		}
-		return proposalCommandScope{}, err
+		return proposalCommandScope{}, changedCommandScope(err)
 	}
 	grant := grants[serviceKey]
 	if grant.request.ChangeID == changeID {
 		grant.request.RequestRevision = revision
 	}
 	return proposalCommandScope{
-		commit: selected.revision.madeFrom.projectCommit(), request: grant.request, program: program,
+		commit: selected.revision.madeFrom.projectCommit(), granted: grant.commit, request: grant.request, program: program,
 		location: grant.location, target: grant.target,
 	}, nil
 }
 
-// revisionProgramGrants checks a saved proposal's program scope for the review
-// view and for file reads. The caller holds the card read lock.
+// changedCommandScope tells the owner to reopen a proposal whose program choice
+// no longer applies. A failed read keeps its own error.
+func changedCommandScope(err error) error {
+	if err != nil && expectedRequestRefusal(err) {
+		return genhighbay.MakeConflict(errors.New("the proposal's command scope changed; reopen the proposal"))
+	}
+	return err
+}
+
+// revisionProgramGrants binds a saved proposal's programs for the review view
+// and for file reads. The caller holds the card read lock, and checks the
+// grants' histories after releasing it.
 func (c *ControlPlane) revisionProgramGrants(
-	ctx context.Context, owner string, revision storedRevision, services *designeval.ServiceInputs,
+	owner string, revision storedRevision, services *designeval.ServiceInputs,
 ) (map[string]proposalProgramGrant, error) {
 	changeID := revision.card.ChangeID
 	brief, found, err := c.cards.loadBrief(changeID)
@@ -231,14 +240,18 @@ func (c *ControlPlane) revisionProgramGrants(
 		commit: revision.madeFrom.projectCommit(), locations: services.Locations,
 		newCode: services.NewServiceCode, programs: services.AdoptedPrograms,
 	}
-	return c.bindProposalPrograms(ctx, brief, revision.card.BasedOn, plan)
+	return c.bindProposalPrograms(brief, revision.card.BasedOn, plan)
 }
 
-// proposalCommandRepository refuses a different module, even if its Git
-// repository contains the same commit. The caller holds initGate read-locked.
+// proposalCommandRepository refuses a program granted on an unrelated history
+// or in a different module, even if its Git repository contains the same
+// commit. The caller holds initGate read-locked.
 func (c *ControlPlane) proposalCommandRepository(
 	ctx context.Context, scope proposalCommandScope,
 ) (repo, prefix string, generated []string, err error) {
+	if err := changedCommandScope(checkProgramHistory(ctx, scope.target, scope.granted, scope.commit)); err != nil {
+		return "", "", nil, err
+	}
 	var target *adoptionTarget
 	if scope.target.Directory != "" {
 		target = &scope.target
