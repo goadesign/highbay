@@ -3327,6 +3327,14 @@ recorded on another commit, reopen `get_brief` to read the current direction
 and what to do next. If addressing a correction changes the design, edit the
 draft and refresh the Story before submitting the proposal.
 
+A request keeps the project commit saved when the owner started it. During
+setup, the draft must use that commit. After the project's first merge, an
+ordinary request can also be proposed from the current commit, if that commit
+contains the saved one in the same folder and Go module. For example, a
+request started before another change merged is proposed after
+[`update_draft`](#update_draft) and `refresh_story` on the merged commit. A plan,
+a migration and a separate drawing review always use their saved commit.
+
 When the evaluated design is a system's, Highbay compares it with the design
 at the project commit the draft started from. If that design cannot be
 evaluated, Highbay uses the changed authored files to scope specification
@@ -3341,7 +3349,7 @@ until a later revision completes the draft (see
 | Invalid request (`400`) | `outcomes_revision` is missing or negative. |
 | `conflict` (`409`) | `change_id` already has a card, the brief's `revision` differs from `outcomes_revision`, a correction is open, or the saved direction was not recorded on the request's current commit (`record_brief_outcomes` required first). |
 | `drafted_before_drop` (`409`) | The user dropped a build after `story_refresh_op_id` was evaluated; call `refresh_story` to remake and evaluate the draft from the project folder, then propose again. |
-| `unprocessable` (`422`) | `change_id` is blank; the analysis breaks a rule that spans fields (message starting `invalid analysis:`, such as a question that repeats an option or names a `draft_option` that is not one of its `options`); `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation (the message names `refresh_story`); or the project folder holds a `go.mod` and `story_refresh_op_id` is omitted. |
+| `unprocessable` (`422`) | `change_id` is blank; the analysis breaks a rule that spans fields (message starting `invalid analysis:`, such as a question that repeats an option or names a `draft_option` that is not one of its `options`); `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation (the message names `refresh_story`); the project folder holds a `go.mod` and `story_refresh_op_id` is omitted; the draft uses a commit this request cannot be proposed from; or it adopts an existing program that was selected on an unrelated history. |
 
 Highbay cannot judge whether an analysis is complete or right; the user does
 that when confirming.

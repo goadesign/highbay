@@ -514,7 +514,7 @@ func (c *ControlPlane) saveRevision(
 		next.card.BasedOn = revisionReferences(changeRevisions(latest.card.BasedOn))
 	} else {
 		authored, _ := splitAuthoredAndManifests(snapshot.files, snapshot.entryDir)
-		if err := c.checkRevisedProposalBrief(principal.ID, p.ChangeID, next.card.BasedOn, snapshot, authored); err != nil {
+		if err := c.checkRevisedProposalBrief(ctx, work, principal.ID, p.ChangeID, next.card.BasedOn, snapshot, authored); err != nil {
 			return storedChangeCard{}, err
 		}
 		if err := c.architectureTargetStillApplies(

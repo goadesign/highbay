@@ -194,7 +194,7 @@ func (c *ControlPlane) currentProposalCommand(
 	if !found {
 		return proposalCommandScope{}, genhighbay.MakeNotFound(errors.New("this service does not adopt an existing command in the proposal"))
 	}
-	grants, err := c.revisionProgramGrants(owner.ID, selected.revision, services)
+	grants, err := c.revisionProgramGrants(ctx, owner.ID, selected.revision, services)
 	if err != nil {
 		if expectedRequestRefusal(err) {
 			return proposalCommandScope{}, genhighbay.MakeConflict(errors.New("the proposal's command scope changed; reopen the proposal"))
@@ -214,7 +214,7 @@ func (c *ControlPlane) currentProposalCommand(
 // revisionProgramGrants checks a saved proposal's program scope for the review
 // view and for file reads. The caller holds the card read lock.
 func (c *ControlPlane) revisionProgramGrants(
-	owner string, revision storedRevision, services *designeval.ServiceInputs,
+	ctx context.Context, owner string, revision storedRevision, services *designeval.ServiceInputs,
 ) (map[string]proposalProgramGrant, error) {
 	changeID := revision.card.ChangeID
 	brief, found, err := c.cards.loadBrief(changeID)
@@ -231,7 +231,7 @@ func (c *ControlPlane) revisionProgramGrants(
 		commit: revision.madeFrom.projectCommit(), locations: services.Locations,
 		newCode: services.NewServiceCode, programs: services.AdoptedPrograms,
 	}
-	return c.bindProposalPrograms(brief, revision.card.BasedOn, plan)
+	return c.bindProposalPrograms(ctx, brief, revision.card.BasedOn, plan)
 }
 
 // proposalCommandRepository refuses a different module, even if its Git

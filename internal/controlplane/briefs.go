@@ -586,20 +586,79 @@ func (c *ControlPlane) checkProposalBrief(
 		!reflect.DeepEqual(before.Delivery.briefRepositoryScope, current.Delivery.briefRepositoryScope) {
 		return genhighbay.MakeConflict(errors.New("the owner changed this request's repository scope; open the brief again"))
 	}
-	if current.Delivery != nil && snapshot.madeFrom != nil && snapshot.madeFrom.projectCommit() != string(current.Delivery.Commit) {
-		return genhighbay.MakeUnprocessable(errors.New("the design draft used an older repository commit; update the draft and refresh the Story before proposing"))
+	if current.Delivery != nil && snapshot.madeFrom != nil {
+		if err := c.checkProposalCommit(ctx, *current.Delivery, work, snapshot.madeFrom.projectCommit()); err != nil {
+			return err
+		}
 	}
 	basis := revisionReferences(precedingChangeRevisions(snapshot.revisions, current.ChangeID))
-	if err := c.checkProposedPrograms(current, basis, snapshot); err != nil {
+	if err := c.checkProposedPrograms(ctx, current, basis, snapshot); err != nil {
 		return err
 	}
 	return checkBriefSourcePrivacy(current, authored)
 }
 
+// checkProposalCommit admits a first proposal whose draft was made from commit.
+// The commit saved by the request's Start is always admitted. Once a project's
+// first merge ends setup, nothing moves that saved commit, so an ordinary
+// request may also use the project's current commit when it descends from the
+// saved one in the same folder and module. Setup, a plan, a migration and a
+// separate drawing review keep the exact commit. The caller holds the card lock.
+func (c *ControlPlane) checkProposalCommit(
+	ctx context.Context, delivery briefDelivery, work architectureBriefWork, commit string,
+) error {
+	if commit == string(delivery.Commit) {
+		return nil
+	}
+	older := genhighbay.MakeUnprocessable(errors.New("the design draft used an older repository commit; update the draft and refresh the Story before proposing"))
+	if work.state != architectureBriefOrdinary || delivery.Planning || delivery.Migration != nil || delivery.DesignTarget == nil {
+		return older
+	}
+	established, err := c.firstUseEnded(ctx)
+	if err != nil {
+		return err
+	}
+	if !established {
+		return older
+	}
+	target := *delivery.DesignTarget
+	root, err := openSavedAdoptionRoot(target)
+	if err != nil {
+		return err
+	}
+	repo, prefix, head, err := currentProjectCommit(ctx, target.Directory)
+	if err := errors.Join(err, root.Close()); err != nil {
+		return err
+	}
+	if head == "" || commit != head {
+		return older
+	}
+	contained, err := savedCommitInHistory(ctx, repo, string(delivery.Commit), commit)
+	if err != nil {
+		return err
+	}
+	if !contained {
+		return genhighbay.MakeUnprocessable(errors.New("the project's current commit does not contain the commit this request started from. Ask the owner to switch back to a branch that contains it, then update the draft and refresh the Story"))
+	}
+	module, err := studioSourceModule(ctx, repo, head, prefix+"go.mod")
+	if err != nil {
+		return err
+	}
+	if module != target.Module {
+		return genhighbay.MakeUnprocessable(fmt.Errorf(
+			"this request started in the Go module %s, and the project's current commit declares %s. Ask the owner to restore that module", target.Module, module,
+		))
+	}
+	return nil
+}
+
 // checkRevisedProposalBrief checks the saved program choice and private source references.
+// A revision that adopts the program its own request chose uses the project
+// commit a first proposal could use.
 // The caller holds the card lock through the proposal write.
 func (c *ControlPlane) checkRevisedProposalBrief(
-	owner, changeID string, basis []*genhighbay.ChangeRevision, snapshot refreshedSnapshot, authored map[string]string,
+	ctx context.Context, work architectureBriefWork, owner, changeID string,
+	basis []*genhighbay.ChangeRevision, snapshot refreshedSnapshot, authored map[string]string,
 ) error {
 	brief, found, err := c.cards.loadBrief(changeID)
 	if err != nil {
@@ -608,7 +667,12 @@ func (c *ControlPlane) checkRevisedProposalBrief(
 	if !found || brief.Owner != owner {
 		return genhighbay.MakeNotFound(errors.New("this change's saved brief is unavailable"))
 	}
-	if err := c.checkProposedPrograms(brief, basis, snapshot); err != nil {
+	if snapshot.madeFrom != nil && adoptsSelectedProgram(brief, snapshot.systemEval) {
+		if err := c.checkProposalCommit(ctx, *brief.Delivery, work, snapshot.madeFrom.projectCommit()); err != nil {
+			return err
+		}
+	}
+	if err := c.checkProposedPrograms(ctx, brief, basis, snapshot); err != nil {
 		return err
 	}
 	return checkBriefSourcePrivacy(brief, authored)

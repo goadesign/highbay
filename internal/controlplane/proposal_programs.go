@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -21,10 +22,12 @@ type proposalProgramLayout struct {
 }
 
 // proposalProgramGrant ties a service's command to a saved request's choice.
-// An earlier grant names the exact revision that carried the choice. The
-// proposal presenting the command owns the commit used to review its files.
+// An earlier grant names the exact revision that carried the choice and that
+// revision's project commit. The proposal presenting the command owns the
+// commit used to review its files.
 type proposalProgramGrant struct {
 	request      changeRevision
+	commit       string
 	location     importguard.ServiceLocation
 	modulePrefix string
 	target       adoptionTarget
@@ -33,7 +36,7 @@ type proposalProgramGrant struct {
 // checkProposedPrograms verifies the current and inherited scopes before
 // publication. The caller holds the card lock through the proposal write.
 func (c *ControlPlane) checkProposedPrograms(
-	brief briefRecord, basis []*genhighbay.ChangeRevision, snapshot refreshedSnapshot,
+	ctx context.Context, brief briefRecord, basis []*genhighbay.ChangeRevision, snapshot refreshedSnapshot,
 ) error {
 	var plan proposalProgramLayout
 	if snapshot.madeFrom != nil {
@@ -42,7 +45,7 @@ func (c *ControlPlane) checkProposedPrograms(
 	if eval := snapshot.systemEval; eval != nil {
 		plan.locations, plan.newCode, plan.programs = eval.ServiceLocations, eval.NewServiceCode, eval.AdoptedPrograms
 	}
-	_, err := c.bindProposalPrograms(brief, basis, plan)
+	_, err := c.bindProposalPrograms(ctx, brief, basis, plan)
 	return err
 }
 
@@ -52,7 +55,7 @@ func (c *ControlPlane) checkProposedPrograms(
 // cannot use that choice to place a different command or change its owner.
 // The caller holds the card lock.
 func (c *ControlPlane) bindProposalPrograms(
-	brief briefRecord, basis []*genhighbay.ChangeRevision, plan proposalProgramLayout,
+	ctx context.Context, brief briefRecord, basis []*genhighbay.ChangeRevision, plan proposalProgramLayout,
 ) (map[string]proposalProgramGrant, error) {
 	earlier, err := c.earlierProposalPrograms(brief.Owner, basis)
 	if err != nil {
@@ -94,11 +97,6 @@ func (c *ControlPlane) bindProposalPrograms(
 				selected,
 			))
 		}
-		if _, adopting := plan.programs[selectedService]; adopting && string(brief.Delivery.Commit) != plan.commit {
-			return nil, genhighbay.MakeUnprocessable(errors.New(
-				"the proposal must use the project commit saved with the selected program in Discover. Refresh the design from that commit",
-			))
-		}
 	}
 	var target adoptionTarget
 	if brief.Delivery != nil && brief.Delivery.DesignTarget != nil {
@@ -122,11 +120,17 @@ func (c *ControlPlane) bindProposalPrograms(
 			if grant.target.Directory == "" {
 				grant.target = target
 			}
+			if err := checkProgramHistory(ctx, grant.target, grant.commit, plan.commit); err != nil {
+				return nil, err
+			}
 			grants[key] = grant
 			continue
 		}
 		if selectedService != key {
 			return nil, unchosenProposalProgram(brief)
+		}
+		if err := checkProgramHistory(ctx, target, string(brief.Delivery.Commit), plan.commit); err != nil {
+			return nil, err
 		}
 		grants[key] = proposalProgramGrant{
 			request:  changeRevision{ChangeID: brief.ChangeID},
@@ -134,6 +138,30 @@ func (c *ControlPlane) bindProposalPrograms(
 		}
 	}
 	return grants, nil
+}
+
+// checkProgramHistory keeps a program's permission on the history where the
+// owner gave it. The commit it was given at and the commit that uses it must be
+// on one line: the project can move on, or the owner can Start again later.
+func checkProgramHistory(ctx context.Context, target adoptionTarget, given, used string) error {
+	if given == used {
+		return nil
+	}
+	unrelated := genhighbay.MakeUnprocessable(errors.New("the existing program was selected on an unrelated project history. Switch back to a branch that contains the commit where it was selected"))
+	if target.Directory == "" {
+		return unrelated
+	}
+	repo, _, err := resolveStarterRepo(ctx, target.Directory)
+	if err != nil {
+		return err
+	}
+	for _, pair := range [][2]string{{given, used}, {used, given}} {
+		contained, err := savedCommitInHistory(ctx, repo, pair[0], pair[1])
+		if err != nil || contained {
+			return err
+		}
+	}
+	return unrelated
 }
 
 // sameProposalProgramModule compares two explicit Discover workspace bindings.
@@ -209,8 +237,7 @@ func (record storedChangeCard) earlierProgramGrant(
 	ref changeRevision, brief briefRecord,
 ) (string, proposalProgramGrant, error) {
 	revision, found, err := record.revisionMetadataAt(ref.RequestRevision)
-	if err != nil || !found || revision.madeFrom == nil ||
-		revision.madeFrom.projectCommit() != string(brief.Delivery.Commit) {
+	if err != nil || !found || revision.madeFrom == nil {
 		return "", proposalProgramGrant{}, err
 	}
 	workflow, err := record.revisionWorkflow(revision)
@@ -225,6 +252,7 @@ func (record storedChangeCard) earlierProgramGrant(
 		}
 		grant := proposalProgramGrant{
 			request:  ref,
+			commit:   revision.madeFrom.projectCommit(),
 			location: location, modulePrefix: program.ModulePrefix,
 		}
 		if brief.Delivery.DesignTarget != nil {
@@ -264,6 +292,21 @@ func selectedProposalProgram(brief briefRecord) string {
 		}
 	}
 	return ""
+}
+
+// adoptsSelectedProgram reports a design that adopts the existing main chosen
+// for brief, rather than one an earlier request chose.
+func adoptsSelectedProgram(brief briefRecord, eval *designeval.SystemEvaluation) bool {
+	selected := selectedProposalProgram(brief)
+	if selected == "" || eval == nil {
+		return false
+	}
+	for key := range eval.AdoptedPrograms {
+		if eval.ServiceLocations[key].Command == selected {
+			return true
+		}
+	}
+	return false
 }
 
 // unchosenProposalProgram tells the Architect how to repair an unowned adoption.

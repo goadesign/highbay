@@ -76,10 +76,12 @@ that main package in `commandPackage` and a free implementation directory in
 `implementationPackage`. Story refresh verifies the command's active Go files
 declare `func main` and checks placement at the draft's project commit.
 To save a proposal or refreshed revision, the request must place that command
-on one service at the saved commit. A later proposal can add a service while
-keeping active earlier selections on their original services. Highbay checks
-each earlier request's saved choice against the exact revision included in
-the later proposal.
+on one service. During setup it uses the commit saved with the request. After
+the project's first merge it can use the current commit, if that commit
+contains the saved one in the same folder and Go module. A later proposal can
+add a service while keeping active earlier selections on their original
+services. Highbay checks each earlier request's saved choice against the exact
+revision included in the later proposal.
 
 The proposal records a file count for each adopted command. The owner can
 page through those files and open each one at the inspected commit using the

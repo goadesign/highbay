@@ -530,7 +530,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	showProgramFiles := true
 	if isLatest && subjectKind == "proposal" && workflow != nil && workflow.Services != nil &&
 		len(workflow.Services.AdoptedPrograms) != 0 {
-		if _, err := c.revisionProgramGrants(record.owner, targetRev, workflow.Services); err != nil {
+		if _, err := c.revisionProgramGrants(ctx, record.owner, targetRev, workflow.Services); err != nil {
 			if !expectedRequestRefusal(err) {
 				c.mu.RUnlock()
 				return nil, err
