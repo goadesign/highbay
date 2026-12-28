@@ -7,7 +7,7 @@ require (
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
 	goa.design/goa-ai v0.92.10
 	goa.design/goa/v3 v3.38.0
-	goa.design/model v1.17.3
+	goa.design/model v1.17.4
 )
 
 require (
