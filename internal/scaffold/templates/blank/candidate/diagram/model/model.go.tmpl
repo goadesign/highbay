@@ -16,6 +16,9 @@ var _ = Design("[[.Name]]", func() {
 	})
 
 	Views(func() {
+		SystemContextView(system, "context", "The system in its environment.", func() {
+			AddAll()
+		})
 		ContainerView(system, "services", "Services in the system.", func() {
 			AddAll()
 		})

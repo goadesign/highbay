@@ -40,8 +40,9 @@ func TestInitBuildsForNamesThatCollideWithTemplatesOrGo(t *testing.T) {
 // against the service: every scenario must pass. For the blank project that
 // is the one scenario that starts the program; for the example it includes
 // the one the Story table requires for its finished flow, through the method
-// the example ships for it. It then does what the first build of a change
-// does with the project's Story: it evaluates the design and prepares a test
+// the example ships for it. It checks the authored drawings required to agree
+// to the first change on the committed starter. It then does what the first
+// build of a change does: it evaluates the design and prepares a test
 // writer's working copy from the evaluated Story. The Story table rendered
 // from the evaluated Story is the one the project ships, and preparing
 // changes no file of the copy, so the project's generated test program is
@@ -142,6 +143,11 @@ func TestInitCreatesAProjectWhoseSuitePasses(t *testing.T) {
 			evaluated, err := ev.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: authored, Manifests: manifests})
 			require.NoError(t, err, "the starter's design layers evaluate")
 			require.Empty(t, evaluated.Diagnostics)
+			drawings, err := designeval.AuthoredArchitectureOf(evaluated, []string{name})
+			require.NoError(t, err)
+			require.NotNil(t, drawings, "the starter declares an authored Model")
+			assert.True(t, drawings.CoversSystemContext(), "show the system and its outside connections: %+v", drawings)
+			assert.True(t, drawings.CoversServices(), "show the service and its connections: %+v", drawings)
 			story := evaluated.Stories
 			suite := testwriter.Suite{
 				Module: SuiteDir, Command: designeval.SuiteCommandPackage("example.com/" + name),

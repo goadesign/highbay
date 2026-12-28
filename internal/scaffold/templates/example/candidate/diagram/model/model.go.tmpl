@@ -8,6 +8,7 @@ import (
 )
 
 var _ = Design("[[.Name]]", "Answers price questions with an agent.", func() {
+	AddImpliedRelationships()
 	gateway := SoftwareSystem("Model gateway", "Sends planning requests to the selected model provider.", func() {
 		Key("model_gateway")
 		External()
@@ -27,6 +28,9 @@ var _ = Design("[[.Name]]", "Answers price questions with an agent.", func() {
 		})
 	})
 	Views(func() {
+		SystemContextView(system, "context", "How customers and the model gateway connect to the pricing system.", func() {
+			AddAll()
+		})
 		ContainerView(system, "services", "The pricing API and the model gateway.", func() {
 			AddAll()
 		})

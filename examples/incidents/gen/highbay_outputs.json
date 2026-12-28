@@ -108,6 +108,6 @@
     "gen/mcp_intake/internal/codec/codec.go": "be27804f6dd6d8c0c9dd1b0f34d32174ef1531c96d4bb6413fe61760205341f5",
     "gen/mcp_intake/service.go": "e3b3ef5e0c740f999ecf087e2c8bd66f5572b6161daebe54ce225d8eca812356",
     "gen/mcp_intake/unions.go": "f8bce2179abcff0f1f2e26619bd21e14825395cf8b586483c5467bcbffb5d238",
-    "gen/structurizr/model.json": "98390a3edff20c1f73b6d4fb034d77d65c93749f6fc102df1b2340804a96a68f"
+    "gen/structurizr/model.json": "b270e5cb0b0c20ad01ace78ceb784da5b5a43ef7e766f856755c7f0fe874f1e1"
   }
 }
