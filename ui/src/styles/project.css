@@ -200,9 +200,12 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  white-space: nowrap;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
 }
 .project-row-end .icon {
+  flex: none;
   width: 14px;
   height: 14px;
   color: var(--faint);

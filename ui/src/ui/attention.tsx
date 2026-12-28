@@ -7,7 +7,7 @@ import { describeActivitySubject, questionActivitySubject } from "../domain/acti
 import {
   teamMessageRefID, teamMessageRefKey, teamMessageRefMatches, type QuestionDismissal,
 } from "../domain/conversation";
-import { drawingReviewStep } from "../domain/drawing-review";
+import { architectNeedsStart, drawingReviewStep } from "../domain/drawing-review";
 import type { WorkspaceAddress } from "../domain/journey";
 import { startupAttention } from "../domain/service-startup";
 import { copyReviewTitle, formatRelativeTime, formatSenderName, needsYouLabel, uncommittedCopyFiles, type ChangeTitle } from "../domain/roles";
@@ -103,6 +103,7 @@ export function NeedsYouTray({
   );
   const startupNeedsYou = startup?.kind === "review" || (startup?.kind === "blocked" && startup.canRetry);
   const reviewCount = waiting.length + (startupNeedsYou ? 1 : 0);
+  const startArchitect = architectNeedsStart(roles);
   const orderedWaiting = useOpenListOrder(open, waiting, waitingRequestKey);
 
   function closeForAction() {
@@ -363,7 +364,7 @@ export function NeedsYouTray({
                     ? designing.find((change) => change.change_id === request.value.change_id &&
                         change.request_revision === request.value.request_revision)
                     : undefined;
-                  const drawingReview = drawingReviewStep(pairedChange?.separate_repair);
+                  const drawingReview = drawingReviewStep(pairedChange?.separate_repair, startArchitect);
                   const badgeVariant = drawingReview !== undefined
                     ? drawingReview.variant
                     : request.type === "design_update" || request.type === "review_recovery"

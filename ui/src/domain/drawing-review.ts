@@ -1,7 +1,8 @@
 // Shared drawing-review target identity, pending Work titles, and status copy
 // across Proposal, Work, and Needs you so every surface reflects one server decision.
+import { canStartRoleSession } from "./roles";
 import type {
-  DrawingReviewPrerequisiteBlocker, ProposalArchitecture, SeparateArchitectureRepairAvailable, WorkspaceChange,
+  DrawingReviewPrerequisiteBlocker, ProposalArchitecture, SeparateArchitectureRepairAvailable, TeamRoleState, WorkspaceChange,
 } from "../types";
 
 export type DrawingReviewState = ProposalArchitecture["separate_repair"];
@@ -101,10 +102,22 @@ export function pendingDrawingReviewTitles(
   return titles;
 }
 
+// architectNeedsStart reports whether the observed Architect role is stopped
+// and can be started from Models so Work, Needs you, and Proposal agree.
+export function architectNeedsStart(
+  roles: readonly Pick<TeamRoleState, "role" | "availability" | "assignment">[],
+): boolean {
+  const guide = roles.find((role) => role.role === "guide");
+  return guide !== undefined && canStartRoleSession(guide);
+}
+
 // drawingReviewStep maps an accepted linked drawing-review state into its
 // shared badge, Work row label, and Needs you detail copy. Returns undefined
 // when no accepted drawing review is linked to the proposal.
-export function drawingReviewStep(repair: DrawingReviewState | undefined): DrawingReviewStep | undefined {
+export function drawingReviewStep(
+  repair: DrawingReviewState | undefined,
+  needsArchitectStart = false,
+): DrawingReviewStep | undefined {
   switch (repair?.type) {
     case "waiting":
       return {
@@ -169,6 +182,13 @@ export function drawingReviewStep(repair: DrawingReviewState | undefined): Drawi
           variant: "warning",
         };
       }
+      if (needsArchitectStart) {
+        return {
+          badge: "Proposal waiting",
+          summary: "Proposal waiting · Start Architect",
+          variant: "warning",
+        };
+      }
       return {
         badge: "Proposal waiting",
         summary: "Proposal waiting",
@@ -207,7 +227,7 @@ export function drawingReviewBlockedMessage(reason: DrawingReviewPrerequisiteBlo
     case "test_layout":
       return "A separate drawing review can’t use this repository’s existing test suite layout. Commit a compatible Highbay test suite layout, then refresh this proposal to try again.";
     case "invalid_inventory":
-      return "This repository’s saved service inventory couldn’t be read for separate drawing review checks. Commit a valid service inventory, then refresh this proposal to try again.";
+      return "Highbay can’t read the service inventory or match it to this design. Commit a corrected inventory, then refresh the proposal.";
     case "missing_service_command":
       return "A committed service is missing the runnable command required for separate drawing review checks. Commit that command, then refresh this proposal to try again.";
     case "generation_version":

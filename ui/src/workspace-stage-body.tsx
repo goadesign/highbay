@@ -41,7 +41,8 @@ import {
 } from "./ui";
 import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
-import { canStartRoleSession, roleNeedsUserInput, serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
+import { architectNeedsStart } from "./domain/drawing-review";
+import { roleNeedsUserInput, serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
 import { agreementArchitectureForProposal, canOfferAgreementAction } from "./features/proposal/proposal-architecture";
 import { installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
@@ -671,7 +672,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       : <ProposalReviewRecoveryLink action={recovery} changeID={changeID} revision={requestRevision} onNavigate={navigateWithinProposal} />;
     const leavesNeedsYou = workspace.waiting.some(({ request }) => (request.type === "review_recovery" || request.type === "question" ||
       request.type === "proposal") && request.value.change_id === changeID && request.value.request_revision === requestRevision);
-    const guideRole = workspace.team.roles.find((role) => role.role === "guide");
     const agreement: ProposalAgreementProps = {
       newServiceCode: design.snapshot.new_service_code.map((placement) => ({
         ...placement,
@@ -702,7 +702,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] });
           if (address.proposal?.walk !== undefined || address.proposal?.design !== undefined) onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
         },
-        onOpenModels: guideRole !== undefined && canStartRoleSession(guideRole) ? agents.openModels : undefined,
+        onOpenModels: architectNeedsStart(workspace.team.roles) ? agents.openModels : undefined,
         onRefresh,
       }),
       launchUnavailable: buildAction.kind === "start_new" && launchUnavailable,
