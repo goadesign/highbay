@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090d16" />
-  <meta name="highbay-model-viewer" content="v1.17.2 90999ff4fbc541d3d49089db1558e5135af561ef675d4722bd549558ce192e89" />
+  <meta name="highbay-model-viewer" content="v1.17.3 87170523a103c404b77d43d1edc950833d904929ea910f79529f5fddc73fa6e5" />
   <!-- ELK license from the pinned Model viewer
 # Eclipse Public License - v 2.0
 
@@ -41019,14 +41019,14 @@ let { children, ...context } = props, value = React9.useMemo(() => context, Obje
 return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Context.Provider, { value, children });
 }, "Provider");
 Provider.displayName = rootComponentName + "Provider";
-function useContext23(consumerName, options = {}) {
+function useContext24(consumerName, options = {}) {
 let { optional: optional2 = !1 } = options, context = React9.useContext(Context);
 if (context) return context;
 if (defaultContext !== void 0) return defaultContext;
 if (!optional2)
 throw new Error("`".concat(consumerName, "` must be used within `").concat(rootComponentName, "`"));
 }
-return __name6(useContext23, "useContext"), [Provider, useContext23];
+return __name6(useContext24, "useContext"), [Provider, useContext24];
 }
 __name6(createContext22, "createContext");
 // @__NO_SIDE_EFFECTS__
@@ -41042,14 +41042,14 @@ let { scope, children, ...context } = props, Context = scope?.[scopeName]?.[inde
 return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Context.Provider, { value, children });
 }, "Provider");
 Provider.displayName = rootComponentName + "Provider";
-function useContext23(consumerName, scope, options = {}) {
+function useContext24(consumerName, scope, options = {}) {
 let { optional: optional2 = !1 } = options, Context = scope?.[scopeName]?.[index2] || BaseContext, context = React9.useContext(Context);
 if (context) return context;
 if (defaultContext !== void 0) return defaultContext;
 if (!optional2)
 throw new Error("`".concat(consumerName, "` must be used within `").concat(rootComponentName, "`"));
 }
-return __name6(useContext23, "useContext"), [Provider, useContext23];
+return __name6(useContext24, "useContext"), [Provider, useContext24];
 }
 __name6(createContext32, "createContext");
 let createScope = /* @__PURE__ */ __name6(() => {
@@ -49824,6 +49824,287 @@ return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragm
 }
 
 var import_react22 = __toESM(require_react(), 1);
+
+function startFlow(flow) {
+return { kind: "flow", flowKey: flow.key };
+}
+function proposalWalkFlows(snapshot, walk) {
+let changed = new Set(snapshot.proposal_flow_keys);
+return walk.kind === "flow" && !changed.has(walk.flowKey) ? snapshot.flows : snapshot.flows.filter((flow) => changed.has(flow.key));
+}
+function designPath(flow, ticks, selection) {
+let flowTicks = ticks.filter((tick) => tick.flow_key === flow.key), main = flowTicks.filter((tick) => tick.branch_label === void 0 && tick.example_key === void 0), path = selection;
+if (path === void 0 && main.length === 0) {
+let example2 = flow.examples.find((item) => flowTicks.some(
+(tick) => tick.branch_label === item.branch_label && tick.example_key === item.key
+));
+if (example2 !== void 0)
+path = { kind: "example", key: example2.key };
+else {
+let branch2 = flow.branches.find((item) => flowTicks.some(
+(tick) => tick.branch_label === item.label && tick.example_key === void 0
+));
+branch2 !== void 0 && (path = { kind: "branch", key: branch2.label });
+}
+}
+let example = path?.kind === "example" ? flow.examples.find((item) => item.key === path.key) : void 0, branch = path?.kind === "branch" ? flow.branches.find((item) => item.label === path.key) : void 0;
+if (path !== void 0 && example === void 0 && branch === void 0) return;
+let selectedBranch = example?.branch_label ?? branch?.label;
+return {
+example,
+branch: selectedBranch,
+hasMainTrace: main.length > 0,
+viewKey: example !== void 0 ? example.diagram_view_key : branch !== void 0 ? branch.diagram_view_key : flow.diagram_view_key,
+ticks: path === void 0 ? main : flowTicks.filter((tick) => tick.branch_label === selectedBranch && tick.example_key === example?.key)
+};
+}
+function designPathForStep(flow, ticks, stepKey, selection) {
+let step = flow.steps.find((item) => item.key === stepKey);
+if (step === void 0) return;
+let branch = step.branch_label === void 0 ? void 0 : { kind: "branch", key: step.branch_label }, hasStep = (tick2) => tick2.steps.some((item) => item.step_key === stepKey);
+if (selection !== void 0) {
+let selectedPath2 = designPath(flow, ticks, selection), selectedTick = selectedPath2?.ticks.find(hasStep);
+if (selectedTick !== void 0) return { step, path: selectedPath2, tick: selectedTick };
+}
+let path = designPath(flow, ticks, branch), tick = path?.ticks.find(hasStep);
+if (tick !== void 0) return { step, path, tick };
+let matches = ticks.filter((candidate) => candidate.flow_key === flow.key && hasStep(candidate)), example = flow.examples.find((item) => matches.some((candidate) => candidate.example_key === item.key)), alternate = flow.branches.find((item) => matches.some((candidate) => candidate.example_key === void 0 && candidate.branch_label === item.label)), alternatePath = example !== void 0 ? { kind: "example", key: example.key } : alternate !== void 0 ? { kind: "branch", key: alternate.label } : void 0;
+if (alternatePath === void 0) return { step, path, tick: void 0 };
+let selectedPath = designPath(flow, ticks, alternatePath);
+return { step, path: selectedPath, tick: selectedPath?.ticks.find(hasStep) };
+}
+function highlightedPath(flow, ticks) {
+return new Set(ticks.flatMap((tick) => tick.steps.flatMap((cue) => {
+let node2 = cue.container_key ?? flow.steps.find((step) => step.key === cue.step_key)?.actor_key;
+return node2 === void 0 ? cue.c4_edge_keys : [node2, ...cue.c4_edge_keys];
+})));
+}
+function hasDesignComparison(snapshot) {
+return snapshot.compared_with !== "none" || snapshot.embedded_design_changes !== void 0;
+}
+function designChecked(snapshot) {
+return snapshot.stale || snapshot.refresh_state === "succeeded" || snapshot.refresh_state === "succeeded_with_diagnostics";
+}
+function uncheckedDesignText(snapshot, waiting) {
+return snapshot.refresh_state === "awaiting_start" ? "Highbay checks this design once you start a request or a migration on this commit." : waiting;
+}
+function serviceTitle(snapshot, key) {
+return snapshot.service_contracts.find((service) => service.service_key === key)?.title;
+}
+function designCheckLeadLine(where) {
+return where === "agreement" ? "The Architect fixes these before you can agree." : "The Architect fixes these in your next change.";
+}
+var unknownCheckSentence = "This design has a check that needs attention.";
+function nameList(names) {
+return names.length === 0 ? "" : names.length === 1 ? names[0] : "".concat(names.slice(0, -1).join(", "), " and ").concat(names[names.length - 1]);
+}
+function designCheckPersonText(diagnostic, snapshot) {
+let target = diagnostic.target_key;
+switch (diagnostic.code) {
+case "client_package_name": {
+let names = diagnostic.client_package?.system_names ?? [];
+return names.length === 0 ? "A client package isn't named yet." : names.length === 1 ? "The client package for ".concat(names[0], " isn't named yet.") : "The client packages for ".concat(nameList(names), " aren't named yet.");
+}
+case "service_location": {
+let name = target === void 0 ? void 0 : serviceTitle(snapshot, target);
+return "Where ".concat(name ?? "this service", " runs isn't confirmed.");
+}
+case "missing_program_entrypoint": {
+let directory = diagnostic.command_dir, place = directory === "." ? " at the module root" : directory === void 0 ? "" : " in ".concat(directory);
+return "The checked Go files".concat(place, " have no main function. Ask the Architect to use the program you chose. To repair that program, commit the restored main function and reopen this request in Discover.");
+}
+case "missing_service_doc": {
+if (target === void 0 || target === "index") return "The design overview document is missing.";
+let name = serviceTitle(snapshot, target);
+return name === void 0 ? "A specification document is missing." : "The specification document for ".concat(name, " is missing.");
+}
+case "missing_doc_anchor": {
+let anchor2 = target?.startsWith("@") === !0 ? target.slice(1) : void 0, cut = anchor2?.indexOf(":") ?? -1, anchoredID = anchor2 !== void 0 && cut > 0 && anchor2.slice(0, cut) === "service" ? anchor2.slice(cut + 1) : void 0, name = anchoredID === void 0 ? void 0 : serviceTitle(snapshot, anchoredID);
+return name !== void 0 ? "A design document links to a section of ".concat(name, " that doesn't exist yet.") : "A design document links to something that isn't in the design yet.";
+}
+case "compile_error":
+return "The design's Goa source doesn't compile.";
+case "refresh_error":
+return diagnostic.message;
+default:
+return unknownCheckSentence;
+}
+}
+function diagnosticSource(diagnostic) {
+return diagnostic.file === void 0 ? null : { file: diagnostic.file, line: diagnostic.line };
+}
+function groupedCheckKey(diagnostic) {
+return diagnostic.code === "service_location" || diagnostic.code === "missing_service_doc" && diagnostic.target_key !== void 0 && diagnostic.target_key !== "index" ? diagnostic.code : null;
+}
+function groupedCheckSentence(code, diagnostics, snapshot) {
+let names = diagnostics.map((diagnostic) => (diagnostic.target_key === void 0 ? void 0 : serviceTitle(snapshot, diagnostic.target_key)) ?? diagnostic.target_key ?? "this service");
+return code === "service_location" ? diagnostics.length === 1 ? "Where ".concat(names[0], " runs isn't confirmed.") : "Where ".concat(nameList(names), " run isn't confirmed.") : diagnostics.length === 1 ? "The specification document for ".concat(names[0], " is missing.") : "The specification documents for ".concat(nameList(names), " are missing.");
+}
+function factRowsWithSpans(diagnostics, snapshot) {
+let grouped = /* @__PURE__ */ new Map();
+for (let diagnostic of diagnostics) {
+let key = groupedCheckKey(diagnostic);
+if (key === null) continue;
+let group = grouped.get(key) ?? [];
+group.push(diagnostic), grouped.set(key, group);
+}
+let emitted = /* @__PURE__ */ new Set(), rows = [];
+return diagnostics.forEach((diagnostic, index2) => {
+let key = groupedCheckKey(diagnostic), group = key === null ? void 0 : grouped.get(key);
+if (key !== null && group !== void 0) {
+emitted.has(key) || (emitted.add(key), rows.push({
+fact: groupedCheckSentence(key, group, snapshot),
+source: group.length === 1 ? diagnosticSource(group[0]) : null,
+start: index2
+}));
+return;
+}
+rows.push({ fact: designCheckPersonText(diagnostic, snapshot), source: diagnosticSource(diagnostic), start: index2 });
+}), rows;
+}
+function designCheckFactRows(diagnostics, snapshot) {
+return factRowsWithSpans(diagnostics, snapshot).map((row) => ({ fact: row.fact, source: row.source }));
+}
+function evaluationFailureRow(diagnostics, snapshot) {
+let diagnostic = diagnostics.find((item) => item.code === "compile_error" || item.code === "refresh_error");
+return diagnostic === void 0 ? null : { fact: designCheckPersonText(diagnostic, snapshot), source: diagnosticSource(diagnostic) };
+}
+function designCheckLines(blockers, snapshot) {
+let evaluation = blockers.find((blocker) => blocker.kind === "evaluation_failed" || blocker.kind === "evaluation_not_run" || blocker.kind === "evaluation_running");
+if (evaluation !== void 0)
+return { lead: null, lines: [(evaluation.kind === "evaluation_failed" ? evaluationFailureRow(snapshot.diagnostics, snapshot) : null) ?? { fact: agreementBlockerPersonText(evaluation), source: null }] };
+let used = /* @__PURE__ */ new Set(), match = (blocker, inFamily) => {
+let index2 = snapshot.diagnostics.findIndex((diagnostic, at4) => !used.has(at4) && inFamily(diagnostic) && diagnostic.target_key === blocker.target_key);
+if (!(index2 < 0))
+return used.add(index2), snapshot.diagnostics[index2];
+}, matched = blockers.map((blocker) => {
+if (blocker.kind === "missing_specification") return match(blocker, (item) => item.code === "missing_service_doc");
+if (blocker.kind === "diagnostic")
+return match(blocker, (item) => item.code !== "missing_service_doc" && item.code !== "compile_error" && item.code !== "refresh_error");
+}), matchedDiagnostics = matched.filter((diagnostic) => diagnostic !== void 0), rowByStart = new Map(factRowsWithSpans(matchedDiagnostics, snapshot).map((row) => [row.start, row])), lines = [], matchedIndex = -1;
+return blockers.forEach((blocker, index2) => {
+if (blocker.kind === "missing_flow_or_example") {
+lines.push({ fact: "No finished flow covers this change yet.", source: null });
+return;
+}
+if (blocker.kind === "diagnostic" || blocker.kind === "missing_specification") {
+if (matched[index2] === void 0) {
+lines.push({ fact: unknownCheckSentence, source: null });
+return;
+}
+matchedIndex += 1;
+let row = rowByStart.get(matchedIndex);
+row !== void 0 && lines.push({ fact: row.fact, source: row.source });
+return;
+}
+lines.push({ fact: agreementBlockerPersonText(blocker), source: null });
+}), { lead: lines.length === 0 ? null : designCheckLeadLine("agreement"), lines };
+}
+function tabHasContent(snapshot, kind) {
+switch (kind) {
+case "overview":
+return snapshot.flows.length > 0;
+case "architecture":
+return architectureViews(snapshot).length > 0;
+case "contracts":
+return snapshot.service_contracts.length > 0 || snapshot.pulse_streams.length > 0 || snapshot.pulse_pools.length > 0;
+case "source":
+return Object.keys(snapshot.design_docs.source_files).some((path) => path.endsWith(".go"));
+case "document": {
+let docs = snapshot.design_docs;
+return docs.files.length > 0 || (snapshot.repository_documents?.paths.length ?? 0) > 0 || snapshot.flows.length > 0 && !Object.hasOwn(docs.markdown_files ?? {}, "docs/design/flows.md");
+}
+case "changes":
+return snapshot.changes.length > 0;
+}
+}
+function architectureViews(snapshot, embedded = !1) {
+let views = [
+...snapshot.proposal_view_key === void 0 ? [] : [{ view_key: snapshot.proposal_view_key, title: "Design scope", scope: void 0, authored: !1 }],
+...snapshot.services_views.map((view, index2) => ({
+...view,
+title: view.title ?? "Services",
+scope: index2 === 0 ? "Whole system" : void 0,
+authored: !0
+})),
+...snapshot.system_context_views.map((view) => ({
+...view,
+title: view.title ?? "System context",
+scope: void 0,
+authored: !0
+})),
+...snapshot.landscape_views.map((view) => ({
+...view,
+title: view.title ?? "Landscape",
+scope: void 0,
+authored: !0
+})),
+...snapshot.flows.flatMap((flow) => flow.diagram_view_key === void 0 ? [] : [{ view_key: flow.diagram_view_key, title: flow.title, scope: void 0, authored: !1 }])
+], counts = /* @__PURE__ */ new Map();
+for (let { title } of views) counts.set(title, (counts.get(title) ?? 0) + 1);
+let nextNumber = /* @__PURE__ */ new Map();
+return views.map((view) => {
+let title = view.title;
+if ((counts.get(title) ?? 0) > 1) {
+let number4 = nextNumber.get(title) ?? 1;
+for (; counts.has("".concat(title, " ").concat(number4)); ) number4++;
+title = "".concat(title, " ").concat(number4), nextNumber.set(view.title, number4 + 1);
+}
+return { ...view, title, scope: view.scope ?? title };
+}).filter((view) => !embedded || view.authored || view.view_key === snapshot.proposal_view_key);
+}
+function firstContentDesignPosition(snapshot) {
+return tabHasContent(snapshot, "overview") ? { kind: "overview" } : tabHasContent(snapshot, "architecture") ? { kind: "architecture" } : tabHasContent(snapshot, "contracts") ? { kind: "contracts" } : tabHasContent(snapshot, "source") ? { kind: "source" } : tabHasContent(snapshot, "document") ? { kind: "document" } : { kind: "overview" };
+}
+function diagramChanges(snapshot) {
+let marks = [];
+for (let item of snapshot.changes)
+switch (item.kind) {
+case "person":
+case "software_system":
+case "container":
+case "component":
+case "relationship":
+case "stream":
+case "pool":
+marks.push([item.key, item.change]);
+break;
+case "service": {
+let container = snapshot.service_contracts.find((service) => service.service_key === item.key)?.container_key;
+container !== void 0 && marks.push([container, item.change]);
+break;
+}
+}
+return Object.fromEntries(marks);
+}
+function designChangePosition(change) {
+if (change.change === "removed") return { kind: "changes" };
+switch (change.kind) {
+case "flow":
+return { kind: "overview", flowKey: change.key };
+case "step":
+case "branch":
+case "example":
+case "decision":
+return { kind: "overview", flowKey: change.parent_key };
+case "service":
+return { kind: "contracts", serviceKey: change.key };
+case "method":
+case "agent":
+case "tool":
+case "client":
+return { kind: "contracts", serviceKey: change.parent_key };
+case "doc":
+return { kind: "document", file: change.key };
+default:
+return { kind: "changes" };
+}
+}
+function formatChangedDocTitle(title) {
+if (!title.startsWith("docs/design/") || !title.endsWith(".md")) return title;
+let relative = title.slice(12, -3).split("/").filter((part) => part !== "" && part !== "index").join(" ").replace(/[-_]+/g, " ").trim();
+return relative === "" ? "Design doc" : relative.charAt(0).toUpperCase() + relative.slice(1);
+}
 
 var import_react20 = __toESM(require_react(), 1);
 
@@ -92424,7 +92705,7 @@ let w2 = { name: f2.name, description: u2.description, version: n2.version, elem
 f2.metadata = w2;
 let g2 = h3 ? [...b3].map((n3) => ({ id: n3 })) : u2.elements;
 if (!g2) return f2;
-let p2 = {};
+let p2 = {}, m2;
 if (s16 == "deploymentViews" || s16 == "containerViews") u2.elements.forEach((n3) => {
 let t3 = c2.get(n3.id);
 t3?.parent && (p2[t3.parent.id] = !0);
@@ -92434,9 +92715,12 @@ let t3 = c2.get(n3.id)?.parent;
 t3?.components && (t3.id === u2.containerId || u2.externalContainersBoundariesVisible) && (u2.elements.some((n4) => n4.id === t3.id) || (p2[t3.id] = !0));
 });
 else if (u2.softwareSystemId && !h3) u2.elements.find((n3) => n3.id == u2.softwareSystemId) || (p2[u2.softwareSystemId] = !0);
-else if (s16 == "systemLandscapeViews") {
-let t3 = { id: "__enterprise__", ...n2.model.enterprise };
-c2.set(t3.id, t3), n2.model.people && n2.model.people.filter((n3) => n3.location != "External").forEach((n3) => n3.parent = t3), n2.model.softwareSystems && n2.model.softwareSystems.filter((n3) => n3.location != "External").forEach((n3) => n3.parent = t3), p2[t3.id] = !0;
+else if (s16 == "systemLandscapeViews" && n2.model.enterprise) {
+let t3 = u2.elements.filter((n3) => {
+let t4 = c2.get(n3.id);
+return t4 !== void 0 && t4.location !== "External";
+});
+m2 = { name: n2.model.enterprise.name, members: t3.map((n3) => n3.id) };
 }
 g2.forEach((t3) => {
 if (p2[t3.id]) return;
@@ -92455,7 +92739,7 @@ return { href: "?id=".concat(n4), exportHref: "".concat(e4).concat(n4, ".svg") }
 if (n3?.url) return { href: n3.url, exportHref: n3.url };
 }(e3, i3, r2)), e3 && w2.elements.push({ id: e3.id, tags: e3.tags, location: e3.location, properties: e3.properties, elementViewKey: i3, technology: e3.technology, url: e3.url });
 });
-let m2 = [];
+let v3 = [];
 if (Array.isArray(u2.relationships)) {
 let t3 = /* @__PURE__ */ new Map(), e3 = /* @__PURE__ */ new Map();
 if (s16 === "dynamicViews") for (let { id: n3 } of u2.relationships) t3.set(n3, (t3.get(n3) ?? 0) + 1);
@@ -92489,25 +92773,25 @@ let i4 = "".concat(encodeURIComponent(t5), ":").concat(e4), r4 = (n5) => "step:"
 return { id: r4(n4.id), key: n4.key && r4(n4.key), legacyIds: n4.legacyIds?.map(r4), relationship: n4 };
 }(d3, n3, c3);
 }
-m2.push(w3);
+v3.push(w3);
 let g3 = f2.addEdge(w3.id, r3.sourceId, r3.destinationId, b4, h3 ? void 0 : i3.vertices, o4);
 l2 && l2.push({ kind: "link", edge: g3, order: i3.order, text: [i3.description || r3.description, r3.technology && "[".concat(r3.technology, "]")].filter(Boolean).join(" "), asynchronous: r3.interactionStyle === "Asynchronous", response: i3.response === !0 });
 });
 }
-let v3 = (n3) => {
+let y2 = (n3) => {
 let t3 = 0;
 for (let e3 = n3.parent; e3; e3 = e3.parent) t3++;
 return t3;
 };
-if (Object.keys(p2).map((n3) => c2.get(n3)).sort((n3, t3) => v3(n3) > v3(t3) ? -1 : 1).forEach((t3) => {
+if (Object.keys(p2).map((n3) => c2.get(n3)).sort((n3, t3) => y2(n3) > y2(t3) ? -1 : 1).forEach((t3) => {
 let e3 = {};
 if (s16 == "deploymentViews") {
 let i4 = c2.get(t3.id);
 e3 = Yt(n2, i4.tags.split(","), { background: "none", color: k.fill });
 }
-let i3 = u2.elements.map((n3) => c2.get(n3.id)).filter((n3) => !(!n3 || n3.parent !== t3 || s16 === "systemLandscapeViews" && t3.id === "__enterprise__" && n3.location === "External")).map((n3) => n3.id);
+let i3 = u2.elements.map((n3) => c2.get(n3.id)).filter((n3) => n3 && n3.parent === t3).map((n3) => n3.id);
 i3.length > 0 && f2.addGroup(t3.id, t3.name, i3, e3);
-}), f2.identities = { nodes: f2.nodes().map((n3) => ee(n3.id, c2.get(n3.id))), edges: m2 }, l2) {
+}), m2 && m2.members.length > 0 && f2.addGroup("__enterprise__", m2.name, m2.members, {}), f2.identities = { nodes: f2.nodes().map((n3) => ee(n3.id, c2.get(n3.id))), edges: v3 }, l2) {
 let n3 = /* @__PURE__ */ new Map();
 for (let { elementId: t3, order: e3, text: i3 } of u2.notes ?? []) {
 let r3 = c2.get(t3), a3 = "".concat(encodeURIComponent(r3.key || t3), ":").concat(encodeURIComponent(e3)), o4 = (n3.get(a3) ?? 0) + 1;
@@ -92520,9 +92804,9 @@ var t3;
 }).sort(et).map(({ step: n5 }) => n5);
 }(l2), f2.edges = f2.sequence.flatMap((n4) => n4.kind === "link" ? [n4.edge] : []), f2.nodesMap = new Map(f2.sequence.flatMap(Kn).map((n4) => [n4.id, n4])), f2;
 }
-let y2 = yt(t2, f2.id);
-if (y2) {
-let n3 = Mt(y2, f2.identities);
+let E2 = yt(t2, f2.id);
+if (E2) {
+let n3 = Mt(E2, f2.identities);
 f2.init({ ...n3.layout, ...n3.unmatched });
 } else f2.init();
 return f2;
@@ -94659,24 +94943,24 @@ return resolved.target === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime39.jsx
 }, image: (alt, target, key) => {
 let path = /^(?:\.\/)?diagrams\/(sequence\/)?([\w.-]+)\.svg$/.exec(target);
 if (path === null || snapshot.model_json.trim() === "") return;
-let name = path[2], staticView = path[1] !== void 0 ? void 0 : name === "system-context" ? snapshot.system_context_views[0] : [...snapshot.system_context_views, ...snapshot.services_views].find((item) => item.view_key === name), flow = staticView !== void 0 ? void 0 : snapshot.flows.find(
+let name = path[2], sequence = path[1] !== void 0, contextAlias = !sequence && name === "system-context", firstContext = snapshot.system_context_views[0]?.view_key, staticKey = contextAlias ? firstContext : name, staticView = sequence || staticKey === void 0 ? void 0 : architectureViews(snapshot).find((item) => item.authored && item.view_key === staticKey), flow = contextAlias || staticView !== void 0 ? void 0 : snapshot.flows.find(
 (item) => item.diagram_view_key === name || item.branches.some((branch2) => branch2.diagram_view_key === name)
-), viewKey = staticView?.view_key ?? (flow === void 0 ? void 0 : name);
-if (viewKey === void 0) return;
+), drawing = staticView ?? (flow === void 0 ? void 0 : { view_key: name, title: flow.title });
+if (drawing === void 0) return;
 let branch = flow?.branches.find((item) => item.diagram_view_key === name), walk = flow === void 0 ? void 0 : flowAddress?.({
 kind: "flow",
 flowKey: flow.key,
 diagram: "sequence",
 path: branch === void 0 ? void 0 : { kind: "branch", key: branch.label }
 });
-return viewKey === snapshot.system_context_views[0]?.view_key && onSystemContextDiagram?.(), /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { className: "doc-diagram", children: [
+return drawing.view_key === firstContext && onSystemContextDiagram?.(), /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { className: "doc-diagram", children: [
 /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(
 DesignDiagram,
 {
 embedded: !0,
-scope: alt.trim() || staticView?.title || flow?.title || "System context",
+scope: alt.trim() || drawing.title,
 snapshot,
-viewKey,
+viewKey: drawing.view_key,
 presentation: flow === void 0 ? void 0 : "sequence",
 address,
 onNavigate
@@ -95394,265 +95678,6 @@ notices
 }
 
 var import_react26 = __toESM(require_react(), 1);
-
-function startFlow(flow) {
-return { kind: "flow", flowKey: flow.key };
-}
-function proposalWalkFlows(snapshot, walk) {
-let changed = new Set(snapshot.proposal_flow_keys);
-return walk.kind === "flow" && !changed.has(walk.flowKey) ? snapshot.flows : snapshot.flows.filter((flow) => changed.has(flow.key));
-}
-function designPath(flow, ticks, selection) {
-let flowTicks = ticks.filter((tick) => tick.flow_key === flow.key), main = flowTicks.filter((tick) => tick.branch_label === void 0 && tick.example_key === void 0), path = selection;
-if (path === void 0 && main.length === 0) {
-let example2 = flow.examples.find((item) => flowTicks.some(
-(tick) => tick.branch_label === item.branch_label && tick.example_key === item.key
-));
-if (example2 !== void 0)
-path = { kind: "example", key: example2.key };
-else {
-let branch2 = flow.branches.find((item) => flowTicks.some(
-(tick) => tick.branch_label === item.label && tick.example_key === void 0
-));
-branch2 !== void 0 && (path = { kind: "branch", key: branch2.label });
-}
-}
-let example = path?.kind === "example" ? flow.examples.find((item) => item.key === path.key) : void 0, branch = path?.kind === "branch" ? flow.branches.find((item) => item.label === path.key) : void 0;
-if (path !== void 0 && example === void 0 && branch === void 0) return;
-let selectedBranch = example?.branch_label ?? branch?.label;
-return {
-example,
-branch: selectedBranch,
-hasMainTrace: main.length > 0,
-viewKey: example !== void 0 ? example.diagram_view_key : branch !== void 0 ? branch.diagram_view_key : flow.diagram_view_key,
-ticks: path === void 0 ? main : flowTicks.filter((tick) => tick.branch_label === selectedBranch && tick.example_key === example?.key)
-};
-}
-function designPathForStep(flow, ticks, stepKey, selection) {
-let step = flow.steps.find((item) => item.key === stepKey);
-if (step === void 0) return;
-let branch = step.branch_label === void 0 ? void 0 : { kind: "branch", key: step.branch_label }, hasStep = (tick2) => tick2.steps.some((item) => item.step_key === stepKey);
-if (selection !== void 0) {
-let selectedPath2 = designPath(flow, ticks, selection), selectedTick = selectedPath2?.ticks.find(hasStep);
-if (selectedTick !== void 0) return { step, path: selectedPath2, tick: selectedTick };
-}
-let path = designPath(flow, ticks, branch), tick = path?.ticks.find(hasStep);
-if (tick !== void 0) return { step, path, tick };
-let matches = ticks.filter((candidate) => candidate.flow_key === flow.key && hasStep(candidate)), example = flow.examples.find((item) => matches.some((candidate) => candidate.example_key === item.key)), alternate = flow.branches.find((item) => matches.some((candidate) => candidate.example_key === void 0 && candidate.branch_label === item.label)), alternatePath = example !== void 0 ? { kind: "example", key: example.key } : alternate !== void 0 ? { kind: "branch", key: alternate.label } : void 0;
-if (alternatePath === void 0) return { step, path, tick: void 0 };
-let selectedPath = designPath(flow, ticks, alternatePath);
-return { step, path: selectedPath, tick: selectedPath?.ticks.find(hasStep) };
-}
-function highlightedPath(flow, ticks) {
-return new Set(ticks.flatMap((tick) => tick.steps.flatMap((cue) => {
-let node2 = cue.container_key ?? flow.steps.find((step) => step.key === cue.step_key)?.actor_key;
-return node2 === void 0 ? cue.c4_edge_keys : [node2, ...cue.c4_edge_keys];
-})));
-}
-function hasDesignComparison(snapshot) {
-return snapshot.compared_with !== "none" || snapshot.embedded_design_changes !== void 0;
-}
-function designChecked(snapshot) {
-return snapshot.stale || snapshot.refresh_state === "succeeded" || snapshot.refresh_state === "succeeded_with_diagnostics";
-}
-function uncheckedDesignText(snapshot, waiting) {
-return snapshot.refresh_state === "awaiting_start" ? "Highbay checks this design once you start a request or a migration on this commit." : waiting;
-}
-function serviceTitle(snapshot, key) {
-return snapshot.service_contracts.find((service) => service.service_key === key)?.title;
-}
-function designCheckLeadLine(where) {
-return where === "agreement" ? "The Architect fixes these before you can agree." : "The Architect fixes these in your next change.";
-}
-var unknownCheckSentence = "This design has a check that needs attention.";
-function nameList(names) {
-return names.length === 0 ? "" : names.length === 1 ? names[0] : "".concat(names.slice(0, -1).join(", "), " and ").concat(names[names.length - 1]);
-}
-function designCheckPersonText(diagnostic, snapshot) {
-let target = diagnostic.target_key;
-switch (diagnostic.code) {
-case "client_package_name": {
-let names = diagnostic.client_package?.system_names ?? [];
-return names.length === 0 ? "A client package isn't named yet." : names.length === 1 ? "The client package for ".concat(names[0], " isn't named yet.") : "The client packages for ".concat(nameList(names), " aren't named yet.");
-}
-case "service_location": {
-let name = target === void 0 ? void 0 : serviceTitle(snapshot, target);
-return "Where ".concat(name ?? "this service", " runs isn't confirmed.");
-}
-case "missing_program_entrypoint": {
-let directory = diagnostic.command_dir, place = directory === "." ? " at the module root" : directory === void 0 ? "" : " in ".concat(directory);
-return "The checked Go files".concat(place, " have no main function. Ask the Architect to use the program you chose. To repair that program, commit the restored main function and reopen this request in Discover.");
-}
-case "missing_service_doc": {
-if (target === void 0 || target === "index") return "The design overview document is missing.";
-let name = serviceTitle(snapshot, target);
-return name === void 0 ? "A specification document is missing." : "The specification document for ".concat(name, " is missing.");
-}
-case "missing_doc_anchor": {
-let anchor2 = target?.startsWith("@") === !0 ? target.slice(1) : void 0, cut = anchor2?.indexOf(":") ?? -1, anchoredID = anchor2 !== void 0 && cut > 0 && anchor2.slice(0, cut) === "service" ? anchor2.slice(cut + 1) : void 0, name = anchoredID === void 0 ? void 0 : serviceTitle(snapshot, anchoredID);
-return name !== void 0 ? "A design document links to a section of ".concat(name, " that doesn't exist yet.") : "A design document links to something that isn't in the design yet.";
-}
-case "compile_error":
-return "The design's Goa source doesn't compile.";
-case "refresh_error":
-return diagnostic.message;
-default:
-return unknownCheckSentence;
-}
-}
-function diagnosticSource(diagnostic) {
-return diagnostic.file === void 0 ? null : { file: diagnostic.file, line: diagnostic.line };
-}
-function groupedCheckKey(diagnostic) {
-return diagnostic.code === "service_location" || diagnostic.code === "missing_service_doc" && diagnostic.target_key !== void 0 && diagnostic.target_key !== "index" ? diagnostic.code : null;
-}
-function groupedCheckSentence(code, diagnostics, snapshot) {
-let names = diagnostics.map((diagnostic) => (diagnostic.target_key === void 0 ? void 0 : serviceTitle(snapshot, diagnostic.target_key)) ?? diagnostic.target_key ?? "this service");
-return code === "service_location" ? diagnostics.length === 1 ? "Where ".concat(names[0], " runs isn't confirmed.") : "Where ".concat(nameList(names), " run isn't confirmed.") : diagnostics.length === 1 ? "The specification document for ".concat(names[0], " is missing.") : "The specification documents for ".concat(nameList(names), " are missing.");
-}
-function factRowsWithSpans(diagnostics, snapshot) {
-let grouped = /* @__PURE__ */ new Map();
-for (let diagnostic of diagnostics) {
-let key = groupedCheckKey(diagnostic);
-if (key === null) continue;
-let group = grouped.get(key) ?? [];
-group.push(diagnostic), grouped.set(key, group);
-}
-let emitted = /* @__PURE__ */ new Set(), rows = [];
-return diagnostics.forEach((diagnostic, index2) => {
-let key = groupedCheckKey(diagnostic), group = key === null ? void 0 : grouped.get(key);
-if (key !== null && group !== void 0) {
-emitted.has(key) || (emitted.add(key), rows.push({
-fact: groupedCheckSentence(key, group, snapshot),
-source: group.length === 1 ? diagnosticSource(group[0]) : null,
-start: index2
-}));
-return;
-}
-rows.push({ fact: designCheckPersonText(diagnostic, snapshot), source: diagnosticSource(diagnostic), start: index2 });
-}), rows;
-}
-function designCheckFactRows(diagnostics, snapshot) {
-return factRowsWithSpans(diagnostics, snapshot).map((row) => ({ fact: row.fact, source: row.source }));
-}
-function evaluationFailureRow(diagnostics, snapshot) {
-let diagnostic = diagnostics.find((item) => item.code === "compile_error" || item.code === "refresh_error");
-return diagnostic === void 0 ? null : { fact: designCheckPersonText(diagnostic, snapshot), source: diagnosticSource(diagnostic) };
-}
-function designCheckLines(blockers, snapshot) {
-let evaluation = blockers.find((blocker) => blocker.kind === "evaluation_failed" || blocker.kind === "evaluation_not_run" || blocker.kind === "evaluation_running");
-if (evaluation !== void 0)
-return { lead: null, lines: [(evaluation.kind === "evaluation_failed" ? evaluationFailureRow(snapshot.diagnostics, snapshot) : null) ?? { fact: agreementBlockerPersonText(evaluation), source: null }] };
-let used = /* @__PURE__ */ new Set(), match = (blocker, inFamily) => {
-let index2 = snapshot.diagnostics.findIndex((diagnostic, at4) => !used.has(at4) && inFamily(diagnostic) && diagnostic.target_key === blocker.target_key);
-if (!(index2 < 0))
-return used.add(index2), snapshot.diagnostics[index2];
-}, matched = blockers.map((blocker) => {
-if (blocker.kind === "missing_specification") return match(blocker, (item) => item.code === "missing_service_doc");
-if (blocker.kind === "diagnostic")
-return match(blocker, (item) => item.code !== "missing_service_doc" && item.code !== "compile_error" && item.code !== "refresh_error");
-}), matchedDiagnostics = matched.filter((diagnostic) => diagnostic !== void 0), rowByStart = new Map(factRowsWithSpans(matchedDiagnostics, snapshot).map((row) => [row.start, row])), lines = [], matchedIndex = -1;
-return blockers.forEach((blocker, index2) => {
-if (blocker.kind === "missing_flow_or_example") {
-lines.push({ fact: "No finished flow covers this change yet.", source: null });
-return;
-}
-if (blocker.kind === "diagnostic" || blocker.kind === "missing_specification") {
-if (matched[index2] === void 0) {
-lines.push({ fact: unknownCheckSentence, source: null });
-return;
-}
-matchedIndex += 1;
-let row = rowByStart.get(matchedIndex);
-row !== void 0 && lines.push({ fact: row.fact, source: row.source });
-return;
-}
-lines.push({ fact: agreementBlockerPersonText(blocker), source: null });
-}), { lead: lines.length === 0 ? null : designCheckLeadLine("agreement"), lines };
-}
-function tabHasContent(snapshot, kind) {
-switch (kind) {
-case "overview":
-return snapshot.flows.length > 0;
-case "architecture":
-return architectureViews(snapshot).length > 0;
-case "contracts":
-return snapshot.service_contracts.length > 0 || snapshot.pulse_streams.length > 0 || snapshot.pulse_pools.length > 0;
-case "source":
-return Object.keys(snapshot.design_docs.source_files).some((path) => path.endsWith(".go"));
-case "document": {
-let docs = snapshot.design_docs;
-return docs.files.length > 0 || (snapshot.repository_documents?.paths.length ?? 0) > 0 || snapshot.flows.length > 0 && !Object.hasOwn(docs.markdown_files ?? {}, "docs/design/flows.md");
-}
-case "changes":
-return snapshot.changes.length > 0;
-}
-}
-function architectureViews(snapshot, embedded = !1) {
-return [
-...snapshot.proposal_view_key === void 0 ? [] : [{ view_key: snapshot.proposal_view_key, title: "Design scope", scope: "Design scope" }],
-...snapshot.services_views.map((view, index2) => ({
-...view,
-title: view.title ?? "Services",
-scope: index2 === 0 ? "Whole system" : view.title ?? view.view_key
-})),
-...snapshot.system_context_views.map((view) => ({ ...view, title: view.title ?? "System context", scope: "System context" })),
-...embedded ? [] : snapshot.flows.flatMap((flow) => flow.diagram_view_key === void 0 ? [] : [{ view_key: flow.diagram_view_key, title: flow.title, scope: flow.title }])
-];
-}
-function firstContentDesignPosition(snapshot) {
-return tabHasContent(snapshot, "overview") ? { kind: "overview" } : tabHasContent(snapshot, "architecture") ? { kind: "architecture" } : tabHasContent(snapshot, "contracts") ? { kind: "contracts" } : tabHasContent(snapshot, "source") ? { kind: "source" } : tabHasContent(snapshot, "document") ? { kind: "document" } : { kind: "overview" };
-}
-function diagramChanges(snapshot) {
-let marks = [];
-for (let item of snapshot.changes)
-switch (item.kind) {
-case "person":
-case "software_system":
-case "container":
-case "component":
-case "relationship":
-case "stream":
-case "pool":
-marks.push([item.key, item.change]);
-break;
-case "service": {
-let container = snapshot.service_contracts.find((service) => service.service_key === item.key)?.container_key;
-container !== void 0 && marks.push([container, item.change]);
-break;
-}
-}
-return Object.fromEntries(marks);
-}
-function designChangePosition(change) {
-if (change.change === "removed") return { kind: "changes" };
-switch (change.kind) {
-case "flow":
-return { kind: "overview", flowKey: change.key };
-case "step":
-case "branch":
-case "example":
-case "decision":
-return { kind: "overview", flowKey: change.parent_key };
-case "service":
-return { kind: "contracts", serviceKey: change.key };
-case "method":
-case "agent":
-case "tool":
-case "client":
-return { kind: "contracts", serviceKey: change.parent_key };
-case "doc":
-return { kind: "document", file: change.key };
-default:
-return { kind: "changes" };
-}
-}
-function formatChangedDocTitle(title) {
-if (!title.startsWith("docs/design/") || !title.endsWith(".md")) return title;
-let relative = title.slice(12, -3).split("/").filter((part) => part !== "" && part !== "index").join(" ").replace(/[-_]+/g, " ").trim();
-return relative === "" ? "Design doc" : relative.charAt(0).toUpperCase() + relative.slice(1);
-}
-
 var import_jsx_runtime44 = __toESM(require_jsx_runtime(), 1);
 function modelActorNames(modelJSON) {
 let names = /* @__PURE__ */ new Map();
@@ -117753,6 +117778,7 @@ required: [
 "diagnostics",
 "model_json",
 "system_context_views",
+"landscape_views",
 "services_views",
 "layout_json",
 "baseline_layout_dirty",
@@ -117869,6 +117895,12 @@ type: "string"
 },
 head_verified: {
 type: "boolean"
+},
+landscape_views: {
+type: "array",
+items: {
+$ref: "#/$defs/StudioModelView"
+}
 },
 layout_json: {
 type: "string"
@@ -123888,6 +123920,14 @@ return null;
 function formatVersion(version2) {
 return version2.startsWith("v") ? version2 : "v" + version2;
 }
+function workspaceReload(progress, readBlocked, unreadableDesign, run) {
+let updated = progress?.kind === "ready" ? "Highbay ".concat(formatVersion(progress.version), " is running. ") : "";
+if (unreadableDesign !== void 0) {
+let design = unreadableDesign === "project-design" ? "Current design" : "this design";
+return { run, message: "".concat(updated, "Reload this page to open ").concat(design, ".") };
+}
+return readBlocked ? { run, message: "".concat(updated || "Highbay was updated. ", "Reload this page to continue.") } : { run, message: "".concat(updated, "Reload this page before sending changes.") };
+}
 function UpdateBanner({
 available,
 progress,
@@ -125952,6 +125992,21 @@ working: workingAgentHandles(activity)
 };
 }
 
+function designReadFailure(result) {
+return result.kind === "server" && result.status >= 200 && result.status < 300 ? { message: result.message, failure: { kind: "invalid_design_response" } } : { message: result.message };
+}
+function designReloadNotice(error62, buildChanged) {
+if (!(!buildChanged || error62?.failure?.kind !== "invalid_design_response"))
+return {
+message: "This page could not read the design from the running Highbay version.",
+details: error62.message
+};
+}
+function subjectReadNotice(error62) {
+let architectRequest = error62.failure?.kind === "unreadable" ? "Highbay couldn\u2019t read this saved request. Can you check it?" : "Highbay couldn\u2019t read the design for this request. Can you check it?";
+return error62.failure?.kind === "fault" ? { message: "Highbay couldn\u2019t read the latest version of this design.", details: error62.message, architectRequest } : { message: error62.message, architectRequest };
+}
+
 function appendCheckOutput(pages, text) {
 if (text === "") return pages;
 let next = pages.slice(0, -1), tail = (pages.at(-1)?.text ?? "") + text, start = 0;
@@ -127860,11 +127915,9 @@ if (snapshot.body !== void 0 && "fault" in snapshot.body && snapshot.body.fault)
 let basedOn = requested === published.request_revision ? published.based_on : requested === card.request_revision ? card.based_on : void 0;
 return { kind: "ok", subjectError: { message: snapshot.message, failure: { kind: "fault", basedOn } } };
 }
-let message = snapshot.message;
 switch (snapshot.body?.name) {
 case "not_found":
-message = missingDesign;
-break;
+return { kind: "ok", subjectError: { message: missingDesign } };
 case "conflict":
 return {
 kind: "ok",
@@ -127872,7 +127925,7 @@ selected: { ...retain ?? { brief: briefRead.result }, card },
 subjectError: { message: "This link points to a design version that Highbay could not find." }
 };
 }
-return { kind: "ok", subjectError: { message } };
+return { kind: "ok", subjectError: designReadFailure(snapshot) };
 }
 let revision = requested === published.request_revision ? published : requested === card.request_revision ? card : void 0, deferral = workspaceProposal?.request_revision === requested ? workspaceProposal.deferral : void 0, questionsToAnswer = new Set(deferral?.question_keys ?? latest.waiting.flatMap(({ request: request2 }) => request2.type === "question" && request2.value.change_id === current.id && request2.value.request_revision === requested ? [request2.value.decision_key] : [])), nextSelected = revision === void 0 ? { brief: briefRead.result, card, earlierDesign: resolved } : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== void 0 } }, target = opened?.design?.kind === "document" && opened.design.file === void 0 && opened.design.section === void 0 && opened.design.repositoryCommit === void 0 ? opened.design.update : void 0, update = target === void 0 ? void 0 : card.design_updates?.items.find(({ update_id }) => update_id === target);
 if (opened?.saved !== !0 && requested === published.request_revision && update !== void 0 && reviewableUpdateAnswers(update, resolved.decisions).size > 0)
@@ -131421,7 +131474,7 @@ read = controller, load(controller);
 }
 async function load(controller) {
 let result = await request("get_studio_snapshot", {}, controller.signal);
-controller.signal.aborted || (result.ok ? source !== void 0 && result.result.head_commit !== source.commit ? state.error = "The checked-out commit changed while the design was opening." : state.snapshot = source === void 0 ? result.result : { ...result.result, head_verified: source.verified } : state.error = result.message, render());
+controller.signal.aborted || (result.ok ? source !== void 0 && result.result.head_commit !== source.commit ? state.error = { message: "The checked-out commit changed while the design was opening." } : state.snapshot = source === void 0 ? result.result : { ...result.result, head_verified: source.verified } : state.error = designReadFailure(result), render());
 }
 return { state, observe, reset, retry, selectionChanged };
 }
@@ -137031,11 +137084,6 @@ children: "Keep Architect\u2019s version"
 
 var import_react70 = __toESM(require_react(), 1);
 
-function subjectReadNotice(error62) {
-let architectRequest = error62.failure?.kind === "unreadable" ? "Highbay couldn\u2019t read this saved request. Can you check it?" : "Highbay couldn\u2019t read the design for this request. Can you check it?";
-return error62.failure?.kind === "fault" ? { message: "Highbay couldn\u2019t read the latest version of this design.", details: error62.message, architectRequest } : { message: error62.message, architectRequest };
-}
-
 var import_react68 = __toESM(require_react(), 1);
 var import_jsx_runtime93 = __toESM(require_jsx_runtime(), 1), earlierRequestKinds = [
 "agreeFirst",
@@ -137164,6 +137212,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("div", { className: "worksp
 }
 function ProposalReadFallback({
 error: error62,
+designReload,
 answers,
 notice,
 receipt,
@@ -137175,7 +137224,7 @@ onRetry,
 openCurrent,
 onAsk
 }) {
-let headingID2 = (0, import_react70.useId)(), unreadableID = (0, import_react70.useId)(), unlistedID = (0, import_react70.useId)(), details2 = error62 === null || notice !== void 0 ? void 0 : subjectReadNotice(error62).details, unavailable = earlierRequests === void 0 ? [] : [
+let headingID2 = (0, import_react70.useId)(), unreadableID = (0, import_react70.useId)(), unlistedID = (0, import_react70.useId)(), details2 = error62 === null || notice !== void 0 ? void 0 : designReload?.details ?? subjectReadNotice(error62).details, unavailable = earlierRequests === void 0 ? [] : [
 { id: unreadableID, label: earlierRequestKindLabels.unreadable, requests: earlierRequests.unreadable },
 {
 id: unlistedID,
@@ -137189,7 +137238,10 @@ notice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h1", { id: dr
 details2 === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(import_jsx_runtime95.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h1", { children: "Could not read the design for this request." }),
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("p", { role: "alert", children: error62.message })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("div", { role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h1", { children: "Could not read the design for this request." }) }),
+] }) : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { role: "alert", children: [
+/* @__PURE__ */ (0, import_jsx_runtime95.jsx)("h1", { children: "Could not read the design for this request." }),
+designReload === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("p", { children: designReload.message })
+] }),
 unavailable.every(({ requests }) => requests.length === 0) ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: "proposal-agreement-earlier", children: [
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)("p", { className: "proposal-agreement-note", children: "Earlier requests this design builds on:" }),
 /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(EarlierRequestGroups, { groups: unavailable, onNavigate })
@@ -137212,7 +137264,7 @@ caption: draftHeading !== void 0 || notice === void 0 ? "Saved answer draft" : v
 }),
 notice,
 onRetry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)("div", { className: "workspace-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime95.jsx)(Button, { variant: "primary", onClick: onRetry, children: "Retry" }),
+designReload === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(Button, { variant: "primary", onClick: onRetry, children: "Retry" }) : null,
 openCurrent === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(Button, { variant: "secondary", onClick: openCurrent.open, children: openCurrent.label }),
 onAsk === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(Button, { variant: "ghost", onClick: onAsk, children: "Ask the Architect" })
 ] }),
@@ -142328,8 +142380,9 @@ area?.container_key !== void 0 && highlighted.add(area.container_key);
 }
 let candidateViews = [
 snapshot.proposal_view_key,
-...(snapshot.services_views ?? []).map((view) => view.view_key),
-...(snapshot.system_context_views ?? []).map((view) => view.view_key)
+...snapshot.services_views.map((view) => view.view_key),
+...snapshot.system_context_views.map((view) => view.view_key),
+...snapshot.landscape_views.map((view) => view.view_key)
 ].filter((key) => key !== void 0 && key !== ""), referencedExisting = Array.from(highlighted).filter((key) => topology.existingKeys.has(key)), bestView = referencedExisting.length === 0 ? candidateViews[0] : candidateViews.find((viewKey) => {
 let keys = topology.viewElementKeys.get(viewKey);
 return keys !== void 0 && referencedExisting.some((item) => keys.has(item));
@@ -143605,7 +143658,7 @@ value: item.path,
 label: item.name,
 group: ["Repository docs", folder === "." ? "Project folder" : folder]
 }))).flat()
-], hasSelectedDocOption = file2 !== void 0 && mobileDocOptions.some((opt) => opt.value === file2), section2 = position.section === void 0 ? void 0 : resolveDocumentSection(headings, position.section), sourceHeading = headings.find(({ id }) => id === section2), systemDiagram = position.format === void 0 && file2 === "docs/design/index.md" && !renderedSystemContext && snapshot.system_context_views.length > 0 ? image("System context", "diagrams/system-context.svg", "system-context") : null;
+], hasSelectedDocOption = file2 !== void 0 && mobileDocOptions.some((opt) => opt.value === file2), section2 = position.section === void 0 ? void 0 : resolveDocumentSection(headings, position.section), sourceHeading = headings.find(({ id }) => id === section2), systemDiagram = position.format === void 0 && file2 === "docs/design/index.md" && !renderedSystemContext && snapshot.system_context_views.length > 0 ? image("", "diagrams/system-context.svg", "system-context") : null;
 (0, import_react86.useEffect)(() => {
 if (restoreDocumentReadingPlace(article.current) || position.section === void 0) return;
 let heading = section2 === void 0 ? null : document.getElementById(sectionID(section2));
@@ -144761,9 +144814,9 @@ setEditing(!1);
 let listedViews = architectureViews(snapshot, embedded), architectureEmpty = position.viewKey === void 0 && (embedded ? listedViews.length === 0 : !tabHasContent(snapshot, "architecture")), branchView = !embedded && position.viewKey !== void 0 ? snapshot.flows.flatMap(
 (flow) => flow.branches.filter((branch) => branch.diagram_view_key === position.viewKey).map((branch) => {
 let label = formatBranchLabel(branch.label);
-return { view_key: branch.diagram_view_key, title: flow.title + " \xB7 " + label, scope: label };
+return { view_key: branch.diagram_view_key, title: flow.title + " \xB7 " + label, scope: label, authored: !1 };
 })
-)[0] : void 0, views = [...listedViews, ...branchView?.view_key === void 0 ? [] : [{ ...branchView, view_key: branchView.view_key }]], hasViewPicker = views.length > 1, view = position.viewKey === void 0 ? views[0] : views.find((item) => item.view_key === position.viewKey), key = position.selection, draft = view === void 0 ? null : layout?.draft(view.view_key) ?? null, editor = view !== void 0 && snapshot.subject_kind === "repository_head" && [...snapshot.services_views, ...snapshot.system_context_views].some((entry) => entry.view_key === view.view_key) ? layout : void 0, selectableServices = snapshot.service_contracts.filter((item) => item.container_key !== void 0), highlightedFlow = position.flowKey === void 0 ? void 0 : snapshot.flows.find((flow) => flow.key === position.flowKey), highlightedFlowPath = highlightedFlow === void 0 ? void 0 : designPath(highlightedFlow, snapshot.trace_ticks), candidateHighlighted = highlighted ?? (highlightedFlow === void 0 || highlightedFlowPath === void 0 ? void 0 : highlightedPath(highlightedFlow, highlightedFlowPath.ticks)), effectiveHighlighted = candidateHighlighted !== void 0 && candidateHighlighted.size > 0 ? candidateHighlighted : void 0;
+)[0] : void 0, views = [...listedViews, ...branchView?.view_key === void 0 ? [] : [{ ...branchView, view_key: branchView.view_key }]], hasViewPicker = views.length > 1, view = position.viewKey === void 0 ? views[0] : views.find((item) => item.view_key === position.viewKey), key = position.selection, draft = view === void 0 ? null : layout?.draft(view.view_key) ?? null, editor = view?.authored && snapshot.subject_kind === "repository_head" ? layout : void 0, selectableServices = snapshot.service_contracts.filter((item) => item.container_key !== void 0), highlightedFlow = position.flowKey === void 0 ? void 0 : snapshot.flows.find((flow) => flow.key === position.flowKey), highlightedFlowPath = highlightedFlow === void 0 ? void 0 : designPath(highlightedFlow, snapshot.trace_ticks), candidateHighlighted = highlighted ?? (highlightedFlow === void 0 || highlightedFlowPath === void 0 ? void 0 : highlightedPath(highlightedFlow, highlightedFlowPath.ticks)), effectiveHighlighted = candidateHighlighted !== void 0 && candidateHighlighted.size > 0 ? candidateHighlighted : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime119.jsxs)(import_jsx_runtime119.Fragment, { children: [
 embedded || !hasViewPicker && editor === void 0 && selectableServices.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime119.jsxs)("div", { className: "arch-toolbar", children: [
 hasViewPicker ? /* @__PURE__ */ (0, import_jsx_runtime119.jsx)(
@@ -148217,7 +148270,7 @@ onChange,
 onOpenChannel,
 onNavigate
 }) {
-let draftAvailability = draftActions?.availability ?? "unavailable", questionID = (0, import_react101.useId)(), editorRef = (0, import_react101.useRef)(null), receiptRef = (0, import_react101.useRef)(null), receiptHeading = (0, import_react101.useRef)(null), editing = editor?.key, draftDialogID = "workspace-receipt-unsent-change", [changesOpen, setChangesOpen] = (0, import_react101.useState)(!1), [draft, setDraft] = (0, import_react101.useState)(), [keptNewerDraft, setKeptNewerDraft] = (0, import_react101.useState)(), attemptedAnswer = draft?.value.attempt?.answer, shownChoice = attemptedAnswer?.type === "custom_answer" ? void 0 : attemptedAnswer, hasVisibleWords = draft !== void 0 && shownChoice === void 0 && draft.value.words.trim() !== "", saveNotice = draft === void 0 ? void 0 : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords), readError = draft?.check.state === "failed" ? draft.check.message : void 0, hasNotice = saveNotice !== void 0 || readError !== void 0 || draft?.error !== void 0, status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
+let draftAvailability = draftActions?.availability ?? "unavailable", questionID = (0, import_react101.useId)(), editorRef = (0, import_react101.useRef)(null), receiptRef = (0, import_react101.useRef)(null), receiptHeading = (0, import_react101.useRef)(null), editing = editor?.key, draftDialogID = "workspace-receipt-unsent-change", [changesOpen, setChangesOpen] = (0, import_react101.useState)(!1), [draft, setDraft] = (0, import_react101.useState)(), [keptNewerDraft, setKeptNewerDraft] = (0, import_react101.useState)(), attemptedAnswer = draft?.value.attempt?.answer, shownChoice = attemptedAnswer?.type === "custom_answer" ? void 0 : attemptedAnswer, hasVisibleWords = draft !== void 0 && shownChoice === void 0 && draft.value.words.trim() !== "", saveNotice = draft === void 0 ? void 0 : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords), readError = draft?.check.state === "failed" ? draft.check.error : void 0, reload = (0, import_react101.useContext)(WorkspaceReloadContext), designReload = designReloadNotice(readError, reload !== void 0), hasNotice = saveNotice !== void 0 || readError !== void 0 || draft?.error !== void 0, status = update?.status, applied = status?.state === "applied" ? status : void 0, waiting = status?.state === "pending" || status?.state === "applying", links = applied?.changes ?? [], failure2 = status?.state === "needs_attention" && status.attention.kind === "cannot_apply" ? status.attention.reason : void 0, canChange = status === void 0 || status.state === "pending" || status.state === "applying", reviewable = failure2 === void 0 || update === void 0 ? void 0 : reviewableUpdateAnswers(update, decisions), failedChoices = reviewable === void 0 ? [] : choices.filter((choice) => choice.updateID === update?.update_id && reviewable.has(choice.key)), singleFailure = failedChoices.length === 1 ? failedChoices[0] : void 0;
 (0, import_react101.useLayoutEffect)(() => {
 let opened = editorRef.current;
 if (opened === null) return;
@@ -148245,10 +148298,11 @@ sending: !1
 setDraft(opened);
 let current = await draftActions.readCurrent();
 if (!current.ok) {
-setDraft((value) => value === opened ? { ...value, check: { state: "failed", message: current.message } } : value);
+let error62 = designReadFailure(current);
+setDraft((value) => value === opened ? { ...value, check: { state: "failed", error: error62 } } : value);
 return;
 }
-let { request_revision: revision, decisions: decisions2 } = current.result, question = decisions2.find((decision) => decision.key === choice.key), check2 = revision === void 0 ? { state: "failed", message: "Highbay couldn\u2019t identify the current proposal." } : question !== void 0 && question.prompt === choice.question ? { state: "current", revision } : { state: "changed" };
+let { request_revision: revision, decisions: decisions2 } = current.result, question = decisions2.find((decision) => decision.key === choice.key), check2 = revision === void 0 ? { state: "failed", error: { message: "Highbay couldn\u2019t identify the current proposal." } } : question !== void 0 && question.prompt === choice.question ? { state: "current", revision } : { state: "changed" };
 setDraft((value) => value === opened ? { ...value, check: check2 } : value);
 }
 async function sendDraft() {
@@ -148391,7 +148445,7 @@ availability: draft !== void 0 && (draft.check.state === "unchecked" || draft.ch
 onClose: () => setDraft(void 0),
 returnFocusTo: () => receiptHeading.current ?? receiptRef.current,
 footer: draft === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime134.jsxs)(import_jsx_runtime134.Fragment, { children: [
-draft.check.state === "unchecked" || draft.check.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime134.jsx)(Button, { variant: "primary", availability: draftAvailability, onClick: (event) => {
+(draft.check.state === "unchecked" || draft.check.state === "failed") && designReload === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime134.jsx)(Button, { variant: "primary", availability: draftAvailability, onClick: (event) => {
 event.currentTarget.closest("dialog")?.querySelector("#".concat(draftDialogID, "-close"))?.focus({ preventScroll: !0 }), openDraft(draft.choice, draft.storage, draft.value);
 }, children: "Check proposal" }) : draft.check.state !== "current" ? null : draft.value.conflict !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime134.jsx)(Button, { variant: "primary", onClick: reviewDraftConflict, children: "Review saved answer" }) : /* @__PURE__ */ (0, import_jsx_runtime134.jsx)(
 WorkspaceWriteButton,
@@ -148428,10 +148482,11 @@ setDraft({ ...draft, value });
 ),
 draft.value.conflict === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime134.jsx)(AnswerConflictNotice, { title: "This question was already answered", current: draft.value.conflict.current_answer }),
 hasNotice ? /* @__PURE__ */ (0, import_jsx_runtime134.jsxs)("div", { id: "".concat(questionID, "-draft-save"), className: "workspace-error", role: "alert", children: [
-readError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime134.jsx)("p", { children: readError }),
+readError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime134.jsx)("p", { children: designReload?.message ?? readError.message }),
 draft.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime134.jsx)("p", { children: draft.error }),
 saveNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime134.jsx)("p", { children: saveNotice })
 ] }) : null,
+designReload === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime134.jsx)(TechnicalDetails, { output: designReload.details }),
 draft.check.state === "checking" ? /* @__PURE__ */ (0, import_jsx_runtime134.jsx)("p", { role: "status", children: "Checking the current proposal\u2026" }) : draft.check.state === "unchecked" ? /* @__PURE__ */ (0, import_jsx_runtime134.jsx)("p", { children: "Check the current proposal before sending." }) : draft.check.state === "changed" ? /* @__PURE__ */ (0, import_jsx_runtime134.jsx)("p", { children: "The current proposal has changed this question." }) : draft.check.state === "current" && draft.value.conflict === void 0 && (hasVisibleWords || attemptedAnswer !== void 0) ? /* @__PURE__ */ (0, import_jsx_runtime134.jsx)("p", { children: "Sending starts a new design update on the current proposal." }) : null
 ] })
 }
@@ -149745,6 +149800,7 @@ onCheckTargetAgain,
 selected,
 changeTitle,
 subjectError,
+designReload,
 proposalError,
 proposalPending,
 questionDraft,
@@ -149986,8 +150042,13 @@ error: companionState.layoutError
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime139.jsx)(WorkspaceStage, { children: subjectError === null ? /* @__PURE__ */ (0, import_jsx_runtime139.jsx)("p", { role: "status", children: "Opening Current design\u2026" }) : /* @__PURE__ */ (0, import_jsx_runtime139.jsxs)(import_jsx_runtime139.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime139.jsx)("h1", { children: "Current design could not be opened" }),
+designReload !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime139.jsxs)(import_jsx_runtime139.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime139.jsx)("p", { role: "alert", children: designReload.message }),
+/* @__PURE__ */ (0, import_jsx_runtime139.jsx)(TechnicalDetails, { output: designReload.details })
+] }) : /* @__PURE__ */ (0, import_jsx_runtime139.jsxs)(import_jsx_runtime139.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime139.jsx)("p", { role: "alert", children: subjectError.message }),
 /* @__PURE__ */ (0, import_jsx_runtime139.jsx)(Button, { variant: "primary", onClick: onRefresh, disabled, children: "Retry" })
+] })
 ] }) });
 }
 if (address.kind === "verdict") {
@@ -150360,8 +150421,8 @@ overviewAddress: next,
 onNavigate: (nextAddress, comparisonRevision) => onNavigate(nextAddress, selected, { comparisonRevision }),
 onOpenChannel: askAboutPendingAnswer,
 availability: proposalAvailability,
-error: subjectNotice?.message ?? proposalError,
-errorDetails: subjectNotice?.details,
+error: designReload?.message ?? subjectNotice?.message ?? proposalError,
+errorDetails: designReload?.details ?? subjectNotice?.details,
 draft: questionDraft,
 observeInlineDrafts,
 activeNote: companionState.designNote,
@@ -150481,6 +150542,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime139.jsx)(
 ProposalReadFallback,
 {
 error: subjectError,
+designReload,
 answers: receiptUpdate === void 0 ? unsentAnswers : [],
 notice: revisionNotice,
 receipt: address.kind !== "change" || receiptUpdate === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime139.jsx)(
@@ -150871,7 +150933,7 @@ followRequest = null, controller.signal.aborted && !document.hidden && follow();
 function render(preserveScroll = !1) {
 let mergedDesign = currentDesign.state.snapshot, sessionState = sessionCtrl.state, { status: sessionStatus, session } = sessionState, briefState = brief.state;
 root.dataset.session = sessionStatus;
-let actionAvailability = sessionCtrl.actionAvailability(reconnecting, readError?.workspaceReplaced === !0), writeAvailability = workspaceWriteAvailability(actionAvailability, sessionState.buildChanged), disabled = actionAvailability !== "available", { key: answerKey, value: questionDraft } = readAddressedProposalAnswer(draftScope, address, answerDraft), unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft), channelFiles = agents.state.channelFiles, reloadInBar = sessionStatus === "active" && sessionState.buildChanged && workspace !== null && session !== null, updated = sessionState.updateProgress?.kind === "ready" ? "Highbay ".concat(formatVersion(sessionState.updateProgress.version), " is running. ") : "", noticesPortal = (0, import_react_dom4.createPortal)(/* @__PURE__ */ (0, import_jsx_runtime140.jsx)(
+let actionAvailability = sessionCtrl.actionAvailability(reconnecting, readError?.workspaceReplaced === !0), writeAvailability = workspaceWriteAvailability(actionAvailability, sessionState.buildChanged), disabled = actionAvailability !== "available", { key: answerKey, value: questionDraft } = readAddressedProposalAnswer(draftScope, address, answerDraft), unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft), channelFiles = agents.state.channelFiles, reloadInBar = sessionStatus === "active" && sessionState.buildChanged && workspace !== null && session !== null, shownSubjectError = address.kind === "project-design" ? currentDesign.state.error : subjectError, designReload = designReloadNotice(shownSubjectError, reloadInBar), noticesPortal = (0, import_react_dom4.createPortal)(/* @__PURE__ */ (0, import_jsx_runtime140.jsx)(
 WorkspaceNotices,
 {
 sessionStatus,
@@ -150981,10 +151043,12 @@ buildVerdict,
 selectedDesignRevision: selectedDesignRevisionFor(selected, workspace.ready_proposals, current)
 });
 viewRoot.render(
-/* @__PURE__ */ (0, import_jsx_runtime140.jsxs)(WorkspaceReloadContext.Provider, { value: reloadInBar ? {
-run: drafts.offerReload,
-message: showReconnectBanner ? (updated || "Highbay was updated. ") + "Reload this page to continue." : updated + "Reload this page before sending changes."
-} : void 0, children: [
+/* @__PURE__ */ (0, import_jsx_runtime140.jsxs)(WorkspaceReloadContext.Provider, { value: reloadInBar ? workspaceReload(
+sessionState.updateProgress,
+showReconnectBanner,
+designReload && address.kind,
+drafts.offerReload
+) : void 0, children: [
 noticesPortal,
 /* @__PURE__ */ (0, import_jsx_runtime140.jsx)(
 WorkspaceBar,
@@ -151122,7 +151186,8 @@ onMergeVerdict: verdictActions.merge,
 onCheckTargetAgain: (targetID, before) => void verdictActions.checkTargetAgain(targetID, before),
 selected,
 changeTitle: subject,
-subjectError: address.kind !== "project-design" ? subjectError : currentDesign.state.error === null ? null : { message: currentDesign.state.error },
+subjectError: shownSubjectError,
+designReload,
 proposalError,
 proposalPending: proposalActionPending(),
 questionDraft,

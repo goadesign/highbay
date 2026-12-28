@@ -8719,6 +8719,9 @@ type StudioSnapshot struct {
 	// Authored System context views in model order. Empty when there is no System
 	// context view.
 	SystemContextViews []*StudioModelView
+	// Authored Landscape views that show a software system with a service
+	// container, in model order. Empty when no Landscape view shows such a system.
+	LandscapeViews []*StudioModelView
 	// Authored Services views in model order. Empty when there is no Services view.
 	ServicesViews []*StudioModelView
 	// Exact Model view for elements and connections reached by this proposal, when
@@ -32025,6 +32028,9 @@ type jsonStudioSnapshotTransport struct {
 	// Authored System context views in model order. Empty when there is no System
 	// context view.
 	SystemContextViews []*jsonStudioModelViewTransport `json:"system_context_views"`
+	// Authored Landscape views that show a software system with a service
+	// container, in model order. Empty when no Landscape view shows such a system.
+	LandscapeViews []*jsonStudioModelViewTransport `json:"landscape_views"`
 	// Authored Services views in model order. Empty when there is no Services view.
 	ServicesViews []*jsonStudioModelViewTransport `json:"services_views"`
 	// Exact Model view for elements and connections reached by this proposal, when
@@ -32124,6 +32130,9 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 	}
 	if value.SystemContextViews == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_views", "body"))
+	}
+	if value.LandscapeViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("landscape_views", "body"))
 	}
 	if value.ServicesViews == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("services_views", "body"))
@@ -32230,6 +32239,13 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 		}
 	}
 	for _, e := range value.SystemContextViews {
+		if e != nil {
+			if err2 := validatejsonStudioModelViewTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.LandscapeViews {
 		if e != nil {
 			if err2 := validatejsonStudioModelViewTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
@@ -49138,6 +49154,9 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 	if value.SystemContextViews == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_views", "value"))
 	}
+	if value.LandscapeViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("landscape_views", "value"))
+	}
 	if value.ServicesViews == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("services_views", "value"))
 	}
@@ -49227,6 +49246,13 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 		}
 	}
 	for _, e := range value.SystemContextViews {
+		if e != nil {
+			if err2 := validateStudioModelViewOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.LandscapeViews {
 		if e != nil {
 			if err2 := validateStudioModelViewOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
@@ -122458,6 +122484,14 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 			}
 			body.SystemContextViews[i] = encodeStudioModelViewToStudioModelViewTransport(val)
 		}
+		body.LandscapeViews = make([]*jsonStudioModelViewTransport, len(in.LandscapeViews))
+		for i, val := range in.LandscapeViews {
+			if val == nil {
+				body.LandscapeViews[i] = nil
+				continue
+			}
+			body.LandscapeViews[i] = encodeStudioModelViewToStudioModelViewTransport(val)
+		}
 		body.ServicesViews = make([]*jsonStudioModelViewTransport, len(in.ServicesViews))
 		for i, val := range in.ServicesViews {
 			if val == nil {
@@ -122665,6 +122699,14 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 				continue
 			}
 			body.SystemContextViews[i] = encodeStudioModelViewToStudioModelViewTransport(val)
+		}
+		body.LandscapeViews = make([]*jsonStudioModelViewTransport, len(in.LandscapeViews))
+		for i, val := range in.LandscapeViews {
+			if val == nil {
+				body.LandscapeViews[i] = nil
+				continue
+			}
+			body.LandscapeViews[i] = encodeStudioModelViewToStudioModelViewTransport(val)
 		}
 		body.ServicesViews = make([]*jsonStudioModelViewTransport, len(in.ServicesViews))
 		for i, val := range in.ServicesViews {
@@ -122877,6 +122919,14 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 				continue
 			}
 			out.SystemContextViews[i] = decodeStudioModelViewTransportToStudioModelView(val)
+		}
+		out.LandscapeViews = make([]*StudioModelView, len(body.LandscapeViews))
+		for i, val := range body.LandscapeViews {
+			if val == nil {
+				out.LandscapeViews[i] = nil
+				continue
+			}
+			out.LandscapeViews[i] = decodeStudioModelViewTransportToStudioModelView(val)
 		}
 		out.ServicesViews = make([]*StudioModelView, len(body.ServicesViews))
 		for i, val := range body.ServicesViews {
@@ -130679,7 +130729,7 @@ func DecodeTraceStepCue(data []byte) (out *TraceStepCue, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceStepCue JSON: %w", err)
 	}
-	if err := validateStudioSnapshotJSONValue16("", root, ""); err != nil {
+	if err := validateStudioSnapshotJSONValue17("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceStepCue JSON: %w", err)
 	}
 	var body *jsonTraceStepCueTransport
@@ -130795,7 +130845,7 @@ func DecodeTraceTick(data []byte) (out *TraceTick, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceTick JSON: %w", err)
 	}
-	if err := validateStudioSnapshotJSONValue14("", root, ""); err != nil {
+	if err := validateStudioSnapshotJSONValue15("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceTick JSON: %w", err)
 	}
 	var body *jsonTraceTickTransport
@@ -198501,7 +198551,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "based_on":
-			if err := validateStudioSnapshotJSONValue18(
+			if err := validateStudioSnapshotJSONValue19(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.",
 			); err != nil {
@@ -198522,7 +198572,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "changes":
-			if err := validateStudioSnapshotJSONValue19(
+			if err := validateStudioSnapshotJSONValue20(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
 			); err != nil {
@@ -198536,28 +198586,28 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "decision_answers":
-			if err := validateStudioSnapshotJSONValue20(
+			if err := validateStudioSnapshotJSONValue21(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Revision-bound Decision answer records.",
 			); err != nil {
 				return err
 			}
 		case "decision_removals":
-			if err := validateStudioSnapshotJSONValue21(
+			if err := validateStudioSnapshotJSONValue22(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Previously accepted choices whose removal still needs a response.",
 			); err != nil {
 				return err
 			}
 		case "decisions":
-			if err := validateStudioSnapshotJSONValue22(
+			if err := validateStudioSnapshotJSONValue23(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All Decisions across Flows and which options this revision implements.",
 			); err != nil {
 				return err
 			}
 		case "defects_to_recheck":
-			if err := validateStudioSnapshotJSONValue23(
+			if err := validateStudioSnapshotJSONValue24(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.",
 			); err != nil {
@@ -198578,7 +198628,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "diagnostics":
-			if err := validateStudioSnapshotJSONValue24(
+			if err := validateStudioSnapshotJSONValue25(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Structured system design evaluation diagnostics.",
 			); err != nil {
@@ -198612,6 +198662,13 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "landscape_views":
+			if err := validateStudioSnapshotJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored Landscape views that show a software system with a service container, in model order. Empty when no Landscape view shows such a system.",
+			); err != nil {
+				return err
+			}
 		case "layout_json":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -198627,14 +198684,14 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "new_service_code":
-			if err := validateStudioSnapshotJSONValue4(
+			if err := validateStudioSnapshotJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Locations the proposed design reserves for the Builder to write new service code. Empty when the proposal reserves none or the snapshot describes the current or agreed design.",
 			); err != nil {
 				return err
 			}
 		case "proposal_flow_keys":
-			if err := validateStudioSnapshotJSONValue5(
+			if err := validateStudioSnapshotJSONValue6(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Flows still present in the proposal that changed relative to its base, in Flow order. All Flows on an initial proposal and empty for repository_head.",
 			); err != nil {
@@ -198648,14 +198705,14 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "pulse_pools":
-			if err := validateStudioSnapshotJSONValue6(
+			if err := validateStudioSnapshotJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse worker pools.",
 			); err != nil {
 				return err
 			}
 		case "pulse_streams":
-			if err := validateStudioSnapshotJSONValue7(
+			if err := validateStudioSnapshotJSONValue8(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse event streams.",
 			); err != nil {
@@ -198697,21 +198754,21 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "service_contracts":
-			if err := validateStudioSnapshotJSONValue8(
+			if err := validateStudioSnapshotJSONValue9(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Per-service Contract Sheet summaries.",
 			); err != nil {
 				return err
 			}
 		case "services_views":
-			if err := validateStudioSnapshotJSONValue9(
+			if err := validateStudioSnapshotJSONValue10(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Authored Services views in model order. Empty when there is no Services view.",
 			); err != nil {
 				return err
 			}
 		case "skeptic_findings":
-			if err := validateStudioSnapshotJSONValue10(
+			if err := validateStudioSnapshotJSONValue11(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Server-owned Skeptic findings.",
 			); err != nil {
@@ -198739,14 +198796,14 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "system_context_views":
-			if err := validateStudioSnapshotJSONValue11(
+			if err := validateStudioSnapshotJSONValue12(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Authored System context views in model order. Empty when there is no System context view.",
 			); err != nil {
 				return err
 			}
 		case "trace_ticks":
-			if err := validateStudioSnapshotJSONValue12(
+			if err := validateStudioSnapshotJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Compiled Step-through TraceTicks across Flows, Branches, and Examples.",
 			); err != nil {
@@ -198774,6 +198831,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				"flows",
 				"head_commit",
 				"head_verified",
+				"landscape_views",
 				"layout_json",
 				"model_json",
 				"new_service_code",
@@ -198854,33 +198912,6 @@ func validateStudioSnapshotJSONValue13(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue18(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateEarlierRequestJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateStudioSnapshotJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotJSONValue19(path string, value any, description string) error {
 	field := path
@@ -198898,7 +198929,7 @@ func validateStudioSnapshotJSONValue19(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue52(
+		if err := validateEarlierRequestJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -198925,7 +198956,7 @@ func validateStudioSnapshotJSONValue20(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateDecisionAnswerReceiptJSONValue3(
+		if err := validateChangeCardJSONValue52(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -198952,7 +198983,7 @@ func validateStudioSnapshotJSONValue21(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateDecisionRemovalJSONValue(
+		if err := validateDecisionAnswerReceiptJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -198979,7 +199010,7 @@ func validateStudioSnapshotJSONValue22(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateRevisionDecisionJSONValue(
+		if err := validateDecisionRemovalJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -199003,7 +199034,10 @@ func validateStudioSnapshotJSONValue23(path string, value any, description strin
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
+		if item == nil {
+			continue
+		}
+		if err := validateRevisionDecisionJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -199015,6 +199049,30 @@ func validateStudioSnapshotJSONValue23(path string, value any, description strin
 
 // validateStudioSnapshotJSONValue24 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotJSONValue24(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue25(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -199084,7 +199142,7 @@ func validateStudioSnapshotJSONValue4(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateServicePlacementJSONValue(
+		if err := validateStudioModelViewJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -199108,7 +199166,10 @@ func validateStudioSnapshotJSONValue5(path string, value any, description string
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
+		if item == nil {
+			continue
+		}
+		if err := validateServicePlacementJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -199132,10 +199193,7 @@ func validateStudioSnapshotJSONValue6(path string, value any, description string
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioPulsePoolJSONValue(
+		if err := validateAcceptanceExampleJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -199162,7 +199220,7 @@ func validateStudioSnapshotJSONValue7(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStudioPulseStreamJSONValue(
+		if err := validateStudioPulsePoolJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -199189,7 +199247,7 @@ func validateStudioSnapshotJSONValue8(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStudioServiceContractJSONValue(
+		if err := validateStudioPulseStreamJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -199216,7 +199274,7 @@ func validateStudioSnapshotJSONValue9(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStudioModelViewJSONValue(
+		if err := validateStudioServiceContractJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -199243,7 +199301,7 @@ func validateStudioSnapshotJSONValue10(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateAgreementIndependentReviewJSONValue3(
+		if err := validateStudioModelViewJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -199270,7 +199328,7 @@ func validateStudioSnapshotJSONValue11(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateStudioModelViewJSONValue(
+		if err := validateAgreementIndependentReviewJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -199297,7 +199355,7 @@ func validateStudioSnapshotJSONValue12(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateStudioSnapshotJSONValue14(
+		if err := validateStudioModelViewJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -199309,6 +199367,33 @@ func validateStudioSnapshotJSONValue12(path string, value any, description strin
 
 // validateStudioSnapshotJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotJSONValue14(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioSnapshotJSONValue15(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue15(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -199349,7 +199434,7 @@ func validateStudioSnapshotJSONValue14(path string, value any, description strin
 				return err
 			}
 		case "steps":
-			if err := validateStudioSnapshotJSONValue15(
+			if err := validateStudioSnapshotJSONValue16(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Steps firing concurrently at this rank.",
 			); err != nil {
@@ -199375,8 +199460,8 @@ func validateStudioSnapshotJSONValue14(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue15(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue16(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -199392,7 +199477,7 @@ func validateStudioSnapshotJSONValue15(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateStudioSnapshotJSONValue16(
+		if err := validateStudioSnapshotJSONValue17(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -199402,8 +199487,8 @@ func validateStudioSnapshotJSONValue15(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue16(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue17(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -199430,7 +199515,7 @@ func validateStudioSnapshotJSONValue16(path string, value any, description strin
 				return err
 			}
 		case "c4_edge_keys":
-			if err := validateStudioSnapshotJSONValue17(
+			if err := validateStudioSnapshotJSONValue18(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All C4 relationship keys traversed by this step.",
 			); err != nil {
@@ -199486,8 +199571,8 @@ func validateStudioSnapshotJSONValue16(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue17(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue18(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -228187,6 +228272,13 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, active map[any]b
 			_ = item1
 			if suffix, err := checkStudioModelViewStudioModelViewValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "system_context_views", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		for index1, item1 := range in.LandscapeViews {
+			_ = index1
+			_ = item1
+			if suffix, err := checkStudioModelViewStudioModelViewValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "landscape_views", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}
 		for index1, item1 := range in.ServicesViews {

@@ -4819,6 +4819,12 @@ async function runDiagramExportScenario(dt, input, facts) {
     throw new Error("Second Escape at 390px did not restore Maximize and return focus");
   }
   await checkArchitectRecoveryAndDiagramShelf(tab);
+  await evaluate(tab, 'document.getElementById("highbay-dock-close")?.click()');
+  if ((await until(tab, 'document.querySelector(\'#highbay-agents[data-state="open"]\') === null')).timed_out) {
+    throw new Error("Closing Agents did not return to the diagram");
+  }
+  await navigate(tab, input.origin + "/views?view=architecture&diagram=services");
+  await checkLandscapePicker(tab, input.capture_directory);
   await navigate(tab, input.origin + "/views?view=architecture&diagram=context");
   const contextHeader = await until(tab, `(() => {
     const picker = document.querySelector('[aria-label="Architecture view"]');
@@ -4956,6 +4962,55 @@ async function runDiagramExportScenario(dt, input, facts) {
     throw new Error("The generated branch did not reopen at its read-only Markdown section");
   }
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// checkLandscapePicker opens an authored Landscape and returns to Services
+// through the real picker while the embedded viewer renders each drawing.
+async function checkLandscapePicker(tab, captureDirectory) {
+  const picker = `document.querySelector('button[aria-label="Architecture view"]')`;
+  const viewports = BRIEF_VIEWPORTS.filter(([width]) => [1920, 1440, 1280, 390].includes(width));
+  const choose = async (title, key, node) => {
+    const option = `Array.from(document.querySelectorAll('[role=option]'))
+      .find(item => item.textContent.trim() === ${JSON.stringify(title)})`;
+    const open = async () => {
+      if (await evaluate(tab, `Boolean(${option})`)) return;
+      if ((await until(tab, `Boolean(${picker})`)).timed_out) throw new Error("Architecture view picker did not appear");
+      await evaluate(tab, `${picker}.focus()`);
+      await tab.dt.send("Input.dispatchKeyEvent", {
+        type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13,
+      }, tab.sessionId);
+      if ((await until(tab, `Boolean(${option})`)).timed_out) throw new Error("Architecture view picker omitted " + title);
+    };
+    if (key === "landscape" && captureDirectory) {
+      await captureBriefScreens(tab, captureDirectory, "architecture-view-picker", async () => {
+        await open();
+        if ((await until(tab, `document.querySelector('.ui-select-content[data-state="open"]')?.getAnimations()
+          .every(animation => animation.playState === "finished")`)).timed_out) {
+          throw new Error("The Architecture view picker did not settle for capture");
+        }
+      }, viewports);
+    }
+    await open();
+    await evaluate(tab, `${option}.click()`);
+    const drawn = `new URL(location.href).searchParams.get("diagram") === ${JSON.stringify(key)} &&
+      Array.from(document.querySelectorAll("figure svg g.node")).some(node => node.textContent.includes(${JSON.stringify(node)}))`;
+    if ((await until(tab, drawn)).timed_out) throw new Error("Architecture did not draw " + title);
+  };
+
+  await choose("Order landscape", "landscape", "Customer");
+  const arrange = `Array.from(document.querySelectorAll('.arch-toolbar button'))
+    .find(button => button.textContent.trim() === "Arrange layout")`;
+  if ((await until(tab, `Boolean(${arrange})`)).timed_out) throw new Error("The Landscape offered no layout editor");
+  await evaluate(tab, `${arrange}.click()`);
+  if ((await until(tab, `Boolean(document.querySelector('.arch-toolbar button[aria-pressed="true"]') &&
+      document.querySelector('figure[aria-label="Order landscape"] svg g.node'))`)).timed_out) {
+    throw new Error("The Landscape did not open for layout editing");
+  }
+  await captureBriefScreens(tab, captureDirectory, "architecture-landscape", null, viewports);
+  if (captureDirectory) {
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [] }, tab.sessionId);
+  }
+  await choose("Services", "services", "Order intake");
 }
 
 // checkArchitectRecoveryAndDiagramShelf opens the single recovery control and

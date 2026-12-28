@@ -2,6 +2,7 @@
 // banner at the top of the workspace and warns before selected files are lost.
 
 import React, { useRef, useState } from "react";
+import type { WorkspaceAddress } from "../../domain/journey";
 import type { UpdateStatusResult } from "../../types";
 import { Alert, Badge, Button, WorkspaceWriteButton, canFocusCopyRecovery, CopyRecoveryText, ModalDialog, writeClipboardText } from "../../ui";
 
@@ -46,6 +47,20 @@ function safeHttpsUrl(url: string | undefined): string | null {
 // formatVersion ensures release version labels start with a single leading "v".
 export function formatVersion(version: string): string {
   return version.startsWith("v") ? version : "v" + version;
+}
+
+// workspaceReload explains what the draft-safe reload restores in an open workspace.
+export function workspaceReload(
+  progress: UpdateProgress | null, readBlocked: boolean,
+  unreadableDesign: WorkspaceAddress["kind"] | undefined, run: () => void,
+): { message: string; run: () => void } {
+  const updated = progress?.kind === "ready" ? `Highbay ${formatVersion(progress.version)} is running. ` : "";
+  if (unreadableDesign !== undefined) {
+    const design = unreadableDesign === "project-design" ? "Current design" : "this design";
+    return { run, message: `${updated}Reload this page to open ${design}.` };
+  }
+  if (readBlocked) return { run, message: `${updated || "Highbay was updated. "}Reload this page to continue.` };
+  return { run, message: `${updated}Reload this page before sending changes.` };
 }
 
 // UpdateBanner announces available Highbay releases, guides in-place server

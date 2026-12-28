@@ -609,6 +609,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("diagnostics", ArrayOf(StudioDesignDiagnostic), "Structured system design evaluation diagnostics.")
 	Attribute("model_json", String, "Evaluated goa.design/model JSON consumed by ModelViewer, including the scope and sequence views returned on this snapshot.")
 	Attribute("system_context_views", ArrayOf(StudioModelView), "Authored System context views in model order. Empty when there is no System context view.")
+	Attribute("landscape_views", ArrayOf(StudioModelView), "Authored Landscape views that show a software system with a service container, in model order. Empty when no Landscape view shows such a system.")
 	Attribute("services_views", ArrayOf(StudioModelView), "Authored Services views in model order. Empty when there is no Services view.")
 	Attribute("proposal_view_key", String, "Exact Model view for elements and connections reached by this proposal, when any are known.", func() { MinLength(1) })
 	Attribute("layout_json", String, "Merged diagram layout JSON string keyed by viewKey -> elementKey.")
@@ -646,6 +647,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 		"diagnostics",
 		"model_json",
 		"system_context_views",
+		"landscape_views",
 		"services_views",
 		"layout_json",
 		"baseline_layout_dirty",

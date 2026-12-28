@@ -64,7 +64,9 @@ func studioExportView(snapshot *genhighbay.StudioSnapshot, key string, sequence 
 	}
 	hasKey := func(view *genhighbay.StudioModelView) bool { return view.ViewKey == key }
 	if !sequence && (derefStr(snapshot.ProposalViewKey) == key ||
-		slices.ContainsFunc(snapshot.SystemContextViews, hasKey) || slices.ContainsFunc(snapshot.ServicesViews, hasKey)) {
+		slices.ContainsFunc(snapshot.SystemContextViews, hasKey) ||
+		slices.ContainsFunc(snapshot.LandscapeViews, hasKey) ||
+		slices.ContainsFunc(snapshot.ServicesViews, hasKey)) {
 		return true
 	}
 	for _, flow := range snapshot.Flows {

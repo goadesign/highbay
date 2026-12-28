@@ -34,17 +34,24 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 	      ]}
 	    ],
 	    "softwareSystems":[{"id":"s","key":"system","name":"Orders","containers":[
-	      {"id":"n","key":"orders","name":"Order service","relationships":[
+      {"id":"n","key":"orders","name":"Order service","serviceName":"orders","relationships":[
 	        {"id":"rd","key":"stores","sourceId":"n","destinationId":"db","description":"Stores orders"}
 	      ]},
 	      {"id":"db","key":"history","name":"Order history"},
 	      {"id":"u","key":"unrelated","name":"Unrelated service","relationships":[
 	        {"id":"ru","key":"reads_history","sourceId":"u","destinationId":"db","description":"Reads order history"}
 	      ]}
-	    ]}]
+    ]},{"id":"supplier","key":"supplier","name":"Supplier","containers":[
+      {"id":"depot","key":"depot","name":"Depot"}
+    ]}]
 	  },
 	  "views":{
-	    "systemContextViews":[{"key":"overview","title":"System context","softwareSystemId":"s","elements":[{"id":"p"},{"id":"s"}]}],
+    "systemContextViews":[{"key":"overview","softwareSystemId":"s","elements":[{"id":"p"},{"id":"s"}]}],
+    "systemLandscapeViews":[
+      {"key":"z-region","title":"Order region","elements":[{"id":"s"},{"id":"supplier"}]},
+      {"key":"supplier-only","elements":[{"id":"supplier"}]},
+      {"key":"a-region","elements":[{"id":"s"}]}
+    ],
 	    "containerViews":[{"key":"services","title":"Services","softwareSystemId":"s","elements":[{"id":"n"},{"id":"u"}]}]
 	  }
 	}`
@@ -96,14 +103,20 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 		},
 	}
 	require.NoError(t, PopulateStudioDiagramViews(snapshot))
-	require.Len(t, snapshot.SystemContextViews, 1)
-	require.Len(t, snapshot.ServicesViews, 1)
-	assert.Equal(t, "overview", snapshot.SystemContextViews[0].ViewKey)
-	assert.Equal(t, "services", snapshot.ServicesViews[0].ViewKey)
+	assert.Equal(t, []*genhighbay.StudioModelView{{ViewKey: "overview"}}, snapshot.SystemContextViews)
+	assert.Equal(t, []*genhighbay.StudioModelView{
+		{ViewKey: "z-region", Title: new("Order region")},
+		{ViewKey: "a-region"},
+	}, snapshot.LandscapeViews)
+	assert.Equal(t, []*genhighbay.StudioModelView{{ViewKey: "services", Title: new("Services")}}, snapshot.ServicesViews)
 	assert.Equal(t, []string{flow.Key}, snapshot.ProposalFlowKeys)
 	assert.Equal(t, layout, snapshot.LayoutJSON)
 	assert.Nil(t, flow.DiagramViewKey, "the saved Flow keeps its authored data")
 	assert.Nil(t, flow.Branches[0].DiagramViewKey, "the saved branch keeps its authored data")
+
+	noModel := &genhighbay.StudioSnapshot{}
+	require.NoError(t, PopulateStudioDiagramViews(noModel))
+	assert.Equal(t, []*genhighbay.StudioModelView{}, noModel.LandscapeViews)
 
 	var rendered mdl.Design
 	require.NoError(t, json.Unmarshal([]byte(snapshot.ModelJSON), &rendered))

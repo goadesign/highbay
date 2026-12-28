@@ -661,13 +661,21 @@ Architecture exports use the arrangement saved with that version.
 Once the project has a merged request or a committed Goa Golden
 Path design, the project header shows **Work** and **Current design** tabs.
 **Current design** opens the project's evaluated **All flows**,
-**Architecture**, **Contracts**, **Goa source**, and **Design doc** views. In
-its architecture view, **Arrange layout** lets you move items, and **Save
-layout** writes the arrangement to `diagram/layout.json` when the working tree
+**Architecture**, **Contracts**, **Goa source**, and **Design doc** views.
+In **Architecture**, choose a diagram by its authored title. Untitled diagrams
+use their view type, such as **System context** or **Landscape**. Names that
+would appear more than once receive numbers in the picker. **Arrange layout**
+lets you move items. **Save layout** writes the arrangement to
+`diagram/layout.json` when the working tree
 is clean. Until the project's first change merges, Highbay runs the
 committed design only after you start a request or a migration on the current
 commit. Before that, **Goa source** and **Design doc** show the committed
-files, and the other views say what starts the check.
+files, and the other views say what starts the check. When the model has a
+System context diagram, the **System** page in **Design doc** adds the first
+one unless the document already includes it. The image path
+`diagrams/system-context.svg` refers to that System context diagram. To show a
+Landscape in the document, use a Markdown image with its Model view key, such as
+`![Order region](diagrams/order-region.svg)`.
 
 In **Design doc**, **Repository docs** lists the Markdown committed at the
 top of the project folder or under its `docs/`. Choose a file to read the committed text,
