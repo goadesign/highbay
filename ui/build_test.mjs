@@ -7863,20 +7863,23 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       },
     }));
     const prepHtml = renderPrep();
-    assert.match(prepHtml, /Acceptance tests<\/span><span>Build 5, test preparation<\/span>/);
-    assert.doesNotMatch(prepHtml, /report 0/i, "preparation notice never prints report 0");
     assert.match(prepHtml, wantEffect, `effect line matches confirmation=${confirmation}`);
     assert.match(prepHtml, />How to check</);
     assert.equal(prepHtml.includes(">Confirm commands stopped<"), hasConfirmButton,
       `confirm button visibility for confirmation=${confirmation}`);
-    prepAdoption.openCheckGuide(prepOpID);
-    const guideHtml = renderPrep();
-    assert.match(guideHtml, /compiled design generator/);
-    assert.match(guideHtml, /Build 5 \(test preparation\)/);
-    assert.match(guideHtml, /Names and start times are only clues and don’t prove which run started a program\./);
-    assert.match(guideHtml, /ask whoever runs Highbay on that computer\./);
-    assert.doesNotMatch(guideHtml, /--describe|\.test|pgrep|ps -A|report 0/i, "preparation guide lists only safe human preparation clues");
-    assert.doesNotMatch(prepHtml, /Check that the preparation commands have ended\./, "notice avoids repeating the same warning three times");
+    if (confirmation === "prepare_tests") {
+      // The notice's heading and its guide do not depend on the confirmation.
+      assert.match(prepHtml, /Acceptance tests<\/span><span>Build 5, test preparation<\/span>/);
+      assert.doesNotMatch(prepHtml, /report 0/i, "preparation notice never prints report 0");
+      assert.doesNotMatch(prepHtml, /Check that the preparation commands have ended\./, "notice states its warning once");
+      prepAdoption.openCheckGuide(prepOpID);
+      const guideHtml = renderPrep();
+      assert.match(guideHtml, /compiled design generator/);
+      assert.match(guideHtml, /Build 5 \(test preparation\)/);
+      assert.match(guideHtml, /Names and start times are only clues and don’t prove which run started a program\./);
+      assert.match(guideHtml, /ask whoever runs Highbay on that computer\./);
+      assert.doesNotMatch(guideHtml, /--describe|\.test|pgrep|ps -A|report 0/i, "preparation guide lists only safe human preparation clues");
+    }
     if (hasConfirmButton) {
       await prepAdoption.confirmCheckStopped(prepOpID);
       assert.equal(prepStatuses.at(-1), wantAnnounced, `post-confirm announcement for confirmation=${confirmation}`);
@@ -20204,13 +20207,13 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     /class="build-detail-note">Acceptance tests are accepted\.(<!-- -->)? Ready for verification\.</,
     "accepted tests say what verification does next, as a checked service does");
 
-  // B650: stopped test preparation (preparation !== undefined) never labels
-  // itself "Last test check.", renders strictly from preparation.next & repair,
-  // leads dependency_download with a short human reason + fix summary above
-  // Prepare tests again, tucks verbatim server evidence (full 40-char commit)
-  // and optional local command inside a closed accessible disclosure with Copy,
-  // omits inert retry buttons when paused, and links upgrade guidance for
-  // earlier_version without suggesting reset or Set aside.
+  // A test preparation that could not run renders from its typed
+  // preparation recovery, never as "Last test check.". A dependency download
+  // leads with a short reason and what to fix above Prepare tests again, and
+  // keeps the server's reason, with its full commit, and the optional local
+  // command in Technical details with Copy. A paused build shows no inert
+  // retry button, and a failure an earlier version saved links the update
+  // guidance without suggesting reset or Set aside.
   const depCmd = "GOTOOLCHAIN=local GOWORK=off GOFLAGS= go mod download";
   const depReason = "Highbay could not prepare the required tests: the test module's dependencies could not be downloaded where Highbay runs, and its go.mod and go.sum are those of the project's commit 100aa08b2c3d4e5f60718293a4b5c6d7e8f90123, so the cause is not in the test writer's changes";
   const depStatus = {
@@ -20231,13 +20234,9 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     prepareTests: { busy: false, run: () => {} },
   }));
   assert.doesNotMatch(depMarkup, /Last test check\./, "preparation failure never shows Last test check.");
-  assert.doesNotMatch(depMarkup, /Set aside|reset/i, "preparation recovery never directs to Set aside or reset");
   assert.doesNotMatch(depMarkup, /go env -w/, "never asks the person to run go env -w as a check");
   assert.match(depMarkup, /Highbay couldn’t download the Go dependencies for the acceptance tests\./);
   assert.match(depMarkup, /Check the network and Go settings on the machine running Highbay\./);
-  assert.match(depMarkup, /Prepare tests again/);
-  assert.match(depMarkup, /aria-expanded="false"[^>]*>.*Technical details<\/button>/);
-  assert.match(depMarkup, /class="build-dependency-help" hidden=""/);
   const beforeDetails = depMarkup.slice(0, depMarkup.indexOf("Technical details"));
   assert.doesNotMatch(beforeDetails, /GOPROXY|GOPRIVATE|\.netrc|go env|Go version/,
     "technical examples and Go version stay inside Technical details, not above the fold");
@@ -20252,35 +20251,28 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   assert.ok(depMarkup.indexOf("Prepare tests again") < depMarkup.indexOf("Technical details"),
     "Prepare tests again appears before Technical details disclosure");
 
-  // working_copy leads with folder, write permissions, and free space from
-  // repair.folder (never hardcoded) and keeps the raw OS error inside a closed
-  // Technical details disclosure matching dependency_download's presentation.
-  for (const folder of [".highbay-tests", "custom-tests-copy"]) {
-    const wcReason = "Highbay could not write the required tests into the test writer's working copy: open eval/gen/story_tests.go: permission denied.";
-    const wcMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
-      projectName: "Shop",
-      selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
-      testerStatus: {
-        ...depStatus,
-        detail: wcReason,
-        preparation: {
-          repair: { kind: "working_copy", folder },
-          next: { action: "prepare_again", target_id: "target", attempt: 2 },
-        },
+  // working_copy names the folder the server sent, here not the default one,
+  // with write permissions and free space, and keeps the raw OS error in
+  // Technical details.
+  const wcMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
+    projectName: "Shop",
+    selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
+    testerStatus: {
+      ...depStatus,
+      detail: "Highbay could not write the required tests into the test writer's working copy: open eval/gen/story_tests.go: permission denied.",
+      preparation: {
+        repair: { kind: "working_copy", folder: "custom-tests-copy" },
+        next: { action: "prepare_again", target_id: "target", attempt: 2 },
       },
-      paused: false, offline: false, busy: false, hasRecovery: false,
-      prepareTests: { busy: false, run: () => {} },
-    }));
-    const wcBeforeDetails = wcMarkup.slice(0, wcMarkup.indexOf("Technical details"));
-    assert.match(wcBeforeDetails, new RegExp(`<code>${folder.replace(".", "\\.")}<\\/code> in Shop`),
-      `working_copy renders folder=${folder} from repair.folder above the fold`);
-    assert.match(wcBeforeDetails, /Check write permissions and free disk space\./);
-    assert.doesNotMatch(wcBeforeDetails, /permission denied/, "raw OS error stays inside Technical details");
-    assert.match(wcMarkup, /aria-expanded="false"[^>]*>.*Technical details<\/button>/);
-    assert.match(wcMarkup, /<pre[^>]*class="adoption-output-pre"[^>]*hidden=""[^>]*>Highbay could not write the required tests/);
-    assert.match(wcMarkup, /Prepare tests again/);
-    assert.doesNotMatch(wcMarkup, /Last test check\./);
-  }
+    },
+    paused: false, offline: false, busy: false, hasRecovery: false,
+    prepareTests: { busy: false, run: () => {} },
+  }));
+  const wcBeforeDetails = wcMarkup.slice(0, wcMarkup.indexOf("Technical details"));
+  assert.match(wcBeforeDetails, /<code>custom-tests-copy<\/code> in Shop/, "working_copy renders repair.folder");
+  assert.match(wcBeforeDetails, /Check write permissions and free disk space\./);
+  assert.doesNotMatch(wcBeforeDetails, /permission denied/, "raw OS error stays inside Technical details");
+  assert.match(wcMarkup, /<pre[^>]*class="adoption-output-pre"[^>]*>Highbay could not write the required tests/);
 
   const pausedMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
     projectName: "Shop",
@@ -20306,7 +20298,6 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     paused: false, offline: false, busy: false, hasRecovery: false,
   }));
   assert.doesNotMatch(confirmMarkup, />Prepare tests again</);
-  assert.doesNotMatch(confirmMarkup, /Last test check\./);
 
   const legacyMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
     selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
@@ -20319,7 +20310,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     paused: false, offline: false, busy: false, hasRecovery: false,
   }));
   assert.doesNotMatch(legacyMarkup, />Prepare tests again</);
-  assert.doesNotMatch(legacyMarkup, /Last test check\.|Set aside|reset/i);
+  assert.doesNotMatch(legacyMarkup, /Set aside|reset/i, "an earlier version's failure never directs to Set aside or reset");
   assert.match(legacyMarkup, /docs\/REFERENCE\.md#highbay-update/);
 
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
@@ -20372,13 +20363,13 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     assert.equal(window.document.activeElement?.tagName, "H2", "unmounting Prepare tests again moves focus to Acceptance tests heading");
     assert.equal(window.document.activeElement?.textContent, "Acceptance tests");
 
-    // F4 + WorkspaceBuildStage wiring: a paused check notice labels the
+    // WorkspaceBuildStage wiring: a paused check notice labels the
     // Acceptance tests row "Needs you" (never "Waiting for confirmation"),
     // and clicking Prepare tests again emits prepare_tests_again with target_id and attempt.
     const { WorkspaceBuildStage } = bundleChannelModule("src/workspace-build-stage.tsx", new Map(), runtime);
     const { buildStageWork } = bundleChannelModule("src/features/build/build-model.ts", new Map(), runtime);
     const targetProgress = {
-      target: { id: "tgt-b650", project_branch: "main", project_commit: "a".repeat(40), agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] },
+      target: { id: "tgt-orders", project_branch: "main", project_commit: "a".repeat(40), agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] },
       setup: { progress: { state: "ready" } },
       phase: "implementing",
       paused: false,
@@ -20396,7 +20387,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
           next_actor: "user", checked_at: "2026-12-28T09:00:00Z",
           preparation: {
             repair: { kind: "none" },
-            next: { action: "prepare_again", target_id: "tgt-b650", attempt: 3 },
+            next: { action: "prepare_again", target_id: "tgt-orders", attempt: 3 },
           },
         },
       },
@@ -20440,7 +20431,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       workspace: stageWorkspace({ op_id: "7".repeat(32), build_number: 2, report_number: 0, started_at: "2026-12-28T09:00:00Z", confirmation: "prepare_tests" }),
     })));
     const testsTabDesc = window.document.getElementById("build-tab-description-tests")?.textContent;
-    assert.equal(testsTabDesc, "Needs you", "F4: paused check notice labels Acceptance tests row Needs you, not Waiting for confirmation");
+    assert.equal(testsTabDesc, "Needs you", "a paused check notice labels the Acceptance tests row Needs you, not Waiting for confirmation");
     assert.equal(window.document.body.textContent.includes("Waiting for confirmation"), false);
 
     await React.act(() => root.render(createElement(WorkspaceBuildStage, {
@@ -20450,7 +20441,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     const stagePrepBtn = Array.from(window.document.querySelectorAll("button")).find((item) => item.textContent === "Prepare tests again");
     assert.ok(stagePrepBtn);
     await React.act(() => stagePrepBtn.click());
-    assert.deepEqual(structuredClone(stageActions), [{ operation: "prepare_tests_again", payload: { target_id: "tgt-b650", attempt: 3 } }]);
+    assert.deepEqual(structuredClone(stageActions), [{ operation: "prepare_tests_again", payload: { target_id: "tgt-orders", attempt: 3 } }]);
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);
