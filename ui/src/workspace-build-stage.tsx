@@ -274,8 +274,7 @@ export function WorkspaceBuildStage({
   // or a successor target of the same Build leaves it as earlier evidence,
   // and only the person opens the current source.
   const evidence = adoption.state.evidence;
-  const filesEvidence = evidence?.kind === "service_files" && evidence.build === openBuild.started_at
-    ? evidence : undefined;
+  const filesEvidence = evidence?.kind === "service_files" ? evidence : undefined;
   const filesSelection = filesEvidence?.selection;
   const filesService = filesSelection === undefined ? undefined
     : stageServices.find(({ id }) => id === filesSelection.service_key);

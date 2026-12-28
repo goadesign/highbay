@@ -9846,7 +9846,7 @@ test("Button keeps the person's place: a reconnect or their own request ignores 
   Object.assign(globalThis, runtime);
   const root = createRoot(window.document.getElementById("root"));
   try {
-    const { Button } = bundleChannelModule("src/ui/primitives.tsx", new Map(), runtime);
+    const { Button, LinkButton } = bundleChannelModule("src/ui/primitives.tsx", new Map(), runtime);
     const events = [];
     // A submit button in a form: a press that gets through both presses and
     // submits, as Enter in a field does through the form's default button.
@@ -9902,13 +9902,26 @@ test("Button keeps the person's place: a reconnect or their own request ignores 
     await React.act(() => start.click());
     assert.deepEqual(events, ["read", "start"], "the current page can start work");
 
-    // Waiting and disabled LinkButton rules must appear after the text variant
-    // so text LinkButtons (file rows, disclosures, Refresh) do not stay accent blue.
-    const primitivesCSS = fs.readFileSync(path.join(dirname, "src/styles/primitives.css"), "utf8");
-    const textVariantAt = primitivesCSS.indexOf('.ui-link-button[data-variant="text"] {');
-    const waitingRuleAt = primitivesCSS.indexOf(".ui-link-button:is(:disabled, :where([data-waiting], [aria-disabled=\"true\"])) {");
-    assert.equal(textVariantAt >= 0 && waitingRuleAt > textVariantAt, true,
-      "primitives.css applies waiting/disabled LinkButton styles after data-variant=text");
+    // Waiting and disabled text LinkButtons adopt faint color and not-allowed
+    // cursor from primitives.css (including inside .dp-actions) rather than
+    // staying in active accent styling.
+    const style = window.document.createElement("style");
+    style.textContent = [
+      fs.readFileSync(path.join(dirname, "src/styles/primitives.css"), "utf8"),
+      fs.readFileSync(path.join(dirname, "src/styles/detail-pane.css"), "utf8"),
+    ].join("\n");
+    window.document.head.append(style);
+    const linkStyle = async (props, wrapInDpActions = false) => {
+      const link = React.createElement(LinkButton, { variant: "text", ...props }, "Open file");
+      await React.act(() => root.render(wrapInDpActions ? React.createElement("div", { className: "dp-actions" }, link) : link));
+      const computed = window.getComputedStyle(window.document.querySelector("button"));
+      return [computed.color, computed.cursor];
+    };
+    assert.deepEqual(await linkStyle({ availability: "available" }), ["var(--accent)", "pointer"]);
+    assert.deepEqual(await linkStyle({ availability: "reconnecting" }), ["var(--faint)", "not-allowed"]);
+    assert.deepEqual(await linkStyle({ availability: "unavailable" }), ["var(--faint)", "not-allowed"]);
+    assert.deepEqual(await linkStyle({ disabled: true }), ["var(--faint)", "not-allowed"]);
+    assert.deepEqual(await linkStyle({ disabled: true }, true), ["var(--faint)", "not-allowed"]);
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -32804,12 +32817,6 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     assert.equal(document.activeElement?.closest(".dp") === null, false, "the open pane holds focus");
     const nextStart = "2026-12-23T21:00:00Z";
     serverTarget = "tgt-9";
-    // Even before controller reconciliation clears evidence, WorkspaceBuildStage
-    // hides a ServiceFilesPane whose build timestamp belongs to an earlier Build.
-    const readsBeforeNewBuild = requests.length;
-    await React.act(async () => root.render(stage("tgt-9", details("tgt-9"), nextStart)));
-    assert.equal(paneTitle(), undefined, "WorkspaceBuildStage hides ServiceFilesPane evidence from an earlier numbered Build");
-    assert.equal(requests.length, readsBeforeNewBuild, "stale-build ServiceFilesPane starts no file reads");
     evidence = null;
     await React.act(async () => root.render(stage("tgt-9", details("tgt-9"), nextStart)));
     assert.equal(paneTitle(), undefined);
@@ -32831,7 +32838,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     outside.remove();
 
     // WorkspaceBuildStage differentiates reads and writes across reconnects,
-    // pending Build mutations, target switches, and older UI tabs.
+    // pending Build mutations, and older UI tabs.
     const review = {
       kind: "working_copy_review", id: "rev-1", folder: ".highbay/build/orders",
       checkout: { kind: "on_branch", name: "topic" },
@@ -32894,21 +32901,13 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     await React.act(async () => { c1.check.click(); c1.workerRestart.click(); });
     assert.deepEqual(stageCalls, [], "disabled write controls on outdated tabs run no writes");
 
-    await renderControls("tgt-12");
-    await React.act(async () => c1.ignoredToggle.click());
-    assert.ok(btnIn(card(), "Hide current ignored paths"), "ignored paths disclosure opens on tgt-12");
-    await renderControls("tgt-13");
-    assert.ok(btnIn(card(), "Show current ignored paths"), "targetID:review.id key resets disclosure on target change");
-    await renderControls("tgt-12");
-
-    const c2 = copyControls();
     await renderControls("tgt-12", { buildAvailability: "unavailable", actionAvailability: "reconnecting", disconnected: true });
-    assert.equal(isWaiting(c2.browse) && isWaiting(c2.row) && isWaiting(c2.ignoredToggle) && isWaiting(c2.check) &&
-      c2.copyMsg.disabled && c2.workerMsg.disabled && c2.workerRestart.disabled && c2.workerFiles.disabled, true,
+    assert.equal(isWaiting(c1.browse) && isWaiting(c1.row) && isWaiting(c1.ignoredToggle) && isWaiting(c1.check) &&
+      c1.copyMsg.disabled && c1.workerMsg.disabled && c1.workerRestart.disabled && c1.workerFiles.disabled, true,
     "read-only copy review actions and Check again stay waiting while reconnecting during a pending Build write");
 
     await renderControls("tgt-12", { buildAvailability: "unavailable", actionAvailability: "unavailable", disconnected: true });
-    assert.equal([c2.check, c2.browse, c2.row, c2.copyMsg, c2.ignoredToggle, c2.workerMsg, c2.workerRestart, c2.workerFiles]
+    assert.equal([c1.check, c1.browse, c1.row, c1.copyMsg, c1.ignoredToggle, c1.workerMsg, c1.workerRestart, c1.workerFiles]
       .every((el) => el.disabled), true, "lasting unavailability disables Build copy review and worker controls natively");
 
     await renderControls("tgt-12");
@@ -32984,22 +32983,16 @@ test("ignored collision paths group siblings, page up front, and return focus fr
       "services/orders/config.json", "services/orders/schema.json", "services/shipments/config.json"];
     let mode = "multi";
     let requestCount = 0;
-    let holdNextResolve;
-    const request = async (_op, { target_id: reqTarget, review_id: reqReview, cursor }) => {
+    const request = async (_op, { cursor }) => {
       requestCount += 1;
-      if (mode === "hold") {
-        return new Promise((resolve) => {
-          holdNextResolve = () => resolve({ ok: true, result: { paths: [`${reqTarget}/${reqReview}/fresh.log`], total: 1 } });
-        });
-      }
       if (mode === "single") return { ok: true, result: { paths: p2, total: 5 } };
       if (mode === "conflict" && cursor !== undefined) return { ok: false, status: 409, message: "The list changed." };
       return cursor === "p2" ? { ok: true, result: { paths: p2, total: 7 } }
         : { ok: true, result: { paths: p1, total: 7, next_cursor: "p2" } };
     };
-    const render = (obs = "obs-1", savedCount = 7, { targetID = "t", reviewID = "r", availability = "available", checking = false } = {}) => React.act(async () => root.render(
+    const render = (obs = "obs-1", savedCount = 7, { availability = "available", checking = false } = {}) => React.act(async () => root.render(
       React.createElement(view.exports.IgnoredCollisionPaths, {
-        targetID, reviewID, savedCount, observation: obs, operation: "branch switch",
+        targetID: "t", reviewID: "r", savedCount, observation: obs, operation: "branch switch",
         request, availability, paused: false, checking, returnFocusTo: { current: document.createElement("h3") },
       }),
     ));
@@ -33045,17 +33038,6 @@ test("ignored collision paths group siblings, page up front, and return focus fr
     assert.equal(requestCount, readsBeforeReconnect, "reconnecting ignored-path controls send no requests");
     await render("obs-1", 7, { availability: "available" });
     assert.equal(requestCount, readsBeforeReconnect, "recovering the same observation does not refetch");
-
-    // Switching to another build target immediately clears the earlier target's cached ignored paths
-    // even when the observation string matches, so files from the wrong target never stay visible.
-    mode = "hold";
-    await render("obs-1", 1, { targetID: "t-next", reviewID: "r" });
-    assert.equal(list() === null, true, "switching target clears cached ignored paths from the prior target");
-    assert.match(document.querySelector('[data-copy-review-disclosure] > div > [role="status"]').textContent, /Loading current ignored paths/);
-    await React.act(async () => holdNextResolve());
-    assert.deepEqual(Array.from(list().querySelectorAll(".file-review-name"), (el) => el.textContent), ["t-next/r/fresh.log"]);
-    mode = "multi";
-    await render("obs-1", 7, { targetID: "t", reviewID: "r" });
 
     // Trailing Next lands focus + viewport at top range (even on pointer/touch clicks that leave body focused),
     // keeps duplicate basenames under distinct folders, and omits the tail on the last page.

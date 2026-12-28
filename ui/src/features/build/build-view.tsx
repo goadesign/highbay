@@ -826,7 +826,7 @@ export function BuildView({
               (review.ignored_path_count === undefined && (!canOpenPath || review.paths.length === 0)));
             const canOpenTerminal = role?.has_terminal === true &&
               (!paused || (role.availability === "connected" && !role.terminal_managed));
-            return <BuildCopyReview key={`${copyReviews.targetID}:${review.id}`} review={review} targetID={copyReviews.targetID} request={copyReviews.request}
+            return <BuildCopyReview key={review.id} review={review} targetID={copyReviews.targetID} request={copyReviews.request}
               workerName={selectedCopy ? undefined : roleName} workerRole={tester ? "Tester" : "Builder"}
               checkFor={copyReviews.requests.length > 1 ? roleName : undefined}
               paused={paused} availability={availability} readAvailability={actionAvailability} checking={copyReviews.checking === review.id}

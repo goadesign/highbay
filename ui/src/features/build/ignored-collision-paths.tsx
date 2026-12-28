@@ -13,7 +13,7 @@ interface PathPosition {
 
 interface PathPageRead {
   position: PathPosition;
-  scope: string;
+  observation: string;
   outcome: Outcome<IgnoredCollisionPage>;
 }
 
@@ -46,14 +46,13 @@ export function IgnoredCollisionPaths(props: IgnoredCollisionPathsProps) {
 }
 
 // IgnoredPathDisclosure reopens the first live page after each owner recheck
-// and drops cached pages immediately when target, review, or observation changes.
+// and returns focus to the top range or retry link after trailing page turns.
 function IgnoredPathDisclosure({
   targetID, reviewID, savedCount, observation, operation, request, availability, paused, checking,
 }: IgnoredCollisionPathsProps) {
   const disclosureID = useId();
-  const scope = `${targetID}:${reviewID}:${observation}`;
   const [expanded, setExpanded] = useState(false);
-  const [selection, select] = useState({ scope, position: firstPathPage });
+  const [selection, select] = useState({ observation, position: firstPathPage });
   const [read, setRead] = useState<PathPageRead>();
   const content = useRef<HTMLDivElement>(null);
   const retry = useRef<HTMLButtonElement>(null);
@@ -63,10 +62,10 @@ function IgnoredPathDisclosure({
   const restoreReadFocus = useRef(false);
   const returnToTop = useRef(false);
   const returnOrigin = useRef<Element | null>(null);
-  const position = selection.scope === scope ? selection.position : firstPathPage;
-  const loaded = read?.position === position && read.scope === scope;
-  const current = read?.scope === scope ? read.outcome : undefined;
-  const displayedPosition = read?.scope === scope ? read.position : firstPathPage;
+  const position = selection.observation === observation ? selection.position : firstPathPage;
+  const loaded = read?.position === position && read.observation === observation;
+  const current = read?.observation === observation ? read.outcome : undefined;
+  const displayedPosition = read?.observation === observation ? read.position : firstPathPage;
   const previous = displayedPosition.previous;
   const fetching = expanded && !loaded;
 
@@ -79,10 +78,10 @@ function IgnoredPathDisclosure({
       if (controller.signal.aborted) return;
       const element = content.current;
       restoreReadFocus.current = element?.contains(element.ownerDocument.activeElement) ?? false;
-      setRead({ position, scope, outcome });
+      setRead({ position, observation, outcome });
     });
     return () => controller.abort();
-  }, [expanded, checking, scope, position, request, reviewID, targetID]);
+  }, [expanded, checking, observation, position, request, reviewID, targetID]);
 
   useLayoutEffect(() => {
     const owner = content.current?.ownerDocument;
@@ -108,12 +107,12 @@ function IgnoredPathDisclosure({
       returnOrigin.current = null;
     }
     restoreReadFocus.current = false;
-  }, [loaded, read, scope]);
+  }, [loaded, read, observation]);
 
   function turnPage(nextPosition: PathPosition, fromTail: boolean) {
     returnToTop.current = fromTail;
     returnOrigin.current = fromTail ? (content.current?.ownerDocument.activeElement ?? null) : null;
-    select({ scope, position: nextPosition });
+    select({ observation, position: nextPosition });
   }
 
   const nextCursor = current?.ok ? current.result.next_cursor : undefined;
@@ -133,7 +132,7 @@ function IgnoredPathDisclosure({
           returnToTop.current = false;
           returnOrigin.current = null;
           setRead(undefined);
-          select({ scope, position: firstPathPage });
+          select({ observation, position: firstPathPage });
         }
         setExpanded(!expanded);
       }}>{expanded ? "Hide current ignored paths" : "Show current ignored paths"}</LinkButton>
@@ -170,7 +169,7 @@ function IgnoredPathDisclosure({
           onClick={() => {
             returnToTop.current = false;
             returnOrigin.current = null;
-            select({ scope, position: { offset: 0 } });
+            select({ observation, position: { offset: 0 } });
           }}>
           Reopen current paths
         </LinkButton>

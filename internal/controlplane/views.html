@@ -3301,7 +3301,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .adoption-card h2[tabindex="-1"]:focus:not(:focus-visible),
   .adoption-card .workspace-error[tabindex="-1"]:focus:not(:focus-visible),
   .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus:not(:focus-visible),
-  .repair-card h2[tabindex="-1"]:focus:not(:focus-visible) {
+  .repair-card h2[tabindex="-1"]:focus:not(:focus-visible),
+  #build-stage-detail h2[tabindex="-1"]:focus:not(:focus-visible) {
     outline: none;
   }
   .discover-opening h1[tabindex="-1"]:focus-visible,
@@ -3311,7 +3312,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .adoption-card h2[tabindex="-1"]:focus-visible,
   .adoption-card .workspace-error[tabindex="-1"]:focus-visible,
   .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus-visible,
-  .repair-card h2[tabindex="-1"]:focus-visible {
+  .repair-card h2[tabindex="-1"]:focus-visible,
+  #build-stage-detail h2[tabindex="-1"]:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: var(--s1);
     border-radius: var(--s1);
@@ -7425,7 +7427,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin-top: 10px;
   }
   .dp-actions > button {
-    color: var(--accent);
     font: 600 13.5px/1.3 var(--font);
     text-decoration: none;
     white-space: nowrap;
@@ -131724,7 +131725,7 @@ availability,
 paused,
 checking
 }) {
-let disclosureID = (0, import_react48.useId)(), scope = "".concat(targetID, ":").concat(reviewID, ":").concat(observation), [expanded, setExpanded] = (0, import_react48.useState)(!1), [selection, select] = (0, import_react48.useState)({ scope, position: firstPathPage }), [read, setRead] = (0, import_react48.useState)(), content = (0, import_react48.useRef)(null), retry = (0, import_react48.useRef)(null), status = (0, import_react48.useRef)(null), topRange = (0, import_react48.useRef)(null), focusInList = (0, import_react48.useRef)(!1), restoreReadFocus = (0, import_react48.useRef)(!1), returnToTop = (0, import_react48.useRef)(!1), returnOrigin = (0, import_react48.useRef)(null), position = selection.scope === scope ? selection.position : firstPathPage, loaded = read?.position === position && read.scope === scope, current = read?.scope === scope ? read.outcome : void 0, displayedPosition = read?.scope === scope ? read.position : firstPathPage, previous = displayedPosition.previous, fetching = expanded && !loaded;
+let disclosureID = (0, import_react48.useId)(), [expanded, setExpanded] = (0, import_react48.useState)(!1), [selection, select] = (0, import_react48.useState)({ observation, position: firstPathPage }), [read, setRead] = (0, import_react48.useState)(), content = (0, import_react48.useRef)(null), retry = (0, import_react48.useRef)(null), status = (0, import_react48.useRef)(null), topRange = (0, import_react48.useRef)(null), focusInList = (0, import_react48.useRef)(!1), restoreReadFocus = (0, import_react48.useRef)(!1), returnToTop = (0, import_react48.useRef)(!1), returnOrigin = (0, import_react48.useRef)(null), position = selection.observation === observation ? selection.position : firstPathPage, loaded = read?.position === position && read.observation === observation, current = read?.observation === observation ? read.outcome : void 0, displayedPosition = read?.observation === observation ? read.position : firstPathPage, previous = displayedPosition.previous, fetching = expanded && !loaded;
 (0, import_react48.useEffect)(() => {
 if (!expanded || checking) return;
 let controller = new AbortController();
@@ -131735,9 +131736,9 @@ cursor: position.cursor
 }, controller.signal).then((outcome) => {
 if (controller.signal.aborted) return;
 let element = content.current;
-restoreReadFocus.current = element?.contains(element.ownerDocument.activeElement) ?? !1, setRead({ position, scope, outcome });
+restoreReadFocus.current = element?.contains(element.ownerDocument.activeElement) ?? !1, setRead({ position, observation, outcome });
 }), () => controller.abort();
-}, [expanded, checking, scope, position, request, reviewID, targetID]), (0, import_react48.useLayoutEffect)(() => {
+}, [expanded, checking, observation, position, request, reviewID, targetID]), (0, import_react48.useLayoutEffect)(() => {
 let owner = content.current?.ownerDocument;
 if (owner == null) return;
 let active = owner.activeElement, lostFocus = (restoreReadFocus.current || focusInList.current) && active === owner.body, movedOutside = active !== null && active !== owner.body && active !== returnOrigin.current && !(content.current?.contains(active) ?? !1);
@@ -131749,9 +131750,9 @@ let target = retry.current ?? status.current ?? topRange.current;
 retry.current !== null && target?.scrollIntoView?.({ block: "nearest" }), target?.focus({ preventScroll: !0 });
 }
 loaded && (returnToTop.current = !1, returnOrigin.current = null), restoreReadFocus.current = !1;
-}, [loaded, read, scope]);
+}, [loaded, read, observation]);
 function turnPage(nextPosition2, fromTail) {
-returnToTop.current = fromTail, returnOrigin.current = fromTail ? content.current?.ownerDocument.activeElement ?? null : null, select({ scope, position: nextPosition2 });
+returnToTop.current = fromTail, returnOrigin.current = fromTail ? content.current?.ownerDocument.activeElement ?? null : null, select({ observation, position: nextPosition2 });
 }
 let nextCursor = current?.ok ? current.result.next_cursor : void 0, nextPosition = current?.ok && nextCursor !== void 0 ? {
 offset: displayedPosition.offset + current.result.paths.length,
@@ -131768,7 +131769,7 @@ variant: "text",
 availability,
 "aria-disabled": checking || void 0,
 onClick: () => {
-expanded || (returnToTop.current = !1, returnOrigin.current = null, setRead(void 0), select({ scope, position: firstPathPage })), setExpanded(!expanded);
+expanded || (returnToTop.current = !1, returnOrigin.current = null, setRead(void 0), select({ observation, position: firstPathPage })), setExpanded(!expanded);
 },
 children: expanded ? "Hide current ignored paths" : "Show current ignored paths"
 }
@@ -131832,7 +131833,7 @@ variant: "text",
 availability,
 "aria-disabled": pagerBusy || void 0,
 onClick: () => {
-returnToTop.current = !1, returnOrigin.current = null, select({ scope, position: { offset: 0 } });
+returnToTop.current = !1, returnOrigin.current = null, select({ observation, position: { offset: 0 } });
 },
 children: "Reopen current paths"
 }
@@ -132534,7 +132535,7 @@ paused,
 checking,
 returnFocusTo: reviewHeading
 },
-"".concat(targetID, ":").concat(review.id)
+review.id
 ),
 copy?.label === "Working copy folder" && copy.kind !== "manual" ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { role: "status", children: copy.kind === "copied" ? "Copied working copy folder." : "Couldn't copy working copy folder. Try again." }) : null
 ] }),
@@ -133658,7 +133659,7 @@ open: workerActions.visibleTerminal === role.handle,
 toggle: (opener) => workerActions.terminal(role, opener)
 }
 },
-"".concat(copyReviews.targetID, ":").concat(review.id)
+review.id
 );
 }),
 recovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)(Alert, { variant: "warning", role: "alert", children: [
@@ -142114,7 +142115,7 @@ run: () => onUpdateBuild({
 operation: "prepare_tests_again",
 payload: { target_id: prepareAgainNext.target_id, attempt: prepareAgainNext.attempt }
 })
-}, evidence = adoption.state.evidence, filesEvidence = evidence?.kind === "service_files" && evidence.build === openBuild.started_at ? evidence : void 0, filesSelection = filesEvidence?.selection, filesService = filesSelection === void 0 ? void 0 : stageServices.find(({ id }) => id === filesSelection.service_key), servicesKnown = setup.progress.state === "ready" && currentDetails !== null, currentSource = filesService === void 0 ? void 0 : serviceFilesSource(filesService), selectedSource = filesSelection?.source, sourceAvailable = filesSelection?.target_id === activeTarget.id && (selectedSource?.type === "working_copy" ? currentSource?.type === "working_copy" : selectedSource?.type === "checked" && currentSource?.type === "checked" && currentSource.commit === selectedSource.commit), files = filesSelection === void 0 ? void 0 : {
+}, evidence = adoption.state.evidence, filesEvidence = evidence?.kind === "service_files" ? evidence : void 0, filesSelection = filesEvidence?.selection, filesService = filesSelection === void 0 ? void 0 : stageServices.find(({ id }) => id === filesSelection.service_key), servicesKnown = setup.progress.state === "ready" && currentDetails !== null, currentSource = filesService === void 0 ? void 0 : serviceFilesSource(filesService), selectedSource = filesSelection?.source, sourceAvailable = filesSelection?.target_id === activeTarget.id && (selectedSource?.type === "working_copy" ? currentSource?.type === "working_copy" : selectedSource?.type === "checked" && currentSource?.type === "checked" && currentSource.commit === selectedSource.commit), files = filesSelection === void 0 ? void 0 : {
 serviceKey: filesSelection.service_key,
 pane: /* @__PURE__ */ (0, import_jsx_runtime112.jsx)(
 ServiceFilesPane,

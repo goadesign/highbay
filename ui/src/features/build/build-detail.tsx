@@ -434,7 +434,7 @@ export function BuildCopyReview({
           </div>
         </dl>
         <p>{ignoredCount} ignored {ignoredCount === 1 ? "file" : "files"} from the last check. Other ignored files can stay.</p>
-        <IgnoredCollisionPaths key={`${targetID}:${review.id}`} targetID={targetID} reviewID={review.id}
+        <IgnoredCollisionPaths key={review.id} targetID={targetID} reviewID={review.id}
           savedCount={ignoredCount} observation={review.observed_at + "/" + checkAttempt} request={request}
           operation={advancesBranch ? "update" : "branch switch"}
           availability={readAvailability} paused={paused} checking={checking} returnFocusTo={reviewHeading} />
