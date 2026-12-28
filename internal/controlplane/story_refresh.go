@@ -168,6 +168,9 @@ const (
 	// storyRefreshEvaluating marks the action whose compiler may report a
 	// more specific failed phase.
 	storyRefreshEvaluating = "evaluating the design"
+	// storyRefreshResolvingTests marks the action that completes the new test
+	// module, whose dependencies can differ from the draft's.
+	storyRefreshResolvingTests = "resolving the test module"
 
 	// defaultStoryRefreshTimeout bounds one Story refresh operation in the
 	// control plane, sized for a cold module download and compilation.
@@ -471,9 +474,9 @@ func (c *ControlPlane) runStoryRefresh(
 	}
 	prepared := op.prepared
 	if err == nil && importDiagnostic == "" && sysEval.Outcome != designeval.OutcomeFailed {
-		action = "resolving the test module"
+		action = storyRefreshResolvingTests
 		c.enterDesignCheckStep(key, op, designCheckFinishing)
-		prepared, err = c.resolveDraftSuiteAt(spanCtx, repo, prefix, commit, prepared, authored, manifests, op.entryDir)
+		prepared, err = c.resolveDraftSuiteAt(spanCtx, repo, prefix, commit, prepared, authored, manifests, op.entryDir, sysEval)
 	}
 	durationMS := time.Since(started).Milliseconds()
 	frame := "frame_2"
@@ -931,9 +934,15 @@ func storyRefreshDiagnostic(
 ) (*genhighbay.StudioDesignDiagnostic, string) {
 	message := "Story refresh failed"
 	var remedy, details string
-	if action == storyRefreshEvaluating {
+	switch action {
+	case storyRefreshEvaluating:
 		message = "Story evaluation failed"
 		action, remedy, details = designeval.EvaluationDiagnostic(err)
+	case storyRefreshResolvingTests:
+		_, remedy, details = designeval.EvaluationDiagnostic(err)
+		if update := designeval.SuiteDependencyUpdate(err); update != "" {
+			remedy += "\nIn the folder that holds the draft's go.mod, run: " + update + ", then check the design again."
+		}
 	}
 	var sourceFailure *proposalSourceError
 	if errors.As(err, &sourceFailure) {

@@ -193,7 +193,7 @@ func writeDraftSuiteToBuild(stage *os.Root, files map[string]string) error {
 // design and embedded files that the Story refresh evaluated.
 func (c *ControlPlane) resolveDraftSuiteAt(
 	ctx context.Context, repo, prefix, commit string, prepared preparedDesignCommit,
-	authored, manifests map[string]string, entryDir string,
+	authored, manifests map[string]string, entryDir string, evaluated *designeval.SystemEvaluation,
 ) (_ preparedDesignCommit, retErr error) {
 	files, err := c.cards.readDraftSuiteCommit(ctx, prepared.commit)
 	if err != nil || len(files) == 0 {
@@ -206,9 +206,16 @@ func (c *ControlPlane) resolveDraftSuiteAt(
 	for name, content := range files {
 		suiteFiles[strings.TrimPrefix(name, scaffold.SuiteDir+"/")] = content
 	}
+	// A diagnostic that blocks Agreement can also stop test generation. Leave
+	// the flows out until the design can be agreed. The refresh after the fix
+	// resolves the module again.
+	var stories []designeval.StorySummary
+	if len(studioPersonDiagnostics(evaluated.Diagnostics, map[string]bool{}, unfinishedFlowKeysOf(evaluated))) == 0 {
+		stories = evaluated.Stories
+	}
 	resolved, err := c.evaluator.ResolveSuiteManifests(ctx, designeval.SystemSnapshot{
 		Authored: authored, Manifests: manifests, Source: source, Embedded: embedded, EntryDir: entryDir,
-	}, suiteFiles)
+	}, evaluated.DesignDeps, stories, suiteFiles)
 	if err != nil {
 		return preparedDesignCommit{}, err
 	}

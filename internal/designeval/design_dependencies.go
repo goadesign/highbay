@@ -4,6 +4,8 @@ package designeval
 
 import (
 	"bytes"
+	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -11,6 +13,27 @@ import (
 	"strings"
 
 	"github.com/goadesign/highbay/internal/repoclass"
+	"golang.org/x/mod/semver"
+)
+
+type (
+	// suiteDependencyError reports that the test module loads the agreed
+	// design with other dependencies than the project does.
+	suiteDependencyError struct {
+		// differences is never empty and is sorted by dependency.
+		differences []suiteDependencyDifference
+	}
+
+	// suiteDependencyDifference is one dependency's two selections, each as
+	// designDependencyDigests records it.
+	suiteDependencyDifference struct {
+		// dependency is a module path, or a ./ path for a repository package.
+		dependency string
+		// agreed is the project design's selection.
+		agreed string
+		// suite is the test module's selection, empty when it loads none.
+		suite string
+	}
 )
 
 // suiteDependencyChecksums supplements the suite's checksums with entries
@@ -68,6 +91,51 @@ func authoredDesignPatterns(files map[string]string, prefix, entryDir string) []
 	return patterns
 }
 
+// Error names each design dependency the test module selects differently.
+func (e *suiteDependencyError) Error() string {
+	lines := make([]string, 0, len(e.differences))
+	for _, d := range e.differences {
+		lines = append(lines, fmt.Sprintf("suite resolves different design dependency %s: agreed %q, suite %q",
+			d.dependency, d.agreed, d.suite))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// remedy states both selections of each dependency, without checksums. It
+// gives no command, because callers differ in who may change the project.
+func (e *suiteDependencyError) remedy() string {
+	var b strings.Builder
+	b.WriteString("\nThe test module and the project design must use the same dependency versions:")
+	for _, d := range e.differences {
+		agreed, _, _ := strings.Cut(d.agreed, "#")
+		suite, _, _ := strings.Cut(d.suite, "#")
+		fmt.Fprintf(&b, "\n- %s: the project selects %s, the test module selects %s.",
+			d.dependency, agreed, cmp.Or(suite, "none"))
+	}
+	return b.String()
+}
+
+// SuiteDependencyUpdate returns the go get command that raises the project's
+// design dependencies to the versions its new test module needs, when err
+// reports only released modules the project selects at an older version. It
+// returns "" for every other cause, including a replaced or local module.
+func SuiteDependencyUpdate(err error) string {
+	var difference *suiteDependencyError
+	if !errors.As(err, &difference) {
+		return ""
+	}
+	command := "GOWORK=off go get"
+	for _, d := range difference.differences {
+		agreed, _, _ := strings.Cut(d.agreed, "#")
+		suite, _, _ := strings.Cut(d.suite, "#")
+		if !semver.IsValid(agreed) || !semver.IsValid(suite) || semver.Compare(suite, agreed) <= 0 {
+			return ""
+		}
+		command += " " + d.dependency + "@" + suite
+	}
+	return command
+}
+
 // verifySuiteDependencies compares the system packages Go loaded under the
 // suite's module settings with the design's agreed dependency identity.
 // Modules loaded only by the suite don't enter that comparison.
@@ -78,10 +146,14 @@ func verifySuiteDependencies(
 	if err != nil {
 		return nil, err
 	}
+	var differences []suiteDependencyDifference
 	for _, mod := range slices.Sorted(maps.Keys(input.agreedDeps)) {
 		if want := input.agreedDeps[mod]; actual[mod] != want {
-			return nil, fmt.Errorf("suite resolves different design dependency %s: agreed %q, suite %q", mod, want, actual[mod])
+			differences = append(differences, suiteDependencyDifference{dependency: mod, agreed: want, suite: actual[mod]})
 		}
+	}
+	if len(differences) > 0 {
+		return nil, &suiteDependencyError{differences: differences}
 	}
 	for _, mod := range slices.Sorted(maps.Keys(actual)) {
 		if _, agreed := input.agreedDeps[mod]; !agreed {

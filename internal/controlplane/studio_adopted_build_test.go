@@ -491,8 +491,12 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	assert.NoDirExists(t, filepath.Join(repo, "eval"))
 	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "HEAD"))
 	const spec = "docs/design/alpha.md"
+	// The project commit has no regions.txt, so test generation must read the
+	// draft's own embedded files.
 	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{
-		spec: files[spec] + "\nThe dashboard reports accepted pings.\n",
+		spec:                      files[spec] + "\nThe dashboard reports accepted pings.\n",
+		assetSource:               "package design\n\nimport \"embed\"\n\n//go:embed limits.txt regions.txt\nvar refundFiles embed.FS\n",
+		entryDir + "/regions.txt": "Refund regions.\n",
 	})
 
 	refresh, err := cp.RefreshStory(guide)
@@ -600,6 +604,11 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	const command = "./gen/cmd/highbay-evals"
 	commandFile := path.Join("eval", command, "main.go")
 	assert.FileExists(t, filepath.Join(assigned.Assignment.WorkingFolder, filepath.FromSlash(commandFile)))
+	load := exec.CommandContext(t.Context(), "go", "list", "-mod=readonly", "-deps", command)
+	load.Dir = filepath.Join(assigned.Assignment.WorkingFolder, "eval")
+	load.Env = designeval.GoEnv()
+	loaded, err := load.CombinedOutput()
+	require.NoError(t, err, "the delivered test module must load its generated command unedited: %s", loaded)
 	productionBuildGit(t, assigned.Assignment.WorkingFolder, "add", "-f", "--", commandFile)
 	productionBuildGit(t, assigned.Assignment.WorkingFolder, "commit", "-m", "Record the generated suite command")
 	testsCommit := productionBuildGit(t, assigned.Assignment.WorkingFolder, "rev-parse", "HEAD")
