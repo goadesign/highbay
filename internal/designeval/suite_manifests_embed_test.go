@@ -48,14 +48,14 @@ var limits string
 		"go.sum": "",
 	}
 	t.Run("committed design", func(t *testing.T) {
-		_, err := testEvaluator.ResolveSuiteManifests(t.Context(), snapshot, files)
+		_, err := testEvaluator.ResolveSuiteManifests(t.Context(), snapshot, nil, nil, files)
 		assert.ErrorIs(t, err, fs.ErrPermission)
 		assert.ErrorContains(t, err, "stage embedded design file design/limits.txt")
 	})
 	t.Run("explicit draft source", func(t *testing.T) {
 		draft := snapshot
 		draft.Embedded = suiteEmbedReadError{ModuleSource: source, err: fs.ErrNotExist}
-		_, err := testEvaluator.ResolveSuiteManifests(t.Context(), draft, files)
+		_, err := testEvaluator.ResolveSuiteManifests(t.Context(), draft, nil, nil, files)
 		assert.ErrorIs(t, err, fs.ErrNotExist)
 		assert.ErrorContains(t, err, "stage embedded design file design/limits.txt")
 	})

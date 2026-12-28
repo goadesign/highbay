@@ -4322,6 +4322,29 @@ again.`” The version is the one Highbay's own `go.mod` requires. The Architect
 the command in its draft, whose `go.mod` was evaluated. A project made by
 `highbay init` or `init_project` already requires the module.
 
+When the draft carries a new test module and its design can be agreed, the
+refresh also generates that module's test command in private files and saves
+the `eval/go.mod` and `eval/go.sum` the command needs. The project design and
+the test module must select the same version of each module the design loads.
+If they differ, the refresh fails and the `diagnostic` lists both versions of
+each one. An existing `eval/` is not changed.
+
+The owner decides the project's versions. When every difference is a released
+module that the project selects at an older version, the Architect's result
+gives the `go get` command for the owner to run in the project folder. After
+the owner commits `go.mod` and `go.sum`, the saved request continues on the new
+commit, once its project checks pass and the owner starts it there if
+[`get_brief`](#get_brief) asks for that. The Architect then calls
+[`update_draft`](#update_draft), sets the versions it lists in the draft's
+`go.mod`, adds the project's new `go.sum` lines to the draft and refreshes
+again.
+
+A separate drawing review adds the same test module during Build setup when
+its starting commit has none. A drawing review cannot change dependency
+versions, so a difference stops setup. [`get_build`](#get_build) then lists
+the versions and tells the owner to set the drawing review aside, abandon it
+on the original proposal and resolve the versions with that feature.
+
 #### `update_draft`
 
 `POST /workspace/draft/update`. **Input:** none. **Output:**

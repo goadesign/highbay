@@ -260,6 +260,20 @@ func (e *Evaluator) EvaluateSuite(
 func (e *Evaluator) GenerateSuite(
 	ctx context.Context, base ContractFilesClosure, files map[string]string,
 ) (map[string][]byte, error) {
+	var result map[string][]byte
+	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
+		var err error
+		result, err = e.generateSuite(ctx, workDir, base, files)
+		return err
+	})
+	return result, err
+}
+
+// generateSuite runs GenerateSuite's work inside an evaluation its caller has
+// already admitted, with workDir as that evaluation's shared workspace.
+func (e *Evaluator) generateSuite(
+	ctx context.Context, workDir string, base ContractFilesClosure, files map[string]string,
+) (map[string][]byte, error) {
 	isC4Base := false
 	for name := range base.Files {
 		if strings.HasPrefix(name, "services/") {
@@ -268,38 +282,35 @@ func (e *Evaluator) GenerateSuite(
 		}
 	}
 	var result map[string][]byte
-	err := e.admitted(ctx, func(ctx context.Context, workDir string) error {
-		_, err := runProgram(ctx, ModuleSnapshot{Files: files}, workDir, e.buildCacheDir,
-			func(loaded designLoad) (map[string]string, error) {
-				return suiteGenerationProgram(isC4Base && loaded.modules[harnessModelModule],
-					loaded.modules[harnessStoryModule], loaded), nil
+	_, err := runProgram(ctx, ModuleSnapshot{Files: files}, workDir, e.buildCacheDir,
+		func(loaded designLoad) (map[string]string, error) {
+			return suiteGenerationProgram(isC4Base && loaded.modules[harnessModelModule],
+				loaded.modules[harnessStoryModule], loaded), nil
+		},
+		programExecution{
+			designDir:           repoclass.StandardDesignDir,
+			isGeneration:        true,
+			requireSystemMatrix: true,
+			suiteBase:           &base,
+			resolveProtobuf:     e.protobufResolver,
+			args: func(stateDir string) []string {
+				return []string{"-sources", filepath.Join(stateDir, "sources.json"), "--cmd=$ highbay gen"}
 			},
-			programExecution{
-				designDir:           repoclass.StandardDesignDir,
-				isGeneration:        true,
-				requireSystemMatrix: true,
-				suiteBase:           &base,
-				resolveProtobuf:     e.protobufResolver,
-				args: func(stateDir string) []string {
-					return []string{"-sources", filepath.Join(stateDir, "sources.json"), "--cmd=$ highbay gen"}
-				},
-			},
-			func(output programOutput) error {
-				files, err := readSources(output.stateDir)
-				if err != nil {
-					return err
+		},
+		func(output programOutput) error {
+			files, err := readSources(output.stateDir)
+			if err != nil {
+				return err
+			}
+			for name := range files {
+				if !IsContractClosurePath(name, "") || !(strings.HasPrefix(name, "gen/evals/") ||
+					isC4Base && strings.HasPrefix(name, "gen/")) {
+					return fmt.Errorf("suite generator returned unexpected output %q", name)
 				}
-				for name := range files {
-					if !IsContractClosurePath(name, "") || !(strings.HasPrefix(name, "gen/evals/") ||
-						isC4Base && strings.HasPrefix(name, "gen/")) {
-						return fmt.Errorf("suite generator returned unexpected output %q", name)
-					}
-				}
-				result = files
-				return nil
-			})
-		return err
-	})
+			}
+			result = files
+			return nil
+		})
 	return result, err
 }
 

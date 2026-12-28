@@ -251,20 +251,14 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	team := testTeamBinding()
 	opts := Options{
 		CardsDir: t.TempDir(), WorkspaceDir: repo, RunsDir: t.TempDir(), Team: team,
+		CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
 		ObserveWorkspace: func(ctx context.Context, dir string) (WorkspaceObservation, error) {
 			view, err := ObserveLocalWorkspace(ctx, dir)
 			view.Inspection.Class = repoclass.ClassGoaGoldenPath
 			return view, err
 		},
 	}
-	checkWorkDir := t.TempDir()
-	openControlPlane := func() *ControlPlane {
-		t.Helper()
-		cp := newControlPlane(t, opts)
-		cp.checkWorkDir = checkWorkDir
-		return cp
-	}
-	cp := openControlPlane()
+	cp := newControlPlane(t, opts)
 	user := asCaller(cp.team.Owner, CallerUser)
 	guide := asCaller(cp.team.Owner, CallerGuide)
 	_, target, err := cp.inspectAdoption(t.Context())
@@ -460,7 +454,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 		return row.ChangeID == partial.ChangeID
 	}), "the partial brief is absent from Work")
 	require.NoError(t, cp.Close())
-	cp = openControlPlane()
+	cp = newControlPlane(t, opts)
 	assert.Equal(t, request.RepairChangeID, readOffer(), "restart keeps the same pending offer")
 	started, err := cp.StartArchitectureRepair(user, request)
 	require.NoError(t, err)
@@ -726,7 +720,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	assertRefusalSays(t, err, "conflict", "drawing review action or checkout changed")
 	require.NoError(t, cp.Close())
 	tool.Close()
-	cp = openControlPlane()
+	cp = newControlPlane(t, opts)
 	tool = mcp()
 	t.Cleanup(tool.Close)
 	assertWaiting()
@@ -886,7 +880,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	cp.work.wait(checkWork)
 	require.NoError(t, cp.Close())
 	tool.Close()
-	cp = openControlPlane()
+	cp = newControlPlane(t, opts)
 	tool = mcp()
 	t.Cleanup(tool.Close)
 	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
@@ -1052,7 +1046,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	productionBuildGit(t, repo, "switch", "main")
 	require.NoError(t, cp.Close())
 	tool.Close()
-	cp = openControlPlane()
+	cp = newControlPlane(t, opts)
 	tool = mcp()
 	t.Cleanup(tool.Close)
 	task, err = cp.NextArchitectTask(t.Context())

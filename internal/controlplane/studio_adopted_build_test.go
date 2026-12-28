@@ -26,6 +26,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/testmodule"
@@ -493,9 +494,13 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "HEAD"))
 	const spec = "docs/design/alpha.md"
 	const model = "diagram/model/model.go"
+	// The project commit has no regions.txt, so test generation must read the
+	// draft's own embedded files.
 	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{
-		spec:  files[spec] + "\nThe dashboard reports accepted pings.\n",
-		model: studioModelWithContext(t, files[model]),
+		spec:                      files[spec] + "\nThe dashboard reports accepted pings.\n",
+		model:                     studioModelWithContext(t, files[model]),
+		assetSource:               "package design\n\nimport \"embed\"\n\n//go:embed limits.txt regions.txt\nvar refundFiles embed.FS\n",
+		entryDir + "/regions.txt": "Refund regions.\n",
 	})
 
 	refresh, err := cp.RefreshStory(guide)
@@ -613,12 +618,14 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	published, found, err := readGitBlob(t.Context(), repo, startup.SourceCommit, "eval/go.mod")
 	require.NoError(t, err)
 	require.True(t, found)
-	resolved, err := cp.cards.readDraftSuiteCommit(t.Context(), loadChange(t, cp, agreed.ChangeID).designCommit)
+	saved := loadChange(t, cp, agreed.ChangeID)
+	resolved, err := cp.cards.readDraftSuiteCommit(t.Context(), saved.designCommit)
 	require.NoError(t, err)
 	assert.Equal(t, resolved["eval/go.mod"], string(published))
 	assert.Contains(t, string(published), "module "+modulePath+"/eval")
 	assert.Contains(t, string(published), "github.com/goadesign/highbay "+runtimeVersion)
 	assert.NoDirExists(t, filepath.Join(repo, "eval"))
+	assertDrawingReviewStopsOnVersions(t, cp, repo, base, saved)
 
 	// Submitting the startup proposal releases the ordinary test assignment
 	// while the owner reviews the setup. Preparation must use the same base.
@@ -646,6 +653,11 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	const command = "./gen/cmd/highbay-evals"
 	commandFile := path.Join("eval", command, "main.go")
 	assert.FileExists(t, filepath.Join(assigned.Assignment.WorkingFolder, filepath.FromSlash(commandFile)))
+	load := exec.CommandContext(t.Context(), "go", "list", "-mod=readonly", "-deps", command)
+	load.Dir = filepath.Join(assigned.Assignment.WorkingFolder, "eval")
+	load.Env = designeval.GoEnv()
+	loaded, err := load.CombinedOutput()
+	require.NoError(t, err, "the delivered test module must load its generated command unedited: %s", loaded)
 	productionBuildGit(t, assigned.Assignment.WorkingFolder, "add", "-f", "--", commandFile)
 	productionBuildGit(t, assigned.Assignment.WorkingFolder, "commit", "-m", "Record the generated suite command")
 	testsCommit := productionBuildGit(t, assigned.Assignment.WorkingFolder, "rev-parse", "HEAD")
@@ -1086,4 +1098,35 @@ func writeAssignmentInventoryFixture(t *testing.T, cp *ControlPlane, base, inven
 		filepath.Join(scratch, "base.index"), "Create Build inventory fixture")
 	require.NoError(t, err)
 	return commit
+}
+
+// assertDrawingReviewStopsOnVersions seeds the test module for a drawing
+// review of saved's design when the project selects older dependencies. The
+// owner's saved reason must keep the way back to the feature however many
+// versions differ.
+func assertDrawingReviewStopsOnVersions(
+	t *testing.T, cp *ControlPlane, repo, base string, saved storedChangeCard,
+) {
+	t.Helper()
+	files, entryDir, err := cp.cards.readDesignCommit(t.Context(), saved.designCommit)
+	require.NoError(t, err)
+	authored, manifests := splitAuthoredAndManifests(files, entryDir)
+	source := gitread.NewModuleSource(t.Context(), repo, "", base)
+	embedded := gitread.NewModuleSource(t.Context(), filepath.Join(cp.cards.dir, designRepoName), "", saved.designCommit)
+	defer func() { assert.NoError(t, errors.Join(source.Close(), embedded.Close())) }()
+	starting := *saved.systemEval
+	starting.DesignDeps = maps.Clone(starting.DesignDeps)
+	starting.DesignDeps["goa.design/goa/v3"] = "v3.0.1#h1:older"
+	for i := range 20 {
+		starting.DesignDeps[fmt.Sprintf("zz.example.com/shared/module-%02d", i)] = "v1.0.0#h1:shared"
+	}
+	_, err = cp.stageDrawingVerificationInputs(t.Context(), nil, drawingReviewPrerequisites{seedSuite: true},
+		designeval.SystemSnapshot{
+			Authored: authored, Manifests: manifests, Source: source, Embedded: embedded, EntryDir: entryDir,
+		}, &starting)
+	assertRefusalSays(t, err, "unprocessable", "Use Set aside in Build, then Abandon drawing review on the original proposal")
+	reason := stoppedBuildReason(err)
+	assert.Contains(t, reason, "resolve the versions with that feature")
+	assert.Contains(t, reason, "goa.design/goa/v3 (project v3.0.1, test module v3.")
+	assert.True(t, strings.HasSuffix(reason, "…"), "a shortened version list says so: %s", reason)
 }
