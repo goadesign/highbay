@@ -293,6 +293,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
         keepArchitecture={keepArchitecture}
         onToggleKeepArchitecture={(keep) => setArchConsent({ scope: archScope, keep })}
         onRequestDesignChange={architecture.onRequestDesignChange}
+        onOpenModels={architecture.onOpenModels}
         designAddress={architecture.designAddress}
         onNavigate={onNavigate}
         request={request}

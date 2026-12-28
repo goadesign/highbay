@@ -1,6 +1,8 @@
 // Shared drawing-review target identity, pending Work titles, and status copy
 // across Proposal, Work, and Needs you so every surface reflects one server decision.
-import type { ProposalArchitecture, WorkspaceChange } from "../types";
+import type {
+  DrawingReviewPrerequisiteBlocker, ProposalArchitecture, SeparateArchitectureRepairAvailable, WorkspaceChange,
+} from "../types";
 
 export type DrawingReviewState = ProposalArchitecture["separate_repair"];
 
@@ -21,12 +23,42 @@ export function architectureRepairTargetKey(repair: DrawingReviewState | undefin
   if (repair === undefined) return "";
   switch (repair.type) {
     case "available":
-      return `available:${repair.value.repair_change_id}`;
+      return JSON.stringify([repair.type, repair.value.repair_change_id, repair.value.prerequisites]);
+    case "starting_checkout_changed":
+      return `${repair.type}:${repair.value.starting_commit}`;
+    case "blocked":
+      return `${repair.type}:${repair.value.reason}`;
+    case "waiting":
+      return JSON.stringify([repair.type, repair.value.change_id, repair.value.in_open_build]);
     case "checkout_changed":
-      return JSON.stringify([repair.type, repair.value.change_id, repair.value.branch, repair.value.commit, repair.value.step]);
+      return JSON.stringify([repair.type, repair.value.change_id, repair.value.branch, repair.value.commit, repair.value.in_open_build]);
     case "ready_to_continue":
+      return JSON.stringify([
+        repair.type,
+        repair.value.change_id,
+        repair.value.branch,
+        repair.value.commit,
+        repair.value.landed_commit,
+        repair.value.continuation_version,
+      ]);
+    case "external_merge":
+    case "new_checkout":
+      return JSON.stringify([
+        repair.type,
+        repair.value.change_id,
+        repair.value.branch,
+        repair.value.commit,
+        repair.value.continuation_version,
+      ]);
     case "revising_feature":
-      return `${repair.type}:${repair.value.change_id}:${repair.value.landed_commit}`;
+      return JSON.stringify([
+        repair.type,
+        repair.value.change_id,
+        repair.value.branch,
+        repair.value.commit,
+        repair.value.continuation_version,
+        repair.value.notice,
+      ]);
     default: {
       const reviewID = acceptedDrawingReviewID(repair);
       return reviewID === undefined ? repair.type : `${repair.type}:${reviewID}`;
@@ -40,8 +72,12 @@ export function acceptedDrawingReviewID(repair: DrawingReviewState | undefined):
   switch (repair?.type) {
     case "waiting":
     case "checkout_changed":
+    case "merge_pending":
     case "landing_unavailable":
+    case "checkout_required":
     case "ready_to_continue":
+    case "external_merge":
+    case "new_checkout":
     case "revising_feature":
       return repair.value.change_id;
     default:
@@ -82,10 +118,22 @@ export function drawingReviewStep(repair: DrawingReviewState | undefined): Drawi
         summary: "Checkout changed",
         variant: "warning",
       };
+    case "merge_pending":
+      return {
+        badge: "Drawing merge pending",
+        summary: "Drawing merge pending",
+        variant: "default",
+      };
     case "landing_unavailable":
       return {
-        badge: "Couldn’t confirm the merge",
-        summary: "Couldn’t confirm the merge",
+        badge: "Drawing review status unavailable",
+        summary: "Drawing review status unavailable",
+        variant: "warning",
+      };
+    case "checkout_required":
+      return {
+        badge: "Local branch needed",
+        summary: "Local branch needed",
         variant: "warning",
       };
     case "ready_to_continue":
@@ -94,13 +142,77 @@ export function drawingReviewStep(repair: DrawingReviewState | undefined): Drawi
         summary: "Drawings merged · Continue this feature",
         variant: "success",
       };
-    case "revising_feature":
+    case "external_merge":
       return {
-        badge: "Refreshing proposal",
-        summary: "Refreshing proposal",
+        badge: "Drawings merged outside Highbay",
+        summary: "Drawings merged outside Highbay · Refresh proposal",
+        variant: "warning",
+      };
+    case "new_checkout":
+      return {
+        badge: "Checkout changed",
+        summary: "Checkout changed · Refresh proposal",
+        variant: "warning",
+      };
+    case "revising_feature":
+      if (repair.value.notice === "continue") {
+        return {
+          badge: "Proposal waiting",
+          summary: "Proposal waiting · Send to Architect",
+          variant: "warning",
+        };
+      }
+      if (repair.value.notice === "retry") {
+        return {
+          badge: "Proposal waiting",
+          summary: "Proposal waiting · Retry notification",
+          variant: "warning",
+        };
+      }
+      return {
+        badge: "Proposal waiting",
+        summary: "Proposal waiting",
         variant: "default",
       };
     default:
       return undefined;
+  }
+}
+
+// drawingReviewPrerequisiteNote describes the setup files a separate drawing
+// review will record or add alongside the drawings when required.
+export function drawingReviewPrerequisiteNote(
+  prerequisites: SeparateArchitectureRepairAvailable["prerequisites"],
+): string {
+  const hasInventory = prerequisites.includes("import_inventory");
+  const hasTests = prerequisites.includes("test_suite");
+  if (hasInventory && hasTests) {
+    return " The drawing review will also record the list of service commands and packages used for checks, and add the Highbay test module and its tests.";
+  }
+  if (hasInventory) {
+    return " The drawing review will also record the list of service commands and packages used for checks.";
+  }
+  if (hasTests) {
+    return " The drawing review will also add the Highbay test module and its tests.";
+  }
+  return "";
+}
+
+// drawingReviewBlockedMessage translates closed prerequisite blocker reasons
+// into plain guidance without exposing internal names or promising a fix.
+export function drawingReviewBlockedMessage(reason: DrawingReviewPrerequisiteBlocker["reason"]): string {
+  switch (reason) {
+    case "operator_evaluator":
+      return "This project uses operator-run verification checks, so a separate drawing review isn’t available. Review the drawings here and include them with this feature instead.";
+    case "test_layout":
+      return "A separate drawing review can’t use this repository’s existing test suite layout. Commit a compatible Highbay test suite layout, then refresh this proposal to try again.";
+    case "invalid_inventory":
+      return "This repository’s saved service inventory couldn’t be read for separate drawing review checks. Commit a valid service inventory, then refresh this proposal to try again.";
+    case "missing_service_command":
+      return "A committed service is missing the runnable command required for separate drawing review checks. Commit that command, then refresh this proposal to try again.";
+    case "generation_version":
+      return "Highbay needs an exact version to create the test module for a separate drawing review. Install Highbay from a tag or a published commit.";
+    case "prerequisites_unavailable":
+      return "Highbay couldn’t check whether this project is ready for a separate drawing review right now.";
   }
 }

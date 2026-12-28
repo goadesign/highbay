@@ -35302,6 +35302,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
       availability = "available",
       blocker,
       onHold,
+      onOpenModels,
       reassurance = "The build uses this proposal and its design doc. Nothing is deployed.",
       includeEvidence = true,
     } = overrides;
@@ -35334,6 +35335,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
         visit,
         designAddress: (position) => ({ kind: "change", id: changeID, proposal: { revision, design: position } }),
         onRequestDesignChange: () => { designChanges += 1; },
+        onOpenModels,
         onRefresh: async () => {
           refreshes += 1;
           return refreshHandler();
@@ -35382,7 +35384,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
 
     // 3. architecture_choice with another open blocker hides the inert checkbox while still offering Review drawings separately.
     await render({
-      evidence: drawingReviewEvidence({ separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1" } } }),
+      evidence: drawingReviewEvidence({ separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1", prerequisites: [] } } }),
       blockers: [
         { kind: "decision", target_key: "dec-1", message: "Answer decision first." },
         { kind: "architecture_choice", message: "Choose whether to include the architecture with this request." },
@@ -35398,12 +35400,51 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     await render({
       evidence: drawingReviewEvidence({
         inherited_imports: { type: "checked", value: { occurrences: 2 } },
-        separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1" } },
+        separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1", prerequisites: ["import_inventory", "test_suite"] } },
       }),
       blockers: [{ kind: "architecture_choice", message: "Choose whether to include the architecture with this request." }],
     });
     assert.match(host.textContent, /The drawing review leaves existing imports unchanged\./);
+    assert.match(host.textContent, /record the list of service commands and packages used for checks, and add the Highbay test module and its tests\./);
+    assert.doesNotMatch(host.textContent, /import_inventory|test_suite/, "never exposes raw prerequisite tokens");
     assert.doesNotMatch(host.textContent, /aaaaaaaa/, "still avoids raw commit hash when conflicting imports exist");
+
+    // 3b. starting_checkout_changed explains why Review drawings separately is not offered, and
+    // blocked translates each closed prerequisite reason into plain English with Check status on prerequisites_unavailable.
+    await render({
+      evidence: drawingReviewEvidence({
+        separate_repair: { type: "starting_checkout_changed", value: { starting_commit: commitA } },
+      }),
+      blockers: [{ kind: "architecture_choice", message: "Choose whether to include the architecture with this request." }],
+    });
+    assert.equal(findBtn("Review drawings separately"), undefined);
+    assert.match(host.textContent, /Separate drawing review is available only on a local branch at commit 1111111\./);
+    assert.doesNotMatch(host.textContent, /Switch to /, "does not ask to rewind a branch");
+
+    for (const [reason, expectPattern, expectRefresh] of [
+      ["operator_evaluator", /operator-run verification checks.*include them with this feature instead\./, false],
+      ["test_layout", /can’t use this repository’s existing test suite layout.*Commit a compatible Highbay test suite layout, then refresh this proposal/, false],
+      ["invalid_inventory", /saved service inventory couldn’t be read.*Commit a valid service inventory, then refresh this proposal/, false],
+      ["missing_service_command", /missing the runnable command.*Commit that command, then refresh this proposal/, false],
+      ["generation_version", /needs an exact version to create the test module.*Install Highbay from a tag or a published commit\./, false],
+      ["prerequisites_unavailable", /couldn’t check whether this project is ready/, true],
+    ]) {
+      refreshes = 0;
+      await render({
+        evidence: drawingReviewEvidence({
+          separate_repair: { type: "blocked", value: { reason } },
+        }),
+        blockers: [{ kind: "architecture_choice", message: "Choose whether to include the architecture with this request." }],
+      });
+      assert.equal(findBtn("Review drawings separately"), undefined);
+      assert.match(host.textContent, expectPattern);
+      assert.doesNotMatch(host.textContent, new RegExp(reason), `never leaks raw blocked token ${reason}`);
+      assert.equal(allBtns("Check status").length, expectRefresh ? 1 : 0, `blocked:${reason} Check status visibility`);
+      if (expectRefresh) {
+        await React.act(async () => findBtn("Check status").click());
+        assert.equal(refreshes, 1, "blocked prerequisites_unavailable Check status calls onRefresh");
+      }
+    }
 
     // 4. architecture_choice as the sole blocker: explicit consent unlocks Agree, unfinished-flow coverage note,
     // reassurance, and Hold, and passes keepArchitecture=true; revision/commit change resets consent.
@@ -35434,7 +35475,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     // Commit change resets consent so stale consent never carries forward.
     await render({
       expectedCommit: commitB,
-      evidence: drawingReviewEvidence({ separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1" } } }),
+      evidence: drawingReviewEvidence({ separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1", prerequisites: [] } } }),
       blockers: [{ kind: "architecture_choice", message: "Choose whether to include the architecture with this request." }],
     });
     assert.equal(checkbox().checked, false, "commit change resets explicit consent");
@@ -35444,7 +35485,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     await render({
       reviewID: "rev-sk-1",
       reviewStatus: "running",
-      evidence: drawingReviewEvidence({ separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1" } } }),
+      evidence: drawingReviewEvidence({ separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1", prerequisites: [] } } }),
       blockers: [
         { kind: "architecture_choice", message: "Choose whether to include the architecture with this request." },
         { kind: "skeptic_running", message: "Waiting on Skeptic." },
@@ -35462,15 +35503,15 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     // client key persistence, reads saved state on unconfirmed replies (503 / lost network)
     // with zero automatic background retry, refreshes on stale-offer 409 conflicts,
     // and ignores late replies after switching tasks, changing visits, or unmounting.
-    const availableChoice = (offerID = "chg-repair-1") => ({
-      evidence: drawingReviewEvidence({ separate_repair: { type: "available", value: { repair_change_id: offerID } } }),
+    const availableChoice = (offerID = "chg-repair-1", prerequisites = []) => ({
+      evidence: drawingReviewEvidence({ separate_repair: { type: "available", value: { repair_change_id: offerID, prerequisites } } }),
       blockers: [{ kind: "architecture_choice", message: "Choose whether to include the architecture with this request." }],
     });
     window.localStorage.clear();
     await render(availableChoice("chg-repair-1"));
 
     // 6a. 503 unconfirmed reply reads saved state, shows calm status (no raw error or refusal),
-    // keeps focus, offers Refresh status, writes nothing to localStorage, and fires zero retries.
+    // keeps focus, offers Check status, writes nothing to localStorage, and fires zero retries.
     calls.length = 0;
     navigations.length = 0;
     refreshes = 0;
@@ -35490,9 +35531,11 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     assert.equal(window.localStorage.length, 0, "Start never stores client keys in localStorage");
     assert.equal(refreshes, 1, "unconfirmed Start reads saved state");
     assert.equal(navigations.length, 0);
-    assert.match(host.textContent, /Highbay couldn’t confirm whether the separate drawing review started\./);
+    assert.match(host.textContent, /Highbay couldn’t confirm whether the separate drawing review started\. Check status before trying again\./);
     assert.doesNotMatch(host.textContent, /couldn’t start|Temporary outage\./);
-    assert.ok(findBtn("Refresh status") !== undefined, "unconfirmed Start offers in-place Refresh status");
+    assert.ok(findBtn("Check status") !== undefined, "unconfirmed Start offers in-place Check status");
+    assert.ok(host.querySelector(".proposal-architecture-separate .proposal-architecture-feedback") !== null,
+      "lost-reply feedback and Check status render directly inside the Review drawings separately block");
     assert.equal(document.activeElement, startBtn, "focus stays on Review drawings separately");
 
     // Manual retry sends the same offered repair_change_id; 202 refreshes and navigates once waiting is confirmed.
@@ -35501,7 +35544,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     refreshHandler = () => new Promise((resolve) => { resolveHappyRefresh = resolve; });
     await React.act(async () => startBtn.click());
     await render({
-      evidence: drawingReviewEvidence({ separate_repair: { type: "waiting", value: { change_id: "chg-repair-1" } } }),
+      evidence: drawingReviewEvidence({ separate_repair: { type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } } }),
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting on drawing review." }],
     });
     await React.act(async () => {
@@ -35527,7 +35570,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     refreshHandler = () => new Promise((resolve) => { resolveLostRefresh = resolve; });
     await React.act(async () => findBtn("Review drawings separately").click());
     await render({
-      evidence: drawingReviewEvidence({ separate_repair: { type: "waiting", value: { change_id: "chg-repair-lost" } } }),
+      evidence: drawingReviewEvidence({ separate_repair: { type: "waiting", value: { change_id: "chg-repair-lost", in_open_build: false } } }),
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-lost", message: "Waiting on drawing review." }],
     });
     await React.act(async () => {
@@ -35629,10 +35672,13 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     assert.equal(navigations.length, 0, "late Start reply after unmount never navigates");
     assert.equal(window.localStorage.length, 0, "entire drawing review Start flow writes zero localStorage entries");
 
-    // 7. Waiting with the Abandon dialog, three checkout recovery steps,
-    // an unverified landing, Continue, and a closed drawing review.
+    // 7. Waiting and checkout_changed (in_open_build false vs true), merge_pending,
+    // landing_unavailable, checkout_required, ready_to_continue (exact and descendant),
+    // external_merge, new_checkout, revising_feature (notice none/continue/retry + Open Models),
+    // adjacent feedback placement, and a closed drawing review.
+    const descendantCommit = "4444444444444444444444444444444444444444";
     const waitingState = {
-      evidence: drawingReviewEvidence({ separate_repair: { type: "waiting", value: { change_id: "chg-repair-1" } } }),
+      evidence: drawingReviewEvidence({ separate_repair: { type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } } }),
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "This feature is waiting for its separate drawing review." }],
       visit: 20,
     };
@@ -35653,36 +35699,69 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     assert.deepEqual(JSON.parse(JSON.stringify(calls[0].payload)), { change_id: "chg-feat-1", request_revision: "rev-1", repair_change_id: "chg-repair-1" });
     assert.equal(refreshes, 1, "409 conflict refreshes proposal state");
     assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /Take the drawing review out of the open build/);
+    assertAppearsBefore(host.textContent, "Take the drawing review out of the open build", "Original proposal",
+      "action refusal alert sits beside the triggering action row above Original proposal");
 
-    for (const [step, expectAbandon, expectPattern] of [
-      ["merge_repair", true, /to merge the separate drawing review/],
-      ["continue_feature", false, /to continue this feature on the merged drawings/],
-      ["refresh_feature", false, /so the Architect can update this proposal/],
+    // Waiting or checkout_changed while in an open build hides Abandon and links to Open build.
+    for (const [label, repairValue] of [
+      ["waiting in open build", { type: "waiting", value: { change_id: "chg-repair-1", in_open_build: true } }],
+      ["checkout_changed in open build", { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: commitA, in_open_build: true } }],
     ]) {
+      navigations.length = 0;
       await render({
-        evidence: drawingReviewEvidence({
-          separate_repair: { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: commitA, step } },
-        }),
+        evidence: drawingReviewEvidence({ separate_repair: repairValue }),
         blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
       });
-      assert.match(host.textContent, /Checkout changed/);
-      assert.match(host.textContent, /main/);
-      assert.match(host.textContent, expectPattern);
-      assertAppearsBefore(host.textContent, "Switch to branch", "Original proposal",
-        `checkout_changed:${step} leads with checkout recovery`);
-      assert.equal(findBtn("Abandon drawing review") !== undefined, expectAbandon, `checkout_changed:${step} abandon visibility`);
+      assert.equal(findBtn("Abandon drawing review"), undefined, `${label} hides impossible Abandon action`);
+      const openBuildLink = [...host.querySelectorAll(".proposal-architecture-repair a")].find((a) => a.textContent.trim() === "Open build");
+      assert.ok(openBuildLink !== undefined, `${label} links directly to Open build`);
+      await React.act(async () => openBuildLink.click());
+      assert.deepEqual(JSON.parse(JSON.stringify(navigations)), [{ kind: "build" }], `${label} opens Build`);
     }
 
+    // Unlanded checkout_changed outside an open build still offers Abandon without instructing a Git rewind.
     await render({
-      evidence: drawingReviewEvidence({ separate_repair: { type: "landing_unavailable", value: { change_id: "chg-repair-1" } } }),
+      evidence: drawingReviewEvidence({
+        separate_repair: { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: commitA, in_open_build: false } },
+      }),
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
     });
-    assert.match(host.textContent, /Couldn’t confirm the merge/);
-    assert.match(host.textContent, /Open drawing review/);
+    assert.match(host.textContent, /Checkout changed/);
+    assert.match(host.textContent, /can merge only when branch main is at commit 1111111/);
+    assert.doesNotMatch(host.textContent, /Switch to branch/, "never instructs rewinding a branch");
+    assertAppearsBefore(host.textContent, "This drawing review can merge only", "Original proposal",
+      "checkout_changed leads with checkout recovery");
+    assert.ok(findBtn("Abandon drawing review") !== undefined, "unlanded checkout_changed outside open build offers Abandon");
+
+    // Read-only settled/pending states: merge_pending, landing_unavailable, checkout_required.
+    for (const [label, repairValue, badgeText, copyPattern] of [
+      ["merge_pending", { type: "merge_pending", value: { change_id: "chg-repair-1" } }, /Drawing merge pending/, /drawing review merge is still pending.*check status here\./],
+      ["landing_unavailable", { type: "landing_unavailable", value: { change_id: "chg-repair-1" } }, /Drawing review status unavailable/, /couldn’t read the drawing review’s merge status.*Check status to try again/],
+      ["checkout_required", { type: "checkout_required", value: { change_id: "chg-repair-1" } }, /Local branch needed/, /Check out a local branch, then check status/],
+    ]) {
+      refreshes = 0;
+      await render({
+        evidence: drawingReviewEvidence({ separate_repair: repairValue }),
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+      });
+      assert.match(host.textContent, badgeText, `${label} badge`);
+      assert.match(host.textContent, copyPattern, `${label} copy`);
+      assert.equal(findBtn("Abandon drawing review"), undefined, `${label} hides Abandon`);
+      assert.equal(allBtns("Check status").length, 1, `${label} shows one inline Check status button`);
+      assert.match(host.textContent, /Open drawing review/);
+      await React.act(async () => findBtn("Check status").click());
+      assert.equal(refreshes, 1, `${label} Check status invokes onRefresh`);
+    }
 
     const readyToContinueState = {
       evidence: drawingReviewEvidence({
-        separate_repair: { type: "ready_to_continue", value: { change_id: "chg-repair-1", landed_commit: landedCommit } },
+        separate_repair: {
+          type: "ready_to_continue",
+          value: {
+            change_id: "chg-repair-1", branch: "main", commit: landedCommit,
+            landed_commit: landedCommit, continuation_version: "cv-1",
+          },
+        },
         inherited_imports: { type: "checked", value: { occurrences: 2 } },
       }),
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
@@ -35690,7 +35769,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     };
     await render(readyToContinueState);
     assert.match(host.textContent, /Drawings merged/);
-    assert.doesNotMatch(host.textContent, /cccccccc/, "ready_to_continue decision avoids raw commit hash");
+    assert.doesNotMatch(host.textContent, /3333333/, "ready_to_continue at exact landing avoids raw commit hash");
     const continueBtn = findBtn("Continue this feature");
     const continueDescription = document.getElementById(continueBtn.getAttribute("aria-describedby"));
     assert.equal(continueBtn.getAttribute("data-variant"), "primary",
@@ -35708,7 +35787,8 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     assert.equal(document.getElementById(repairAgree.getAttribute("aria-describedby")).className, "highbay-visually-hidden",
       "repair blocker avoids visible duplicate copy below Architecture review while keeping aria-describedby");
 
-    // An unconfirmed Continue keeps focus and lets the person retry the same landing.
+    // An unconfirmed Continue keeps focus, renders Check status as the primary next step
+    // right beside Continue (above Original proposal), and keeps Continue enabled for retry.
     calls.length = 0;
     refreshes = 0;
     refreshHandler = async () => true;
@@ -35719,23 +35799,173 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     assert.equal(calls[0].op, "continue_after_architecture_repair");
     assert.equal(refreshes, 1, "unconfirmed Continue reads saved state");
     assert.equal(document.activeElement, continueBtn, "focus stays on Continue this feature");
+    assert.equal(continueBtn.disabled, false, "Continue remains enabled so retry stays possible");
+    assert.equal(continueBtn.getAttribute("data-variant"), "secondary", "uncertain Continue steps down to secondary");
+    assert.equal(findBtn("Check status").getAttribute("data-variant"), "primary", "Check status leads while write is uncertain");
+    assertAppearsBefore(host.textContent, "Highbay couldn’t confirm whether this feature continued. Check status before trying again.", "Original proposal",
+      "lost-reply Continue status sits right below Continue this feature, above Original proposal");
+    assertAppearsBefore(host.textContent, "Check status", "Original proposal",
+      "Check status sits above Original proposal beside the triggering action");
 
+    // Descendant commit after Highbay merge names current branch and commit once without claiming the merge happened on that branch.
+    await render({
+      evidence: drawingReviewEvidence({
+        separate_repair: {
+          type: "ready_to_continue",
+          value: {
+            change_id: "chg-repair-1", branch: "feature-next", commit: descendantCommit,
+            landed_commit: landedCommit, continuation_version: "cv-2",
+          },
+        },
+        inherited_imports: { type: "checked", value: { occurrences: 2 } },
+      }),
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+      visit: 21,
+    });
+    const readyCopy = host.querySelector(".proposal-architecture-repair p")?.textContent ?? "";
+    assert.match(readyCopy, /The merged drawings \(3333333\) are in the history of feature-next at 4444444\. The Architect will update this proposal using that commit\./);
+    assert.equal(readyCopy.match(/feature-next at 4444444/g)?.length, 1, "names current branch and commit once only");
+    assert.doesNotMatch(readyCopy, /merged on feature-next|Switch to branch/, "never claims merge occurred on current branch or asks to rewind");
     requestHandler = async () => ({ ok: true, result: undefined });
-    await React.act(async () => continueBtn.click());
+    await React.act(async () => findBtn("Continue this feature").click());
     assert.equal(calls.at(-1).op, "continue_after_architecture_repair");
     assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1).payload)), {
-      change_id: "chg-feat-1", request_revision: "rev-1", repair_change_id: "chg-repair-1", landed_commit: landedCommit,
+      change_id: "chg-feat-1", request_revision: "rev-1", repair_change_id: "chg-repair-1",
+      branch: "feature-next", commit: descendantCommit, continuation_version: "cv-2",
     });
-    assert.equal(refreshes, 2);
+
+    // External merge outside Highbay: concise outcome copy without repeating badge, Refresh proposal button,
+    // and Check status leading on uncertain reply while retry stays enabled.
+    calls.length = 0;
+    await render({
+      evidence: drawingReviewEvidence({
+        separate_repair: {
+          type: "external_merge",
+          value: { change_id: "chg-repair-1", branch: "main", commit: descendantCommit, continuation_version: "cv-ext" },
+        },
+        inherited_imports: { type: "checked", value: { occurrences: 1 } },
+      }),
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+      visit: 22,
+    });
+    const extCopy = host.querySelector(".proposal-architecture-repair p")?.textContent ?? "";
+    assert.match(host.textContent, /Drawings merged outside Highbay/);
+    assert.match(extCopy, /The Architect will update this proposal using main at 4444444\./);
+    assert.equal(extCopy.match(/main at 4444444/g)?.length, 1, "external_merge names branch and commit once only");
+    assert.match(extCopy, /Refreshing doesn’t accept any import exceptions\./);
+    assert.doesNotMatch(extCopy, /outside Highbay|didn’t verify|never tested|Switch to branch/, "external_merge body avoids repeating badge");
+    assert.equal(findBtn("Abandon drawing review"), undefined);
+    requestHandler = async () => ({ ok: false, kind: "server", status: 503, message: "Uncertain." });
+    await React.act(async () => findBtn("Refresh proposal").click());
+    assert.match(host.textContent, /Highbay couldn’t confirm whether the proposal refresh started\. Check status before trying again\./);
+    assert.equal(findBtn("Check status").getAttribute("data-variant"), "primary", "Check status leads on uncertain Refresh proposal");
+    assert.equal(findBtn("Refresh proposal").disabled, false, "Refresh proposal remains enabled for retry");
+    assert.equal(findBtn("Refresh proposal").getAttribute("data-variant"), "secondary", "uncertain Refresh proposal steps down to secondary");
+    requestHandler = async () => ({ ok: true, result: undefined });
+    await React.act(async () => findBtn("Refresh proposal").click());
+    assert.equal(calls.length, 2, "retrying Refresh proposal after uncertain reply sends a second request");
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), {
+      op: "continue_after_architecture_repair",
+      payload: {
+        change_id: "chg-feat-1", request_revision: "rev-1", repair_change_id: "chg-repair-1",
+        branch: "main", commit: descendantCommit, continuation_version: "cv-ext",
+      },
+    });
+
+    // New checkout without confirmed drawing merge: Refresh proposal names exact current branch/commit once with no stale hint.
+    calls.length = 0;
+    await render({
+      evidence: drawingReviewEvidence({
+        separate_repair: {
+          type: "new_checkout",
+          value: { change_id: "chg-repair-1", branch: "feature-next", commit: commitB, continuation_version: "cv-new" },
+        },
+      }),
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+      visit: 23,
+    });
+    const newCheckoutCopy = host.querySelector(".proposal-architecture-repair p")?.textContent ?? "";
+    assert.match(host.textContent, /Checkout changed/);
+    assert.match(newCheckoutCopy, /Highbay couldn’t confirm the drawings were merged into feature-next at 2222222\. The Architect will update this proposal using that commit\./);
+    assert.equal(newCheckoutCopy.match(/feature-next at 2222222/g)?.length, 1, "new_checkout names branch and commit once only");
+    assert.doesNotMatch(newCheckoutCopy, /start a fresh proposal|Switch to branch/);
+    assert.equal(findBtn("Abandon drawing review"), undefined);
+    await React.act(async () => findBtn("Refresh proposal").click());
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), {
+      op: "continue_after_architecture_repair",
+      payload: {
+        change_id: "chg-feat-1", request_revision: "rev-1", repair_change_id: "chg-repair-1",
+        branch: "feature-next", commit: commitB, continuation_version: "cv-new",
+      },
+    });
+
+    // revising_feature: notice continue (Send to Architect), notice retry (Retry notification), and notice none (running vs stopped Architect).
+    calls.length = 0;
+    await render({
+      evidence: drawingReviewEvidence({
+        separate_repair: {
+          type: "revising_feature",
+          value: { change_id: "chg-repair-1", branch: "main", commit: descendantCommit, continuation_version: "cv-2", notice: "continue" },
+        },
+      }),
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
+      visit: 24,
+    });
+    assert.match(host.textContent, /Proposal waiting/);
+    assert.match(host.textContent, /still needs to notify the Architect/);
+    await React.act(async () => findBtn("Send to Architect").click());
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), {
+      op: "send_brief_to_architect",
+      payload: { change_id: "chg-feat-1" },
+    });
+
+    calls.length = 0;
+    await render({
+      evidence: drawingReviewEvidence({
+        separate_repair: {
+          type: "revising_feature",
+          value: { change_id: "chg-repair-1", branch: "main", commit: descendantCommit, continuation_version: "cv-2", notice: "retry" },
+        },
+      }),
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
+      visit: 24,
+    });
+    assert.match(host.textContent, /couldn’t confirm whether the Architect received the notification/);
+    await React.act(async () => findBtn("Retry notification").click());
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), {
+      op: "send_brief_to_architect",
+      payload: { change_id: "chg-feat-1" },
+    });
 
     await render({
       evidence: drawingReviewEvidence({
-        separate_repair: { type: "revising_feature", value: { change_id: "chg-repair-1", landed_commit: landedCommit } },
+        separate_repair: {
+          type: "revising_feature",
+          value: { change_id: "chg-repair-1", branch: "main", commit: descendantCommit, continuation_version: "cv-2", notice: "none" },
+        },
       }),
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
-      visit: 21,
+      visit: 24,
     });
-    assert.match(host.textContent, /Refreshing proposal/);
+    assert.match(host.textContent, /Waiting for the Architect to update this proposal on main at 4444444\./);
+
+    let openedModels = 0;
+    await render({
+      evidence: drawingReviewEvidence({
+        separate_repair: {
+          type: "revising_feature",
+          value: { change_id: "chg-repair-1", branch: "main", commit: descendantCommit, continuation_version: "cv-2", notice: "none" },
+        },
+      }),
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
+      onOpenModels: () => { openedModels += 1; },
+      visit: 24,
+    });
+    assert.match(host.textContent, /Proposal waiting/);
+    assert.match(host.textContent, /ready to refresh on main at 4444444, but the Architect isn’t running\. Open Models, then choose Start Architect\./);
+    assert.doesNotMatch(host.textContent, /The Architect is updating/, "never contradicts stopped Architect state");
+    await React.act(async () => findBtn("Open Models").click());
+    assert.equal(openedModels, 1, "Open Models invokes callback when Architect is stopped during refresh");
 
     // Standalone drawing-review blocker (no proposal_architecture payload) links back to original feature.
     await render({
@@ -35790,7 +36020,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     };
     const importsEvidence = drawingReviewEvidence({
       inherited_imports: { type: "checked", value: { occurrences: 18 } },
-      separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1" } },
+      separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1", prerequisites: [] } },
     });
     const choiceBlockers = [{ kind: "architecture_choice", message: "Review and accept the existing imports." }];
     await render({ evidence: importsEvidence, blockers: choiceBlockers });
@@ -35878,7 +36108,7 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
       revision = "rev-1",
       expectedCommit = commitA,
       visit = 1,
-      separateRepair = { type: "available", value: { repair_change_id: "chg-repair-1" } },
+      separateRepair = { type: "available", value: { repair_change_id: "chg-repair-1", prerequisites: [] } },
       blockers = [{ kind: "architecture_choice", message: "Choose whether to include the architecture with this request." }],
     } = overrides;
     return React.createElement(ProposalAgreement, {
@@ -35927,7 +36157,7 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
       assert.equal(navigations.length, 0, "stale available state after 202 must not auto-navigate");
       await render({
         visit: 2,
-        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } },
         blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
       });
       assert.equal(navigations.length, 0, "cleared pending navigation must not fire on a later refresh");
@@ -35935,13 +36165,17 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
 
     await t.test("post-202 Start skips navigation on abandoned, unrelated, non-waiting, or different-visit repairs and navigates once on exact waiting repair", async () => {
       const blockedCases = [
-        ["abandoned repair returning available", { type: "available", value: { repair_change_id: "chg-repair-2" } }, [{ kind: "architecture_choice", message: "Choose." }]],
-        ["unrelated active repair", { type: "waiting", value: { change_id: "chg-repair-2" } }, [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Waiting." }]],
+        ["abandoned repair returning available", { type: "available", value: { repair_change_id: "chg-repair-2", prerequisites: [] } }, [{ kind: "architecture_choice", message: "Choose." }]],
+        ["unrelated active repair", { type: "waiting", value: { change_id: "chg-repair-2", in_open_build: false } }, [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Waiting." }]],
         ["unavailable repair state", { type: "unavailable", value: {} }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Closed." }]],
-        ["checkout_changed merge_repair", { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: commitA, step: "merge_repair" } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }]],
+        ["checkout_changed", { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: commitA, in_open_build: false } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }]],
+        ["merge_pending", { type: "merge_pending", value: { change_id: "chg-repair-1" } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }]],
         ["landing_unavailable", { type: "landing_unavailable", value: { change_id: "chg-repair-1" } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }]],
-        ["ready_to_continue", { type: "ready_to_continue", value: { change_id: "chg-repair-1", landed_commit: landedCommit } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }]],
-        ["revising_feature", { type: "revising_feature", value: { change_id: "chg-repair-1", landed_commit: landedCommit } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }]],
+        ["checkout_required", { type: "checkout_required", value: { change_id: "chg-repair-1" } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }]],
+        ["ready_to_continue", { type: "ready_to_continue", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, landed_commit: landedCommit, continuation_version: "cv-1" } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }]],
+        ["external_merge", { type: "external_merge", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, continuation_version: "cv-2" } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }]],
+        ["new_checkout", { type: "new_checkout", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, continuation_version: "cv-3" } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }]],
+        ["revising_feature", { type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, continuation_version: "cv-1", notice: "none" } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }]],
       ];
       let visitNum = 10;
       for (const [label, refreshedRepair, refreshedBlockers] of blockedCases) {
@@ -35971,7 +36205,7 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
       await React.act(async () => findBtn("Review drawings separately").click());
       await render({
         visit: 31,
-        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } },
         blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
       });
       await React.act(async () => {
@@ -35988,7 +36222,7 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
       refreshHandler = async () => {
         root.render(buildElement({
           visit: 32,
-          separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+          separateRepair: { type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } },
           blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
         }));
         return true;
@@ -36001,10 +36235,13 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
         "confirmed unawaited root.render of exact waiting repair on same visit navigates once");
     });
 
-    await t.test("unconfirmed Continue settles only on exact revising_feature or refresh_feature checkout_changed", async () => {
+    await t.test("unconfirmed Continue settles only on exact revising_feature branch+commit or newer revision, and unconfirmed Notify settles only on notice none", async () => {
       const readyProps = {
         visit: 40,
-        separateRepair: { type: "ready_to_continue", value: { change_id: "chg-repair-1", landed_commit: landedCommit } },
+        separateRepair: {
+          type: "ready_to_continue",
+          value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, landed_commit: landedCommit, continuation_version: "cv-1" },
+        },
         blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
       };
       await render(readyProps);
@@ -36015,13 +36252,15 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
       assert.doesNotMatch(host.textContent, /couldn’t continue|Uncertain\./);
 
       const nonAffirmative = [
-        ["checkout_changed(continue_feature)", { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, step: "continue_feature" } }],
+        ["checkout_changed", { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, in_open_build: false } }],
         ["landing_unavailable", { type: "landing_unavailable", value: { change_id: "chg-repair-1" } }],
         ["unavailable", { type: "unavailable", value: {} }],
-        ["revising_feature wrong commit", { type: "revising_feature", value: { change_id: "chg-repair-1", landed_commit: otherCommit } }],
-        ["revising_feature wrong repair", { type: "revising_feature", value: { change_id: "chg-repair-2", landed_commit: landedCommit } }],
-        ["checkout_changed(refresh_feature) wrong commit", { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: otherCommit, step: "refresh_feature" } }],
-        ["checkout_changed(refresh_feature) wrong repair", { type: "checkout_changed", value: { change_id: "chg-repair-2", branch: "main", commit: landedCommit, step: "refresh_feature" } }],
+        ["revising_feature wrong commit", { type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: otherCommit, continuation_version: "cv-1", notice: "none" } }],
+        ["revising_feature wrong branch", { type: "revising_feature", value: { change_id: "chg-repair-1", branch: "other", commit: landedCommit, continuation_version: "cv-1", notice: "none" } }],
+        ["revising_feature wrong continuation_version (A->B->A)", { type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, continuation_version: "cv-other", notice: "none" } }],
+        ["revising_feature wrong repair", { type: "revising_feature", value: { change_id: "chg-repair-2", branch: "main", commit: landedCommit, continuation_version: "cv-1", notice: "none" } }],
+        ["external_merge same commit", { type: "external_merge", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, continuation_version: "cv-2" } }],
+        ["new_checkout same commit", { type: "new_checkout", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, continuation_version: "cv-3" } }],
       ];
       for (const [label, nextRepair] of nonAffirmative) {
         await render({
@@ -36033,32 +36272,70 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
           `${label} must not falsely settle unconfirmed Continue`);
       }
 
-      // Affirmative checkout_changed(refresh_feature) with exact repair + commit settles it.
+      // Affirmative revising_feature with exact repair + branch + commit + continuation_version settles it.
       await render({
         visit: 40,
-        separateRepair: { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, step: "refresh_feature" } },
-        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
-      });
-      assert.doesNotMatch(host.textContent, /couldn’t confirm/,
-        "matching checkout_changed(refresh_feature) affirmatively settles unconfirmed Continue");
-
-      // Affirmative revising_feature with exact repair + commit also settles it.
-      await render({ ...readyProps, visit: 41 });
-      await React.act(async () => findBtn("Continue this feature").click());
-      assert.match(host.textContent, /Highbay couldn’t confirm whether this feature continued\./);
-      await render({
-        visit: 41,
-        separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-1", landed_commit: landedCommit } },
+        separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, continuation_version: "cv-1", notice: "none" } },
         blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
       });
       assert.doesNotMatch(host.textContent, /couldn’t confirm/,
         "matching revising_feature affirmatively settles unconfirmed Continue");
+
+      // Refreshing proposal (external_merge) uses refresh wording when unconfirmed and settles when revision advances.
+      await render({
+        visit: 41,
+        separateRepair: {
+          type: "external_merge",
+          value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, continuation_version: "cv-ext" },
+        },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+      });
+      await React.act(async () => findBtn("Refresh proposal").click());
+      assert.match(host.textContent, /Highbay couldn’t confirm whether the proposal refresh started\./);
+      await render({
+        visit: 41,
+        revision: "rev-2",
+        separateRepair: { type: "unavailable", value: {} },
+        blockers: [],
+      });
+      assert.doesNotMatch(host.textContent, /couldn’t confirm/,
+        "newer refreshed proposal revision clears unconfirmed Continue");
+
+      // Unconfirmed Send to Architect settles only on matching revising_feature with same continuation_version and notice none.
+      await render({
+        visit: 42,
+        separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, continuation_version: "cv-n1", notice: "continue" } },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
+      });
+      await React.act(async () => findBtn("Send to Architect").click());
+      assert.match(host.textContent, /Highbay couldn’t confirm whether the Architect was notified\./);
+      await render({
+        visit: 42,
+        separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, continuation_version: "cv-n1", notice: "retry" } },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
+      });
+      assert.match(host.textContent, /Highbay couldn’t confirm whether the Architect was notified\./,
+        "notice retry does not falsely settle unconfirmed Send to Architect");
+      await render({
+        visit: 42,
+        separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, continuation_version: "cv-n2", notice: "none" } },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
+      });
+      assert.match(host.textContent, /Highbay couldn’t confirm whether the Architect was notified\./,
+        "different continuation_version does not falsely settle unconfirmed Send to Architect");
+      await render({
+        visit: 42,
+        separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, continuation_version: "cv-n1", notice: "none" } },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
+      });
+      assert.doesNotMatch(host.textContent, /couldn’t confirm/,
+        "revising_feature matching continuation_version and notice none affirmatively settles unconfirmed Send to Architect");
     });
 
     await t.test("unconfirmed Abandon never settles on unavailable and settles only affirmatively", async () => {
       const waitingProps = (visit) => ({
         visit,
-        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } },
         blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
       });
       const triggerUnconfirmedAbandon = async (visit) => {
@@ -36100,7 +36377,7 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
       await triggerUnconfirmedAbandon(51);
       await render({
         visit: 51,
-        separateRepair: { type: "waiting", value: { change_id: "chg-repair-2" } },
+        separateRepair: { type: "waiting", value: { change_id: "chg-repair-2", in_open_build: false } },
         blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Waiting." }],
       });
       assert.doesNotMatch(host.textContent, /couldn’t confirm/, "different active repair affirmatively settles Abandon");
@@ -36109,10 +36386,41 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
       await triggerUnconfirmedAbandon(52);
       await render({
         visit: 52,
-        separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2" } },
+        separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2", prerequisites: [] } },
         blockers: [{ kind: "architecture_choice", message: "Choose." }],
       });
       assert.doesNotMatch(host.textContent, /couldn’t confirm/, "available affirmatively settles Abandon");
+
+      // Linked states for the same review (new_checkout / checkout_required) do NOT falsely settle Abandon.
+      await triggerUnconfirmedAbandon(53);
+      for (const [label, sameReviewRepair] of [
+        ["new_checkout same review", { type: "new_checkout", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, continuation_version: "cv-ab" } }],
+        ["checkout_required same review", { type: "checkout_required", value: { change_id: "chg-repair-1" } }],
+      ]) {
+        await render({
+          visit: 53,
+          separateRepair: sameReviewRepair,
+          blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+        });
+        assert.match(host.querySelector(".proposal-architecture-feedback")?.textContent ?? "",
+          /Highbay couldn’t confirm whether the separate drawing review was abandoned\./,
+          `${label} keeps same review linked and must not falsely settle Abandon`);
+      }
+
+      // Unlinked post-abandon states (starting_checkout_changed / blocked) affirmatively settle Abandon.
+      for (const [visitNum, unlinkedRepair] of [
+        [54, { type: "starting_checkout_changed", value: { starting_commit: commitA } }],
+        [55, { type: "blocked", value: { reason: "test_layout" } }],
+      ]) {
+        await triggerUnconfirmedAbandon(visitNum);
+        await render({
+          visit: visitNum,
+          separateRepair: unlinkedRepair,
+          blockers: [{ kind: "architecture_choice", message: "Choose." }],
+        });
+        assert.equal(host.querySelector(".proposal-architecture-feedback"), null,
+          `${unlinkedRepair.type} affirmatively settles Abandon`);
+      }
       assert.equal(window.localStorage.length, 0);
     });
 
@@ -36126,7 +36434,7 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
       assert.match(host.textContent, /Highbay couldn’t confirm whether the separate drawing review started\./);
 
       for (const [label, nextRepair, blockers] of [
-        ["same available target", { type: "available", value: { repair_change_id: "chg-repair-1" } }, [{ kind: "architecture_choice", message: "Choose." }]],
+        ["same available target", { type: "available", value: { repair_change_id: "chg-repair-1", prerequisites: [] } }, [{ kind: "architecture_choice", message: "Choose." }]],
         ["unavailable", { type: "unavailable", value: {} }, [{ kind: "architecture_repair", message: "Closed." }]],
         ["needs_finished_flow", { type: "needs_finished_flow", value: {} }, [{ kind: "architecture_choice", message: "Choose." }]],
       ]) {
@@ -36138,7 +36446,7 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
       // Affirmative waiting settles unconfirmed Start.
       await render({
         visit: 60,
-        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } },
         blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
       });
       assert.doesNotMatch(host.textContent, /couldn’t confirm/, "waiting affirmatively settles unconfirmed Start");
@@ -36149,7 +36457,7 @@ test("proposal architecture repair guards post-202 navigation and settles unconf
       assert.match(host.textContent, /Highbay couldn’t confirm whether the separate drawing review started\./);
       await render({
         visit: 61,
-        separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2" } },
+        separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2", prerequisites: [] } },
         blockers: [{ kind: "architecture_choice", message: "Choose." }],
       });
       assert.doesNotMatch(host.textContent, /couldn’t confirm/,
@@ -36185,7 +36493,7 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
     separate_repair: separateRepair,
   });
   const render = ({
-    separateRepair = { type: "available", value: { repair_change_id: "chg-repair-1" } },
+    separateRepair = { type: "available", value: { repair_change_id: "chg-repair-1", prerequisites: [] } },
     blockers = [{ kind: "architecture_choice", message: "Choose how to handle the architecture." }],
     blocker = undefined,
     prominent = true,
@@ -36250,17 +36558,17 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
     assert.equal(window.localStorage.length, 0, "consent never writes localStorage");
     assert.equal(window.sessionStorage.length, 0, "consent never writes sessionStorage");
 
-    await render({ separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2" } } });
+    await render({ separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2", prerequisites: [] } } });
     assert.equal(box().checked, false, "changing separate_repair target ID resets consent");
     assert.equal(buttonNamed("Agree and build").disabled, true, "Agree locks again until re-checked");
 
     await React.act(async () => { box().click(); });
     assert.equal(box().checked, true);
     await render({
-      separateRepair: { type: "waiting", value: { change_id: "chg-repair-2" } },
+      separateRepair: { type: "waiting", value: { change_id: "chg-repair-2", in_open_build: false } },
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Waiting on drawing review." }],
     });
-    await render({ separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2" } } });
+    await render({ separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2", prerequisites: [] } } });
     assert.equal(box().checked, false, "returning from waiting resets consent");
 
     // 2. Old-tab Reload disables all drawing-review writes and consent checkbox (0 POSTs) while keeping GET file reads open.
@@ -36276,14 +36584,28 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
 
     await render({
       reload: true,
-      separateRepair: { type: "ready_to_continue", value: { change_id: "chg-repair-2", landed_commit: landed } },
+      separateRepair: { type: "ready_to_continue", value: { change_id: "chg-repair-2", branch: "main", commit: landed, landed_commit: landed, continuation_version: "cv-1" } },
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Continue after drawing review." }],
     });
     assert.equal(buttonNamed("Continue this feature").disabled, true, "old tab disables Continue this feature");
 
     await render({
       reload: true,
-      separateRepair: { type: "waiting", value: { change_id: "chg-repair-2" } },
+      separateRepair: { type: "external_merge", value: { change_id: "chg-repair-2", branch: "main", commit: landed, continuation_version: "cv-ext" } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Refresh after drawing review." }],
+    });
+    assert.equal(buttonNamed("Refresh proposal").disabled, true, "old tab disables Refresh proposal");
+
+    await render({
+      reload: true,
+      separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-2", branch: "main", commit: landed, continuation_version: "cv-1", notice: "retry" } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Refreshing." }],
+    });
+    assert.equal(buttonNamed("Retry notification").disabled, true, "old tab disables Retry notification");
+
+    await render({
+      reload: true,
+      separateRepair: { type: "waiting", value: { change_id: "chg-repair-2", in_open_build: false } },
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Waiting on drawing review." }],
     });
     const abandonOpener = buttonNamed("Abandon drawing review");
@@ -36302,31 +36624,31 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
     assert.equal(refreshes, 0, "reload refusal skips onRefresh");
     assert.equal(host.querySelector('[role="alert"]'), null, "reload refusal adds no duplicate alert");
 
-    // 3b. Stale 409 refresh failure keeps alert + in-place Refresh status (no page-reload instruction),
+    // 3b. Stale 409 refresh failure keeps alert + in-place Check status (no page-reload instruction),
     // preserves unresolved alert across unrelated GET reads, recovers cleanly onto superseding target
     // moving focus to the heading, and clears resolved status on consent toggle.
     const archHeading = () => host.querySelector("h3.proposal-architecture-title");
     refreshes = 0;
     refreshResult = false;
     nextResponse = { ok: false, kind: "server", status: 409, message: "This architecture repair is closed. Reopen the current feature proposal." };
-    await render({ visit: 2, separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2" } } });
+    await render({ visit: 2, separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2", prerequisites: [] } } });
     await React.act(async () => { buttonNamed("Review drawings separately").click(); });
     assert.equal(refreshes, 1);
-    assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /couldn’t refresh its status/);
+    assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /couldn’t load its current status\. Check status to try again\./);
     assert.doesNotMatch(host.textContent, /Reopen the current feature proposal|Reload this page/);
     // Unrelated GET read must not hide unresolved refresh failure.
     await React.act(async () => { buttonNamed("Review affected files").click(); });
-    assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /couldn’t refresh its status/,
+    assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /couldn’t load its current status/,
       "unrelated file read does not hide unresolved refresh failure");
-    // Retry Refresh status fails once -> stays mounted & focused; then succeeds with newer target -> calm status + heading focus.
-    const refreshBtn = buttonNamed("Refresh status");
+    // Retry Check status fails once -> stays mounted & focused; then succeeds with newer target -> calm status + heading focus.
+    const refreshBtn = buttonNamed("Check status");
     refreshBtn.focus();
     await React.act(async () => { refreshBtn.click(); });
-    assert.equal(document.activeElement, refreshBtn, "failed Refresh status keeps focus");
+    assert.equal(document.activeElement, refreshBtn, "failed Check status keeps focus");
     let resolveRecovery;
     refreshResult = () => new Promise((resolve) => { resolveRecovery = resolve; });
     await React.act(async () => { refreshBtn.click(); });
-    await render({ visit: 2, separateRepair: { type: "available", value: { repair_change_id: "chg-repair-3" } } });
+    await render({ visit: 2, separateRepair: { type: "available", value: { repair_change_id: "chg-repair-3", prerequisites: [] } } });
     await React.act(async () => {
       resolveRecovery(true);
       await Promise.resolve();
@@ -36334,7 +36656,7 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
     await new Promise((r) => queueMicrotask(r));
     assert.equal(host.querySelector('[role="alert"]'), null, "confirmed superseding recovery clears red alert");
     assert.match(host.querySelector('[role="status"]')?.textContent ?? "", /The drawing review changed\. Highbay couldn’t start that review\./);
-    assert.equal(document.activeElement === archHeading(), true, "removing recovered Refresh status moves focus to heading");
+    assert.equal(document.activeElement === archHeading(), true, "removing recovered Check status moves focus to heading");
     // Toggling consent clears the resolved status cleanly (leaving the open affected-files pane intact).
     await React.act(async () => { box().click(); });
     assert.doesNotMatch(host.querySelector("section.proposal-architecture")?.textContent ?? "", /The drawing review changed\./,
@@ -36344,21 +36666,21 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
     refreshResult = true;
     await render({
       visit: 3,
-      separateRepair: { type: "ready_to_continue", value: { change_id: "chg-repair-2", landed_commit: landed } },
+      separateRepair: { type: "ready_to_continue", value: { change_id: "chg-repair-2", branch: "main", commit: landed, landed_commit: landed, continuation_version: "cv-1" } },
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Continue." }],
     });
     buttonNamed("Continue this feature").focus();
     await render({
       visit: 3,
-      separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-2", landed_commit: landed } },
+      separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-2", branch: "main", commit: landed, continuation_version: "cv-1", notice: "none" } },
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Refreshing." }],
     });
     await new Promise((r) => queueMicrotask(r));
     assert.equal(document.activeElement === archHeading(), true, "Continue unmount moves focus to Architecture review heading");
 
     for (const [separateRepair, dismissWithEscape] of [
-      [{ type: "waiting", value: { change_id: "chg-repair-2" } }, false],
-      [{ type: "checkout_changed", value: { change_id: "chg-repair-2", branch: "main", commit, step: "merge_repair" } }, true],
+      [{ type: "waiting", value: { change_id: "chg-repair-2", in_open_build: false } }, false],
+      [{ type: "checkout_changed", value: { change_id: "chg-repair-2", branch: "main", commit, in_open_build: false } }, true],
     ]) {
       await render({ visit: 3, separateRepair, blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Waiting." }] });
       const opener = buttonNamed("Abandon drawing review");
@@ -36377,21 +36699,21 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
 
     await render({
       visit: 3,
-      separateRepair: { type: "waiting", value: { change_id: "chg-repair-2" } },
+      separateRepair: { type: "waiting", value: { change_id: "chg-repair-2", in_open_build: false } },
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Waiting." }],
     });
     buttonNamed("Abandon drawing review").focus();
     await React.act(async () => buttonNamed("Abandon drawing review").click());
     const abandoning = document.querySelector("#workspace-abandon-architecture-repair[open]");
     buttonNamed("Abandon drawing review", abandoning).focus();
-    await render({ visit: 3, separateRepair: { type: "available", value: { repair_change_id: "chg-repair-3" } } });
+    await render({ visit: 3, separateRepair: { type: "available", value: { repair_change_id: "chg-repair-3", prerequisites: [] } } });
     await new Promise((r) => queueMicrotask(r));
     assert.equal(document.activeElement === archHeading(), true, "Abandon unmount moves focus to Architecture review heading");
 
     buttonNamed("Review drawings separately").focus();
     await render({
       visit: 3,
-      separateRepair: { type: "waiting", value: { change_id: "chg-repair-3" } },
+      separateRepair: { type: "waiting", value: { change_id: "chg-repair-3", in_open_build: false } },
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-3", message: "Waiting." }],
     });
     await new Promise((r) => queueMicrotask(r));
@@ -36401,7 +36723,7 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
     // and refused 422 Abandon keeps its alert accessible even across unrelated file reads.
     await render({
       visit: 3,
-      separateRepair: { type: "waiting", value: { change_id: "chg-repair-4" } },
+      separateRepair: { type: "waiting", value: { change_id: "chg-repair-4", in_open_build: false } },
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-4", message: "Waiting." }],
     });
     assert.equal(document.querySelector("#workspace-abandon-architecture-repair")?.hasAttribute("open"), false,
@@ -36416,12 +36738,12 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
     assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /Take the drawing review out of the open build first\./,
       "unrelated file read keeps unresolved 422 alert visible");
 
-    const liveRepair = (visit, separateRepair = { type: "waiting", value: { change_id: "chg-repair-live" } }) => ({
+    const liveRepair = (visit, separateRepair = { type: "waiting", value: { change_id: "chg-repair-live", in_open_build: false } }) => ({
       visit, separateRepair,
       blockers: [{ kind: "architecture_repair", target_key: separateRepair.value.change_id, message: "Waiting." }],
     });
-    const checkoutStep = (step, at) => ({
-      type: "checkout_changed", value: { change_id: "chg-repair-live", branch: "main", commit: at, step },
+    const checkoutStep = (at) => ({
+      type: "checkout_changed", value: { change_id: "chg-repair-live", branch: "main", commit: at, in_open_build: false },
     });
     const openAbandonDialog = () => React.act(async () => buttonNamed("Abandon drawing review").click());
     const openConfirmation = () => document.querySelector("#workspace-abandon-architecture-repair[open]");
@@ -36431,7 +36753,7 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
       const opener = buttonNamed("Abandon drawing review");
       await openAbandonDialog();
       buttonNamed("Keep waiting", openConfirmation()).focus();
-      await render(liveRepair(5, checkoutStep("merge_repair", commit)));
+      await render(liveRepair(5, checkoutStep(commit)));
       assert.equal(buttonNamed("Abandon drawing review") === opener, true, "checkout update keeps the opening button mounted");
       await React.act(async () => openConfirmation().dispatchEvent(new window.Event("cancel", { cancelable: true })));
       assert.equal(openConfirmation() === null, true);
@@ -36452,26 +36774,26 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
       assert.ok(openConfirmation(), "the restored action can open a fresh confirmation");
     });
 
-    await t.test("Abandon feedback follows the checkout step and cannot revive a replaced repair", async () => {
+    await t.test("Abandon feedback follows the target transition and cannot revive a replaced repair", async () => {
       calls.length = 0;
-      await render(liveRepair(7, checkoutStep("merge_repair", commit)));
+      await render(liveRepair(7, checkoutStep(commit)));
       await openAbandonDialog();
       let settleAbandon;
       nextResponse = () => new Promise((resolve) => { settleAbandon = resolve; });
       await React.act(async () => buttonNamed("Abandon drawing review", openConfirmation()).click());
-      await render(liveRepair(7, checkoutStep("continue_feature", landed)));
-      await React.act(async () => settleAbandon({ ok: false, kind: "server", status: 409, message: "The architecture repair already landed." }));
-      assert.equal(host.querySelector('[role="alert"]') === null, true, "a changed checkout step supersedes the old refusal");
+      await render(liveRepair(7, { type: "ready_to_continue", value: { change_id: "chg-repair-live", branch: "main", commit: landed, landed_commit: landed, continuation_version: "cv-1" } }));
+      await React.act(async () => settleAbandon({ ok: false, kind: "server", status: 409, message: "The drawing review already landed." }));
+      assert.equal(host.querySelector('[role="alert"]') === null, true, "a changed repair state supersedes the old refusal");
       assert.match(host.querySelector('[role="status"]')?.textContent ?? "", /The drawing review changed/);
 
-      const replacement = { type: "waiting", value: { change_id: "chg-repair-replacement" } };
+      const replacement = { type: "waiting", value: { change_id: "chg-repair-replacement", in_open_build: false } };
       await render(liveRepair(7, replacement));
       assert.equal(openConfirmation() === null, true, "the replacement can only open by a fresh click");
       assert.deepEqual(calls.map(({ payload }) => payload.repair_change_id), ["chg-repair-live"]);
       await openAbandonDialog();
       nextResponse = () => new Promise((resolve) => { settleAbandon = resolve; });
       await React.act(async () => buttonNamed("Abandon drawing review", openConfirmation()).click());
-      await render(liveRepair(7, { type: "waiting", value: { change_id: "chg-repair-new" } }));
+      await render(liveRepair(7, { type: "waiting", value: { change_id: "chg-repair-new", in_open_build: false } }));
       await React.act(async () => settleAbandon({ ok: false, kind: "server", status: 503, message: "Outcome unknown." }));
       assert.equal(openConfirmation() === null, true, "the previous write's reply leaves the new repair closed");
       assert.doesNotMatch(host.querySelector("section.proposal-architecture").textContent, /couldn’t confirm/);
@@ -36482,10 +36804,20 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
     await render({
       visit: 4,
       prominent: false,
-      separateRepair: { type: "ready_to_continue", value: { change_id: "chg-repair-3", landed_commit: landed } },
+      separateRepair: { type: "ready_to_continue", value: { change_id: "chg-repair-3", branch: "main", commit: landed, landed_commit: landed, continuation_version: "cv-3" } },
       blockers: [{ kind: "architecture_repair", target_key: "chg-repair-3", message: "Continue." }],
     });
     assert.equal(host.querySelector('[data-primary-action="true"]'), null, "Continue stays secondary when Open in Work leads");
+    await render({
+      visit: 4,
+      prominent: false,
+      separateRepair: { type: "external_merge", value: { change_id: "chg-repair-3", branch: "main", commit: landed, continuation_version: "cv-4" } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-3", message: "Refresh." }],
+    });
+    assert.equal(host.querySelector('[data-primary-action="true"]'), null, "Refresh proposal stays secondary when Open in Work leads");
+    nextResponse = { ok: false, kind: "server", status: 503, message: "Uncertain." };
+    await React.act(async () => { buttonNamed("Refresh proposal").click(); });
+    assert.equal(host.querySelector('[data-primary-action="true"]'), null, "Check status stays secondary when Open in Work leads");
     await render({ visit: 4, prominent: false });
     await React.act(async () => { box().click(); });
     assert.equal(host.querySelector('[data-primary-action="true"]'), null, "Agree and Review drawings separately stay secondary when Open in Work leads");
@@ -36632,8 +36964,9 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
   try {
     // 1. Passive states: Work names the wait and opens the exact proposal; Needs you stays absent.
     for (const [separateRepair, expectedLabel] of [
-      [{ type: "waiting", value: { change_id: "chg-repair-1" } }, "Waiting on drawing review"],
-      [{ type: "revising_feature", value: { change_id: "chg-repair-1", landed_commit: merged } }, "Refreshing proposal"],
+      [{ type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } }, "Waiting on drawing review"],
+      [{ type: "merge_pending", value: { change_id: "chg-repair-1" } }, "Drawing merge pending"],
+      [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "none" } }, "Proposal waiting"],
     ]) {
       navigations.length = 0;
       await renderBoth({ separateRepair, inNeedsYou: false });
@@ -36652,7 +36985,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
 
     // 2. Deferred waiting proposal keeps its passive drawing-review step in Work.
     await renderBoth({
-      separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+      separateRepair: { type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } },
       inNeedsYou: false,
       deferral: { agreement_ready: false, question_keys: [] },
     });
@@ -36661,11 +36994,16 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
     assert.match(deferredRow.textContent, /Kept for later · Waiting on drawing review/);
 
     // 3. Actionable states: Work and Needs you agree verbatim, both open the exact proposal,
-    // and Needs you never adds a one-click Continue button without reviewing.
+    // and Needs you never adds a one-click Continue/Refresh button without reviewing.
     for (const [separateRepair, expectedLabel] of [
-      [{ type: "ready_to_continue", value: { change_id: "chg-repair-1", landed_commit: merged } }, "Drawings merged · Continue this feature"],
-      [{ type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit, step: "merge_repair" } }, "Checkout changed"],
-      [{ type: "landing_unavailable", value: { change_id: "chg-repair-1" } }, "Couldn’t confirm the merge"],
+      [{ type: "ready_to_continue", value: { change_id: "chg-repair-1", branch: "main", commit: merged, landed_commit: merged, continuation_version: "cv-1" } }, "Drawings merged · Continue this feature"],
+      [{ type: "external_merge", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-ext" } }, "Drawings merged outside Highbay · Refresh proposal"],
+      [{ type: "new_checkout", value: { change_id: "chg-repair-1", branch: "feature-b", commit: merged, continuation_version: "cv-new" } }, "Checkout changed · Refresh proposal"],
+      [{ type: "checkout_required", value: { change_id: "chg-repair-1" } }, "Local branch needed"],
+      [{ type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit, in_open_build: false } }, "Checkout changed"],
+      [{ type: "landing_unavailable", value: { change_id: "chg-repair-1" } }, "Drawing review status unavailable"],
+      [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "continue" } }, "Proposal waiting · Send to Architect"],
+      [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "retry" } }, "Proposal waiting · Retry notification"],
     ]) {
       navigations.length = 0;
       await renderBoth({ separateRepair, inNeedsYou: true });
@@ -36679,8 +37017,8 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
       assert.match(trayRow.textContent, new RegExp(expectedLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
       assert.doesNotMatch(workRow.textContent, /Review design/, "actionable drawing-review row overrides generic Review design");
       assert.doesNotMatch(trayRow.textContent, /Review proposal/, "actionable Needs you row overrides generic Review proposal");
-      assert.equal([...(tray?.querySelectorAll("button") ?? [])].some((b) => /continue this feature/i.test(b.textContent ?? "")), false,
-        "Needs you never adds a shortcut Continue button");
+      assert.equal([...(tray?.querySelectorAll("button") ?? [])].some((b) => /continue this feature|refresh proposal/i.test(b.textContent ?? "")), false,
+        "Needs you never adds a shortcut Continue or Refresh button");
       await React.act(async () => { workRow.click(); });
       await React.act(async () => { trayRow.click(); });
       assert.deepEqual(JSON.parse(JSON.stringify(navigations)), [
@@ -36714,7 +37052,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
         {
           change_id: "chg-feat-1", summary: "Keep refunds bounded", state: "proposal", request_revision: "rev-1",
           actions: { notice: "none", plan: false, start: false },
-          separate_repair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+          separate_repair: { type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } },
         },
         {
           change_id: "chg-repair-1", summary: "Review the existing architecture drawings. Show the committed systems...", state: "reading",
@@ -36723,7 +37061,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
         {
           change_id: "chg-feat-2", summary: "Limit merchant retry bursts", state: "proposal", request_revision: "rev-2",
           actions: { notice: "none", plan: false, start: false },
-          separate_repair: { type: "waiting", value: { change_id: "chg-repair-2" } },
+          separate_repair: { type: "waiting", value: { change_id: "chg-repair-2", in_open_build: true } },
         },
         {
           change_id: "chg-repair-2", summary: "Review the existing architecture drawings. Show the committed systems...", state: "brief_saved",
@@ -36732,7 +37070,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
         {
           change_id: "chg-feat-3", summary: "Add payout webhooks", state: "proposal", request_revision: "rev-3",
           actions: { notice: "none", plan: false, start: false },
-          separate_repair: { type: "waiting", value: { change_id: "chg-repair-3" } },
+          separate_repair: { type: "waiting", value: { change_id: "chg-repair-3", in_open_build: false } },
         },
         {
           change_id: "chg-repair-3", summary: "Add missing billing service context diagram", state: "proposal", request_revision: "rev-r3",
@@ -36741,7 +37079,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
         {
           change_id: "chg-feat-4", summary: "Export audit logs", state: "proposal", request_revision: "rev-4",
           actions: { notice: "none", plan: false, start: false },
-          separate_repair: { type: "available", value: { repair_change_id: "chg-unaccepted" } },
+          separate_repair: { type: "available", value: { repair_change_id: "chg-unaccepted", prerequisites: [] } },
         },
         {
           change_id: "chg-unaccepted", summary: "Unaccepted brief stays as-is", state: "reading",
