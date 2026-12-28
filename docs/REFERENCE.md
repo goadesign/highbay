@@ -4214,8 +4214,9 @@ the `eval/go.mod` and `eval/go.sum` the command needs. The project design and
 the test module must select the same version of each module the design loads.
 If they differ, the refresh fails and the `diagnostic` lists both versions of
 each one. When every difference is a released module that the project selects
-at an older version, the `diagnostic` also gives the `go get` command to run in
-the folder that holds the draft's `go.mod`. An existing `eval/` is not changed.
+at an older version, the Architect's result also gives a `go get -modfile`
+command. It runs in the project folder and changes only the draft's `go.mod`
+and `go.sum`. An existing `eval/` is not changed.
 
 #### `update_draft`
 

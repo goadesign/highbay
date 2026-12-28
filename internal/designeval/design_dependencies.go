@@ -101,39 +101,41 @@ func (e *suiteDependencyError) Error() string {
 	return strings.Join(lines, "\n")
 }
 
-// remedy states both selections of each dependency, without checksums. It
-// gives no command, because callers differ in who may change the project.
+// remedy states both selections of each dependency, without checksums, as one
+// paragraph for a page. It gives no command, because callers differ in who
+// may change the project.
 func (e *suiteDependencyError) remedy() string {
-	var b strings.Builder
-	b.WriteString("\nThe test module and the project design must use the same dependency versions:")
+	selections := make([]string, 0, len(e.differences))
 	for _, d := range e.differences {
 		agreed, _, _ := strings.Cut(d.agreed, "#")
 		suite, _, _ := strings.Cut(d.suite, "#")
-		fmt.Fprintf(&b, "\n- %s: the project selects %s, the test module selects %s.",
-			d.dependency, agreed, cmp.Or(suite, "none"))
+		selections = append(selections, fmt.Sprintf("%s (project %s, test module %s)",
+			d.dependency, agreed, cmp.Or(suite, "none")))
 	}
-	return b.String()
+	return " The project design and its test module must use the same dependency versions, but these differ: " +
+		strings.Join(selections, "; ") + "."
 }
 
-// SuiteDependencyUpdate returns the go get command that raises the project's
-// design dependencies to the versions its new test module needs, when err
-// reports only released modules the project selects at an older version. It
-// returns "" for every other cause, including a replaced or local module.
-func SuiteDependencyUpdate(err error) string {
+// SuiteDependencyUpdates returns the module@version arguments that raise the
+// project's design dependencies to the versions its new test module needs,
+// when err reports only released modules the project selects at an older
+// version. It returns none for every other cause, including a replaced or
+// local module.
+func SuiteDependencyUpdates(err error) []string {
 	var difference *suiteDependencyError
 	if !errors.As(err, &difference) {
-		return ""
+		return nil
 	}
-	command := "GOWORK=off go get"
+	updates := make([]string, 0, len(difference.differences))
 	for _, d := range difference.differences {
 		agreed, _, _ := strings.Cut(d.agreed, "#")
 		suite, _, _ := strings.Cut(d.suite, "#")
 		if !semver.IsValid(agreed) || !semver.IsValid(suite) || semver.Compare(suite, agreed) <= 0 {
-			return ""
+			return nil
 		}
-		command += " " + d.dependency + "@" + suite
+		updates = append(updates, d.dependency+"@"+suite)
 	}
-	return command
+	return updates
 }
 
 // verifySuiteDependencies compares the system packages Go loaded under the
