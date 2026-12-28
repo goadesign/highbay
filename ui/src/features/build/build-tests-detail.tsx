@@ -199,7 +199,7 @@ function TestPreparationSection({
     case "resume_first":
       return <>
         {repairSummary}
-        <p className="build-detail-note">Resume the build first. Once resumed, you can prepare tests again from this row.</p>
+        {hasNotice ? null : <p className="build-detail-note">Resume the build first.</p>}
         {repairDetails}
       </>;
     case "confirm_stopped":

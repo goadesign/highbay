@@ -20323,7 +20323,8 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   }));
   assert.doesNotMatch(pausedMarkup, />Prepare tests again</, "paused build renders no inert Prepare tests again button");
   assert.match(pausedMarkup, /Check the network and Go settings on the machine running Highbay\./);
-  assert.match(pausedMarkup, /Resume the build first\. Once resumed, you can prepare tests again from this row\./);
+  assert.match(pausedMarkup, /Resume the build first\./);
+  assert.doesNotMatch(pausedMarkup, /Once resumed, you can prepare tests again/);
   assert.match(pausedMarkup, /Technical details/);
 
   const confirmMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
@@ -20467,13 +20468,39 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       open_build: { change_id: "chg-1", request_revision: "rev-1", started_at: "2026-12-28T09:00:00Z", target_progress: targetProgress },
       ...(testerCheckRecovery === undefined ? {} : { tester_check_recovery: testerCheckRecovery }),
     });
+    const unconfirmedSaved = (target, next) => ({
+      ...buildSaved,
+      target_progress: target,
+      test_writer: {
+        report: 0, read: false,
+        tests: { ...buildSaved.test_writer.tests, preparation: { repair: { kind: "none" }, next } },
+      },
+    });
+    const pausedTarget = { ...targetProgress, paused: true };
+    await React.act(() => root.render(createElement(WorkspaceBuildStage, {
+      ...stageBaseProps,
+      workspace: {
+        ...stageWorkspace({ op_id: "7".repeat(32), build_number: 2, report_number: 0, started_at: "2026-12-28T09:00:00Z", confirmation: "resume_first" }),
+        open_build: { ...stageWorkspace(undefined).open_build, target_progress: pausedTarget },
+      },
+      work: buildStageWork(pausedTarget, unconfirmedSaved(pausedTarget, { action: "resume_first" }), [], []),
+    })));
+    const pausedDetail = window.document.getElementById("build-stage-detail")?.textContent ?? "";
+    assert.equal((pausedDetail.match(/Resume the build first/g) ?? []).length, 1,
+      "paused unconfirmed preparation shows Resume the build first once in the notice");
+    assert.equal(/prepare tests again|Confirm commands stopped/i.test(pausedDetail), false);
+
     await React.act(() => root.render(createElement(WorkspaceBuildStage, {
       ...stageBaseProps,
       workspace: stageWorkspace({ op_id: "7".repeat(32), build_number: 2, report_number: 0, started_at: "2026-12-28T09:00:00Z", confirmation: "prepare_tests" }),
+      work: buildStageWork(targetProgress, unconfirmedSaved(targetProgress, { action: "confirm_stopped", op_id: "7".repeat(32) }), [], []),
     })));
     const testsTabDesc = window.document.getElementById("build-tab-description-tests")?.textContent;
     assert.equal(testsTabDesc, "Needs you", "a paused check notice labels the Acceptance tests row Needs you, not Waiting for confirmation");
     assert.equal(window.document.body.textContent.includes("Waiting for confirmation"), false);
+    const resumedDetail = window.document.getElementById("build-stage-detail")?.textContent ?? "";
+    assert.match(resumedDetail, /Confirm commands stopped/);
+    assert.equal(/Prepare tests again/.test(resumedDetail), false);
 
     await React.act(() => root.render(createElement(WorkspaceBuildStage, {
       ...stageBaseProps,

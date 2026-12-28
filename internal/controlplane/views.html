@@ -131613,7 +131613,7 @@ repairDetails
 case "resume_first":
 return /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
 repairSummary,
-/* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: "Resume the build first. Once resumed, you can prepare tests again from this row." }),
+hasNotice ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: "Resume the build first." }),
 repairDetails
 ] });
 case "confirm_stopped":
