@@ -219,6 +219,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	const removed = "docs/design/old-drawing.md"
 	const model = "diagram/model/model.go"
 	const baselineText = "# Existing orders\n"
+	const heldAgreement = "This proposal is on hold. Check Architecture review for the next step."
 	const draftText = "# Orders with a proposed report\n"
 	const startingModel = "package model\n\nconst View = \"context\"\n"
 	const editedModel = "package model\n\nconst View = \"landscape\"\n"
@@ -649,6 +650,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 		assert.Equal(t, started.ChangeID, waiting.ChangeID)
 		require.NotEmpty(t, snapshot.Agreement.Blockers)
 		assert.Equal(t, "architecture_repair", snapshot.Agreement.Blockers[0].Kind)
+		assert.Equal(t, heldAgreement, snapshot.Agreement.Blockers[0].Message)
 		workspace, err := cp.GetWorkspace(user)
 		require.NoError(t, err)
 		assert.Empty(t, workspace.ReadyProposals)
@@ -663,7 +665,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 		ChangeID: changeID, RequestRevision: revision, Answers: map[string]string{}, Examples: record.card.Examples,
 		KeepArchitecture: &genhighbay.KeepProposalArchitecture{},
 	})
-	assertRefusalSays(t, err, "unprocessable", "waiting for its separate drawing review")
+	assertRefusalSays(t, err, "unprocessable", heldAgreement)
 	_, err = cp.ReviseChange(guide, revisionPayload(changeID, revision, "Add an order report", "Keep refunds bounded"))
 	assertRefusalSays(t, err, "conflict", "Wait for the owner to continue")
 	err = cp.ContinueAfterArchitectureRepair(user, &genhighbay.ContinueAfterArchitectureRepairPayload{

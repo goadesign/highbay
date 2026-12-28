@@ -790,7 +790,7 @@ func (record storedChangeCard) architectureRepairBlocker() *genhighbay.StudioAgr
 	if repair == nil {
 		return nil
 	}
-	message := "This feature is waiting for its separate drawing review."
+	message := "This proposal is on hold. Check Architecture review for the next step."
 	if repair.Refresh != nil {
 		message = "The Architect needs to refresh this proposal on the authorized commit before Agreement."
 	}

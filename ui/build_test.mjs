@@ -35679,7 +35679,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     const descendantCommit = "4444444444444444444444444444444444444444";
     const waitingState = {
       evidence: drawingReviewEvidence({ separate_repair: { type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } } }),
-      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "This feature is waiting for its separate drawing review." }],
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "This proposal is on hold. Check Architecture review for the next step." }],
       visit: 20,
     };
     await render(waitingState);

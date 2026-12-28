@@ -234,7 +234,7 @@ func TestProposalArchitectureEvidenceSurvivesRestart(t *testing.T) {
 		ChangeID: changeID, RequestRevision: second, RepairChangeID: repair.ChangeID,
 	}))
 	_, err = cp.StartArchitectureRepair(user, start)
-	assertRefusalSays(t, err, "conflict", "repair is closed")
+	assertRefusalSays(t, err, "conflict", "drawing review is closed")
 	agreed, err := cp.ConfirmIntent(user, choice)
 	require.NoError(t, err)
 	assert.Equal(t, skepticStatusWaivedWhileRunning, derefStr(agreed.SkepticStatus))
@@ -424,12 +424,20 @@ func TestCommittedServiceDesignImportsRequireProposalReview(t *testing.T) {
 func newProposalArchitectureFixture(t *testing.T, allowedPackages ...string) proposalArchitectureFixture {
 	t.Helper()
 	const manifest = "module example.org/shop\n\ngo 1.27\n"
+	const suiteManifest = "eval/go.mod"
+	const serviceCommand = "services/orders/cmd/orders/main.go"
 	repo := realTempDir(t)
 	writeWorkspaceFiles(t, repo, map[string]string{
-		"go.mod": manifest, proposalFixtureFile: proposalFixtureSource, "unrelated.go": "package shop\n",
+		"go.mod":            manifest,
+		suiteManifest:       "module example.org/shop/eval\n\ngo 1.27\n",
+		serviceCommand:      "package main\n\nfunc main() {}\n",
+		proposalFixtureFile: proposalFixtureSource,
+		"unrelated.go":      "package shop\n",
 	})
 	productionBuildGit(t, repo, "init", "--initial-branch=main")
-	productionBuildGit(t, repo, "add", "--", "go.mod", proposalFixtureFile, "unrelated.go")
+	productionBuildGit(t, repo, "add", "--",
+		"go.mod", suiteManifest, serviceCommand, proposalFixtureFile, "unrelated.go",
+	)
 	productionBuildGit(t, repo, "commit", "-m", "Keep the existing order imports")
 	commit := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	root, dev, ino, volume, err := openWorkspaceRootAndStat(repo)
