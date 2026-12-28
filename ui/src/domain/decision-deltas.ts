@@ -44,7 +44,7 @@ interface ParsedModelTopology {
 // into ModelViewer overlays and plain-English impact summaries anchored to the
 // same evaluated snapshot.
 export function buildDecisionDiagramPreview(
-  snapshot: Pick<StudioSnapshot, "model_json" | "proposal_view_key" | "services_views" | "system_context_views" | "flows" | "areas" | "service_contracts">,
+  snapshot: Pick<StudioSnapshot, "model_json" | "proposal_view_key" | "services_views" | "system_context_views" | "landscape_views" | "flows" | "areas" | "service_contracts">,
   decision: RevisionDecision,
   option: RevisionOption | undefined,
 ): DecisionDiagramPreview {
@@ -90,8 +90,9 @@ export function buildDecisionDiagramPreview(
 
   const candidateViews = [
     snapshot.proposal_view_key,
-    ...(snapshot.services_views ?? []).map((view) => view.view_key),
-    ...(snapshot.system_context_views ?? []).map((view) => view.view_key),
+    ...snapshot.services_views.map((view) => view.view_key),
+    ...snapshot.system_context_views.map((view) => view.view_key),
+    ...snapshot.landscape_views.map((view) => view.view_key),
   ].filter((key): key is string => key !== undefined && key !== "");
 
   // Pick the first view containing any referenced existing element so the preview stays in context.

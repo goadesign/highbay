@@ -1705,6 +1705,21 @@ test("workspace reads explain known recovery failures and preserve other errors"
       assert.equal(await read[view](request), expected);
     });
   }
+  await t.test("an invalid snapshot keeps the saved design's read failure and leaves the Build readable", async () => {
+    const request = async (operation) => operation === "get_studio_snapshot"
+      ? { ok: false, kind: "server", status: 200, message: diagnostics }
+      : { ok: true, result: operation === "get_build"
+        ? { build: { ...result.get_build.build, test_writer: { tests: { state: "passed" } } } }
+        : result[operation] };
+    const savedDesign = await readSelectedChange(change, { unreadable: [], designing: [] }, null, signal, request,
+      { editingProposal: () => false, observeUpdates: () => {} });
+    assert.equal(savedDesign.subjectError.message, diagnostics);
+    assert.equal(savedDesign.subjectError.failure.kind, "invalid_design_response");
+    const openBuild = await readOpenBuild(build, null, signal, request);
+    assert.equal(openBuild.subjectError, null);
+    assert.equal(openBuild.buildDetails.state, "started");
+    assert.equal(openBuild.buildDesign, null);
+  });
   await t.test("design read failure keeps what the requested revision builds on", async () => {
     const basedOn = [{ change_id: "earlier", request_revision: "earlier-1" }];
     const card = { ...result.get_change, based_on: basedOn };
@@ -8329,7 +8344,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const minimalDesignSnapshot = {
     subject_kind: "proposal", head_commit: startCommit, repository_document_commit: startCommit, head_verified: false, stale: false, refresh_state: "succeeded",
     areas: [], baseline_layout_dirty: false, layout_json: "", model_json: "", trace_ticks: [],
-    flows: [], proposal_flow_keys: [], services_views: [], system_context_views: [],
+    flows: [], proposal_flow_keys: [], services_views: [], system_context_views: [], landscape_views: [],
     service_contracts: [], pulse_streams: [], pulse_pools: [], decisions: [],
     decision_answers: [], decision_removals: [],
     skeptic_findings: [], skeptic_status: "pending", defects_to_recheck: [],
@@ -11295,7 +11310,7 @@ function bundleChannelModule(entry, stored = new Map(), runtime = {}) {
   const external = ["react", "react/jsx-runtime", "react-dom", "@xterm/*", "../model-viewer/model-viewer.js"];
   if (runtime.window === undefined) external.push("@radix-ui/*");
   const built = buildSync({
-    entryPoints: [path.join(dirname, entry)],
+    ...(typeof entry === "string" ? { entryPoints: [path.join(dirname, entry)] } : { stdin: { ...entry, resolveDir: dirname } }),
     bundle: true,
     format: "cjs",
     platform: "node",
@@ -13961,7 +13976,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     refresh_state: "succeeded",
     layout_json: "{}",
     baseline_layout_dirty: false,
-    system_context_views: [],
+    system_context_views: [], landscape_views: [],
     services_views: [],
     proposal_flow_keys: [],
     diagnostics: [],
@@ -16246,7 +16261,8 @@ test("the proposal editor settles only the observed draft when a write is refuse
             revision: { summary: "Dispatch notices", status: "needs_confirmation", request_revision: "current",
               earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
             snapshot: { decisions: [{ key: "when", prompt, assessment: openDecisionAssessment, options: [] }], decision_answers: [],
-              decision_removals: [], flows: [], skeptic_findings: [], diagnostics: [], changes: [] },
+              decision_removals: [], flows: [], skeptic_findings: [], diagnostics: [], changes: [],
+              services_views: [], system_context_views: [], landscape_views: [] },
             designUpdates: [], questionsToAnswer: new Set(["when"]), activeNote: null,
             agreement: { state: "blocked", prominent: false, availability: "unavailable", buildEffect: "start_build",
               includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
@@ -17742,7 +17758,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       { view_key: "view-core", title: "Core", system_key: "sys-1" },
       { view_key: "view-billing", title: "Billing", system_key: "sys-1" },
     ],
-    system_context_views: [],
+    system_context_views: [], landscape_views: [],
     service_contracts: [
       {
         service_key: "orders", container_key: "svc-orders", title: "Orders API", description: "Creates orders",
@@ -18448,7 +18464,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     defects_to_recheck: [],
     skeptic_findings: [],
     skeptic_status: "reviewed",
-    system_context_views: [],
+    system_context_views: [], landscape_views: [],
     services_views: [],
     trace_ticks: [],
     areas: [],
@@ -21514,9 +21530,9 @@ test("earlier requests say what Agree needs and what a failed design read builds
     let retried = 0;
     const readError = `decode change card "${broken}": unexpected EOF`;
     const fault = { kind: "fault" };
-    const fallback = (earlierRequests, error, failure) => React.act(() =>
+    const fallback = (earlierRequests, error, failure, designReload) => React.act(() =>
       root.render(React.createElement(ProposalReadFallback, {
-        error: { message: error, failure }, answers: [], earlierRequests, onNavigate: (address) => opened.push(address),
+        error: { message: error, failure }, designReload, answers: [], earlierRequests, onNavigate: (address) => opened.push(address),
         onRetry: () => { retried += 1; }, onAsk: () => {},
       })));
     const headings = () => [...host.querySelectorAll("h1")].map((item) => item.textContent);
@@ -21555,6 +21571,16 @@ test("earlier requests say what Agree needs and what a failed design read builds
     fallback({ unreadable: [], missing: [] }, readError, fault);
     assert.ok(host.querySelector(".proposal-agreement-earlier") === null, "without a match the failed read lists nothing more");
     assert.ok(button("Retry") !== undefined);
+
+    const invalid = "The Studio snapshot did not match its declared result.";
+    const recovery = "This page could not read the design from the running Highbay version.";
+    fallback(undefined, invalid, { kind: "invalid_design_response" });
+    assert.deepEqual(announced(), [invalid]);
+    assert.ok(button("Retry") !== undefined);
+    fallback(undefined, invalid, { kind: "invalid_design_response" }, { message: recovery, details: invalid });
+    assert.match(announced()[0], new RegExp(recovery));
+    assert.ok(button("Retry") === undefined, "the workspace's Reload replaces the incompatible saved design's retry");
+    assert.equal(details()?.textContent, invalid);
 
     // A refusal written for the person stays in view as the alert.
     const refusal = "This link points to a design version that Highbay could not find.";
@@ -21780,7 +21806,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       flows: [simpleFlow],
       areas: [],
       services_views: [],
-      system_context_views: [],
+      system_context_views: [], landscape_views: [],
       trace_ticks: [],
       design_docs: { files: [], has_modular_index: false, markdown_files: {}, decision_docs: {}, service_docs: {}, source_files: {}, refs: [] },
       changes: [],
@@ -22075,7 +22101,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       pulse_streams: [],
       pulse_pools: [],
       services_views: [],
-      system_context_views: [],
+      system_context_views: [], landscape_views: [],
       trace_ticks: [],
       changes: [],
       based_on: [],
@@ -22200,7 +22226,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       pulse_streams: [],
       pulse_pools: [],
       services_views: [],
-      system_context_views: [],
+      system_context_views: [], landscape_views: [],
       trace_ticks: [],
       changes: [],
       based_on: [],
@@ -22259,7 +22285,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       pulse_streams: [],
       pulse_pools: [],
       services_views: [],
-      system_context_views: [],
+      system_context_views: [], landscape_views: [],
       trace_ticks: [],
       changes: [],
       based_on: [],
@@ -22628,7 +22654,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     pulse_streams: [],
     pulse_pools: [],
     services_views: [{ view_key: "services", title: "Services", diagram: { nodes: [], edges: [], groups: [] } }],
-    system_context_views: [],
+    system_context_views: [], landscape_views: [],
     trace_ticks: [],
     changes: [],
     based_on: [],
@@ -26064,7 +26090,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
       },
     ],
     services_views: [{ view_key: "services", title: "Services" }],
-    system_context_views: [],
+    system_context_views: [], landscape_views: [],
     pulse_streams: [],
     pulse_pools: [],
     service_contracts: [
@@ -27728,7 +27754,10 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           //    pauses Check proposal and Send as a new answer during reconnect
           //    while keeping textarea editing and Discard draft local, keeps
           //    unavailable distinct from reconnecting, and never auto-submits.
-          const { AnswerReceipt } = bundleChannelModule("src/features/proposal/answer-receipt.tsx", new Map(), dialogRuntime);
+          const { AnswerReceipt, WorkspaceReloadContext } = bundleChannelModule({ contents: [
+            'export { AnswerReceipt } from "./src/features/proposal/answer-receipt.tsx";',
+            'export { WorkspaceReloadContext } from "./src/ui/workspace-recovery.tsx";',
+          ].join("\n") }, new Map(), dialogRuntime);
           const { proposalDecisionStorageKey, editProposalAnswer } = bundleChannelModule("src/domain/proposal-answer-storage.ts", new Map(), dialogRuntime);
           const receiptKey = proposalDecisionStorageKey("orders", "chg-r", "rev-1", "q1", "upd-1");
           const seedDraft = () => editProposalAnswer({ key: receiptKey }, { choice: "", words: "Use 30 seconds" }, "Which timeout?");
@@ -27748,7 +27777,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             availability,
             readCurrent: async () => {
               receiptReads++;
-              if (readFailure !== undefined) return { ok: false, message: readFailure };
+              if (readFailure !== undefined) return { ok: false, kind: "server", ...readFailure };
               return { ok: true, result: { request_revision: "rev-2", decisions: [{ key: "q1", prompt: "Which timeout?" }] } };
             },
             send: async (_rev, attempt) => {
@@ -27757,9 +27786,10 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
               return { ok: true, result: {} };
             },
           });
-          const renderReceipt = (availability, readFailure = undefined) => React.act(() => modalRoot.render(React.createElement(AnswerReceipt, {
-            ...receiptBase, draftActions: receiptDraftActions(availability, readFailure),
-          })));
+          const renderReceipt = (availability, readFailure, reload) => React.act(() => modalRoot.render(
+            React.createElement(WorkspaceReloadContext.Provider, { value: reload },
+              React.createElement(AnswerReceipt, { ...receiptBase, draftActions: receiptDraftActions(availability, readFailure) })),
+          ));
           await renderReceipt("available");
           await React.act(async () => {
             modalHost.querySelector('button[data-answer-key="q1"]').click();
@@ -27848,7 +27878,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
 
           // Just-reconnected transition: reconnect notice clears, zero error,
           // edited words stay preserved, Check proposal enables with no auto-check.
-          await renderReceipt("available", "Proposal service returned 503.");
+          const transient = { status: 503, message: "Proposal service returned 503." };
+          await renderReceipt("available", transient);
           assert.equal(receiptReads, readsBeforeOfflineOpen, "recovering Unsent change never auto-checks proposal");
           assert.equal(receiptSends, 1, "recovering Unsent change never auto-submits");
           unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
@@ -27874,6 +27905,25 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           assert.equal(unsentDlg.querySelector("textarea")?.value, "Use 45 seconds");
           assert.equal(unsentDlg.querySelector("textarea")?.readOnly, false, "failed check keeps draft locally editable");
 
+          let reloads = 0;
+          const reload = { message: "Reload this page before sending changes.", run: () => { reloads++; } };
+          const invalidReply = { status: 200, message: "The Studio snapshot did not match its declared result." };
+          await renderReceipt("available", invalidReply, reload);
+          assert.ok(btnNamed(unsentDlg, "Check proposal"), "an older page can still retry a transient failure");
+          await React.act(async () => {
+            btnNamed(unsentDlg, "Check proposal").click();
+            await Promise.resolve();
+          });
+          assert.equal(receiptReads, readsBeforeOfflineOpen + 2);
+          assert.match(unsentDlg.querySelector(".workspace-error")?.textContent ?? "", /could not read the design from the running Highbay version/);
+          assert.equal(unsentDlg.querySelector(".technical-details pre")?.textContent, invalidReply.message);
+          assert.equal(unsentDlg.querySelector("textarea")?.value, "Use 45 seconds");
+          assert.ok(!btnNamed(unsentDlg, "Check proposal") && !btnNamed(unsentDlg, "Send as a new answer"));
+          assert.equal(unsentDlg.querySelectorAll(".highbay-modal-status button").length, 1);
+          await React.act(() => btnNamed(unsentDlg, "Reload").click());
+          assert.equal(reloads, 1, "the dialog calls the existing draft-safe reload");
+          assert.equal(receiptSends, 1, "the failed check never sends the draft");
+
           // Explicit retry after transient failure succeeds, preserving edited
           // words and requiring an explicit Send click.
           await renderReceipt("available");
@@ -27881,7 +27931,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             btnNamed(dom.window.document.getElementById("workspace-receipt-unsent-change"), "Check proposal").click();
             await Promise.resolve();
           });
-          assert.equal(receiptReads, readsBeforeOfflineOpen + 2);
+          assert.equal(receiptReads, readsBeforeOfflineOpen + 3);
           assert.equal(receiptSends, 1, "successful Check proposal never auto-submits");
           unsentDlg = dom.window.document.getElementById("workspace-receipt-unsent-change");
           assert.equal(unsentDlg.querySelector(".workspace-error")?.textContent ?? null, null, "successful retry clears prior read error");
@@ -30119,7 +30169,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       defects_to_recheck: [],
       service_contracts: [],
       services_views: [],
-      system_context_views: [],
+      system_context_views: [], landscape_views: [],
       proposal_flow_keys: [],
       based_on: [],
       agreed_predecessors: [],
@@ -30591,12 +30641,13 @@ test("patch lines are read by their hunk's counts, so hunk text never becomes a 
 
 test("Current design keeps one read through workspace updates and retries failures explicitly", async () => {
   const { createCurrentDesignReader } = bundleForTest("src/workspace-current-design.ts");
+  const { designReloadNotice } = bundleForTest("src/domain/subject-read.ts");
   const calls = [];
   const paint = [];
   const reader = createCurrentDesignReader((operation, _, signal) => new Promise((resolve) => {
     assert.equal(operation, "get_studio_snapshot");
     calls.push({ resolve, signal });
-  }), () => paint.push(reader.state.snapshot?.head_commit ?? reader.state.error));
+  }), () => paint.push(reader.state.snapshot?.head_commit ?? reader.state.error?.message));
   const source = { commit: "first", layout_version: "", verified: false };
   reader.observe(source);
   reader.observe({ ...source, verified: true });
@@ -30612,15 +30663,25 @@ test("Current design keeps one read through workspace updates and retries failur
   reader.observe(changed);
   assert.equal(calls[1].signal.aborted, true);
   calls[1].resolve({ ok: true, result: { head_commit: "first" } });
-  calls[2].resolve({ ok: false, kind: "server", message: "The evaluation timed out." });
+  calls[2].resolve({ ok: false, kind: "server", status: 503, message: "The evaluation timed out." });
   await nextTurn();
   assert.deepEqual(paint, ["first", "The evaluation timed out."]);
+  assert.equal(designReloadNotice(reader.state.error, true), undefined, "an evaluation timeout remains retryable");
   reader.observe(changed);
   assert.equal(calls.length, 3);
 
   reader.retry();
   reader.observe(changed);
-  calls[3].resolve({ ok: true, result: { head_commit: "second" } });
+  const invalid = "The server's answer to get_studio_snapshot did not match its declared result.";
+  calls[3].resolve({ ok: false, kind: "server", status: 200, message: invalid });
+  await nextTurn();
+  assert.equal(reader.state.error.message, invalid);
+  assert.equal(designReloadNotice(reader.state.error, false), undefined, "an invalid reply can still be retried on a matching build");
+  assert.equal(designReloadNotice(reader.state.error, true)?.details, invalid, "an invalid reply and confirmed build change ask for Reload");
+
+  reader.retry();
+  reader.observe(changed);
+  calls[4].resolve({ ok: true, result: { head_commit: "second" } });
   await nextTurn();
   assert.equal(reader.state.error, null);
   assert.equal(reader.state.snapshot?.head_commit, "second");
@@ -30647,7 +30708,7 @@ test("first content tab follows tab order", () => {
   assert.equal(typeof firstContentDesignPosition, "function", "design-path exports the landing resolver");
   assert.equal(typeof tabHasContent, "function", "design-path exports the shared per-tab content predicate");
   const snap = (over = {}) => ({
-    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    flows: [], services_views: [], system_context_views: [], landscape_views: [], proposal_view_key: undefined,
     service_contracts: [], pulse_streams: [], pulse_pools: [],
     design_docs: { files: [], source_files: {}, markdown_files: {} }, repository_documents: undefined, ...over,
   });
@@ -30670,9 +30731,39 @@ test("first content tab follows tab order", () => {
   assert.equal(tabHasContent(snap({ flows: [{ diagram_view_key: "d" }] }), "architecture"), true);
   assert.equal(tabHasContent(snap({ services_views: [{ view_key: "v" }] }), "architecture"), true);
   assert.equal(tabHasContent(snap({ system_context_views: [{ view_key: "s" }] }), "architecture"), true);
+  assert.equal(tabHasContent(snap({ landscape_views: [{ view_key: "area" }] }), "architecture"), true);
   assert.equal(tabHasContent(snap({ pulse_streams: [{}] }), "contracts"), true);
   assert.equal(tabHasContent(snap({ design_docs: { files: [], source_files: { "b.go": "" }, markdown_files: {} } }), "source"), true);
   assert.equal(tabHasContent(snap({ design_docs: { files: [], source_files: { "notes.md": "" }, markdown_files: {} } }), "source"), false);
+});
+
+test("Architecture distinguishes authored diagrams with the same display name", () => {
+  const { architectureViews } = bundleForTest("src/domain/design-path.ts");
+  const snapshot = {
+    services_views: [{ view_key: "services" }],
+    system_context_views: [{ view_key: "context" }],
+    landscape_views: [
+      { view_key: "untitled-a" },
+      { view_key: "authored", title: "Landscape" },
+      { view_key: "numbered", title: "Landscape 1" },
+      { view_key: "untitled-b" },
+      { view_key: "regional", title: "Order region" },
+    ],
+    flows: [],
+  };
+  const views = (value) => Array.from(architectureViews(value), ({ view_key, title, scope }) => [view_key, title, scope]);
+  assert.deepEqual(views(snapshot), [
+    ["services", "Services", "Whole system"],
+    ["context", "System context", "System context"],
+    ["untitled-a", "Landscape 2", "Landscape 2"],
+    ["authored", "Landscape 3", "Landscape 3"],
+    ["numbered", "Landscape 1", "Landscape 1"],
+    ["untitled-b", "Landscape 4", "Landscape 4"],
+    ["regional", "Order region", "Order region"],
+  ]);
+  assert.deepEqual(views({ ...snapshot, services_views: [], landscape_views: [{ view_key: "only" }] }), [
+    ["context", "System context", "System context"], ["only", "Landscape", "Landscape"],
+  ]);
 });
 
 // renderInspectComponent mounts one inspect component in jsdom and returns
@@ -30809,7 +30900,7 @@ test("current design landing resolves once on arrival and does not follow later 
   const resolveCalls = [];
   const onResolveLanding = (next) => resolveCalls.push(next);
   const snapshotWithContracts = {
-    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    flows: [], services_views: [], system_context_views: [], landscape_views: [], proposal_view_key: undefined,
     service_contracts: [{
       service_key: "orders", title: "Orders", container_key: "orders-container",
       publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
@@ -30847,7 +30938,7 @@ test("current design landing resolves once on arrival and does not follow later 
 test("current design landing resolves again when it arrives on a mounted view", async () => {
   const resolveCalls = [];
   const snapshotWithContracts = {
-    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    flows: [], services_views: [], system_context_views: [], landscape_views: [], proposal_view_key: undefined,
     service_contracts: [{
       service_key: "orders", title: "Orders", container_key: "orders-container",
       publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
@@ -30885,7 +30976,7 @@ test("current design landing resolves again when it arrives on a mounted view", 
 
 test("empty architecture tab shows one line and the services list", async () => {
   const snapshot = {
-    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    flows: [], services_views: [], system_context_views: [], landscape_views: [], proposal_view_key: undefined,
     service_contracts: [{ service_key: "orders", title: "Orders" }],
     pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
     design_docs: { files: [], source_files: {}, markdown_files: {} },
@@ -31109,7 +31200,7 @@ test("card and pane build the same fact rows from one diagnostic list", () => {
 
 test("design checks card shows above every tab, not only All flows", async () => {
   const snapshot = {
-    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    flows: [], services_views: [], system_context_views: [], landscape_views: [], proposal_view_key: undefined,
     service_contracts: [{
       service_key: "orders", title: "Orders", container_key: "orders-container",
       publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
@@ -31158,7 +31249,7 @@ test("the dependency notice names the update target", async () => {
 
 test("the typed dependency notice explains a failed check on source and contracts", async () => {
   const snapshot = {
-    flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
+    flows: [], services_views: [], system_context_views: [], landscape_views: [], proposal_view_key: undefined,
     service_contracts: [{
       service_key: "orders", title: "Orders", container_key: "orders-container",
       publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], agents: [], agent_tools: [],
@@ -31189,11 +31280,50 @@ test("the typed dependency notice explains a failed check on source and contract
   } finally { await cleanup(); }
 });
 
+test("System document reserves its context alias and opens landscapes by exact key", async () => {
+  const file = "docs/design/index.md";
+  const alias = "![](diagrams/system-context.svg)";
+  const landscape = "![](diagrams/region.svg)";
+  const snapshot = {
+    subject_kind: "repository_head", model_json: "{}", layout_json: "{}",
+    flows: [], services_views: [], service_contracts: [],
+    system_context_views: [{ view_key: "context", title: "Order context" }],
+    landscape_views: [{ view_key: "region" }],
+    design_docs: { files: [file], has_modular_index: true, source_files: {}, decision_docs: {}, service_docs: {}, refs: [] },
+  };
+  const props = (markdown, variant = {}) => ({
+    snapshot: {
+      ...snapshot, ...variant,
+      design_docs: { ...snapshot.design_docs, markdown_files: { [file]: "# Orders\n\n" + markdown } },
+    },
+    position: { kind: "document", file }, address: inspectAddress, onNavigate: noopNavigate, onRefresh: () => {},
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/design-document.tsx", "DesignDocument", props(alias + "\n\n" + landscape),
+  );
+  try {
+    const figureNames = () => [...rootElement.querySelectorAll(".doc-diagram figure")].map((figure) => figure.getAttribute("aria-label"));
+    assert.deepEqual(figureNames(), ["Order context", "Landscape"]);
+    await rerender(props(landscape));
+    assert.deepEqual(figureNames().sort(), ["Landscape", "Order context"], "the System doc inserts its omitted Context");
+    await rerender(props(landscape, { system_context_views: [] }));
+    assert.deepEqual(figureNames(), ["Landscape"], "the System doc inserts no implicit Landscape");
+    await rerender(props(alias, { system_context_views: [], landscape_views: [{ view_key: "system-context" }] }));
+    assert.deepEqual(figureNames(), [], "the Context alias cannot open a Landscape with that key");
+    await rerender(props(alias, {
+      system_context_views: [], flows: [{ key: "check-order", title: "Check an order", diagram_view_key: "system-context", branches: [] }],
+    }));
+    assert.deepEqual(figureNames(), [], "the Context alias cannot open a flow with that key");
+    await rerender(props("![Region served by Orders](diagrams/region.svg)", { system_context_views: [] }));
+    assert.deepEqual(figureNames(), ["Region served by Orders"], "an authored image description takes precedence");
+  } finally { await cleanup(); }
+});
+
 test("authored design links focus and highlight compatible headings", async () => {
   const file = "docs/design/pickup.md";
   const snapshot = {
     change_id: "library", request_revision: "1".repeat(64), subject_kind: "proposal",
-    flows: [], service_contracts: [], system_context_views: [],
+    flows: [], service_contracts: [], system_context_views: [], landscape_views: [],
     design_docs: { files: [file], source_files: {}, decision_docs: {}, service_docs: {},
       markdown_files: { [file]: "# Pickup\n\n## Retries / recovery\n\nFirst procedure.\n\n## Retries / recovery\n\nSecond procedure." } },
   };
@@ -31272,7 +31402,7 @@ test("an open repository reference requires a deliberate reopen when its saved b
   const props = (baseline, shown, file = doc) => ({
     snapshot: {
       change_id: change, request_revision: revision, subject_kind: "proposal", repository_document_commit: baseline,
-      flows: [], service_contracts: [], system_context_views: [],
+      flows: [], service_contracts: [], system_context_views: [], landscape_views: [],
       design_docs: { files: [], markdown_files: {}, source_files: {}, decision_docs: {}, service_docs: {} },
     },
     position: { kind: "document", file, repositoryCommit: shown },
@@ -31478,7 +31608,7 @@ test("a design check location opens its document at the section the view shows f
   });
   const { DesignDocument } = documentModule.exports;
   const documentSnapshot = {
-    subject_kind: "proposal", flows: [], system_context_views: [], diagnostics: [],
+    subject_kind: "proposal", flows: [], system_context_views: [], landscape_views: [], diagnostics: [],
     service_contracts: [], pulse_streams: [], pulse_pools: [],
     design_docs: {
       files: [file], has_modular_index: false, markdown_files: { [file]: markdown },

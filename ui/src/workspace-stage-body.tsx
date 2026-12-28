@@ -33,6 +33,7 @@ import { WalkView } from "./features/walk/walk-view";
 import type { CorrectionRow } from "./domain/corrections";
 import { WorkspaceProposalFeedback } from "./workspace-proposal-feedback";
 import { InspectView } from "./features/inspect/inspect-view";
+import { TechnicalDetails } from "./ui/technical-details";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
@@ -47,7 +48,7 @@ import { changeRevisionKey, isProposalOverview, type DesignPosition, type Verdic
 import { proposalWalkFlows } from "./domain/design-path";
 import { earlierRequestStates, earlierRequestUpdateWords, unavailableEarlierRequests } from "./domain/earlier-requests";
 import type { StoredProposalAnswer, SubmittedAnswerDraft } from "./domain/proposal-answer-storage";
-import { subjectReadNotice, type SubjectReadError } from "./domain/subject-read";
+import { subjectReadNotice, type designReloadNotice, type SubjectReadError } from "./domain/subject-read";
 import type { BuildAgreement, ChangeRevision, Operations, RoleAgentModel, StudioSnapshot, TestFindings, WorkspaceOverview } from "./types";
 import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
@@ -118,6 +119,7 @@ export interface WorkspaceStageBodyProps {
   selected: SelectedChangeContent | null;
   changeTitle?: string;
   subjectError: SubjectReadError | null;
+  designReload?: ReturnType<typeof designReloadNotice>;
   proposalError: string | null;
   proposalPending: boolean;
   questionDraft: StoredProposalAnswer;
@@ -181,7 +183,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildPress, pendingBuild, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectSetAside,
-    onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
+    onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, designReload, proposalError, proposalPending,
     questionDraft, observeInlineDrafts, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
     draftScope, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onDeferProposal, onUpdateProposal, requestActions, savedServiceChoices, savedStrategyChoices,
@@ -375,8 +377,17 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         {subjectError === null ? <p role="status">Opening Current design…</p> : (
           <>
             <h1>Current design could not be opened</h1>
-            <p role="alert">{subjectError.message}</p>
-            <Button variant="primary" onClick={onRefresh} disabled={disabled}>Retry</Button>
+            {designReload !== undefined ? (
+              <>
+                <p role="alert">{designReload.message}</p>
+                <TechnicalDetails output={designReload.details} />
+              </>
+            ) : (
+              <>
+                <p role="alert">{subjectError.message}</p>
+                <Button variant="primary" onClick={onRefresh} disabled={disabled}>Retry</Button>
+              </>
+            )}
           </>
         )}
       </WorkspaceStage>
@@ -857,7 +868,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onNavigate={(nextAddress, comparisonRevision) => onNavigate(nextAddress, selected, { comparisonRevision })}
         onOpenChannel={askAboutPendingAnswer}
         availability={proposalAvailability}
-        error={subjectNotice?.message ?? proposalError} errorDetails={subjectNotice?.details}
+        error={designReload?.message ?? subjectNotice?.message ?? proposalError}
+        errorDetails={designReload?.details ?? subjectNotice?.details}
         draft={questionDraft} observeInlineDrafts={observeInlineDrafts}
         activeNote={companionState.designNote}
         sendingNote={companionState.sendingDesignNote}
@@ -961,7 +973,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   }
 
   return (
-    <ProposalReadFallback error={subjectError} answers={receiptUpdate === undefined ? unsentAnswers : []} notice={revisionNotice}
+    <ProposalReadFallback error={subjectError} designReload={designReload}
+      answers={receiptUpdate === undefined ? unsentAnswers : []} notice={revisionNotice}
       receipt={address.kind !== "change" || receiptUpdate === undefined ? undefined : (
         <AnswerReceipt changeID={address.id} update={receiptUpdate} key={receiptUpdate.update_id} draftScope={draftScope}
           choices={[...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()]}

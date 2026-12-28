@@ -4,7 +4,7 @@ import type { StudioSnapshot } from "../../types";
 import { Button, FlowTimeline, StageLead, StageRail, TechnicalDetails, WorkspaceStage } from "../../ui";
 import type { EarlierRequestStates } from "../../domain/earlier-requests";
 import type { WorkspaceAddress } from "../../domain/journey";
-import { subjectReadNotice, type SubjectReadError } from "../../domain/subject-read";
+import { subjectReadNotice, type designReloadNotice, type SubjectReadError } from "../../domain/subject-read";
 import { EarlierRequestGroups, earlierRequestKindLabels } from "./earlier-request-blockers";
 import type { UnsentProposalAnswer } from "./proposal-answer-drafts";
 import { UnsentAnswerQuote } from "./unsent-answer";
@@ -20,12 +20,13 @@ export function ProposalVersionNotice({ onReview }: { onReview: () => void }) {
 
 // ProposalReadFallback keeps a saved answer accessible when its original form is unavailable.
 export function ProposalReadFallback({
-  error, answers, notice, receipt, earlierDesign, decisionKey, earlierRequests, onNavigate, onRetry, openCurrent, onAsk,
+  error, designReload, answers, notice, receipt, earlierDesign, decisionKey, earlierRequests, onNavigate, onRetry, openCurrent, onAsk,
 }: {
   // error is the failed read: an unreadable request is named by its words
   // alone, and a server fault keeps its output behind Technical details,
   // after the earlier requests and the recovery actions.
   error: SubjectReadError | null;
+  designReload?: ReturnType<typeof designReloadNotice>;
   answers: readonly UnsentProposalAnswer[];
   notice?: ReactNode;
   receipt?: ReactNode;
@@ -43,7 +44,7 @@ export function ProposalReadFallback({
   const headingID = useId();
   const unreadableID = useId();
   const unlistedID = useId();
-  const details = error === null || notice !== undefined ? undefined : subjectReadNotice(error).details;
+  const details = error === null || notice !== undefined ? undefined : designReload?.details ?? subjectReadNotice(error).details;
   const unavailable = earlierRequests === undefined ? [] : [
     { id: unreadableID, label: earlierRequestKindLabels.unreadable, requests: earlierRequests.unreadable },
     { id: unlistedID, label: earlierRequestKindLabels.missing,
@@ -69,7 +70,10 @@ export function ProposalReadFallback({
                 <h1>Could not read the design for this request.</h1>
                 <p role="alert">{error.message}</p>
               </>
-            ) : <div role="alert"><h1>Could not read the design for this request.</h1></div>}
+            ) : <div role="alert">
+              <h1>Could not read the design for this request.</h1>
+              {designReload === undefined ? null : <p>{designReload.message}</p>}
+            </div>}
             {unavailable.every(({ requests }) => requests.length === 0) ? null : (
               <div className="proposal-agreement-earlier">
                 <p className="proposal-agreement-note">Earlier requests this design builds on:</p>
@@ -90,7 +94,7 @@ export function ProposalReadFallback({
           );
         })}
         {notice}
-        {onRetry === undefined ? null : (
+        {onRetry === undefined || designReload !== undefined ? null : (
           <div className="workspace-actions">
             <Button variant="primary" onClick={onRetry}>Retry</Button>
             {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}

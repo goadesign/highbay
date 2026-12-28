@@ -2000,6 +2000,7 @@ export interface StudioSnapshot {
   flows: StudioFlow[];
   head_commit?: string;
   head_verified: boolean;
+  landscape_views: StudioModelView[];
   layout_json: string;
   model_json: string;
   new_service_code: ServicePlacement[];
@@ -16291,6 +16292,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "diagnostics",
       "model_json",
       "system_context_views",
+      "landscape_views",
       "services_views",
       "layout_json",
       "baseline_layout_dirty",
@@ -16407,6 +16409,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "head_verified": {
         "type": "boolean"
+      },
+      "landscape_views": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioModelView"
+        }
       },
       "layout_json": {
         "type": "string"

@@ -1045,10 +1045,8 @@ func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 		w.Header().Del("Content-Length")
 		body["model_json"] = modelJSON
 		body["services_views"] = json.RawMessage(`[{"view_key":"services","title":"Services"}]`)
-		body["system_context_views"] = json.RawMessage(`[
-		  {"view_key":"context","title":"System context"},
-		  {"view_key":"landscape","title":"Order landscape"}
-		]`)
+		body["system_context_views"] = json.RawMessage(`[{"view_key":"context"}]`)
+		body["landscape_views"] = json.RawMessage(`[{"view_key":"landscape","title":"Order landscape"}]`)
 		body["design_docs"] = json.RawMessage(docs)
 		body["flows"] = json.RawMessage(flows)
 		assert.NoError(t, json.NewEncoder(w).Encode(body))

@@ -1,12 +1,13 @@
 // Current design follows the checked-out commit and saved diagram layout.
 // Workspace and agent activity can refresh independently of its evaluation.
+import { designReadFailure, type SubjectReadError } from "./domain/subject-read";
 import type { Transport } from "./transport";
 import type { CurrentDesignSource, StudioSnapshot } from "./types";
 
 // createCurrentDesignReader owns the visible snapshot and one request for the
 // selected source. A failed read waits for Retry or a new source.
 export function createCurrentDesignReader(request: Transport, render: () => void) {
-  const state: { snapshot: StudioSnapshot | null; error: string | null } = { snapshot: null, error: null };
+  const state: { snapshot: StudioSnapshot | null; error: SubjectReadError | null } = { snapshot: null, error: null };
   let read: AbortController | null = null;
   let source: CurrentDesignSource | undefined;
 
@@ -53,9 +54,9 @@ export function createCurrentDesignReader(request: Transport, render: () => void
     const result = await request("get_studio_snapshot", {}, controller.signal);
     if (controller.signal.aborted) return;
     if (!result.ok) {
-      state.error = result.message;
+      state.error = designReadFailure(result);
     } else if (source !== undefined && result.result.head_commit !== source.commit) {
-      state.error = "The checked-out commit changed while the design was opening.";
+      state.error = { message: "The checked-out commit changed while the design was opening." };
     } else {
       state.snapshot = source === undefined ? result.result : { ...result.result, head_verified: source.verified };
     }

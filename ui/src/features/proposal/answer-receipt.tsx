@@ -1,5 +1,5 @@
 // The answer receipt stays beside the question and follows its saved update.
-import React, { useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { designChangePosition, formatChangedDocTitle } from "../../domain/design-path";
 import type { AnswerReceiptAddress, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -7,10 +7,14 @@ import {
   proposalAnswerDiscardChanged, proposalAnswerSaveNotice, proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswerComparison,
   type StoredProposalAnswer, type SubmittedAnswerDraft,
 } from "../../domain/proposal-answer-storage";
+import { designReadFailure, designReloadNotice, type SubjectReadError } from "../../domain/subject-read";
 import type { Outcome } from "../../transport";
 import { isAnswerChangeConflict } from "../../types";
 import type { AcceptedDecisionAnswer, AnswerChangeConflict, AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
-import { Button, Icon, ModalDialog, Popover, Textarea, WorkspaceLink, WorkspaceWriteButton, renderMessageMarkdown, type ActionAvailability } from "../../ui";
+import {
+  Button, Icon, ModalDialog, Popover, TechnicalDetails, Textarea, WorkspaceLink, WorkspaceReloadContext, WorkspaceWriteButton,
+  renderMessageMarkdown, type ActionAvailability,
+} from "../../ui";
 import { decisionRemovalLabel, exampleReviewLabel, preservedReviewLabel, submittedAnswerLabel } from "../../review-labels";
 import { reviewableUpdateAnswers, savedUpdateAnswers } from "../../workspace-route";
 
@@ -191,7 +195,7 @@ export interface ReceiptDraftActions {
 // read has been attempted yet; "failed" records a genuine read failure.
 type DraftProposalCheck =
   | { state: "unavailable" | "unchecked" | "checking" | "changed" }
-  | { state: "failed"; message: string }
+  | { state: "failed"; error: SubjectReadError }
   | { state: "current"; revision: string };
 
 // OpenReceiptDraft keeps the displayed draft and its current proposal check together.
@@ -307,7 +311,9 @@ export function AnswerReceipt({
   const shownChoice = attemptedAnswer?.type === "custom_answer" ? undefined : attemptedAnswer;
   const hasVisibleWords = draft !== undefined && shownChoice === undefined && draft.value.words.trim() !== "";
   const saveNotice = draft === undefined ? undefined : proposalAnswerSaveNotice(draft.value, "dialog", hasVisibleWords);
-  const readError = draft?.check.state === "failed" ? draft.check.message : undefined;
+  const readError = draft?.check.state === "failed" ? draft.check.error : undefined;
+  const reload = useContext(WorkspaceReloadContext);
+  const designReload = designReloadNotice(readError, reload !== undefined);
   const hasNotice = saveNotice !== undefined || readError !== undefined || draft?.error !== undefined;
   const status = update?.status;
   const applied = status?.state === "applied" ? status : undefined;
@@ -347,13 +353,14 @@ export function AnswerReceipt({
     setDraft(opened);
     const current = await draftActions.readCurrent();
     if (!current.ok) {
-      setDraft((value) => value === opened ? { ...value, check: { state: "failed", message: current.message } } : value);
+      const error = designReadFailure(current);
+      setDraft((value) => value === opened ? { ...value, check: { state: "failed", error } } : value);
       return;
     }
     const { request_revision: revision, decisions } = current.result;
     const question = decisions.find((decision) => decision.key === choice.key);
     const check: DraftProposalCheck = revision === undefined
-      ? { state: "failed", message: "Highbay couldn’t identify the current proposal." }
+      ? { state: "failed", error: { message: "Highbay couldn’t identify the current proposal." } }
       : question !== undefined && question.prompt === choice.question ? { state: "current", revision } : { state: "changed" };
     setDraft((value) => value === opened ? { ...value, check } : value);
   }
@@ -505,7 +512,7 @@ export function AnswerReceipt({
         onClose={() => setDraft(undefined)}
         returnFocusTo={() => receiptHeading.current ?? receiptRef.current}
         footer={draft === undefined ? undefined : <>
-          {draft.check.state === "unchecked" || draft.check.state === "failed" ? (
+          {(draft.check.state === "unchecked" || draft.check.state === "failed") && designReload === undefined ? (
             <Button variant="primary" availability={draftAvailability} onClick={(event) => {
               event.currentTarget.closest("dialog")?.querySelector<HTMLElement>(`#${draftDialogID}-close`)?.focus({ preventScroll: true });
               void openDraft(draft.choice, draft.storage, draft.value);
@@ -539,11 +546,12 @@ export function AnswerReceipt({
           {draft.value.conflict === undefined ? null : <AnswerConflictNotice title="This question was already answered" current={draft.value.conflict.current_answer} />}
           {!hasNotice ? null : (
             <div id={`${questionID}-draft-save`} className="workspace-error" role="alert">
-              {readError === undefined ? null : <p>{readError}</p>}
+              {readError === undefined ? null : <p>{designReload?.message ?? readError.message}</p>}
               {draft.error === undefined ? null : <p>{draft.error}</p>}
               {saveNotice === undefined ? null : <p>{saveNotice}</p>}
             </div>
           )}
+          {designReload === undefined ? null : <TechnicalDetails output={designReload.details} />}
           {draft.check.state === "checking" ? <p role="status">Checking the current proposal…</p>
             : draft.check.state === "unchecked" ? <p>Check the current proposal before sending.</p>
               : draft.check.state === "changed" ? <p>The current proposal has changed this question.</p>

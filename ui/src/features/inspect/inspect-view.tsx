@@ -290,7 +290,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   const branchView = !embedded && position.viewKey !== undefined ? snapshot.flows.flatMap((flow) =>
     flow.branches.filter((branch) => branch.diagram_view_key === position.viewKey).map((branch) => {
       const label = formatBranchLabel(branch.label);
-      return { view_key: branch.diagram_view_key, title: flow.title + " · " + label, scope: label };
+      return { view_key: branch.diagram_view_key, title: flow.title + " · " + label, scope: label, authored: false };
     }),
   )[0] : undefined;
   const views = [...listedViews, ...(branchView?.view_key === undefined ? [] :
@@ -299,9 +299,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   const view = position.viewKey === undefined ? views[0] : views.find((item) => item.view_key === position.viewKey);
   const key = position.selection;
   const draft = view === undefined ? null : layout?.draft(view.view_key) ?? null;
-  const authored = view !== undefined && snapshot.subject_kind === "repository_head" &&
-    [...snapshot.services_views, ...snapshot.system_context_views].some((entry) => entry.view_key === view.view_key);
-  const editor = authored ? layout : undefined;
+  const editor = view?.authored && snapshot.subject_kind === "repository_head" ? layout : undefined;
   const selectableServices = snapshot.service_contracts.filter((item) => item.container_key !== undefined);
   const highlightedFlow = position.flowKey === undefined
     ? undefined

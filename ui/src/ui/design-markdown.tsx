@@ -1,6 +1,7 @@
 // Shared design-document Markdown renderer resolving @symbol chips, relative
 // design/source links, generated provenance blocks, and embedded evaluated diagrams.
 import React, { useLayoutEffect, useRef } from "react";
+import { architectureViews } from "../domain/design-path";
 import { documentParts } from "../domain/document-text";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../domain/journey";
 import type { StudioSnapshot } from "../types";
@@ -83,26 +84,30 @@ export function createDesignMarkdownResolvers({
     const path = /^(?:\.\/)?diagrams\/(sequence\/)?([\w.-]+)\.svg$/.exec(target);
     if (path === null || snapshot.model_json.trim() === "") return undefined;
     const name = path[2];
-    const staticView = path[1] !== undefined ? undefined : name === "system-context" ? snapshot.system_context_views[0] :
-      [...snapshot.system_context_views, ...snapshot.services_views].find((item) => item.view_key === name);
-    const flow = staticView !== undefined ? undefined : snapshot.flows.find((item) =>
+    const sequence = path[1] !== undefined;
+    const contextAlias = !sequence && name === "system-context";
+    const firstContext = snapshot.system_context_views[0]?.view_key;
+    const staticKey = contextAlias ? firstContext : name;
+    const staticView = sequence || staticKey === undefined ? undefined :
+      architectureViews(snapshot).find((item) => item.authored && item.view_key === staticKey);
+    const flow = contextAlias || staticView !== undefined ? undefined : snapshot.flows.find((item) =>
       item.diagram_view_key === name || item.branches.some((branch) => branch.diagram_view_key === name),
     );
-    const viewKey = staticView?.view_key ?? (flow === undefined ? undefined : name);
-    if (viewKey === undefined) return undefined;
+    const drawing = staticView ?? (flow === undefined ? undefined : { view_key: name, title: flow.title });
+    if (drawing === undefined) return undefined;
     const branch = flow?.branches.find((item) => item.diagram_view_key === name);
     const walk = flow === undefined ? undefined : flowAddress?.({
       kind: "flow", flowKey: flow.key, diagram: "sequence",
       path: branch === undefined ? undefined : { kind: "branch", key: branch.label },
     });
-    if (viewKey === snapshot.system_context_views[0]?.view_key) onSystemContextDiagram?.();
+    if (drawing.view_key === firstContext) onSystemContextDiagram?.();
     return (
       <div key={key} className="doc-diagram">
         <DesignDiagram
           embedded
-          scope={alt.trim() || staticView?.title || flow?.title || "System context"}
+          scope={alt.trim() || drawing.title}
           snapshot={snapshot}
-          viewKey={viewKey}
+          viewKey={drawing.view_key}
           presentation={flow === undefined ? undefined : "sequence"}
           address={address}
           onNavigate={onNavigate}

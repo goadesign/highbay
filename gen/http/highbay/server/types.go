@@ -4098,9 +4098,12 @@ type GetStudioSnapshotResponseBody struct {
 	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
 	// and sequence views returned on this snapshot.
 	ModelJSON string `form:"model_json" json:"model_json" xml:"model_json"`
-	// Authored System context views in model order, followed by Landscape views
-	// that show a system with a service container.
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
 	SystemContextViews []*StudioModelViewResponseBody `form:"system_context_views" json:"system_context_views" xml:"system_context_views"`
+	// Authored Landscape views that show a software system with a service
+	// container, in model order. Empty when no Landscape view shows such a system.
+	LandscapeViews []*StudioModelViewResponseBody `form:"landscape_views" json:"landscape_views" xml:"landscape_views"`
 	// Authored Services views in model order. Empty when there is no Services view.
 	ServicesViews []*StudioModelViewResponseBody `form:"services_views" json:"services_views" xml:"services_views"`
 	// Exact Model view for elements and connections reached by this proposal, when
@@ -50657,6 +50660,18 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		}
 	} else {
 		body.SystemContextViews = []*StudioModelViewResponseBody{}
+	}
+	if res.LandscapeViews != nil {
+		body.LandscapeViews = make([]*StudioModelViewResponseBody, len(res.LandscapeViews))
+		for i, val := range res.LandscapeViews {
+			if val == nil {
+				body.LandscapeViews[i] = nil
+				continue
+			}
+			body.LandscapeViews[i] = marshalHighbayStudioModelViewToStudioModelViewResponseBody(val)
+		}
+	} else {
+		body.LandscapeViews = []*StudioModelViewResponseBody{}
 	}
 	if res.ServicesViews != nil {
 		body.ServicesViews = make([]*StudioModelViewResponseBody, len(res.ServicesViews))

@@ -99,6 +99,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 		}
 	}
 	snapshot.SystemContextViews = []*genhighbay.StudioModelView{}
+	snapshot.LandscapeViews = []*genhighbay.StudioModelView{}
 	snapshot.ServicesViews = []*genhighbay.StudioModelView{}
 	if snapshot.ModelJSON == "" {
 		return nil
@@ -120,7 +121,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 		})
 	}
 	for _, view := range serviceLandscapeViews(views.LandscapeViews, nodes) {
-		snapshot.SystemContextViews = append(snapshot.SystemContextViews, &genhighbay.StudioModelView{
+		snapshot.LandscapeViews = append(snapshot.LandscapeViews, &genhighbay.StudioModelView{
 			ViewKey: view.Key, Title: optionalStudioText(view.Title),
 		})
 	}

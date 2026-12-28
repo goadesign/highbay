@@ -338,7 +338,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
   const sourceHeading = headings.find(({ id }) => id === section);
   const systemDiagram = position.format === undefined && file === "docs/design/index.md" &&
     !renderedSystemContext && snapshot.system_context_views.length > 0
-    ? image("System context", "diagrams/system-context.svg", "system-context") : null;
+    ? image("", "diagrams/system-context.svg", "system-context") : null;
 
   useEffect(() => {
     if (restoreDocumentReadingPlace(article.current)) return;

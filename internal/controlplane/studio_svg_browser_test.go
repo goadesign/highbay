@@ -18,8 +18,8 @@ import (
 )
 
 // TestExportAgreedDesignViewUsesSavedDesignInARealBrowser opens an archived agreement after
-// an outside layout save and a later agreement. It checks the archived spatial
-// layout, the System context view keys, and the evaluated flow's sequence.
+// an outside layout save and a later agreement. It checks the archived Services
+// and Landscape layouts and the evaluated flow's sequence.
 func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 	repo := realTempDir(t)
 	require.NoError(t, initCommittedFixtureGit(repo))
@@ -37,7 +37,7 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 		"intake":{"x":500,"y":600},
 		"commander":{"x":2500,"y":600},
 		"e-alert_handoff":[{"x":1500,"y":620}]
-	}}`
+	},"incident-landscape":{"dispatcher":{"x":800,"y":900}}}`
 	const model = `{
 		"name":"Incident Platform",
 		"model":{
@@ -93,6 +93,7 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 	require.NoError(t, err)
 
 	newLayout := strings.Replace(layout, `"x":500`, `"x":900`, 1)
+	newLayout = strings.Replace(newLayout, `"x":800`, `"x":1200`, 1)
 	require.NoError(t, os.WriteFile(layoutPath, []byte(newLayout), 0o600))
 	namedModel := strings.Replace(model, `"model":{`, `"model":{"enterprise":{"name":"`+enterprise+`"},`, 1)
 	nextOp := seed(namedModel, laterFlow, strings.Repeat("b", 32))
@@ -127,15 +128,28 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 	export := genhighbay.ExportAgreedDesignViewPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, ViewKey: spatial, Presentation: "spatial",
 	}
-	t.Run("system context", func(t *testing.T) {
+	// Read the positions the viewer actually embedded in its downloaded SVG.
+	diagramLayout := func(t *testing.T, svg string) map[string]json.RawMessage {
+		t.Helper()
+		_, tail, found := strings.Cut(svg, `<script type="application/json"><![CDATA[`)
+		raw, _, closed := strings.Cut(tail, "]]></script>")
+		require.True(t, found && closed, "spatial SVG did not contain the rendered layout")
+		var diagram struct {
+			Layout map[string]json.RawMessage `json:"layout"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(raw), &diagram))
+		return diagram.Layout
+	}
+	t.Run("landscape", func(t *testing.T) {
 		view := export
 		view.ViewKey = "supplier-landscape"
 		_, err := cp.ExportAgreedDesignView(user, &view)
 		require.ErrorContains(t, err, "the agreed design has no spatial diagram")
 
-		require.Len(t, snapshot.SystemContextViews, 2)
+		require.Len(t, snapshot.SystemContextViews, 1)
 		assert.Equal(t, "incident-context", snapshot.SystemContextViews[0].ViewKey)
-		eligible := snapshot.SystemContextViews[1]
+		require.Len(t, snapshot.LandscapeViews, 1)
+		eligible := snapshot.LandscapeViews[0]
 		require.Equal(t, landscape, eligible.ViewKey)
 		require.NotNil(t, eligible.Title)
 		assert.Equal(t, "Dispatch landscape", *eligible.Title)
@@ -144,6 +158,7 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, result.Svg, ">Dispatcher<")
 		assert.NotContains(t, result.Svg, `class="group"`)
+		assert.JSONEq(t, `{"x":800,"y":900}`, string(diagramLayout(t, result.Svg)["dispatcher"]))
 
 		view.RequestRevision = newAgreement.RequestRevision
 		result, err = cp.ExportAgreedDesignView(user, &view)
@@ -151,21 +166,16 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 		assert.Contains(t, result.Svg, ">Dispatcher<")
 		assert.Contains(t, result.Svg, `class="group"`)
 		assert.Contains(t, result.Svg, ">"+enterprise+"<")
+		assert.JSONEq(t, `{"x":1200,"y":900}`, string(diagramLayout(t, result.Svg)["dispatcher"]))
 	})
 
 	t.Run("spatial layout", func(t *testing.T) {
 		result, err := cp.ExportAgreedDesignView(user, &export)
 		require.NoError(t, err)
-		_, tail, found := strings.Cut(result.Svg, `<script type="application/json"><![CDATA[`)
-		raw, _, closed := strings.Cut(tail, "]]></script>")
-		require.True(t, found && closed, "spatial SVG did not contain the rendered layout")
-		var diagram struct {
-			Layout map[string]json.RawMessage `json:"layout"`
-		}
-		require.NoError(t, json.Unmarshal([]byte(raw), &diagram))
-		assert.JSONEq(t, `{"x":500,"y":600}`, string(diagram.Layout["intake"]))
+		actual := diagramLayout(t, result.Svg)
+		assert.JSONEq(t, `{"x":500,"y":600}`, string(actual["intake"]))
 		var route []struct{ X, Y float64 }
-		require.NoError(t, json.Unmarshal(diagram.Layout["e-alert_handoff"], &route))
+		require.NoError(t, json.Unmarshal(actual["e-alert_handoff"], &route))
 		require.NotEmpty(t, route)
 		assert.Equal(t, struct{ X, Y float64 }{X: 1500, Y: 620}, route[0])
 	})

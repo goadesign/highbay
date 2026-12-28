@@ -4098,9 +4098,12 @@ type GetStudioSnapshotResponseBody struct {
 	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
 	// and sequence views returned on this snapshot.
 	ModelJSON *string `form:"model_json,omitempty" json:"model_json,omitempty" xml:"model_json,omitempty"`
-	// Authored System context views in model order, followed by Landscape views
-	// that show a system with a service container.
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
 	SystemContextViews []*StudioModelViewResponseBody `form:"system_context_views,omitempty" json:"system_context_views,omitempty" xml:"system_context_views,omitempty"`
+	// Authored Landscape views that show a software system with a service
+	// container, in model order. Empty when no Landscape view shows such a system.
+	LandscapeViews []*StudioModelViewResponseBody `form:"landscape_views,omitempty" json:"landscape_views,omitempty" xml:"landscape_views,omitempty"`
 	// Authored Services views in model order. Empty when there is no Services view.
 	ServicesViews []*StudioModelViewResponseBody `form:"services_views,omitempty" json:"services_views,omitempty" xml:"services_views,omitempty"`
 	// Exact Model view for elements and connections reached by this proposal, when
@@ -60113,6 +60116,14 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 		}
 		v.SystemContextViews[i] = unmarshalStudioModelViewResponseBodyToHighbayStudioModelView(val)
 	}
+	v.LandscapeViews = make([]*highbay.StudioModelView, len(body.LandscapeViews))
+	for i, val := range body.LandscapeViews {
+		if val == nil {
+			v.LandscapeViews[i] = nil
+			continue
+		}
+		v.LandscapeViews[i] = unmarshalStudioModelViewResponseBodyToHighbayStudioModelView(val)
+	}
 	v.ServicesViews = make([]*highbay.StudioModelView, len(body.ServicesViews))
 	for i, val := range body.ServicesViews {
 		if val == nil {
@@ -69338,6 +69349,9 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	if body.SystemContextViews == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_views", "body"))
 	}
+	if body.LandscapeViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("landscape_views", "body"))
+	}
 	if body.ServicesViews == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("services_views", "body"))
 	}
@@ -69445,6 +69459,13 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	for _, e := range body.SystemContextViews {
 		if e != nil {
 			if err2 := validateStudioModelViewResponseBody(e, "body.system_context_views[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.LandscapeViews {
+		if e != nil {
+			if err2 := validateStudioModelViewResponseBody(e, "body.landscape_views[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}

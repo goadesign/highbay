@@ -2,7 +2,7 @@
 import { saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion, DiscoverCorrectionTarget } from "./domain/corrections";
-import type { SubjectReadError } from "./domain/subject-read";
+import { designReadFailure, type SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
 import type { ActionAvailability } from "./ui";
@@ -760,11 +760,9 @@ export async function readSelectedChange(
         : requested === card.request_revision ? card.based_on : undefined;
       return { kind: "ok", subjectError: { message: snapshot.message, failure: { kind: "fault", basedOn } } };
     }
-    let message = snapshot.message;
     switch (snapshot.body?.name) {
       case "not_found":
-        message = missingDesign;
-        break;
+        return { kind: "ok", subjectError: { message: missingDesign } };
       case "conflict":
         return {
           kind: "ok",
@@ -772,7 +770,7 @@ export async function readSelectedChange(
           subjectError: { message: "This link points to a design version that Highbay could not find." },
         };
     }
-    return { kind: "ok", subjectError: { message } };
+    return { kind: "ok", subjectError: designReadFailure(snapshot) };
   }
   const revision = requested === published.request_revision ? published :
     requested === card.request_revision ? card : undefined;

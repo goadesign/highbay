@@ -23465,6 +23465,11 @@ paths:
                                       title: Ex corrupti.
                                 head_commit: Iure est et praesentium ipsam aut adipisci.
                                 head_verified: false
+                                landscape_views:
+                                    - title: Consequatur vel voluptates aut.
+                                      view_key: "1"
+                                    - title: Consequatur vel voluptates aut.
+                                      view_key: "1"
                                 layout_json: Aspernatur suscipit suscipit.
                                 model_json: Ut commodi vitae itaque.
                                 new_service_code:
@@ -69830,6 +69835,16 @@ components:
                     type: boolean
                     description: True when repository_head has a passed verification report; false shows Design read from repository · Not yet checked.
                     example: false
+                landscape_views:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/StudioModelView'
+                    description: Authored Landscape views that show a software system with a service container, in model order. Empty when no Landscape view shows such a system.
+                    example:
+                        - title: Consequatur vel voluptates aut.
+                          view_key: "1"
+                        - title: Consequatur vel voluptates aut.
+                          view_key: "1"
                 layout_json:
                     type: string
                     description: Merged diagram layout JSON string keyed by viewKey -> elementKey.
@@ -71130,7 +71145,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/StudioModelView'
-                    description: Authored System context views in model order, followed by Landscape views that show a system with a service container.
+                    description: Authored System context views in model order. Empty when there is no System context view.
                     example:
                         - title: Consequatur vel voluptates aut.
                           view_key: "1"
@@ -73218,6 +73233,11 @@ components:
                       title: Ex corrupti.
                 head_commit: Iure est et praesentium ipsam aut adipisci.
                 head_verified: false
+                landscape_views:
+                    - title: Consequatur vel voluptates aut.
+                      view_key: "1"
+                    - title: Consequatur vel voluptates aut.
+                      view_key: "1"
                 layout_json: Aspernatur suscipit suscipit.
                 model_json: Ut commodi vitae itaque.
                 new_service_code:
@@ -74553,6 +74573,7 @@ components:
                 - diagnostics
                 - model_json
                 - system_context_views
+                - landscape_views
                 - services_views
                 - layout_json
                 - baseline_layout_dirty

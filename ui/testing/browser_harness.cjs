@@ -5003,7 +5003,7 @@ async function checkLandscapePicker(tab, captureDirectory) {
   if ((await until(tab, `Boolean(${arrange})`)).timed_out) throw new Error("The Landscape offered no layout editor");
   await evaluate(tab, `${arrange}.click()`);
   if ((await until(tab, `Boolean(document.querySelector('.arch-toolbar button[aria-pressed="true"]') &&
-      document.querySelector('figure[aria-label="System context"] svg g.node'))`)).timed_out) {
+      document.querySelector('figure[aria-label="Order landscape"] svg g.node'))`)).timed_out) {
     throw new Error("The Landscape did not open for layout editing");
   }
   await captureBriefScreens(tab, captureDirectory, "architecture-landscape", null, viewports);

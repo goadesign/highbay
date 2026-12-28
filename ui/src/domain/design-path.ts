@@ -370,20 +370,41 @@ export function tabHasContent(snapshot: StudioSnapshot, kind: DesignPosition["ki
 }
 
 // architectureViews lists every diagram the Architecture tab can render
-// for a snapshot, in picker order: the proposal diagram, service views,
-// system context views, and (unless embedded) flow diagrams.
+// for a snapshot in picker order: proposal, Services, System context,
+// Landscape, and (unless embedded) flow diagrams. Documents use the same
+// names for authored diagrams without an explicit image description.
 // tabHasContent and InspectArchitecture both read this list, so the
 // landing choice and the Architecture empty state cannot drift apart.
 export function architectureViews(snapshot: StudioSnapshot, embedded = false) {
-  return [
-    ...(snapshot.proposal_view_key === undefined ? [] : [{ view_key: snapshot.proposal_view_key, title: "Design scope", scope: "Design scope" }]),
+  const views = [
+    ...(snapshot.proposal_view_key === undefined ? [] : [{ view_key: snapshot.proposal_view_key, title: "Design scope", scope: undefined, authored: false }]),
     ...snapshot.services_views.map((view, index) => ({
-      ...view, title: view.title ?? "Services", scope: index === 0 ? "Whole system" : view.title ?? view.view_key,
+      ...view, title: view.title ?? "Services", scope: index === 0 ? "Whole system" : undefined, authored: true,
     })),
-    ...snapshot.system_context_views.map((view) => ({ ...view, title: view.title ?? "System context", scope: "System context" })),
-    ...(embedded ? [] : snapshot.flows.flatMap((flow) => flow.diagram_view_key === undefined ? [] :
-      [{ view_key: flow.diagram_view_key, title: flow.title, scope: flow.title }])),
+    ...snapshot.system_context_views.map((view) => ({
+      ...view, title: view.title ?? "System context", scope: undefined, authored: true,
+    })),
+    ...snapshot.landscape_views.map((view) => ({
+      ...view, title: view.title ?? "Landscape", scope: undefined, authored: true,
+    })),
+    ...snapshot.flows.flatMap((flow) => flow.diagram_view_key === undefined ? [] :
+      [{ view_key: flow.diagram_view_key, title: flow.title, scope: undefined, authored: false }]),
   ];
+
+  const counts = new Map<string, number>();
+  for (const { title } of views) counts.set(title, (counts.get(title) ?? 0) + 1);
+  const nextNumber = new Map<string, number>();
+  return views.map((view) => {
+    let title = view.title;
+    if ((counts.get(title) ?? 0) > 1) {
+      let number = nextNumber.get(title) ?? 1;
+      // Keep sole authored titles such as "Landscape 1" available to their owner.
+      while (counts.has(`${title} ${number}`)) number++;
+      title = `${title} ${number}`;
+      nextNumber.set(view.title, number + 1);
+    }
+    return { ...view, title, scope: view.scope ?? title };
+  }).filter((view) => !embedded || view.authored || view.view_key === snapshot.proposal_view_key);
 }
 
 // firstContentDesignPosition chooses where the Current design landing opens:

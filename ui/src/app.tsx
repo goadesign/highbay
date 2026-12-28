@@ -17,7 +17,7 @@ import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
 import { selectStageActivity } from "./workspace-stage-activity";
 import { activeRepositoryChecks, isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentModels } from "./domain/launch-choices";
-import type { SubjectReadError } from "./domain/subject-read";
+import { designReloadNotice, type SubjectReadError } from "./domain/subject-read";
 import {
   changeRevisionKey, workspaceURL,
   type AnswerReceiptAddress, type WorkspaceAddress,
@@ -599,6 +599,8 @@ function openWorkspace(
     const unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft);
     const channelFiles = agents.state.channelFiles;
     const reloadInBar = sessionStatus === "active" && sessionState.buildChanged && workspace !== null && session !== null;
+    const shownSubjectError = address.kind === "project-design" ? currentDesign.state.error : subjectError;
+    const designReload = designReloadNotice(shownSubjectError, reloadInBar);
     const updated = sessionState.updateProgress?.kind === "ready"
       ? `Highbay ${formatVersion(sessionState.updateProgress.version)} is running. ` : "";
     // Render notices with the workspace so a single pass updates Reload,
@@ -767,7 +769,9 @@ function openWorkspace(
     viewRoot.render(
       <WorkspaceReloadContext.Provider value={reloadInBar ? {
         run: drafts.offerReload,
-        message: showReconnectBanner ? (updated || "Highbay was updated. ") + "Reload this page to continue."
+        message: designReload !== undefined ? updated + (address.kind === "project-design"
+          ? "Reload this page to open Current design." : "Reload this page to open this design.")
+          : showReconnectBanner ? (updated || "Highbay was updated. ") + "Reload this page to continue."
           : updated + "Reload this page before sending changes.",
       } : undefined}>
         {noticesPortal}
@@ -869,7 +873,8 @@ function openWorkspace(
           onMergeVerdict={verdictActions.merge}
           onCheckTargetAgain={(targetID, before) => void verdictActions.checkTargetAgain(targetID, before)}
           selected={selected} changeTitle={subject}
-          subjectError={address.kind !== "project-design" ? subjectError : currentDesign.state.error === null ? null : { message: currentDesign.state.error }}
+          subjectError={shownSubjectError}
+          designReload={designReload}
           proposalError={proposalError}
           proposalPending={proposalActionPending()}
           questionDraft={questionDraft}

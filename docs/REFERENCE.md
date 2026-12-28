@@ -3580,6 +3580,12 @@ HTTP returns the full `StudioSnapshot` for the browser. MCP returns a
 Agreement verdict, and the first references to the evidence. The Architect,
 Skeptic, and Builders open the relevant evidence with
 [`read_design_detail`](#read_design_detail).
+Use the generated HTTP client from the running Highbay version for this
+response. If Highbay changed versions while a tab was open and the page can't
+open a design or check an unsent answer, choose **Reload** to load the matching
+page. An older page may still offer **Retry** and report that the server's
+answer does not match its declared result. **Reload** opens the same design
+with the updated page and offers to recover unsent text.
 If evaluation of the checked-out commit times out, the method returns
 `unavailable` (`503`) and the browser offers **Retry**.
 
@@ -3633,7 +3639,8 @@ source files, and step-through data.
 | `new_service_code` | The implementation and command locations a proposal reserves for new source. An adopted command also has an `adopted_command_file_count` for its eligible committed files. |
 | `pulse_streams`, `pulse_pools` | The declared Pulse streams and worker pools. |
 | `model_json`, `layout_json`, `baseline_layout_dirty` | The evaluated C4 model with this revision's views, the arrangement Highbay saved with an agreement or the current arrangement on an editable view, and whether repository HEAD has unwritten layout changes. See [`save_diagram_layout`](#save_diagram_layout). |
-| `system_context_views`, `services_views`, `proposal_view_key` | The Model viewer keys for System context, Services, and the part of the model reached by this proposal when known. System context lists authored Context views first, followed by Landscape views that show a system with a service container. |
+| `system_context_views`, `landscape_views`, `services_views` | Separate arrays of authored Context, Landscape, and Container views in Model order, with each view's exact key and optional authored title. Landscape views are listed when they show a software system with a service container. Each array is empty when no view qualifies. |
+| `proposal_view_key` | The Model viewer key for the part of the model reached by this proposal, when known. |
 | `flows[].diagram_view_key` | The Model view for the flow's trunk. Branches carry their own view keys. An example that names steps in one branch carries that branch's label and view key when available. |
 | `design_docs` | The Markdown files under `docs/design/` with their contents and `@symbol` references, and, read-only, the design's Go source. |
 | `embedded_design_changes` | Added, changed, and removed files matched by the design's Go embed directives. Shows paths, byte sizes, and complete short text previews where they fit. Includes a count of changed files beyond the response budget. |
