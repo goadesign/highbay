@@ -17923,23 +17923,27 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     ...decision.options[1],
     deltas: [...decision.options[1].deltas, { op: "adds_container", target: "ext-mail", container_kind: "external" }],
   };
-  const owners = (view) => {
+  const owners = (view, option = withOutside) => {
     const preview = deltasMod.buildDecisionDiagramPreview(
-      { ...snap, model_json: JSON.stringify(owned), proposal_view_key: view }, decision, withOutside,
+      { ...snap, model_json: JSON.stringify(owned), proposal_view_key: view }, decision, option,
     );
     return {
       parents: Object.fromEntries([...preview.proposed.elements].map((el) => [el.key, el.parentKey ?? null])),
-      unspecified: [...preview.impactLines].filter((line) => line.startsWith("The owning system")),
+      unspecified: [...preview.impactLines].filter((line) => line.startsWith("This preview can’t")),
     };
   };
   const unowned = {
     parents: { "svc-retry-worker": null, "stream-payment-failed": null, "ext-mail": null },
-    unspecified: ["The owning system for Retry Worker and Payment Failed isn’t specified."],
+    unspecified: ["This preview can’t show which system Retry Worker and Payment Failed belong to."],
   };
   assert.deepEqual(owners("view-core"), {
     parents: { "svc-retry-worker": "sys-1", "stream-payment-failed": "sys-1", "ext-mail": null }, unspecified: [],
   });
   assert.deepEqual(owners(undefined), unowned, "there is no proposal view to name an owner");
+  assert.deepEqual(
+    owners(undefined, { ...withOutside, deltas: [{ op: "adds_container", target: "svc-mailer", container_kind: "service" }] }).unspecified,
+    ["This preview can’t show which system Mailer belongs to."],
+  );
   owned.views.containerViews[0].softwareSystemId = "";
   assert.deepEqual(owners("view-core"), unowned, "the server named no single owner");
 

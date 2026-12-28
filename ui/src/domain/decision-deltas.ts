@@ -59,7 +59,7 @@ export function buildDecisionDiagramPreview(
   const addedElements = new Set<string>();
   // Names of the added boxes that belong inside one of the design's systems.
   const needsOwner: string[] = [];
-  const ownerKey =snapshot.proposal_view_key === undefined ? undefined : topology.systemKeyByView.get(snapshot.proposal_view_key);
+  const ownerKey = snapshot.proposal_view_key === undefined ? undefined : topology.systemKeyByView.get(snapshot.proposal_view_key);
 
   const titleFor = (key: string): string => {
     const contract = (snapshot.service_contracts ?? []).find((item) => item.container_key === key || item.service_key === key);
@@ -112,7 +112,8 @@ export function buildDecisionDiagramPreview(
       }) ?? candidateViews[0];
 
   if (ownerKey === undefined && needsOwner.length > 0) {
-    impactLines.push(`The owning system for ${new Intl.ListFormat("en").format(needsOwner)} isn’t specified.`);
+    const names = new Intl.ListFormat("en").format(needsOwner);
+    impactLines.push(`This preview can’t show which system ${names} ${needsOwner.length === 1 ? "belongs" : "belong"} to.`);
   }
 
   const hasStructuralImpact = elements.length > 0 || relationships.length > 0 || Object.keys(diffMarks).length > 0 || impactLines.length > 0;

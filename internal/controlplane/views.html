@@ -144539,7 +144539,10 @@ snapshot.proposal_view_key,
 let keys = topology.viewElementKeys.get(viewKey);
 return keys !== void 0 && referencedExisting.some((item) => keys.has(item));
 }) ?? candidateViews[0];
-ownerKey === void 0 && needsOwner.length > 0 && impactLines.push("The owning system for ".concat(new Intl.ListFormat("en").format(needsOwner), " isn\u2019t specified."));
+if (ownerKey === void 0 && needsOwner.length > 0) {
+let names = new Intl.ListFormat("en").format(needsOwner);
+impactLines.push("This preview can\u2019t show which system ".concat(names, " ").concat(needsOwner.length === 1 ? "belongs" : "belong", " to."));
+}
 let hasStructuralImpact = elements.length > 0 || relationships.length > 0 || Object.keys(diffMarks).length > 0 || impactLines.length > 0;
 return {
 viewKey: bestView,
