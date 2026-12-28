@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/goadesign/highbay/story v0.0.0-20261215084349-5da7ea3d2d23
 	goa.design/goa/v3 v3.38.0
-	goa.design/model v1.17.3
+	goa.design/model v1.17.4
 )
 
 require (
