@@ -196,7 +196,7 @@ func (c *ControlPlane) acceptArchitectureRepair(
 	latest := record.latest()
 	if latest.card.RequestRevision != p.RequestRevision || latest.card.Status != StatusNeedsConfirmation ||
 		record.agreedRevision() != "" || record.activeArchitectureRepair() != nil {
-		return briefRecord{}, genhighbay.MakeConflict(errors.New("Reopen the current feature proposal before choosing an drawing review."))
+		return briefRecord{}, genhighbay.MakeConflict(errors.New("Reopen the current feature proposal before choosing a drawing review."))
 	}
 	review := latest.architectureReview
 	offer, branch, err := c.currentArchitectureRepairOffer(ctx, record, latest)
@@ -283,8 +283,8 @@ func (c *ControlPlane) saveArchitectureRepairBrief(record storedChangeCard, repa
 }
 
 // continueArchitectureRepair rechecks the exact continuation shown with the
-// feature and its checkout. It keeps the original words and files and clears
-// the previous scope's import choice before asking for a new design review.
+// feature and its checkout. It preserves the submitted request and its
+// original import review. The refreshed proposal requires its own review.
 func (c *ControlPlane) continueArchitectureRepair(
 	ctx context.Context, principal Principal, p *genhighbay.ContinueAfterArchitectureRepairPayload,
 ) (briefRecord, error) {
@@ -333,7 +333,6 @@ func (c *ControlPlane) continueArchitectureRepair(
 		brief.OriginalSubmission = &briefSubmissionScope{Scope: &prior}
 	}
 	delivery.Commit, delivery.DesignTarget = p.Commit, &observed
-	delivery.Strategy, delivery.ImportCheck, delivery.KeptServiceImports = nil, "", nil
 	delivery.State, delivery.Resume = "sent", "owed"
 	brief.ArchitectReadAt = nil
 	brief.noteScopeChanged()
@@ -548,7 +547,7 @@ func (s *cardStore) openArchitectureRepairForBrief(
 		return storedChangeCard{}, nil, err
 	}
 	if !found || record.owner != brief.Owner {
-		return storedChangeCard{}, nil, errors.New("an drawing review has no original proposal for its owner")
+		return storedChangeCard{}, nil, errors.New("a drawing review has no original proposal for its owner")
 	}
 	repair := record.openArchitectureRepair()
 	if repair == nil || repair.ChangeID != brief.ChangeID {

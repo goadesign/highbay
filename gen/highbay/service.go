@@ -1002,14 +1002,14 @@ type Service interface {
 	// current proposal's inspected commit. Only the project owner can read the
 	// file.
 	GetProposalCommandFile(context.Context, *GetProposalCommandFilePayload) (res *CheckedFileSource, err error)
-	// Start the separate repair offered for the starting architecture the owner
-	// reviewed. The original proposal waits for the repair and retains its saved
-	// request and review. Repeating the chosen offer returns the same repair while
-	// the proposal still holds it.
+	// Start the separate drawing review offered for the committed architecture.
+	// The original proposal waits for the drawing review and keeps the saved
+	// request and its evidence. Repeating the chosen offer returns the same linked
+	// review while the proposal still waits for it.
 	StartArchitectureRepair(context.Context, *StartArchitectureRepairPayload) (res *ArchitectureRepairChange, err error)
 	// Stop an unlanded drawing review and return the original proposal to its
-	// architecture choice. Any accepted build must first take the repair out of
-	// its work.
+	// architecture choice. Set the drawing review aside in an open Build before
+	// abandoning it.
 	AbandonArchitectureRepair(context.Context, *ArchitectureRepairReference) (err error)
 	// Authorize a fresh proposal for the same feature when the separate drawing
 	// review has landed or been abandoned. Highbay checks the exact branch, commit
@@ -1597,7 +1597,7 @@ type ArchitecturePreviewResult struct {
 // ArchitectureRepairChange is the result type of the highbay service
 // start_architecture_repair method.
 type ArchitectureRepairChange struct {
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID string
 }
 
@@ -1614,7 +1614,7 @@ type ArchitectureRepairLanding struct {
 	Branch string
 	// The exact commit for this step.
 	Commit RepositoryCommit
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID string
 }
 
@@ -1627,7 +1627,7 @@ type ArchitectureRepairNeedsFinishedFlow struct {
 // ArchitectureRepairReference is the payload type of the highbay service
 // abandon_architecture_repair method.
 type ArchitectureRepairReference struct {
-	// The linked repair change.
+	// The linked drawing review.
 	RepairChangeID string
 	// Identifier of the Change Card.
 	ChangeID string
@@ -3187,7 +3187,7 @@ type ContinueAfterArchitectureRepairPayload struct {
 	Commit RepositoryCommit
 	// The version of the continuation shown with that branch and commit.
 	ContinuationVersion string
-	// The linked repair change.
+	// The linked drawing review.
 	RepairChangeID string
 	// Identifier of the Change Card.
 	ChangeID string
@@ -4109,7 +4109,7 @@ type DrawingReviewContinuation struct {
 	Branch string
 	// The exact commit for this step.
 	Commit RepositoryCommit
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID string
 }
 
@@ -4126,7 +4126,7 @@ type DrawingReviewFeatureRefresh struct {
 	Branch string
 	// The exact commit for this step.
 	Commit RepositoryCommit
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID string
 }
 
@@ -5551,7 +5551,7 @@ type OpenDesignDocumentPayload struct {
 type OpenDrawingReview struct {
 	// Whether the owner must first take the review out of the open Build.
 	InOpenBuild bool
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID string
 }
 
@@ -5564,7 +5564,7 @@ type OpenDrawingReviewCheckout struct {
 	Branch string
 	// The exact commit for this step.
 	Commit RepositoryCommit
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID string
 }
 
@@ -7378,10 +7378,10 @@ type SendTeamMessagePayload struct {
 	Context TeamMessageSubject
 }
 
-// The owner can repair a proven gap in the starting architecture before
-// continuing the feature.
+// The owner can review a drawing gap in the starting architecture separately
+// before continuing the feature.
 type SeparateArchitectureRepairAvailable struct {
-	// The prospective repair this exact proposal offers to start.
+	// The drawing review this exact proposal offers to start.
 	RepairChangeID string
 	// Files the separate review will introduce so Highbay can run the checks.
 	// Empty when the starting commit already supplies them.
@@ -7917,7 +7917,7 @@ type SourceTextOmission string
 // StartArchitectureRepairPayload is the payload type of the highbay service
 // start_architecture_repair method.
 type StartArchitectureRepairPayload struct {
-	// The prospective repair ID from the proposal's available choice.
+	// The drawing review ID from the proposal's available choice.
 	RepairChangeID string
 	// The Change Card whose proposal the owner is reviewing.
 	ChangeID string
@@ -13295,7 +13295,7 @@ func validatejsonArchitecturePreviewResultTransport(value *jsonArchitecturePrevi
 
 // jsonArchitectureRepairChangeTransport stores JSON fields until they have been validated.
 type jsonArchitectureRepairChangeTransport struct {
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID *string `json:"change_id"`
 }
 
@@ -13327,7 +13327,7 @@ type jsonArchitectureRepairLandingTransport struct {
 	Branch *string `json:"branch"`
 	// The exact commit for this step.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID *string `json:"change_id"`
 }
 
@@ -13390,7 +13390,7 @@ func validatejsonArchitectureRepairNeedsFinishedFlowTransport(value *jsonArchite
 
 // jsonArchitectureRepairReferenceTransport stores JSON fields until they have been validated.
 type jsonArchitectureRepairReferenceTransport struct {
-	// The linked repair change.
+	// The linked drawing review.
 	RepairChangeID *string `json:"repair_change_id"`
 	// Identifier of the Change Card.
 	ChangeID *string `json:"change_id"`
@@ -20587,7 +20587,7 @@ type jsonDrawingReviewContinuationTransport struct {
 	Branch *string `json:"branch"`
 	// The exact commit for this step.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID *string `json:"change_id"`
 }
 
@@ -20641,7 +20641,7 @@ type jsonDrawingReviewFeatureRefreshTransport struct {
 	Branch *string `json:"branch"`
 	// The exact commit for this step.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID *string `json:"change_id"`
 }
 
@@ -23791,7 +23791,7 @@ type jsonOpenDrawingReviewCheckoutTransport struct {
 	Branch *string `json:"branch"`
 	// The exact commit for this step.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID *string `json:"change_id"`
 }
 
@@ -23832,7 +23832,7 @@ func validatejsonOpenDrawingReviewCheckoutTransport(value *jsonOpenDrawingReview
 type jsonOpenDrawingReviewTransport struct {
 	// Whether the owner must first take the review out of the open Build.
 	InOpenBuild *bool `json:"in_open_build"`
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID *string `json:"change_id"`
 }
 
@@ -28607,7 +28607,7 @@ func validatejsonSendTeamMessagePayloadTransport(value *jsonSendTeamMessagePaylo
 
 // jsonSeparateArchitectureRepairAvailableTransport stores JSON fields until they have been validated.
 type jsonSeparateArchitectureRepairAvailableTransport struct {
-	// The prospective repair this exact proposal offers to start.
+	// The drawing review this exact proposal offers to start.
 	RepairChangeID *string `json:"repair_change_id"`
 	// Files the separate review will introduce so Highbay can run the checks.
 	// Empty when the starting commit already supplies them.
@@ -173970,7 +173970,7 @@ func validateArchitectureRepairChangeJSONValue(path string, value any, descripti
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The linked repair change the owner can open in the workspace.",
+				typed[key], "The linked drawing review the owner can open in the workspace.",
 			); err != nil {
 				return err
 			}
@@ -174013,7 +174013,7 @@ func validateArchitectureRepairLandingJSONValue(path string, value any, descript
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The linked repair change the owner can open in the workspace.",
+				typed[key], "The linked drawing review the owner can open in the workspace.",
 			); err != nil {
 				return err
 			}
@@ -174108,7 +174108,7 @@ func validateArchitectureRepairReferenceJSONValue(path string, value any, descri
 		case "repair_change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The linked repair change.",
+				typed[key], "The linked drawing review.",
 			); err != nil {
 				return err
 			}
@@ -191474,7 +191474,7 @@ func validateDrawingReviewContinuationJSONValue(path string, value any, descript
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The linked repair change the owner can open in the workspace.",
+				typed[key], "The linked drawing review the owner can open in the workspace.",
 			); err != nil {
 				return err
 			}
@@ -191534,7 +191534,7 @@ func validateDrawingReviewFeatureRefreshJSONValue(path string, value any, descri
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The linked repair change the owner can open in the workspace.",
+				typed[key], "The linked drawing review the owner can open in the workspace.",
 			); err != nil {
 				return err
 			}
@@ -195703,7 +195703,7 @@ func validateOpenDrawingReviewJSONValue(path string, value any, description stri
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The linked repair change the owner can open in the workspace.",
+				typed[key], "The linked drawing review the owner can open in the workspace.",
 			); err != nil {
 				return err
 			}
@@ -195754,7 +195754,7 @@ func validateOpenDrawingReviewCheckoutJSONValue(path string, value any, descript
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The linked repair change the owner can open in the workspace.",
+				typed[key], "The linked drawing review the owner can open in the workspace.",
 			); err != nil {
 				return err
 			}
@@ -196568,15 +196568,15 @@ func validateProposalArchitectureJSONValue3(path string, value any, description 
 	}
 	switch discriminator {
 	case "unavailable":
-		return validateNoSeparateArchitectureRepairJSONValue(generatedJSONChildPath(path, "value", false), branch, "There is no separate repair to start from this proposal.")
+		return validateNoSeparateArchitectureRepairJSONValue(generatedJSONChildPath(path, "value", false), branch, "There is no separate drawing review to start from this proposal.")
 	case "needs_finished_flow":
-		return validateArchitectureRepairNeedsFinishedFlowJSONValue(generatedJSONChildPath(path, "value", false), branch, "The starting design has a drawing gap and needs a finished Flow before it could be repaired separately.")
+		return validateArchitectureRepairNeedsFinishedFlowJSONValue(generatedJSONChildPath(path, "value", false), branch, "The starting design has a drawing gap and needs a finished Flow before a separate drawing review can verify it.")
 	case "starting_checkout_changed":
 		return validateDrawingReviewStartingCommitJSONValue(generatedJSONChildPath(path, "value", false), branch, "The proposal offers separate review on its starting commit, and the owner has checked out a different commit.")
 	case "blocked":
 		return validateDrawingReviewPrerequisiteBlockerJSONValue(generatedJSONChildPath(path, "value", false), branch, "The starting commit or project settings cannot supply the checks for the separate review.")
 	case "available":
-		return validateProposalArchitectureJSONValue4(generatedJSONChildPath(path, "value", false), branch, "The owner can start a separate repair from this proposal.")
+		return validateProposalArchitectureJSONValue4(generatedJSONChildPath(path, "value", false), branch, "The owner can start a separate drawing review from this proposal.")
 	case "waiting":
 		return validateOpenDrawingReviewJSONValue(generatedJSONChildPath(path, "value", false), branch, "The original proposal awaits the linked review. Its build placement determines whether the owner can abandon it now.")
 	case "checkout_changed":
@@ -196630,7 +196630,7 @@ func validateProposalArchitectureJSONValue4(path string, value any, description 
 		case "repair_change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The prospective repair this exact proposal offers to start.",
+				typed[key], "The drawing review this exact proposal offers to start.",
 			); err != nil {
 				return err
 			}

@@ -697,7 +697,7 @@ type ApproveServiceStartupRequestBody struct {
 // StartArchitectureRepairRequestBody is the type of the "highbay" service
 // "start_architecture_repair" endpoint HTTP request body.
 type StartArchitectureRepairRequestBody struct {
-	// The prospective repair ID from the proposal's available choice.
+	// The drawing review ID from the proposal's available choice.
 	RepairChangeID *string `form:"repair_change_id,omitempty" json:"repair_change_id,omitempty" xml:"repair_change_id,omitempty"`
 	// The exact saved proposal revision visible to the owner.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
@@ -708,7 +708,7 @@ type StartArchitectureRepairRequestBody struct {
 // AbandonArchitectureRepairRequestBody is the type of the "highbay" service
 // "abandon_architecture_repair" endpoint HTTP request body.
 type AbandonArchitectureRepairRequestBody struct {
-	// The linked repair change.
+	// The linked drawing review.
 	RepairChangeID *string `form:"repair_change_id,omitempty" json:"repair_change_id,omitempty" xml:"repair_change_id,omitempty"`
 	// Identifier of the exact saved revision.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
@@ -723,7 +723,7 @@ type ContinueAfterArchitectureRepairRequestBody struct {
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// The version of the continuation shown with that branch and commit.
 	ContinuationVersion *string `form:"continuation_version,omitempty" json:"continuation_version,omitempty" xml:"continuation_version,omitempty"`
-	// The linked repair change.
+	// The linked drawing review.
 	RepairChangeID *string `form:"repair_change_id,omitempty" json:"repair_change_id,omitempty" xml:"repair_change_id,omitempty"`
 	// Identifier of the exact saved revision.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
@@ -4144,7 +4144,7 @@ type GetProposalCommandFileResponseBody struct {
 // StartArchitectureRepairResponseBody is the type of the "highbay" service
 // "start_architecture_repair" endpoint HTTP response body.
 type StartArchitectureRepairResponseBody struct {
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 }
 
@@ -19759,7 +19759,7 @@ type DrawingReviewPrerequisiteBlockerResponseBody struct {
 // SeparateArchitectureRepairAvailableResponseBody is used to define fields on
 // response body types.
 type SeparateArchitectureRepairAvailableResponseBody struct {
-	// The prospective repair this exact proposal offers to start.
+	// The drawing review this exact proposal offers to start.
 	RepairChangeID string `form:"repair_change_id" json:"repair_change_id" xml:"repair_change_id"`
 	// Files the separate review will introduce so Highbay can run the checks.
 	// Empty when the starting commit already supplies them.
@@ -19771,7 +19771,7 @@ type SeparateArchitectureRepairAvailableResponseBody struct {
 type OpenDrawingReviewResponseBody struct {
 	// Whether the owner must first take the review out of the open Build.
 	InOpenBuild bool `form:"in_open_build" json:"in_open_build" xml:"in_open_build"`
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 }
 
@@ -19784,14 +19784,14 @@ type OpenDrawingReviewCheckoutResponseBody struct {
 	Branch string `form:"branch" json:"branch" xml:"branch"`
 	// The exact commit for this step.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 }
 
 // ArchitectureRepairChangeResponseBody is used to define fields on response
 // body types.
 type ArchitectureRepairChangeResponseBody struct {
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 }
 
@@ -19808,7 +19808,7 @@ type ArchitectureRepairLandingResponseBody struct {
 	Branch string `form:"branch" json:"branch" xml:"branch"`
 	// The exact commit for this step.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 }
 
@@ -19822,7 +19822,7 @@ type DrawingReviewContinuationResponseBody struct {
 	Branch string `form:"branch" json:"branch" xml:"branch"`
 	// The exact commit for this step.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 }
 
@@ -19839,7 +19839,7 @@ type DrawingReviewFeatureRefreshResponseBody struct {
 	Branch string `form:"branch" json:"branch" xml:"branch"`
 	// The exact commit for this step.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// The linked repair change the owner can open in the workspace.
+	// The linked drawing review the owner can open in the workspace.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 }
 

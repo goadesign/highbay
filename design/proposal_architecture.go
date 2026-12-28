@@ -52,11 +52,11 @@ var ProposalDrawingReview = Type("ProposalDrawingReview", func() {
 	Description("What the owner can do about a drawing gap in the committed architecture and what the linked drawing review needs.")
 	OneOf("separate_repair", "What the owner can do about an existing architecture gap before agreeing to this feature.", func() {
 		TypeName("SeparateArchitectureRepair")
-		Attribute("unavailable", NoSeparateArchitectureRepair, "There is no separate repair to start from this proposal.")
-		Attribute("needs_finished_flow", ArchitectureRepairNeedsFinishedFlow, "The starting design has a drawing gap and needs a finished Flow before it could be repaired separately.")
+		Attribute("unavailable", NoSeparateArchitectureRepair, "There is no separate drawing review to start from this proposal.")
+		Attribute("needs_finished_flow", ArchitectureRepairNeedsFinishedFlow, "The starting design has a drawing gap and needs a finished Flow before a separate drawing review can verify it.")
 		Attribute("starting_checkout_changed", DrawingReviewStartingCommit, "The proposal offers separate review on its starting commit, and the owner has checked out a different commit.")
 		Attribute("blocked", DrawingReviewPrerequisiteBlocker, "The starting commit or project settings cannot supply the checks for the separate review.")
-		Attribute("available", SeparateArchitectureRepairAvailable, "The owner can start a separate repair from this proposal.")
+		Attribute("available", SeparateArchitectureRepairAvailable, "The owner can start a separate drawing review from this proposal.")
 		Attribute("waiting", OpenDrawingReview, "The original proposal awaits the linked review. Its build placement determines whether the owner can abandon it now.")
 		Attribute("checkout_changed", OpenDrawingReviewCheckout, "The drawing review can merge into its original branch at its starting commit. The owner can return there or abandon the review after setting it aside if it is in a build.")
 		Attribute("merge_pending", ArchitectureRepairChange, "Highbay has a pending merge attempt for this drawing review. The owner can open the review to resolve that attempt.")
@@ -97,8 +97,8 @@ var DrawingReviewPrerequisiteBlocker = Type("DrawingReviewPrerequisiteBlocker", 
 
 // SeparateArchitectureRepairAvailable lets the owner keep the feature waiting for repair.
 var SeparateArchitectureRepairAvailable = Type("SeparateArchitectureRepairAvailable", func() {
-	Description("The owner can repair a proven gap in the starting architecture before continuing the feature.")
-	Attribute("repair_change_id", String, "The prospective repair this exact proposal offers to start.", func() { MinLength(1) })
+	Description("The owner can review a drawing gap in the starting architecture separately before continuing the feature.")
+	Attribute("repair_change_id", String, "The drawing review this exact proposal offers to start.", func() { MinLength(1) })
 	Attribute("prerequisites", ArrayOf(String, func() { Enum("import_inventory", "test_suite") }), "Files the separate review will introduce so Highbay can run the checks. Empty when the starting commit already supplies them.")
 	Required("repair_change_id", "prerequisites")
 })
@@ -106,7 +106,7 @@ var SeparateArchitectureRepairAvailable = Type("SeparateArchitectureRepairAvaila
 // ArchitectureRepairChange identifies the separate change opened for review.
 var ArchitectureRepairChange = Type("ArchitectureRepairChange", func() {
 	Description("The separate architecture change the owner chose for this feature.")
-	Attribute("change_id", String, "The linked repair change the owner can open in the workspace.", func() { MinLength(1) })
+	Attribute("change_id", String, "The linked drawing review the owner can open in the workspace.", func() { MinLength(1) })
 	Required("change_id")
 })
 
@@ -161,9 +161,9 @@ var DrawingReviewFeatureRefresh = Type("DrawingReviewFeatureRefresh", func() {
 
 // ArchitectureRepairReference addresses one feature and its linked repair.
 var ArchitectureRepairReference = Type("ArchitectureRepairReference", func() {
-	Description("The exact feature proposal and separate repair the owner is reviewing.")
+	Description("The exact feature proposal and separate drawing review the owner is reviewing.")
 	Extend(ChangeRevision)
-	Attribute("repair_change_id", String, "The linked repair change.", func() { MinLength(1) })
+	Attribute("repair_change_id", String, "The linked drawing review.", func() { MinLength(1) })
 	Required("repair_change_id")
 })
 
@@ -206,10 +206,10 @@ var ProposalImportFile = Type("ProposalImportFile", func() {
 // proposalArchitectureMethods declares the owner's evidence reads and separate repair choices.
 func proposalArchitectureMethods() {
 	Method("start_architecture_repair", func() {
-		Description("Start the separate repair offered for the starting architecture the owner reviewed. The original proposal waits for the repair and retains its saved request and review. Repeating the chosen offer returns the same repair while the proposal still holds it.")
+		Description("Start the separate drawing review offered for the committed architecture. The original proposal waits for the drawing review and keeps the saved request and its evidence. Repeating the chosen offer returns the same linked review while the proposal still waits for it.")
 		Payload(func() {
 			Extend(ProposalRepositoryScope)
-			Attribute("repair_change_id", String, "The prospective repair ID from the proposal's available choice.", func() { MinLength(1) })
+			Attribute("repair_change_id", String, "The drawing review ID from the proposal's available choice.", func() { MinLength(1) })
 			Required("repair_change_id")
 		})
 		Result(ArchitectureRepairChange)
@@ -221,7 +221,7 @@ func proposalArchitectureMethods() {
 		})
 	})
 	Method("abandon_architecture_repair", func() {
-		Description("Stop an unlanded drawing review and return the original proposal to its architecture choice. Any accepted build must first take the repair out of its work.")
+		Description("Stop an unlanded drawing review and return the original proposal to its architecture choice. Set the drawing review aside in an open Build before abandoning it.")
 		Payload(ArchitectureRepairReference)
 		architectureRepairErrors()
 		HTTP(func() {
@@ -300,10 +300,10 @@ func proposalArchitectureMethods() {
 
 // architectureRepairErrors defines the refusals shared by the owner's choices.
 func architectureRepairErrors() {
-	Error("not_found", ErrorResult, "The owner has no feature or separate repair at this address.")
-	Error("conflict", ErrorResult, "The proposal, repair, or checked-out branch changed.")
-	Error("unprocessable", ErrorResult, "The feature or repair is not ready for this choice.")
-	Error("unavailable", ErrorResult, "Highbay could not read or save the repair's state.")
+	Error("not_found", ErrorResult, "The owner has no feature or separate drawing review at this address.")
+	Error("conflict", ErrorResult, "The proposal, drawing review, or checked-out branch changed.")
+	Error("unprocessable", ErrorResult, "The feature or drawing review is not ready for this choice.")
+	Error("unavailable", ErrorResult, "Highbay could not read or save the drawing review's state.")
 }
 
 // architectureRepairErrorResponses exposes the same refusals to the browser.

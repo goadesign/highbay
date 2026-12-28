@@ -106,7 +106,7 @@ func (c *ControlPlane) setSavedRepositoryScope(
 		return briefRecord{}, startNothing, err
 	}
 	if work.state == architectureBriefRefresh {
-		return briefRecord{}, startNothing, genhighbay.MakeConflict(errors.New("The Architect is refreshing this feature on the repaired commit. Open its proposal to see the current step."))
+		return briefRecord{}, startNothing, genhighbay.MakeConflict(errors.New("The Architect is refreshing this feature on the authorized commit. Open its proposal to see the current step."))
 	}
 	if work.state == architectureBriefRepair {
 		if err := work.checkCheckout(ctx, brief); err != nil {

@@ -2057,7 +2057,7 @@ paths:
             tags:
                 - highbay
             summary: start_architecture_repair highbay
-            description: Start the separate repair offered for the starting architecture the owner reviewed. The original proposal waits for the repair and retains its saved request and review. Repeating the chosen offer returns the same repair while the proposal still holds it.
+            description: Start the separate drawing review offered for the committed architecture. The original proposal waits for the drawing review and keeps the saved request and its evidence. Repeating the chosen offer returns the same linked review while the proposal still waits for it.
             operationId: highbay#start_architecture_repair
             parameters:
                 - name: change_id
@@ -2095,7 +2095,7 @@ paths:
                             temporary: false
                             timeout: false
                 "404":
-                    description: 'not_found: The owner has no feature or separate repair at this address.'
+                    description: 'not_found: The owner has no feature or separate drawing review at this address.'
                     schema:
                         $ref: '#/definitions/HighbayStartArchitectureRepairNotFoundResponseBody'
                     examples:
@@ -2107,7 +2107,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The proposal, repair, or checked-out branch changed.'
+                    description: 'conflict: The proposal, drawing review, or checked-out branch changed.'
                     schema:
                         $ref: '#/definitions/HighbayStartArchitectureRepairConflictResponseBody'
                     examples:
@@ -2119,7 +2119,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The feature or repair is not ready for this choice.'
+                    description: 'unprocessable: The feature or drawing review is not ready for this choice.'
                     schema:
                         $ref: '#/definitions/HighbayStartArchitectureRepairUnprocessableResponseBody'
                     examples:
@@ -2131,7 +2131,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'unavailable: Highbay could not read or save the repair''s state.'
+                    description: 'unavailable: Highbay could not read or save the drawing review''s state.'
                     schema:
                         $ref: '#/definitions/HighbayStartArchitectureRepairUnavailableResponseBody'
                     examples:
@@ -2149,7 +2149,7 @@ paths:
             tags:
                 - highbay
             summary: abandon_architecture_repair highbay
-            description: Stop an unlanded drawing review and return the original proposal to its architecture choice. Any accepted build must first take the repair out of its work.
+            description: Stop an unlanded drawing review and return the original proposal to its architecture choice. Set the drawing review aside in an open Build before abandoning it.
             operationId: highbay#abandon_architecture_repair
             parameters:
                 - name: change_id
@@ -2183,7 +2183,7 @@ paths:
                             temporary: false
                             timeout: false
                 "404":
-                    description: 'not_found: The owner has no feature or separate repair at this address.'
+                    description: 'not_found: The owner has no feature or separate drawing review at this address.'
                     schema:
                         $ref: '#/definitions/HighbayAbandonArchitectureRepairNotFoundResponseBody'
                     examples:
@@ -2195,7 +2195,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The proposal, repair, or checked-out branch changed.'
+                    description: 'conflict: The proposal, drawing review, or checked-out branch changed.'
                     schema:
                         $ref: '#/definitions/HighbayAbandonArchitectureRepairConflictResponseBody'
                     examples:
@@ -2207,7 +2207,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The feature or repair is not ready for this choice.'
+                    description: 'unprocessable: The feature or drawing review is not ready for this choice.'
                     schema:
                         $ref: '#/definitions/HighbayAbandonArchitectureRepairUnprocessableResponseBody'
                     examples:
@@ -2219,7 +2219,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'unavailable: Highbay could not read or save the repair''s state.'
+                    description: 'unavailable: Highbay could not read or save the drawing review''s state.'
                     schema:
                         $ref: '#/definitions/HighbayAbandonArchitectureRepairUnavailableResponseBody'
                     examples:
@@ -2274,7 +2274,7 @@ paths:
                             temporary: false
                             timeout: false
                 "404":
-                    description: 'not_found: The owner has no feature or separate repair at this address.'
+                    description: 'not_found: The owner has no feature or separate drawing review at this address.'
                     schema:
                         $ref: '#/definitions/HighbayContinueAfterArchitectureRepairNotFoundResponseBody'
                     examples:
@@ -2286,7 +2286,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The proposal, repair, or checked-out branch changed.'
+                    description: 'conflict: The proposal, drawing review, or checked-out branch changed.'
                     schema:
                         $ref: '#/definitions/HighbayContinueAfterArchitectureRepairConflictResponseBody'
                     examples:
@@ -2298,7 +2298,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The feature or repair is not ready for this choice.'
+                    description: 'unprocessable: The feature or drawing review is not ready for this choice.'
                     schema:
                         $ref: '#/definitions/HighbayContinueAfterArchitectureRepairUnprocessableResponseBody'
                     examples:
@@ -2310,7 +2310,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'unavailable: Highbay could not read or save the repair''s state.'
+                    description: 'unavailable: Highbay could not read or save the drawing review''s state.'
                     schema:
                         $ref: '#/definitions/HighbayContinueAfterArchitectureRepairUnavailableResponseBody'
                     examples:
@@ -3828,7 +3828,7 @@ paths:
                             temporary: false
                             timeout: false
                 "404":
-                    description: 'not_found: The owner has no feature or separate repair at this address.'
+                    description: 'not_found: The owner has no feature or separate drawing review at this address.'
                     schema:
                         $ref: '#/definitions/HighbayRefreshDrawingReviewNotFoundResponseBody'
                     examples:
@@ -3840,7 +3840,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The proposal, repair, or checked-out branch changed.'
+                    description: 'conflict: The proposal, drawing review, or checked-out branch changed.'
                     schema:
                         $ref: '#/definitions/HighbayRefreshDrawingReviewConflictResponseBody'
                     examples:
@@ -3852,7 +3852,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The feature or repair is not ready for this choice.'
+                    description: 'unprocessable: The feature or drawing review is not ready for this choice.'
                     schema:
                         $ref: '#/definitions/HighbayRefreshDrawingReviewUnprocessableResponseBody'
                     examples:
@@ -3864,7 +3864,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'unavailable: Highbay could not read or save the repair''s state.'
+                    description: 'unavailable: Highbay could not read or save the drawing review''s state.'
                     schema:
                         $ref: '#/definitions/HighbayRefreshDrawingReviewUnavailableResponseBody'
                     examples:
@@ -14553,7 +14553,7 @@ definitions:
         properties:
             change_id:
                 type: string
-                description: The linked repair change the owner can open in the workspace.
+                description: The linked drawing review the owner can open in the workspace.
                 example: "87"
                 minLength: 1
         description: The separate architecture change the owner chose for this feature.
@@ -14572,7 +14572,7 @@ definitions:
                 minLength: 1
             change_id:
                 type: string
-                description: The linked repair change the owner can open in the workspace.
+                description: The linked drawing review the owner can open in the workspace.
                 example: t
                 minLength: 1
             commit:
@@ -14614,7 +14614,7 @@ definitions:
         properties:
             repair_change_id:
                 type: string
-                description: The linked repair change.
+                description: The linked drawing review.
                 example: i7
                 minLength: 1
             request_revision:
@@ -24992,7 +24992,7 @@ definitions:
                 minLength: 1
             change_id:
                 type: string
-                description: The linked repair change the owner can open in the workspace.
+                description: The linked drawing review the owner can open in the workspace.
                 example: "07"
                 minLength: 1
             commit:
@@ -25027,7 +25027,7 @@ definitions:
                 minLength: 1
             change_id:
                 type: string
-                description: The linked repair change the owner can open in the workspace.
+                description: The linked drawing review the owner can open in the workspace.
                 example: 5m
                 minLength: 1
             commit:
@@ -31691,7 +31691,7 @@ definitions:
                 minLength: 1
             repair_change_id:
                 type: string
-                description: The linked repair change.
+                description: The linked drawing review.
                 example: 4l
                 minLength: 1
             request_revision:
@@ -51562,7 +51562,7 @@ definitions:
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             repair_change_id:
                 type: string
-                description: The prospective repair ID from the proposal's available choice.
+                description: The drawing review ID from the proposal's available choice.
                 example: aw
                 minLength: 1
             request_revision:
@@ -59537,7 +59537,7 @@ definitions:
         properties:
             change_id:
                 type: string
-                description: The linked repair change the owner can open in the workspace.
+                description: The linked drawing review the owner can open in the workspace.
                 example: m
                 minLength: 1
             in_open_build:
@@ -59562,7 +59562,7 @@ definitions:
                 minLength: 1
             change_id:
                 type: string
-                description: The linked repair change the owner can open in the workspace.
+                description: The linked drawing review the owner can open in the workspace.
                 example: mv
                 minLength: 1
             commit:
@@ -67282,10 +67282,10 @@ definitions:
                     - test_suite
             repair_change_id:
                 type: string
-                description: The prospective repair this exact proposal offers to start.
+                description: The drawing review this exact proposal offers to start.
                 example: x
                 minLength: 1
-        description: The owner can repair a proven gap in the starting architecture before continuing the feature.
+        description: The owner can review a drawing gap in the starting architecture separately before continuing the feature.
         example:
             prerequisites:
                 - import_inventory

@@ -679,7 +679,10 @@ Git outside Highbay, or the current checkout has no proven drawing merge,
 the proposal offers to refresh the feature on that checkout. The Architect
 checks the current design and sends a fresh proposal. If the checkout moves
 before that proposal is saved, authorize the refresh again on the new commit.
-You can still open the earlier evidence at the commit it describes.
+The imports you kept in Discover stay approved while they remain in the same
+files from the reviewed commit to the current checkout. Review any additional
+exceptions in the fresh proposal. You can still open the earlier evidence at
+the commit it describes.
 
 Choose **Review proposal** in **Needs you** to open its Design overview.
 It shows the proposal and what agreement means for the build above the

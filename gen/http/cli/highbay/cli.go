@@ -2573,8 +2573,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-revision-repository-document: Read one regular Markdown reference from an owned design revision's saved repository baseline. The browser sends the baseline commit it saw so Highbay can refuse a read if the saved baseline changed.`)
 	fmt.Fprintln(os.Stderr, `    list-proposal-command-files: List the committed files in the existing command the selected service adopts in the current proposal. Only the project owner can read the list.`)
 	fmt.Fprintln(os.Stderr, `    get-proposal-command-file: Read one regular file from the selected service's adopted command at the current proposal's inspected commit. Only the project owner can read the file.`)
-	fmt.Fprintln(os.Stderr, `    start-architecture-repair: Start the separate repair offered for the starting architecture the owner reviewed. The original proposal waits for the repair and retains its saved request and review. Repeating the chosen offer returns the same repair while the proposal still holds it.`)
-	fmt.Fprintln(os.Stderr, `    abandon-architecture-repair: Stop an unlanded drawing review and return the original proposal to its architecture choice. Any accepted build must first take the repair out of its work.`)
+	fmt.Fprintln(os.Stderr, `    start-architecture-repair: Start the separate drawing review offered for the committed architecture. The original proposal waits for the drawing review and keeps the saved request and its evidence. Repeating the chosen offer returns the same linked review while the proposal still waits for it.`)
+	fmt.Fprintln(os.Stderr, `    abandon-architecture-repair: Stop an unlanded drawing review and return the original proposal to its architecture choice. Set the drawing review aside in an open Build before abandoning it.`)
 	fmt.Fprintln(os.Stderr, `    continue-after-architecture-repair: Authorize a fresh proposal for the same feature when the separate drawing review has landed or been abandoned. Highbay checks the exact branch, commit and version the owner saw. The Architect must refresh the proposal there before the owner can agree.`)
 	fmt.Fprintln(os.Stderr, `    list-proposal-import-files: List one page of the distinct committed files whose inherited findings the active proposal adds. The owner can open each file with get_proposal_import_file.`)
 	fmt.Fprintln(os.Stderr, `    get-proposal-import-file: Open one committed file from the active proposal's inherited import evidence. Highbay returns the exact findings and highlights the refused import lines when it can show the text.`)
@@ -5255,7 +5255,7 @@ func highbayStartArchitectureRepairUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Start the separate repair offered for the starting architecture the owner reviewed. The original proposal waits for the repair and retains its saved request and review. Repeating the chosen offer returns the same repair while the proposal still holds it.`)
+	fmt.Fprintln(os.Stderr, `Start the separate drawing review offered for the committed architecture. The original proposal waits for the drawing review and keeps the saved request and its evidence. Repeating the chosen offer returns the same linked review while the proposal still waits for it.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -5275,7 +5275,7 @@ func highbayAbandonArchitectureRepairUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Stop an unlanded drawing review and return the original proposal to its architecture choice. Any accepted build must first take the repair out of its work.`)
+	fmt.Fprintln(os.Stderr, `Stop an unlanded drawing review and return the original proposal to its architecture choice. Set the drawing review aside in an open Build before abandoning it.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)

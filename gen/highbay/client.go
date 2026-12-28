@@ -834,10 +834,10 @@ func (c *Client) RefreshDesignUpdate(ctx context.Context, p *RefreshDesignUpdate
 // RefreshDrawingReview calls the "refresh_drawing_review" endpoint of the
 // "highbay" service.
 // RefreshDrawingReview may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The owner has no feature or separate repair at this address.
-//   - "conflict" (type *goa.ServiceError): The proposal, repair, or checked-out branch changed.
-//   - "unprocessable" (type *goa.ServiceError): The feature or repair is not ready for this choice.
-//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the repair's state.
+//   - "not_found" (type *goa.ServiceError): The owner has no feature or separate drawing review at this address.
+//   - "conflict" (type *goa.ServiceError): The proposal, drawing review, or checked-out branch changed.
+//   - "unprocessable" (type *goa.ServiceError): The feature or drawing review is not ready for this choice.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the drawing review's state.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) RefreshDrawingReview(ctx context.Context, p *RefreshDrawingReviewPayload) (res *StoryRefresh, err error) {
@@ -2662,10 +2662,10 @@ func (c *Client) GetProposalCommandFile(ctx context.Context, p *GetProposalComma
 // StartArchitectureRepair calls the "start_architecture_repair" endpoint of
 // the "highbay" service.
 // StartArchitectureRepair may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The owner has no feature or separate repair at this address.
-//   - "conflict" (type *goa.ServiceError): The proposal, repair, or checked-out branch changed.
-//   - "unprocessable" (type *goa.ServiceError): The feature or repair is not ready for this choice.
-//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the repair's state.
+//   - "not_found" (type *goa.ServiceError): The owner has no feature or separate drawing review at this address.
+//   - "conflict" (type *goa.ServiceError): The proposal, drawing review, or checked-out branch changed.
+//   - "unprocessable" (type *goa.ServiceError): The feature or drawing review is not ready for this choice.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the drawing review's state.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) StartArchitectureRepair(ctx context.Context, p *StartArchitectureRepairPayload) (res *ArchitectureRepairChange, err error) {
@@ -2680,10 +2680,10 @@ func (c *Client) StartArchitectureRepair(ctx context.Context, p *StartArchitectu
 // AbandonArchitectureRepair calls the "abandon_architecture_repair" endpoint
 // of the "highbay" service.
 // AbandonArchitectureRepair may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The owner has no feature or separate repair at this address.
-//   - "conflict" (type *goa.ServiceError): The proposal, repair, or checked-out branch changed.
-//   - "unprocessable" (type *goa.ServiceError): The feature or repair is not ready for this choice.
-//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the repair's state.
+//   - "not_found" (type *goa.ServiceError): The owner has no feature or separate drawing review at this address.
+//   - "conflict" (type *goa.ServiceError): The proposal, drawing review, or checked-out branch changed.
+//   - "unprocessable" (type *goa.ServiceError): The feature or drawing review is not ready for this choice.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the drawing review's state.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) AbandonArchitectureRepair(ctx context.Context, p *ArchitectureRepairReference) (err error) {
@@ -2694,10 +2694,10 @@ func (c *Client) AbandonArchitectureRepair(ctx context.Context, p *ArchitectureR
 // ContinueAfterArchitectureRepair calls the
 // "continue_after_architecture_repair" endpoint of the "highbay" service.
 // ContinueAfterArchitectureRepair may return the following errors:
-//   - "not_found" (type *goa.ServiceError): The owner has no feature or separate repair at this address.
-//   - "conflict" (type *goa.ServiceError): The proposal, repair, or checked-out branch changed.
-//   - "unprocessable" (type *goa.ServiceError): The feature or repair is not ready for this choice.
-//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the repair's state.
+//   - "not_found" (type *goa.ServiceError): The owner has no feature or separate drawing review at this address.
+//   - "conflict" (type *goa.ServiceError): The proposal, drawing review, or checked-out branch changed.
+//   - "unprocessable" (type *goa.ServiceError): The feature or drawing review is not ready for this choice.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the drawing review's state.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ContinueAfterArchitectureRepair(ctx context.Context, p *ContinueAfterArchitectureRepairPayload) (err error) {

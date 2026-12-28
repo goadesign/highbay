@@ -561,6 +561,10 @@ func (c *ControlPlane) proposalRequest(
 			refresh, _ := request.separateRepair.AsRevisingFeature()
 			if refresh.Notice != "none" {
 				request.architectureChoice = "Open the feature to send the Architect its refresh notice."
+			} else if team != nil && slices.ContainsFunc(team.Roles, func(role *genhighbay.TeamRoleState) bool {
+				return role != nil && role.Role == "guide" && role.Availability == "stopped"
+			}) {
+				request.architectureChoice = "Open the feature and start the Architect from Models."
 			}
 		}
 	} else if err == nil && architectureBlocker != nil && architectureBlocker.TargetKey == nil {
