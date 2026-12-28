@@ -512,13 +512,14 @@ describes. A problem the Tester can
 fix, such as a test module design that does not compile, makes the Tester's
 state `needs_changes` with that finding, at report number 0. A problem it
 cannot fix makes the state `could_not_run`, with a reason that says what
-failed: the time limit or a server stop, a download of the module's
+failed: the time limit, a download of the module's
 dependencies that fails outside the Tester's changes (decided as for a
 report, below), the generator and its phase, or writing the generated folder
 into the copy. Any other cause has no text safe to show, so its reason points
-at the server's trace. The user's step names any repair first. The Tester
-has no assignment yet, and Highbay tries to prepare the tests again when the
-build switches to a newer agreed design.
+at the server's trace. The user's step names any repair first, then the
+owner prepares the tests again on the same build. A server stop is no
+failure: the assignment stays unread, and the Tester's next read after the
+restart prepares the tests.
 Required tests that a read did not finish writing are written again at the
 Tester's next report.
 

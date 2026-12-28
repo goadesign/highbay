@@ -6281,7 +6281,7 @@ against the build's saved Story:
    - `could_not_run`: a cause the Tester cannot fix, with the step and
      `next_actor`, who takes it: `user` (confirm in the paused check notice,
      fix what the reason names, or, when the tests could not be prepared,
-     switch the build to a newer agreed design so Highbay tries again),
+     prepare them again on the same build as `tests.preparation` says),
      `highbay` (Highbay still holds the earlier check's files), or
      `test_writer` (Highbay gave the Tester its assignment again and checks
      its next report).
