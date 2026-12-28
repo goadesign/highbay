@@ -94,6 +94,14 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 			productionBuildGit(t, repo, "branch", name, commit)
 		}
 	}
+	branch := productionBuildGit(t, repo, "symbolic-ref", "--short", "HEAD")
+	// leaveHistory switches to a branch with the same files and no shared commit.
+	leaveHistory := func() string {
+		productionBuildGit(t, repo, "switch", "--orphan", "unrelated")
+		productionBuildGit(t, repo, "restore", "--source", branch, "--staged", "--worktree", "--", ".")
+		productionBuildGit(t, repo, "commit", "-m", "Unrelated history")
+		return head()
+	}
 	wantMain := mainSource
 	later := map[string]string{"NOTES.md": "An unrelated change.\n"}
 	if changed {
@@ -158,11 +166,7 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		moved = commitFiles("Later owner change", later)
 	}
 	if step == "unrelated" {
-		branch := productionBuildGit(t, repo, "symbolic-ref", "--short", "HEAD")
-		productionBuildGit(t, repo, "switch", "--orphan", "unrelated")
-		productionBuildGit(t, repo, "restore", "--source", branch, "--staged", "--worktree", "--", ".")
-		productionBuildGit(t, repo, "commit", "-m", "Unrelated history")
-		other := head()
+		other := leaveHistory()
 		_, err := cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
 			Progress: "start", ChangeID: brief.ChangeID, Commit: genhighbay.RepositoryCommit(other),
 			Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")), Service: service,
@@ -240,7 +244,20 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true,
 	})
 	require.NoError(t, err)
-	started, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision})
+	agreement := &genhighbay.BuildAgreement{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}
+	var other string
+	if step == "revise" {
+		before, err := cp.cards.loadProjectBuilds()
+		require.NoError(t, err)
+		other = leaveHistory()
+		_, err = addSingleAgreement(cp, user, agreement)
+		assertRefusalSays(t, err, "conflict", "reviewed at commit "+moved)
+		after, err := cp.cards.loadProjectBuilds()
+		require.NoError(t, err)
+		assert.Equal(t, before, after, "a refused Start saves no target to retry")
+		productionBuildGit(t, repo, "switch", branch)
+	}
+	started, err := addSingleAgreement(cp, user, agreement)
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.BuildSetupStateKindReady, started.Progress.Setup.Progress.Kind(), "%+v", started.Progress.Setup)
 	saved := mustOpenBuildFile(t, cp)
@@ -256,6 +273,61 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		require.NoError(t, err)
 		assert.Equal(t, want, string(got), name)
 	}
+	if step != "revise" {
+		return
+	}
+	targetID := started.Progress.Target.ID
+	resume := func() error {
+		_, err := cp.ResumeBuild(user, &genhighbay.ResumeBuildPayload{TargetID: targetID})
+		return err
+	}
+	_, err = cp.PauseBuild(user, &genhighbay.PauseBuildPayload{TargetID: targetID})
+	require.NoError(t, err)
+	productionBuildGit(t, repo, "switch", "unrelated")
+	paused := mustOpenBuildFile(t, cp)
+	assertRefusalSays(t, resume(), "conflict", "then resume the build")
+	assert.Equal(t, paused, mustOpenBuildFile(t, cp), "a refused Resume saves no successor")
+	productionBuildGit(t, repo, "switch", branch)
+	require.NoError(t, resume())
+
+	// The open build keeps the commit it started from, so an agreement
+	// reviewed elsewhere waits for another build.
+	const flows = "design/stories/flows.go"
+	_, err = cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{
+		flows: strings.Replace(files[flows], "Ping outcome recorded", "Supplied text returned", 1),
+	})
+	card = agreed
+	card, err = revise()
+	require.NoError(t, err)
+	require.NotNil(t, card.ProposedRevision)
+	agreed, err = confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.ProposedRevision.RequestRevision,
+		Answers: map[string]string{}, Examples: card.ProposedRevision.Examples, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+	require.NotEqual(t, agreement.RequestRevision, agreed.RequestRevision, "the build does not hold this agreement yet")
+	builds, err := cp.cards.loadProjectBuilds()
+	require.NoError(t, err)
+	builds.Current.Targets[len(builds.Current.Targets)-1].ProjectCommit = other
+	saveProjectTargetFixture(t, cp, builds)
+	_, err = cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}},
+		Base: genhighbay.NewActiveBuildStateCurrentTarget(&genhighbay.ActiveBuildStateBranchCurrentTarget{
+			TargetID: genhighbay.BuildTargetID(builds.Current.newestAcceptedTarget().ID),
+		}),
+	})
+	assertRefusalSays(t, err, "conflict", "After that build is merged or dropped")
+
+	// A Resume that saves another commit during the comparison needs a new one.
+	record, found, err := cp.cards.load(agreed.ChangeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	revision := record.revisionInForce()
+	compared := addedProgramHistory{reviewed: reviewedProgramCommit(revision), commit: moved}
+	require.NoError(t, compared.check(revision, moved))
+	assertRefusalSays(t, compared.check(revision, other), "conflict", "changed while Highbay checked")
 }
 
 // reviseSelectedProgram revises card with the design refresh evaluated.

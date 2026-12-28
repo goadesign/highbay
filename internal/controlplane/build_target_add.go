@@ -9,6 +9,15 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+// addedProgramHistory is what Git showed about an added agreement's existing
+// programs before the card lock was taken, so other requests never wait for it.
+type addedProgramHistory struct {
+	// reviewed and commit are the two project commits that were compared.
+	reviewed, commit string
+	// refusal is the comparison's result, or why it could not finish.
+	refusal error
+}
+
 // AddToBuild accepts the exact ordered prefix the owner saw. The first
 // build and changes to an existing build pin the same agreement references.
 func (c *ControlPlane) AddToBuild(
@@ -108,6 +117,7 @@ func (c *ControlPlane) acceptAddedAgreements(
 	ctx context.Context, principal Principal, targetID string, agreements []buildAgreement,
 ) (buildFile, error) {
 	workspace := c.currentWorkspaceDir()
+	history := c.readAddedProgramHistory(ctx, workspace, principal, agreements[len(agreements)-1])
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	saved, _, err := c.buildAtTarget(ctx, workspace, targetID)
@@ -127,6 +137,9 @@ func (c *ControlPlane) acceptAddedAgreements(
 		return buildFile{}, genhighbay.MakeUnavailable(err)
 	}
 	base := saved.newestAcceptedTarget()
+	if err := history.check(record.revisionInForce(), base.ProjectCommit); err != nil {
+		return buildFile{}, err
+	}
 	target := buildTargetTransition{
 		buildTarget: buildTarget{
 			ID: id, Agreements: addAgreementMembers(base.Agreements, agreements),
@@ -143,6 +156,55 @@ func (c *ControlPlane) acceptAddedAgreements(
 		return buildFile{}, genhighbay.MakeUnavailable(err)
 	}
 	return saved, nil
+}
+
+// readAddedProgramHistory compares the commit where the owner reviewed the
+// agreement's programs with the open build's own commit. That build keeps its
+// commit, so changing the checkout does not make the addition possible.
+// Acceptance reports a failed read only after its own checks pass.
+func (c *ControlPlane) readAddedProgramHistory(
+	ctx context.Context, workspace string, principal Principal, agreement buildAgreement,
+) addedProgramHistory {
+	c.mu.RLock()
+	saved, found, buildErr := c.cards.loadOpenBuild()
+	record, cardErr := c.buildableCard(principal, agreement.ChangeID, agreement.RequestRevision)
+	c.mu.RUnlock()
+	if err := errors.Join(buildErr, cardErr); err != nil {
+		return addedProgramHistory{refusal: err}
+	}
+	base := saved.newestAcceptedTarget()
+	revision := record.revisionInForce()
+	history := addedProgramHistory{reviewed: reviewedProgramCommit(revision)}
+	if !found || base == nil || history.reviewed == "" {
+		return history
+	}
+	history.commit = base.ProjectCommit
+	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	repo, _, err := resolveStarterRepo(ctx, workspace)
+	if err != nil {
+		history.refusal = err
+		return history
+	}
+	history.refusal = checkBuildProgramHistory(ctx, repo, revision, base.ProjectCommit,
+		"The open build cannot include it. After that build is merged or dropped, start one from a branch that contains that commit.")
+	return history
+}
+
+// check applies the comparison to the revision and build commit read under the
+// card lock, and refuses when either is not the one that was compared.
+func (history addedProgramHistory) check(revision storedRevision, commit string) error {
+	reviewed := reviewedProgramCommit(revision)
+	if reviewed == "" {
+		return nil
+	}
+	if history.refusal != nil {
+		return history.refusal
+	}
+	if history.reviewed != reviewed || history.commit != commit {
+		return genhighbay.MakeConflict(errors.New("The open build changed while Highbay checked this agreement. Review the ready agreements, then add it again."))
+	}
+	return nil
 }
 
 // addAgreementMembers incorporates selected revisions in their design order.

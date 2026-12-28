@@ -6228,6 +6228,15 @@ target, its setup outcome and whether work is paused. A stale request returns
 review it without confirming the agreement again. Unreconciled designs return
 `unprocessable` (422).
 
+An agreement that changes an existing program can be built only on the project
+history where the owner reviewed that program. If the project was switched to
+an unrelated branch, starting a build returns `conflict` (409), even when the
+files match, and saves nothing. [`resume_build`](#set_build_paused) does the
+same for a paused build. After switching back to a branch that contains the
+reviewed commit, repeat the action. An open build keeps the commit it started
+from, so an agreement reviewed on another history waits until that build is
+merged or dropped.
+
 During first use, a new build starts only from a commit whose first-use
 checks pass when the build is saved. Otherwise the call returns
 `unprocessable` (422) and names where to go next: Discover for the

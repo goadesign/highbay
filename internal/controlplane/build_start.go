@@ -193,6 +193,10 @@ func (c *ControlPlane) startNumberedBuild(
 	if err := checkDesignBase(work, workspace, base, checkedHistory); err != nil {
 		return nil, recordBuildError(span, err, "check the design base")
 	}
+	if err := checkBuildProgramHistory(work, repo, record.revisionInForce(), base,
+		"Switch the project to a branch that contains that commit, then start the build again."); err != nil {
+		return nil, recordBuildError(span, err, "check the selected program's history")
+	}
 	last := 0
 	if openFound {
 		last = open.Number

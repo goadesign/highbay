@@ -218,13 +218,51 @@ func checkProgramHistory(ctx context.Context, target adoptionTarget, given, used
 	if err != nil {
 		return err
 	}
-	for _, pair := range [][2]string{{given, used}, {used, given}} {
-		contained, err := savedCommitInHistory(ctx, repo, pair[0], pair[1])
-		if err != nil || contained {
-			return err
-		}
+	related, err := onOneHistory(ctx, repo, given, used)
+	if err != nil || related {
+		return err
 	}
 	return unrelated
+}
+
+// checkBuildProgramHistory refuses to build revision on commit when it changes
+// an existing program and the owner reviewed that program on an unrelated
+// history. Matching files do not show that the owner reviewed this project.
+// Every caller checks before it saves commit as a build target, because a
+// saved target keeps its commit through each retry. nextStep tells the owner how
+// to continue from the reviewed commit, which the refusal names.
+func checkBuildProgramHistory(
+	ctx context.Context, repo string, revision storedRevision, commit, nextStep string,
+) error {
+	reviewed := reviewedProgramCommit(revision)
+	if reviewed == "" || reviewed == commit {
+		return nil
+	}
+	related, err := onOneHistory(ctx, repo, reviewed, commit)
+	if err != nil || related {
+		return err
+	}
+	return genhighbay.MakeConflict(fmt.Errorf(
+		"This agreement changes an existing program that you reviewed at commit %s, on an unrelated project history. %s", reviewed, nextStep,
+	))
+}
+
+// reviewedProgramCommit returns the project commit at which the owner reviewed
+// the existing programs revision changes, or "" when it changes none.
+func reviewedProgramCommit(revision storedRevision) string {
+	if revision.systemEval == nil || len(revision.systemEval.AdoptedPrograms) == 0 || revision.madeFrom == nil {
+		return ""
+	}
+	return revision.madeFrom.projectCommit()
+}
+
+// onOneHistory reports whether one of two saved commits contains the other.
+func onOneHistory(ctx context.Context, repo, first, second string) (bool, error) {
+	contained, err := savedCommitInHistory(ctx, repo, first, second)
+	if err != nil || contained {
+		return contained, err
+	}
+	return savedCommitInHistory(ctx, repo, second, first)
 }
 
 // sameProposalProgramModule compares two explicit Discover workspace bindings.
