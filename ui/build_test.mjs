@@ -9818,6 +9818,228 @@ test("Button keeps the person's place: a reconnect or their own request ignores 
   }
 });
 
+test("a reply to Run checks again, Retry build setup or Check again that settles nothing keeps the server's answer, or stays unknown until its facts change", () => {
+  const { settlesFromRead, pressNotice, keptPressNotice, placePressNotice, pressNoticeText } =
+    bundleChannelModule("src/workspace-build-unconfirmed.ts");
+  const checks = { operation: "run_checks_again", payload: { target_id: "merged-1" } };
+  const retry = { operation: "finish_build_setup", payload: { target_id: "target-2" } };
+  const recheck = { operation: "check_build_working_copy", payload: { target_id: "target-2", review_id: "review-1" } };
+  const lost = { ok: false, kind: "network", status: 0, message: "Failed to fetch" };
+  // A 5xx whose body did not decode gets a synthetic message from the
+  // transport, as does a success the page could not read: neither is an answer.
+  const failed = { ok: false, kind: "server", status: 500, message: "Request refused (HTTP 500)." };
+  const unreadable = { ok: false, kind: "server", status: 200, message: "The server's answer to finish_build_setup did not match its declared result." };
+  const warning = "Highbay retried this build's setup, but a disk error means restarting this computer can undo it.";
+  const fault = { ok: false, kind: "server", status: 500, message: warning, body: { name: "fault", message: warning, fault: true } };
+  const declared = { ok: false, kind: "server", status: 503, message: "Highbay couldn’t read the build.", body: { name: "unavailable" } };
+  const conflict = { ok: false, kind: "server", status: 409, message: "The build changed.", body: { name: "conflict" } };
+  // Only a reply that may have taken effect is settled from a read, and only
+  // for these three actions: a declared refusal keeps its message.
+  assert.deepEqual([checks, retry, recheck, { operation: "pause_build", payload: { target_id: "target-2" } }].map((action) =>
+    [lost, failed, unreadable, fault, declared, conflict, { ok: true, result: {} }].map((reply) => settlesFromRead(action, reply))), [
+    [true, true, true, true, false, false, false], [true, true, true, true, false, false, false],
+    [true, true, true, true, false, false, false], [false, false, false, false, false, false, false],
+  ]);
+  assert.deepEqual([pressNotice(retry, null, null, declared), pressNotice(retry, null, null, { ok: true, result: {} }),
+    pressNotice({ operation: "pause_build", payload: { target_id: "target-2" } }, null, null, fault)], [undefined, undefined, undefined]);
+
+  const review = (observedAt) => ({ worker: { handle: "tester" }, blocker: { kind: "working_copy_review", id: "review-1", observed_at: observedAt } });
+  const caps = [{ change_id: "caps", request_revision: "r1" }, { change_id: "limits", request_revision: "r2" }];
+  const read = ({ merges = [{ id: "merged-1", agreements: caps }], open, agreements = caps,
+    setup = { state: "stopped", step: "prepare_workers", reason: "Registration stopped." }, blockers = [review("10:00")] } = {}) => ({
+    checkable_merges: merges,
+    open_build: open === undefined ? undefined : { change_id: open, started_at: "09:00",
+      target_progress: { target: { id: "target-2", agreements }, setup: { progress: setup }, worker_blockers: blockers } },
+  });
+  const titles = { caps: "Add instant refund caps", limits: "Limit refunds per day" };
+  const said = (notice) => notice === undefined ? undefined : pressNoticeText(notice, (agreement) => ({ title: titles[agreement.change_id] }));
+  // Without an answer, a read that shows the press's facts as they were keeps
+  // the outcome unknown. Merged can offer several merges, so a notice about
+  // Run checks again names its merge by its requests.
+  assert.deepEqual([
+    said(pressNotice(checks, read(), read(), lost)),
+    said(pressNotice(retry, read({ open: "refunds" }), read({ open: "refunds" }), failed)),
+    said(pressNotice(recheck, read({ open: "refunds" }), read({ open: "refunds" }), unreadable)),
+  ], [
+    "Highbay couldn’t confirm whether checks started again for Add instant refund caps and Limit refunds per day.",
+    "Highbay couldn’t confirm whether build setup started again.",
+    "Highbay couldn’t confirm whether the working copy was checked again.",
+  ]);
+  assert.equal(pressNotice(checks, read({ merges: [] }), read(), fault), undefined, "the page never offered a merge it did not list");
+  // A read that shows them changed says what happened by itself, whoever
+  // changed them: a build opened, the setup moved, the review was observed
+  // again or cleared. A change elsewhere leaves the outcome unknown.
+  assert.deepEqual([
+    pressNotice(checks, read(), read({ merges: [], open: "refunds" }), lost),
+    pressNotice(retry, read({ open: "refunds" }), read({ open: "refunds", setup: { state: "ready" } }), lost),
+    pressNotice(recheck, read({ open: "refunds" }), read({ open: "refunds", blockers: [review("10:05")] }), lost),
+    pressNotice(recheck, read({ open: "refunds" }), read({ open: "refunds", blockers: [] }), lost),
+  ], [undefined, undefined, undefined, undefined]);
+  assert.notEqual(pressNotice(recheck, read({ open: "refunds" }),
+    read({ open: "refunds", blockers: [review("10:00"), { ...review("10:05"), blocker: { ...review("10:05").blocker, id: "review-2" } }] }), lost), undefined);
+  // Later reads keep the unknown notice beside its control while those facts
+  // hold, and end it once they change, as when a late reply or another tab's
+  // press opens the build. It doesn't come back when a read shows the same
+  // facts again, as when the setup started and stopped again the same way.
+  // where names, in this realm, where placePressNotice put a notice and what
+  // the moved notice says; after is the notice that the reads keep.
+  const where = (notice, shown) => {
+    const placed = placePressNotice(notice, shown);
+    return placed.beside !== undefined ? ["beside", placed.beside] : placed.build !== undefined ? ["build", said(placed.build)] : [];
+  };
+  const after = (notice, reads) => reads.reduce((kept, shown) => keptPressNotice(kept, shown), notice);
+  const pressed = pressNotice(checks, read(), read(), lost);
+  assert.deepEqual(where(after(pressed, [read(), read()]), read()), ["beside", pressed]);
+  assert.equal(after(pressed, [read({ merges: [], open: "refunds" })]), undefined);
+  const setupPress = pressNotice(retry, read({ open: "refunds" }), read({ open: "refunds" }), lost);
+  const preparing = read({ open: "refunds", setup: { state: "preparing", step: "prepare_workers" } });
+  assert.deepEqual([
+    after(setupPress, [read({ open: "refunds" })]), after(setupPress, [preparing]),
+    after(setupPress, [read({ open: "refunds" }), preparing, read({ open: "refunds" })]),
+  ], [setupPress, undefined, undefined], "an unknown outcome ends at the read that shows its facts changed, for good");
+  assert.deepEqual([after(undefined, [read()]), where(undefined, read())], [undefined, []]);
+
+  // The server's answer keeps its own words, whatever the read shows: beside
+  // the control while it is still shown, as when the read failed and the page
+  // still shows what was pressed, and as Build's notice once the setup moved
+  // and the control went away.
+  const moved = read({ open: "refunds", setup: { state: "preparing", step: "prepare_workers" } });
+  const answered = pressNotice(retry, read({ open: "refunds" }), moved, fault);
+  assert.equal(said(answered), warning);
+  assert.equal(after(answered, [moved, read({ open: "refunds" })]), answered, "no read ends the server's answer");
+  assert.deepEqual(where(answered, moved), ["build", warning]);
+  const unread = pressNotice(retry, read({ open: "refunds" }), read({ open: "refunds" }), fault);
+  assert.deepEqual(where(unread, read({ open: "refunds" })), ["beside", unread]);
+  assert.deepEqual(where(unread, moved), ["build", warning], "the answer outlives the control it followed");
+  // While the control is shown, the answer stays under it even when its
+  // facts changed: the setup stopped again, or the review was observed again.
+  const stoppedAgain = read({ open: "refunds", setup: { state: "stopped", step: "prepare_workers", reason: "Registration stopped again." } });
+  assert.deepEqual(where(answered, stoppedAgain), ["beside", answered]);
+  const observedAgain = read({ open: "refunds", blockers: [review("10:05")] });
+  const copyWarning = "Highbay checked the Tester's working copy and saved the result, but a disk error means restarting this computer can undo it.";
+  const checked = pressNotice(recheck, read({ open: "refunds" }), observedAgain,
+    { ...fault, message: copyWarning, body: { ...fault.body, message: copyWarning } });
+  assert.deepEqual(where(checked, observedAgain), ["beside", checked]);
+  assert.deepEqual(where(checked, read({ open: "refunds", blockers: [] })), ["build", copyWarning]);
+
+  // An answered Run checks again names its merge wherever its notice shows.
+  const opened = "Highbay opened a checks-only build for these changes, but a disk error means restarting this computer can undo it.";
+  const checksAnswer = pressNotice(checks, read(), read(), { ...fault, message: opened, body: { ...fault.body, message: opened } });
+  const named = `Run checks again for Add instant refund caps and Limit refunds per day: ${opened}`;
+  assert.equal(said(checksAnswer), named);
+  assert.deepEqual(where(checksAnswer, read()), ["beside", checksAnswer]);
+  assert.deepEqual(where(checksAnswer, read({ merges: [], open: "refunds" })), ["build", named]);
+});
+
+test("Run checks again follows only the build its press opened, whatever the reply", () => {
+  const { checksBuild } = bundleChannelModule("src/workspace-build-agreements.ts");
+  const caps = [{ change_id: "caps", request_revision: "r1" }, { change_id: "limits", request_revision: "r2" }];
+  const pressedOn = { checkable_merges: [{ id: "merged-1", agreements: caps }] };
+  const target = (agreements, id = "checks-1") => ({ id, agreements });
+  const read = (live) => ({ checkable_merges: [], open_build: live === undefined ? undefined : { target_progress: { target: live } } });
+  const opened = target(caps);
+  // After a lost or answered reply, the read shows the build the press opened:
+  // the merge's exact agreements, in order. A confirmed press is followed only
+  // into the very target the server accepted; without a read, into it alone.
+  assert.equal(checksBuild("merged-1", pressedOn, read(opened), undefined), opened);
+  assert.equal(checksBuild("merged-1", pressedOn, read(opened), opened), opened);
+  assert.equal(checksBuild("merged-1", pressedOn, null, opened), opened);
+  // Another tab's build, a replaced target, a reordered or changed revision,
+  // fewer requests or unrelated extras are not this press's build. Neither is
+  // a merge the page never offered, no build, or a lost reply with no read.
+  assert.deepEqual([
+    checksBuild("merged-1", pressedOn, read(target([{ change_id: "returns", request_revision: "r1" }])), undefined),
+    checksBuild("merged-1", pressedOn, read(target(caps, "checks-2")), opened),
+    checksBuild("merged-1", pressedOn, read(target([caps[1], caps[0]])), undefined),
+    checksBuild("merged-1", pressedOn, read(target([caps[0], { ...caps[1], request_revision: "r3" }])), undefined),
+    checksBuild("merged-1", pressedOn, read(target(caps.slice(0, 1))), undefined),
+    checksBuild("merged-1", pressedOn, read(target([...caps, { change_id: "returns", request_revision: "r1" }])), undefined),
+    checksBuild("merged-2", pressedOn, read(opened), undefined),
+    checksBuild("merged-1", pressedOn, read(undefined), undefined),
+    checksBuild("merged-1", pressedOn, null, undefined),
+  ], [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
+});
+
+test("Run checks again, Retry build setup and Check again stay focusable and busy for the press whose reply is outstanding", () => {
+  // Run checks again: only the pressed merge reads busy; a reconnect or an
+  // outstanding press holds them all without disabling them, and only a
+  // missing request title disables them.
+  const { mergeCheckActions } = bundleChannelModule("src/workspace-build-agreements.ts");
+  const merges = { checkable_merges: [
+    { id: "merged-1", agreements: [{ change_id: "refunds", request_revision: "r1" }] },
+    { id: "merged-2", agreements: [{ change_id: "caps", request_revision: "r1" }] },
+  ] };
+  const titles = { refunds: "Hold refunds for returns", caps: "Add instant refund caps" };
+  const row = (agreement) => ({ title: titles[agreement.change_id] });
+  const pressed = { operation: "run_checks_again", payload: { target_id: "merged-2" } };
+  const shown = (availability, missingTitle, pending) => mergeCheckActions(merges, row, availability, missingTitle, pending, () => {})
+    .map(({ title, availability: held, busy, disabled }) => [title, held, busy, disabled]);
+  assert.deepEqual(shown("unavailable", false, pressed), [
+    ["Hold refunds for returns", "unavailable", false, false], ["Add instant refund caps", "unavailable", true, false],
+  ]);
+  assert.deepEqual(shown("reconnecting", false, undefined), [
+    ["Hold refunds for returns", "reconnecting", false, false], ["Add instant refund caps", "reconnecting", false, false],
+  ]);
+  assert.deepEqual(shown("available", true, { operation: "finish_build_setup", payload: { target_id: "merged-2" } }), [
+    ["Hold refunds for returns", "available", false, true], ["Add instant refund caps", "available", false, true],
+  ]);
+
+  // Retry build setup and Check again take busy from the press, so neither
+  // drops focus while it waits, and a reconnect after the reply never leaves
+  // Check again reading Checking….
+  const entry = `
+    export { BuildView } from "./src/features/build/build-view.tsx";
+    export { default as React } from "react";
+    export { renderToStaticMarkup } from "react-dom/server";
+  `;
+  const built = buildSync({
+    stdin: { contents: entry, resolveDir: dirname, loader: "tsx", sourcefile: "build-press-busy-test.tsx" },
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react-dom", "react-dom/server", "@goadesign/model-viewer", "@xterm/xterm", "@xterm/addon-fit"],
+  });
+  const localRequire = createRequire(path.join(dirname, "package.json"));
+  const testRequire = (id) => {
+    if (id === "react-dom") return { ...localRequire("react-dom"), createPortal: (node) => node };
+    if (id === "@goadesign/model-viewer") return { ModelViewer: () => null };
+    if (id === "@xterm/xterm") return { Terminal: class {} };
+    if (id === "@xterm/addon-fit") return { FitAddon: class {} };
+    return localRequire(id);
+  };
+  const module = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module, exports: module.exports, require: testRequire, console, document: { activeElement: null }, URL, URLSearchParams, Intl,
+  });
+  const { BuildView, React, renderToStaticMarkup } = module.exports;
+  const review = (id, folder) => ({
+    id, folder, checkout: { kind: "on_branch", name: `highbay/build-1/${folder}` }, commit: "f".repeat(40),
+    expected_branch: `highbay/build-1/${folder}`, expected_base: "d".repeat(40), path_count: 0, paths: [], observed_at: "2026-12-22T10:00:00Z",
+  });
+  const render = ({ availability, retrying, checking }) => renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Build setup stopped", phase: "setup_blocked", preparationSteps: [],
+    services: [{ id: "orders", title: "Orders", detail: "Building", state: "active", checked: false, active: true, conflicts: [] }],
+    included: [], waiting: [], proposals: [], availability, onNavigate: () => {},
+    recovery: { reason: "Registration stopped.", action: "Retry build setup", recover: () => {}, busy: retrying },
+    copyReviews: {
+      requests: [
+        { review: review("review-1", "orders"), worker: { role: "builder", handle: "orders", service_key: "orders" } },
+        { review: review("review-2", "billing"), worker: { role: "builder", handle: "billing", service_key: "billing" } },
+      ],
+      recheck: () => {}, checking,
+    },
+  }));
+  const retryBusy = /<button(?=[^>]*aria-busy="true")(?=[^>]*aria-disabled="true")(?![^>]*\sdisabled="")[^>]*>Retry build setup<\/button>/;
+  const checks = (html) => html.match(new RegExp(busyButton("Checking…", "Check again").source, "g"))?.length ?? 0;
+  const retrying = render({ availability: "unavailable", retrying: true });
+  assert.match(retrying, retryBusy);
+  assert.equal(checks(retrying), 0, "a press of Retry build setup checks no working copy");
+  const checking = render({ availability: "unavailable", retrying: false, checking: "review-1" });
+  assert.equal(checks(checking), 1, "only the pressed review's Check again reads Checking…, and it stays focusable");
+  assert.doesNotMatch(checking, retryBusy);
+  const reconnecting = render({ availability: "reconnecting", retrying: false });
+  assert.deepEqual([checks(reconnecting), reconnecting.includes('aria-busy="true"')], [0, false],
+    "a reconnect after the reply holds the controls without reading as busy");
+});
+
 test("a sent Set aside is settled by its own reply: the server's result, a declared refusal, or unconfirmed", () => {
   const { settleSetAside, requestPlace } = bundleChannelModule("src/workspace-build-agreements.ts");
   const lost = { ok: false, kind: "network", status: 0, message: "Failed to fetch" };

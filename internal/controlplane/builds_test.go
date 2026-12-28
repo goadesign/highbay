@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -866,6 +868,38 @@ func assertNoBuildSaved(t *testing.T, cp *ControlPlane, changeID string) {
 	if found {
 		assert.NotEqual(t, changeID, saved.ChangeID, "no build of %q is saved", changeID)
 	}
+}
+
+// failNextBuildFlush makes the next flush of the build record's folder fail
+// after its save published, as a disk error does, and lets later flushes run.
+func failNextBuildFlush(cp *ControlPlane) {
+	var failed atomic.Bool
+	cp.mu.Lock()
+	cp.cards.syncBuildDir = func(dir *os.File) error {
+		if failed.CompareAndSwap(false, true) {
+			return errors.New("flush failed")
+		}
+		return dir.Sync()
+	}
+	cp.mu.Unlock()
+}
+
+// failBuildFlushOf fails the first flush of the build record's folder after a
+// save that left an open build matching saved, as a disk error does, and lets
+// every other flush run. A test picks one save of an action this way without
+// counting the saves before it.
+func failBuildFlushOf(cp *ControlPlane, saved func(buildFile) bool) {
+	var failed atomic.Bool
+	cp.mu.Lock()
+	cards := cp.cards
+	cards.syncBuildDir = func(dir *os.File) error {
+		build, found, err := cards.loadOpenBuild()
+		if err == nil && found && saved(build) && failed.CompareAndSwap(false, true) {
+			return errors.New("flush failed")
+		}
+		return dir.Sync()
+	}
+	cp.mu.Unlock()
 }
 
 // readBuildFile returns the project-wide record while exercising changeID.

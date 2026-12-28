@@ -393,6 +393,19 @@ func (f *teamServiceFixture) StartBuildWorkers(ctx context.Context, _ genhighbay
 	return err
 }
 
+// workerStarts counts the agent starts the fixture recorded so far.
+func (f *teamServiceFixture) workerStarts() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	starts := 0
+	for _, call := range f.calls {
+		if call == "start" {
+			starts++
+		}
+	}
+	return starts
+}
+
 // AssignmentNotified reports no delivery from this fixture's unstarted supervisor.
 func (f *teamServiceFixture) AssignmentNotified(AssignmentGeneration) bool { return false }
 

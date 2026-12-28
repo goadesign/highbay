@@ -25,6 +25,7 @@ import type {
 } from "./workspace-route";
 import { ExternalBranchRecoveryLink, WorkspaceLink, WorkspaceStage } from "./ui";
 import type { BuildErrorNotice } from "./workspace-build-admission";
+import { pressNoticeText, type BuildPressNotice } from "./workspace-build-unconfirmed";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
 import { WorkspaceCopyUpdates, type OpenCopyUpdateReview } from "./workspace-copy-updates";
 
@@ -46,6 +47,12 @@ export interface WorkspaceBuildStageProps {
   testFindings?: TestFindings | null;
   testFindingsError?: string;
   buildError?: BuildErrorNotice;
+  // buildPress is the notice for the last press of Retry build setup or
+  // Check again, shown beside the setup or the review it named.
+  buildPress?: BuildPressNotice;
+  // pendingBuild is the person's build press whose reply is outstanding: its
+  // control stays focusable and reads as busy.
+  pendingBuild?: BuildOperation;
   subjectError: string | null;
   // actionAvailability is the workspace's action availability, for actions
   // that are not Build operations, such as a working copy review.
@@ -75,7 +82,7 @@ export function WorkspaceBuildStage({
   workspace, draftScope, buildFocus, addWaiting, proposalArrival, heading, buildVerdict,
   missingAgreementTitle, agreementRow,
   included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
-  buildError, subjectError, actionAvailability, buildAvailability, buildRunAction, disconnected, agents,
+  buildError, buildPress, pendingBuild, subjectError, actionAvailability, buildAvailability, buildRunAction, disconnected, agents,
   serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, adoption, request, onUpdateBuild,
   openCopyReview, onSetAside,
 }: WorkspaceBuildStageProps) {
@@ -177,6 +184,9 @@ export function WorkspaceBuildStage({
     reason: setup.progress.reason,
     action: "Retry build setup",
     recover: () => onUpdateBuild({ operation: "finish_build_setup", payload: { target_id: activeTarget.id } }),
+    busy: pendingBuild?.operation === "finish_build_setup" && pendingBuild.payload.target_id === activeTarget.id,
+    unconfirmed: buildPress?.operation === "finish_build_setup" && buildPress.targetID === activeTarget.id
+      ? pressNoticeText(buildPress, agreementRow) : undefined,
   } : startableBlockers.length > 0 && !paused ? {
     reason: `${unavailableNames} ${startableBlockers.length === 1 ? "is" : "are"} unavailable.`,
     action: "Start the agents",
@@ -411,6 +421,10 @@ export function WorkspaceBuildStage({
         targetID: activeTarget.id,
         request,
         requests: copyReviews,
+        checking: pendingBuild?.operation === "check_build_working_copy" && pendingBuild.payload.target_id === activeTarget.id
+          ? pendingBuild.payload.review_id : undefined,
+        unconfirmed: buildPress?.operation === "check_build_working_copy" && buildPress.targetID === activeTarget.id
+          ? { reviewID: buildPress.reviewID, message: pressNoticeText(buildPress, agreementRow) } : undefined,
         recheck: (reviewID) => onUpdateBuild({
           operation: "check_build_working_copy",
           payload: { target_id: activeTarget.id, review_id: reviewID },

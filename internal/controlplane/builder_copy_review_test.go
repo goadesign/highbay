@@ -170,12 +170,15 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 	assert.Equal(t, beforeNotices.Unread, waiting.Unread, "a busy recheck does not notify the Builder")
 	productionBuildGit(t, dir, "merge", "--abort")
 	productionBuildGit(t, dir, "switch", "keep-local-work")
-	progress, err := cp.CheckBuildWorkingCopy(user, recheck)
-	require.NoError(t, err)
-	assert.Empty(t, progress.WorkerBlockers)
+	// The passing check's save publishes the resumed review, so a failed flush
+	// after it is a fault that says what was saved.
+	failNextBuildFlush(cp)
+	_, err = cp.CheckBuildWorkingCopy(user, recheck)
+	assertRefusalSays(t, err, "fault", "a disk error means restarting this computer can undo it")
 	assert.Equal(t, preserved, productionBuildGit(t, dir, "rev-parse", "HEAD"))
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
+	assert.Empty(t, workspace.OpenBuild.TargetProgress.WorkerBlockers)
 	assert.Empty(t, workspace.Waiting)
 
 	resumed, err := cp.assignmentGenerations(t.Context())

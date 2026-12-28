@@ -88,6 +88,17 @@ func savePublished(err error) bool {
 	return false
 }
 
+// publishedSaveCaveat says, as a clause for the owner, what a save whose
+// err is a published failure (savePublished) left unfinished: a failed flush
+// can be undone by a restart of the computer, and leftover files stay until
+// the next server start removes them.
+func publishedSaveCaveat(err error) string {
+	if _, unflushed := err.(*unflushedSaveError); unflushed {
+		return "a disk error means restarting this computer can undo it"
+	}
+	return "Highbay couldn't remove files it no longer uses, which the next server start removes"
+}
+
 // storageFailed reports whether err is or wraps a storageError: the read or
 // save failed in storage, so a later try can succeed. Callers retry a save
 // only when it also left the earlier file (!savePublished(err)).

@@ -5429,12 +5429,19 @@ clears, the review leaves Build and Needs you. Highbay reissues the assignment
 or resumes checking the Tester's already submitted report. A replaced target returns `target_changed`
 (`409`). A busy copy or paused build returns `conflict` (`409`). If Git has
 an unfinished operation or an index lock, the response identifies it and Build
-keeps the last completed review. If the checkout or proposed update has changed,
-the check returns `conflict` and lets Highbay retry with a fresh check before
-writing. A missing copy, a folder Highbay can't verify as the worker's copy,
-a failed Git read or a failed record write returns `unavailable` (`503`). A
-refusal about the copy names its folder in the project and the step to take
-before **Check again**. The server trace of the check records Git's error.
+keeps the last completed review. If the checkout or proposed update changed
+since the saved review, Highbay clears the review as it does when the
+obstruction clears, saves that, and returns `conflict`: it checks the next
+update before writing to the copy. If the Tester's folder no longer holds the
+copy its submitted report was made in, or Highbay can't verify that it does,
+Highbay saves that the report's check could not run and returns `conflict`
+with that reason. A missing copy, a folder Highbay can't verify as the worker's copy,
+a failed Git read or a record write that saved nothing returns `unavailable`
+(`503`). A result that was saved but whose save could not finish returns
+`fault` (`500`), with a message that says what was saved and what the failure
+leaves at risk. A refusal about the copy names its folder in the project and
+the step to take before **Check again**. The server trace of the check records
+Git's error.
 
 #### `list_build_ignored_collision_paths`
 
@@ -6064,6 +6071,52 @@ compares it with the latest accepted target, including one still in setup.
 | `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | What this request did to the open build, decided when Highbay saved it: `ended` (no earlier agreement stayed, so the build ended and kept its working copies and commits), `stays_open` (the build keeps its earlier agreements; this does not say whether its agents are working), or `unchanged` (the agreement was waiting or already set aside). A refusal means nothing was saved. The page reads the workspace again for the requests and builds shown now. |
 | `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | `204 No Content` confirms the agreement was restored. Read `/workspace/overview` to see its current placement. |
 | `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
+
+**Run checks again** opens a checks-only build, **Retry build setup** saves
+the retry, and **Check again** saves the check's result before each answers,
+so an error reply from one of them can follow a change to the build:
+
+- A `fault` (`500`) means the action may have changed the build. Where
+  Highbay knows what took effect, the message says so and what is at risk,
+  for example "Highbay retried this build's setup, but a disk error means
+  restarting this computer can undo it.", or "Highbay couldn't read the build
+  after this action."
+- From **Retry build setup**, `target_changed` (`409`) means another action,
+  such as **Add to build**, replaced the build's target, even after Highbay
+  saved the retry. Build reads the workspace again and shows the current
+  target. From **Run checks again**, the same change after the checks-only
+  build opened answers a `fault`.
+- From **Check again**, a `conflict` (`409`) can follow a saved check, as
+  [`check_build_working_copy`](#check_build_working_copy) describes.
+- Any other declared refusal, such as `unavailable` (`503`), shows the
+  server's message, which says why.
+
+After a fault, or a lost or unreadable reply, to **Run checks again**,
+**Retry build setup** or **Check again**, Build reads the workspace again and
+never repeats the press. It shows the server's message under the pressed
+control while that control is still shown, and as the build's notice once it
+is gone. A message about **Run checks again** names the merge by its requests.
+Without a message, Build says it couldn't confirm whether the action ran,
+until the build shows what happened. Check the build it shows and use the
+action it offers. For example, a finished setup refuses another retry with
+"Setup is already complete for this target.", and an open build refuses
+**Run checks again** with "Finish the open build before running these checks
+again."
+
+After **Run checks again**, Build follows the build the press started once
+the workspace read shows a build with the merge's agreements in the same
+order:
+
+- After a confirmed reply, that build must also be the target the server
+  accepted. A target replaced since the reply is not followed.
+- After a fault, or a lost or unreadable reply, a matching build shows that
+  the merge's checks are running, not which tab started them, and Build
+  opens it.
+- A build another tab opened for other changes is never followed, and Work
+  stays open.
+- When the read fails, Build opens the accepted target of a confirmed reply,
+  and nothing after a fault or a lost or unreadable reply.
+- A declared refusal shows the server's message and opens nothing.
 
 If an earlier target or dependency update stopped during setup, adding or
 setting aside an agreement saves the new selection and keeps the stopped step

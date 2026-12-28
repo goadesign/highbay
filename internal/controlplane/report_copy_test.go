@@ -91,6 +91,48 @@ func verifyReplacementAfterReport(t *testing.T, held bool) {
 	assert.Equal(t, head, productionBuildGit(t, folder, "rev-parse", "HEAD"))
 }
 
+// TestReplacedReportCopyVerdict answers Check again of a report whose copy
+// was replaced. A durable could_not_run verdict answers with its reason as a
+// conflict, which the page reads the build after. A verdict whose save
+// published but did not flush answers a fault with the same reason, never
+// that refusal.
+func TestReplacedReportCopyVerdict(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, refusal string
+		// flushFails makes the flush after the verdict publishes fail.
+		flushFails bool
+	}{
+		{name: "durable verdict", refusal: "conflict"},
+		{name: "verdict whose flush failed", refusal: "fault", flushFails: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cp := newBuildControlPlane(t, Options{})
+			user := asCaller("alice@example.com", CallerUser)
+			a := orderedAgreementFixture(t, cp, "a-refunds")
+			card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: a.ChangeID})
+			require.NoError(t, err)
+			saved := numberedTargetFixture(t, cp, card, 1)
+			saved.TestWriter.State, saved.ReportNumber = testsReported, 1
+			saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+			if tc.flushFails {
+				failNextBuildFlush(cp)
+			}
+
+			cp.reportMu.Lock()
+			err = cp.refuseGoneReportCopy(t.Context(), reportIdentityOf(saved), selectedCopyReview{}, "Check again",
+				testwriter.ErrCopyReplaced)
+			cp.reportMu.Unlock()
+			assertRefusalSays(t, err, tc.refusal, "is no longer the folder this report was made in")
+			if tc.flushFails {
+				assert.ErrorContains(t, err, "a disk error means restarting this computer can undo it")
+			}
+			assert.Equal(t, testsCouldNotRun, mustOpenBuildFile(t, cp).TestWriter.State)
+		})
+	}
+}
+
 // TestReturningAMissingTesterCopyAllowsAFreshReport checks that a report with
 // no owner review settles while its original folder is away. Returning that
 // folder gives a new report the normal path without replaying the earlier one.

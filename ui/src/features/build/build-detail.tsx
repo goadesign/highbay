@@ -305,7 +305,7 @@ const unshownBranch = "a name that is not shown";
 // BuildCopyReview puts the recheck with its instructions so a changed list
 // of saved paths cannot move the action. Only ordinary paths open current files.
 export function BuildCopyReview({
-  review, targetID, request, workerName, workerRole, checkFor, paused, busy, offline, checking,
+  review, targetID, request, workerName, workerRole, checkFor, paused, busy, offline, checking, unconfirmed,
   onCheck, onOpenPath, onBrowse, onMessage, terminal,
 }: {
   review: WorkingCopyReview;
@@ -318,6 +318,9 @@ export function BuildCopyReview({
   busy: boolean;
   offline: boolean;
   checking: boolean;
+  // unconfirmed says that Highbay couldn't confirm whether the last Check
+  // again ran. It sits with the action it is about.
+  unconfirmed?: string;
   onCheck: () => void;
   onOpenPath?: (path: string, opener: HTMLButtonElement) => void;
   onBrowse?: (opener: HTMLButtonElement) => void;
@@ -384,13 +387,14 @@ export function BuildCopyReview({
       {instructions === "" ? null : <p>{instructions}{paused ? "" : " Then check again to resume."}</p>}
       {paused ? <p id={resumeHintID}>Resume the build before checking again.</p> : null}
       <div className="workspace-actions">
-        <WorkspaceWriteButton variant={paused ? "secondary" : "primary"} busy={checking} aria-disabled={paused || busy || undefined}
+        <WorkspaceWriteButton variant={paused ? "secondary" : "primary"} busy={checking} busyLabel="Checking…"
+          aria-disabled={paused || busy || undefined}
           aria-describedby={paused ? resumeHintID : undefined} aria-label={checkLabel} data-copy-review-check=""
           onClick={() => {
             setCheckAttempt((attempt) => attempt + 1);
             onCheck();
           }}>
-          {checking ? "Checking…" : "Check again"}
+          Check again
         </WorkspaceWriteButton>
         {onBrowse === undefined ? null : <Button variant="secondary" disabled={offline}
           onClick={(event) => onBrowse(event.currentTarget)}>
@@ -403,6 +407,7 @@ export function BuildCopyReview({
           {terminal.open ? "Close terminal" : "Open terminal"}
         </Button>}
       </div>
+      {unconfirmed === undefined ? null : <p role="status">{unconfirmed}</p>}
     </div>
     <div className="build-copy-evidence">
       {ignoredCount !== undefined && pathCount > 0 ? <h4>{staged ? "Staged versions" : "Uncommitted files"}</h4> : null}

@@ -400,10 +400,153 @@ await until(() => !button(page, "Set aside (1)") && page.text('section[aria-labe
   "the restored agreement did not move to the project’s waiting list");
 expect(!placementNotice().includes("couldn’t confirm") && page.sent("POST", restorePath).length === 1,
   "reading the resumed agreement left its outcome unconfirmed or resent the action");
-await clickButton(page, "Run checks again for " + input.title);
+// Run checks again keeps focus while its reply is outstanding. A reply the
+// page can't read leaves the outcome unknown: the notice under the merge
+// names it, and the page neither resends the press nor leaves Work.
 const retryPath = "/build/target/" + input.mergedTarget + "/check-again";
+const checksLabel = "Run checks again for " + input.title;
+const answer = "Highbay opened a checks-only build for these changes, but a disk error means restarting this computer can undo it.";
+const fetchChecks = page.win.fetch;
+const refused = "Highbay couldn’t start these checks.";
+let presses = 0;
+let releaseUnreadable;
+let hideMerge = false;
+page.win.fetch = async (url, init) => {
+  const path = new URL(url, page.win.location.href).pathname;
+  if (hideMerge && path === "/workspace/overview") {
+    const reply = await fetchChecks(url, init);
+    if (reply.status !== 200) return reply;
+    const workspace = JSON.parse(await reply.text());
+    workspace.checkable_merges = [];
+    return {...reply, text: async () => JSON.stringify(workspace)};
+  }
+  if (path !== retryPath || init?.method !== "POST") return fetchChecks(url, init);
+  presses++;
+  if (presses === 1) {
+    // This press never reaches the server, and its reply can't be read.
+    await new Promise(resolve => { releaseUnreadable = resolve; });
+    return { status: 500, headers: new Headers(), text: async () => "upstream connection reset" };
+  }
+  if (presses === 2) {
+    // This press never reaches the server either, which answers with a fault.
+    return { status: 500, headers: new Headers({"Content-Type": "application/json"}), text: async () => JSON.stringify({
+      name: "fault", id: "checks-not-started", message: refused, fault: true, temporary: false, timeout: false,
+    }) };
+  }
+  // The third press reaches the server, which opens the checks build; its
+  // reply says the save may not last.
+  const reply = await fetchChecks(url, init);
+  await reply.text();
+  return { ...reply, status: 500, text: async () => JSON.stringify({
+    name: "fault", id: "checks-save-unflushed", message: answer, fault: true, temporary: false, timeout: false,
+  }) };
+};
+let checks = await until(() => { const item = button(page, checksLabel); return item && !item.disabled && item; },
+  "the page did not offer " + checksLabel);
+checks.focus();
+checks.click();
+await until(() => releaseUnreadable !== undefined && page.$(":focus") === checks && checks.getAttribute("aria-busy") === "true" &&
+  !checks.disabled, "Run checks again dropped focus while its reply was outstanding");
+releaseUnreadable();
+const unknown = "Highbay couldn’t confirm whether checks started again for " + input.title + ".";
+await until(() => page.$('section[aria-label="Merged"] [role="status"]')?.textContent === unknown &&
+  page.$(":focus") === checks && checks.getAttribute("aria-busy") === null,
+  "an unreadable reply did not leave its outcome unknown under the merge it named");
+expect(page.$('main[data-view="project"]') && presses === 1 && page.sent("POST", retryPath).length === 0,
+  "an unreadable reply left Work or sent the press again");
+// A read that no longer offers the merge ends the unknown outcome, which
+// stays gone when a later read offers the merge again. Showing the tab again
+// reads the workspace without leaving the page.
+hideMerge = true;
+page.setHidden(true);
+page.setHidden(false);
+await until(() => !button(page, checksLabel) && !page.win.document.body.textContent.includes("couldn’t confirm"),
+  "a read that no longer offered the merge kept its unknown outcome");
+hideMerge = false;
+page.setHidden(true);
+page.setHidden(false);
+checks = await until(() => { const item = button(page, checksLabel); return item && !item.disabled && item; },
+  "the merge was not offered again");
+expect(!page.win.document.body.textContent.includes("couldn’t confirm") && presses === 1,
+  "an unknown outcome came back when a read showed its facts again");
+checks.focus();
+// The server's answer is kept in its own words. While the read shows no
+// build for the merge, the answer stays under the merge it names and the
+// page stays on Work.
+checks.click();
+await until(() => page.$('section[aria-label="Merged"] [role="status"]')?.textContent === checksLabel + ": " + refused &&
+  page.$(":focus") === checks && checks.getAttribute("aria-busy") === null,
+  "an answer about a press that opened no build did not stay under the merge it named");
+expect(page.$('main[data-view="project"]') && presses === 2 && page.win.document.body.textContent.split(refused).length === 2,
+  "an answer about a press that opened no build left Work or showed twice");
+// Once the read shows the checks build for the merge, the page follows it to
+// Build, as a confirmed press does, and shows the warning there once.
+checks.click();
 await until(() => page.sent("POST", retryPath).length === 1, "checking again did not use the earlier merged target");
-await until(() => page.text("main h1") === "Running tests against the assembled build", "the new checks did not open on Build");
+await until(() => page.text("main h1") === "Running tests against the assembled build" &&
+  page.$('.build-alerts [role="alert"]')?.textContent.includes(answer), "the answered checks did not open on Build with their warning");
+expect(page.win.document.body.textContent.split(answer).length === 2 && !page.win.document.body.textContent.includes("couldn’t confirm"),
+  "the server's warning showed more than once or beside an unknown outcome");
+page.close();
+`)
+
+	// Each script below presses Run checks again on a fresh page, after the
+	// Go side ends the checks build the script before it opened, so Merged
+	// offers the merge again. The press reaches the server, which opens the
+	// checks build; answer replaces the reply the page receives.
+	const pressChecks = `
+const retryPath = "/build/target/" + input.mergedTarget + "/check-again";
+const checksLabel = "Run checks again for " + input.title;
+const pressChecks = async (link, answer) => {
+  const page = await openPage(origin, {link});
+  const fetchPage = page.win.fetch;
+  page.win.fetch = async (url, init) => {
+    const path = new URL(url, page.win.location.href).pathname;
+    return path === retryPath && init?.method === "POST" ? answer(await fetchPage(url, init)) : fetchPage(url, init);
+  };
+  const checks = await until(() => page.$$("button").find(item => item.textContent.trim() === checksLabel && !item.disabled),
+    "the page did not offer " + checksLabel);
+  checks.click();
+  return page;
+};
+`
+	offerChecksAgain := func() {
+		fixture.mu.Lock()
+		defer fixture.mu.Unlock()
+		fixture.progress, fixture.waiting = nil, false
+	}
+	checksInput := map[string]any{"mergedTarget": merged.ID, "title": title}
+	offerChecksAgain()
+	runPageScript(t, ps, checksInput, pressChecks+`
+// The checks started, but their reply was lost. The read shows the build for
+// the merge, so the page opens it, as it does after a confirmed press, with no
+// notice and without pressing again.
+const page = await pressChecks(input.link + "-4", async reply => {
+  await reply.text();
+  return {status: 500, headers: new Headers(), text: async () => "upstream connection reset"};
+});
+await until(() => page.text("main h1") === "Running tests against the assembled build",
+  "a lost reply to checks that started did not open their build");
+expect(page.sent("POST", retryPath).length === 1 && !page.win.document.body.textContent.includes("couldn’t confirm"),
+  "a lost reply to checks that started sent them again or left their outcome unknown");
+page.close();
+`)
+	offerChecksAgain()
+	runPageScript(t, ps, checksInput, pressChecks+`
+// The server confirmed a target the read doesn't show, as when another tab
+// replaced it between the reply and the read. The page stays on Work rather
+// than open a build the server didn't accept for this press.
+const page = await pressChecks(input.link + "-5", async reply => {
+  const accepted = JSON.parse(await reply.text());
+  accepted.target.id = "f".repeat(32);
+  return {...reply, text: async () => JSON.stringify(accepted)};
+});
+await until(() => page.sent("POST", retryPath).length === 1 && page.$('main[data-view="project"]') &&
+  !page.$$("button").some(item => item.textContent.trim() === checksLabel),
+  "a confirmed press of Run checks again followed a target the server didn't accept");
+expect(page.win.location.search === "" && page.text("main h1") !== "Running tests against the assembled build" &&
+  !page.win.document.body.textContent.includes("couldn’t confirm"),
+  "a confirmed press left Work for a build it didn't open, or doubted its own reply");
 page.close();
 `)
 }

@@ -42,10 +42,16 @@ export interface BuildAgreementRow {
 export type BuildServiceRow = BuildServiceDetailRow;
 
 // A recovery points to the action available for the observed failure.
+// busy marks its press while the reply is outstanding, so the action keeps
+// focus. unconfirmed is the notice under the action about its last press:
+// Highbay's answer, or that Highbay couldn't confirm whether it ran. It reads
+// as a status.
 interface BuildRecovery {
   reason: string;
   action: string;
   recover: () => void;
+  busy?: boolean;
+  unconfirmed?: string;
 }
 
 // BuildRunControls presents the actions the active build can accept.
@@ -116,6 +122,12 @@ interface BuildViewProps {
     request: WorkspaceRequest;
     requests: readonly { review: WorkingCopyReview; worker: BuildWorker; role?: TeamRoleState }[];
     recheck: (reviewID: WorkingCopyReview["id"]) => void;
+    // checking is the review whose Check again reply is outstanding.
+    checking?: WorkingCopyReview["id"];
+    // unconfirmed is the notice under Check again of the review reviewID
+    // about its last press: Highbay's answer, or that Highbay couldn't
+    // confirm whether it ran.
+    unconfirmed?: { reviewID?: WorkingCopyReview["id"]; message: string };
   };
   // files is the open pane of one service Builder's files, beside Build.
   files?: { serviceKey: string; pane: React.ReactNode };
@@ -369,7 +381,6 @@ export function BuildView({
   testFeedback, notice, checkNotice, testerRecovery, onRetryRead, recovery, controls, availability,
 }: BuildViewProps) {
   const busy = availability !== "available";
-  const [checkingCopy, setCheckingCopy] = useState<WorkingCopyReview["id"]>();
   // manualSelection is the row the person chose; focusPinned is the row
   // whose detail they moved focus into.
   const [manualSelection, setManualSelection] = useState<string>();
@@ -550,7 +561,6 @@ export function BuildView({
 
   useLayoutEffect(() => {
     const detail = detailRef.current;
-    if (!busy && checkingCopy !== undefined) setCheckingCopy(undefined);
     if (requestedReview !== undefined && loadingSlices) return;
     if (requestedReview === undefined && recoveryKey === undefined && !detailRequested.current) return;
     const action = requestedReview !== undefined
@@ -805,11 +815,9 @@ export function BuildView({
             return <BuildCopyReview key={review.id} review={review} targetID={copyReviews.targetID} request={copyReviews.request}
               workerName={selectedCopy ? undefined : roleName} workerRole={tester ? "Tester" : "Builder"}
               checkFor={copyReviews.requests.length > 1 ? roleName : undefined}
-              paused={paused} busy={busy || offline} offline={offline} checking={checkingCopy === review.id}
-              onCheck={() => {
-                setCheckingCopy(review.id);
-                copyReviews.recheck(review.id);
-              }}
+              paused={paused} busy={busy || offline} offline={offline} checking={copyReviews.checking === review.id}
+              unconfirmed={copyReviews.unconfirmed?.reviewID === review.id ? copyReviews.unconfirmed.message : undefined}
+              onCheck={() => copyReviews.recheck(review.id)}
               onOpenPath={serviceKey === undefined || onReviewFiles === undefined || !canOpenPath ? undefined
                 : (path, opener) => onReviewFiles(serviceKey, path, opener)}
               onBrowse={serviceKey === undefined || onReviewFiles === undefined || !browseCopy ? undefined
@@ -823,7 +831,9 @@ export function BuildView({
           {recovery === undefined ? null : (
             <Alert variant="warning" role="alert">
               <p>{recovery.reason}</p>
-              <WorkspaceWriteButton variant="primary" availability={availability} onClick={recovery.recover}>{recovery.action}</WorkspaceWriteButton>
+              <WorkspaceWriteButton variant="primary" availability={availability} busy={recovery.busy}
+                onClick={recovery.recover}>{recovery.action}</WorkspaceWriteButton>
+              {recovery.unconfirmed === undefined ? null : <p role="status">{recovery.unconfirmed}</p>}
             </Alert>
           )}
         </section>
