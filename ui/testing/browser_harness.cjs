@@ -10125,10 +10125,15 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
     await evaluate(tab, `(${control}).focus()`);
     await pressEnter(tab);
   };
-  const closeTo = async (control) => {
-    await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  const close = `document.querySelector('#workspace-repair-diff-close')`;
+  const closeTo = async (control, method = "Escape") => {
+    if (method === "Close") {
+      await activate(close);
+    } else {
+      await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+    }
     if ((await until(tab, `!(${sheet}) && document.activeElement === (${control})`)).timed_out) {
-      throw new Error("Escape did not return to the same repair action. Focus: " +
+      throw new Error(method + " did not leave focus on the expected control. Focus: " +
         await evaluate(tab, "document.activeElement?.outerHTML.slice(0, 400)"));
     }
   };
@@ -10148,7 +10153,6 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
 
   const sheetRead = action(sheet, "Check restored diff");
   const heading = `(${sheet})?.querySelector('h2')`;
-  const close = `document.querySelector('#workspace-repair-diff-close')`;
   await evaluate(tab, `(() => {
     const fetchDiff = window.fetch;
     const probe = { fetchDiff, sheet: ${sheet} };
@@ -10197,22 +10201,40 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
   await wait(patch, "Reading the restored patch changed the checked comparison");
   await closeTo(view);
   await openRepairFiles(tab);
-  // Simulate a pointer activation that leaves focus on another control.
-  await evaluate(tab, `(() => {
-    document.querySelector(".dp input[type=search]").focus();
-    (${full}).click();
-  })()`);
-  await wait(patch, "Reopening did not read the same first page");
+  const search = `document.querySelector(".dp input[type=search]")`;
+  const openFromSearch = async () => {
+    // Simulate a pointer activation that leaves focus on another control.
+    await evaluate(tab, `(() => {
+      (${search}).focus();
+      (${full}).click();
+    })()`);
+    await wait(patch, "Reopening did not read the same first page");
+  };
+  await openFromSearch();
   await captureRepairDiff(tab, input.capture_directory, "repair-saved-diff-reopened");
-  await closeTo(full);
+  await closeTo(full, "Close");
+
+  await openFromSearch();
+  await evaluate(tab, `(${full}).style.display = "none"`);
+  try {
+    await closeTo(view);
+  } finally {
+    await evaluate(tab, `(${full}).style.removeProperty("display")`);
+  }
+
+  await openFromSearch();
+  // Let a later focus action run when native close returns to the old search.
+  const fileRow = `document.querySelector(".dp button[data-file-key]")`;
+  await evaluate(tab, `(${search}).addEventListener("focus", () => (${fileRow}).focus(), { once: true })`);
+  await closeTo(fileRow);
   await closeRepairFiles(tab);
 
   const requests = tab.requests.slice(first).filter(({ url }) => url);
   const path = (request) => new URL(request.url).pathname;
   const restores = requests.filter((request) => request.method === "POST" && path(request) === "/workspace/adoption/review-diff/recover");
   const reads = requests.filter((request) => request.method === "GET" && path(request).endsWith(`/repairs/${saved.repair_id}/diff`));
-  if (restores.length !== 1 || reads.length !== 2 || reads.some(({ url }) => new URL(url).search !== "")) {
-    throw new Error(`The repair should restore once and read page one twice. Observed ${restores.length} restores and ${reads.length} reads.`);
+  if (restores.length !== 1 || reads.length !== 4 || reads.some(({ url }) => new URL(url).search !== "")) {
+    throw new Error(`The repair should restore once and read page one on each open. Observed ${restores.length} restores and ${reads.length} reads.`);
   }
   const { postData } = await tab.dt.send("Network.getRequestPostData", { requestId: restores[0].id }, tab.sessionId);
   assert.deepEqual(JSON.parse(postData), {

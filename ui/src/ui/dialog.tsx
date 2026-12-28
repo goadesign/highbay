@@ -41,8 +41,8 @@ export interface ModalDialogProps {
 }
 
 // resolveDialogReturnFocus decides which element should receive focus after
-// ModalDialog closes or unmounts. It returns null whenever focus already moved
-// to an available element outside the closing dialog.
+// a dialog closes or unmounts. A browser return to the element that held
+// focus before opening still leaves the opener or fallback to be restored.
 export function resolveDialogReturnFocus(input: {
   active: Element | null;
   body: Element | null;
@@ -50,9 +50,10 @@ export function resolveDialogReturnFocus(input: {
   dialog: Node | null;
   opener: HTMLElement | null;
   fallback?: () => HTMLElement | null;
+  nativeReturn?: Element | null;
 }): HTMLElement | null {
-  const { active, body, documentElement, dialog, opener, fallback } = input;
-  const focusLost = !isUsableFocusTarget(active, body, documentElement) ||
+  const { active, body, documentElement, dialog, opener, fallback, nativeReturn } = input;
+  const focusLost = active === nativeReturn || !isUsableFocusTarget(active, body, documentElement) ||
     (dialog !== null && dialog.contains(active));
   if (!focusLost) return null;
   const target = isUsableFocusTarget(opener, body, documentElement) ? opener : fallback?.();
@@ -66,6 +67,7 @@ export function restoreDialogReturnFocus(
   dialog: Node | null,
   opener: HTMLElement | null,
   fallback?: () => HTMLElement | null,
+  nativeReturn?: Element | null,
 ) {
   const input = {
     active: doc.activeElement,
@@ -74,13 +76,16 @@ export function restoreDialogReturnFocus(
     dialog,
     opener,
     fallback,
+    nativeReturn,
   };
   const target = resolveDialogReturnFocus(input);
-  if (target === null) return;
-  target.focus();
+  if (target === null || target === doc.activeElement) return;
+  const options = input.active === nativeReturn &&
+    isUsableFocusTarget(input.active, input.body, input.documentElement) ? { preventScroll: true } : undefined;
+  target.focus(options);
   if (target === opener && doc.activeElement !== opener) {
     const alternate = resolveDialogReturnFocus({ ...input, active: doc.activeElement, opener: null });
-    if (alternate !== opener) alternate?.focus();
+    if (alternate !== opener && alternate !== doc.activeElement) alternate?.focus(options);
   }
 }
 
@@ -121,17 +126,10 @@ export function ModalDialog({
     if (opening === null) return;
     openingFocusRef.current = null;
     if (typeof document === "undefined") return;
-    const { activeElement, body, documentElement } = document;
-    const { opener, nativeReturn } = opening;
-    // Native close can return to an unrelated control that held focus before
-    // the dialog opened. Replace only that return, while we still own close.
-    if (closedWithFocusInside && activeElement === nativeReturn && activeElement !== opener &&
-        isUsableFocusTarget(activeElement, body, documentElement) &&
-        isUsableFocusTarget(opener, body, documentElement)) {
-      opener.focus({ preventScroll: true });
-      return;
-    }
-    restoreDialogReturnFocus(document, dialog, opener, returnFocusToRef.current);
+    // The browser can return to its previous element during a native close
+    // that started with focus inside the dialog.
+    const nativeReturn = closedWithFocusInside ? opening.nativeReturn : undefined;
+    restoreDialogReturnFocus(document, dialog, opening.opener, returnFocusToRef.current, nativeReturn);
   };
 
   const closeDialog = (dialog: HTMLDialogElement) => {

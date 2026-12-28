@@ -20187,7 +20187,8 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     "restores opener when unmounted dialog leaves a disconnected activeElement",
   );
   assert.equal(
-    resolveDialogReturnFocus({ active: externalInput, body, documentElement: docEl, dialog, opener, fallback: () => fallback }),
+    resolveDialogReturnFocus({ active: externalInput, body, documentElement: docEl, dialog,
+      opener, fallback: () => fallback, nativeReturn: { ...available } }),
     null,
     "never steals focus when an action deliberately moved focus outside the dialog",
   );
@@ -20198,10 +20199,10 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
       matches: (selector) => selector === attribute,
     };
     assert.equal(
-      resolveDialogReturnFocus({ active: body, body, documentElement: docEl, dialog, opener: unavailable,
-        fallback: () => fallback }),
+      resolveDialogReturnFocus({ active: externalInput, body, documentElement: docEl, dialog, opener: unavailable,
+        fallback: () => fallback, nativeReturn: externalInput }),
       fallback,
-      "uses a visible fallback when the connected opener became " + attribute,
+      "replaces the browser's return with the fallback when the opener became " + attribute,
     );
     assert.equal(
       resolveDialogReturnFocus({ active: body, body, documentElement: docEl, dialog, opener: null,

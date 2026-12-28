@@ -495,7 +495,6 @@ export function RepairDiffDialog({
   const backRef = useRef<HTMLButtonElement>(null);
   const patchPlace = useRef<{ opener: Element | null; scrollTop: number } | undefined>(undefined);
   const returnReview = useRef<string | null>(null);
-  const returnOpener = useRef<HTMLElement | undefined>(undefined);
   const openPath = diff.source?.file.path;
 
   // A successful restore can replace the button that opened the sheet.
@@ -503,13 +502,10 @@ export function RepairDiffDialog({
   useLayoutEffect(() => {
     if (diff.open && diff.subjectID !== null) {
       returnReview.current = diff.kind + "-" + diff.subjectID;
-      returnOpener.current = diff.opener;
     }
-  }, [diff.open, diff.kind, diff.subjectID, diff.opener]);
+  }, [diff.open, diff.kind, diff.subjectID]);
 
   function reviewReturnFocus(): HTMLElement | null {
-    const opener = returnOpener.current;
-    if (opener?.isConnected && !opener.matches(":disabled") && opener.closest("[hidden], [inert]") === null) return opener;
     const review = returnReview.current;
     if (review === null) return null;
     const card = document.querySelector<HTMLElement>(`[data-checked-review="${CSS.escape(review)}"]`);

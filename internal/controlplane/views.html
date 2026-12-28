@@ -40437,23 +40437,26 @@ function useDialogPortalContainer() {
 return (0, import_react2.useContext)(DialogPortalContext);
 }
 function resolveDialogReturnFocus(input2) {
-let { active, body, documentElement, dialog, opener, fallback } = input2;
-if (!(!isUsableFocusTarget(active, body, documentElement) || dialog !== null && dialog.contains(active))) return null;
+let { active, body, documentElement, dialog, opener, fallback, nativeReturn } = input2;
+if (!(active === nativeReturn || !isUsableFocusTarget(active, body, documentElement) || dialog !== null && dialog.contains(active))) return null;
 let target = isUsableFocusTarget(opener, body, documentElement) ? opener : fallback?.();
 return isUsableFocusTarget(target, body, documentElement) ? target : null;
 }
-function restoreDialogReturnFocus(doc, dialog, opener, fallback) {
+function restoreDialogReturnFocus(doc, dialog, opener, fallback, nativeReturn) {
 let input2 = {
 active: doc.activeElement,
 body: doc.body,
 documentElement: doc.documentElement,
 dialog,
 opener,
-fallback
+fallback,
+nativeReturn
 }, target = resolveDialogReturnFocus(input2);
-if (target !== null && (target.focus(), target === opener && doc.activeElement !== opener)) {
+if (target === null || target === doc.activeElement) return;
+let options = input2.active === nativeReturn && isUsableFocusTarget(input2.active, input2.body, input2.documentElement) ? { preventScroll: !0 } : void 0;
+if (target.focus(options), target === opener && doc.activeElement !== opener) {
 let alternate = resolveDialogReturnFocus({ ...input2, active: doc.activeElement, opener: null });
-alternate !== opener && alternate?.focus();
+alternate !== opener && alternate !== doc.activeElement && alternate?.focus(options);
 }
 }
 function ModalDialog({
@@ -40478,12 +40481,8 @@ onCloseRef.current = onClose, returnFocusToRef.current = returnFocusTo;
 let restoreFocus = (dialog2, closedWithFocusInside = !1) => {
 let opening = openingFocusRef.current;
 if (opening === null || (openingFocusRef.current = null, typeof document > "u")) return;
-let { activeElement, body, documentElement } = document, { opener: opener2, nativeReturn } = opening;
-if (closedWithFocusInside && activeElement === nativeReturn && activeElement !== opener2 && isUsableFocusTarget(activeElement, body, documentElement) && isUsableFocusTarget(opener2, body, documentElement)) {
-opener2.focus({ preventScroll: !0 });
-return;
-}
-restoreDialogReturnFocus(document, dialog2, opener2, returnFocusToRef.current);
+let nativeReturn = closedWithFocusInside ? opening.nativeReturn : void 0;
+restoreDialogReturnFocus(document, dialog2, opening.opener, returnFocusToRef.current, nativeReturn);
 }, closeDialog = (dialog2) => {
 let hadFocus = dialog2.contains(dialog2.ownerDocument.activeElement);
 typeof dialog2.close == "function" ? dialog2.close() : dialog2.removeAttribute("open"), restoreFocus(dialog2, hadFocus);
@@ -133854,13 +133853,11 @@ onRefresh,
 onOpenFile,
 onCloseFile
 }) {
-let commitLabel = diff.kind === "cleanup" ? "Cleanup commit" : dependencyUpdate ? "Update commit" : "Repair commit", commitShort = shortCommit(diff.candidateCommit ?? void 0), stale = diff.staleCandidate, error62 = diff.error, source = diff.source, problem = !stale && !diff.loading && error62 === null && diff.text === "" ? diffProblem : void 0, canRetry = error62?.retryable === !0, errorMessage = error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("p", { className: "workspace-error", role: "alert", children: error62.message }), errorDetails = error62?.details === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(TechnicalDetails, { output: error62.details }), continuationFailed = !stale && source === null && error62 !== null && diff.nextCursor !== void 0, files = (0, import_react56.useMemo)(() => new Set(diff.files.map((file2) => file2.path)), [diff.files]), bodyRef = (0, import_react56.useRef)(null), headingRef = (0, import_react56.useRef)(null), recoverFocus = useFocusOnRemoval(headingRef), backRef = (0, import_react56.useRef)(null), patchPlace = (0, import_react56.useRef)(void 0), returnReview = (0, import_react56.useRef)(null), returnOpener = (0, import_react56.useRef)(void 0), openPath = diff.source?.file.path;
+let commitLabel = diff.kind === "cleanup" ? "Cleanup commit" : dependencyUpdate ? "Update commit" : "Repair commit", commitShort = shortCommit(diff.candidateCommit ?? void 0), stale = diff.staleCandidate, error62 = diff.error, source = diff.source, problem = !stale && !diff.loading && error62 === null && diff.text === "" ? diffProblem : void 0, canRetry = error62?.retryable === !0, errorMessage = error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("p", { className: "workspace-error", role: "alert", children: error62.message }), errorDetails = error62?.details === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsx)(TechnicalDetails, { output: error62.details }), continuationFailed = !stale && source === null && error62 !== null && diff.nextCursor !== void 0, files = (0, import_react56.useMemo)(() => new Set(diff.files.map((file2) => file2.path)), [diff.files]), bodyRef = (0, import_react56.useRef)(null), headingRef = (0, import_react56.useRef)(null), recoverFocus = useFocusOnRemoval(headingRef), backRef = (0, import_react56.useRef)(null), patchPlace = (0, import_react56.useRef)(void 0), returnReview = (0, import_react56.useRef)(null), openPath = diff.source?.file.path;
 (0, import_react56.useLayoutEffect)(() => {
-diff.open && diff.subjectID !== null && (returnReview.current = diff.kind + "-" + diff.subjectID, returnOpener.current = diff.opener);
-}, [diff.open, diff.kind, diff.subjectID, diff.opener]);
+diff.open && diff.subjectID !== null && (returnReview.current = diff.kind + "-" + diff.subjectID);
+}, [diff.open, diff.kind, diff.subjectID]);
 function reviewReturnFocus() {
-let opener = returnOpener.current;
-if (opener?.isConnected && !opener.matches(":disabled") && opener.closest("[hidden], [inert]") === null) return opener;
 let review = returnReview.current;
 if (review === null) return null;
 let card = document.querySelector('[data-checked-review="'.concat(CSS.escape(review), '"]'));
