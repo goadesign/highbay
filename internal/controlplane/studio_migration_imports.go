@@ -184,14 +184,12 @@ func (build buildFile) sliceCheckTarget() buildTargetTransition {
 func (c *ControlPlane) sliceServiceImports(
 	ctx context.Context, repo, prefix string, target buildTargetTransition, service string,
 ) ([]importguard.SourceIssue, error) {
-	issues, err := c.migrationSourceIssues(repo, prefix, target.buildTarget)
+	approved, issues, err := c.buildServiceImportDecisions(ctx, repo, prefix, target.ProjectCommit, target.buildTarget)
 	if err != nil {
 		return nil, err
 	}
-	if len(issues) == 0 {
-		return c.approvedServiceImports(ctx, repo, prefix, target.ProjectCommit)
-	}
-	return slices.DeleteFunc(issues, func(issue importguard.SourceIssue) bool {
+	deferred := slices.DeleteFunc(issues, func(issue importguard.SourceIssue) bool {
 		return issue.Service == "" || issue.Service == service || !slices.Contains(target.Services, issue.Service)
-	}), nil
+	})
+	return append(approved, deferred...), nil
 }

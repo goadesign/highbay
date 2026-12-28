@@ -116,6 +116,16 @@ func (c *ControlPlane) mergeAndFinish(
 	if err != nil {
 		return nil, err
 	}
+	c.mu.RLock()
+	brief, _, briefErr := c.cards.loadBrief(p.ChangeID)
+	c.mu.RUnlock()
+	if briefErr != nil {
+		span := trace.SpanFromContext(ctx)
+		span.RecordError(briefErr)
+		span.SetStatus(codes.Error, "read the merged change's brief")
+	} else if brief.ArchitectureRepairFor != "" {
+		c.retireDrawingReviewRefresh(p.ChangeID)
+	}
 	c.finishMergeWorkers(ctx, team, build)
 	return result, nil
 }
@@ -276,6 +286,9 @@ func (c *ControlPlane) mergeApproved(
 		!matchesApprovalRun(now.card.Approval, approval) ||
 		!maps.Equal(now.card.Approval.Artifacts, card.Approval.Artifacts) {
 		return nil, BuildIdentity{}, mergeNotApproved()
+	}
+	if err := c.cards.checkArchitectureRepairMerge(now.target.buildTarget, p.TargetBranch, p.ExpectedHeadCommit); err != nil {
+		return nil, BuildIdentity{}, err
 	}
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {

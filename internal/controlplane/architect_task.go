@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -38,6 +39,14 @@ type (
 		// equivalent delivery may otherwise satisfy the request.
 		FreshDelivery bool
 	}
+
+	// pendingDrawingRefresh holds the task its checkout can serve, the
+	// ordering of the drawing review, and any owner action to send its notice.
+	pendingDrawingRefresh struct {
+		task       ArchitectTask
+		acceptedAt time.Time
+		notice     genhighbay.BriefNoticeAction
+	}
 )
 
 const (
@@ -49,17 +58,19 @@ const (
 	// ArchitectBriefReady tells an Architect that was told to wait that the
 	// request's checks passed and design can continue.
 	ArchitectBriefReady ArchitectTaskKind = "brief-ready"
+	// ArchitectDrawingRefresh tells the Architect the owner approved a new
+	// basis for the original proposal after its separate drawing review.
+	ArchitectDrawingRefresh ArchitectTaskKind = "drawing-refresh"
 	// ArchitectDesignUpdate is the next eligible update on a saved change.
 	ArchitectDesignUpdate ArchitectTaskKind = "design-update"
 	// ArchitectMigration frames an owner-authorized repository migration.
 	ArchitectMigration ArchitectTaskKind = "migration"
 )
 
-// NextArchitectTask chooses saved brief work first (see architectBriefTask),
-// then the oldest eligible Design update, then an unstarted repository
-// migration that can start on the current checkout. Its zero result means
-// there is no task. The card lock is the only lock taken here because the
-// project calls this while serializing terminal startup.
+// NextArchitectTask chooses saved brief work, pending feature refreshes,
+// eligible Design updates, and authorized repository migrations in that order.
+// Its zero result means there is no task. The project calls it under the team
+// lock while starting a terminal, so this read takes only the card lock.
 func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -78,6 +89,18 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 		return c.architectTaskAdoption(ctx)
 	})
 	nextAction := func(brief briefRecord) (*genhighbay.BriefNextActionOutcome, error) {
+		if brief.ArchitectureRepairFor != "" {
+			work, err := c.cards.classifyArchitectureBrief(brief, storedChangeCard{})
+			if err != nil {
+				return nil, err
+			}
+			if err := work.checkCheckout(ctx, brief); err != nil {
+				if expectedRequestRefusal(err) {
+					return personStartsRequest(), nil
+				}
+				return nil, err
+			}
+		}
 		adoption, err := readAdoption()
 		if err != nil {
 			return nil, err
@@ -87,10 +110,20 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 	if task, err := architectBriefTask(briefs.pending, nextAction); err != nil || task.Kind != "" {
 		return task, err
 	}
+	refreshes, err := c.pendingDrawingRefreshes(ctx, cards)
+	if err != nil {
+		return ArchitectTask{}, err
+	}
+	if len(refreshes) != 0 {
+		return refreshes[0].task, nil
+	}
 	var task ArchitectTask
 	var oldestUpdate time.Time
 	for _, card := range cards {
 		if card.owner != c.team.Owner {
+			continue
+		}
+		if card.openArchitectureRepair() != nil {
 			continue
 		}
 		update := card.pendingDesignUpdate()
@@ -150,6 +183,63 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 	return ArchitectTask{
 		Kind: ArchitectMigration, ChangeID: migration.changeID, StartingCommit: migration.binding.Target.Commit,
 	}, nil
+}
+
+// pendingDrawingRefreshes reads the refreshes an Architect can resume, in
+// acceptance order. Opening a brief does not complete a refresh. Saving its
+// revised proposal removes the task. The caller holds the card lock.
+func (c *ControlPlane) pendingDrawingRefreshes(
+	ctx context.Context, cards []storedChangeCard,
+) ([]pendingDrawingRefresh, error) {
+	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	var pending []pendingDrawingRefresh
+	var checkout adoptionTarget
+	var branch string
+	for _, card := range cards {
+		repair := card.activeArchitectureRepair()
+		if card.owner != c.team.Owner || repair == nil || repair.Refresh == nil {
+			continue
+		}
+		brief, err := c.cards.originalBrief(card)
+		if err != nil {
+			return nil, err
+		}
+		work, err := c.cards.classifyArchitectureBrief(brief, card)
+		if err != nil {
+			return nil, err
+		}
+		if !work.matchesBriefScope(brief) {
+			continue
+		}
+		target := *brief.Delivery.DesignTarget
+		if checkout.Commit == "" {
+			_, _, branch, checkout, err = readDrawingReviewCheckout(ctx, target)
+			if err != nil {
+				if expectedRequestRefusal(err) {
+					continue
+				}
+				return nil, err
+			}
+			if checkout.Commit == "" {
+				return nil, nil
+			}
+		}
+		if work.branch == branch && c.sameAdoptionTarget(target, checkout) {
+			pending = append(pending, pendingDrawingRefresh{
+				task:       ArchitectTask{Kind: ArchitectDrawingRefresh, ChangeID: brief.ChangeID, StartingCommit: work.commit},
+				acceptedAt: repair.AcceptedAt,
+				notice:     work.notice(brief),
+			})
+		}
+	}
+	slices.SortFunc(pending, func(a, b pendingDrawingRefresh) int {
+		if ordered := a.acceptedAt.Compare(b.acceptedAt); ordered != 0 {
+			return ordered
+		}
+		return strings.Compare(a.task.ChangeID, b.task.ChangeID)
+	})
+	return pending, nil
 }
 
 // architectBriefTask chooses the Architect's next saved brief work, oldest

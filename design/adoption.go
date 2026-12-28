@@ -221,7 +221,7 @@ var ServiceImportRule = Type("ServiceImportRule", func() {
 // ServiceImportPath identifies one checked file and every rule it broke.
 var ServiceImportPath = Type("ServiceImportPath", func() {
 	Description("A module-relative file named by service source findings, with each rule the check found in it.")
-	Attribute("path", String, "The exact module-relative path to pass to get_service_import_file.")
+	Attribute("path", String, "The exact module-relative path to open from the same review.")
 	Attribute("categories", ArrayOf(ServiceImportCategory), "Distinct rule families reported for the file.", func() { MinLength(1) })
 	Required("path", "categories")
 })
@@ -254,7 +254,7 @@ var RefusedFile = Type("RefusedFile", func() {
 
 // ServiceImportFinding is one saved finding in the file the owner opened.
 var ServiceImportFinding = Type("ServiceImportFinding", func() {
-	Description("One service source finding the baseline check recorded for this file.")
+	Description("One service source finding recorded for the file the owner opened.")
 	Attribute("category", ServiceImportCategory, "The rule family the finding breaks.")
 	Attribute("policy", String, "The rule family in the owner's words.")
 	Attribute("message", String, "The explanation the check recorded, naming the package involved.")

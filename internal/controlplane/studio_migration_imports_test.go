@@ -48,8 +48,12 @@ func TestStudioBuildMigrationRepairsEachService(t *testing.T) {
 	inventory := importguard.Inventory{}
 	for _, key := range []string{"alpha", "beta"} {
 		inventory[key] = importguard.Service{
-			ServiceLocation: importguard.HighbayServiceLocation(key), ServicePackage: "gen/" + key,
-			Generated: []string{}, Clients: []string{},
+			ServiceLocation: importguard.HighbayServiceLocation(key),
+			ServicePackageOwnership: importguard.ServicePackageOwnership{
+				ServicePackage: "gen/" + key,
+				Generated:      []string{},
+				Clients:        []string{},
+			},
 		}
 		project["services/"+key+"/handler.go"] = "package " + key + "\nimport _ \"example.com/studiobuild/shared\"\n"
 	}
@@ -160,8 +164,12 @@ func TestMigrationSpecificationFollowsSavedIntent(t *testing.T) {
 	inventory := importguard.Inventory{}
 	for _, key := range []string{"alpha", "beta"} {
 		inventory[key] = importguard.Service{
-			ServiceLocation: importguard.HighbayServiceLocation(key), ServicePackage: "gen/" + key,
-			Generated: []string{}, Clients: []string{},
+			ServiceLocation: importguard.HighbayServiceLocation(key),
+			ServicePackageOwnership: importguard.ServicePackageOwnership{
+				ServicePackage: "gen/" + key,
+				Generated:      []string{},
+				Clients:        []string{},
+			},
 		}
 	}
 	raw, err := json.Marshal(inventory)

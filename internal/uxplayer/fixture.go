@@ -330,7 +330,7 @@ var Definition = Service(%q, func() {
 `, service, description, service, extra)
 }
 
-// modelSource binds the real service contracts to containers in one system view.
+// modelSource draws the library's real service contracts and member connections.
 func modelSource(services []string, scale bool) string {
 	var imports, containers, people strings.Builder
 	for i, service := range services {
@@ -354,12 +354,16 @@ import (
 	. "goa.design/model/dsl"
 )
 var _ = Design("Community library", func() {
+	AddImpliedRelationships()
 	s := SoftwareSystem("Community library", "Helps members find and reserve books.", func() {
 		Key("library")
 		%s
 	})
 	%s
-	Views(func() { ContainerView(s, "services", "Library services.", func(){ AddAll() }) })
+	Views(func() {
+		SystemContextView(s, "context", "Library system context.", func(){ AddAll() })
+		ContainerView(s, "services", "Library services.", func(){ AddAll() })
+	})
 })
 `, imports.String(), containers.String(), people.String())
 }

@@ -255,7 +255,7 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 		[]designeval.ServiceChange{{ServiceKey: "intake"}}, eval.Diagnostics,
 	)
 	readiness := computeAgreementFromWorkflow(
-		base, workflow, revisionDecisionAssessment{}, baselineWorkflow,
+		base, workflow, revisionDecisionAssessment{}, studioBaseline{workflow: baselineWorkflow},
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},
 		storyRefreshStateSucceeded, filtered, nil,
 	)

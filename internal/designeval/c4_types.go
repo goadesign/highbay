@@ -210,8 +210,3 @@ func (s *c4TypeScope) UnionConstructor(att *expr.AttributeExpr, branch string) (
 
 // Enter keeps copied declarations in the caller package at every depth.
 func (s *c4TypeScope) Enter(*expr.AttributeExpr) codegen.Attributor { return s }
-
-// c4HasType identifies method sections that have a runtime Go argument or result.
-func c4HasType(att *expr.AttributeExpr) bool {
-	return att != nil && att.Type != nil && att.Type != expr.Empty
-}

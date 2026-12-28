@@ -27,7 +27,9 @@ description: Write and review C4 diagrams for Highbay using the Model DSL and St
 
 	// inspection describes the Studio action that refreshes each rendered view.
 	inspection = "## Evaluate and inspect\n\n" +
-		"After editing the design, call `refresh_story` to evaluate the model. " +
+		"Evaluate the model after editing the design. For the ordinary draft, call `refresh_story`. " +
+		"For a separate drawing review, call `refresh_drawing_review`. " +
+		"For a Design update, use the refresh named by the assignment. " +
 		"Resolve any Design check findings and inspect the affected views in Studio. " +
 		"Highbay generates `diagram/design.json` from the evaluated model.\n\n"
 )

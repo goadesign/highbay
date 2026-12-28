@@ -7,10 +7,28 @@ import React, { useRef } from "react";
 import { InspectView } from "./features/inspect/inspect-view";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import { ReviewRecordContent, reviewRecordSubtitle } from "./features/proposal/review-record";
-import { DetailPane, type AgreedDiagramExport } from "./ui";
+import { Button, DetailPane, TechnicalDetails, WorkspaceStage, type AgreedDiagramExport } from "./ui";
 import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
+import type { designReloadNotice, SubjectReadError } from "./domain/subject-read";
 import type { StudioSnapshot } from "./types";
 import type { Transport } from "./transport";
+
+// CurrentDesignReadState shows progress or recovery while Current design has no readable snapshot.
+export function CurrentDesignReadState({ error, reload, disabled, onRefresh }: {
+  error: SubjectReadError | null;
+  reload: ReturnType<typeof designReloadNotice>;
+  disabled: boolean;
+  onRefresh: () => void;
+}) {
+  if (error === null) return <WorkspaceStage><p role="status">Opening Current design…</p></WorkspaceStage>;
+  return <WorkspaceStage>
+    <h1>Current design could not be opened</h1>
+    <p role="alert">{reload?.message ?? error.message}</p>
+    {reload === undefined
+      ? <Button variant="primary" onClick={onRefresh} disabled={disabled}>Retry</Button>
+      : <TechnicalDetails output={reload.details} />}
+  </WorkspaceStage>;
+}
 
 // WorkspaceDesignTabProps are the inputs the stage body already holds for the
 // selected proposal design: the snapshot and its tab position, the question

@@ -3,7 +3,9 @@ package designeval
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -12,6 +14,310 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
+
+// TestAuthoredArchitectureOf checks both sets of view keys for the bound
+// service and keeps an unreadable or failed evaluation distinct from absence.
+func TestAuthoredArchitectureOf(t *testing.T) {
+	t.Parallel()
+	const model = `{"model":{"softwareSystems":[
+		{"id":"response","containers":[{"id":"intake-1","key":"entry","serviceName":"intake"}]},
+		{"id":"telemetry","containers":[{"id":"metric-1"}]}]},
+		"views":{"systemContextViews":[%s],"containerViews":[%s]}}`
+	const context = `{"key":"overview","softwareSystemId":"response","elements":[{"id":"response"}]}`
+	const services = `{"key":"services","softwareSystemId":"response","elements":[{"id":"intake-1"}]}`
+	const otherContext = `{"key":"other-overview","softwareSystemId":"telemetry","elements":[{"id":"telemetry"}]}`
+	const otherServices = `{"key":"other-services","softwareSystemId":"telemetry","elements":[{"id":"metric-1"}]}`
+	const omittedService = `{"key":"just-metrics","softwareSystemId":"response","elements":[{"id":"metric-1"}]}`
+	const omittedSystem = `{"key":"just-metrics","softwareSystemId":"response","elements":[{"id":"telemetry"}]}`
+	for _, tc := range []struct {
+		name, model, outcome string
+		contexts, services   []string
+	}{
+		{"no Model", "", OutcomeSucceeded, []string{}, []string{}},
+		{"no authored views", fmt.Sprintf(model, "", ""), OutcomeSucceeded, []string{}, []string{}},
+		{"missing Services", fmt.Sprintf(model, context, otherServices), OutcomeSucceeded, []string{"overview"}, []string{}},
+		{"missing System context", fmt.Sprintf(model, otherContext, services), OutcomeSucceeded, []string{}, []string{"services"}},
+		{"both views with diagnostics", fmt.Sprintf(model, context, services), OutcomeSucceededWithDiagnostics, []string{"overview"}, []string{"services"}},
+		{"unrelated system", fmt.Sprintf(model, otherContext, otherServices), OutcomeSucceeded, []string{}, []string{}},
+		{"service omitted", fmt.Sprintf(model, context, omittedService), OutcomeSucceeded, []string{"overview"}, []string{}},
+		{"system omitted", fmt.Sprintf(model, omittedSystem, services), OutcomeSucceeded, []string{}, []string{"services"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			evaluation := &SystemEvaluation{
+				Outcome: tc.outcome, ModelJSON: tc.model,
+				Bindings: CrossLayerBindings{ServiceContainers: map[string]string{"intake": "entry"}},
+			}
+			result, err := AuthoredArchitectureOf(evaluation, []string{"intake", "new-service"})
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			if tc.model == "" {
+				assert.Empty(t, result.Systems)
+				assert.Equal(t, []string{"intake", "new-service"}, result.UnboundServices)
+				return
+			}
+			assert.Equal(t, []string{"new-service"}, result.UnboundServices)
+			require.Len(t, result.Systems, 1)
+			system := result.Systems[0]
+			assert.Equal(t, "response", system.SystemKey)
+			assert.Equal(t, tc.contexts, system.ContextViewKeys)
+			assert.Equal(t, tc.services, system.ServicesViewKeys)
+			assert.Equal(t, []ArchitectureService{{ServiceKey: "intake", Shown: len(tc.services) != 0}}, system.Services)
+		})
+	}
+	evaluation := &SystemEvaluation{Outcome: OutcomeFailed, ModelJSON: fmt.Sprintf(model, context, services)}
+	result, err := AuthoredArchitectureOf(evaluation, []string{"intake"})
+	require.NoError(t, err)
+	assert.Nil(t, result)
+
+	evaluation.Outcome, evaluation.ModelJSON = OutcomeSucceeded, "{"
+	result, err = AuthoredArchitectureOf(evaluation, []string{"intake"})
+	assert.ErrorContains(t, err, "decode evaluated Model")
+	assert.Nil(t, result)
+}
+
+// TestAuthoredArchitectureOfCombinesDrawnConnections proves that the owner can
+// inspect each contributing drawing. A relationship must have both endpoints
+// drawn in the same view and can only cover a connection in its own direction.
+func TestAuthoredArchitectureOfCombinesDrawnConnections(t *testing.T) {
+	t.Parallel()
+	const model = `{"model":{"people":[{"id":"operator-id","key":"operator","relationships":[
+		{"id":"operator-intake","sourceId":"operator-id","destinationId":"intake-id"},
+		{"id":"operator-system","sourceId":"operator-id","destinationId":"dispatch-id"}]}],"softwareSystems":[
+		{"id":"dispatch-id","key":"dispatch","relationships":[
+			{"id":"system-runner","sourceId":"dispatch-id","destinationId":"runner-id"}],"containers":[
+			{"id":"intake-id","key":"intake","serviceName":"intake","relationships":[
+				{"id":"intake-ledger","sourceId":"intake-id","destinationId":"ledger-id"},
+				{"id":"intake-daemon","sourceId":"intake-id","destinationId":"runner-daemon"},
+				{"id":"intake-runner","sourceId":"intake-id","destinationId":"runner-id"}]},
+			{"id":"ledger-id","key":"ledger","serviceName":"ledger"}]},
+		{"id":"runner-id","key":"runner","relationships":[
+			{"id":"runner-system","sourceId":"runner-id","destinationId":"dispatch-id"}],"containers":[
+			{"id":"runner-daemon","key":"runner-daemon"}]}]},"views":{
+		"systemContextViews":[%s],"systemLandscapeViews":[%s],"containerViews":[%s]}}`
+	const native = `{"key":"z-native","title":"People","softwareSystemId":"dispatch-id",
+		"elements":[{"id":"operator-id"},{"id":"dispatch-id"}],"relationships":[{"id":"operator-system"}]}`
+	const landscape = `{"key":"a-landscape","title":"Integrations","elements":[{"id":"dispatch-id"},{"id":"runner-id"}],
+		"relationships":[{"id":"system-runner"},{"id":"runner-system"}]}`
+	const reversed = `{"key":"incoming","elements":[{"id":"dispatch-id"},{"id":"runner-id"}],
+		"relationships":[{"id":"runner-system"}]}`
+	const hiddenRunner = `{"key":"hidden-runner","elements":[{"id":"dispatch-id"}],
+		"relationships":[{"id":"system-runner"},{"id":"runner-system"}]}`
+	const wrongContext = `{"key":"runner-context","softwareSystemId":"runner-id","elements":[
+		{"id":"dispatch-id"},{"id":"runner-id"}],"relationships":[{"id":"system-runner"},{"id":"runner-system"}]}`
+	const services = `{"key":"people-and-ledger","softwareSystemId":"dispatch-id","elements":[
+		{"id":"operator-id"},{"id":"intake-id"},{"id":"ledger-id"}],"relationships":[
+		{"id":"operator-intake"},{"id":"intake-ledger"}]}`
+	const servicesRunner = `{"key":"runner-service","softwareSystemId":"dispatch-id","elements":[
+		{"id":"intake-id"},{"id":"runner-id"},{"id":"runner-daemon"}],"relationships":[{"id":"intake-daemon"}]}`
+	const groupedRunner = `{"key":"grouped-runner","softwareSystemId":"dispatch-id","elements":[
+		{"id":"intake-id"},{"id":"runner-id"},{"id":"runner-daemon"}],"relationships":[{"id":"intake-runner"}]}`
+	const wrongServices = `{"key":"runner-system-services","softwareSystemId":"runner-id","elements":[
+		{"id":"intake-id"},{"id":"runner-daemon"}],"relationships":[{"id":"intake-daemon"}]}`
+	const partialServices = `{"key":"runner-nodes-only","softwareSystemId":"dispatch-id","elements":[
+		{"id":"intake-id"},{"id":"runner-daemon"}]}`
+	const twoServices = services + "," + servicesRunner
+	outgoing := ArchitectureConnection{From: "dispatch", To: "runner"}
+	incoming := ArchitectureConnection{From: "runner", To: "dispatch"}
+	serviceCrossing := ArchitectureConnection{From: "intake", To: "runner"}
+	for _, tc := range []struct {
+		name, contexts, landscapes, containers string
+		contextKeys, serviceKeys               []string
+		contextGaps, serviceGaps               []ArchitectureConnection
+	}{
+		{"complete together", native, landscape, twoServices,
+			[]string{"z-native", "a-landscape"}, []string{"people-and-ledger", "runner-service"}, nil, nil},
+		{"reverse direction does not cover the outgoing edge", native, reversed, twoServices,
+			[]string{"z-native", "incoming"}, []string{"people-and-ledger", "runner-service"}, []ArchitectureConnection{outgoing}, nil},
+		{"hidden context endpoint is not evidence", native, hiddenRunner, twoServices,
+			[]string{"z-native", "hidden-runner"}, []string{"people-and-ledger", "runner-service"}, []ArchitectureConnection{outgoing, incoming}, nil},
+		{"another system cannot supply context or Services", native + "," + wrongContext, "", services + "," + wrongServices,
+			[]string{"z-native"}, []string{"people-and-ledger"}, []ArchitectureConnection{outgoing, incoming}, []ArchitectureConnection{serviceCrossing}},
+		{"a system group is not a Services endpoint", native, landscape, services + "," + groupedRunner,
+			[]string{"z-native", "a-landscape"}, []string{"people-and-ledger", "grouped-runner"}, nil, []ArchitectureConnection{serviceCrossing}},
+		{"nodes in two Services views do not supply an arrow", native, landscape, services + "," + partialServices,
+			[]string{"z-native", "a-landscape"}, []string{"people-and-ledger", "runner-nodes-only"}, nil, []ArchitectureConnection{serviceCrossing}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			evaluation := &SystemEvaluation{
+				Outcome: OutcomeSucceeded, ModelJSON: fmt.Sprintf(model, tc.contexts, tc.landscapes, tc.containers),
+				Bindings: CrossLayerBindings{ServiceContainers: map[string]string{"intake": "intake", "ledger": "ledger"}},
+			}
+			result, err := AuthoredArchitectureOf(evaluation, []string{"ledger", "intake"})
+			require.NoError(t, err)
+			require.Len(t, result.Systems, 1)
+			system := result.Systems[0]
+			assert.Equal(t, []ArchitectureService{{ServiceKey: "intake", Shown: true}, {ServiceKey: "ledger", Shown: true}}, system.Services)
+			assert.Equal(t, tc.contextKeys, system.ContextViewKeys)
+			assert.Equal(t, tc.serviceKeys, system.ServicesViewKeys)
+			assert.Equal(t, append([]ArchitectureConnection{}, tc.contextGaps...), system.MissingContextConnections)
+			assert.Equal(t, append([]ArchitectureConnection{}, tc.serviceGaps...), system.MissingServiceConnections)
+		})
+	}
+	regular := &genhighbay.StudioSnapshot{ModelJSON: fmt.Sprintf(model, native, landscape, twoServices)}
+	require.NoError(t, PopulateStudioDiagramViews(regular))
+	require.Len(t, regular.SystemContextViews, 1)
+	require.Len(t, regular.LandscapeViews, 1)
+	assert.Equal(t, &genhighbay.StudioModelView{ViewKey: "z-native", Title: new("People")}, regular.SystemContextViews[0])
+	assert.Equal(t, &genhighbay.StudioModelView{ViewKey: "a-landscape", Title: new("Integrations")}, regular.LandscapeViews[0])
+}
+
+// TestRepairsAuthoredDrawings separates a missing drawing from missing behavior.
+// Only the checked starting Model can supply an interaction to draw, including
+// the parent-level arrows Model copies for AddImpliedRelationships.
+func TestRepairsAuthoredDrawings(t *testing.T) {
+	t.Parallel()
+	const design = `{"model":{"people":[{"id":"operator","relationships":[%s]}],"softwareSystems":[
+		{"id":"dispatch","containers":[{"id":"intake","serviceName":"intake","technology":"%s"},
+		{"id":"standby","serviceName":"standby"}]},{"id":"runner"}]},
+		"views":{"systemContextViews":[%s],"containerViews":[
+		{"key":"services","softwareSystemId":"dispatch","elements":[{"id":"operator"},{"id":"intake"},{"id":"standby"}],
+		"relationships":[{"id":"operator-intake"}]}]}}`
+	const interaction = `{"id":"operator-intake","sourceId":"operator","destinationId":"intake",
+		"description":"Submits a dispatch request","technology":"HTTPS","transport":"http"}`
+	const projection = `{"id":"operator-dispatch","sourceId":"operator","destinationId":"dispatch",
+		"description":"Submits a dispatch request","technology":"HTTPS"}`
+	const callableProjection = `{"id":"operator-dispatch","sourceId":"operator","destinationId":"dispatch",
+		"description":"Submits a dispatch request","technology":"HTTPS","transport":"http"}`
+	const summary = `{"id":"operator-dispatch","sourceId":"operator","destinationId":"dispatch",
+		"description":"Posts requests"}`
+	const context = `{"key":"dispatch-context","softwareSystemId":"dispatch",
+		"elements":[{"id":"operator"},{"id":"dispatch"}],"relationships":[{"id":"operator-dispatch"}]}`
+	const partial = `{"key":"dispatch-context","softwareSystemId":"dispatch","title":"Dispatch",
+		"elements":[{"id":"dispatch","x":90}]}`
+	const runner = `{"key":"runner-context","softwareSystemId":"runner","elements":[{"id":"runner"}]}`
+	const repurposed = `{"key":"runner-context","softwareSystemId":"dispatch","elements":[{"id":"dispatch"}]}`
+	const landscape = `{"key":"landscape","elements":[{"id":"dispatch"},{"id":"runner"}]}`
+	const repairedLandscape = `{"key":"landscape","elements":[{"id":"operator"},{"id":"dispatch"},{"id":"runner"}],
+		"relationships":[{"id":"operator-dispatch"}]}`
+	const narrowedLandscape = `{"key":"landscape","elements":[{"id":"operator"},{"id":"dispatch"}],
+		"relationships":[{"id":"operator-dispatch"}]}`
+	const both = interaction + "," + projection
+	model := func(relationships, technology, drawing string) *SystemEvaluation {
+		return &SystemEvaluation{
+			Outcome: OutcomeSucceeded, ModelJSON: fmt.Sprintf(design, relationships, technology, drawing),
+			Bindings: CrossLayerBindings{ServiceContainers: map[string]string{"intake": "intake"}},
+		}
+	}
+	baseline := model(interaction, "Go", "")
+	repaired := model(both, "Go", context)
+	withExistingLinks := model(interaction, "Go", partial+","+runner)
+	withRecoveredLinks := model(both, "Go", context+","+runner)
+	withLandscape := func(relationships, contexts, drawing string) *SystemEvaluation {
+		eval := model(relationships, "Go", contexts)
+		eval.ModelJSON = strings.Replace(eval.ModelJSON, `"views":{`, `"views":{"systemLandscapeViews":[`+drawing+`],`, 1)
+		return eval
+	}
+	oldLandscape := withLandscape(interaction, "", landscape)
+	redirected := func(relationships, drawing, binding string) *SystemEvaluation {
+		eval := model(relationships, "Go", drawing)
+		eval.ModelJSON = strings.Replace(eval.ModelJSON, `"serviceName":"standby"`, `"serviceName":"intake"`, 1)
+		eval.Bindings.ServiceContainers["intake"] = binding
+		return eval
+	}
+	// The compiler would refuse to bind duplicate declarations. These saved
+	// values isolate the binding comparison from otherwise complete drawings.
+	moved := redirected(both, context, "standby")
+	movedDrawings, err := AuthoredArchitectureOf(moved, []string{"intake"})
+	require.NoError(t, err)
+	require.True(t, movedDrawings.CoversSystemContext() && movedDrawings.CoversServices())
+	// The ledger design has calls in both directions at different levels. Model
+	// copies each one's words to the parents and leaves its key and transport.
+	arrow := func(id, from, to, description string) string {
+		return fmt.Sprintf(`{"id":"%s","sourceId":"%s","destinationId":"%s","description":"%s",
+			"technology":"HTTPS","tags":"Relationship"}`, id, from, to, description)
+	}
+	const ledgerDesign = `{"model":{"softwareSystems":[
+		{"id":"dispatch","relationships":[%s],"containers":[
+			{"id":"intake","serviceName":"intake","relationships":[
+				{"id":"reads","key":"reads","sourceId":"intake","destinationId":"api","transport":"http",
+				"description":"Reads entries","technology":"HTTPS","tags":"Relationship"}%s]},
+			{"id":"standby","serviceName":"standby","relationships":[
+				{"id":"posts","key":"posts","sourceId":"standby","destinationId":"ledger",
+				"description":"Posts entries","technology":"HTTPS","tags":"Relationship"},
+				{"id":"rereads","key":"rereads","sourceId":"standby","destinationId":"ledger",
+				"description":"Reads entries","technology":"HTTPS","tags":"Relationship"},
+				{"id":"checks","sourceId":"standby","destinationId":"intake","description":"Checks in",
+				"technology":"HTTPS","tags":"Relationship"}]}]},
+		{"id":"ledger","location":"%s","relationships":[%s],"containers":[{"id":"api","relationships":[
+			{"id":"sends","sourceId":"api","destinationId":"intake","description":"Sends receipts",
+			"technology":"HTTPS","tags":"Relationship"}]}]}]},
+		"views":{"systemContextViews":[%s],"containerViews":[{"key":"services","softwareSystemId":"dispatch",
+			"elements":[{"id":"intake"},{"id":"standby"},{"id":"api"}],
+			"relationships":[{"id":"reads"},{"id":"checks"},{"id":"sends"}]}]}}`
+	const ledgerContext = `{"key":"dispatch-context","softwareSystemId":"dispatch",
+		"elements":[{"id":"dispatch"},{"id":"ledger"}],"relationships":[{"id":"out"},{"id":"in"}]}`
+	ledger := func(location, fromDispatch, fromIntake, fromLedger, drawing string) *SystemEvaluation {
+		design := fmt.Sprintf(ledgerDesign, fromDispatch, fromIntake, location, fromLedger, drawing)
+		return &SystemEvaluation{
+			Outcome:   OutcomeSucceeded,
+			ModelJSON: strings.ReplaceAll(design, `"relationships":[],`, ""), // Model omits empty lists.
+			Bindings:  CrossLayerBindings{ServiceContainers: map[string]string{"intake": "intake"}},
+		}
+	}
+	internal, external := ledger("Internal", "", "", "", ""), ledger("External", "", "", "", "")
+	reads, sends := arrow("out", "dispatch", "ledger", "Reads entries"), arrow("in", "ledger", "dispatch", "Sends receipts")
+	rereads := arrow("out-again", "dispatch", "ledger", "Reads entries")
+	posts := arrow("out-posts", "dispatch", "ledger", "Posts entries")
+	fromIntake := "," + arrow("intake-ledger", "intake", "ledger", "Reads entries")
+	implied := strings.Join([]string{reads, posts, rereads, arrow("dispatch-api", "dispatch", "api", "Reads entries")}, ",")
+	impliedBack := sends + "," + arrow("ledger-intake", "ledger", "intake", "Sends receipts")
+	invented := arrow("out-deletes", "dispatch", "ledger", "Deletes entries")
+	anotherProtocol := strings.Replace(arrow("out-grpc", "dispatch", "ledger", "Posts entries"), "HTTPS", "gRPC", 1)
+	submits := &ArchitectureConnection{From: "operator", To: "dispatch"}
+	outgoing := &ArchitectureConnection{From: "dispatch", To: "ledger"}
+	for _, tc := range []struct {
+		name               string
+		original, proposed *SystemEvaluation
+		repairs            bool
+		unexpected         *ArchitectureConnection
+	}{
+		{"draw an existing system relationship", model(both, "Go", ""), repaired, true, nil},
+		{"draw a higher level of a committed interaction", baseline, repaired, true, nil},
+		{"summarize an existing interaction in the drawing", baseline, model(interaction+","+summary, "Go", context), true, nil},
+		{"retain existing links while updating their labels and layout", withExistingLinks, withRecoveredLinks, true, nil},
+		{"remove another system's view", withExistingLinks, repaired, false, nil},
+		{"reuse another system's view key", withExistingLinks, model(both, "Go", context+","+repurposed), false, nil},
+		{"move the default to another system", withExistingLinks, model(both, "Go", runner+","+context), false, nil},
+		{"repair the existing Landscape", oldLandscape, withLandscape(both, "", repairedLandscape), true, nil},
+		{"add a first native Context and retain the existing Landscape", oldLandscape, withLandscape(both, context, repairedLandscape), true, nil},
+		{"drop a system from a linked Landscape", oldLandscape, withLandscape(both, "", narrowedLandscape), false, nil},
+		{"redirect the saved service binding", redirected(interaction, "", "intake"), moved, false, nil},
+		{"no original evaluation", nil, repaired, false, nil},
+		{"new feature cannot supply starting interactions", model("", "Go", ""), repaired, false, &ArchitectureConnection{From: "operator", To: "intake"}},
+		{"new Model direction with no underlying interaction", model("", "Go", ""), model(projection, "Go", context), false, submits},
+		{"new callable relationship", baseline, model(interaction+","+callableProjection, "Go", context), false, submits},
+		{"a service changed with the drawing", baseline, model(both, "Rust", context), false, nil},
+		{"the proposal leaves the context arrow undrawn", baseline, model(both, "Go", ""), false, nil},
+		{"only the proposal has a gap", repaired, baseline, false, nil},
+		{"copy every interaction to its parents", internal, ledger("Internal", implied, fromIntake, impliedBack, ledgerContext), true, nil},
+		{"summarize where a copy would add a client", external, ledger("External", reads, "", sends, ledgerContext), true, nil},
+		{"copy a service call to an external system", external, ledger("External", implied, fromIntake, sends, ledgerContext), false,
+			&ArchitectureConnection{From: "intake", To: "ledger"}},
+		{"copy an external system's call to a service", external, ledger("External", implied, "", impliedBack, ledgerContext), false,
+			&ArchitectureConnection{From: "ledger", To: "intake"}},
+		{"copy one interaction twice", internal, ledger("Internal", implied+","+strings.Replace(posts, "out-posts", "out-posts-2", 1), "", sends, ledgerContext), false, outgoing},
+		{"invent an arrow before the copies", internal, ledger("Internal", invented+","+reads+","+rereads, "", sends, ledgerContext), false, outgoing},
+		{"summarize one connection twice", internal, ledger("Internal", invented+","+anotherProtocol, "", sends, ledgerContext), false, outgoing},
+		{"copy an interaction with another protocol", internal, ledger("Internal", reads+","+rereads+","+anotherProtocol, "", sends, ledgerContext), false, outgoing},
+		{"join a system to its own service", internal, ledger("Internal", implied+","+arrow("own", "dispatch", "intake", "Checks in"), "", sends, ledgerContext), false,
+			&ArchitectureConnection{From: "dispatch", To: "intake"}},
+		{"key a copied arrow", internal, ledger("Internal", reads+","+posts+","+strings.Replace(rereads, `"out-again"`, `"out-keyed","key":"again"`, 1), "", sends, ledgerContext), false, outgoing},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repairs, unexpected, err := RepairsAuthoredDrawings(tc.original, tc.proposed, []string{"intake"})
+			require.NoError(t, err)
+			assert.Equal(t, tc.repairs, repairs)
+			assert.Equal(t, tc.unexpected, unexpected)
+		})
+	}
+	invalid := &SystemEvaluation{Outcome: OutcomeSucceeded, ModelJSON: "{"}
+	for _, pair := range [][2]*SystemEvaluation{{invalid, repaired}, {baseline, invalid}} {
+		repairs, unexpected, err := RepairsAuthoredDrawings(pair[0], pair[1], []string{"intake"})
+		assert.ErrorContains(t, err, "decode evaluated Model")
+		assert.False(t, repairs)
+		assert.Nil(t, unexpected)
+	}
+}
 
 // TestStudioDiagramViewsKeepCausalPathsSeparate checks a repeated call, a
 // simultaneous local note, and an alternate path with no example.

@@ -94,6 +94,14 @@ func (c *ControlPlane) prepareDraftSuite(
 			return files, err
 		}
 	}
+	return c.adoptedSuiteSeed(ctx, manifests, entryDir)
+}
+
+// adoptedSuiteSeed builds the initial eval module from the project's module
+// contract and the running Highbay version. Its caller owns checkout admission.
+func (c *ControlPlane) adoptedSuiteSeed(
+	ctx context.Context, manifests map[string]string, entryDir string,
+) (map[string]string, error) {
 	if err := requireProjectGenerationVersion(c.highbayVersion, "retry creating the draft"); err != nil {
 		trace.SpanFromContext(ctx).AddEvent("draft_initialization_refused",
 			trace.WithAttributes(attribute.String("highbay.draft.refusal_reason", highbayVersionUnavailable)))

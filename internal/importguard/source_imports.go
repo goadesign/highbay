@@ -181,9 +181,29 @@ func parseModuleImports(
 func checkServiceSources(
 	ctx context.Context, root *os.Root, symlinks *symlinkChecker, inventory Inventory, modules moduleImports,
 ) ([]SourceFinding, error) {
-	if info, err := root.Lstat("services"); err == nil && info.Mode()&fs.ModeSymlink != 0 {
-		return nil, errors.New("service directory services is a symbolic link")
+	dirs := serviceSourceDirectories(modules)
+	var findings []SourceFinding
+	for _, dir := range slices.Sorted(maps.Keys(dirs)) {
+		err := walkServiceSourceDir(ctx, root, symlinks, dir, dirs[dir], func(name string) error {
+			data, err := root.ReadFile(name)
+			if err != nil {
+				return err
+			}
+			issues, err := checkServiceSource(modules, name, data, inventory)
+			findings = append(findings, issues...)
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
 	}
+	return findings, nil
+}
+
+// serviceSourceDirectories selects the roots of one ownership scan. The
+// conventional services tree and implementation directories are recursive.
+// An otherwise uncovered command is checked only in its own directory.
+func serviceSourceDirectories(modules moduleImports) map[string]bool {
 	serviceDirs := map[string]bool{"services": true}
 	for dir := range modules.services {
 		if !strings.HasPrefix(dir, "services/") {
@@ -204,51 +224,50 @@ func checkServiceSources(
 			}
 		}
 	}
-	var findings []SourceFinding
-	for _, dir := range slices.Sorted(maps.Keys(serviceDirs)) {
-		recursive := serviceDirs[dir]
-		err := fs.WalkDir(root.FS(), dir, func(name string, entry fs.DirEntry, walkErr error) error {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			if walkErr != nil {
-				if name == "services" && errors.Is(walkErr, fs.ErrNotExist) {
-					return nil
-				}
-				return walkErr
-			}
-			if entry.IsDir() {
-				if !recursive && name != dir || name != "." && isSkippedPackageName(entry.Name()) {
-					return fs.SkipDir
-				}
-				if name != "." {
-					if _, err := root.Lstat(path.Join(name, "go.mod")); err == nil {
-						return fs.SkipDir
-					} else if !errors.Is(err, fs.ErrNotExist) {
-						return err
-					}
-				}
-				return nil
-			}
-			if entry.Type()&fs.ModeSymlink != 0 {
-				return symlinks.validate(name)
-			}
-			if strings.HasSuffix(name, ".go") && !isSkippedPackageName(entry.Name()) {
-				data, err := root.ReadFile(name)
-				if err != nil {
-					return err
-				}
-				issues, err := checkServiceSource(modules, name, data, inventory)
-				findings = append(findings, issues...)
-				return err
-			}
-			return nil
-		})
-		if err != nil {
-			return nil, err
+	return serviceDirs
+}
+
+// walkServiceSourceDir visits the selected Go files under one root. Both
+// ownership scans use the same nested-module, symlink and ignored-file rules.
+func walkServiceSourceDir(
+	ctx context.Context, root *os.Root, symlinks *symlinkChecker, dir string, recursive bool, visit func(string) error,
+) error {
+	if dir == "services" {
+		if info, err := root.Lstat(dir); err == nil && info.Mode()&fs.ModeSymlink != 0 {
+			return errors.New("service directory services is a symbolic link")
 		}
 	}
-	return findings, nil
+	return fs.WalkDir(root.FS(), dir, func(name string, entry fs.DirEntry, walkErr error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if walkErr != nil {
+			if name == "services" && errors.Is(walkErr, fs.ErrNotExist) {
+				return nil
+			}
+			return walkErr
+		}
+		if entry.IsDir() {
+			if !recursive && name != dir || name != "." && isSkippedPackageName(entry.Name()) {
+				return fs.SkipDir
+			}
+			if name != "." {
+				if _, err := root.Lstat(path.Join(name, "go.mod")); err == nil {
+					return fs.SkipDir
+				} else if !errors.Is(err, fs.ErrNotExist) {
+					return err
+				}
+			}
+			return nil
+		}
+		if entry.Type()&fs.ModeSymlink != 0 {
+			return symlinks.validate(name)
+		}
+		if strings.HasSuffix(name, ".go") && !isSkippedPackageName(entry.Name()) {
+			return visit(name)
+		}
+		return nil
+	})
 }
 
 // checkReplacementSources checks every Go file in the changed package,

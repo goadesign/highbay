@@ -70,26 +70,9 @@ func (e *proposalSourceError) recovery() string {
 func (c *ControlPlane) resolveProposalServices(
 	ctx context.Context, repo, prefix, commit, entryDir string, eval *designeval.SystemEvaluation,
 ) error {
-	project := designeval.ProjectServiceLayout{UnpublishedDesignOnly: commit == ""}
-	if commit != "" {
-		var err error
-		project, err = c.readCommittedServicePackages(ctx, repo, prefix, commit, entryDir, eval)
-		if err != nil {
-			return err
-		}
-	}
-	project.Selections = eval.ServiceSelections
-	for key, selection := range project.Selections {
-		if _, published := project.Published[key]; published || project.Managed[key] {
-			continue
-		}
-		if _, found := project.MainPackage(selection.Command); !found {
-			continue
-		}
-		if project.ProgramAdoptions == nil {
-			project.ProgramAdoptions = make(map[string]string)
-		}
-		project.ProgramAdoptions[key] = selection.Command
+	project, err := c.proposalServiceLayout(ctx, repo, prefix, commit, entryDir, eval)
+	if err != nil {
+		return err
 	}
 	locations, newCode, issues := designeval.ResolveProjectServiceLocations(eval.ServicePackages, project)
 	eval.ServiceLocations = locations
@@ -141,6 +124,36 @@ func (c *ControlPlane) resolveProposalServices(
 		eval.Outcome = designeval.OutcomeSucceededWithDiagnostics
 	}
 	return nil
+}
+
+// proposalServiceLayout opens the authorized placement inputs shared by the
+// original and proposed package rules. Placement requires the committed code's
+// directories. Package ownership comes from the evaluated Goa plan separately.
+func (c *ControlPlane) proposalServiceLayout(
+	ctx context.Context, repo, prefix, commit, entryDir string, eval *designeval.SystemEvaluation,
+) (designeval.ProjectServiceLayout, error) {
+	project := designeval.ProjectServiceLayout{UnpublishedDesignOnly: commit == ""}
+	if commit != "" {
+		var err error
+		project, err = c.readCommittedServicePackages(ctx, repo, prefix, commit, entryDir, eval)
+		if err != nil {
+			return designeval.ProjectServiceLayout{}, err
+		}
+	}
+	project.Selections = eval.ServiceSelections
+	for key, selection := range project.Selections {
+		if _, published := project.Published[key]; published || project.Managed[key] {
+			continue
+		}
+		if _, found := project.MainPackage(selection.Command); !found {
+			continue
+		}
+		if project.ProgramAdoptions == nil {
+			project.ProgramAdoptions = make(map[string]string)
+		}
+		project.ProgramAdoptions[key] = selection.Command
+	}
+	return project, nil
 }
 
 // checkCommittedProgramEntrypoint reads only a claimed command's active Go

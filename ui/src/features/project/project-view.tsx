@@ -2,6 +2,7 @@
 import React, { useLayoutEffect } from "react";
 import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage, WorkspaceWriteButton, restoreWorkReadingPlace } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
+import { architectRefreshRecovery, drawingReviewStep, pendingDrawingReviewTitles } from "../../domain/drawing-review";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
 import { baselineRepairUnderway, discardedRepairNotice } from "../../domain/test-repair";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview, WorkspaceProposal } from "../../types";
@@ -160,6 +161,8 @@ export function ProjectHome({
   });
   const repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption);
   const discardedNotice = discardedRepairNotice(workspace.test_repair);
+  const drawingReviewTitles = pendingDrawingReviewTitles(workspace.designing);
+  const architectRecovery = architectRefreshRecovery(workspace.team.roles, workspace.activity)?.kind;
   const request = composer === null ? null : <section className="project-composer-card">{composer}</section>;
   return (
     <WorkspaceStage layout="project" view="project">
@@ -206,37 +209,47 @@ export function ProjectHome({
           const reviewIncomplete = change.review_recovery !== undefined;
           const proposalRequest = workspace.waiting.find(({ request }) => (request.type === "proposal" || request.type === "question") &&
             request.value.change_id === change.change_id && request.value.request_revision === change.request_revision)?.request.type;
+          const drawingReview = drawingReviewStep(change.separate_repair, architectRecovery);
           const kept = change.deferral;
           const count = kept?.question_keys.length ?? 0;
           const deliveryState = deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration);
           const keptLabel = kept === undefined ? undefined : [
             "Kept for later",
             ...(count === 0 ? [] : [`${count} ${count === 1 ? "question" : "questions"}`]),
-            ...(reviewIncomplete ? ["Review incomplete"] : kept.agreement_ready ? ["Ready to review"] : []),
+            ...(reviewIncomplete
+              ? ["Review incomplete"]
+              : drawingReview !== undefined
+                ? [drawingReview.summary]
+                : kept.agreement_ready ? ["Ready to review"] : []),
             ...(deliveryState === undefined ? [] : [deliveryState]),
           ].join(" · ");
           const inOpenBuild = workspace.open_build?.change_id === change.change_id ||
             workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === true;
           // A Work row can open a ready proposal even without a request in Needs you.
           const review = change.state === "proposal" && kept === undefined && !reviewIncomplete &&
-            !inOpenBuild && proposalRequest === undefined
+            !inOpenBuild && proposalRequest === undefined && drawingReview === undefined
             ? workspace.ready_proposals.find((proposal) => proposal.change_id === change.change_id &&
               proposal.request_revision === change.request_revision)
             : undefined;
-          const proposalAction = reviewIncomplete ? "Review incomplete" : proposalRequest === "question" ? "Question open" :
-            proposalRequest === "proposal" ? "Review design" : undefined;
+          const proposalAction = reviewIncomplete ? "Review incomplete"
+            : proposalRequest === "question" ? "Question open"
+              : drawingReview !== undefined ? drawingReview.summary
+                : proposalRequest === "proposal" ? "Review design" : undefined;
           const rowState = change.state !== "proposal"
             ? deliveryState ?? changeStates[change.state]
             : proposalAction !== undefined
               ? deliveryState !== undefined ? `${proposalAction} · ${deliveryState}` : proposalAction
               : deliveryState ?? "Design";
+          const displaySummary = change.request_revision === undefined
+            ? drawingReviewTitles.get(change.change_id) ?? change.summary : change.summary;
           return (
             <ProjectChangeRow
               key={change.change_id}
-              change={change}
+              change={displaySummary === change.summary ? change : { ...change, summary: displaySummary }}
               state={keptLabel ?? rowState}
               kept={kept !== undefined}
-              proposalRevision={reviewIncomplete || inOpenBuild || kept !== undefined ? change.request_revision : undefined}
+              proposalRevision={reviewIncomplete || inOpenBuild || kept !== undefined || drawingReview !== undefined
+                ? change.request_revision : undefined}
               review={review}
               onNavigate={onNavigate}
             />
@@ -289,9 +302,14 @@ function ProjectChangeRow({ change, state, proposalRevision, review, verdictRunI
         {kept ? <>
           <span className="project-kept-proposal"><strong>{change.summary}</strong><span>{state}</span></span>
           <span className="project-kept-open">Open</span>
-        </> : <>
+        </> : state === undefined ? (
           <strong>{change.summary}</strong>
-          {state === undefined ? null : <span className="project-row-end">{state} <Icon name="chevron" /></span>}
+        ) : <>
+          <span className="project-row-body">
+            <strong>{change.summary}</strong>
+            <span className="project-row-end">{state}</span>
+          </span>
+          <Icon name="chevron" />
         </>}
       </WorkspaceLink>
     </li>

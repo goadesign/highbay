@@ -704,7 +704,7 @@ func TestEarlyNoticeJoinsOnlyTheRequestsOwnCheck(t *testing.T) {
 		cp.activeAdoptionBaseline = tc.slot
 		cp.mu.Unlock()
 
-		_, claimed, err := cp.claimEarlyNotice(changeID)
+		_, claimed, err := cp.claimEarlyNotice(t.Context(), changeID)
 		require.NoError(t, err, tc.name)
 		assert.Equal(t, tc.claims, claimed, tc.name)
 		saved, found, err := cp.cards.loadBrief(changeID)

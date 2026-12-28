@@ -81,6 +81,17 @@ func (c *ControlPlane) projectAgreements(
 	setAside := make(map[buildAgreement]struct{}, len(state.SetAside))
 	for _, agreement := range state.SetAside {
 		setAside[agreement] = struct{}{}
+		brief, _, err := c.cards.loadBrief(agreement.ChangeID)
+		if err != nil {
+			return agreementPlacements{}, err
+		}
+		open, err := c.cards.authorizedArchitectureRepair(brief)
+		if err != nil {
+			return agreementPlacements{}, err
+		}
+		if !open {
+			continue
+		}
 		groups.SetAside = append(groups.SetAside, agreement.reference())
 		visible = append(visible, agreement)
 	}
@@ -95,6 +106,17 @@ func (c *ControlPlane) projectAgreements(
 	for _, record := range ordered {
 		revision := record.agreedRevision()
 		if revision == "" || record.designCommit == "" || record.madeFrom == nil {
+			continue
+		}
+		brief, _, err := c.cards.loadBrief(record.card.ChangeID)
+		if err != nil {
+			return agreementPlacements{}, err
+		}
+		open, err := c.cards.authorizedArchitectureRepair(brief)
+		if err != nil {
+			return agreementPlacements{}, err
+		}
+		if !open {
 			continue
 		}
 		agreement := buildAgreement{ChangeID: record.card.ChangeID, RequestRevision: revision}

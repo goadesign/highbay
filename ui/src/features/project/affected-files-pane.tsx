@@ -1,12 +1,11 @@
 // Discover's evidence pane keeps one page of paths and the file opened from it.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Button, DetailPane, FileReviewPager, FileReviewRows, Select, TextInput, type FileReviewEntry } from "../../ui";
+import { Button, DetailPane, FileReviewPager, FileReviewRows, Select, ServiceImportSource, TextInput, type FileReviewEntry } from "../../ui";
 import { displayFilePath } from "../../domain/file-paths";
 import type { Failure, Outcome, Transport } from "../../transport";
 import type { RepositoryFindingFile, ServiceImportFile, ServiceImportRule } from "../../types";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
 import { RepositoryFindingSource, unavailableFindingSource } from "./repository-finding-files";
-import { ServiceImportSource } from "./service-import-files";
 
 // AffectedFileOpening records whether the owner opened the list or a concrete example.
 export type AffectedFileOpening = { kind: "list" } | { kind: "file"; path: string };

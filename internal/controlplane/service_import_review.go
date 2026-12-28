@@ -125,7 +125,7 @@ func (c *ControlPlane) reviewedAdoption() (savedAdoption, error) {
 		return saved, err
 	}
 	saved.ImportGeneration, _, err = c.readServiceImportGeneration(saved)
-	if err != nil || saved.ServiceImports == nil {
+	if err != nil || saved.ServiceImports == nil || saved.Baseline == nil || saved.Baseline.State != "passed" {
 		return saved, err
 	}
 	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, nil, nil)
@@ -155,13 +155,14 @@ func (c *ControlPlane) reviewedAdoption() (savedAdoption, error) {
 			saved.ImportDecision = ""
 			return saved, nil
 		}
-		if d.Commit != saved.Baseline.Commit {
-			continue
-		}
-		if (briefNeedsMigration(brief) && c.sameAdoptionTarget(d.Migration.Target, saved.BaselineTarget) &&
+		// Start recorded the exact check the owner reviewed. Continue after
+		// a drawing review can move delivery while that check stays the same.
+		kept := *d.Strategy == "leave_as_is" && d.ImportCheck == saved.Baseline.OpID
+		migrating := d.Commit == saved.Baseline.Commit && briefNeedsMigration(brief) &&
+			c.sameAdoptionTarget(d.Migration.Target, saved.BaselineTarget) &&
 			migrationBlocker(saved.ServiceImports) == nil &&
-			(!saved.Rerun || d.ImportCheck == saved.Baseline.OpID)) ||
-			(*d.Strategy == "leave_as_is" && d.ImportCheck == saved.Baseline.OpID) {
+			(!saved.Rerun || d.ImportCheck == saved.Baseline.OpID)
+		if kept || migrating {
 			saved.ImportDecision = *d.Strategy
 			if !saved.Rerun {
 				break
@@ -179,7 +180,7 @@ func (c *ControlPlane) reviewedAdoption() (savedAdoption, error) {
 // importguard.ReviewedDesignIssues).
 func (c *ControlPlane) approvedServiceImports(
 	ctx context.Context, repo, prefix, projectCommit string,
-) (issues []importguard.SourceIssue, retErr error) {
+) ([]importguard.SourceIssue, error) {
 	c.mu.RLock()
 	saved, err := c.reviewedAdoption()
 	c.mu.RUnlock()
@@ -204,12 +205,25 @@ func (c *ControlPlane) approvedServiceImports(
 			return nil, err
 		}
 	}
-	issues, err = c.reviewedSourceIssues(saved)
+	issues, err := c.reviewedSourceIssues(saved)
 	if err != nil || len(issues) == 0 {
 		return nil, err
 	}
-	if reviewed == projectCommit {
-		return currentReviewedIssues(ctx, repo, prefix, reviewed, issues)
+	kept, err := sourceIssuesThroughHistory(ctx, repo, prefix, reviewed, projectCommit, issues)
+	if err != nil {
+		return nil, err
+	}
+	return currentReviewedIssues(ctx, repo, prefix, reviewed, kept)
+}
+
+// sourceIssuesThroughHistory keeps only occurrences that have remained in
+// the same committed paths throughout the selected ancestry. The caller has
+// already established that projectCommit descends from reviewed.
+func sourceIssuesThroughHistory(
+	ctx context.Context, repo, prefix, reviewed, projectCommit string, issues []importguard.SourceIssue,
+) (_ []importguard.SourceIssue, retErr error) {
+	if reviewed == projectCommit || len(issues) == 0 {
+		return issues, nil
 	}
 	// Every version of a reviewed file between the review and this build can
 	// remove occurrences: a removal that a later commit restores, and one on a
@@ -259,7 +273,7 @@ func (c *ControlPlane) approvedServiceImports(
 		}
 		kept = append(kept, group...)
 	}
-	return currentReviewedIssues(ctx, repo, prefix, reviewed, kept)
+	return kept, nil
 }
 
 // currentReviewedIssues restates reviewed issues whose files are unchanged

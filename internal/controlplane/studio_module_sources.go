@@ -68,17 +68,44 @@ func dependencyFloorBlock(floors []designeval.ModuleFloorBlock) *genhighbay.Depe
 func (c *ControlPlane) evaluateSystemAt(
 	ctx context.Context, repo, prefix, commit, capturedDesign string, snapshot designeval.SystemSnapshot,
 ) (_ *designeval.SystemEvaluation, err error) {
+	snapshot, closeSources := c.systemEvaluationSources(ctx, repo, prefix, commit, capturedDesign, snapshot)
+	defer func() { err = errors.Join(err, closeSources()) }()
+	return c.evaluator.EvaluateSystem(ctx, snapshot)
+}
+
+// evaluateSystemPackagePlanAt observes the service rules while the authorized
+// draft or original design is already being evaluated at its pinned source.
+func (c *ControlPlane) evaluateSystemPackagePlanAt(
+	ctx context.Context, repo, prefix, commit, capturedDesign string, snapshot designeval.SystemSnapshot,
+) (_ *designeval.SystemEvaluation, _ designeval.ServicePackagePlan, err error) {
+	snapshot, closeSources := c.systemEvaluationSources(ctx, repo, prefix, commit, capturedDesign, snapshot)
+	defer func() { err = errors.Join(err, closeSources()) }()
+	return c.evaluator.EvaluateSystemPackagePlan(ctx, snapshot)
+}
+
+// systemEvaluationSources opens replacement and embedded files at the commits
+// the evaluator is authorized to read. The caller closes these source readers.
+func (c *ControlPlane) systemEvaluationSources(
+	ctx context.Context, repo, prefix, commit, capturedDesign string, snapshot designeval.SystemSnapshot,
+) (designeval.SystemSnapshot, func() error) {
+	var sources []*gitread.ModuleSource
 	if commit != "" {
 		source := gitread.NewModuleSource(ctx, repo, prefix, commit)
-		defer func() { err = errors.Join(err, source.Close()) }()
+		sources = append(sources, source)
 		snapshot.Source = source
 	}
 	if capturedDesign != "" {
 		source := gitread.NewModuleSource(ctx, filepath.Join(c.cards.dir, designRepoName), "", capturedDesign)
-		defer func() { err = errors.Join(err, source.Close()) }()
+		sources = append(sources, source)
 		snapshot.Embedded = source
 	}
-	return c.evaluator.EvaluateSystem(ctx, snapshot)
+	return snapshot, func() error {
+		var err error
+		for _, source := range sources {
+			err = errors.Join(err, source.Close())
+		}
+		return err
+	}
 }
 
 // changedEmbeddedDesignPaths compares the selected inputs, including files

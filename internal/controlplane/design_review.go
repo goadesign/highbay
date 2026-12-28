@@ -159,6 +159,9 @@ func (c *ControlPlane) ReadDesignDetail(
 		}
 		sections, err = c.savedDesignEvidence(ctx, principal, revision, p.ReviewID, kind)
 	} else if head, ok := p.Target.AsHeadCommit(); ok {
+		if kind == architectureRepairEvidenceKind {
+			return nil, genhighbay.MakeUnprocessable(errors.New("Open the exact proposal named in the drawing review's brief."))
+		}
 		if p.ReviewID != nil {
 			return nil, genhighbay.MakeUnprocessable(errors.New("an assigned review requires its exact proposal revision"))
 		}
@@ -202,6 +205,15 @@ func (c *ControlPlane) savedDesignEvidence(
 	reviewID *genhighbay.ReviewID, kind genhighbay.DesignEvidenceKind,
 ) ([]designEvidenceSection, error) {
 	switch kind {
+	case architectureRepairEvidenceKind:
+		if reviewID != nil {
+			return nil, genhighbay.MakeUnprocessable(errors.New("Open the repair's proposal as named in its brief."))
+		}
+		section, err := c.savedArchitectureRepairEvidence(principal, revision)
+		if err != nil {
+			return nil, err
+		}
+		return []designEvidenceSection{section}, nil
 	case "architecture_summary", "containers", "relationships", "agent_policies", "agent_tools":
 		c.mu.RLock()
 		record, err := c.ownedCardWorkflow(principal.ID, revision.ChangeID)

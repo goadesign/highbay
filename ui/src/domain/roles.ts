@@ -31,6 +31,16 @@ export function canStartRoleSession(
     (role.role === "guide" || role.assignment === "unread" || role.assignment === "nothing_owed");
 }
 
+// canStartRoleInModels reports whether Models renders a Start action for this
+// observed role instance. Needs you and Activity own recovery for an existing
+// errored Architect terminal.
+export function canStartRoleInModels(
+  role: Pick<TeamRoleState, "role" | "state" | "availability" | "assignment" | "has_terminal">,
+): boolean {
+  const guideNeedsRestart = role.role === "guide" && role.state === "error" && role.has_terminal;
+  return canStartRoleSession(role) && !guideNeedsRestart;
+}
+
 // canRestartErroredRole reports whether Highbay can restart an errored agent
 // directly from the UI.
 export function canRestartErroredRole(

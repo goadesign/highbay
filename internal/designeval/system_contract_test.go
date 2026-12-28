@@ -109,6 +109,30 @@ func TestEvaluateSystemDoesNotStageImplementation(t *testing.T) {
 	require.ErrorContains(t, err, "module manifests cannot supply")
 }
 
+// TestEvaluateSystemPackagePlan observes actual Goa ownership for Model
+// relationships, including Pulse and gRPC, during the normal Studio compiler.
+func TestEvaluateSystemPackagePlan(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the target's Go evaluator")
+	}
+	root, err := os.OpenRoot("testdata/incidents_v2")
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, root.Close()) })
+	authored, manifests, err := ReadSystemDesignFromRoot(root, "design")
+	require.NoError(t, err)
+	evaluation, plan, err := testEvaluator.EvaluateSystemPackagePlan(t.Context(), SystemSnapshot{
+		Authored: authored, Manifests: manifests, EntryDir: "design", Source: SourceFromRoot(root),
+	})
+	require.NoError(t, err)
+	require.NoError(t, plan.Failure)
+	require.NotNil(t, evaluation)
+	assert.Equal(t, "gen/intake", plan.Services["intake"].ServicePackage)
+	assert.Equal(t, []string{"incident_events"}, plan.Services["intake"].Clients)
+	assert.Equal(t, []string{"diagnostic_jobs", "incident_events"}, plan.Services["correlator"].Clients)
+	assert.Equal(t, []string{"correlator", "deployctrl", "incident_events", "intake"}, plan.Services["commander"].Clients)
+	assert.Equal(t, []string{"deployctrl"}, plan.Services["commander"].ExternalClients)
+}
+
 // TestEvaluateSystemRefusesLocalDesignLinks checks the evaluator's diagnostic
 // before it attempts to compile the project's code.
 func TestEvaluateSystemRefusesLocalDesignLinks(t *testing.T) {

@@ -321,6 +321,9 @@ type (
 		// Required with waive_skeptic. The current review_id shown for the proposal
 		// when the person chose Agree without review.
 		WaiveReviewID *ReviewID
+		// The owner's explicit choice to keep the architecture with this proposal.
+		// Send only when the named proposal offers the choice.
+		KeepArchitecture *KeepProposalArchitecture
 	}
 	// ConfirmIntentResult defines the JSON result for the highbay.confirm_intent tool.
 	ConfirmIntentResult = struct {
@@ -633,6 +636,10 @@ type (
 		// Committed Markdown references for the Architect, using the authorized
 		// repository scope when present.
 		RepositoryDocuments *RepositoryDocumentWindow
+		// For an active separate drawing review, the exact starting gaps, the proposal
+		// to use when continuing the catalog, and the private draft folder for the
+		// Architect.
+		RepairDrawings *RepairDrawingEvidence
 		// The saved design direction, returned to the Architect after they report it.
 		Outcomes *BriefOutcomes
 		// Pass as previous_revision to record_brief_outcomes and as outcomes_revision
@@ -853,10 +860,9 @@ type (
 	}
 	// GetStoryRefreshResult defines the JSON result for the highbay.get_story_refresh tool.
 	GetStoryRefreshResult = struct {
-		// Absolute path intended for the guide's draft, .highbay-draft in the project
-		// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
-		// docs/design/ refresh_story reads. When state is none, this path does not
-		// mean the folder exists; refresh_story makes it when needed.
+		// Absolute path of the draft this operation evaluates. An ordinary workspace
+		// with no evaluation reports its intended .highbay-draft path, which
+		// refresh_story creates when needed.
 		DraftFolder string
 		// Identifier of the owner's current Story refresh operation for the guide's
 		// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1197,9 +1203,11 @@ type (
 		// The brief revision the Architect used in the analysis: revision from
 		// get_brief, or revision from the result that last saved the direction.
 		OutcomesRevision int64
-		// op_id of a succeeded refresh_story operation whose evaluated draft this card
-		// adopts: its design, Stories, architecture, go.mod and made-from list.
-		// Required when the project folder holds a go.mod; Highbay reads no file.
+		// op_id of a succeeded draft evaluation for this change. Use refresh_story for
+		// the ordinary draft or refresh_drawing_review for a separate drawing review.
+		// Highbay saves the evaluated inputs: its design, Stories, architecture,
+		// go.mod and made-from list. Required when the project folder holds a go.mod;
+		// Highbay reads no file.
 		StoryRefreshOpID *string
 		// Your analysis of the saved brief against the target's current design.
 		Analysis *CP1Analysis
@@ -1449,10 +1457,58 @@ type (
 	}
 	// RefreshDesignUpdateResult defines the JSON result for the highbay.refresh_design_update tool.
 	RefreshDesignUpdateResult = struct {
-		// Absolute path intended for the guide's draft, .highbay-draft in the project
-		// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
-		// docs/design/ refresh_story reads. When state is none, this path does not
-		// mean the folder exists; refresh_story makes it when needed.
+		// Absolute path of the draft this operation evaluates. An ordinary workspace
+		// with no evaluation reports its intended .highbay-draft path, which
+		// refresh_story creates when needed.
+		DraftFolder string
+		// Identifier of the owner's current Story refresh operation for the guide's
+		// draft; present when state is running, succeeded, or failed. Pass it as
+		// story_refresh_op_id to propose_change or revise_change once state is
+		// succeeded to adopt the evaluated Story into a Change Card.
+		OpID *string
+		// Current operation state: none, running, succeeded, or failed.
+		State string
+		// Draft evaluation outcome when state is succeeded or failed. The value is
+		// succeeded when the draft has no reported diagnostics,
+		// succeeded_with_diagnostics when evaluation succeeds with draft diagnostics,
+		// and failed when the refresh fails.
+		EvalOutcome *string
+		// Canonical SHA-256 digest of the draft snapshot read when this refresh
+		// started; present when state is running, succeeded, or failed.
+		SnapshotDigest *string
+		// Evaluated domain Stories in declaration order when state is succeeded (empty
+		// when the design declares no Stories or when state is none, running, or
+		// failed).
+		Stories []*StorySummary
+		// Draft evaluation findings such as unresolved Story keys or missing C4
+		// relationships. Agreement assesses required service specifications against
+		// the baseline for a saved revision.
+		Diagnostics []*StudioDesignDiagnostic
+		// Existing packages selected and locations reserved for new code, in service
+		// key order. Empty until the draft has resolved service locations.
+		ServicePlacements []*ServicePlacement
+		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
+		Diagnostic *string
+		// Standing of Decisions evaluated from this draft. Empty until evaluation
+		// succeeds.
+		Decisions []*DraftDecision
+		// Previously accepted choices whose removal still needs a response.
+		DecisionRemovals []*DecisionRemoval
+		// Summary of the current Story refresh state and next action. After a dropped
+		// build remakes the draft and until a revision is saved from it, names the
+		// dropped change and says that edits made before then are gone.
+		Message string
+	}
+	// RefreshDrawingReviewPayload defines the JSON payload for the highbay.refresh_drawing_review tool.
+	RefreshDrawingReviewPayload = struct {
+		// The drawing review's own change ID from get_brief.
+		ChangeID string
+	}
+	// RefreshDrawingReviewResult defines the JSON result for the highbay.refresh_drawing_review tool.
+	RefreshDrawingReviewResult = struct {
+		// Absolute path of the draft this operation evaluates. An ordinary workspace
+		// with no evaluation reports its intended .highbay-draft path, which
+		// refresh_story creates when needed.
 		DraftFolder string
 		// Identifier of the owner's current Story refresh operation for the guide's
 		// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1497,10 +1553,9 @@ type (
 	}
 	// RefreshStoryResult defines the JSON result for the highbay.refresh_story tool.
 	RefreshStoryResult = struct {
-		// Absolute path intended for the guide's draft, .highbay-draft in the project
-		// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
-		// docs/design/ refresh_story reads. When state is none, this path does not
-		// mean the folder exists; refresh_story makes it when needed.
+		// Absolute path of the draft this operation evaluates. An ordinary workspace
+		// with no evaluation reports its intended .highbay-draft path, which
+		// refresh_story creates when needed.
 		DraftFolder string
 		// Identifier of the owner's current Story refresh operation for the guide's
 		// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1683,11 +1738,12 @@ type (
 		// What this revision changes and why, in the user's terms, for example "Legal
 		// requires pre-approval before a listing goes live".
 		RevisionNote string
-		// op_id of a succeeded refresh_story operation whose evaluated draft this
-		// revision adopts. When omitted, the revision keeps every snapshot field of
-		// the revision it revises: design, Stories, architecture, go.mod and made-from
-		// list, even with zero Stories. A project with a go.mod refuses an omitted
-		// op_id when that revision has no design. Highbay reads no file.
+		// op_id of a succeeded evaluation of the draft this revision adopts. Use the
+		// evaluation for this change or its assigned Design update. When omitted, the
+		// revision keeps every snapshot field of the revision it revises: design,
+		// Stories, architecture, go.mod and made-from list, even with zero Stories. A
+		// project with a go.mod refuses an omitted op_id when that revision has no
+		// design. Highbay reads no file.
 		StoryRefreshOpID *string
 		// Assigned update_id from take_design_update when this evaluated revision
 		// applies an accepted Design update. Supply the succeeded story_refresh_op_id
@@ -2160,7 +2216,8 @@ type (
 	// BriefDelivery is a nested type used by the generated JSON contract.
 	BriefDelivery = struct {
 		// Number of existing service boundary exceptions the owner chose to keep at
-		// the starting commit. Present only for leave_as_is.
+		// the passing baseline they reviewed. This count describes that review when
+		// the request continues on a newer commit. Present only for leave_as_is.
 		KeptServiceImports *int
 		// Notification progress. Saved means the person saved the request with these
 		// choices without planning or starting it: nothing runs and the Architect is
@@ -2738,6 +2795,10 @@ type (
 		// change, while it waits for the user to adopt or decline it; absent
 		// otherwise. status and request_revision describe the revision in force.
 		ProposedRevision *string
+		// For the Architect, the work to refresh this proposal after the owner
+		// continued from its drawing review. Absent when the refresh cannot proceed on
+		// the checked-out commit or its revised proposal has been saved.
+		DrawingRefresh *PendingDrawingRefresh
 		// When the Change Card was last saved. It is not part of request_revision.
 		SavedAt string
 	}
@@ -3114,10 +3175,11 @@ type (
 		UpdateID string
 		// Current revision on which to prepare the result.
 		RequestRevision string
-		// How the Architect publishes this update. A Design change request uses
-		// refresh_design_update on the assigned source. Other updates use
-		// refresh_story first when they affect the evaluated design. With either
-		// refresh, pass its succeeded op_id to revise_change.
+		// How the Architect publishes this update. Design change requests and
+		// evaluated updates to a separate drawing review use refresh_design_update on
+		// the assigned source. Other updates use refresh_story first when they affect
+		// the evaluated design. With either refresh, pass its succeeded op_id to
+		// revise_change.
 		ApplyWith string
 		// Local, private source folder. When apply_with is
 		// refresh_design_update_then_revise_change, make the requested edits in this
@@ -3273,6 +3335,9 @@ type (
 	}
 	// InitializeProject is a nested type used by the generated JSON contract.
 	InitializeProject = struct {
+	}
+	// KeepProposalArchitecture is a nested type used by the generated JSON contract.
+	KeepProposalArchitecture = struct {
 	}
 	// LegacyCleanupCandidate is a nested type used by the generated JSON contract.
 	LegacyCleanupCandidate = struct {
@@ -3472,6 +3537,11 @@ type (
 	PendingBriefCorrection = struct {
 		// The subject in the current direction, even if another correction moved it.
 		Subject *BriefCorrectionSubject
+	}
+	// PendingDrawingRefresh is a nested type used by the generated JSON contract.
+	PendingDrawingRefresh = struct {
+		// The project commit the owner authorized for the refreshed proposal.
+		Commit RepositoryCommit
 	}
 	// PersonQuestionAnswer is a nested type used by the generated JSON contract.
 	PersonQuestionAnswer = struct {
@@ -3806,6 +3876,18 @@ type (
 		State string
 		// Brief outcome or recovery instruction, when the check has stopped.
 		Message *string
+	}
+	// RepairDrawingEvidence is a nested type used by the generated JSON contract.
+	RepairDrawingEvidence = struct {
+		// The feature proposal whose exact starting design established the repair.
+		Proposal *StudioSourceRevision
+		// First references for the missing drawings, service containers, and
+		// connections. Open an item for its full keys or continue the catalog if a
+		// cursor is present.
+		Gaps *DesignEvidencePage
+		// The writable design source for this drawing review, prepared from its
+		// starting commit. Only the Architect receives this path.
+		DraftFolder *string
 	}
 	// ReportedDesignUpdateObstacleCannotApply is a nested type used by the generated JSON contract.
 	ReportedDesignUpdateObstacleCannotApply = struct {

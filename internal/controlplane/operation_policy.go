@@ -91,8 +91,8 @@ var operationRoles = map[string][]CallerKind{
 	"record_brief_source_reads": {CallerGuide},
 	"address_brief_correction":  {CallerGuide},
 	"propose_change":            {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide},
-	"refresh_design_update": {CallerGuide},
-	"get_story_refresh":     {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}, "init_project": {CallerGuide},
+	"refresh_design_update": {CallerGuide}, "refresh_drawing_review": {CallerGuide},
+	"get_story_refresh": {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}, "init_project": {CallerGuide},
 	"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder},
 	"start_live_target": {CallerBuilder}, "stop_live_target": {CallerUser, CallerBuilder}, "draft_override": {CallerBuilder},
 	"get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
@@ -207,8 +207,14 @@ var operationRoles = map[string][]CallerKind{
 	"save_diagram_layout":       {CallerUser}, "write_baseline_layout": {CallerUser},
 
 	"get_revision_repository_document": {CallerUser},
+	"list_proposal_import_files":       {CallerUser},
+	"get_proposal_import_file":         {CallerUser},
 	"list_proposal_command_files":      {CallerUser},
 	"get_proposal_command_file":        {CallerUser},
+
+	"start_architecture_repair":          {CallerUser},
+	"abandon_architecture_repair":        {CallerUser},
+	"continue_after_architecture_repair": {CallerUser},
 }
 
 // OperationAllowed reports the same policy used by both transports and tool listing.
@@ -327,6 +333,7 @@ func applyOperationPolicy(
 	e.ListTraces = wrap("list_traces", e.ListTraces)
 	e.RefreshStory = wrap("refresh_story", e.RefreshStory)
 	e.RefreshDesignUpdate = wrap("refresh_design_update", e.RefreshDesignUpdate)
+	e.RefreshDrawingReview = wrap("refresh_drawing_review", e.RefreshDrawingReview)
 	e.GetStoryRefresh = wrap("get_story_refresh", e.GetStoryRefresh)
 	e.ListChanges = wrap("list_changes", e.ListChanges)
 	e.GetWorkspace = wrap("get_workspace", e.GetWorkspace)
@@ -351,6 +358,9 @@ func applyOperationPolicy(
 	e.StartSavedRepositoryBrief = wrap("start_saved_repository_brief", e.StartSavedRepositoryBrief)
 	e.ContinueRepositoryDesign = wrap("continue_repository_design", e.ContinueRepositoryDesign)
 	e.StartRepositoryMigration = wrap("start_repository_migration", e.StartRepositoryMigration)
+	e.StartArchitectureRepair = wrap("start_architecture_repair", e.StartArchitectureRepair)
+	e.AbandonArchitectureRepair = wrap("abandon_architecture_repair", e.AbandonArchitectureRepair)
+	e.ContinueAfterArchitectureRepair = wrap("continue_after_architecture_repair", e.ContinueAfterArchitectureRepair)
 	e.StopRepositoryMigration = wrap("stop_repository_migration", e.StopRepositoryMigration)
 	e.ResumeRepositoryMigration = wrap("resume_repository_migration", e.ResumeRepositoryMigration)
 	e.SkipLegacyCleanup = wrap("skip_legacy_cleanup", e.SkipLegacyCleanup)
@@ -425,6 +435,8 @@ func applyOperationPolicy(
 	e.GetStudioSourceIndex = wrap("get_studio_source_index", e.GetStudioSourceIndex)
 	e.GetRepositoryDocument = wrap("get_repository_document", e.GetRepositoryDocument)
 	e.GetRevisionRepositoryDocument = wrap("get_revision_repository_document", e.GetRevisionRepositoryDocument)
+	e.ListProposalImportFiles = wrap("list_proposal_import_files", e.ListProposalImportFiles)
+	e.GetProposalImportFile = wrap("get_proposal_import_file", e.GetProposalImportFile)
 	e.ListProposalCommandFiles = wrap("list_proposal_command_files", e.ListProposalCommandFiles)
 	e.GetProposalCommandFile = wrap("get_proposal_command_file", e.GetProposalCommandFile)
 	e.SubmitDesignUpdate = wrap("submit_design_update", e.SubmitDesignUpdate)

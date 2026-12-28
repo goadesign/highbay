@@ -190,6 +190,8 @@ type (
 		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
 		// BaselineEvaluation names the saved evaluation of the committed baseline.
 		BaselineEvaluation *evaluationReference `json:"baseline_evaluation,omitempty"`
+		// ArchitectureReview binds the first feature's architecture evidence to this revision.
+		ArchitectureReview *proposalArchitectureReview `json:"architecture_review,omitempty"`
 		// SkepticStatus records the Skeptic review state of the revision in force.
 		SkepticStatus string `json:"skeptic_status,omitempty"`
 		// SkepticPass keeps the review identity and the receipt for its accepted report.
@@ -225,6 +227,8 @@ type (
 		DesignUpdates []savedDesignUpdate `json:"design_updates,omitempty"`
 		// DeferredProposalRevision removes that proposal's request from Needs you.
 		DeferredProposalRevision string `json:"deferred_proposal_revision,omitempty"`
+		// ArchitectureRepairs keeps the owner's exact choices and accepted continuations.
+		ArchitectureRepairs []savedArchitectureRepair `json:"architecture_repairs,omitempty"`
 		// DesignHistory pins prior IDs to their evaluated designs.
 		DesignHistory map[string]savedHistoricalDesign `json:"design_history,omitempty"`
 		// EditableDocuments records the accepted base of each editor copy.
@@ -272,6 +276,8 @@ type (
 		BaselineEval *designeval.SystemEvaluation `json:"baseline_eval,omitempty"`
 		// BaselineEvaluation names the saved evaluation of the committed baseline.
 		BaselineEvaluation *evaluationReference `json:"baseline_evaluation,omitempty"`
+		// ArchitectureReview records the exact evidence for this proposal or historical revision.
+		ArchitectureReview *proposalArchitectureReview `json:"architecture_review,omitempty"`
 		// SkepticStatus records the Skeptic review state of this proposed revision.
 		SkepticStatus string `json:"skeptic_status,omitempty"`
 		// SkepticPass is the independent review of this proposal.
@@ -514,6 +520,7 @@ func decodeRevision(
 	skepticStatus string,
 	skepticFindings []*genhighbay.SkepticFinding,
 	decisionAnswers []*genhighbay.DecisionAnswerState,
+	architecture *architectureRevisionIdentity,
 ) (*genhighbay.ChangeCard, []designeval.StorySummary, error) {
 	stories := cloneStorySummaries(savedStories)
 	card := &genhighbay.ChangeCard{
@@ -552,8 +559,8 @@ func decodeRevision(
 	if err := validateDesignPredecessors(saved.ChangeID, saved.BasedOn); err != nil {
 		return nil, nil, fmt.Errorf("change card %q has invalid earlier agreements: %w", label, err)
 	}
-	rev, err := computeCanonicalRevisionWithStories(
-		card, owner, designCommit, designDeps, stories, decisionAnswers,
+	rev, err := computeRevisionWithArchitecture(
+		card, owner, designCommit, designDeps, stories, decisionAnswers, architecture,
 	)
 	if err != nil {
 		return nil, nil, err
@@ -615,6 +622,7 @@ func (s *cardStore) saveAt(record storedChangeCard, savedAt time.Time) error {
 		BaselineDesignCommit:    record.baselineDesignCommit,
 		BaselineEval:            record.baselineEval,
 		BaselineEvaluation:      record.baselineEvaluation.referenceFor(record.baselineEval),
+		ArchitectureReview:      record.architectureReview,
 		SkepticStatus:           record.skepticStatus,
 		SkepticPass:             record.skepticPass,
 		EarlyAgreementReview:    record.earlyAgreementReview,
@@ -630,6 +638,7 @@ func (s *cardStore) saveAt(record storedChangeCard, savedAt time.Time) error {
 		DiagramLayouts:          cloneRawMessageMap(record.diagramLayouts),
 		AgreedDiagramLayout:     json.RawMessage(record.agreedLayoutJSON),
 		DesignUpdates:           record.designUpdates,
+		ArchitectureRepairs:     record.architectureRepairs,
 		DesignHistory:           record.designHistory,
 		EditableDocuments:       record.editableDocuments,
 		SavedAt:                 savedAt,
@@ -705,6 +714,7 @@ func revisionFileOf(r storedRevision) *proposedFile {
 		BaselineDesignCommit: r.baselineDesignCommit,
 		BaselineEval:         r.baselineEval,
 		BaselineEvaluation:   r.baselineEvaluation.referenceFor(r.baselineEval),
+		ArchitectureReview:   r.architectureReview,
 		SkepticStatus:        r.skepticStatus,
 		SkepticPass:          r.skepticPass,
 		SkepticFindings:      r.skepticFindings,

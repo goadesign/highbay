@@ -10,6 +10,7 @@ import (
 
 var _ = Design("Incident Platform", "AI-native live incident response and autonomous mitigation platform.", func() {
 	Enterprise("Operations")
+	AddImpliedRelationships()
 
 	DeployController := SoftwareSystem("Deploy Controller", "External deployment orchestrator that executes canary rollbacks.", func() {
 		Key("deploy_controller")

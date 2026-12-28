@@ -17,21 +17,30 @@ import (
 )
 
 const (
+	// studioProjectChecksum is present only in the committed project checksum file.
+	studioProjectChecksum = "zz.example/unrelated v1.0.0/go.mod h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+
 	// studioTestRequirement and studioTestChecksums model one resolved runtime dependency.
 	studioTestRequirement = "golang.org/x/time v0.16.0"
 	studioTestChecksums   = "golang.org/x/time v0.16.0 h1:vMb6ptszcQMkcwiRTAuNNU50gom6++Q/6gY2hDM6VDE=\n" +
 		"golang.org/x/time v0.16.0/go.mod h1:rVKOqvZeKvrDKTQiAHJ7wmwP0RzleSphoEA9RcdLA0s=\n"
 )
 
-// TestStudioDependencyTargetCarriesIntoAgreedDesign checks that tidying a
-// runtime dependency creates a target and a later design carries its manifests.
+// TestStudioDependencyTargetCarriesIntoAgreedDesign checks the generated base
+// keeps the starting checksum bytes, then carries the Builder's new runtime
+// dependency into the base for a later Agreement.
 func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 	daemon := newFakeCheckGo(t)
 	daemon.onRun = resolveStudioTestDependency
 
 	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) { opts.CheckHelper = daemon.checkHelper(t) })
-	project := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	files, design, deps, goMod := studioTwoServiceDesign(t)
+	files["go.sum"] = studioBuildSeed.goSum
+	projectSum := studioProjectChecksum + "\n" + strings.TrimSpace(files["go.sum"]) + "\n"
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), []byte(projectSum), 0o600))
+	productionBuildGit(t, repo, "add", "--", "go.sum")
+	productionBuildGit(t, repo, "commit", "-m", "Save project checksums in their original order")
+	project := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	first := confirmStudioChange(t, cp, "chg-dependency-first", project, files, goMod, deps, design)
 	owner := asCaller(studioOwner, CallerUser)
 	firstTarget, err := addSingleAgreement(cp, owner, &genhighbay.BuildAgreement{
@@ -40,6 +49,10 @@ func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 	require.NoError(t, err)
 	initialID := firstTarget.Progress.Target.ID
 	initialBase := mustOpenBuildFile(t, cp).CurrentBaseCommit()
+	sum, found, err := readGitBlob(t.Context(), repo, initialBase, "go.sum")
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, projectSum, string(sum))
 	assert.NotContains(t, productionBuildGit(t, repo, "show", initialBase+":go.mod"), studioTestRequirement)
 	builder := asCaller(studioOwner, CallerBuilder)
 	earlier, err := getBuilderMaterial(cp, builder)
@@ -64,6 +77,8 @@ func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 	dependencyBase := mustOpenBuildFile(t, cp).CurrentBaseCommit()
 	assert.Contains(t, productionBuildGit(t, repo, "show", dependencyBase+":go.mod"), studioTestRequirement)
 
+	delete(files, "go.sum")
+	require.NotContains(t, studioBuildSeed.goSum, studioTestRequirement, "the Builder supplied the runtime checksums")
 	files["docs/design/alpha.md"] += "\nAlpha records the reason for each outcome.\n"
 	evaluated, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: files, Manifests: map[string]string{
 		"go.mod": goMod, "go.sum": studioBuildSeed.goSum,

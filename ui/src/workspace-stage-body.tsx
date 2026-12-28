@@ -11,7 +11,7 @@ import { WorkspaceBuildStage } from "./workspace-build-stage";
 import { WorkspaceCopyUpdates, type OpenCopyUpdateReview } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
 import { mergeCheckActions, waitingBuildActions, workspaceBuildAction } from "./workspace-build-agreements";
-import { WorkspaceDesignTab } from "./workspace-design-tab";
+import { CurrentDesignReadState, WorkspaceDesignTab } from "./workspace-design-tab";
 import { proposalDocumentEditing } from "./workspace-document-editing";
 import type { buildStageWork } from "./features/build/build-model";
 import type { GuideStageWork } from "./workspace-stage-activity";
@@ -36,12 +36,16 @@ import { InspectView } from "./features/inspect/inspect-view";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
-  AgentDiscoveryNotice, Button, DesignMarkdown, ExternalBranchRecoveryLink, LaunchChoicesBox, TechnicalDetails, WorkspaceLink, WorkspaceStage,
+  AgentDiscoveryNotice, Button, DesignMarkdown, ExternalBranchRecoveryLink, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
+import { architectRefreshRecovery } from "./domain/drawing-review";
 import { roleNeedsUserInput, serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
+import {
+  agreementArchitectureForProposal, canOfferAgreementAction, type ArchitectRefreshAction,
+} from "./features/proposal/proposal-architecture";
 import { installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { proposalWalkFlows } from "./domain/design-path";
@@ -63,6 +67,7 @@ import {
 } from "./workspace-route";
 export interface WorkspaceStageBodyProps {
   draftScope: string;
+  visit?: number;
   projectName: string;
   reviewOpen: boolean;
   onToggleReview: () => void;
@@ -184,7 +189,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, designReload, proposalError, proposalPending,
     questionDraft, observeInlineDrafts, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
-    draftScope, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
+    draftScope, visit, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onDeferProposal, onUpdateProposal, requestActions, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
     onSendBrief, onContinueDesign, composer, hasUnsavedRequest, planningDraftReady, requestSend, adoption,
@@ -371,26 +376,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           error: companionState.layoutError,
         }}
       />
-    ) : (
-      <WorkspaceStage>
-        {subjectError === null ? <p role="status">Opening Current design…</p> : (
-          <>
-            <h1>Current design could not be opened</h1>
-            {designReload !== undefined ? (
-              <>
-                <p role="alert">{designReload.message}</p>
-                <TechnicalDetails output={designReload.details} />
-              </>
-            ) : (
-              <>
-                <p role="alert">{subjectError.message}</p>
-                <Button variant="primary" onClick={onRefresh} disabled={disabled}>Retry</Button>
-              </>
-            )}
-          </>
-        )}
-      </WorkspaceStage>
-    );
+    ) : <CurrentDesignReadState error={subjectError} reload={designReload} disabled={disabled} onRefresh={onRefresh} />;
   }
 
   if (address.kind === "verdict") {
@@ -710,6 +696,23 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         ? { message: blockingRequest !== undefined
           ? "The Architect needs to update the design before you can agree. You can also withdraw this request in History."
           : "Available when the Architect finishes your design update." } : undefined,
+      architecture: agreementArchitectureForProposal({
+        currentDesign, saved: shownVersion.saved, snapshot: design.snapshot, visit,
+        designAddress: (position) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: position } }),
+        onRequestDesignChange: !editableFeedback || subjectError !== null ? undefined : () => {
+          companion.openDesignNote(changeID, design.revision.summary,
+            { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] });
+          if (address.proposal?.walk !== undefined || address.proposal?.design !== undefined) onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
+        },
+        architectAction: ((): ArchitectRefreshAction | undefined => {
+          const recovery = architectRefreshRecovery(workspace.team.roles, workspace.activity);
+          if (recovery === undefined) return undefined;
+          return recovery.kind === "restart"
+            ? { kind: "restart", restartLabel: recovery.label, onOpen: () => agents.focusActivityRole(recovery.handle) }
+            : { kind: "start", onOpen: agents.openModels };
+        })(),
+        onRefresh,
+      }),
       launchUnavailable: buildAction.kind === "start_new" && launchUnavailable,
       launchChoices: buildAction.kind === "start_new" ? launchChoices : undefined,
       buildEffect,
@@ -725,9 +728,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       },
       request, onNavigate,
       holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
-      onAgree: (waivedReviewID) => onAgreeProposal(waivedReviewID === undefined ? confirmation
-        : { ...confirmation, waive_skeptic: true, waive_review_id: waivedReviewID }, addTo, readyPredecessors, pendingPredecessors),
-      onHold: buildAction.kind === "update_current" ? () => onAgreeProposal(confirmation, undefined, readyPredecessors, pendingPredecessors) : undefined,
+      onAgree: (waivedReviewID, keepArchitecture) => onAgreeProposal({
+        ...confirmation, ...(keepArchitecture ? { keep_architecture: {} } : {}),
+        ...(waivedReviewID === undefined ? {} : { waive_skeptic: true, waive_review_id: waivedReviewID }),
+      }, addTo, readyPredecessors, pendingPredecessors),
+      onHold: buildAction.kind === "update_current"
+        ? (keepArchitecture) => onAgreeProposal({ ...confirmation, ...(keepArchitecture ? { keep_architecture: {} } : {}) }, undefined, readyPredecessors, pendingPredecessors)
+        : undefined,
     };
     const isConfirmed = design.snapshot.subject_kind === "confirmed";
     const showsCommitStart = currentDesign && selected.newerProposal === undefined && workspaceAdoption !== undefined &&
@@ -738,7 +745,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const hasProposalAction = showsCommitStart && (isConfirmed
       ? !firstUseLeads && readyKeys.has(changeRevisionKey({ change_id: changeID, request_revision: requestRevision })) && buildRecovery === undefined
       : recovery !== undefined || questionsToAnswer.size > 0 ||
-        (!firstUseLeads && (readiness?.state === "ready" || readiness?.state === "skeptic_running")));
+        (!firstUseLeads && canOfferAgreementAction(readiness)));
     const prominentAgreement = !firstUseLeads;
     const commitStart = showsCommitStart
       ? <WorkspaceProposalCommitStart

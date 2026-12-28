@@ -36,10 +36,12 @@ type committedDesignCanonicalError struct {
 // storySourceSnapshot binds the authored input and embedded bytes to the
 // project commit whose Goa entry the draft or assignment opened.
 type storySourceSnapshot struct {
-	files    map[string]string
-	saved    madeFromRecord
-	prepared preparedDesignCommit
-	entryDir string
+	// drawingReview requires strict import checks for this isolated repair draft.
+	drawingReview bool
+	files         map[string]string
+	saved         madeFromRecord
+	prepared      preparedDesignCommit
+	entryDir      string
 }
 
 const (

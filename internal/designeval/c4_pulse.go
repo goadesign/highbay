@@ -7,37 +7,21 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"time"
 
 	"goa.design/goa/v3/codegen"
-	"goa.design/goa/v3/expr"
 )
 
-type (
-	// c4PulseResource holds one declared channel and its domain payloads.
-	c4PulseResource struct {
-		// operations names the event topics or accepted jobs.
-		operations map[string]*expr.AttributeExpr
-		// unbounded and maxLen select stream retention.
-		unbounded bool
-		maxLen    int
-		// maxQueued and recoveryGrace are the worker pool admission and recovery settings.
-		maxQueued     int
-		recoveryGrace time.Duration
-	}
-
-	// c4Pulse selects the producer and consumer methods for one client package.
-	c4Pulse struct {
-		// client is the binding shared with Studio.
-		client *studioClient
-		// resource describes its Pulse contract.
-		resource c4PulseResource
-		// types holds the isolated event and job shapes.
-		types *c4Types
-		// dir is the generated client output directory.
-		dir string
-	}
-)
+// c4Pulse selects the producer and consumer methods for one client package.
+type c4Pulse struct {
+	// client is the binding shared with Studio.
+	client *studioClient
+	// resource describes its Pulse contract.
+	resource c4PulseResource
+	// types holds the isolated event and job shapes.
+	types *c4Types
+	// dir is the generated client output directory.
+	dir string
+}
 
 // c4PulseCloseGraceSeconds allows one worker read (15 seconds), job release
 // (5 seconds), and pool sink read (1 second), with time to detach from Redis.

@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -36,6 +37,52 @@ func cloneMadeFromSnapshot(saved *madeFromSnapshot) *madeFromSnapshot {
 		cloned.Start.Dropped = &dropped
 	}
 	return cloned
+}
+
+// recordDrawingReviewSnapshot records the exact starting design and evaluated
+// edits in order, including file additions and removals. Build checks the
+// resulting history before replacing any project files. The draft and card
+// locks serialize the shared write numbers and version files. Only the write
+// number advances in the ordinary draft's record.
+func (c *ControlPlane) recordDrawingReviewSnapshot(
+	ctx context.Context, startingDesignCommit string, snapshot refreshedSnapshot,
+) error {
+	ordinary, exists, err := c.cards.loadMadeFrom()
+	if err != nil {
+		return err
+	}
+	if !exists || startingDesignCommit == "" {
+		return architectureRepairUnavailable()
+	}
+	starting, _, err := c.cards.readAuthoredDesignInputs(ctx, startingDesignCommit)
+	if err != nil {
+		return err
+	}
+	design, _ := splitAuthoredAndManifests(snapshot.files, snapshot.entryDir)
+	paths := designPaths(nil, starting, design)
+	startWrite := ordinary.Write + 1
+	local := madeFromRecord{Write: startWrite, Entries: map[string][]madeFromVersion{}}
+	for _, file := range paths {
+		if _, err := c.enterDraftVersion(&local, file, starting); err != nil {
+			return err
+		}
+	}
+	local.Write++
+	for _, file := range paths {
+		if local.Entries[file][0].Version == designFileVersion(design, file) {
+			continue
+		}
+		if _, err := c.enterDraftVersion(&local, file, design); err != nil {
+			return err
+		}
+	}
+	ordinary.Write = local.Write
+	if err := c.cards.saveMadeFrom(ordinary); err != nil {
+		return err
+	}
+	snapshot.madeFrom.Start.Write = startWrite
+	snapshot.madeFrom.Entries = local.Entries
+	return nil
 }
 
 // recordRefreshedSnapshot checks Drop at the card-save boundary and enters only

@@ -62,8 +62,14 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	baseManifest := productionBuildGit(t, repo, "show", g0+":go.mod")
 	inventory := make(importguard.Inventory)
 	for _, service := range []string{"intake", "triage", "audit"} {
-		inventory[service] = importguard.Service{ServiceLocation: importguard.HighbayServiceLocation(service),
-			ServicePackage: "gen/" + service, Generated: []string{}, Clients: []string{}}
+		inventory[service] = importguard.Service{
+			ServiceLocation: importguard.HighbayServiceLocation(service),
+			ServicePackageOwnership: importguard.ServicePackageOwnership{
+				ServicePackage: "gen/" + service,
+				Generated:      []string{},
+				Clients:        []string{},
+			},
+		}
 	}
 	imports, err := json.Marshal(inventory)
 	require.NoError(t, err)

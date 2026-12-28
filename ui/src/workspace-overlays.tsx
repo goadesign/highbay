@@ -889,7 +889,7 @@ export function WorkspaceNeedsYouTray({
       open={agents.state.needsYouOpen}
       onOpenChange={agents.setNeedsYouOpen}
       waiting={waiting}
-      changes={changes}
+      changes={changes} designing={workspace.designing} activity={workspace.activity}
       build={workspace.open_build}
       unreadable={unreadable}
       roles={team.roles}
