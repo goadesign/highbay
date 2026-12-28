@@ -9227,9 +9227,12 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   await closePane();
   const untracked = await fetch(input.origin + "/__test/untrack-workspace-file?only=links", { method: "POST" });
   if (!untracked.ok) throw new Error("could not untrack the workspace links: " + await untracked.text());
-  await evaluate(tab, `(${recheck}).click(), true`);
-  const recovered = await until(tab, `document.querySelector('textarea[name=brief]')?.value === ${JSON.stringify(pendingWords)}`);
-  if (recovered.timed_out) throw new Error("the fixed repository did not bring back the same unsent request");
+  // An automatic workspace read can remove Check again after the commit.
+  await evaluate(tab, `(${recheck})?.click(), true`);
+  const recoveredDraft = `!document.querySelector('.adoption-blockers') &&
+    document.querySelector('textarea[name=brief]')?.value === ${JSON.stringify(pendingWords)}`;
+  const recovered = await until(tab, recoveredDraft);
+  if (recovered.timed_out) throw new Error("the fixed repository did not clear the blocker and restore the unsent request");
 
   const unreadable = await fetch(input.origin + "/__test/unreadable-source", { method: "POST" });
   if (!unreadable.ok) throw new Error("could not commit the unreadable Go sources: " + await unreadable.text());
@@ -9253,9 +9256,8 @@ async function checkRepositoryFindingInDiscover(tab, input) {
   await closePane();
   const removed = await fetch(input.origin + "/__test/unreadable-source?fixed=true", { method: "POST" });
   if (!removed.ok) throw new Error("could not remove the unreadable Go sources: " + await removed.text());
-  await evaluate(tab, `(${recheck}).click(), true`);
-  const sourceRecovered = await until(tab, `document.querySelector('textarea[name=brief]')?.value === ${JSON.stringify(pendingWords)}`);
-  if (sourceRecovered.timed_out) throw new Error("fixing the unreadable sources did not bring back the unsent request");
+  const sourceRecovered = await until(tab, recoveredDraft);
+  if (sourceRecovered.timed_out) throw new Error("Discover did not automatically clear the source blocker and restore the unsent request");
   await setWords("");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
