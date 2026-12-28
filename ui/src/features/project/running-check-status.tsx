@@ -120,7 +120,10 @@ export function RunningCheckNotice({
 // never shift Stop or Discard under the pointer. Slash breakpoints (<wbr />)
 // wrap long import paths at path boundaries first while keeping exact text
 // copyable without invisible characters.
-export function RunningCheckLastFinished({ running }: { running?: RepositoryCheckObservation }) {
+export function RunningCheckLastFinished({ running, label = "Last finished:" }: {
+  running?: RepositoryCheckObservation;
+  label?: string;
+}) {
   const contactState = useCheckContactState(running?.op_id);
   const reconnecting = contactState === "reconnecting";
   const stale = contactState === "stale";
@@ -129,7 +132,7 @@ export function RunningCheckLastFinished({ running }: { running?: RepositoryChec
   const segments = lastCompleted.package.split("/");
   return (
     <p className="running-check-last" data-stale={stale || reconnecting || undefined}>
-      <span className="running-check-last-label">Last finished:</span>{" "}
+      <span className="running-check-last-label">{label}</span>{" "}
       <code className="running-check-last-package">
         {segments.map((segment, index) => (
           <React.Fragment key={index}>

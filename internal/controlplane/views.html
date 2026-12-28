@@ -129153,12 +129153,12 @@ observation === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", {
 holds === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("p", { id: holdsID(id), className: "adoption-baseline-copy", hidden: reconnecting, children: holds })
 ] });
 }
-function RunningCheckLastFinished({ running }) {
+function RunningCheckLastFinished({ running, label = "Last finished:" }) {
 let contactState = useCheckContactState(running?.op_id), reconnecting = contactState === "reconnecting", stale = contactState === "stale", lastCompleted = running === void 0 ? void 0 : runningCheckReport(running).lastCompleted;
 if (lastCompleted === void 0) return null;
 let segments = lastCompleted.package.split("/");
 return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)("p", { className: "running-check-last", "data-stale": stale || reconnecting || void 0, children: [
-/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("span", { className: "running-check-last-label", children: "Last finished:" }),
+/* @__PURE__ */ (0, import_jsx_runtime63.jsx)("span", { className: "running-check-last-label", children: label }),
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("code", { className: "running-check-last-package", children: segments.map((segment, index2) => /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)(import_react42.default.Fragment, { children: [
 index2 > 0 ? /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)(import_jsx_runtime63.Fragment, { children: [
@@ -133587,7 +133587,6 @@ children: pending === "discard" ? "Discarding\u2026" : "Discard ".concat(workNam
 ) : null
 ] }) : null,
 !canApproveNow && error62 !== null ? /* @__PURE__ */ (0, import_jsx_runtime79.jsx)("p", { className: "workspace-error", role: "alert", children: error62 }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime79.jsx)(RunningCheckLastFinished, { running }),
 candidate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime79.jsxs)("div", { className: "repair-evidence", children: [
 checkingCandidate && (dependencyUpdate || running !== void 0) ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsxs)("div", { className: "repair-checks", children: [
 candidate.design_check === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime79.jsxs)("section", { className: "repair-check", children: [
@@ -133688,7 +133687,8 @@ onClick: () => onDiscard(repair.repair_id),
 children: pending === "discard" ? "Discarding\u2026" : "Discard ".concat(workName)
 }
 ) : null
-] }) : null
+] }) : null,
+/* @__PURE__ */ (0, import_jsx_runtime79.jsx)(RunningCheckLastFinished, { running, label: checkingOriginal ? "Last finished in original tests:" : void 0 })
 ]
 }
 );
@@ -138770,7 +138770,7 @@ startSavedLabel,
 ] }) }) : null, startingBaseline = adoption?.next_action === "run_baseline" || adoption?.next_action === "wait_for_baseline", showSavedStatus = check2 !== void 0 || heldImportReview || confirmHeld || stopHeld || canStartSaved && (startingBaseline || notice !== void 0 && importReview === void 0), waitHeadingLeads = headingNamesCheckout && adoption?.next_action === "wait_for_repository_check", commitMoveAcknowledgesSave = commitMoveNotice !== null && importReview === void 0 && (showSavedStatus || canStartSaved && !hasArchitectProgress || waitHeadingLeads), showDeliveryStatus = requestLeads && setupHeading === void 0 && !adoptionLeads && !staleDelivery && !canStartSaved && !architectNeedsStart && !showSend, guideState = guideWork?.state, waitingWithoutProgress = guideState?.type === "current" && guideState.value.status === "waiting_to_open" && guideState.value.headline === void 0 && guideState.value.steps.length === 0, architectReport = guideWork === void 0 || waitingWithoutProgress && (showDeliveryStatus || staleDelivery || adoptionLeads) ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(ArchitectWork, { work: guideWork }), reachedArchitect = sent || brief.architect_read_at !== void 0 || direction !== void 0, planDelivery = delivery?.planning === !0 && !staleDelivery && delivery.state !== "saved" ? delivery : void 0, deliveryStatus = planDelivery !== void 0 ? direction !== void 0 ? "The Architect reported the scope and outcomes." : brief.architect_read_at !== void 0 ? "The Architect read this request." : planDelivery.state === "sent" ? "Sent to the Architect for planning." : planDelivery.state === "sending" ? "Sending to the Architect for planning." : "Saved. Highbay couldn\u2019t confirm that the Architect received this request for planning." : showSavedStatus && !waitsOnCheck || incompleteCheck !== void 0 && !staleDelivery && !canStartSaved || delivery?.state === "saved" ? "Your request is saved." : direction !== void 0 ? "The Architect reported the scope and outcomes." : brief.architect_read_at !== void 0 ? "The Architect read this request." : sent ? "Sent to the Architect. It hasn\u2019t been opened yet." : importReview !== void 0 ? "Your request is saved." : canStartSaved ? "Saved. Choose ".concat(startSavedLabel, " to continue.") : adoptionLeads ? "Saved. Waiting for the repository checks." : architectStopped || showManualRetry || architect?.first_turn_without_tools === !0 ? "Saved. The Architect hasn\u2019t opened this request." : "Saved. Waiting to reach the Architect.", migrationCardSaysSaved = heldByMigration && migration.state === "waiting_for_baseline" && check2 === void 0, planningOnFailed = blockedByTests && !staleDelivery && !heldByMigration && delivery?.state !== "saved" && !canPlanSaved, requestStatus = blockedByTests && !planningOnFailed ? null : planningOnFailed && direction !== void 0 ? architectReport ?? null : architectNeedsStart ? /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { className: "stage-subtitle", children: brief.architect_read_at !== void 0 ? "The Architect read this request. Open Models, then choose Start Architect." : "Open Models, then choose Start Architect." }),
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(Button, { variant: "primary", disabled, onClick: (event) => onOpenModels(event.currentTarget), children: "Open Models" }) })
-] }) : settledRepair !== void 0 ? null : recheckPlan ? architectReport ?? null : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || waitsOnCheck && !reachedArchitect || (continueNotice || showManualRetry && retryingDelivery) && !reachedArchitect || landedMigrationReady && canStartSaved || heldByMigration && (!showSavedStatus || migrationCardSaysSaved) || planningOnFailed && !reachedArchitect ? null : deliveryStatus), planStatusLeads = planDelivery !== void 0 && startBlock && typeof requestStatus == "string", statusBesideRequest = typeof requestStatus != "string" ? requestStatus : planStatusLeads ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { className: "stage-subtitle", children: requestStatus }), stage = missedPlanRetry ? { text: "The Architect may not have received your request", namesRequest: !1 } : setupStage ?? (repairLeads ? { text: repairResult, namesRequest: !1 } : canStartSaved ? scopeRecheck !== void 0 ? scopeRecheck.service.type === "choose" && scopeRecheck.service.value.main_packages.length > 0 ? { text: "Choose what Highbay should design", namesRequest: !1 } : { text: "Ready to start design", namesRequest: !1 } : importReview !== void 0 ? { text: "Review existing service boundaries", namesRequest: !1 } : hasArchitectProgress && !staleDelivery && delivery?.planning !== !0 ? { text: "Your request", namesRequest: !0 } : mergedRepairReady ? { text: "Ready to start design", namesRequest: !1 } : staleDelivery ? { text: "Repository is at a different commit", namesRequest: !1 } : needsServiceChoice(adoption) ? { text: "Choose what Highbay should design", namesRequest: !1 } : { text: "Ready to start design", namesRequest: !1 } : hasDesign ? direction !== void 0 ? { text: "What the design covers", namesRequest: !1 } : { text: "Your request", namesRequest: !0 } : direction !== void 0 ? { text: "What the proposal will cover", namesRequest: !1 } : { text: "Your request", namesRequest: !0 }), railTitle = blockedByTests || underway !== void 0 || savedDecision ? void 0 : "Your request", original = /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
+] }) : settledRepair !== void 0 ? null : recheckPlan ? architectReport ?? null : architectReport ?? (showDeliveryStatus || commitMoveAcknowledgesSave || waitsOnCheck && !reachedArchitect || (continueNotice || showManualRetry && retryingDelivery) && !reachedArchitect || landedMigrationReady && canStartSaved || heldByMigration && (!showSavedStatus || migrationCardSaysSaved) || planningOnFailed && !reachedArchitect ? null : deliveryStatus), repairPlanLeads = blockedByTests && activeRepair !== void 0, planStatusLeads = planDelivery !== void 0 && (startBlock || planningOnFailed) && typeof requestStatus == "string", statusBesideRequest = typeof requestStatus != "string" ? requestStatus : planStatusLeads ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { className: "stage-subtitle", children: requestStatus }), stage = missedPlanRetry ? { text: "The Architect may not have received your request", namesRequest: !1 } : setupStage ?? (repairLeads ? { text: repairResult, namesRequest: !1 } : canStartSaved ? scopeRecheck !== void 0 ? scopeRecheck.service.type === "choose" && scopeRecheck.service.value.main_packages.length > 0 ? { text: "Choose what Highbay should design", namesRequest: !1 } : { text: "Ready to start design", namesRequest: !1 } : importReview !== void 0 ? { text: "Review existing service boundaries", namesRequest: !1 } : hasArchitectProgress && !staleDelivery && delivery?.planning !== !0 ? { text: "Your request", namesRequest: !0 } : mergedRepairReady ? { text: "Ready to start design", namesRequest: !1 } : staleDelivery ? { text: "Repository is at a different commit", namesRequest: !1 } : needsServiceChoice(adoption) ? { text: "Choose what Highbay should design", namesRequest: !1 } : { text: "Ready to start design", namesRequest: !1 } : hasDesign ? direction !== void 0 ? { text: "What the design covers", namesRequest: !1 } : { text: "Your request", namesRequest: !0 } : direction !== void 0 ? { text: "What the proposal will cover", namesRequest: !1 } : { text: "Your request", namesRequest: !0 }), railTitle = blockedByTests || underway !== void 0 || savedDecision ? void 0 : "Your request", original = /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
 OriginalBrief,
 {
 brief,
@@ -138878,6 +138878,7 @@ setWithdrawing(!1);
 }
 }
 }
+let adoptionDetails = adoptionLeads ? adoptionPanel?.(headingNamesCheckout) : null, adoptionBeforeStart = !canStartSaved || findingsBeforeRestart ? adoptionDetails : null;
 return /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(WorkspaceStage, { layout: requestInLead ? "solo" : "split", view: "brief", children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(StageLead, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("h1", { ref: headingRef, tabIndex: -1, "data-check-destination": "", children: stage.text }),
@@ -138911,7 +138912,7 @@ check2?.import_check_failure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_
 dependencyFailure === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { role: "alert", className: "workspace-error", children: dependencyFailure }),
 check2 !== void 0 && !canStartSaved && !waitsOnCheck && notice !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { className: "stage-subtitle", role: "status", children: notice }) : null,
 canStartSaved ? null : checkNotice,
-adoptionLeads && (!canStartSaved || findingsBeforeRestart) ? adoptionPanel?.(headingNamesCheckout) : null,
+repairPlanLeads ? null : adoptionBeforeStart,
 planBlock ? /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)("div", { className: "brief-delivery", children: [
 /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("p", { children: staleDelivery && delivery !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
 commitMoveNotice === null ? /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
@@ -138941,6 +138942,7 @@ children: startSavedLabel
 ),
 actionResult
 ] }) : null,
+repairPlanLeads ? adoptionBeforeStart : null,
 requestInLead && setupHeading !== void 0 && !moveRequestAfterStart ? /* @__PURE__ */ (0, import_jsx_runtime103.jsxs)(import_jsx_runtime103.Fragment, { children: [
 original,
 statusBesideRequest
@@ -139055,7 +139057,7 @@ requestInLead && setupHeading !== void 0 && moveRequestAfterStart ? /* @__PURE__
 original,
 statusBesideRequest
 ] }) : null,
-adoptionLeads && canStartSaved && !findingsBeforeRestart ? adoptionPanel?.(headingNamesCheckout) : null,
+canStartSaved && !findingsBeforeRestart ? adoptionDetails : null,
 showEarlierBaseline ? /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
 LinkButton,
 {

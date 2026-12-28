@@ -294,8 +294,6 @@ export function TestRepairPanel({
         <p className="workspace-error" role="alert">{error}</p>
       ) : null}
 
-      <RunningCheckLastFinished running={running} />
-
       {candidate !== undefined ? (
         <div className="repair-evidence">
           {checkingCandidate && (dependencyUpdate || running !== undefined) ? null : (
@@ -403,6 +401,7 @@ export function TestRepairPanel({
           ) : null}
         </div>
       ) : null}
+      <RunningCheckLastFinished running={running} label={checkingOriginal ? "Last finished in original tests:" : undefined} />
     </section>
   );
 }

@@ -2917,6 +2917,31 @@ test("Discover views derive manual actions strictly from server brief.actions an
   const busyPlan = planSavedBrief({ commit: commitA, state: "saved", planning: false }, { start: "starting" });
   assert.match(busyPlan, busyButton("Planning…", "Plan change"), "Plan change shows Planning… while submitting, not Starting…");
   assert.doesNotMatch(busyPlan, />Starting…</);
+  const activeRepairContext = {
+    testRepair: {
+      repair_id: "checking-repair", base_commit: commitA, state: "checking", worker_action: "none", target_branch: "main",
+      reason: { type: "failed_baseline", value: failedOnMain.baseline },
+    },
+    adoptionPanel: () => React.createElement("section", null, "Repair progress and actions"),
+  };
+  const repairPlan = planSavedBrief({ commit: commitA, state: "saved", planning: false }, activeRepairContext);
+  assertAppearsBefore(repairPlan, ">Plan change<", "Repair progress and actions",
+    "Plan change stays above progress for an active repair");
+  const planningDuringRepair = planSavedBrief({ commit: commitA, state: "saved", planning: false }, {
+    ...activeRepairContext, start: "starting",
+  });
+  assertAppearsBefore(planningDuringRepair, ">Planning…<", "Repair progress and actions",
+    "the pressed Plan stays in place while the repair continues");
+  const planned = {
+    ...sentBrief, state: "brief_saved", actions: { start: false, plan: false, notice: "none" },
+    delivery: { commit: commitA, state: "sent", planning: true },
+  };
+  const confirmation = "Sent to the Architect for planning.";
+  for (const [state, context] of [["before repair", {}], ["during repair", activeRepairContext]]) {
+    const html = planSavedBrief(planned.delivery, { ...context, brief: planned });
+    assert.match(html, /<\/h1><p class="stage-subtitle brief-delivery-status">Sent to the Architect for planning\.<\/p>/, state);
+    assert.equal(html.split(confirmation).length, 2, `${state}: the focused heading has the only confirmation`);
+  }
   // Same-commit earlier Start describes only what Plan does without promising
   // automatic design or implying a new Start is required.
   const authorizedStartPlan = planSavedBrief({ commit: commitA, state: "queued", planning: false });
@@ -4048,6 +4073,28 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.ok(unconfirmedHtml.includes("View fix test output"));
   assert.ok(unconfirmedHtml.includes("View original test output"));
   assert.ok(unconfirmedHtml.includes("Review files"));
+  const originalCheckRunning = {
+    ...readyRepair,
+    state: "checking",
+    approval: { type: "unavailable", value: { reason: "Checks in progress" } },
+    candidate: {
+      ...editedTestsCandidate,
+      original_test_proof: { op_id: origOp, state: "running", failed_packages: [], build_failed_packages: [] },
+    },
+    running_check: {
+      op_id: origOp, progress: { type: "testing", value: { finished: 1, failed: 1 } },
+      last_completed: { package: "example.com/orders/internal/billing/settlements/reconciliation", result: "failed" },
+    },
+  };
+  for (const [repair, work] of [
+    [originalCheckRunning, "fix"],
+    [{ ...originalCheckRunning, reason: { type: "dependency_floor", value: { modules: [] } } }, "update"],
+  ]) {
+    const html = renderRepair(repair);
+    assertAppearsBefore(html, `View ${work} test output`, "Last finished in original tests:",
+      `the settled ${work} output stays before the original tests’ changing package`);
+    assert.match(html, /data-result="failed">Failed<\/span>/);
+  }
   assertAppearsBefore(
     unconfirmedHtml,
     "Review files",
