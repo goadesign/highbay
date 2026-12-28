@@ -4098,8 +4098,8 @@ type GetStudioSnapshotResponseBody struct {
 	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
 	// and sequence views returned on this snapshot.
 	ModelJSON string `form:"model_json" json:"model_json" xml:"model_json"`
-	// Authored System context views in model order. Empty when there is no System
-	// context view.
+	// Authored System context views in model order, followed by Landscape views
+	// that show a system with a service container.
 	SystemContextViews []*StudioModelViewResponseBody `form:"system_context_views" json:"system_context_views" xml:"system_context_views"`
 	// Authored Services views in model order. Empty when there is no Services view.
 	ServicesViews []*StudioModelViewResponseBody `form:"services_views" json:"services_views" xml:"services_views"`

@@ -8716,8 +8716,8 @@ type StudioSnapshot struct {
 	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
 	// and sequence views returned on this snapshot.
 	ModelJSON string
-	// Authored System context views in model order. Empty when there is no System
-	// context view.
+	// Authored System context views in model order, followed by Landscape views
+	// that show a system with a service container.
 	SystemContextViews []*StudioModelView
 	// Authored Services views in model order. Empty when there is no Services view.
 	ServicesViews []*StudioModelView
@@ -32022,8 +32022,8 @@ type jsonStudioSnapshotTransport struct {
 	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
 	// and sequence views returned on this snapshot.
 	ModelJSON *string `json:"model_json"`
-	// Authored System context views in model order. Empty when there is no System
-	// context view.
+	// Authored System context views in model order, followed by Landscape views
+	// that show a system with a service container.
 	SystemContextViews []*jsonStudioModelViewTransport `json:"system_context_views"`
 	// Authored Services views in model order. Empty when there is no Services view.
 	ServicesViews []*jsonStudioModelViewTransport `json:"services_views"`
@@ -198741,7 +198741,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 		case "system_context_views":
 			if err := validateStudioSnapshotJSONValue11(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Authored System context views in model order. Empty when there is no System context view.",
+				typed[key], "Authored System context views in model order, followed by Landscape views that show a system with a service container.",
 			); err != nil {
 				return err
 			}

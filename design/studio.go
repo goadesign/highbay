@@ -608,7 +608,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("stale", Boolean, "True when the latest draft evaluation failed and the canvas retains the last valid twin.")
 	Attribute("diagnostics", ArrayOf(StudioDesignDiagnostic), "Structured system design evaluation diagnostics.")
 	Attribute("model_json", String, "Evaluated goa.design/model JSON consumed by ModelViewer, including the scope and sequence views returned on this snapshot.")
-	Attribute("system_context_views", ArrayOf(StudioModelView), "Authored System context views in model order. Empty when there is no System context view.")
+	Attribute("system_context_views", ArrayOf(StudioModelView), "Authored System context views in model order, followed by Landscape views that show a system with a service container.")
 	Attribute("services_views", ArrayOf(StudioModelView), "Authored Services views in model order. Empty when there is no Services view.")
 	Attribute("proposal_view_key", String, "Exact Model view for elements and connections reached by this proposal, when any are known.", func() { MinLength(1) })
 	Attribute("layout_json", String, "Merged diagram layout JSON string keyed by viewKey -> elementKey.")

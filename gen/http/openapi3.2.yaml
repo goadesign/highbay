@@ -71130,7 +71130,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/StudioModelView'
-                    description: Authored System context views in model order. Empty when there is no System context view.
+                    description: Authored System context views in model order, followed by Landscape views that show a system with a service container.
                     example:
                         - title: Consequatur vel voluptates aut.
                           view_key: "1"

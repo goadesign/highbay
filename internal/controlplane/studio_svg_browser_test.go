@@ -19,7 +19,7 @@ import (
 
 // TestExportAgreedDesignViewUsesSavedDesignInARealBrowser opens an archived agreement after
 // an outside layout save and a later agreement. It checks the archived spatial
-// layout and the evaluated flow's sequence.
+// layout, the System context view keys, and the evaluated flow's sequence.
 func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 	repo := realTempDir(t)
 	require.NoError(t, initCommittedFixtureGit(repo))
@@ -29,6 +29,8 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 	user := asCaller(owner, CallerUser)
 	guide := asCaller(owner, CallerGuide)
 	const spatial = "containers"
+	const landscape = "incident-landscape"
+	const enterprise = "Dispatch Alliance"
 	const originalFlow = "Send alerts to the incident lead"
 	const laterFlow = "Record the alert before rollback"
 	const layout = `{"containers":{
@@ -38,20 +40,30 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 	}}`
 	const model = `{
 		"name":"Incident Platform",
-		"model":{"softwareSystems":[{"id":"incidents","name":"Incident Platform","containers":[
-			{"id":"intake","key":"intake","name":"Intake","relationships":[
-				{"id":"alert_handoff","key":"alert_handoff","sourceId":"intake","destinationId":"commander","description":"Sends an alert"}
-			]},
-			{"id":"commander","key":"commander","name":"Commander"}
-		]}]},
-		"views":{"containerViews":[{"key":"containers","softwareSystemId":"incidents",
-			"elements":[{"id":"intake"},{"id":"commander"}],"relationships":[{"id":"alert_handoff"}]}]}
+		"model":{
+			"people":[{"id":"dispatcher","name":"Dispatcher"}],
+			"softwareSystems":[{"id":"incidents","name":"Incident Platform","containers":[
+				{"id":"intake","key":"intake","name":"Intake","serviceName":"intake","relationships":[
+					{"id":"alert_handoff","key":"alert_handoff","sourceId":"intake","destinationId":"commander","description":"Sends an alert"}
+				]},
+				{"id":"commander","key":"commander","name":"Commander"}
+			]},{"id":"supplier","name":"Supplier"}]
+		},
+		"views":{
+			"systemContextViews":[{"key":"incident-context","softwareSystemId":"incidents","elements":[{"id":"incidents"}]}],
+			"systemLandscapeViews":[
+				{"key":"supplier-landscape","elements":[{"id":"supplier"}]},
+				{"key":"incident-landscape","title":"Dispatch landscape","elements":[{"id":"incidents"},{"id":"dispatcher"}]}
+			],
+			"containerViews":[{"key":"containers","softwareSystemId":"incidents",
+				"elements":[{"id":"intake"},{"id":"commander"}],"relationships":[{"id":"alert_handoff"}]}]
+		}
 	}`
 	// Only the compiler output is seeded. The project saves and archives both
 	// agreements through the same operations it uses for an evaluated draft.
-	seed := func(title, opID string) string {
+	seed := func(modelJSON, title, opID string) string {
 		evaluation := baseStudioSystemEval()
-		evaluation.ModelJSON = model
+		evaluation.ModelJSON = modelJSON
 		evaluation.Decisions = nil
 		flow := evaluation.Flows[0]
 		flow.Title = title
@@ -67,7 +79,7 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 	layoutPath := filepath.Join(repo, diagramLayoutPath)
 	require.NoError(t, os.MkdirAll(filepath.Dir(layoutPath), 0o700))
 	require.NoError(t, os.WriteFile(layoutPath, []byte(layout), 0o600))
-	firstOp := seed(originalFlow, strings.Repeat("a", 32))
+	firstOp := seed(model, originalFlow, strings.Repeat("a", 32))
 	first, err := proposeWithBriefFixture(t, cp, guide, "Track incident alerts.", &genhighbay.ProposeChangePayload{
 		ChangeID: "export-agreement", StoryRefreshOpID: &firstOp, Analysis: studioCP1Analysis(),
 	})
@@ -82,7 +94,8 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 
 	newLayout := strings.Replace(layout, `"x":500`, `"x":900`, 1)
 	require.NoError(t, os.WriteFile(layoutPath, []byte(newLayout), 0o600))
-	nextOp := seed(laterFlow, strings.Repeat("b", 32))
+	namedModel := strings.Replace(model, `"model":{`, `"model":{"enterprise":{"name":"`+enterprise+`"},`, 1)
+	nextOp := seed(namedModel, laterFlow, strings.Repeat("b", 32))
 	next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: laterFlow, StoryRefreshOpID: &nextOp, Analysis: studioCP1RevisionAnalysis(card.Examples),
@@ -114,6 +127,32 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 	export := genhighbay.ExportAgreedDesignViewPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, ViewKey: spatial, Presentation: "spatial",
 	}
+	t.Run("system context", func(t *testing.T) {
+		view := export
+		view.ViewKey = "supplier-landscape"
+		_, err := cp.ExportAgreedDesignView(user, &view)
+		require.ErrorContains(t, err, "the agreed design has no spatial diagram")
+
+		require.Len(t, snapshot.SystemContextViews, 2)
+		assert.Equal(t, "incident-context", snapshot.SystemContextViews[0].ViewKey)
+		eligible := snapshot.SystemContextViews[1]
+		require.Equal(t, landscape, eligible.ViewKey)
+		require.NotNil(t, eligible.Title)
+		assert.Equal(t, "Dispatch landscape", *eligible.Title)
+		view.ViewKey = eligible.ViewKey
+		result, err := cp.ExportAgreedDesignView(user, &view)
+		require.NoError(t, err)
+		assert.Contains(t, result.Svg, ">Dispatcher<")
+		assert.NotContains(t, result.Svg, `class="group"`)
+
+		view.RequestRevision = newAgreement.RequestRevision
+		result, err = cp.ExportAgreedDesignView(user, &view)
+		require.NoError(t, err)
+		assert.Contains(t, result.Svg, ">Dispatcher<")
+		assert.Contains(t, result.Svg, `class="group"`)
+		assert.Contains(t, result.Svg, ">"+enterprise+"<")
+	})
+
 	t.Run("spatial layout", func(t *testing.T) {
 		result, err := cp.ExportAgreedDesignView(user, &export)
 		require.NoError(t, err)

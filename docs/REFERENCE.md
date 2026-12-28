@@ -3633,7 +3633,7 @@ source files, and step-through data.
 | `new_service_code` | The implementation and command locations a proposal reserves for new source. An adopted command also has an `adopted_command_file_count` for its eligible committed files. |
 | `pulse_streams`, `pulse_pools` | The declared Pulse streams and worker pools. |
 | `model_json`, `layout_json`, `baseline_layout_dirty` | The evaluated C4 model with this revision's views, the arrangement Highbay saved with an agreement or the current arrangement on an editable view, and whether repository HEAD has unwritten layout changes. See [`save_diagram_layout`](#save_diagram_layout). |
-| `system_context_views`, `services_views`, `proposal_view_key` | The Model viewer keys for authored System context and Services views, and for the part of the model reached by this proposal when known. |
+| `system_context_views`, `services_views`, `proposal_view_key` | The Model viewer keys for System context, Services, and the part of the model reached by this proposal when known. System context lists authored Context views first, followed by Landscape views that show a system with a service container. |
 | `flows[].diagram_view_key` | The Model view for the flow's trunk. Branches carry their own view keys. An example that names steps in one branch carries that branch's label and view key when available. |
 | `design_docs` | The Markdown files under `docs/design/` with their contents and `@symbol` references, and, read-only, the design's Go source. |
 | `embedded_design_changes` | Added, changed, and removed files matched by the design's Go embed directives. Shows paths, byte sizes, and complete short text previews where they fit. Includes a count of changed files beyond the response budget. |

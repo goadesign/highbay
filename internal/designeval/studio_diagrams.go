@@ -113,7 +113,13 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	styled := applyDefaultDiagramStyles(&design)
 	views := design.Views
 	authoredDynamicViews := len(views.DynamicViews)
+	nodes := indexModel(design.Model)
 	for _, view := range views.ContextViews {
+		snapshot.SystemContextViews = append(snapshot.SystemContextViews, &genhighbay.StudioModelView{
+			ViewKey: view.Key, Title: optionalStudioText(view.Title),
+		})
+	}
+	for _, view := range serviceLandscapeViews(views.LandscapeViews, nodes) {
 		snapshot.SystemContextViews = append(snapshot.SystemContextViews, &genhighbay.StudioModelView{
 			ViewKey: view.Key, Title: optionalStudioText(view.Title),
 		})
@@ -123,7 +129,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 			ViewKey: view.Key, Title: optionalStudioText(view.Title),
 		})
 	}
-	index := indexStudioDiagrams(&design)
+	index := indexStudioDiagrams(views, nodes)
 	// A saved layout can outlive its authored view. Reserve that key as well.
 	if snapshot.LayoutJSON != "" {
 		var layout map[string]json.RawMessage
@@ -425,10 +431,26 @@ func exampleDiagramPath(flow *genhighbay.StudioFlow, values map[string]string) (
 	return nil, flow.DiagramViewKey
 }
 
+// serviceLandscapeViews lists authored Landscape drawings that show a software
+// system with a service container and keeps their authored order.
+func serviceLandscapeViews(views []*mdl.LandscapeView, nodes []studioNode) []*mdl.LandscapeView {
+	owners := make(map[string]bool)
+	for _, node := range nodes {
+		if node.service != "" {
+			owners[node.systemID] = true
+		}
+	}
+	var selected []*mdl.LandscapeView
+	for _, view := range views {
+		if slices.ContainsFunc(view.ElementViews, func(ref *mdl.ElementView) bool { return owners[ref.ID] }) {
+			selected = append(selected, view)
+		}
+	}
+	return selected
+}
+
 // indexStudioDiagrams binds view membership and reserves names already used by the author.
-func indexStudioDiagrams(design *mdl.Design) studioDiagramIndex {
-	nodes := indexModel(design.Model)
-	views := design.Views
+func indexStudioDiagrams(views *mdl.Views, nodes []studioNode) studioDiagramIndex {
 	index := studioDiagramIndex{
 		nodes: make(map[string]studioNode, len(nodes)), edges: map[string]*mdl.Relationship{},
 		usedKeys: map[string]bool{},

@@ -980,7 +980,8 @@ func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 	t.Helper()
 	const model = `{
 	  "name":"Order tracking",
-	  "model":{"softwareSystems":[{"id":"orders","name":"Orders","tags":"Element,Software System","containers":[
+	  "model":{"people":[{"id":"customer","name":"Customer","tags":"Element,Person"}],
+	    "softwareSystems":[{"id":"orders","name":"Orders","tags":"Element,Software System","containers":[
 	    {"id":"intake","name":"Order intake","tags":"Element,Container,Service","relationships":[
 	      {"id":"read","sourceId":"intake","destinationId":"stock","description":"Checks stock","tags":"Relationship"}
 	    ]},
@@ -990,6 +991,8 @@ func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 	    "containerViews":[{"key":"services","softwareSystemId":"orders",
 	      "elements":[{"id":"intake"},{"id":"stock"}],"relationships":[{"id":"read"}]}],
 	    "systemContextViews":[{"key":"context","softwareSystemId":"orders","elements":[{"id":"orders"}]}],
+	    "systemLandscapeViews":[{"key":"landscape","title":"Order landscape",
+	      "elements":[{"id":"orders"},{"id":"customer"}]}],
 	    "dynamicViews":[
 	      {"key":"order-check","elements":[{"id":"intake"},{"id":"stock"}],"relationships":[{"id":"read","order":"1"}]},
 	      {"key":"stock-recheck","elements":[{"id":"intake"},{"id":"stock"}],"relationships":[{"id":"read","order":"1","description":"Rechecks stock"}]}
@@ -1042,7 +1045,10 @@ func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 		w.Header().Del("Content-Length")
 		body["model_json"] = modelJSON
 		body["services_views"] = json.RawMessage(`[{"view_key":"services","title":"Services"}]`)
-		body["system_context_views"] = json.RawMessage(`[{"view_key":"context","title":"System context"}]`)
+		body["system_context_views"] = json.RawMessage(`[
+		  {"view_key":"context","title":"System context"},
+		  {"view_key":"landscape","title":"Order landscape"}
+		]`)
 		body["design_docs"] = json.RawMessage(docs)
 		body["flows"] = json.RawMessage(flows)
 		assert.NoError(t, json.NewEncoder(w).Encode(body))
