@@ -137,6 +137,7 @@ export function WorkspaceBuildStage({
           buildFocus={buildFocus}
           onNavigate={onNavigate}
           availability={buildAvailability}
+          actionAvailability={actionAvailability}
           offline={disconnected}
           checkNotice={combinedNotice(workspace.working_copy_updates)}
           testerRecovery={testerCheckNotice}
@@ -288,6 +289,7 @@ export function WorkspaceBuildStage({
   const files = filesSelection === undefined ? undefined : {
     serviceKey: filesSelection.service_key,
     pane: <ServiceFilesPane key={JSON.stringify(filesSelection)} selection={filesSelection} available={sourceAvailable}
+        availability={actionAvailability}
         builder={serviceBuilderTitle(filesSelection.service_key, serviceTitles, singleServiceKey)}
         nextSource={sourceAvailable ? undefined : currentSource}
         serviceLeft={servicesKnown && filesService === undefined}
@@ -449,6 +451,7 @@ export function WorkspaceBuildStage({
         }),
       }}
       availability={buildAvailability}
+      actionAvailability={actionAvailability}
       verdict={buildVerdict}
       notice={buildNotice}
       onRetryRead={buildError === undefined && subjectError !== null ? onRefresh : undefined}
@@ -465,7 +468,7 @@ export function WorkspaceBuildStage({
         <BuildTestFindings
           findings={testFindings?.findings ?? []}
           error={testFindingsError}
-          busy={buildAvailability !== "available"}
+          availability={actionAvailability}
           onRetry={onRefresh}
           onMessageTester={() => {
             if (testerRole !== undefined) agents.focusAgentInChannel(testerRole, undefined, team.recent_messages);

@@ -284,10 +284,10 @@ function CopyUpdateReview({
   const releaseDeletedOpen = confirmReleaseDeleted !== undefined;
   const effectID = `copy-update-effect-${update.id}`;
   const busy = (loading && error === undefined) || resolving;
-  // File links follow FileReviewRows' shared contract: like every file list,
-  // they open only on a current session. They wait for their own page only,
-  // since a build change does not change the recorded files.
-  const filesClosed = (pageLoading && error === undefined) || resolving || availability !== "available";
+  // File links and pagers share ActionAvailability so a transient reconnect
+  // keeps focus and ignores clicks, while page loads, in-flight resolutions,
+  // and lasting unavailability disable them natively.
+  const filesBusy = (pageLoading && error === undefined) || resolving;
   // The notice that opened the review may have left with its build. Closing
   // then returns focus to the notice now shown for the same update, or to
   // the workspace. DetailPane reads this when the review closes.
@@ -555,13 +555,14 @@ function CopyUpdateReview({
                   total={setupSource.total_paths}
                   navigation={setupSource.total_paths <= setupSource.files.length ? undefined : {
                     busy,
+                    availability,
                     onPrevious: setupSource.previous_page === undefined ? undefined
                       : () => changeStagedPage(setupSource.previous_page),
                     onNext: setupSource.next_page === undefined ? undefined
                       : () => changeStagedPage(setupSource.next_page),
                   }} />
                 <FileReviewRows label="Staged files in Git now" files={setupSource.files}
-                  disabled={filesClosed}
+                  disabled={filesBusy} availability={availability}
                   onOpen={(key, opener) => openFile(setupSource.files, "Staged change", key, opener)} />
               </>}
           </section>
@@ -575,12 +576,14 @@ function CopyUpdateReview({
                 <FileReviewPager offset={listed.offset} shown={listed.files.length} total={listed.total_paths}
                   navigation={listed.total_paths <= listed.files.length ? undefined : {
                     busy,
+                    availability,
                     onPrevious: listed.previous_page === undefined ? undefined
                       : () => changeComparisonPage(listed.previous_page),
                     onNext: listed.next_page === undefined ? undefined
                       : () => changeComparisonPage(listed.next_page),
                   }} />
-                <FileReviewRows label="Affected tracked files" files={listed.files} disabled={filesClosed}
+                <FileReviewRows label="Affected tracked files" files={listed.files}
+                  disabled={filesBusy} availability={availability}
                   onOpen={(key, opener) => openFile(listed.files, "Recorded update", key, opener)} />
               </>}
           </section>

@@ -578,7 +578,8 @@ button.workspace-link:disabled {
 .adoption-card h2[tabindex="-1"]:focus:not(:focus-visible),
 .adoption-card .workspace-error[tabindex="-1"]:focus:not(:focus-visible),
 .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus:not(:focus-visible),
-.repair-card h2[tabindex="-1"]:focus:not(:focus-visible) {
+.repair-card h2[tabindex="-1"]:focus:not(:focus-visible),
+#build-stage-detail h2[tabindex="-1"]:focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -589,7 +590,8 @@ button.workspace-link:disabled {
 .adoption-card h2[tabindex="-1"]:focus-visible,
 .adoption-card .workspace-error[tabindex="-1"]:focus-visible,
 .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus-visible,
-.repair-card h2[tabindex="-1"]:focus-visible {
+.repair-card h2[tabindex="-1"]:focus-visible,
+#build-stage-detail h2[tabindex="-1"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: var(--s1);
   border-radius: var(--s1);

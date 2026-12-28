@@ -1216,12 +1216,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  .ui-link-button:where([data-waiting]):not(:disabled) {
-    opacity: 1;
-    color: var(--faint);
-    cursor: not-allowed;
-    text-decoration-color: var(--border);
-  }
   .ui-link-button[data-variant=text] {
     appearance: none;
     display: inline-flex;
@@ -1241,8 +1235,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     text-underline-offset: 3px;
     cursor: pointer;
   }
-  .ui-link-button[data-variant=text]:hover:not(:disabled, [data-waiting]) {
+  .ui-link-button[data-variant=text]:hover:not(:disabled, [data-waiting], [aria-disabled=true]) {
     text-decoration-color: var(--accent);
+  }
+  .ui-link-button:is(:disabled, :where([data-waiting], [aria-disabled=true])) {
+    opacity: 1;
+    color: var(--faint);
+    cursor: not-allowed;
+    text-decoration-color: var(--border);
   }
   .ui-popover {
     z-index: 45;
@@ -3301,7 +3301,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .adoption-card h2[tabindex="-1"]:focus:not(:focus-visible),
   .adoption-card .workspace-error[tabindex="-1"]:focus:not(:focus-visible),
   .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus:not(:focus-visible),
-  .repair-card h2[tabindex="-1"]:focus:not(:focus-visible) {
+  .repair-card h2[tabindex="-1"]:focus:not(:focus-visible),
+  #build-stage-detail h2[tabindex="-1"]:focus:not(:focus-visible) {
     outline: none;
   }
   .discover-opening h1[tabindex="-1"]:focus-visible,
@@ -3311,7 +3312,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .adoption-card h2[tabindex="-1"]:focus-visible,
   .adoption-card .workspace-error[tabindex="-1"]:focus-visible,
   .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus-visible,
-  .repair-card h2[tabindex="-1"]:focus-visible {
+  .repair-card h2[tabindex="-1"]:focus-visible,
+  #build-stage-detail h2[tabindex="-1"]:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: var(--s1);
     border-radius: var(--s1);
@@ -7425,7 +7427,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     margin-top: 10px;
   }
   .dp-actions > button {
-    color: var(--accent);
     font: 600 13.5px/1.3 var(--font);
     text-decoration: none;
     white-space: nowrap;
@@ -131501,8 +131502,6 @@ testerBlocker,
 hasWorkerReport = !1,
 hasRecovery,
 paused,
-offline,
-busy,
 availability,
 checkedStatusNote,
 serviceTitles,
@@ -131511,7 +131510,7 @@ onFocusAgent,
 onMessageTester,
 workerControls
 }) {
-let testsHeading = (0, import_react47.useRef)(null), recoverTestsFocus = useFocusOnRemoval(testsHeading), role = testerRole, wait = testerStatus.ready ? void 0 : workerWait(testerBlocker), blockerText = testerBlocker !== void 0 && !(hasRecovery && isStartableBlocker(testerBlocker)) ? describeWorkerBlocker(testerBlocker, serviceTitles) : void 0, showUpdateGuidance = testerStatus.state === "could_not_run" && testerStatus.report === 0;
+let testsHeading = (0, import_react47.useRef)(null), recoverTestsFocus = useFocusOnRemoval(testsHeading, "#build-stage-detail h2"), role = testerRole, wait = testerStatus.ready ? void 0 : workerWait(testerBlocker), blockerText = testerBlocker !== void 0 && !(hasRecovery && isStartableBlocker(testerBlocker)) ? describeWorkerBlocker(testerBlocker, serviceTitles) : void 0, showUpdateGuidance = testerStatus.state === "could_not_run" && testerStatus.report === 0;
 return /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("div", { className: "build-detail-head", children: /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", { className: "build-detail-title", children: [
 statusMark,
@@ -131573,7 +131572,7 @@ blockerText === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p
 testFeedback
 ] }),
 testerActivity === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)(import_jsx_runtime70.Fragment, { children: [
-onMessageTester === void 0 || testerStatus.ready || !testerTakesMessage(role, testerStatus, paused, testerRecovery !== void 0) ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Button, { variant: "secondary", disabled: offline || busy, onClick: () => onMessageTester(role), children: "Message" }) }),
+onMessageTester === void 0 || testerStatus.ready || !testerTakesMessage(role, testerStatus, paused, testerRecovery !== void 0) ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(Button, { variant: "secondary", availability, onClick: () => onMessageTester(role), children: "Message" }) }),
 wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) })
 ] }) : workerControls
 ] });
@@ -131722,7 +131721,7 @@ savedCount,
 observation,
 operation,
 request,
-busy,
+availability,
 paused,
 checking
 }) {
@@ -131759,7 +131758,7 @@ let nextCursor = current?.ok ? current.result.next_cursor : void 0, nextPosition
 offset: displayedPosition.offset + current.result.paths.length,
 cursor: nextCursor,
 previous: displayedPosition
-} : void 0, multiPage = previous !== void 0 || nextPosition !== void 0, pagerBusy = busy || fetching;
+} : void 0, multiPage = previous !== void 0 || nextPosition !== void 0, pagerBusy = checking || fetching;
 return /* @__PURE__ */ (0, import_jsx_runtime71.jsxs)(import_jsx_runtime71.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(
 LinkButton,
@@ -131767,7 +131766,8 @@ LinkButton,
 variant: "text",
 "aria-controls": disclosureID,
 "aria-expanded": expanded,
-disabled: busy,
+availability,
+"aria-disabled": checking || void 0,
 onClick: () => {
 expanded || (returnToTop.current = !1, returnOrigin.current = null, setRead(void 0), select({ observation, position: firstPathPage })), setExpanded(!expanded);
 },
@@ -131800,6 +131800,7 @@ total: current.result.total,
 unit: "path",
 navigation: {
 busy: pagerBusy,
+availability,
 onPrevious: previous === void 0 ? void 0 : () => turnPage(previous, !1),
 onNext: nextPosition === void 0 ? void 0 : () => turnPage(nextPosition, !1)
 }
@@ -131809,16 +131810,16 @@ current.result.paths.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtim
 FileReviewRows,
 {
 label: "Ignored paths",
-files: current.result.paths.map((path) => ({ key: path, name: path })),
-disabled: busy
+files: current.result.paths.map((path) => ({ key: path, name: path }))
 }
 ),
 nextPosition === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime71.jsx)("div", { className: "build-copy-paths-tail", children: /* @__PURE__ */ (0, import_jsx_runtime71.jsx)(
 Button,
 {
 variant: "secondary",
+availability,
 "aria-disabled": pagerBusy || void 0,
-onClick: pagerBusy ? void 0 : () => turnPage(nextPosition, !0),
+onClick: () => turnPage(nextPosition, !0),
 children: "Next paths"
 }
 ) })
@@ -131829,8 +131830,9 @@ LinkButton,
 {
 ref: retry,
 variant: "text",
+availability,
 "aria-disabled": pagerBusy || void 0,
-onClick: pagerBusy ? void 0 : () => {
+onClick: () => {
 returnToTop.current = !1, returnOrigin.current = null, select({ observation, position: { offset: 0 } });
 },
 children: "Reopen current paths"
@@ -132405,8 +132407,8 @@ workerName,
 workerRole,
 checkFor,
 paused,
-busy,
-offline,
+availability,
+readAvailability,
 checking,
 unconfirmed,
 onCheck,
@@ -132415,7 +132417,7 @@ onBrowse,
 onMessage,
 terminal
 }) {
-let disclosureID = (0, import_react51.useId)(), [expanded, setExpanded] = (0, import_react51.useState)(!1), [copy, setCopy] = (0, import_react51.useState)(), [checkAttempt, setCheckAttempt] = (0, import_react51.useState)(0), reviewHeading = (0, import_react51.useRef)(null), recoverReviewFocus = useFocusOnRemoval(reviewHeading, "#build-stage-detail h2"), recoverActionFocus = useFocusOnRemoval(reviewHeading), copyAttempt = (0, import_react51.useRef)(0), { checkout, expected_branch: expectedBranch, commit, paths: paths2, path_count: pathCount, ignored_path_count: ignoredCount } = review, detached = checkout.kind === "detached", checkedOutBranch = detached || checkout.name === unshownBranch ? void 0 : checkout.name, ordinaryBlocked = pathCount > 0 && (detached || checkout.name !== expectedBranch), incomplete = review.recovery === "incomplete_checkout", staged = review.recovery === "staged_versions", preserveWork = staged ? "Save the listed staged versions, then reconcile the index with the working files." : incomplete ? "Save the listed working files and any staged versions in a local backup or stash. Once your work is safe, return the copy to a clean checkout without forcing a switch." : ordinaryBlocked ? detached ? "Create a branch and commit, or stash the changes, including new files." : "Commit or stash the changes, including new files." : void 0, advancesBranch = ignoredCount !== void 0 && checkout.kind === "on_branch" && checkout.name === expectedBranch, moveIgnored = ignoredCount === void 0 ? void 0 : "Move the ignored files that block the ".concat(advancesBranch ? "update" : "switch", " out of the working copy."), instructions = [preserveWork, moveIgnored].filter(Boolean).join(" "), resumeHintID = "".concat(disclosureID, "-resume"), heading = staged ? "Staged versions block the branch switch" : incomplete ? "The working copy needs recovery" : ignoredCount === void 0 ? ordinaryBlocked ? "Uncommitted changes block the branch switch" : "Review the working copy" : advancesBranch ? "Ignored files block the update" : ordinaryBlocked ? "Uncommitted and ignored files block the branch switch" : "Ignored files block the branch switch", folder = displayFilePath(review.folder), details2 = [
+let busy = availability !== "available", disclosureID = (0, import_react51.useId)(), [expanded, setExpanded] = (0, import_react51.useState)(!1), [copy, setCopy] = (0, import_react51.useState)(), [checkAttempt, setCheckAttempt] = (0, import_react51.useState)(0), reviewHeading = (0, import_react51.useRef)(null), recoverReviewFocus = useFocusOnRemoval(reviewHeading, "#build-stage-detail h2"), recoverActionFocus = useFocusOnRemoval(reviewHeading), copyAttempt = (0, import_react51.useRef)(0), { checkout, expected_branch: expectedBranch, commit, paths: paths2, path_count: pathCount, ignored_path_count: ignoredCount } = review, detached = checkout.kind === "detached", checkedOutBranch = detached || checkout.name === unshownBranch ? void 0 : checkout.name, ordinaryBlocked = pathCount > 0 && (detached || checkout.name !== expectedBranch), incomplete = review.recovery === "incomplete_checkout", staged = review.recovery === "staged_versions", preserveWork = staged ? "Save the listed staged versions, then reconcile the index with the working files." : incomplete ? "Save the listed working files and any staged versions in a local backup or stash. Once your work is safe, return the copy to a clean checkout without forcing a switch." : ordinaryBlocked ? detached ? "Create a branch and commit, or stash the changes, including new files." : "Commit or stash the changes, including new files." : void 0, advancesBranch = ignoredCount !== void 0 && checkout.kind === "on_branch" && checkout.name === expectedBranch, moveIgnored = ignoredCount === void 0 ? void 0 : "Move the ignored files that block the ".concat(advancesBranch ? "update" : "switch", " out of the working copy."), instructions = [preserveWork, moveIgnored].filter(Boolean).join(" "), resumeHintID = "".concat(disclosureID, "-resume"), heading = staged ? "Staged versions block the branch switch" : incomplete ? "The working copy needs recovery" : ignoredCount === void 0 ? ordinaryBlocked ? "Uncommitted changes block the branch switch" : "Review the working copy" : advancesBranch ? "Ignored files block the update" : ordinaryBlocked ? "Uncommitted and ignored files block the branch switch" : "Ignored files block the branch switch", folder = displayFilePath(review.folder), details2 = [
 ...ignoredCount === void 0 ? [{ label: "Working copy folder", value: review.folder, shown: folder, action: "Copy folder" }] : [],
 checkedOutBranch === void 0 ? { label: "Checked-out commit", value: commit, shown: commit, action: "Copy commit" } : { label: "Checked-out branch", value: checkedOutBranch, shown: displayFilePath(checkedOutBranch), action: "Copy checked-out branch" },
 { label: "Build branch", value: expectedBranch, shown: displayFilePath(expectedBranch), action: "Copy Build branch" }
@@ -132445,6 +132447,7 @@ WorkspaceWriteButton,
 variant: paused ? "secondary" : "primary",
 busy: checking,
 busyLabel: "Checking\u2026",
+availability: readAvailability,
 "aria-disabled": paused || busy || void 0,
 "aria-describedby": paused ? resumeHintID : void 0,
 "aria-label": checkLabel,
@@ -132459,7 +132462,7 @@ onBrowse === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
 Button,
 {
 variant: "secondary",
-disabled: offline,
+availability: readAvailability,
 onClick: (event) => onBrowse(event.currentTarget),
 children: pathCount > paths2.length ? "Browse changed files" : "Browse current files"
 }
@@ -132469,7 +132472,7 @@ Button,
 {
 ref: recoverActionFocus,
 variant: "secondary",
-disabled: busy,
+availability,
 onClick: onMessage,
 children: [
 "Message ",
@@ -132482,7 +132485,7 @@ Button,
 {
 ref: recoverActionFocus,
 variant: "secondary",
-disabled: busy,
+availability,
 onClick: (event) => terminal.toggle(event.currentTarget),
 children: terminal.open ? "Close terminal" : "Open terminal"
 }
@@ -132498,7 +132501,7 @@ FileReviewRows,
 {
 label: "Files from the last check",
 files: paths2.map((path, index2) => ({ key: String(index2), name: displayFilePath(path) })),
-disabled: offline,
+availability: readAvailability,
 onOpen: onOpenPath === void 0 ? void 0 : (key, opener) => onOpenPath(paths2[Number(key)], opener)
 }
 ),
@@ -132527,7 +132530,7 @@ savedCount: ignoredCount,
 observation: review.observed_at + "/" + checkAttempt,
 request,
 operation: advancesBranch ? "update" : "branch switch",
-busy: offline || checking,
+availability: readAvailability,
 paused,
 checking,
 returnFocusTo: reviewHeading
@@ -132618,7 +132621,7 @@ startupChanges
 }) {
 if (selectedRow === void 0)
 return /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "build-detail-note", children: loadingSlices ? "Loading build progress\u2026" : "Preparing build workspace\u2026" });
-let prepareAvailability = availability ?? (offline || busy ? "unavailable" : "available"), rowDescription = "build-tab-description-".concat(selectedRow.key), setupStopped = phase === "setup_blocked", activeFailureAttempt = verification?.repair_attempt ?? (verification?.latest_attempt.state === "failed" || verification?.latest_attempt.state === "not_completed" ? verification.latest_attempt : void 0), checkedStatusNote = phase === "review_ready" ? void 0 : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.";
+let rowDescription = "build-tab-description-".concat(selectedRow.key), setupStopped = phase === "setup_blocked", activeFailureAttempt = verification?.repair_attempt ?? (verification?.latest_attempt.state === "failed" || verification?.latest_attempt.state === "not_completed" ? verification.latest_attempt : void 0), checkedStatusNote = phase === "review_ready" ? void 0 : phase === "verifying" ? "Verification is running." : phase === "verification_failed" ? "Verification failed." : "Ready for verification.";
 if (selectedRow.kind === "prepare")
 return /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(import_jsx_runtime74.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("div", { className: "build-detail-head", children: /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("div", { className: "build-detail-title", children: [
@@ -132692,7 +132695,7 @@ service.conflicts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74
 ] })
 ] }),
 service.activity === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(import_jsx_runtime74.Fragment, { children: [
-reviewFiles === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "secondary", disabled: offline || busy, onClick: reviewFiles, children: "Review files" }) }),
+reviewFiles === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "secondary", availability, onClick: reviewFiles, children: "Review files" }) }),
 wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
 BuildWorkerControls,
@@ -132701,8 +132704,7 @@ role,
 activity: service.activity,
 actions: workerActions,
 wait,
-offline,
-busy,
+availability,
 serviceTitles,
 onReviewFiles: reviewFiles,
 children: service.report === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
@@ -132734,9 +132736,7 @@ testerBlocker,
 hasWorkerReport: testerReportView?.hasContent === !0,
 hasRecovery,
 paused,
-offline,
-busy,
-availability: prepareAvailability,
+availability,
 checkedStatusNote,
 serviceTitles,
 testFeedback,
@@ -132749,8 +132749,7 @@ role: testerRole,
 activity: testerActivity,
 actions: workerActions,
 wait,
-offline,
-busy,
+availability,
 serviceTitles,
 children: testerReportView === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(BuildWorkerReport, { report: testerReportView, label: "Tester checklist", offline })
 }
@@ -132937,28 +132936,29 @@ case "process_failed":
 return "".concat(name, " couldn\u2019t start. Ask the Tester to check the setup or retry startup.");
 }
 }
-function BuildWorkerControls({ role, activity, actions, wait, offline, busy, serviceTitles, onReviewFiles, children }) {
+function BuildWorkerControls({ role, activity, actions, wait, availability, serviceTitles, onReviewFiles, children }) {
 let { state } = activity, restart = role === void 0 ? void 0 : agentActivityRestartLabel(
 role,
 state,
 formatSenderName(role.role, role.service_key, serviceTitles)
-), needsTerminal = restart === void 0 && agentActivityTone(state) === "you", disabled = offline || busy;
+), needsTerminal = restart === void 0 && agentActivityTone(state) === "you";
 return /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(import_jsx_runtime74.Fragment, { children: [
 !(role !== void 0 && actions !== void 0) && onReviewFiles === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("div", { className: "workspace-actions", children: [
 role === void 0 || actions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(import_jsx_runtime74.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "secondary", disabled, onClick: () => actions.message(role), children: "Message" }),
+/* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "secondary", availability, onClick: () => actions.message(role), children: "Message" }),
 restart !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
 WorkspaceWriteButton,
 {
 variant: "secondary",
-disabled: disabled || actions.restarting,
+availability,
+disabled: actions.restarting,
 "data-activity-recovery": "",
 onClick: () => actions.restart(role),
 children: restart
 }
 ) : null
 ] }),
-onReviewFiles === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "secondary", disabled, onClick: onReviewFiles, children: "Review files" })
+onReviewFiles === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "secondary", availability, onClick: onReviewFiles, children: "Review files" })
 ] }),
 children,
 state.type === "stopped" || !role?.has_terminal || actions === void 0 ? wait === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "build-detail-note", children: describeWorkerWait(wait, !1, serviceTitles) }) : /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("div", { className: "workspace-actions", children: [
@@ -132966,7 +132966,7 @@ state.type === "stopped" || !role?.has_terminal || actions === void 0 ? wait ===
 Button,
 {
 variant: "secondary",
-disabled,
+availability,
 "data-activity-recovery": needsTerminal ? "" : void 0,
 onClick: (event) => actions.terminal(role, event.currentTarget),
 children: actions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"
@@ -133082,14 +133082,14 @@ return requestRows(list2).flatMap((row) => row.dataset.requestRow ?? []);
 }
 
 var import_jsx_runtime75 = __toESM(require_jsx_runtime(), 1);
-function BuildTestFindings({ findings, error: error62, busy, onRetry, onMessageTester }) {
+function BuildTestFindings({ findings, error: error62, availability, onRetry, onMessageTester }) {
 return /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("section", { className: "build-test-findings", "aria-label": "Test findings", children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("h3", { children: "Test check findings" }),
 error62 === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("ul", { children: findings.map((finding, index2) => /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("li", { children: renderMessageMarkdown(finding, { softBreak: "space" }) }, index2)) }) : /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)(import_jsx_runtime75.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("p", { role: "alert", children: error62 }),
-/* @__PURE__ */ (0, import_jsx_runtime75.jsx)(Button, { variant: "secondary", disabled: busy, onClick: onRetry, children: "Retry reading test findings" })
+/* @__PURE__ */ (0, import_jsx_runtime75.jsx)(Button, { variant: "secondary", availability, onClick: onRetry, children: "Retry reading test findings" })
 ] }),
-onMessageTester === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(Button, { variant: "secondary", disabled: busy, onClick: onMessageTester, children: "Message Tester" }) })
+onMessageTester === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(Button, { variant: "secondary", availability, onClick: onMessageTester, children: "Message Tester" }) })
 ] });
 }
 function AgreedBuildDesign({ flows, allFlows, walk, document: document2, onNavigate }) {
@@ -133308,7 +133308,8 @@ testerRecovery,
 onRetryRead,
 recovery,
 controls,
-availability
+availability,
+actionAvailability
 }) {
 let busy = availability !== "available", [manualSelection, setManualSelection] = (0, import_react53.useState)(), [focusPinned, setFocusPinned] = (0, import_react53.useState)(), shownRow = (0, import_react53.useRef)({}), detailRef = (0, import_react53.useRef)(null), detailRequested = (0, import_react53.useRef)(!1), focusedDestination = (0, import_react53.useRef)(void 0), focusedWaitingGroup = (0, import_react53.useRef)(void 0), buildHeading2 = (0, import_react53.useRef)(null), waitingHeading = (0, import_react53.useRef)(null), addWaitingButton = (0, import_react53.useRef)(null), workspaceRef = (0, import_react53.useRef)(null), railRef = (0, import_react53.useRef)(null), railLayout = (0, import_react53.useRef)(void 0);
 (0, import_react53.useLayoutEffect)(() => {
@@ -133645,8 +133646,8 @@ workerName: selectedCopy ? void 0 : roleName2,
 workerRole: tester ? "Tester" : "Builder",
 checkFor: copyReviews.requests.length > 1 ? roleName2 : void 0,
 paused,
-busy: busy || offline,
-offline,
+availability,
+readAvailability: actionAvailability,
 checking: copyReviews.checking === review.id,
 unconfirmed: copyReviews.unconfirmed?.reviewID === review.id ? copyReviews.unconfirmed.message : void 0,
 onCheck: () => copyReviews.recheck(review.id),
@@ -139884,6 +139885,7 @@ function ServiceFilesPane({
 selection,
 builder,
 available,
+availability,
 nextSource,
 serviceLeft,
 returnFocusTo,
@@ -139932,14 +139934,14 @@ if (opener.current === null) return;
 if (available && !listUnavailable && missingPath === void 0) {
 let rowAvailable = opener.current.isConnected && !opener.current.disabled;
 body.current !== null && (body.current.scrollTop = listScrollTop.current);
-let fallback = failure2?.refusal === "ended" ? heading.current : searchInput.current;
+let searchAvailable = searchInput.current !== null && !searchInput.current.disabled, fallback = failure2?.refusal === "ended" || !searchAvailable ? heading.current : searchInput.current;
 (rowAvailable ? opener.current : fallback)?.focus({ preventScroll: !0 });
 } else
-body.current !== null && (body.current.scrollTop = 0), (nextSourceButton.current ?? heading.current)?.focus({ preventScroll: !0 });
+body.current !== null && (body.current.scrollTop = 0), (nextSourceButton.current !== null && !nextSourceButton.current.disabled ? nextSourceButton.current : heading.current)?.focus({ preventScroll: !0 });
 opener.current = null;
 }, [showingFile, missingPath]);
 function backToFiles() {
-if (requestRef.current?.abort(), setSelected(void 0), setFile(void 0), setBusy(!1), failure2?.refusal === "changed" && available && selection.source.type === "working_copy") {
+if (requestRef.current?.abort(), setSelected(void 0), setFile(void 0), setBusy(!1), failure2?.refusal === "changed" && available && availability === "available" && selection.source.type === "working_copy") {
 loadPage(page?.query ?? "");
 return;
 }
@@ -139953,7 +139955,16 @@ second: "2-digit"
 serviceLeft ? "This service is no longer in this build. You\u2019re viewing its earlier files." : nextSource?.type === "checked" && selection.source.type === "working_copy" ? "Highbay checked this service. You\u2019re viewing the earlier working files." : "These files are from an earlier state of this service.",
 nextSource === void 0 || onOpenSource === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime105.jsxs)(import_jsx_runtime105.Fragment, { children: [
 " ",
-/* @__PURE__ */ (0, import_jsx_runtime105.jsx)(LinkButton, { ref: nextSourceButton, variant: "text", onClick: () => onOpenSource(nextSource), children: nextLabel })
+/* @__PURE__ */ (0, import_jsx_runtime105.jsx)(
+LinkButton,
+{
+ref: nextSourceButton,
+variant: "text",
+availability,
+onClick: () => onOpenSource(nextSource),
+children: nextLabel
+}
+)
 ] })
 ] });
 return /* @__PURE__ */ (0, import_jsx_runtime105.jsxs)(
@@ -139969,7 +139980,7 @@ readAt
 ] }),
 refresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime105.jsxs)(import_jsx_runtime105.Fragment, { children: [
 " \xB7 ",
-/* @__PURE__ */ (0, import_jsx_runtime105.jsx)(LinkButton, { variant: "text", disabled: busy, onClick: refresh, children: "Refresh" })
+/* @__PURE__ */ (0, import_jsx_runtime105.jsx)(LinkButton, { variant: "text", availability, disabled: busy, onClick: refresh, children: "Refresh" })
 ] })
 ] }),
 headingRef: heading,
@@ -140000,7 +140011,7 @@ children: [
 live === void 0 || live.builder === firstBuilder.current ? null : /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { className: "build-copy-note", role: "status", children: "Another Builder now works on this service. The list shows its copy." }),
 live === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(CommittedChangesNote, { committed: live.committed }),
 sourceReadable ? /* @__PURE__ */ (0, import_jsx_runtime105.jsxs)("form", { className: "build-copy-search", onSubmit: (event) => {
-event.preventDefault(), canRead && loadPage(search);
+event.preventDefault(), canRead && availability === "available" && loadPage(search);
 }, children: [
 /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(
 TextInput,
@@ -140010,10 +140021,11 @@ ref: searchInput,
 placeholder: "Find a file",
 maxLength: 512,
 value: search,
+disabled: availability === "unavailable",
 onChange: (event) => setSearch(event.target.value)
 }
 ),
-/* @__PURE__ */ (0, import_jsx_runtime105.jsx)(Button, { type: "submit", variant: "secondary", disabled: !canRead, children: "Search" })
+/* @__PURE__ */ (0, import_jsx_runtime105.jsx)(Button, { type: "submit", variant: "secondary", availability, disabled: !canRead, children: "Search" })
 ] }) : page === void 0 || page.query === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime105.jsxs)("p", { className: "build-copy-note", children: [
 "Earlier search for ",
 /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("code", { children: page.query })
@@ -140023,6 +140035,7 @@ FilesPage,
 {
 page,
 available: sourceReadable,
+availability,
 canRead: canReadListing,
 loadPage,
 openFile,
@@ -140046,14 +140059,14 @@ failure2 === void 0 || busy ? null : /* @__PURE__ */ (0, import_jsx_runtime105.j
 }
 );
 }
-function FilesPage({ page, available, canRead, loadPage, openFile, clearSearch }) {
+function FilesPage({ page, available, availability, canRead, loadPage, openFile, clearSearch }) {
 let { listing, position, previous, query } = page, { total, files, next_cursor: nextCursor } = listing.value, lastPosition = previous.at(-1);
 if (files.length === 0)
 return query === "" ? /* @__PURE__ */ (0, import_jsx_runtime105.jsx)("p", { children: "No changed files." }) : /* @__PURE__ */ (0, import_jsx_runtime105.jsxs)("p", { children: [
 "No files match this search.",
 available ? /* @__PURE__ */ (0, import_jsx_runtime105.jsxs)(import_jsx_runtime105.Fragment, { children: [
 " ",
-/* @__PURE__ */ (0, import_jsx_runtime105.jsx)(LinkButton, { variant: "text", disabled: !canRead, onClick: clearSearch, children: "Clear search" })
+/* @__PURE__ */ (0, import_jsx_runtime105.jsx)(LinkButton, { variant: "text", availability, disabled: !canRead, onClick: clearSearch, children: "Clear search" })
 ] }) : null
 ] });
 let entries = listing.type === "working_copy" ? listing.value.files.map((file2) => ({ key: file2.key, name: file2.name, status: workingCopyStatus(file2) })) : listing.value.files.map((file2) => ({ key: file2.key, name: file2.name, status: changeKind[file2.status] })), end = position.offset + files.length;
@@ -140067,6 +140080,7 @@ total,
 matching: query !== "",
 navigation: !available || previous.length === 0 && nextCursor === void 0 ? void 0 : {
 busy: !canRead,
+availability,
 onPrevious: lastPosition === void 0 ? void 0 : () => void loadPage(query, lastPosition, previous.slice(0, -1)),
 onNext: nextCursor === void 0 ? void 0 : () => void loadPage(query, { offset: end, cursor: nextCursor }, [...previous, position])
 }
@@ -140078,6 +140092,7 @@ FileReviewRows,
 label: "Changed files",
 files: entries,
 disabled: !canRead,
+availability,
 onOpen: available ? (key, trigger) => {
 let chosen = entries.find((entry) => entry.key === key);
 chosen !== void 0 && openFile(chosen.name, key, listing, trigger);
@@ -141396,7 +141411,7 @@ if (withdrawExit === void 0) return;
 let id = update.id;
 return () => withdrawExit(id);
 }, [withdrawExit, review, update.id]), resolving || (confirmRestoration !== void 0 && confirmRestoration.review !== review && setConfirmRestoration(void 0), confirmResolution !== void 0 && confirmResolution.review !== review && setConfirmResolution(void 0), confirmReleaseDeleted !== void 0 && confirmReleaseDeleted.review !== review && setConfirmReleaseDeleted(void 0));
-let restorationOpen = confirmRestoration !== void 0, resolutionConfirmOpen = confirmResolution !== void 0, releaseDeletedOpen = confirmReleaseDeleted !== void 0, effectID = "copy-update-effect-".concat(update.id), busy = loading && error62 === void 0 || resolving, filesClosed = pageLoading && error62 === void 0 || resolving || availability !== "available", currentOpener = (0, import_react81.useMemo)(() => ({
+let restorationOpen = confirmRestoration !== void 0, resolutionConfirmOpen = confirmResolution !== void 0, releaseDeletedOpen = confirmReleaseDeleted !== void 0, effectID = "copy-update-effect-".concat(update.id), busy = loading && error62 === void 0 || resolving, filesBusy = pageLoading && error62 === void 0 || resolving, currentOpener = (0, import_react81.useMemo)(() => ({
 get current() {
 return document.getElementById(reviewOpenerID(update.id)) ?? document.getElementById("highbay-workspace-view");
 }
@@ -141587,6 +141602,7 @@ shown: setupSource.files.length,
 total: setupSource.total_paths,
 navigation: setupSource.total_paths <= setupSource.files.length ? void 0 : {
 busy,
+availability,
 onPrevious: setupSource.previous_page === void 0 ? void 0 : () => changeStagedPage(setupSource.previous_page),
 onNext: setupSource.next_page === void 0 ? void 0 : () => changeStagedPage(setupSource.next_page)
 }
@@ -141597,7 +141613,8 @@ FileReviewRows,
 {
 label: "Staged files in Git now",
 files: setupSource.files,
-disabled: filesClosed,
+disabled: filesBusy,
+availability,
 onOpen: (key, opener) => openFile(setupSource.files, "Staged change", key, opener)
 }
 )
@@ -141614,6 +141631,7 @@ shown: listed.files.length,
 total: listed.total_paths,
 navigation: listed.total_paths <= listed.files.length ? void 0 : {
 busy,
+availability,
 onPrevious: listed.previous_page === void 0 ? void 0 : () => changeComparisonPage(listed.previous_page),
 onNext: listed.next_page === void 0 ? void 0 : () => changeComparisonPage(listed.next_page)
 }
@@ -141624,7 +141642,8 @@ FileReviewRows,
 {
 label: "Affected tracked files",
 files: listed.files,
-disabled: filesClosed,
+disabled: filesBusy,
+availability,
 onOpen: (key, opener) => openFile(listed.files, "Recorded update", key, opener)
 }
 )
@@ -141998,6 +142017,7 @@ waiting: waitingAgreements,
 buildFocus,
 onNavigate,
 availability: buildAvailability,
+actionAvailability,
 offline: disconnected,
 checkNotice: combinedNotice(workspace.working_copy_updates),
 testerRecovery: testerCheckNotice,
@@ -142102,6 +142122,7 @@ ServiceFilesPane,
 {
 selection: filesSelection,
 available: sourceAvailable,
+availability: actionAvailability,
 builder: serviceBuilderTitle(filesSelection.service_key, serviceTitles, singleServiceKey),
 nextSource: sourceAvailable ? void 0 : currentSource,
 serviceLeft: servicesKnown && filesService === void 0,
@@ -142240,6 +142261,7 @@ payload: { target_id: activeTarget.id, review_id: reviewID }
 })
 },
 availability: buildAvailability,
+actionAvailability,
 verdict: buildVerdict,
 notice: buildNotice,
 onRetryRead: buildError === void 0 && subjectError !== null ? onRefresh : void 0,
@@ -142258,7 +142280,7 @@ BuildTestFindings,
 {
 findings: testFindings?.findings ?? [],
 error: testFindingsError,
-busy: buildAvailability !== "available",
+availability: actionAvailability,
 onRetry: onRefresh,
 onMessageTester: () => {
 testerRole !== void 0 ? agents.focusAgentInChannel(testerRole, void 0, team.recent_messages) : agents.openChannel();
