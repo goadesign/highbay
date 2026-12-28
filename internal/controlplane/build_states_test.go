@@ -69,7 +69,7 @@ func TestBuildStatesReadTheSameOnBothInterfaces(t *testing.T) {
 		{
 			name:         "could not run",
 			saved:        map[string]any{"state": "could_not_run", "reason": "git could not write the tests branch", "step": "Free disk space, then report again.", "checked_at": at},
-			tests:        `{"state":"could_not_run","reason":"git could not write the tests branch","step":"Free disk space, then report again.","checked_at":"` + at + `"}`,
+			tests:        `{"state":"could_not_run","reason":"git could not write the tests branch","step":"Free disk space, then report again.","next_actor":"user","checked_at":"` + at + `"}`,
 			writtenTests: `{"state":"not_yet_accepted"}`,
 		},
 	}
