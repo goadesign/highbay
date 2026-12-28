@@ -278,7 +278,8 @@ results to the candidate commit. [Repair API](REFERENCE.md#start_test_repair).
 | Evaluating a system: its four parts, outcome and diagnostics | [`designeval/system_contract.go`](../internal/designeval/system_contract.go) (`EvaluateSystem`, `AffectedServices`), [`designeval/studio_compile.go`](../internal/designeval/studio_compile.go), [`designeval/designdoc/doc.go`](../internal/designeval/designdoc/doc.go) |
 | The Agreement gate and evaluated design reads | [`studio_agreement.go`](../internal/controlplane/studio_agreement.go), [`studio_snapshot.go`](../internal/controlplane/studio_snapshot.go) |
 | The Skeptic: start, review notes carried across revisions, model family | [`studio_skeptic.go`](../internal/controlplane/studio_skeptic.go) |
-| Starting a build and its first base commit | [`studio_build.go`](../internal/controlplane/studio_build.go) |
+| Starting a build | [`studio_build.go`](../internal/controlplane/studio_build.go) |
+| Staging the agreed design and creating the base commit for a build target | [`studio_build_base.go`](../internal/controlplane/studio_build_base.go) |
 | Builder slots and slice assignments | [`studio_slices.go`](../internal/controlplane/studio_slices.go) |
 | Checking a slice and assembling the candidate | [`studio_slice_check.go`](../internal/controlplane/studio_slice_check.go) |
 | Advancing the base commit after `update_dependencies` | [`studio_base_gen.go`](../internal/controlplane/studio_base_gen.go), [`studio_base_publication.go`](../internal/controlplane/studio_base_publication.go) |

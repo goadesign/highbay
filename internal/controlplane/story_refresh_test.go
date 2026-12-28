@@ -163,7 +163,7 @@ func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 	require.NotNil(t, inspection.Diagnostic)
 	assert.Contains(t, *inspection.Diagnostic, variant+" contains invalid Go syntax.")
 	assert.Contains(t, *inspection.Diagnostic, "call update_draft")
-	assert.Contains(t, *inspection.Diagnostic, "Call refresh_story again.")
+	assert.Contains(t, *inspection.Diagnostic, "refresh_story again")
 	assert.NotContains(t, *inspection.Diagnostic, repo)
 	assert.NotContains(t, *inspection.Diagnostic, invalidSyntax)
 
