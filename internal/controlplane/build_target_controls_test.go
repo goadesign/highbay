@@ -576,6 +576,52 @@ func existingStorySuiteBuild(t *testing.T) (*ControlPlane, buildFile, string, st
 	return cp, build, repo, layout.tests
 }
 
+// TestRunChecksAgainAfterItsSave opens a checks-only build whose save fails.
+// A failure before the save publishes the build saves nothing and is the
+// declared unavailable. Once the save publishes it, a failed flush still lets
+// the build's setup run, and the answer is a fault that names the restart
+// risk, never a refusal saying that nothing changed.
+func TestRunChecksAgainAfterItsSave(t *testing.T) {
+	t.Parallel()
+	layout := newLayoutRepo(t, filepath.Join(realTempDir(t), "repo"))
+	productionBuildGit(t, layout.workspace, "switch", "-c", "project", layout.candidate)
+	cp := newBuildControlPlane(t, Options{
+		WorkspaceDir: layout.workspace, CardsDir: t.TempDir(), RunsDir: t.TempDir(),
+		BuildCacheDir: t.TempDir(), HighbayVersion: testHighbayVersion,
+		WrittenTestRuns: &WrittenTestRuns{
+			ReportDir: t.TempDir(), Timeout: time.Minute, Command: []string{"/bin/sh", "-c", "exit 0", "sh"},
+		},
+	})
+	user := asCaller("alice@example.com", CallerUser)
+	checks := numberedTargetFixture(t, cp, buildableChange(t, cp, "check-refunds"), 1)
+	saveProjectTargetFixture(t, cp, projectBuilds{Finished: []finishedBuild{{
+		Number: 1, ChangeID: checks.ChangeID, StartedAt: checks.StartedAt, ChecksOnly: true,
+		Merge:   &buildMerge{TargetID: checks.Targets[0].ID, RunID: "passed-checks"},
+		Targets: []buildTarget{*checks.newestAcceptedTarget()},
+	}}})
+	request := &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(checks.AttemptID)}
+
+	// A directory where the save stages the record fails it before the rename.
+	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
+	require.NoError(t, os.Mkdir(staging, 0o700))
+	_, err := cp.RunChecksAgain(user, request)
+	assertRefused(t, err, "unavailable")
+	assertNoBuildSaved(t, cp, checks.ChangeID)
+	require.NoError(t, os.Remove(staging))
+
+	failNextBuildFlush(cp)
+	_, err = cp.RunChecksAgain(user, request)
+	assertRefusalSays(t, err, "fault", "a disk error means restarting this computer can undo it")
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, view.CheckableMerges)
+	require.NotNil(t, view.OpenBuild)
+	require.NotNil(t, view.OpenBuild.TargetProgress)
+	assert.Equal(t, genhighbay.BuildSetupStateKindReady, view.OpenBuild.TargetProgress.Setup.Progress.Kind(),
+		"the published build's setup ran")
+	assert.True(t, mustOpenBuildFile(t, cp).TestWriterOnly)
+}
+
 // TestRunChecksAgain recognizes exact prior merges and keeps the original
 // merge when the current checkout starts a new checks-only build.
 func TestRunChecksAgain(t *testing.T) {

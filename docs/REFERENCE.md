@@ -5432,9 +5432,12 @@ an unfinished operation or an index lock, the response identifies it and Build
 keeps the last completed review. If the checkout or proposed update has changed,
 the check returns `conflict` and lets Highbay retry with a fresh check before
 writing. A missing copy, a folder Highbay can't verify as the worker's copy,
-a failed Git read or a failed record write returns `unavailable` (`503`). A
-refusal about the copy names its folder in the project and the step to take
-before **Check again**. The server trace of the check records Git's error.
+a failed Git read or a record write that saved nothing returns `unavailable`
+(`503`). A result that was saved but whose save could not finish returns
+`fault` (`500`), with a message that says what was saved and what the failure
+leaves at risk. A refusal about the copy names its folder in the project and
+the step to take before **Check again**. The server trace of the check records
+Git's error.
 
 #### `list_build_ignored_collision_paths`
 
@@ -6064,6 +6067,32 @@ compares it with the latest accepted target, including one still in setup.
 | `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | What this request did to the open build, decided when Highbay saved it: `ended` (no earlier agreement stayed, so the build ended and kept its working copies and commits), `stays_open` (the build keeps its earlier agreements; this does not say whether its agents are working), or `unchanged` (the agreement was waiting or already set aside). A refusal means nothing was saved. The page reads the workspace again for the requests and builds shown now. |
 | `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | `204 No Content` confirms the agreement was restored. Read `/workspace/overview` to see its current placement. |
 | `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
+
+A `fault` (`500`) from a build control means the action may have changed the
+build. Its message says what took effect and what is at risk, for example
+"Highbay retried this build's setup, but a disk error means restarting this
+computer can undo it.", or "Highbay couldn't read the build after this
+action." `unavailable` (`503`) and the other declared refusals mean nothing
+was saved.
+
+After a fault, or a lost or unreadable reply, to **Run checks again**,
+**Retry build setup** or **Check again**, Build reads the workspace again and
+never repeats the press. It shows the server's message under the pressed
+control while that control is still shown, and as the build's notice once it
+is gone. A message about **Run checks again** names the merge by its requests.
+Without a message, Build says it couldn't confirm whether the action ran,
+until the build shows what happened. Pressing again
+is safe: a finished setup refuses another retry with "Setup is already
+complete for this target.", and an open build refuses **Run checks again**
+with "Finish the open build before running these checks again."
+
+Whatever the reply to **Run checks again**, Build opens the build the press
+started once the workspace read shows it: a build with the merge's agreements
+in the same order, which after a confirmed press must also be the target the
+server accepted. A build another tab opened for other changes, or a target
+replaced since the reply, is not followed, and Work stays open. When that
+read fails, Build opens the accepted target of a confirmed press, and nothing
+after a lost reply.
 
 If an earlier target or dependency update stopped during setup, adding or
 setting aside an agreement saves the new selection and keeps the stopped step

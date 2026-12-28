@@ -2,6 +2,7 @@
 import { firstUseBuildWaitReason } from "./domain/adoption";
 import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
 import type { BuildAgreementRow, BuildWaitingAction } from "./features/build/build-view";
+import type { ProjectMergeCheck } from "./features/project/project-view";
 import type {
   SetAsideOutcome, SetAsidePlace, SetAsidePress, SetAsideSelection,
 } from "./features/build/set-aside-dialog";
@@ -9,7 +10,7 @@ import { replyUnconfirmed, type Outcome } from "./transport";
 import type {
   BuildAgreement, BuildTarget, BuildTargetProgress, Operations, SetAsideChangeResult, WorkspaceOverview,
 } from "./types";
-import type { BuildOperation } from "./workspace-route";
+import type { BuildOperation, WorkspaceActionAvailability } from "./workspace-route";
 
 // WorkspaceBuildAction is the single build-admission action derived from the
 // workspace's open build and first-use adoption readiness (never
@@ -86,6 +87,53 @@ export function waitingBuildActions(
     case "wait_for_first_use":
       return {};
   }
+}
+
+// mergeTitle names a merged group of requests by their titles, as Merged
+// lists them, such as "Hold refunds for returns and Add instant refund caps".
+export function mergeTitle(
+  agreements: readonly BuildAgreement[], row: (agreement: BuildAgreement) => { title: string },
+): string {
+  return new Intl.ListFormat("en").format(agreements.map((agreement) => row(agreement).title));
+}
+
+// checksBuild is the target the page follows after a press of Run checks
+// again for the merge pressedOn listed as targetID. read is the workspace
+// read after the reply, or null when that read failed, and accepted the
+// target a confirmed reply named. The build must carry the merge's exact
+// agreements in order, as the checks build Highbay opens for it does, and
+// after a confirmed press it must be the accepted target itself. A build that
+// another tab opened for other changes, or a target replaced since the reply,
+// is not the press's. Without a read, only a confirmed press is followed.
+export function checksBuild(
+  targetID: string, pressedOn: WorkspaceOverview | null, read: WorkspaceOverview | null, accepted: BuildTarget | undefined,
+): BuildTarget | undefined {
+  if (read === null) return accepted;
+  const merge = pressedOn?.checkable_merges.find(({ id }) => id === targetID);
+  const live = read.open_build?.target_progress?.target;
+  if (merge === undefined || live === undefined || (accepted !== undefined && live.id !== accepted.id)) return undefined;
+  return live.agreements.length === merge.agreements.length && merge.agreements.every((agreement, index) =>
+    changeRevisionKey(agreement) === changeRevisionKey(live.agreements[index])) ? live : undefined;
+}
+
+// mergeCheckActions binds each merged group whose checks can run again to
+// Run checks again for its merge. availability holds every press while the
+// build is busy or reconnecting; the press of a merge whose reply is
+// outstanding (pending) marks that control busy, so it keeps focus.
+// missingTitle disables them all until every request title is read.
+export function mergeCheckActions(
+  workspace: WorkspaceOverview, row: (agreement: BuildAgreement) => { title: string },
+  availability: WorkspaceActionAvailability, missingTitle: boolean, pending: BuildOperation | undefined,
+  update: (action: BuildOperation) => void,
+): ProjectMergeCheck[] {
+  return workspace.checkable_merges.map((merge) => ({
+    id: merge.id,
+    title: mergeTitle(merge.agreements, row),
+    run: () => update({ operation: "run_checks_again", payload: { target_id: merge.id } }),
+    availability,
+    busy: pending?.operation === "run_checks_again" && pending.payload.target_id === merge.id,
+    disabled: missingTitle,
+  }));
 }
 
 // settleSetAside says what one sent Set aside did, from its own reply.

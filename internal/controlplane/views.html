@@ -1285,6 +1285,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .ui-alert > p + .ui-button {
     margin-block-start: var(--s3);
   }
+  .ui-alert > .ui-button:has(+ p) {
+    margin-block-end: var(--s3);
+  }
   .ui-alert[data-variant=warning] {
     border-color: var(--warning);
     background: var(--warning-soft);
@@ -125463,6 +125466,7 @@ composer,
 build,
 setAside: setAside2,
 mergeChecks,
+mergeCheckNotice,
 onNavigate,
 onRetry
 }) {
@@ -125551,10 +125555,22 @@ verdictRunID: change.run_id
 },
 change.change_id
 )) }),
-mergeChecks.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("div", { className: "workspace-actions", children: mergeChecks.map(({ id, title, run, disabled }) => /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(WorkspaceWriteButton, { variant: "secondary", onClick: run, disabled, children: [
+mergeChecks.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("div", { className: "workspace-actions", children: mergeChecks.map(({ id, title, run, availability, busy, disabled }) => /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(
+WorkspaceWriteButton,
+{
+variant: "secondary",
+onClick: run,
+availability,
+busy,
+disabled,
+children: [
 "Run checks again for ",
 title
-] }, id)) })
+]
+},
+id
+)) }),
+mergeCheckNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("p", { role: "status", children: mergeCheckNotice })
 ] }),
 setAside2
 ] });
@@ -128133,6 +128149,25 @@ case "wait_for_first_use":
 return {};
 }
 }
+function mergeTitle(agreements, row) {
+return new Intl.ListFormat("en").format(agreements.map((agreement) => row(agreement).title));
+}
+function checksBuild(targetID, pressedOn, read, accepted) {
+if (read === null) return accepted;
+let merge2 = pressedOn?.checkable_merges.find(({ id }) => id === targetID), live = read.open_build?.target_progress?.target;
+if (!(merge2 === void 0 || live === void 0 || accepted !== void 0 && live.id !== accepted.id))
+return live.agreements.length === merge2.agreements.length && merge2.agreements.every((agreement, index2) => changeRevisionKey(agreement) === changeRevisionKey(live.agreements[index2])) ? live : void 0;
+}
+function mergeCheckActions(workspace, row, availability, missingTitle, pending, update) {
+return workspace.checkable_merges.map((merge2) => ({
+id: merge2.id,
+title: mergeTitle(merge2.agreements, row),
+run: () => update({ operation: "run_checks_again", payload: { target_id: merge2.id } }),
+availability,
+busy: pending?.operation === "run_checks_again" && pending.payload.target_id === merge2.id,
+disabled: missingTitle
+}));
+}
 function settleSetAside(reply, reread) {
 return reply.ok ? { kind: "set_aside", build: reply.result.build === "unchanged" ? void 0 : reply.result.build } : replyUnconfirmed(reply) ? { kind: "unconfirmed" } : { kind: "refused", message: reply.message, reread };
 }
@@ -130694,6 +130729,74 @@ label: build === void 0 ? "Open Work" : "Open Build"
 };
 }
 
+var unconfirmedResults = {
+run_checks_again: "checks started again",
+finish_build_setup: "build setup started again",
+check_build_working_copy: "the working copy was checked again"
+};
+function settlesFromRead(action, reply) {
+return !reply.ok && settlesByRead(action) && replyUnconfirmed(reply);
+}
+function pressNotice(action, pressedOn, shown2, reply) {
+if (!settlesByRead(action) || reply.ok || !replyUnconfirmed(reply)) return;
+let pressed = pressedControl(action, pressedOn);
+if (pressed === void 0) return;
+let facts = shownFacts(pressed, pressedOn);
+return reply.body !== void 0 ? { ...pressed, facts, answer: reply.message } : facts === shownFacts(pressed, shown2) ? { ...pressed, facts } : void 0;
+}
+function placePressNotice(notice, shown2) {
+return notice === void 0 ? {} : notice.answer !== void 0 ? controlShown(notice, shown2) ? { beside: notice } : { build: notice } : shownFacts(notice, shown2) === notice.facts ? { beside: notice } : {};
+}
+function pressNoticeText(notice, row) {
+let merge2 = notice.operation === "run_checks_again" ? mergeTitle(notice.agreements, row) : void 0;
+return notice.answer !== void 0 ? merge2 === void 0 ? notice.answer : "Run checks again for ".concat(merge2, ": ").concat(notice.answer) : "Highbay couldn\u2019t confirm whether ".concat(unconfirmedResults[notice.operation]).concat(merge2 === void 0 ? "" : " for ".concat(merge2), ".");
+}
+function pressedControl(action, pressedOn) {
+switch (action.operation) {
+case "run_checks_again": {
+let merge2 = pressedOn?.checkable_merges.find(({ id }) => id === action.payload.target_id);
+return merge2 === void 0 ? void 0 : { operation: action.operation, targetID: merge2.id, agreements: merge2.agreements };
+}
+case "finish_build_setup":
+return { operation: action.operation, targetID: action.payload.target_id };
+case "check_build_working_copy":
+return { operation: action.operation, targetID: action.payload.target_id, reviewID: action.payload.review_id };
+}
+}
+function shownFacts(pressed, shown2) {
+let open2 = shown2?.open_build, progress = open2?.target_progress;
+switch (pressed.operation) {
+case "run_checks_again":
+return JSON.stringify([
+shown2?.checkable_merges.some(({ id }) => id === pressed.targetID) ?? null,
+open2 === void 0 ? null : [open2.change_id, open2.started_at, progress?.target.id ?? null]
+]);
+case "finish_build_setup":
+return JSON.stringify([progress?.target.id ?? null, progress?.target.id === pressed.targetID ? progress.setup.progress : null]);
+case "check_build_working_copy": {
+let review = progress?.target.id === pressed.targetID ? progress.worker_blockers.find(({ blocker }) => blocker.kind === "working_copy_review" && blocker.id === pressed.reviewID) : void 0;
+return JSON.stringify([
+progress?.target.id ?? null,
+review === void 0 || review.blocker.kind !== "working_copy_review" ? null : review.blocker.observed_at
+]);
+}
+}
+}
+function controlShown(pressed, shown2) {
+let progress = shown2?.open_build?.target_progress;
+switch (pressed.operation) {
+case "run_checks_again":
+return shown2?.checkable_merges.some(({ id }) => id === pressed.targetID) === !0;
+case "finish_build_setup":
+return progress?.target.id === pressed.targetID && progress.setup.progress.state === "stopped";
+case "check_build_working_copy":
+return progress?.target.id === pressed.targetID && progress.worker_blockers.some(({ blocker }) => blocker.kind === "working_copy_review" && blocker.id === pressed.reviewID);
+}
+}
+function settlesByRead(action) {
+return action.operation in unconfirmedResults;
+}
+
 function modelDraftMatchesPayload(draft, payload) {
 return draft === null ? !1 : draft.kind === "gateway" ? "gateway_addr" in payload && payload.gateway_addr !== void 0 && draft.address.trim() === payload.gateway_addr : !("gateway_addr" in payload && payload.gateway_addr !== void 0) && "provider" in payload && draft.provider === payload.provider && "model_name" in payload && draft.model.trim() === (payload.model_name ?? "");
 }
@@ -131746,6 +131849,7 @@ paused,
 busy,
 offline,
 checking,
+unconfirmed,
 onCheck,
 onOpenPath,
 onBrowse,
@@ -131781,6 +131885,7 @@ WorkspaceWriteButton,
 {
 variant: paused ? "secondary" : "primary",
 busy: checking,
+busyLabel: "Checking\u2026",
 "aria-disabled": paused || busy || void 0,
 "aria-describedby": paused ? resumeHintID : void 0,
 "aria-label": checkLabel,
@@ -131788,7 +131893,7 @@ busy: checking,
 onClick: () => {
 setCheckAttempt((attempt) => attempt + 1), onCheck();
 },
-children: checking ? "Checking\u2026" : "Check again"
+children: "Check again"
 }
 ),
 onBrowse === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(
@@ -131823,7 +131928,8 @@ onClick: (event) => terminal.toggle(event.currentTarget),
 children: terminal.open ? "Close terminal" : "Open terminal"
 }
 )
-] })
+] }),
+unconfirmed === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { role: "status", children: unconfirmed })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "build-copy-evidence", children: [
 ignoredCount !== void 0 && pathCount > 0 ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("h4", { children: staged ? "Staged versions" : "Uncommitted files" }) : null,
@@ -132650,7 +132756,7 @@ recovery,
 controls,
 availability
 }) {
-let busy = availability !== "available", [checkingCopy, setCheckingCopy] = (0, import_react52.useState)(), [manualSelection, setManualSelection] = (0, import_react52.useState)(), [focusPinned, setFocusPinned] = (0, import_react52.useState)(), shownRow = (0, import_react52.useRef)({}), detailRef = (0, import_react52.useRef)(null), detailRequested = (0, import_react52.useRef)(!1), focusedDestination = (0, import_react52.useRef)(void 0), focusedWaitingGroup = (0, import_react52.useRef)(void 0), buildHeading2 = (0, import_react52.useRef)(null), waitingHeading = (0, import_react52.useRef)(null), addWaitingButton = (0, import_react52.useRef)(null), workspaceRef = (0, import_react52.useRef)(null), railRef = (0, import_react52.useRef)(null), railLayout = (0, import_react52.useRef)(void 0);
+let busy = availability !== "available", [manualSelection, setManualSelection] = (0, import_react52.useState)(), [focusPinned, setFocusPinned] = (0, import_react52.useState)(), shownRow = (0, import_react52.useRef)({}), detailRef = (0, import_react52.useRef)(null), detailRequested = (0, import_react52.useRef)(!1), focusedDestination = (0, import_react52.useRef)(void 0), focusedWaitingGroup = (0, import_react52.useRef)(void 0), buildHeading2 = (0, import_react52.useRef)(null), waitingHeading = (0, import_react52.useRef)(null), addWaitingButton = (0, import_react52.useRef)(null), workspaceRef = (0, import_react52.useRef)(null), railRef = (0, import_react52.useRef)(null), railLayout = (0, import_react52.useRef)(void 0);
 (0, import_react52.useLayoutEffect)(() => {
 let workspace = workspaceRef.current, rail = railRef.current;
 if (workspace === null || rail === null) return;
@@ -132749,7 +132855,7 @@ let heading2 = detailRef.current?.querySelector("[data-service-startup-review]")
 heading2 != null && (focusedDestination.current = focus2, heading2.scrollIntoView({ block: "start" }), heading2.focus({ preventScroll: !0 }));
 }), (0, import_react52.useLayoutEffect)(() => {
 let detail = detailRef.current;
-if (!busy && checkingCopy !== void 0 && setCheckingCopy(void 0), requestedReview !== void 0 && loadingSlices || requestedReview === void 0 && recoveryKey === void 0 && !detailRequested.current) return;
+if (requestedReview !== void 0 && loadingSlices || requestedReview === void 0 && recoveryKey === void 0 && !detailRequested.current) return;
 let destination = (requestedReview !== void 0 ? detail?.querySelector('[data-copy-review="'.concat(requestedReview.review.id, '"] [data-copy-review-heading]')) : recoveryKey === void 0 ? null : detail?.querySelector("[data-activity-recovery]:not(:disabled)")) ?? detail?.querySelector("h2");
 detailRequested.current = !1, (recoveryKey !== void 0 || requestedReview !== void 0 || detailStacked()) && destination?.scrollIntoView?.({ block: recoveryKey === void 0 && requestedReview === void 0 ? "start" : "center" }), destination?.focus({ preventScroll: !0 }), recoveryKey !== void 0 && manualSelection !== recoveryKey && setManualSelection(recoveryKey), (recoveryKey !== void 0 || requestedReview !== void 0) && onActivityFocused?.();
 }), (0, import_react52.useEffect)(() => {
@@ -132984,10 +133090,9 @@ checkFor: copyReviews.requests.length > 1 ? roleName2 : void 0,
 paused,
 busy: busy || offline,
 offline,
-checking: checkingCopy === review.id,
-onCheck: () => {
-setCheckingCopy(review.id), copyReviews.recheck(review.id);
-},
+checking: copyReviews.checking === review.id,
+unconfirmed: copyReviews.unconfirmed?.reviewID === review.id ? copyReviews.unconfirmed.message : void 0,
+onCheck: () => copyReviews.recheck(review.id),
 onOpenPath: serviceKey === void 0 || onReviewFiles === void 0 || !canOpenPath ? void 0 : (path, opener) => onReviewFiles(serviceKey, path, opener),
 onBrowse: serviceKey === void 0 || onReviewFiles === void 0 || !browseCopy ? void 0 : (opener) => onReviewFiles(serviceKey, void 0, opener),
 onMessage: paused || role === void 0 || workerActions === void 0 ? void 0 : () => workerActions.message(role),
@@ -133001,7 +133106,17 @@ review.id
 }),
 recovery === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(Alert, { variant: "warning", role: "alert", children: [
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { children: recovery.reason }),
-/* @__PURE__ */ (0, import_jsx_runtime74.jsx)(WorkspaceWriteButton, { variant: "primary", availability, onClick: recovery.recover, children: recovery.action })
+/* @__PURE__ */ (0, import_jsx_runtime74.jsx)(
+WorkspaceWriteButton,
+{
+variant: "primary",
+availability,
+busy: recovery.busy,
+onClick: recovery.recover,
+children: recovery.action
+}
+),
+recovery.unconfirmed === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { role: "status", children: recovery.unconfirmed })
 ] })
 ]
 }
@@ -141241,6 +141356,8 @@ buildDesign,
 testFindings,
 testFindingsError,
 buildError,
+buildPress,
+pendingBuild,
 subjectError,
 actionAvailability,
 buildAvailability,
@@ -141328,7 +141445,9 @@ recover: onRefresh
 } : setup.progress.state === "stopped" ? {
 reason: setup.progress.reason,
 action: "Retry build setup",
-recover: () => onUpdateBuild({ operation: "finish_build_setup", payload: { target_id: activeTarget.id } })
+recover: () => onUpdateBuild({ operation: "finish_build_setup", payload: { target_id: activeTarget.id } }),
+busy: pendingBuild?.operation === "finish_build_setup" && pendingBuild.payload.target_id === activeTarget.id,
+unconfirmed: buildPress?.operation === "finish_build_setup" && buildPress.targetID === activeTarget.id ? pressNoticeText(buildPress, agreementRow) : void 0
 } : startableBlockers.length > 0 && !paused ? {
 reason: "".concat(unavailableNames, " ").concat(startableBlockers.length === 1 ? "is" : "are", " unavailable."),
 action: "Start the agents",
@@ -141521,6 +141640,8 @@ copyReviews: {
 targetID: activeTarget.id,
 request,
 requests: copyReviews,
+checking: pendingBuild?.operation === "check_build_working_copy" && pendingBuild.payload.target_id === activeTarget.id ? pendingBuild.payload.review_id : void 0,
+unconfirmed: buildPress?.operation === "check_build_working_copy" && buildPress.targetID === activeTarget.id ? { reviewID: buildPress.reviewID, message: pressNoticeText(buildPress, agreementRow) } : void 0,
 recheck: (reviewID) => onUpdateBuild({
 operation: "check_build_working_copy",
 payload: { target_id: activeTarget.id, review_id: reviewID }
@@ -148995,6 +149116,8 @@ buildDesign,
 testFindings,
 testFindingsError,
 buildError,
+buildPress,
+pendingBuild,
 buildRecovery,
 agreementPhase,
 mergedDesign,
@@ -149050,7 +149173,7 @@ onRefresh,
 onRender,
 onUpdateBuild,
 openCopyReview
-} = props, disabled = actionAvailability !== "available", buildBusy = buildAvailability !== "available", subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError), { team, waiting } = workspace, askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting") ? agents.openChannel : void 0, roleAttention = serverRoleAttentionByHandle(waiting), workspaceAdoption = workspace.adoption, workspaceMigration = workspace.migration, activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : void 0, renderAdoptionPanel = (options, showMigration = !0) => /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(
+} = props, disabled = actionAvailability !== "available", subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError), { team, waiting } = workspace, askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting") ? agents.openChannel : void 0, roleAttention = serverRoleAttentionByHandle(waiting), workspaceAdoption = workspace.adoption, workspaceMigration = workspace.migration, activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : void 0, renderAdoptionPanel = (options, showMigration = !0) => /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(
 WorkspaceAdoptionCards,
 {
 workspaceAdoption,
@@ -149090,7 +149213,7 @@ companion
 }
 );
 }
-let openBuild = workspace.open_build, targetProgress = openBuild?.target_progress, target = targetProgress?.target, readyAgreements = workspace.ready_agreements, { start, addWaiting } = waitingBuildActions(workspace, missingAgreementTitle, onUpdateBuild), latestRun = targetProgress?.verification?.latest_attempt, assembledCommit = targetProgress?.assembled_commit, agreementNames = new Intl.ListFormat("en"), agentsChannelOpen = agentsState.open && agentsState.tab === "channel", agreementAvailability = missingAgreementTitle ? "unavailable" : buildAvailability, selectRowSetAside = (selection) => onSelectSetAside(selection, { kind: "request_row" });
+let openBuild = workspace.open_build, targetProgress = openBuild?.target_progress, target = targetProgress?.target, readyAgreements = workspace.ready_agreements, { start, addWaiting } = waitingBuildActions(workspace, missingAgreementTitle, onUpdateBuild), latestRun = targetProgress?.verification?.latest_attempt, assembledCommit = targetProgress?.assembled_commit, agentsChannelOpen = agentsState.open && agentsState.tab === "channel", agreementAvailability = missingAgreementTitle ? "unavailable" : buildAvailability, selectRowSetAside = (selection) => onSelectSetAside(selection, { kind: "request_row" });
 if (address.kind === "build-requests")
 return /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(
 BuildRequestsView,
@@ -149132,12 +149255,7 @@ onStart: start,
 onSetAside: selectRowSetAside
 }
 )
-] }), setAside2 = setAsideAgreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(ProjectSetAside, { agreements: setAsideAgreements, onNavigate, availability: agreementAvailability }), mergeChecks = workspace.checkable_merges.map((merge2) => ({
-id: merge2.id,
-title: agreementNames.format(merge2.agreements.map((agreement) => agreementRow(agreement).title)),
-run: () => onUpdateBuild({ operation: "run_checks_again", payload: { target_id: merge2.id } }),
-disabled: buildBusy || missingAgreementTitle
-})), discover = projectDiscoverEntry({
+] }), setAside2 = setAsideAgreements.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(ProjectSetAside, { agreements: setAsideAgreements, onNavigate, availability: agreementAvailability }), mergeChecks = mergeCheckActions(workspace, agreementRow, buildAvailability, missingAgreementTitle, pendingBuild, onUpdateBuild), discover = projectDiscoverEntry({
 scope: draftScope,
 projectName,
 workspace,
@@ -149175,6 +149293,7 @@ build
 ] }),
 setAside: setAside2,
 mergeChecks,
+mergeCheckNotice: buildPress?.operation === "run_checks_again" ? pressNoticeText(buildPress, agreementRow) : void 0,
 onRetry: onRefresh
 }
 );
@@ -149200,6 +149319,8 @@ buildDesign,
 testFindings,
 testFindingsError,
 buildError,
+buildPress,
+pendingBuild,
 subjectError: subjectError?.message ?? null,
 actionAvailability,
 buildAvailability,
@@ -149803,7 +149924,7 @@ return { state, merge: merge2, checkTargetAgain };
 
 var import_jsx_runtime139 = __toESM(require_jsx_runtime(), 1), waitRetryMS = 4e3;
 function openWorkspace(sessionCtrl, draftScope, { root, view, status, notices, viewRoot }) {
-let address = addressFromReadingEntry(), visit2 = 0, review = createReviewOpenState(render), lastScrollKey = null, workspace = null, buildDetails = null, buildDesign = null, testFindings = null, testFindingsError, pendingBuild, buildError, buildAdmission, buildToPause, verdictRead = null, verdictError = null, mergeNotice, selected = null, readError = null, subjectError = null, proposalError = null, proposalPending = !1, agreementAction, answerHandoff, proposalArrival, answerDraft = null, reconnecting = !1, refreshRequest = null, followRequest = null, readOnReturn = !1, buildLaunchDraft = null, request = sessionCtrl.request, currentDesign = createCurrentDesignReader(request, () => render(!0)), reconnect = (error62) => {
+let address = addressFromReadingEntry(), visit2 = 0, review = createReviewOpenState(render), lastScrollKey = null, workspace = null, buildDetails = null, buildDesign = null, testFindings = null, testFindingsError, pendingBuild, buildError, buildPress, buildAdmission, buildToPause, verdictRead = null, verdictError = null, mergeNotice, selected = null, readError = null, subjectError = null, proposalError = null, proposalPending = !1, agreementAction, answerHandoff, proposalArrival, answerDraft = null, reconnecting = !1, refreshRequest = null, followRequest = null, readOnReturn = !1, buildLaunchDraft = null, request = sessionCtrl.request, currentDesign = createCurrentDesignReader(request, () => render(!0)), reconnect = (error62) => {
 reconnecting = !0, readError = error62, loseServerContact();
 }, canAct = () => sessionCtrl.isActive() && !reconnecting, canSendChanges = () => canAct() && !sessionCtrl.state.buildChanged, workspaceActions = {
 request,
@@ -149882,7 +150003,7 @@ navigate: (next) => navigate(next),
 session: () => sessionCtrl.state.session,
 isSessionActive: sessionCtrl.isActive,
 workspace: () => workspace,
-claimBuildOperation: (action) => pendingBuild !== void 0 || !canSendChanges() ? !1 : (pendingBuild = action, buildError = void 0, !0),
+claimBuildOperation: (action) => pendingBuild !== void 0 || !canSendChanges() ? !1 : (pendingBuild = action, buildError = void 0, buildPress = void 0, !0),
 releaseBuildOperation: () => {
 pendingBuild = void 0;
 }
@@ -149918,7 +150039,7 @@ clearMergeNotice: () => {
 mergeNotice = void 0;
 },
 clearNavigationErrors: () => {
-verdictError = null, verdictActions.state.error = void 0, subjectError = null, proposalError = null, buildError = void 0;
+verdictError = null, verdictActions.state.error = void 0, subjectError = null, proposalError = null, buildError = void 0, buildPress = void 0;
 },
 clearRequestErrors: () => brief.clearRequestErrors(),
 resetCompanionSession: (returnToUpdate) => companion.resetSession(returnToUpdate),
@@ -150005,7 +150126,7 @@ return agents.state.waitingForInstalledChoices && (current.kind === "project" ||
 }
 async function updateBuild(action, startedAt = visit2) {
 if (pendingBuild !== void 0 || !sessionCtrl.isActive() || sessionCtrl.state.buildChanged || reconnecting && agreementAction === void 0) return;
-if (pendingBuild = action, buildError = void 0, action.operation === "restore_set_aside_change") {
+if (pendingBuild = action, buildError = void 0, buildPress = void 0, action.operation === "restore_set_aside_change") {
 try {
 await placement.restore(action.payload);
 } finally {
@@ -150013,9 +150134,9 @@ pendingBuild === action && (pendingBuild = void 0, render());
 }
 return;
 }
-let owner = sessionCtrl.state.session, { operation, payload } = action, add = action.operation === "add_to_build" ? action.payload : void 0, fromAgreement = add !== void 0 && (agreementAction?.visit === startedAt || buildAdmission?.request === add);
+let pressedOn = workspace, owner = sessionCtrl.state.session, { operation, payload } = action, add = action.operation === "add_to_build" ? action.payload : void 0, fromAgreement = add !== void 0 && (agreementAction?.visit === startedAt || buildAdmission?.request === add);
 render();
-let updated = await request(operation, payload), refreshed = updated.ok || updated.status === 409 || add !== void 0 && updated.kind !== "session" ? await refresh(add !== void 0) : !1;
+let updated = await request(operation, payload), unconfirmed = settlesFromRead(action, updated), refreshed = updated.ok || updated.status === 409 || unconfirmed || add !== void 0 && updated.kind !== "session" ? await refresh(add !== void 0) : !1;
 if (owner === sessionCtrl.state.session && sessionCtrl.isActive()) {
 let sameVisit = visit2 === startedAt, open2 = workspace?.open_build, accepted = updated.ok && "target" in updated.result ? updated.result.target : void 0;
 if (add !== void 0) {
@@ -150032,13 +150153,14 @@ buildAdmission = admissionNotice(add, updated.ok ? void 0 : updated, accepted, s
 let saved = add.agreements[add.agreements.length - 1];
 sameVisit && address.kind === "change" && address.id === saved.change_id && address.proposal !== void 0 && (address = { ...address, proposal: { ...address.proposal, revision: saved.request_revision } }, replaceFollowedProposalAddress(address));
 } else updated.ok || (buildError = buildErrorNotice(updated));
-} else if (sameVisit && updated.ok && operation === "run_checks_again") {
-let target = refreshed ? open2?.target_progress?.target : accepted;
+} else if (sameVisit && (updated.ok ? operation === "run_checks_again" : unconfirmed)) {
+let notice = updated.ok ? void 0 : pressNotice(action, pressedOn, workspace, updated), target = action.operation !== "run_checks_again" ? void 0 : checksBuild(action.payload.target_id, pressedOn, refreshed ? workspace : null, accepted);
 if (target !== void 0) {
 let next = addressForBuildTarget(target.agreements);
 (workspaceURL(next) !== workspaceURL(address) || selected !== null) && navigate(next);
 }
-} else updated.ok || (buildError = buildErrorNotice(updated));
+buildPress = notice;
+} else !updated.ok && (!unconfirmed || updated.body !== void 0) && (buildError = buildErrorNotice(updated));
 }
 pendingBuild = void 0, render(add !== void 0);
 }
@@ -150218,7 +150340,7 @@ endOpenBuild?.setAside
 ), buildRunAction = buildRunActionState(writeAvailability, target?.id, pendingBuild, missingAgreementTitle, proposalActionPending()), agreementPhase = agreementAction?.visit === visit2 ? agreementAction.phase : void 0, buildRecovery = agreementPhase === void 0 && !showBuild && address.kind === "change" && !address.discover && address.proposal?.saved !== !0 && address.proposal?.design === void 0 && selected?.brief.change_id === address.id && selected.design !== void 0 ? designBuildRecovery(workspace, {
 change_id: address.id,
 request_revision: selected.design.revision.request_revision
-}, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : void 0) : void 0, buildErrorForView = buildError ?? (buildAdmission?.receivedOnOtherVisit === visit2 && buildRecovery?.message === void 0 ? { message: buildAdmission.message, externalBranchRecovery: buildAdmission.externalBranchRecovery } : void 0), buildAddress = target === void 0 ? { kind: "build" } : addressForBuildTarget(target.agreements), buildVerdict = buildVerdictAddress(openBuild, waiting), heading = targetProgress === void 0 || openBuild === void 0 ? void 0 : buildHeading(openBuild, targetProgress), buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title)), knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [], serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title])), singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : void 0, building = targetProgress !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped", agreedSubject = showBuild || address.kind === "verdict" || address.kind === "change" && card?.status === "confirmed" && (address.proposal === void 0 || address.proposal.revision === card.request_revision) && selected?.design !== void 0 && selected.design.revision.request_revision === card.request_revision, disconnected = sessionStatus === "ended" || reconnecting, showReconnectBanner = sessionStatus === "active" && readError !== null && !readError.workspaceReplaced, { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
+}, buildAdmission, pendingBuild?.operation === "add_to_build" ? pendingBuild.payload : void 0) : void 0, placedPress = placePressNotice(buildPress, shown2), buildErrorForView = buildError ?? (placedPress.build !== void 0 ? { message: pressNoticeText(placedPress.build, agreementRow) } : buildAdmission?.receivedOnOtherVisit === visit2 && buildRecovery?.message === void 0 ? { message: buildAdmission.message, externalBranchRecovery: buildAdmission.externalBranchRecovery } : void 0), buildAddress = target === void 0 ? { kind: "build" } : addressForBuildTarget(target.agreements), buildVerdict = buildVerdictAddress(openBuild, waiting), heading = targetProgress === void 0 || openBuild === void 0 ? void 0 : buildHeading(openBuild, targetProgress), buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title)), knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [], serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title])), singleServiceKey = knownContracts.length === 1 ? knownContracts[0]?.service_key : void 0, building = targetProgress !== void 0 && !targetProgress.paused && targetProgress.setup.progress.state !== "stopped", agreedSubject = showBuild || address.kind === "verdict" || address.kind === "change" && card?.status === "confirmed" && (address.proposal === void 0 || address.proposal.revision === card.request_revision) && selected?.design !== void 0 && selected.design.revision.request_revision === card.request_revision, disconnected = sessionStatus === "ended" || reconnecting, showReconnectBanner = sessionStatus === "active" && readError !== null && !readError.workspaceReplaced, { buildWork, guideWork, backgroundWork, stageAgents, working } = selectStageActivity(
 address,
 workspace,
 subjectError === null || selected?.design !== void 0 ? selected : null,
@@ -150371,6 +150493,8 @@ buildDesign,
 testFindings,
 testFindingsError,
 buildError: buildErrorForView,
+buildPress: placedPress.beside,
+pendingBuild,
 buildRecovery,
 agreementPhase,
 mergedDesign,

@@ -432,6 +432,7 @@ summary:focus-visible {
 .ui-alert > p { overflow-wrap: anywhere; }
 .ui-alert > p + p { margin-block-start: var(--s2); }
 .ui-alert > p + .ui-button { margin-block-start: var(--s3); }
+.ui-alert > .ui-button:has(+ p) { margin-block-end: var(--s3); }
 .ui-alert[data-variant="warning"] { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); }
 .ui-alert[data-variant="destructive"] {
   border-color: var(--danger);

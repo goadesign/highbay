@@ -10,7 +10,7 @@ import type { SetAsidePlace, SetAsideSelection } from "./features/build/set-asid
 import { WorkspaceBuildStage } from "./workspace-build-stage";
 import { WorkspaceCopyUpdates, type OpenCopyUpdateReview } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
-import { waitingBuildActions, workspaceBuildAction } from "./workspace-build-agreements";
+import { mergeCheckActions, waitingBuildActions, workspaceBuildAction } from "./workspace-build-agreements";
 import { WorkspaceDesignTab } from "./workspace-design-tab";
 import { proposalDocumentEditing } from "./workspace-document-editing";
 import type { buildStageWork } from "./features/build/build-model";
@@ -53,6 +53,7 @@ import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { BuildErrorNotice, designBuildRecovery } from "./workspace-build-admission";
+import { pressNoticeText, type BuildPressNotice } from "./workspace-build-unconfirmed";
 import type { CompanionController } from "./workspace-companion-controller";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
@@ -93,6 +94,11 @@ export interface WorkspaceStageBodyProps {
   testFindings: TestFindings | null;
   testFindingsError: string | undefined;
   buildError: BuildErrorNotice | undefined;
+  // buildPress is the notice for the last press of Run checks again, Retry
+  // build setup or Check again, while its control is shown.
+  buildPress: BuildPressNotice | undefined;
+  // pendingBuild is the person's build press whose reply is outstanding.
+  pendingBuild: BuildOperation | undefined;
   buildRecovery: ReturnType<typeof designBuildRecovery>;
   agreementPhase: "saving" | "adding" | undefined;
   mergedDesign: StudioSnapshot | null;
@@ -173,7 +179,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     mergeNotice, proposalArrival, address, workspace, disconnected, actionAvailability, buildAvailability, buildRunAction, showBuild, onPauseBuild,
     heading, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow, includedSetAside,
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
-    testFindings, testFindingsError, buildError, buildRecovery, agreementPhase,
+    testFindings, testFindingsError, buildError, buildPress, pendingBuild, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, proposalError, proposalPending,
     questionDraft, observeInlineDrafts, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
@@ -186,7 +192,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     openCopyReview,
   } = props;
   const disabled = actionAvailability !== "available";
-  const buildBusy = buildAvailability !== "available";
   const subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError);
 
   const { team, waiting } = workspace;
@@ -231,7 +236,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const { start, addWaiting } = waitingBuildActions(workspace, missingAgreementTitle, onUpdateBuild);
   const latestRun = targetProgress?.verification?.latest_attempt;
   const assembledCommit = targetProgress?.assembled_commit;
-  const agreementNames = new Intl.ListFormat("en");
   const agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
 
   const agreementAvailability = missingAgreementTitle ? "unavailable" : buildAvailability;
@@ -268,12 +272,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const setAside = setAsideAgreements.length === 0 ? null : (
       <ProjectSetAside agreements={setAsideAgreements} onNavigate={onNavigate} availability={agreementAvailability} />
     );
-    const mergeChecks = workspace.checkable_merges.map((merge) => ({
-      id: merge.id,
-      title: agreementNames.format(merge.agreements.map((agreement) => agreementRow(agreement).title)),
-      run: () => onUpdateBuild({ operation: "run_checks_again", payload: { target_id: merge.id } }),
-      disabled: buildBusy || missingAgreementTitle,
-    }));
+    const mergeChecks = mergeCheckActions(workspace, agreementRow, buildAvailability, missingAgreementTitle, pendingBuild, onUpdateBuild);
     const discover = projectDiscoverEntry({
       scope: draftScope, projectName, workspace, activeRepair, controller: adoption, disabled, composer, hasUnsavedRequest, planningDraftReady,
       requestSend,
@@ -298,6 +297,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         </>}
         setAside={setAside}
         mergeChecks={mergeChecks}
+        mergeCheckNotice={buildPress?.operation === "run_checks_again" ? pressNoticeText(buildPress, agreementRow) : undefined}
         onRetry={onRefresh}
       />
     );
@@ -321,6 +321,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         testFindings={testFindings}
         testFindingsError={testFindingsError}
         buildError={buildError}
+        buildPress={buildPress}
+        pendingBuild={pendingBuild}
         subjectError={subjectError?.message ?? null}
         actionAvailability={actionAvailability}
         buildAvailability={buildAvailability}

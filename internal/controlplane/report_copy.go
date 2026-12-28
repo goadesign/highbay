@@ -222,7 +222,7 @@ func (c *ControlPlane) recheckReportedTesterCopy(
 	}
 	pin, origin := c.reports.takeReportCopy(id)
 	if origin == reportCopyLost {
-		return c.refuseGoneReportCopy(id, review, retry, errReportCopyLost)
+		return c.refuseGoneReportCopy(ctx, id, review, retry, errReportCopyLost)
 	}
 	err = pin.Check()
 	var observation workingCopyObservation
@@ -241,21 +241,24 @@ func (c *ControlPlane) recheckReportedTesterCopy(
 	c.reports.returnReportCopy(id, pin)
 	switch {
 	case reportCopyGone(err):
-		return c.refuseGoneReportCopy(id, review, retry, err)
+		return c.refuseGoneReportCopy(ctx, id, review, retry, err)
 	case err != nil:
 		return workingCopyReadFailure(span, review.workerName(), review.role().Folder, retry, err)
 	}
-	return c.refuseGoneReportCopy(id, review, retry, c.finishWorkingCopyReview(ctx, workspace, review, observation))
+	return c.refuseGoneReportCopy(ctx, id, review, retry, c.finishWorkingCopyReview(ctx, workspace, review, observation))
 }
 
 // refuseGoneReportCopy answers Check again of review when err says the copy
 // the waiting report id was made in is gone (reportCopyGone), keeping the
 // review: a folder away from its path gets the same missing-copy refusal as
 // any review, naming retry, until it returns, and any other gone copy saves
-// id's could_not_run verdict. Any other err returns as it is. The caller
-// holds reportMu.
+// id's could_not_run verdict and answers with its reason, which the page
+// shows after reading the build again. A verdict whose save published but
+// failed to flush is a fault (buildEffectFault) naming the same reason, so
+// the page reads the build again instead of taking it as a refusal. Any
+// other err returns as it is. The caller holds reportMu.
 func (c *ControlPlane) refuseGoneReportCopy(
-	id reportIdentity, review selectedCopyReview, retry string, err error,
+	ctx context.Context, id reportIdentity, review selectedCopyReview, retry string, err error,
 ) error {
 	switch {
 	case !reportCopyGone(err):
@@ -266,6 +269,8 @@ func (c *ControlPlane) refuseGoneReportCopy(
 	verdict := reportCopyVerdict(err)
 	_, current, saveErr := c.reports.saveVerdict(id, verdict, "", false)
 	switch {
+	case current && saveErr != nil:
+		return buildEffectFault(ctx, saveErr, verdict.Reason+" Highbay saved this result, but "+publishedSaveCaveat(saveErr)+".")
 	case current:
 		return genhighbay.MakeConflict(errors.New(verdict.Reason))
 	case saveErr != nil:

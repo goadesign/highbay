@@ -5,6 +5,7 @@ import { deliveryRowLabel } from "../../domain/adoption";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
 import { baselineRepairUnderway, discardedRepairNotice } from "../../domain/test-repair";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview, WorkspaceProposal } from "../../types";
+import type { WorkspaceActionAvailability } from "../../workspace-route";
 
 // WorkspaceReference explains the design stages and when the agents need the user.
 export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) {
@@ -114,6 +115,18 @@ export function ProjectTabsHeader({
   );
 }
 
+// ProjectMergeCheck is Run checks again for one merged group of requests:
+// title names the group, and run sends the press for its merge. busy marks
+// the press whose reply is outstanding, and disabled a lasting restriction.
+export interface ProjectMergeCheck {
+  id: string;
+  title: string;
+  run: () => void;
+  availability: WorkspaceActionAvailability;
+  busy: boolean;
+  disabled: boolean;
+}
+
 interface ProjectHomeProps {
   workspace: WorkspaceOverview;
   mergeNotice?: ProjectMergeNotice;
@@ -122,7 +135,10 @@ interface ProjectHomeProps {
   composer: React.ReactNode;
   build: React.ReactNode;
   setAside: React.ReactNode;
-  mergeChecks: readonly { id: string; title: string; run: () => void; disabled: boolean }[];
+  mergeChecks: readonly ProjectMergeCheck[];
+  // mergeCheckNotice is the notice, naming its merge, for the last press of
+  // Run checks again while that merge still offers it.
+  mergeCheckNotice?: string;
   onNavigate: (address: WorkspaceAddress, review?: WorkspaceProposal) => void;
   onRetry: () => void;
 }
@@ -137,7 +153,7 @@ const changeStates: Record<WorkspaceChange["state"], string> = {
 // ProjectHome keeps the request at the same position as work bands arrive below it.
 export function ProjectHome({
   workspace, mergeNotice, adoptionPanel, adoptionFirst = true,
-  composer, build, setAside, mergeChecks, onNavigate, onRetry,
+  composer, build, setAside, mergeChecks, mergeCheckNotice, onNavigate, onRetry,
 }: ProjectHomeProps) {
   useLayoutEffect(() => {
     if (workspace.initializing_phase === undefined) restoreWorkReadingPlace();
@@ -234,10 +250,12 @@ export function ProjectHome({
           change={change} onNavigate={onNavigate}
           verdictRunID={change.run_id} />)}</ul>}
         {mergeChecks.length === 0 ? null : <div className="workspace-actions">
-          {mergeChecks.map(({ id, title, run, disabled }) => <WorkspaceWriteButton key={id} variant="secondary" onClick={run} disabled={disabled}>
+          {mergeChecks.map(({ id, title, run, availability, busy, disabled }) => <WorkspaceWriteButton key={id} variant="secondary"
+            onClick={run} availability={availability} busy={busy} disabled={disabled}>
             Run checks again for {title}
           </WorkspaceWriteButton>)}
         </div>}
+        {mergeCheckNotice === undefined ? null : <p role="status">{mergeCheckNotice}</p>}
       </section>}
       {setAside}
     </WorkspaceStage>

@@ -15,7 +15,9 @@ import (
 )
 
 // RunChecksAgain starts a checks-only build at the checked-out project commit
-// and retains the earlier merge under its original target.
+// and retains the earlier merge under its original target. Once the build is
+// saved, its setup runs even when the save's flush failed, and every later
+// failure is a fault, never a declared refusal saying that nothing changed.
 func (c *ControlPlane) RunChecksAgain(
 	ctx context.Context, p *genhighbay.RunChecksAgainPayload,
 ) (*genhighbay.BuildTargetProgress, error) {
@@ -125,13 +127,18 @@ func (c *ControlPlane) RunChecksAgain(
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
-	saved, err := c.saveChecksOnlyBuild(work, state, merge, original, principal.ID, repo, branch, commit, number)
-	if err != nil {
-		return nil, err
+	saved, saveErr := c.saveChecksOnlyBuild(work, state, merge, original, principal.ID, repo, branch, commit, number)
+	if !savePublished(saveErr) {
+		return nil, saveErr
 	}
 	prepareErr := c.prepareInitialBuildTarget(work, team, saved, workspace, repo)
 	release()
-	return c.startPreparedBuildWorkers(accepted, team, saved.AttemptID, prepareErr)
+	progress, err := c.startPreparedBuildWorkers(accepted, team, saved.AttemptID, prepareErr)
+	if saveErr != nil {
+		return nil, buildEffectFault(accepted, saveErr,
+			"Highbay opened a checks-only build for these changes, but "+publishedSaveCaveat(saveErr)+".")
+	}
+	return progress, err
 }
 
 // checksAgainRefusal distinguishes a known ineligible target or agreement
@@ -236,7 +243,9 @@ func verifiedChecksOnly(target *buildTarget, req verifyrun.Request) *bool {
 }
 
 // saveChecksOnlyBuild compares the exact checkout and previous build before
-// saving a new numbered build whose generated base is the current commit.
+// saving a new numbered build whose generated base is the current commit. A
+// save that failed before publishing the record is unavailable: it saved
+// nothing. A published save returns saved with the save's own error.
 func (c *ControlPlane) saveChecksOnlyBuild(
 	ctx context.Context, observed projectBuilds, merge *buildMerge,
 	original *buildTarget, owner, repo, branch, commit string, number int,
@@ -283,7 +292,11 @@ func (c *ControlPlane) saveChecksOnlyBuild(
 		state.finishCurrentBuild(merge)
 	}
 	state.Current = &saved
-	return saved, c.cards.saveProjectBuilds(state)
+	err = c.cards.saveProjectBuilds(state)
+	if !savePublished(err) {
+		return buildFile{}, genhighbay.MakeUnavailable(err)
+	}
+	return saved, err
 }
 
 // checksCurrentProject requires the exact project commit accepted when the

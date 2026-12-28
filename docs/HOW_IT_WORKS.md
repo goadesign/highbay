@@ -787,6 +787,17 @@ is still running in your own terminal, Highbay shows it so you can stop it
 there. **Resume** continues from the saved work. If setup stopped halfway,
 **Retry build setup** retries the same accepted target.
 
+If Highbay carries out **Retry build setup**, **Run checks again** or
+**Check again** but can't finish saving the result, Build says what took
+effect and what is at risk, for example that restarting the computer can undo
+the retry. The message stays under the button you pressed, or moves to the top
+of Build once that button is gone, and a message about **Run checks again**
+names the changes it checked. If the page loses the reply, it says
+Highbay couldn't confirm whether the action ran, until the build shows what
+happened; when the checks did start, Build opens them. Pressing again is safe:
+Highbay refuses a retry of a finished setup and new checks while a build is
+open.
+
 When a worker Highbay started ends while it still has an unread assignment,
 Highbay automatically tries once to resume it for that assignment and keeps
 recovery prompts quiet while the restart is underway. If the worker still

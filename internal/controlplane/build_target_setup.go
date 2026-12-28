@@ -9,11 +9,16 @@ import (
 	"strings"
 
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
+
+// buildReadAfterAction is the answer to an owner's build action when the
+// read of the build that follows the action failed.
+const buildReadAfterAction = "Highbay couldn't read the build after this action."
 
 // StartBuildWorkers asks the team owner to start missing workers for the
 // accepted target. A process-start failure leaves the saved setup ready.
@@ -62,10 +67,10 @@ func (c *ControlPlane) FinishBuildSetup(
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
-	saved, priorStep, err := c.restartBuildSetup(work, string(p.TargetID))
-	if err != nil {
+	saved, priorStep, saveErr := c.restartBuildSetup(work, string(p.TargetID))
+	if !savePublished(saveErr) {
 		release()
-		return nil, err
+		return nil, saveErr
 	}
 	var prepareErr error
 	switch {
@@ -81,11 +86,31 @@ func (c *ControlPlane) FinishBuildSetup(
 		prepareErr = c.resumeInitialBuildTarget(work, team, saved)
 		release()
 	}
-	return c.startPreparedBuildWorkers(accepted, team, string(p.TargetID), prepareErr)
+	progress, err := c.startPreparedBuildWorkers(accepted, team, string(p.TargetID), prepareErr)
+	if saveErr != nil {
+		return nil, buildEffectFault(accepted, saveErr,
+			"Highbay retried this build's setup, but "+publishedSaveCaveat(saveErr)+".")
+	}
+	return progress, err
+}
+
+// buildEffectFault answers an owner's build action that already changed the
+// build when Highbay cannot report what that change led to. It is never a
+// declared refusal, which says that nothing changed, so the page reads the
+// build again. message says, in the owner's words, what took effect; err,
+// which can name the cards folder, goes only to the call's span.
+func buildEffectFault(ctx context.Context, err error, message string) error {
+	span := trace.SpanFromContext(ctx)
+	span.RecordError(err)
+	span.SetStatus(codes.Error, message)
+	return goa.Fault("%s", message)
 }
 
 // startPreparedBuildWorkers starts workers after releasing the copy turns.
 // The owner still receives a ready target if a worker cannot be started.
+// Every caller saved the target first, so a preparation that failed without
+// a saved stopped setup (the server stopping, or a failed or unflushed save of
+// its outcome) is a fault, never a refusal saying that nothing changed.
 func (c *ControlPlane) startPreparedBuildWorkers(
 	ctx context.Context, team Team, targetID string, prepareErr error,
 ) (*genhighbay.BuildTargetProgress, error) {
@@ -94,10 +119,7 @@ func (c *ControlPlane) startPreparedBuildWorkers(
 		return nil, err
 	}
 	if prepareErr != nil && progress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindStopped {
-		if fault, ok := prepareErr.(*goa.ServiceError); ok && fault.Fault {
-			return nil, fault
-		}
-		return nil, genhighbay.MakeUnavailable(prepareErr)
+		return nil, buildEffectFault(ctx, prepareErr, "Highbay saved this build, but couldn't finish saving the outcome of its setup.")
 	}
 	if progress.Paused {
 		if progress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindPreparing {
@@ -147,14 +169,30 @@ func (c *ControlPlane) resumeInitialBuildTarget(ctx context.Context, team Team, 
 	return c.prepareInitialBuildTarget(ctx, team, saved, workspace, repo)
 }
 
-// readBuildTarget pairs the saved target with observed workers for a response.
-// It refuses an intervening target change, including while reading team state.
+// readBuildTarget answers an owner's build action with the saved target and
+// its observed workers. Every caller reads after an action that can have
+// changed the build (a save, a worker start or stop), so the only declared
+// refusal is a typed change of target (BuildTargetChanged); any other failed
+// read is a fault, never a refusal saying that nothing changed.
 func (c *ControlPlane) readBuildTarget(
+	ctx context.Context, team Team, targetID string,
+) (*genhighbay.BuildTargetProgress, error) {
+	progress, err := c.observeBuildTarget(ctx, team, targetID)
+	var changed *genhighbay.BuildTargetChanged
+	if err != nil && !errors.As(err, &changed) {
+		return nil, buildEffectFault(ctx, err, buildReadAfterAction)
+	}
+	return progress, err
+}
+
+// observeBuildTarget pairs the saved target with observed workers. It refuses
+// an intervening target change, including while reading team state.
+func (c *ControlPlane) observeBuildTarget(
 	ctx context.Context, team Team, targetID string,
 ) (*genhighbay.BuildTargetProgress, error) {
 	observed, err := team.ReadWorkspaceTeam(ctx)
 	if err != nil {
-		return nil, genhighbay.MakeUnavailable(err)
+		return nil, err
 	}
 	workspace := c.currentWorkspaceDir()
 	c.mu.RLock()
@@ -165,10 +203,10 @@ func (c *ControlPlane) readBuildTarget(
 	}
 	record, found, err := c.cards.load(saved.ChangeID)
 	if err != nil {
-		return nil, genhighbay.MakeUnavailable(err)
+		return nil, err
 	}
 	if !found {
-		return nil, genhighbay.MakeUnavailable(errors.New("open build has no change card"))
+		return nil, errors.New("open build has no change card")
 	}
 	disposition := genhighbay.BuildDispositionKindBuilding
 	if passingTargetRun(saved, eligibleBuildRuns(saved, runs)) != nil {
@@ -203,10 +241,11 @@ func (c *ControlPlane) restartBuildSetup(ctx context.Context, targetID string) (
 		}
 	}
 	saved.TargetSetup = buildTargetSetup{State: "preparing", Step: nextStep}
-	if err := c.cards.saveOpenBuild(saved); err != nil {
+	err = c.cards.saveOpenBuild(saved)
+	if !savePublished(err) {
 		return buildFile{}, "", genhighbay.MakeUnavailable(fmt.Errorf("save setup retry: %w", err))
 	}
-	return saved, priorStep, nil
+	return saved, priorStep, err
 }
 
 // resumeSavedBuildSetup continues accepted preparation after a process

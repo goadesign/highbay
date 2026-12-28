@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -16,7 +17,11 @@ import (
 )
 
 // TestFinishBuildSetupKeepsWork interrupts setup after the actual working
-// copies exist, then retries and reads the same target from the service.
+// copies exist, then retries and reads the same target from the service. A
+// retry whose save fails before it publishes runs nothing and is the
+// declared unavailable. A retry whose save published but did not flush still
+// prepares the target, and its answer is a fault, never a refusal. So is a
+// setup that failed but whose stop Highbay couldn't save.
 func TestFinishBuildSetupKeepsWork(t *testing.T) {
 	t.Parallel()
 	repo, team, cp := newStudioBuildHarness(t)
@@ -62,11 +67,23 @@ func TestFinishBuildSetupKeepsWork(t *testing.T) {
 	require.NoError(t, os.WriteFile(edit, []byte("package unfinished\n"), 0o600))
 
 	team.register = register
-	finished, err := cp.FinishBuildSetup(ctx, &genhighbay.FinishBuildSetupPayload{TargetID: stopped.Target.ID})
-	require.NoError(t, err)
+	retry := &genhighbay.FinishBuildSetupPayload{TargetID: stopped.Target.ID}
+	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
+	require.NoError(t, os.Mkdir(staging, 0o700))
+	_, err = cp.FinishBuildSetup(ctx, retry)
+	assertRefused(t, err, "unavailable")
+	assert.Equal(t, stopped, mustStartedBuild(t, cp, ctx, card.ChangeID).TargetProgress)
+	require.NoError(t, os.Remove(staging))
+	failNextBuildFlush(cp)
+	_, err = cp.FinishBuildSetup(ctx, retry)
+	assertRefusalSays(t, err, "fault", "a disk error means restarting this computer can undo it")
+	finished := mustStartedBuild(t, cp, ctx, card.ChangeID).TargetProgress
 	assert.Equal(t, stopped.Target, finished.Target)
 	assert.Equal(t, genhighbay.BuildSetupStateKindReady, finished.Setup.Progress.Kind())
-	assert.Equal(t, finished, mustStartedBuild(t, cp, ctx, card.ChangeID).TargetProgress)
+	owned, err := cp.ownedTeam(ctx)
+	require.NoError(t, err)
+	_, err = cp.startPreparedBuildWorkers(ctx, owned, string(stopped.Target.ID), errors.New("outcome save failed"))
+	assertRefusalSays(t, err, "fault", "couldn't finish saving the outcome of its setup")
 	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 0)))
 	contents, err := os.ReadFile(edit)
 	require.NoError(t, err)
@@ -181,4 +198,33 @@ func TestBuildTargetStartWorkersAcceptsWorkAndResumesCleanly(t *testing.T) {
 	require.True(t, found)
 	saved.TargetSetup = buildTargetSetup{State: "preparing", Step: ""}
 	require.ErrorContains(t, validateBuildTargets(saved), "unknown step")
+}
+
+// TestReadAfterABuildAction reads the build after an owner's action. A failed
+// read is a fault, never the declared unavailable that says nothing changed,
+// and a change of target stays the typed target_changed refusal.
+func TestReadAfterABuildAction(t *testing.T) {
+	t.Parallel()
+	team := &teamServiceFixture{}
+	cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: "alice@example.com", Service: team}})
+	user := asCaller("alice@example.com", CallerUser)
+	a := orderedAgreementFixture(t, cp, "a-refunds")
+	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: a.ChangeID})
+	require.NoError(t, err)
+	saved := numberedTargetFixture(t, cp, card, 1)
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+
+	_, err = cp.readBuildTarget(t.Context(), failingTeamRead{team}, saved.AttemptID)
+	assertRefusalSays(t, err, "fault", buildReadAfterAction)
+	_, err = cp.readBuildTarget(t.Context(), team, strings.Repeat("f", 32))
+	var changed *genhighbay.BuildTargetChanged
+	assert.ErrorAs(t, err, &changed)
+}
+
+// failingTeamRead is a team whose read of the workspace's team fails.
+type failingTeamRead struct{ Team }
+
+// ReadWorkspaceTeam fails as a team that cannot be read does.
+func (failingTeamRead) ReadWorkspaceTeam(context.Context) (WorkspaceTeam, error) {
+	return WorkspaceTeam{}, errors.New("team read failed")
 }

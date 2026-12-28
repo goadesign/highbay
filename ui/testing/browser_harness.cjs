@@ -2694,8 +2694,10 @@ async function runWorkingCopyReviewScenario(dt, input) {
   await wait(`(() => {
     const action = ${checkAgain};
     if (!action?.checkVisibility({ visibilityProperty: true })) return false;
+    // The label's own text: a busy label's span and its hidden reserve are
+    // boxes of their own, not lines of the text a reader sees.
     const text = document.createRange();
-    text.selectNodeContents(action);
+    text.selectNodeContents(action.querySelector('.ui-button-label'));
     return action.textContent.trim() === 'Check again' && text.getClientRects().length === 1;
   })()`, "Check again did not fit on one line beside the open file list at 824px");
   await captureBriefScreens(tab, input.capture_directory, "build-working-copy-files");
