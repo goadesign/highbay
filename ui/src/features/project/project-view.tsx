@@ -302,9 +302,14 @@ function ProjectChangeRow({ change, state, proposalRevision, review, verdictRunI
         {kept ? <>
           <span className="project-kept-proposal"><strong>{change.summary}</strong><span>{state}</span></span>
           <span className="project-kept-open">Open</span>
-        </> : <>
+        </> : state === undefined ? (
           <strong>{change.summary}</strong>
-          {state === undefined ? null : <span className="project-row-end">{state} <Icon name="chevron" /></span>}
+        ) : <>
+          <span className="project-row-body">
+            <strong>{change.summary}</strong>
+            <span className="project-row-end">{state}</span>
+          </span>
+          <Icon name="chevron" />
         </>}
       </WorkspaceLink>
     </li>

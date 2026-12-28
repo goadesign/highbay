@@ -37074,6 +37074,12 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
       assert.equal(trayRows.length, 1, `Needs you renders exactly one row for ${expectedLabel}`);
       const trayRow = trayRows[0];
       assert.ok(workRow !== undefined && trayRow !== undefined, `Work and Needs you render ${expectedLabel}`);
+      assert.equal(workRow.querySelector(":scope > .project-row-body > .project-row-end") !== null, true,
+        "Work row places title and status in .project-row-body");
+      assert.equal(workRow.querySelector(':scope > [data-icon="chevron"]') !== null, true,
+        "Work row keeps chevron as a direct trailing child for right-rail alignment");
+      assert.equal(workRow.querySelector('.project-row-end [data-icon="chevron"]'), null,
+        "Work row never nests chevron inside wrapping status text");
       assert.match(workRow.textContent, new RegExp(expectedLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
       assert.match(trayRow.textContent, new RegExp(expectedLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
       if (separateRepair.type === "revising_feature") {
