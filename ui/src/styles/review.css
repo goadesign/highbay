@@ -483,3 +483,72 @@
   line-height: 1.45;
   color: var(--muted);
 }
+
+.proposal-architecture {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.proposal-architecture-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.proposal-architecture-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.proposal-architecture-copy {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.proposal-architecture-imports,
+.proposal-architecture-repair,
+.proposal-architecture-note,
+.proposal-architecture-choice,
+.proposal-architecture-separate,
+.proposal-architecture-feedback {
+  display: grid;
+  gap: var(--s2);
+}
+
+.proposal-architecture-choice {
+  padding-block-start: var(--s3);
+  border-block-start: 1px solid var(--border);
+}
+
+.proposal-architecture-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  min-block-size: 44px;
+  padding-block: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.proposal-architecture-consent > .ui-checkbox {
+  margin-block-start: 2px;
+}
+
+.proposal-architecture-separate {
+  padding-block-start: var(--s3);
+  border-block-start: 1px solid var(--border);
+  justify-items: start;
+}

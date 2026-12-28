@@ -229,13 +229,13 @@ func TestDesignChangeRequestRefreshUsesItsAssignment(t *testing.T) {
 	mismatched := *snapshot.assignment
 	mismatched.opID = "other-evaluation"
 	cp.mu.Lock()
-	verifyErr := cp.verifyAssignedStoryRefresh(&mismatched)
+	verifyErr := cp.verifyAssignedStoryRefresh(t.Context(), &mismatched)
 	cp.mu.Unlock()
 	require.ErrorContains(t, verifyErr, "the assigned evaluation changed")
 	require.NoError(t, os.Rename(work.InputDirectory, movedSource))
 	require.NoError(t, os.Mkdir(work.InputDirectory, 0o700))
 	cp.mu.Lock()
-	verifyErr = cp.verifyAssignedStoryRefresh(snapshot.assignment)
+	verifyErr = cp.verifyAssignedStoryRefresh(t.Context(), snapshot.assignment)
 	cp.mu.Unlock()
 	require.ErrorContains(t, verifyErr, "the assigned source folder changed")
 	require.NoError(t, os.Remove(work.InputDirectory))

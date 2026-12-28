@@ -23,6 +23,10 @@ type (
 		questions      []proposalQuestion
 		reviewRecovery *genhighbay.ReviewRecovery
 		agreementState string
+		// separateRepair is the accepted drawing review and its current step.
+		separateRepair genhighbay.SeparateArchitectureRepair
+		// architectureChoice is an owner action on a proposal waiting for Agreement.
+		architectureChoice string
 	}
 
 	// proposalQuestion is one open question of a proposal, keyed the way Needs
@@ -84,8 +88,8 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 	}
 	for _, row := range overview.Designing {
 		if row.State == "proposal" {
-			if reading.adoption != nil && err == nil && c.initPhase.Load() == nil {
-				if rowErr := c.addProposalStart(row, reading); rowErr != nil {
+			if err == nil && c.initPhase.Load() == nil {
+				if rowErr := c.addProposalStart(ctx, row, reading); rowErr != nil {
 					span.RecordError(rowErr)
 					span.SetStatus(codes.Error, "read proposal request")
 				}
@@ -98,7 +102,18 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 			if overview.Migration != nil && overview.Migration.FeatureChangeID != nil && *overview.Migration.FeatureChangeID == row.ChangeID {
 				migration = overview.Migration
 			}
-			row.Actions = c.briefActions(brief, reading, migration)
+			work, proposed, actionErr := c.readArchitectureBriefWork(brief)
+			if actionErr == nil {
+				var actions *genhighbay.BriefActions
+				actions, actionErr = c.architectureAwareBriefActions(ctx, brief, work, proposed, reading, migration)
+				if actionErr == nil {
+					row.Actions = actions
+				}
+			}
+			if actionErr != nil {
+				span.RecordError(actionErr)
+				span.SetStatus(codes.Error, "read request actions")
+			}
 		}
 	}
 	return overview, err
@@ -107,14 +122,22 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 // addProposalStart gives a proposal's Work row in first use its request's
 // delivery and, when the proposal was drafted on an earlier commit, the
 // Start that the request's own page also offers (cardOffersStart).
-func (c *ControlPlane) addProposalStart(row *genhighbay.WorkspaceChange, reading adoptionReading) error {
+func (c *ControlPlane) addProposalStart(
+	ctx context.Context, row *genhighbay.WorkspaceChange, reading adoptionReading,
+) error {
 	brief, found, err := c.lookupOwnedBrief(c.team.Owner, row.ChangeID)
 	if err != nil || !found {
 		return err
 	}
-	row.Delivery = brief.deliveryResult()
-	row.Actions = &genhighbay.BriefActions{Start: c.cardOffersStart(brief, reading), Notice: "none"}
-	return nil
+	work, proposed, err := c.readArchitectureBriefWork(brief)
+	if err != nil || !proposed || reading.adoption == nil && work.state != architectureBriefRefresh {
+		return err
+	}
+	actions, err := c.architectureAwareBriefActions(ctx, brief, work, proposed, reading, nil)
+	if err == nil {
+		row.Delivery, row.Actions = brief.deliveryResult(), actions
+	}
+	return err
 }
 
 // waitingAgreementDetails exposes required fixes only when their exact
@@ -359,8 +382,9 @@ func (c *ControlPlane) appendProposalRequests(
 	row *genhighbay.WorkspaceChange,
 ) error {
 	card := record.latest().card
-	request, err := c.proposalRequest(ctx, state.records, state.storyEvaluation.State, record, overview.Team)
+	request, err := c.proposalRequest(ctx, state.records, record, overview.Team)
 	row.ReviewRecovery = request.reviewRecovery
+	row.SeparateRepair = request.separateRepair
 	deferral := row.Deferral
 	if deferral != nil {
 		deferral.AgreementReady = request.agreementState == "ready"
@@ -383,6 +407,11 @@ func (c *ControlPlane) appendProposalRequests(
 			}),
 		})
 	}
+	if request.architectureChoice != "" && deferral == nil {
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
+			Request: genhighbay.NewWorkspaceRequestProposal(proposal),
+		})
+	}
 	if err != nil || (request.agreementState != "ready" && request.agreementState != "skeptic_running") {
 		return err
 	}
@@ -400,12 +429,11 @@ func (c *ControlPlane) appendProposalRequests(
 // for confirmation, asks of its owner now. GetWorkspace lists the result in
 // Needs you and ready proposals, and ProjectStatus names it. records are the
 // owner's cards whose original brief can be read, the cards GetWorkspace
-// shows, and storyState is the owner's current Story evaluation state, which
-// only the owner's active proposal among them reads. When an agreement read
+// shows. The proposal reads the evaluation for its own draft source. When an agreement read
 // fails, the questions found before it come back with the error. The caller
 // must not hold c.mu.
 func (c *ControlPlane) proposalRequest(
-	ctx context.Context, records []storedChangeCard, storyState string, record storedChangeCard,
+	ctx context.Context, records []storedChangeCard, record storedChangeCard,
 	team *genhighbay.TeamSnapshot,
 ) (proposalRequest, error) {
 	var request proposalRequest
@@ -512,13 +540,30 @@ func (c *ControlPlane) proposalRequest(
 	if len(pending) != 0 {
 		questionBlocksAgreement = true
 	}
-	if questionBlocksAgreement || record.designUpdateAgreementBlocker() != nil {
+	c.mu.RLock()
+	architectureBlocker, err := c.architectureAgreementBlocker(ctx, record)
+	if err == nil && architectureBlocker != nil && record.activeArchitectureRepair() != nil {
+		request.separateRepair, err = c.separateArchitectureRepair(ctx, record, revision, true)
+		switch request.separateRepair.Kind() {
+		case genhighbay.SeparateArchitectureRepairKindReadyToContinue:
+			request.architectureChoice = "Continue this feature so the Architect can refresh the proposal on the merged drawings."
+		case genhighbay.SeparateArchitectureRepairKindCheckoutChanged:
+			request.architectureChoice = "Open the feature proposal to see the branch and commit the drawing review needs."
+		case genhighbay.SeparateArchitectureRepairKindLandingUnavailable:
+			request.architectureChoice = "Highbay couldn’t confirm the merge. Open the drawing review to check it."
+		}
+	} else if err == nil && architectureBlocker != nil && architectureBlocker.TargetKey == nil {
+		request.architectureChoice = architectureBlocker.Message
+	}
+	c.mu.RUnlock()
+	if err != nil {
+		return request, err
+	}
+	if questionBlocksAgreement || architectureBlocker != nil || record.designUpdateAgreementBlocker() != nil {
 		return request, nil
 	}
-	var opState string
-	if isActiveWorkspaceProposal(records, record.owner, card.ChangeID) {
-		opState = storyState
-	}
+	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
+	opState, _ := c.proposalOpState(records, record.owner, card.ChangeID, wsDir, wsDev, wsIno)
 	if opState == storyRefreshStateRunning || opState == storyRefreshStateFailed {
 		return request, nil
 	}
@@ -538,10 +583,16 @@ func (c *ControlPlane) proposalRequest(
 		diagnostics = agreementDesignDiagnostics(baseline, workflow, serviceChanges, diagnostics)
 		revision.skepticFindings = record.skepticFindingsOnRevision(revision, revision.skepticFindings)
 		readiness := computeAgreementFromWorkflow(
-			revision, workflow, assessment, baseline.workflow, serviceChanges,
+			revision, workflow, assessment, baseline, serviceChanges,
 			refreshState, diagnostics, nil,
 		)
 		request.agreementState = readiness.State
+		for _, blocker := range readiness.Blockers {
+			if blocker.Kind == "architecture_choice" {
+				request.architectureChoice = blocker.Message
+				break
+			}
+		}
 		return request, nil
 	}
 	request.agreementState = "ready"

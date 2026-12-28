@@ -498,8 +498,14 @@ func publishLayoutEvalProgram(ctx context.Context, evalDir, service, content str
 func fixtureServiceInventory(t *testing.T, service string) string {
 	t.Helper()
 	data, err := json.Marshal(importguard.Inventory{
-		service: {ServiceLocation: importguard.HighbayServiceLocation(service), ServicePackage: "gen/" + service,
-			Generated: []string{}, Clients: []string{}},
+		service: {
+			ServiceLocation: importguard.HighbayServiceLocation(service),
+			ServicePackageOwnership: importguard.ServicePackageOwnership{
+				ServicePackage: "gen/" + service,
+				Generated:      []string{},
+				Clients:        []string{},
+			},
+		},
 	})
 	require.NoError(t, err)
 	return string(data)

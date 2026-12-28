@@ -872,6 +872,10 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 			query.Set("request_revision", card.RequestRevision)
 			query.Set("expected_commit", strings.Repeat("a", 40))
 			query.Set("path", "README.md")
+		case "list_proposal_import_files", "get_proposal_import_file":
+			query.Set("request_revision", card.RequestRevision)
+			query.Set("expected_commit", strings.Repeat("a", 40))
+			query.Set("path", "services/shop/worker.go")
 		case "list_proposal_command_files":
 			query.Set("service_key", "shop")
 		case "get_proposal_command_file":

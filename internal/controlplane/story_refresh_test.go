@@ -338,7 +338,7 @@ func TestStoryRefreshRecordsFailureAfterReplacement(t *testing.T) {
 	cp.storyRefreshMu.Unlock()
 	ctx, cancel := context.WithCancel(t.Context())
 	cp.work.begin(storyRefreshWork)
-	cp.runStoryRefresh(ctx, cancel, time.Minute, key, old, nil)
+	cp.runStoryRefresh(ctx, cancel, time.Minute, key, old, false)
 	cp.storyRefreshMu.Lock()
 	observed, diagnostic := cp.storyRefreshes[key], old.diagnostic
 	cp.storyRefreshMu.Unlock()

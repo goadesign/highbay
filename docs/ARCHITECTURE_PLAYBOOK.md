@@ -939,19 +939,22 @@ service.
 
 ### The import guard
 
-After Story refresh resolves every service location, the control plane asks
-`internal/importguard` to check the draft's service-design imports against
-the project commit used for evaluation. The guard applies every import rule
-that the service locations decide, such as a design importing another
-service's runtime package or a package outside the
-[shared constants rule](REFERENCE.md#shared-constants), and reads only the
-referenced packages. A design in a `services/<folder>/design/` folder that no
-service location covers gets the same design rules with no service, as in
-Build. The control plane applies the same
-[reviewed exceptions](REFERENCE.md#existing-service-import-exceptions) as
-Build. A new violation fails the refresh before the Architect can propose the
-draft. Build still checks the full service source, including imports of
-generated packages, against generated ownership.
+After Story refresh resolves every service location, `internal/importguard`
+checks service-design imports against the evaluated locations and any
+generated package ownership available in the same Goa evaluation. It reads
+referenced packages at the project commit used for evaluation. A design in a
+`services/<folder>/design/` folder that no service location covers uses the
+same design rules with no service, as in Build. Highbay applies the
+[reviewed exceptions](REFERENCE.md#existing-service-import-exceptions), and a
+new or edited violation fails the refresh.
+
+An unchanged committed occurrence can wait for the consuming proposal's
+comparison. That request's owner and current checkout determine whether the
+Architect can submit it for review. Highbay compares the original and
+proposed ownership of the committed source, with the evaluated draft's exact
+findings. The owner accepts any required decision during Agreement. Build
+still checks the full service source against the generated inventory and
+the approvals that apply to the checked commit.
 
 Generation writes `gen/highbay_imports.json`: for each service, its own
 generated package, the shared generated packages it uses, and its client
@@ -1002,11 +1005,43 @@ for the first draft and its review. A package outside the conventional design
 directories adds its Go source and declared embeds to the contract staged for
 Build and the Tester. The same package is subject to the design import rule.
 
+When the Architect proposes a first change for an authorized Goa commit, the
+control plane reads authored view coverage from the two evaluated designs. It
+uses the package ownership computed by the Goa generator for each design to
+check the same committed source files. The Change Card stores the original
+normalized rules for later revisions on that commit and the exact new findings
+with each proposal. Work, Studio and Agreement read the saved review. When the
+evidence calls for a choice, the proposal revision identifies the commit,
+relevant view coverage and findings the person can accept.
+
 The project server reads that decision and the check's evidence for each
 build. It supplies the [reviewed occurrences](REFERENCE.md#existing-service-import-exceptions)
 still present in the starting commit to slice checks, rechecks of carried work,
-and the checks for Verify and Live. The candidate cannot grant itself an
-exception. A project without a reviewed check gets the full set of rules.
+and the checks for Verify and Live. For a proposal's architecture decision, the
+server reads the exact confirmed agreement in the target or an earlier target
+that landed in the current commit's history. It checks the authorized folder
+and follows each accepted occurrence through the intervening commits. When
+approvals overlap, the largest approved occurrence count applies. Every
+candidate uses the import rules and these saved decisions.
+
+When the owner chooses a separate repair of the committed Model, the
+original Change Card records the repair's identity, starting branch and
+commit. Highbay saves the repair brief first so it can reuse its ID and
+submission time after an interrupted save. Work, the request page and
+delivery wait for the original Change Card to record the accepted choice.
+The Architect opens the repair brief to get a private draft prepared from the
+accepted commit's saved design. Highbay retains this working folder with the
+brief and evaluates it under the repair's own ID. The repair's saved design
+has its own version history, so the feature's unpublished design never
+becomes a prerequisite for agreeing to the repair.
+The repair uses the ordinary numbered Build and verification
+result and reuses the starting design's finished Flow. Before publishing its
+first generated base, the server checks that
+the evaluated Model shows the missing drawings with the same interactions
+and that the exact Git tree changes only the Model declarations and their
+generated drawings. The reviewed Merge records the exact landing. The original
+proposal holds Agreement until the owner continues from that landing and the
+Architect saves a proposal evaluated on its commit.
 
 ### Change Cards and builds
 

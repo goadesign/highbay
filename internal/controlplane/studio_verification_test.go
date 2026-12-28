@@ -944,9 +944,11 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 	for _, key := range []string{"intake", "triage", "audit"} {
 		inventory[key] = importguard.Service{
 			ServiceLocation: importguard.HighbayServiceLocation(key),
-			ServicePackage:  "gen/" + key,
-			Generated:       []string{},
-			Clients:         []string{},
+			ServicePackageOwnership: importguard.ServicePackageOwnership{
+				ServicePackage: "gen/" + key,
+				Generated:      []string{},
+				Clients:        []string{},
+			},
 		}
 	}
 	inventoryJSON, err := json.Marshal(inventory)

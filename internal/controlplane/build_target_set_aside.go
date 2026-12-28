@@ -152,6 +152,13 @@ func (c *ControlPlane) restoreAgreement(principal Principal, agreement buildAgre
 	if _, err := c.ownedCard(principal, agreement.ChangeID); err != nil {
 		return err
 	}
+	brief, _, err := c.cards.loadBrief(agreement.ChangeID)
+	if err != nil {
+		return err
+	}
+	if err := c.cards.requireArchitectureRepairAuthority(brief); err != nil {
+		return err
+	}
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
 		return err

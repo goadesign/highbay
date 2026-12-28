@@ -36,6 +36,7 @@ export { Icon } from "./icon";
 export { ModalDialog } from "./dialog";
 export { DetailPane, type DetailPanePlace, type DetailPaneProps } from "./detail-pane";
 export { SourceCode } from "./source-code";
+export { ServiceImportSource } from "./service-import-source";
 export { FileComparison, FileVersion } from "./file-text";
 export {
   FileReviewPager, FileReviewRows, FileReviewTabs, FileReviewVersions,

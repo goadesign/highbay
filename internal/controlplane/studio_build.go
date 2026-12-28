@@ -288,6 +288,9 @@ func (c *ControlPlane) startStudioBuild(
 	if err == nil {
 		err = work.Err()
 	}
+	if err == nil {
+		_, err = c.cards.architectureRepairForBuild(target)
+	}
 	if err == nil && !reflect.DeepEqual(rechecked.madeFrom, checkedHistory) {
 		err = genhighbay.MakeConflict(errors.New("The agreed revision's saved design provenance changed while this build was being prepared. Read the change and build again."))
 	}
@@ -486,6 +489,12 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	previousBuild buildFile,
 ) (_ string, _ []string, resultErr error) {
 	projectCommit := target.ProjectCommit
+	c.mu.RLock()
+	repair, err := c.cards.architectureRepairForBuild(target)
+	c.mu.RUnlock()
+	if err != nil {
+		return "", nil, err
+	}
 	agreedFiles, entryDir, err := c.cards.readDesignCommit(ctx, revision.designCommit)
 	if err != nil {
 		return "", nil, fmt.Errorf("read the agreed design: %w", err)
@@ -543,6 +552,13 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	if err != nil {
 		return "", nil, fmt.Errorf("read the project design: %w", err)
 	}
+	if repair != nil {
+		if err := c.cards.keepUnchangedDrawingSources(
+			ctx, revision.baselineDesignCommit, revision.designCommit, entryDir, previous, authored,
+		); err != nil {
+			return "", nil, fmt.Errorf("read the agreed drawing changes: %w", err)
+		}
+	}
 	previousAssets := designeval.SourceFromRoot(root)
 	assetChanges, err := changedEmbeddedDesignPaths(ctx, previous, previousAssets, authored, agreedAssets, entryDir)
 	if err != nil {
@@ -568,7 +584,11 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		slices.Sort(affected)
 		affected = slices.Compact(affected)
 	}
-	if generation == 0 && len(affected) == 0 && !studioFlowsOrExamplesChanged(previousEval, revision.systemEval) {
+	if repair != nil {
+		if err := checkArchitectureRepairDesign(previousEval, revision.systemEval, len(affected)); err != nil {
+			return "", nil, err
+		}
+	} else if generation == 0 && len(affected) == 0 && !studioFlowsOrExamplesChanged(previousEval, revision.systemEval) {
 		return "", nil, genhighbay.MakeUnprocessable(errors.New(
 			"No service contracts, specifications, flows, or examples changed from the base commit; revise the Change Card before starting a build.",
 		))
@@ -695,12 +715,18 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		ctx, repo, prefix, projectCommit, stageDir, moduleDir, root,
 		previous, authored, manifests, agreedAssets, entryDir, locations, number, generation,
 	)
+	if err == nil && repair != nil {
+		if err := checkArchitectureRepairTree(ctx, repo, prefix, projectCommit, commit); err != nil {
+			return "", nil, err
+		}
+	}
 	return commit, affected, err
 }
 
 // studioBuildGoSum keeps the committed go.sum exactly as it was when the
 // agreed design and earlier runtime add no checksum lines. When they add
-// lines, the staged build receives their sorted union.
+// lines, the staged build receives their sorted union. The Boolean reports
+// whether the staged build should include go.sum, which can be empty.
 func studioBuildGoSum(starting, agreed map[string]string, runtime []byte) (string, bool) {
 	base, present := starting["go.sum"]
 	checksums := make(map[string]struct{})

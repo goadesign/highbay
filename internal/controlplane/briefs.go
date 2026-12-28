@@ -91,6 +91,20 @@ func (c *ControlPlane) SendBriefToArchitect(
 	if err != nil {
 		return err
 	}
+	work, _, err := c.readArchitectureBriefWork(brief)
+	if err != nil {
+		return err
+	}
+	if work.state != architectureBriefOrdinary {
+		if err := work.requireOpen(); err != nil {
+			return genhighbay.MakeUnprocessable(err)
+		}
+		err := c.deliverRepositoryBrief(ctx, brief.ChangeID, work.commit, true)
+		if expectedRequestRefusal(err) {
+			return genhighbay.MakeUnprocessable(err)
+		}
+		return err
+	}
 	reading, err := c.briefNoticeAdoption(ctx, brief)
 	if err != nil {
 		return err
@@ -105,7 +119,11 @@ func (c *ControlPlane) SendBriefToArchitect(
 	}
 	// A retry offered while checks still run sends the notice before drafting is allowed.
 	if brief.Delivery != nil && c.briefActions(brief, reading, nil).Notice == "retry" {
-		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, true)
+		err := c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, true)
+		if expectedRequestRefusal(err) {
+			return genhighbay.MakeUnprocessable(err)
+		}
+		return err
 	}
 	if brief.Delivery != nil && brief.firstNoticeUnconfirmed() {
 		// Nothing can be sent or reused for this notice here: the checkout's
@@ -200,7 +218,15 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 		return nil, err
 	}
 	if principal.Kind == CallerGuide {
-		result.RepositoryDocuments, err = c.briefRepositoryDocuments(ctx, c.activeWorkspaceDir, result.RepositoryScope)
+		if result.RepairDrawings != nil {
+			folder, err := c.prepareDrawingReviewDraft(ctx, principal.ID, p.ChangeID)
+			if err != nil {
+				return nil, err
+			}
+			result.RepairDrawings.DraftFolder = &folder
+		} else {
+			result.RepositoryDocuments, err = c.briefRepositoryDocuments(ctx, c.activeWorkspaceDir, result.RepositoryScope)
+		}
 	}
 	return result, err
 }
@@ -223,6 +249,33 @@ func (c *ControlPlane) readBriefForRole(
 	if briefNeedsMigration(brief) {
 		return nil, migrationHoldsFeature()
 	}
+	var repairDrawings *genhighbay.RepairDrawingEvidence
+	if brief.ArchitectureRepairFor != "" {
+		repairDrawings, err = c.repairDrawingEvidence(ctx, principal, brief)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var continuedOn genhighbay.RepositoryCommit
+	var proposed bool
+	if principal.Kind == CallerGuide {
+		var record storedChangeCard
+		record, proposed, err = c.cards.loadWorkflow(changeID)
+		if err != nil {
+			return nil, err
+		}
+		if proposed {
+			if repair := record.activeArchitectureRepair(); repair != nil {
+				if repair.ContinuedOn == "" {
+					return nil, genhighbay.MakeUnprocessable(errors.New("Wait for the owner to continue this feature after its separate architecture repair lands."))
+				}
+				if _, err := c.requireArchitectureRepairCheckout(ctx, record.latest().architectureReview.Target, repair.Branch, repair.ContinuedOn); err != nil {
+					return nil, genhighbay.MakeUnprocessable(err)
+				}
+				continuedOn = repair.ContinuedOn
+			}
+		}
+	}
 	if brief.Delivery != nil && brief.Delivery.Migration != nil {
 		if err := c.requireMigrationCheckout(ctx, *brief.Delivery.Migration, brief.Delivery.Commit); err != nil {
 			return nil, err
@@ -240,12 +293,15 @@ func (c *ControlPlane) readBriefForRole(
 	}
 	nextAction := briefSetupAction(adoption, scope)
 	if principal.Kind == CallerGuide {
-		_, proposed, err := c.cards.load(brief.ChangeID)
-		if err != nil {
-			return nil, err
-		}
 		outcomes = brief.Outcomes
 		nextAction = brief.architectNextAction(adoption, c.briefCommitChecks(ctx, adoption, brief.Delivery), proposed)
+		if continuedOn != "" {
+			nextAction = &genhighbay.BriefNextActionOutcome{
+				Actor: "architect",
+				Action: genhighbay.NewBriefNextActionContinueDesign(
+					&genhighbay.ContinueDesign{Commit: continuedOn}),
+			}
+		}
 		changed := brief.confirmFirstNotice()
 		if brief.noteArchitectStep(nextAction) {
 			changed = true
@@ -275,7 +331,8 @@ func (c *ControlPlane) readBriefForRole(
 	}
 	return &genhighbay.ArchitectBrief{
 		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files, Outcomes: outcomes,
-		Adoption: adoption, NextAction: nextAction, RepositoryScope: scope, Revision: brief.revision(),
+		Adoption: adoption, NextAction: nextAction, RepositoryScope: scope, RepairDrawings: repairDrawings,
+		Revision: brief.revision(),
 	}, nil
 }
 
@@ -498,7 +555,8 @@ func (c *ControlPlane) lookupOwnedBrief(owner, changeID string) (briefRecord, bo
 // checkProposalBrief verifies the scope the Architect read before publishing
 // the proposal. The caller holds the card lock through the proposal write.
 func (c *ControlPlane) checkProposalBrief(
-	before briefRecord, snapshot refreshedSnapshot, authored map[string]string, outcomesRevision int64,
+	ctx context.Context, before briefRecord, snapshot refreshedSnapshot,
+	authored map[string]string, outcomesRevision int64,
 ) error {
 	current, found, err := c.cards.loadBrief(before.ChangeID)
 	if err != nil {
@@ -506,6 +564,16 @@ func (c *ControlPlane) checkProposalBrief(
 	}
 	if !found {
 		return genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	work, err := c.cards.classifyArchitectureBrief(current, storedChangeCard{})
+	if err != nil {
+		return err
+	}
+	if err := work.requireOpen(); err != nil {
+		return err
+	}
+	if err := work.checkCheckout(ctx, current); err != nil {
+		return err
 	}
 	if err := current.checkProposalOutcomes(outcomesRevision); err != nil {
 		return err
@@ -664,30 +732,28 @@ func (c *ControlPlane) briefResponse(
 	ctx context.Context, brief briefRecord, readiness func() (adoptionReading, error),
 ) *genhighbay.SubmittedBrief {
 	actions := &genhighbay.BriefActions{Notice: "none"}
-	c.mu.RLock()
-	_, proposed, err := c.cards.load(brief.ChangeID)
-	c.mu.RUnlock()
+	work, proposed, err := c.readArchitectureBriefWork(brief)
 	// A card Highbay cannot read claims neither a read, a recheck nor a proposal.
 	stage := genhighbay.ChangeStage("brief_saved")
 	if err == nil {
 		stage = brief.changeStage(proposed)
 	}
 	var reading adoptionReading
-	if err == nil && proposed {
-		if reading, err = readiness(); err == nil {
-			actions.Start = c.cardOffersStart(brief, reading)
-		}
-	}
-	if err == nil && !proposed {
+	if err == nil && work.requireOpen() == nil {
 		var migration *genhighbay.RepositoryMigration
-		if briefNeedsMigration(brief) {
+		if !proposed && briefNeedsMigration(brief) {
 			migration, err = c.readRepositoryMigrationProgress(ctx, migrationChangeID(brief))
 		}
-		if err == nil && (migration == nil || migration.State == "waiting_for_baseline") {
+		if err == nil && work.state != architectureBriefRefresh &&
+			(migration == nil || migration.State == "waiting_for_baseline") {
 			reading, err = readiness()
 		}
 		if err == nil {
-			actions = c.briefActions(brief, reading, migration)
+			var current *genhighbay.BriefActions
+			current, err = c.architectureAwareBriefActions(ctx, brief, work, proposed, reading, migration)
+			if err == nil {
+				actions = current
+			}
 		}
 	}
 	if err != nil {

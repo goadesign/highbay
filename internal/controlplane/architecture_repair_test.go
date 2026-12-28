@@ -1,0 +1,783 @@
+package controlplane
+
+import (
+	"context"
+	"fmt"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/repoclass"
+)
+
+// TestArchitectureRepairRejectsUnrelatedStagedChanges calls the tree check
+// with real commits, including changes the checkout itself never selected.
+func TestArchitectureRepairRejectsUnrelatedStagedChanges(t *testing.T) {
+	t.Parallel()
+	const modelFile = "diagram/model/model.go"
+	const clientFile = "gen/orders/client.go"
+	const startingSum = "example.com/module v1.0.0 h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
+	const original = `package model
+import . "goa.design/model/dsl"
+var _ = Design("Orders", "Order tracking", func() {
+	Views(func() {})
+})
+`
+	repaired := strings.Replace(original, "Views(func() {})", "AddImpliedRelationships()\n\tViews(func() {})", 1)
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{modelFile: original, clientFile: "package orders\n", "go.sum": startingSum})
+	productionBuildGit(t, repo, "init", "--initial-branch=main")
+	productionBuildGit(t, repo, "add", "--", modelFile, clientFile, "go.sum")
+	productionBuildGit(t, repo, "commit", "-m", "Keep the starting design")
+	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	for _, tc := range []struct {
+		name   string
+		change func(t *testing.T, stage string)
+		refuse string
+	}{
+		{name: "drawing only", change: func(*testing.T, string) {}},
+		{name: "runtime declaration in same file", change: func(t *testing.T, stage string) {
+			writeWorkspaceFiles(t, stage, map[string]string{modelFile: repaired + "\nfunc RuntimeDefault() int { return 10 }\n"})
+		}, refuse: modelFile},
+		{name: "generated client", change: func(t *testing.T, stage string) {
+			writeWorkspaceFiles(t, stage, map[string]string{clientFile: "package orders\nconst Limit = 10\n"})
+		}, refuse: clientFile},
+		{name: "new dependency checksum", change: func(t *testing.T, stage string) {
+			writeWorkspaceFiles(t, stage, map[string]string{
+				"go.sum": startingSum + "example.com/current v1.0.0 h1:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=\n",
+			})
+		}, refuse: "go.sum"},
+		{name: "added Model file", change: func(t *testing.T, stage string) {
+			writeWorkspaceFiles(t, stage, map[string]string{"diagram/model/added.go": repaired})
+		}, refuse: "diagram/model/added.go"},
+		{name: "deleted source", change: func(t *testing.T, stage string) {
+			require.NoError(t, os.Remove(filepath.Join(stage, clientFile)))
+		}, refuse: clientFile},
+		{name: "renamed Model file", change: func(t *testing.T, stage string) {
+			require.NoError(t, os.Rename(filepath.Join(stage, modelFile), filepath.Join(stage, "diagram/model/renamed.go")))
+		}, refuse: modelFile},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stage := realTempDir(t)
+			require.NoError(t, exportBaselineModule(t.Context(), repo, "", base, stage))
+			writeWorkspaceFiles(t, stage, map[string]string{modelFile: repaired})
+			tc.change(t, stage)
+			commit, err := commitStagedModuleTree(t.Context(), repo, "", base, stage, filepath.Join(t.TempDir(), "index"), tc.name)
+			require.NoError(t, err)
+			err = checkArchitectureRepairTree(t.Context(), repo, "", base, commit)
+			if tc.refuse == "" {
+				require.NoError(t, err)
+			} else {
+				assertRefusalSays(t, err, "unprocessable", tc.refuse)
+			}
+			assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "refs/heads/main"))
+			assert.Empty(t, productionBuildGit(t, repo, "status", "--porcelain=v1"))
+		})
+	}
+}
+
+// TestDrawingRepairBuildKeepsUnchangedDesignBytes stages the saved drawing
+// delta on an unformatted project and checks the exact candidate tree.
+func TestDrawingRepairBuildKeepsUnchangedDesignBytes(t *testing.T) {
+	t.Parallel()
+	const entry = "design/design.go"
+	const model = "diagram/model/model.go"
+	const service = "services/orders/design/design.go"
+	const entryText = `package design
+import . "goa.design/goa/v3/dsl"
+var _=API("Orders", func(){Title("Order tracking")})
+`
+	const modelText = `package model
+
+import . "goa.design/model/dsl"
+
+var _ = Design("Orders", "Order tracking", func() {
+	Views(func() {})
+})
+`
+	const serviceText = `package design
+import . "goa.design/goa/v3/dsl"
+var _=Service("orders",func(){Description("Track orders")})
+`
+	ctx := t.Context()
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod": "module example.com/orders\n\ngo 1.27\n",
+		entry:    entryText, model: modelText, service: serviceText,
+	})
+	productionBuildGit(t, repo, "init", "--initial-branch=main")
+	productionBuildGit(t, repo, "add", "--", "go.mod", entry, model, service)
+	productionBuildGit(t, repo, "commit", "-m", "Keep the original project design")
+	base := productionBuildGit(t, repo, "rev-parse", "refs/heads/main")
+	store := newControlPlane(t, Options{WorkspaceDir: repo, CardsDir: t.TempDir()})
+	starting, _, err := committedDesignAt(ctx, repo, repo, "", base)
+	require.NoError(t, err)
+	require.NotEqual(t, entryText, starting[entry])
+	require.NotEqual(t, serviceText, starting[service])
+	baseline := saveDesignFixture(t, store, starting)
+	repaired := strings.Replace(modelText, "Views(func() {})", "AddImpliedRelationships()\n\tViews(func() {})", 1)
+
+	for _, tc := range []struct {
+		name, serviceText string
+		remove, refuse    bool
+	}{
+		{name: "retain unchanged authored files", serviceText: starting[service]},
+		{name: "keep an agreed service edit visible to the guard", serviceText: strings.Replace(starting[service], "Track orders", "Close orders", 1), refuse: true},
+		{name: "keep an agreed removal visible to the guard", remove: true, refuse: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			authored := map[string]string{entry: starting[entry], model: repaired}
+			if !tc.remove {
+				authored[service] = tc.serviceText
+			}
+			agreed := saveDesignFixture(t, store, authored)
+			stage := realTempDir(t)
+			require.NoError(t, exportBaselineModule(ctx, repo, "", base, stage))
+			root, err := os.OpenRoot(stage)
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, root.Close()) })
+			previous, _, err := designeval.ReadSystemDesignFromRoot(root, "design")
+			require.NoError(t, err)
+			require.NoError(t, store.cards.keepUnchangedDrawingSources(ctx, baseline, agreed, "design", previous, authored))
+			require.NoError(t, writeBuildDesign(ctx, root, authored, "design"))
+			candidate, err := commitStagedModuleTree(ctx, repo, "", base, stage,
+				filepath.Join(t.TempDir(), "index"), tc.name)
+			require.NoError(t, err)
+			err = checkArchitectureRepairTree(ctx, repo, "", base, candidate)
+			if tc.refuse {
+				assertRefusalSays(t, err, "unprocessable", service)
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, model, productionBuildGit(t, repo, "diff", "--name-only", base, candidate))
+			}
+			assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "refs/heads/main"))
+		})
+	}
+}
+
+// TestArchitectureRepairHoldsOriginalProposalAcrossRestart checks the owner's
+// choice at its browser-facing reads and writes using a real committed folder
+// and pre-recorded architecture evidence.
+func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
+	t.Parallel()
+	const changeID = "order-report"
+	const document = "docs/design/index.md"
+	const added = "docs/design/review.md"
+	const removed = "docs/design/old-drawing.md"
+	const model = "diagram/model/model.go"
+	const baselineText = "# Existing orders\n"
+	const draftText = "# Orders with a proposed report\n"
+	const startingModel = "package model\n\nconst View = \"context\"\n"
+	const editedModel = "package model\n\nconst View = \"landscape\"\n"
+	const moduleText = "module example.com/orders\n\ngo 1.27\n"
+	startingDesign := map[string]string{document: baselineText, model: startingModel, removed: "# Old drawing\n"}
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, startingDesign)
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": moduleText})
+	productionBuildGit(t, repo, "init", "--initial-branch=main")
+	productionBuildGit(t, repo, "add", "--", "go.mod", document, model, removed)
+	productionBuildGit(t, repo, "commit", "-m", "Keep the existing module")
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: repo,
+		ObserveWorkspace: func(ctx context.Context, dir string) (WorkspaceObservation, error) {
+			view, err := ObserveLocalWorkspace(ctx, dir)
+			view.Inspection.Class = repoclass.ClassGoaGoldenPath
+			return view, err
+		},
+	}
+	cp := newControlPlane(t, opts)
+	user := asCaller(cp.team.Owner, CallerUser)
+	guide := asCaller(cp.team.Owner, CallerGuide)
+	_, target, err := cp.inspectAdoption(t.Context())
+	require.NoError(t, err)
+	saveDraftSourceCardFixture(t, cp, changeID, map[string]string{document: draftText})
+	record := loadMetadataRecord(t, cp, changeID)
+	record.baselineCommit = string(target.Commit)
+	record.madeFrom.Start.ProjectCommit = record.baselineCommit
+	record.systemEval = &designeval.SystemEvaluation{
+		Outcome:          designeval.OutcomeSucceeded,
+		ServiceContracts: []*genhighbay.StudioServiceContract{{ServiceKey: "orders"}},
+		Flows:            []*genhighbay.StudioFlow{{Key: "order-recorded", Complete: true}},
+	}
+	importCheck := newOperationID()
+	coverage := func(contexts []string) *designeval.AuthoredArchitecture {
+		return &designeval.AuthoredArchitecture{Systems: []designeval.SystemArchitectureViews{{
+			SystemKey: "orders", ContextViewKeys: contexts, ServicesViewKeys: []string{"services"},
+			Services: []designeval.ArchitectureService{{ServiceKey: "orders", Shown: true}},
+		}}}
+	}
+	cp.mu.Lock()
+	brief, found, err := cp.cards.loadBrief(changeID)
+	if err == nil && found {
+		brief.Delivery = &briefDelivery{
+			briefRepositoryScope: briefRepositoryScope{
+				Commit: target.Commit, Strategy: new(genhighbay.RepositoryStrategy("leave_as_is")),
+			},
+			DesignTarget: &target, State: "sent", ImportCheck: importCheck, KeptServiceImports: new(1),
+		}
+		err = cp.cards.replaceBriefManifest(brief)
+	}
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	original := coverage(nil)
+	for i := range 240 {
+		original.Systems[0].MissingServiceConnections = append(original.Systems[0].MissingServiceConnections,
+			designeval.ArchitectureConnection{
+				From: fmt.Sprintf("orders_channel_%03d", i), To: fmt.Sprintf("payments_processor_%03d", i),
+			})
+	}
+	record.architectureReview, err = cp.cards.saveProposalArchitecture(&preparedProposalArchitecture{
+		review:     proposalArchitectureReview{Target: target, Original: original, Proposed: coverage([]string{"context"})},
+		comparison: &proposalImportComparison{issues: []importguard.SourceIssue{}},
+	})
+	require.NoError(t, err)
+	revision, err := computeRevisionWithArchitecture(
+		record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil,
+		record.architectureReview.revisionIdentity(record.baselineCommit),
+	)
+	require.NoError(t, err)
+	record.card.RequestRevision = revision
+	saveMetadataRecord(t, cp, record)
+	read := func() *genhighbay.StudioSnapshot {
+		t.Helper()
+		snapshot, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+			ChangeID: new(changeID), RequestRevision: &revision,
+		})
+		require.NoError(t, err)
+		require.NotNil(t, snapshot.ProposalArchitecture)
+		return snapshot
+	}
+	request := &genhighbay.StartArchitectureRepairPayload{
+		ChangeID: changeID, RequestRevision: revision, ExpectedCommit: target.Commit,
+		RepairChangeID: "unoffered-repair",
+	}
+	assert.Equal(t, genhighbay.SeparateArchitectureRepairKindNeedsFinishedFlow, read().ProposalArchitecture.SeparateRepair.Kind())
+	_, err = cp.StartArchitectureRepair(user, request)
+	assertRefusalSays(t, err, "unprocessable", "starting design has no finished Flow")
+	record.baselineEval = record.systemEval
+	startingDesign["go.mod"] = moduleText
+	record.baselineDesignCommit = saveDesignFixture(t, cp, startingDesign)
+	saveMetadataRecord(t, cp, record)
+	readOffer := func() string {
+		t.Helper()
+		offer, ok := read().ProposalArchitecture.SeparateRepair.AsAvailable()
+		require.True(t, ok, "the proposal still offers a separate repair")
+		require.NotEmpty(t, offer.RepairChangeID)
+		return offer.RepairChangeID
+	}
+	briefCount := func() int {
+		t.Helper()
+		entries, err := os.ReadDir(filepath.Join(opts.CardsDir, briefsDirectory))
+		require.NoError(t, err)
+		return len(entries)
+	}
+	readStoredBrief := func(id string) briefRecord {
+		t.Helper()
+		cp.mu.RLock()
+		stored, found, err := cp.cards.loadBrief(id)
+		cp.mu.RUnlock()
+		require.NoError(t, err)
+		require.True(t, found)
+		return stored
+	}
+	request.RepairChangeID = readOffer()
+	assert.Equal(t, request.RepairChangeID, readOffer())
+	beforeRepair := briefCount()
+	_, err = cp.StartArchitectureRepair(asCaller("other@example.com", CallerUser), request)
+	assertRefusalSays(t, err, "forbidden", "only the project owner")
+	wrong := *request
+	wrong.RepairChangeID = "unoffered-repair"
+	_, err = cp.StartArchitectureRepair(user, &wrong)
+	assertRefusalSays(t, err, "conflict", "no longer offered")
+	wrong = *request
+	wrong.RequestRevision = strings.Repeat("0", 64)
+	_, err = cp.StartArchitectureRepair(user, &wrong)
+	assertRefusalSays(t, err, "conflict", "Reopen the current feature proposal")
+	wrong = *request
+	wrong.ExpectedCommit = genhighbay.RepositoryCommit(strings.Repeat("0", 40))
+	_, err = cp.StartArchitectureRepair(user, &wrong)
+	assertRefusalSays(t, err, "conflict", "starting commit changed")
+	assert.Equal(t, beforeRepair, briefCount(), "refusals create no briefs")
+
+	productionBuildGit(t, repo, "switch", "-c", "other-commit")
+	productionBuildGit(t, repo, "commit", "--allow-empty", "-m", "Review another commit")
+	assert.Equal(t, genhighbay.SeparateArchitectureRepairKindUnavailable,
+		read().ProposalArchitecture.SeparateRepair.Kind(), "the original evidence remains readable")
+	_, err = cp.StartArchitectureRepair(user, request)
+	assertRefusalSays(t, err, "conflict", "commit shown for this step")
+	assert.Equal(t, beforeRepair, briefCount(), "a moved checkout creates no repair")
+	_, other, err := cp.inspectAdoption(t.Context())
+	require.NoError(t, err)
+	cp.mu.Lock()
+	err = cp.cards.saveAdoption(savedAdoption{
+		BaselineTarget: other,
+		Baseline: &genhighbay.BaselineCheck{
+			OpID: newOperationID(), Commit: other.Commit, ModulePath: other.Module, State: "passed",
+		},
+	})
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	productionBuildGit(t, repo, "switch", "main")
+	assert.Equal(t, request.RepairChangeID, readOffer())
+	work, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, work.Adoption)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), work.Adoption.NextAction)
+	index := slices.IndexFunc(work.Designing, func(row *genhighbay.WorkspaceChange) bool {
+		return row.ChangeID == changeID
+	})
+	require.NotEqual(t, -1, index, "Work keeps the original proposal reachable while the baseline is due")
+	require.NotNil(t, work.Designing[index].Actions)
+	assert.False(t, work.Designing[index].Actions.Start, "the original request already has its Start")
+
+	// The brief can publish before the card save fails. Reopen both the
+	// server and the proposal before retrying the same offer.
+	blocked := filepath.Join(opts.CardsDir, stagingFile)
+	require.NoError(t, os.Mkdir(blocked, 0o700))
+	_, err = cp.StartArchitectureRepair(user, request)
+	assertRefusalSays(t, err, "unavailable", "could not check or save")
+	require.NoError(t, os.Remove(blocked))
+	partial := readStoredBrief(request.RepairChangeID)
+	require.Nil(t, partial.Delivery.Strategy, "the derived brief does not make an import decision")
+	assert.Equal(t, beforeRepair+1, briefCount())
+	assert.Equal(t, request.RepairChangeID, readOffer(), "the partial save does not hold the feature")
+	savedPlan := &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: partial.ChangeID, Progress: "plan", Commit: target.Commit,
+	}
+	_, err = cp.StartSavedRepositoryBrief(user, savedPlan)
+	assertRefusalSays(t, err, "conflict", "original proposal")
+	err = cp.SendBriefToArchitect(user, &genhighbay.SendBriefToArchitectPayload{ChangeID: partial.ChangeID})
+	assertRefusalSays(t, err, "unprocessable", "repair is closed")
+	err = cp.ContinueRepositoryDesign(user, &genhighbay.ContinueRepositoryDesignPayload{
+		ChangeID: partial.ChangeID, Commit: target.Commit,
+	})
+	assertRefusalSays(t, err, "conflict", "sent no new message")
+	savedPartial, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: partial.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, &genhighbay.BriefActions{Notice: "none"}, savedPartial.Actions)
+	assert.Equal(t, partial.Delivery, readStoredBrief(partial.ChangeID).Delivery, "a partial brief cannot claim a notice")
+	pending, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.False(t, slices.ContainsFunc(pending.Designing, func(row *genhighbay.WorkspaceChange) bool {
+		return row.ChangeID == partial.ChangeID
+	}), "the partial brief is absent from Work")
+	require.NoError(t, cp.Close())
+	cp = newControlPlane(t, opts)
+	assert.Equal(t, request.RepairChangeID, readOffer(), "restart keeps the same pending offer")
+	started, err := cp.StartArchitectureRepair(user, request)
+	require.NoError(t, err)
+	assert.Equal(t, request.RepairChangeID, started.ChangeID)
+	assert.Equal(t, partial.SubmittedAt, readStoredBrief(started.ChangeID).SubmittedAt)
+	assert.Equal(t, beforeRepair+1, briefCount(), "retry reuses the saved brief")
+	replay, err := cp.StartArchitectureRepair(user, request)
+	require.NoError(t, err)
+	assert.Equal(t, started, replay)
+	productionBuildGit(t, repo, "switch", "-c", "same-commit")
+	_, err = cp.StartArchitectureRepair(user, request)
+	assertRefusalSays(t, err, "conflict", "commit shown for this step")
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: started.ChangeID, Progress: "start", Commit: target.Commit,
+	})
+	assertRefusalSays(t, err, "conflict", "commit shown for this step")
+	err = cp.ContinueRepositoryDesign(user, &genhighbay.ContinueRepositoryDesignPayload{
+		ChangeID: started.ChangeID, Commit: target.Commit,
+	})
+	assertRefusalSays(t, err, "conflict", "commit shown for this step")
+	savedRepair, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: started.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, &genhighbay.BriefActions{Notice: "none"}, savedRepair.Actions)
+	productionBuildGit(t, repo, "switch", "main")
+	ordinaryDraft := filepath.Join(repo, draftFolderName)
+	writeWorkspaceFiles(t, ordinaryDraft, map[string]string{document: draftText})
+	mcp := func() *httptest.Server {
+		return httptest.NewServer(NewHTTPHandler(cp, fixtureCredentials(map[string]Principal{
+			"guide":   {ID: cp.team.Owner, Kind: CallerGuide, CallerID: "architect"},
+			"builder": {ID: cp.team.Owner, Kind: CallerBuilder, CallerID: "builder"},
+			"skeptic": {ID: cp.team.Owner, Kind: CallerSkeptic, CallerID: "skeptic"},
+			"foreign": {ID: "other@example.com", Kind: CallerGuide, CallerID: "architect"},
+		})))
+	}
+	tool := mcp()
+	t.Cleanup(tool.Close)
+	readRepairBrief := func() *genhighbay.RepairDrawingEvidence {
+		t.Helper()
+		refusal, raw := mcpToolCall(t, tool.URL, "guide", "get_brief", fmt.Sprintf(`{"change_id":%q}`, started.ChangeID))
+		require.Empty(t, refusal)
+		result, err := genhighbay.DecodeArchitectBrief(raw)
+		require.NoError(t, err)
+		require.NotNil(t, result.RepairDrawings)
+		assert.NotContains(t, string(raw), brief.Brief, "the repair does not reproduce the feature's words")
+		assert.Nil(t, result.RepositoryDocuments)
+		evidence, err := genhighbay.EncodeRepairDrawingEvidence(result.RepairDrawings)
+		require.NoError(t, err)
+		assert.Less(t, len(evidence), briefDocumentPathBytes+briefDocumentFolderBytes)
+		return result.RepairDrawings
+	}
+	drawings := readRepairBrief()
+	require.NotNil(t, drawings.DraftFolder)
+	readText := func(folder, path string) string {
+		t.Helper()
+		body, err := os.ReadFile(filepath.Join(folder, path))
+		require.NoError(t, err)
+		return string(body)
+	}
+	assert.Equal(t, baselineText, readText(*drawings.DraftFolder, document))
+	assert.Equal(t, moduleText, readText(*drawings.DraftFolder, "go.mod"))
+	require.NotEqual(t, ordinaryDraft, *drawings.DraftFolder)
+	writeWorkspaceFiles(t, *drawings.DraftFolder, map[string]string{
+		document: baselineText + "\nReview edits.\n", model: editedModel, added: "# Reviewed drawings\n",
+	})
+	require.NoError(t, os.Remove(filepath.Join(*drawings.DraftFolder, removed)))
+	assert.Equal(t, draftText, readText(ordinaryDraft, document))
+	briefArgs := fmt.Sprintf(`{"change_id":%q}`, started.ChangeID)
+	refused, skepticBrief := mcpToolCall(t, tool.URL, "skeptic", "get_brief", briefArgs)
+	require.Empty(t, refused)
+	skepticResult, err := genhighbay.DecodeArchitectBrief(skepticBrief)
+	require.NoError(t, err)
+	require.NotNil(t, skepticResult.RepairDrawings)
+	assert.Nil(t, skepticResult.RepairDrawings.DraftFolder)
+	for _, token := range []string{"skeptic", "builder", "foreign"} {
+		refused, result := mcpToolCall(t, tool.URL, token, "refresh_drawing_review", briefArgs)
+		assert.NotEmpty(t, refused)
+		assert.Empty(t, result)
+	}
+	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
+	ordinaryKey := storyRefreshKey{owner: cp.team.Owner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
+	repairKey := ordinaryKey
+	repairKey.source = drawingReviewRefreshTarget(started.ChangeID)
+	capture, source, err := cp.readAssignedStorySnapshot(t.Context(), repairKey)
+	require.NoError(t, err)
+	identity, statErr := source.Stat(".")
+	require.NoError(t, source.Close())
+	require.NoError(t, statErr)
+	assert.Equal(t, string(target.Commit), capture.saved.Start.ProjectCommit)
+	assert.Equal(t, designFileVersion(map[string]string{document: baselineText}, document), capture.saved.Start.FolderVersions[document])
+	assert.Equal(t, baselineText+"\nReview edits.\n", capture.files[document])
+	cp.workspaceMu.RLock()
+	cp.mu.RLock()
+	order, err := cp.assignedStoryOrder(t.Context(), repairKey, identity)
+	cp.mu.RUnlock()
+	cp.workspaceMu.RUnlock()
+	require.NoError(t, err)
+	assert.Empty(t, order, "the feature is still awaiting Agreement")
+	ordinaryBefore := madeFromRecord{
+		Write: 1, Start: madeFromStart{Write: 1, ProjectCommit: string(target.Commit)},
+		Entries: map[string][]madeFromVersion{},
+	}
+	savedBuildSource := capture.saved.snapshot()
+	buildSource := &savedBuildSource
+	cp.draftMu.Lock()
+	cp.mu.Lock()
+	_, err = cp.enterDraftVersion(&ordinaryBefore, document, map[string]string{document: draftText})
+	if err == nil {
+		err = cp.cards.saveMadeFrom(ordinaryBefore)
+	}
+	if err == nil {
+		err = cp.recordDrawingReviewSnapshot(t.Context(), record.baselineDesignCommit, refreshedSnapshot{
+			madeFrom: buildSource, files: capture.files, entryDir: capture.entryDir,
+		})
+	}
+	cp.mu.Unlock()
+	cp.draftMu.Unlock()
+	require.NoError(t, err)
+	require.NoError(t, checkDesignBase(t.Context(), repo, string(target.Commit), buildSource))
+	require.Len(t, buildSource.Entries[added], 2)
+	require.Len(t, buildSource.Entries[removed], 2)
+	assert.Equal(t, absentDesignVersion, buildSource.Entries[added][0].Version)
+	assert.Equal(t, absentDesignVersion, buildSource.Entries[removed][1].Version)
+	ordinaryAfter, _, err := cp.cards.loadMadeFrom()
+	require.NoError(t, err)
+	assert.Greater(t, ordinaryAfter.Write, ordinaryBefore.Write)
+	ordinaryAfter.Write = ordinaryBefore.Write
+	assert.Equal(t, ordinaryBefore, ordinaryAfter)
+	cp.storyRefreshMu.Lock()
+	cp.storyRefreshes = map[storyRefreshKey]*storyRefreshOp{
+		ordinaryKey: {state: storyRefreshStateFailed},
+		repairKey:   {state: storyRefreshStateRunning},
+	}
+	cp.storyRefreshMu.Unlock()
+	withRepair := []storedChangeCard{
+		loadMetadataRecord(t, cp, changeID),
+		{owner: cp.team.Owner, draftSeq: 100, card: &genhighbay.ChangeCard{
+			ChangeID: started.ChangeID, Status: StatusNeedsConfirmation,
+		}},
+	}
+	ordinaryState, _ := cp.proposalOpState(withRepair, cp.team.Owner, changeID, wsDir, wsDev, wsIno)
+	drawingState, _ := cp.proposalOpState(withRepair, cp.team.Owner, started.ChangeID, wsDir, wsDev, wsIno)
+	assert.Equal(t, storyRefreshStateFailed, ordinaryState)
+	assert.Equal(t, storyRefreshStateRunning, drawingState)
+	cp.storyRefreshMu.Lock()
+	delete(cp.storyRefreshes, ordinaryKey)
+	delete(cp.storyRefreshes, repairKey)
+	cp.storyRefreshMu.Unlock()
+	assert.Equal(t, &genhighbay.StudioSourceRevision{ChangeID: changeID, RequestRevision: revision}, drawings.Proposal)
+	require.NotEmpty(t, drawings.Gaps.Items)
+	require.NotNil(t, drawings.Gaps.NextCursor)
+	assert.Equal(t, "System context view missing", derefStr(drawings.Gaps.Items[0].Label))
+	assert.Equal(t, drawings, readRepairBrief(), "reading again gives the same page and cursor")
+	query := func(selection genhighbay.DesignEvidenceSelection) string {
+		t.Helper()
+		raw, err := genhighbay.EncodeDesignEvidenceQuery(&genhighbay.DesignEvidenceQuery{
+			Target: genhighbay.NewStudioSourceTargetRevision(drawings.Proposal), Selection: selection,
+		})
+		require.NoError(t, err)
+		return string(raw)
+	}
+	pageQuery := func(cursor *string) string {
+		return query(genhighbay.NewDesignEvidenceSelectionCatalog(&genhighbay.DesignEvidenceCatalog{
+			Kind: architectureRepairEvidenceKind, Cursor: cursor,
+		}))
+	}
+	firstContinuation := pageQuery(drawings.Gaps.NextCursor)
+	for _, token := range []string{"builder", "foreign"} {
+		refusal, raw := mcpToolCall(t, tool.URL, token, "read_design_detail", firstContinuation)
+		assert.NotEmpty(t, refusal)
+		assert.Empty(t, raw)
+	}
+	page, total := drawings.Gaps, len(drawings.Gaps.Items)
+	for page.NextCursor != nil {
+		carry := page.NextCursor
+		refusal, raw := mcpToolCall(t, tool.URL, "guide", "read_design_detail", pageQuery(carry))
+		require.Empty(t, refusal)
+		result, err := genhighbay.DecodeDesignEvidenceResult(raw)
+		require.NoError(t, err)
+		var ok bool
+		page, ok = result.Detail.AsCatalog()
+		require.True(t, ok)
+		require.NotEmpty(t, page.Items)
+		require.NotEqual(t, carry, page.NextCursor)
+		total += len(page.Items)
+		require.LessOrEqual(t, total, 241)
+	}
+	assert.Equal(t, 241, total, "the catalog reaches the final connection")
+	last := page.Items[len(page.Items)-1]
+	refusal, raw := mcpToolCall(t, tool.URL, "guide", "read_design_detail", query(
+		genhighbay.NewDesignEvidenceSelectionItem(&genhighbay.DesignEvidenceItem{
+			Kind: architectureRepairEvidenceKind, Reference: last.Reference,
+		}),
+	))
+	require.Empty(t, refusal)
+	detail, err := genhighbay.DecodeDesignEvidenceResult(raw)
+	require.NoError(t, err)
+	item, ok := detail.Detail.AsItem()
+	require.True(t, ok)
+	assert.Contains(t, item.Text, "orders_channel_239")
+	assert.Contains(t, item.Text, "payments_processor_239")
+	ref := &genhighbay.ArchitectureRepairReference{
+		ChangeID: changeID, RequestRevision: revision, RepairChangeID: started.ChangeID,
+	}
+	assertWaiting := func() {
+		t.Helper()
+		snapshot := read()
+		waiting, ok := snapshot.ProposalArchitecture.SeparateRepair.AsWaiting()
+		require.True(t, ok)
+		assert.Equal(t, started.ChangeID, waiting.ChangeID)
+		require.NotEmpty(t, snapshot.Agreement.Blockers)
+		assert.Equal(t, "architecture_repair", snapshot.Agreement.Blockers[0].Kind)
+		workspace, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		assert.Empty(t, workspace.ReadyProposals)
+		assertWorkspaceDrawingReview(t, workspace, changeID, revision, snapshot.ProposalArchitecture.SeparateRepair)
+		saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: changeID})
+		require.NoError(t, err)
+		assert.Equal(t, brief.Brief, saved.Brief)
+		assert.Equal(t, &genhighbay.BriefActions{Notice: "none"}, saved.Actions)
+	}
+	assertWaiting()
+	_, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: changeID, RequestRevision: revision, Answers: map[string]string{}, Examples: record.card.Examples,
+		KeepArchitecture: &genhighbay.KeepProposalArchitecture{},
+	})
+	assertRefusalSays(t, err, "unprocessable", "waiting for its separate architecture repair")
+	_, err = cp.ReviseChange(guide, revisionPayload(changeID, revision, "Add an order report", "Keep refunds bounded"))
+	assertRefusalSays(t, err, "conflict", "Wait for the owner to continue")
+	err = cp.ContinueAfterArchitectureRepair(user, &genhighbay.ContinueAfterArchitectureRepairPayload{
+		ChangeID: changeID, RequestRevision: revision, RepairChangeID: started.ChangeID, LandedCommit: target.Commit,
+	})
+	assertRefusalSays(t, err, "conflict", "Wait for the reviewed architecture repair to land")
+	require.NoError(t, cp.Close())
+	tool.Close()
+	cp = newControlPlane(t, opts)
+	tool = mcp()
+	t.Cleanup(tool.Close)
+	assertWaiting()
+	assert.Equal(t, drawings, readRepairBrief(), "the exact page survives a restart")
+	assert.Equal(t, baselineText+"\nReview edits.\n", readText(*drawings.DraftFolder, document))
+	productionBuildGit(t, repo, "switch", "-c", "new-work")
+	writeWorkspaceFiles(t, repo, map[string]string{model: "package model\n\nconst View = \"outside\"\n"})
+	productionBuildGit(t, repo, "add", "--", model)
+	productionBuildGit(t, repo, "commit", "-m", "Add unrelated work")
+	outside := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	err = checkDesignBase(t.Context(), repo, outside, buildSource)
+	assertRefusalSays(t, err, "design_changed_outside", model)
+	for _, text := range []string{editedModel, startingModel} {
+		writeWorkspaceFiles(t, repo, map[string]string{model: text})
+		productionBuildGit(t, repo, "add", "--", model)
+		productionBuildGit(t, repo, "commit", "-m", "Change the tracked model")
+		head := productionBuildGit(t, repo, "rev-parse", "HEAD")
+		err = checkDesignBase(t.Context(), repo, head, buildSource)
+		if text == editedModel {
+			require.NoError(t, err)
+		} else {
+			assertRefusalSays(t, err, "design_changed_outside", model)
+		}
+	}
+	moved, ok := read().ProposalArchitecture.SeparateRepair.AsCheckoutChanged()
+	require.True(t, ok)
+	assert.Equal(t, "main", moved.Branch)
+	assert.Equal(t, target.Commit, moved.Commit)
+	assert.Equal(t, "merge_repair", moved.Step)
+	require.NoError(t, cp.AbandonArchitectureRepair(user, ref))
+	require.NoError(t, cp.AbandonArchitectureRepair(user, ref))
+	assert.Equal(t, baselineText+"\nReview edits.\n", readText(*drawings.DraftFolder, document))
+	assert.Equal(t, draftText, readText(ordinaryDraft, document))
+	assert.Equal(t, "new-work", productionBuildGit(t, repo, "branch", "--show-current"))
+	_, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: changeID, RequestRevision: revision, Answers: map[string]string{}, Examples: record.card.Examples,
+		KeepArchitecture: &genhighbay.KeepProposalArchitecture{},
+	})
+	assertRefusalSays(t, err, "unprocessable", "checkout changed after this proposal")
+	productionBuildGit(t, repo, "switch", "main")
+	nextOffer := readOffer()
+	assert.NotEqual(t, started.ChangeID, nextOffer)
+	_, err = cp.StartArchitectureRepair(user, request)
+	assertRefusalSays(t, err, "conflict", "repair is closed")
+	_, err = cp.StartSavedRepositoryBrief(user, savedPlan)
+	assertRefusalSays(t, err, "conflict", "original proposal")
+	assert.Equal(t, nextOffer, readOffer(), "replaying a closed choice leaves the next offer available")
+	assert.Equal(t, beforeRepair+1, briefCount(), "replaying a closed choice writes no brief")
+	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: started.ChangeID})
+	assertRefusalSays(t, err, "unprocessable", "architecture repair is closed")
+	refusal, raw = mcpToolCall(t, tool.URL, "guide", "read_design_detail", firstContinuation)
+	assert.Contains(t, refusal, "no longer has the active architecture repair")
+	assert.Empty(t, raw)
+
+	// Use the same saved request with a fresh choice. The finished Build
+	// already owns the reviewed landing. The historical run can be absent.
+	request.RepairChangeID = nextOffer
+	second, err := cp.StartArchitectureRepair(user, request)
+	require.NoError(t, err)
+	assert.Equal(t, nextOffer, second.ChangeID)
+	refusal, raw = mcpToolCall(t, tool.URL, "guide", "read_design_detail", firstContinuation)
+	assert.NotEmpty(t, refusal, "a new repair cannot reuse the abandoned repair's cursor")
+	assert.Empty(t, raw)
+	writeWorkspaceFiles(t, repo, map[string]string{"diagram/design.json": "{}\n"})
+	productionBuildGit(t, repo, "add", "--", "diagram/design.json")
+	productionBuildGit(t, repo, "commit", "-m", "Land the architecture repair")
+	landed := genhighbay.RepositoryCommit(productionBuildGit(t, repo, "rev-parse", "HEAD"))
+	continueRequest := &genhighbay.ContinueAfterArchitectureRepairPayload{
+		ChangeID: changeID, RequestRevision: revision, RepairChangeID: second.ChangeID, LandedCommit: landed,
+	}
+	// The checkout can already be at the landing while the merge owner has not
+	// recorded the reviewed target. The tip alone cannot authorize Continue.
+	unrecorded := read().ProposalArchitecture.SeparateRepair
+	checkout, ok := unrecorded.AsCheckoutChanged()
+	require.True(t, ok)
+	assert.Equal(t, "merge_repair", checkout.Step)
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, workspace.ReadyProposals)
+	assertWorkspaceDrawingReview(t, workspace, changeID, revision, unrecorded)
+	err = cp.ContinueAfterArchitectureRepair(user, continueRequest)
+	assertRefusalSays(t, err, "conflict", "Wait for the reviewed architecture repair to land")
+
+	finishedTarget := buildTarget{
+		ID: newOperationID(), Cause: buildTargetAgreement,
+		Agreements:   []buildAgreement{{ChangeID: second.ChangeID, RequestRevision: strings.Repeat("a", 64)}},
+		DesignCommit: record.designCommit, ProjectCommit: string(target.Commit), ProjectBranch: "main",
+	}
+	cp.mu.Lock()
+	err = cp.cards.saveProjectBuilds(projectBuilds{Finished: []finishedBuild{{
+		Number: 1, ChangeID: second.ChangeID, StartedAt: time.Now().UTC(),
+		Targets: []buildTarget{finishedTarget},
+		Merge: &buildMerge{
+			TargetID: finishedTarget.ID, RunID: newOperationID(), ReviewID: genhighbay.MergeReviewID(strings.Repeat("a", 64)),
+			Landing: &genhighbay.BranchCommit{Branch: "main", HeadCommit: string(landed)}, ChecksOnly: new(true),
+		},
+	}}})
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	ready, ok := read().ProposalArchitecture.SeparateRepair.AsReadyToContinue()
+	require.True(t, ok)
+	assert.Equal(t, landed, ready.LandedCommit)
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, workspace.ReadyProposals, "the original Agreement still waits for a refreshed proposal")
+	assertWorkspaceDrawingReview(t, workspace, changeID, revision, read().ProposalArchitecture.SeparateRepair)
+	needsContinue := func(attention *genhighbay.WorkspaceAttention) bool {
+		proposal, ok := attention.Request.AsProposal()
+		return ok && proposal.ChangeID == changeID && proposal.RequestRevision == revision
+	}
+	assert.True(t, slices.ContainsFunc(workspace.Waiting, needsContinue), "the owner can find Continue in Needs you")
+	require.NoError(t, cp.DeferProposal(user, &genhighbay.ChangeRevision{ChangeID: changeID, RequestRevision: revision}))
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.False(t, slices.ContainsFunc(workspace.Waiting, needsContinue), "keeping the feature for later leaves Continue in Work")
+	assertWorkspaceDrawingReview(t, workspace, changeID, revision, read().ProposalArchitecture.SeparateRepair)
+	require.NoError(t, cp.ContinueAfterArchitectureRepair(user, continueRequest))
+	require.NoError(t, cp.ContinueAfterArchitectureRepair(user, continueRequest))
+	require.NoError(t, cp.Close())
+	tool.Close()
+	cp = newControlPlane(t, opts)
+	tool = mcp()
+	t.Cleanup(tool.Close)
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: changeID, Progress: "start", Commit: landed,
+	})
+	assertRefusalSays(t, err, "conflict", "refreshing this feature")
+	revising, ok := read().ProposalArchitecture.SeparateRepair.AsRevisingFeature()
+	require.True(t, ok)
+	assert.Equal(t, landed, revising.LandedCommit)
+	continued, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: changeID})
+	require.NoError(t, err)
+	assert.Equal(t, landed, continued.Delivery.Commit)
+	assert.Equal(t, new(1), continued.Delivery.KeptServiceImports)
+	assert.Equal(t, importCheck, readStoredBrief(changeID).Delivery.ImportCheck)
+	refusal, raw = mcpToolCall(t, tool.URL, "guide", "get_brief", fmt.Sprintf(`{"change_id":%q}`, changeID))
+	require.Empty(t, refusal)
+	guideBrief, err := genhighbay.DecodeArchitectBrief(raw)
+	require.NoError(t, err)
+	require.NotNil(t, guideBrief.RepositoryScope)
+	assert.Equal(t, landed, guideBrief.RepositoryScope.Commit)
+	require.NotNil(t, guideBrief.NextAction)
+	assert.Equal(t, "architect", guideBrief.NextAction.Actor)
+	action, ok := guideBrief.NextAction.Action.AsContinueDesign()
+	require.True(t, ok)
+	assert.Equal(t, landed, action.Commit)
+	assert.Equal(t, string(landed), productionBuildGit(t, repo, "rev-parse", "HEAD"))
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assertWorkspaceDrawingReview(t, workspace, changeID, revision, read().ProposalArchitecture.SeparateRepair)
+	replay, err = cp.StartArchitectureRepair(user, request)
+	require.NoError(t, err)
+	assert.Equal(t, second, replay, "the same proposal still holds the continued repair")
+	assert.Equal(t, beforeRepair+2, briefCount())
+	_, err = cp.ReviseChange(guide, revisionPayload(changeID, revision, "Add an order report", "Keep refunds bounded"))
+	assertRefusalSays(t, err, "conflict", "Refresh the feature's design on the repaired commit")
+}
+
+// assertWorkspaceDrawingReview checks that Work can reopen the same revision
+// and shows exactly the drawing review step the proposal returns.
+func assertWorkspaceDrawingReview(
+	t *testing.T, workspace *genhighbay.WorkspaceOverview, changeID, revision string,
+	want genhighbay.SeparateArchitectureRepair,
+) {
+	t.Helper()
+	row := slices.IndexFunc(workspace.Designing, func(row *genhighbay.WorkspaceChange) bool {
+		return row.ChangeID == changeID
+	})
+	require.NotEqual(t, -1, row, "Work keeps the original proposal reachable")
+	assert.Equal(t, &revision, workspace.Designing[row].RequestRevision)
+	assert.Equal(t, want, workspace.Designing[row].SeparateRepair)
+}

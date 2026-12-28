@@ -15,333 +15,345 @@ import (
 
 // Client is the "highbay" service client.
 type Client struct {
-	GoldenPathEndpoint                     goa.Endpoint
-	ModelDiagramWritingEndpoint            goa.Endpoint
-	ProposeChangeEndpoint                  goa.Endpoint
-	ReviseChangeEndpoint                   goa.Endpoint
-	ConfirmIntentEndpoint                  goa.Endpoint
-	GetChangeEndpoint                      goa.Endpoint
-	DeclineRevisionEndpoint                goa.Endpoint
-	PreviewArchitectureEndpoint            goa.Endpoint
-	DraftOverrideEndpoint                  goa.Endpoint
-	StartLiveTargetEndpoint                goa.Endpoint
-	StopLiveTargetEndpoint                 goa.Endpoint
-	GetLiveTargetEndpoint                  goa.Endpoint
-	VerifyChangeEndpoint                   goa.Endpoint
-	GetVerificationEndpoint                goa.Endpoint
-	ListVerificationsEndpoint              goa.Endpoint
-	ApproveMergeEndpoint                   goa.Endpoint
-	DiffEndpoint                           goa.Endpoint
-	ConfigureModelEndpoint                 goa.Endpoint
-	GetModelConnectionEndpoint             goa.Endpoint
-	HandOverModelSettingsEndpoint          goa.Endpoint
-	InitProjectEndpoint                    goa.Endpoint
-	GenerateCodeEndpoint                   goa.Endpoint
-	CheckProjectEndpoint                   goa.Endpoint
-	UpdateDependenciesEndpoint             goa.Endpoint
-	ReadCheckOutputEndpoint                goa.Endpoint
-	ListTracesEndpoint                     goa.Endpoint
-	RefreshStoryEndpoint                   goa.Endpoint
-	RefreshDesignUpdateEndpoint            goa.Endpoint
-	GetStoryRefreshEndpoint                goa.Endpoint
-	UpdateDraftEndpoint                    goa.Endpoint
-	GetTeamEndpoint                        goa.Endpoint
-	GetTeamConversationEndpoint            goa.Endpoint
-	SendTeamMessageEndpoint                goa.Endpoint
-	DismissPersonQuestionEndpoint          goa.Endpoint
-	StartTeamAgentsEndpoint                goa.Endpoint
-	StartTeamRoleEndpoint                  goa.Endpoint
-	SetParallelBuilderLimitEndpoint        goa.Endpoint
-	SetTeamAgentChoiceEndpoint             goa.Endpoint
-	RestartTeamRoleEndpoint                goa.Endpoint
-	CreateTerminalTicketEndpoint           goa.Endpoint
-	AttachRoleTerminalEndpoint             goa.Endpoint
-	ListTeamInstalledAgentsEndpoint        goa.Endpoint
-	ListTeamAgentOptionsEndpoint           goa.Endpoint
-	DismissTeamNoticeEndpoint              goa.Endpoint
-	ReportProgressEndpoint                 goa.Endpoint
-	AskPersonEndpoint                      goa.Endpoint
-	WithdrawQuestionEndpoint               goa.Endpoint
-	OpenViewsEndpoint                      goa.Endpoint
-	MergeChangeEndpoint                    goa.Endpoint
-	ApproveAndMergeEndpoint                goa.Endpoint
-	PrepareMergeReviewEndpoint             goa.Endpoint
-	ListMergeReviewFilesEndpoint           goa.Endpoint
-	GetMergeReviewFileEndpoint             goa.Endpoint
-	RunBaselineCheckEndpoint               goa.Endpoint
-	RerunBaselineCheckEndpoint             goa.Endpoint
-	RetryCheckCleanupEndpoint              goa.Endpoint
-	ConfirmCheckStoppedEndpoint            goa.Endpoint
-	StopRepositoryCheckEndpoint            goa.Endpoint
-	RetryRepositoryCheckEndpoint           goa.Endpoint
-	GetBaselineTestFailuresEndpoint        goa.Endpoint
-	GetBaselineTestSourceEndpoint          goa.Endpoint
-	ListRepositoryFindingFilesEndpoint     goa.Endpoint
-	GetRepositoryFindingFileEndpoint       goa.Endpoint
-	ListServiceImportFilesEndpoint         goa.Endpoint
-	GetServiceImportFileEndpoint           goa.Endpoint
-	GetWorkspaceEndpoint                   goa.Endpoint
-	GetWorkingCopyUpdateEndpoint           goa.Endpoint
-	GetWorkingCopyUpdateFileEndpoint       goa.Endpoint
-	RestoreMissingWorkingCopyEndpoint      goa.Endpoint
-	ResolveWorkingCopyUpdateEndpoint       goa.Endpoint
-	ListChangesEndpoint                    goa.Endpoint
-	WaitForChangesEndpoint                 goa.Endpoint
-	SubmitBriefEndpoint                    goa.Endpoint
-	StartRepositoryBriefEndpoint           goa.Endpoint
-	StartSavedRepositoryBriefEndpoint      goa.Endpoint
-	ContinueRepositoryDesignEndpoint       goa.Endpoint
-	RecoverBriefSubmissionEndpoint         goa.Endpoint
-	ReadSubmittedBriefEndpoint             goa.Endpoint
-	SendBriefToArchitectEndpoint           goa.Endpoint
-	BeginChangeEndpoint                    goa.Endpoint
-	GetBriefEndpoint                       goa.Endpoint
-	RecordBriefOutcomesEndpoint            goa.Endpoint
-	RecordBriefSourceReadsEndpoint         goa.Endpoint
-	AddressBriefCorrectionEndpoint         goa.Endpoint
-	SubmitBriefCorrectionEndpoint          goa.Endpoint
-	WithdrawBriefCorrectionEndpoint        goa.Endpoint
-	StartRepositoryMigrationEndpoint       goa.Endpoint
-	StopRepositoryMigrationEndpoint        goa.Endpoint
-	ResumeRepositoryMigrationEndpoint      goa.Endpoint
-	BeginMigrationChangeEndpoint           goa.Endpoint
-	SkipLegacyCleanupEndpoint              goa.Endpoint
-	StartLegacyCleanupEndpoint             goa.Endpoint
-	ApproveLegacyCleanupEndpoint           goa.Endpoint
-	DiscardLegacyCleanupEndpoint           goa.Endpoint
-	GetLegacyCleanupDiffEndpoint           goa.Endpoint
-	GetLegacyCleanupFileSourceEndpoint     goa.Endpoint
-	GetLegacyCleanupAssignmentEndpoint     goa.Endpoint
-	CheckLegacyCleanupEndpoint             goa.Endpoint
-	StartTestRepairEndpoint                goa.Endpoint
-	ApproveTestRepairEndpoint              goa.Endpoint
-	RecoverRepositoryDiffEndpoint          goa.Endpoint
-	DiscardTestRepairEndpoint              goa.Endpoint
-	GetTestRepairDiffEndpoint              goa.Endpoint
-	GetTestRepairFileEndpoint              goa.Endpoint
-	GetTestRepairFileSourceEndpoint        goa.Endpoint
-	GetTestRepairAssignmentEndpoint        goa.Endpoint
-	CheckTestRepairEndpoint                goa.Endpoint
-	DropBuildEndpoint                      goa.Endpoint
-	GetBuildEndpoint                       goa.Endpoint
-	GetTestFindingsEndpoint                goa.Endpoint
-	GetBuilderAssignmentEndpoint           goa.Endpoint
-	GetTestWriterAssignmentEndpoint        goa.Endpoint
-	ReportTestsFinishedEndpoint            goa.Endpoint
-	DeferProposalEndpoint                  goa.Endpoint
-	AddToBuildEndpoint                     goa.Endpoint
-	PauseBuildEndpoint                     goa.Endpoint
-	ResumeBuildEndpoint                    goa.Endpoint
-	FinishBuildSetupEndpoint               goa.Endpoint
-	StartBuildWorkersEndpoint              goa.Endpoint
-	CheckBuildWorkingCopyEndpoint          goa.Endpoint
-	ListBuildIgnoredCollisionPathsEndpoint goa.Endpoint
-	ListBuildWorkingCopyFilesEndpoint      goa.Endpoint
-	GetBuildWorkingCopyFileEndpoint        goa.Endpoint
-	ListServiceCommitFilesEndpoint         goa.Endpoint
-	GetServiceCommitFileEndpoint           goa.Endpoint
-	SetAsideChangeEndpoint                 goa.Endpoint
-	RestoreSetAsideChangeEndpoint          goa.Endpoint
-	VerifyBuildTargetEndpoint              goa.Endpoint
-	ListTargetVerificationsEndpoint        goa.Endpoint
-	RunChecksAgainEndpoint                 goa.Endpoint
-	PrepareTestsAgainEndpoint              goa.Endpoint
-	ProposeServiceStartupEndpoint          goa.Endpoint
-	ApproveServiceStartupEndpoint          goa.Endpoint
-	ReviewVerificationEndpoint             goa.Endpoint
-	GetRepositoryDocumentEndpoint          goa.Endpoint
-	GetRevisionRepositoryDocumentEndpoint  goa.Endpoint
-	ListProposalCommandFilesEndpoint       goa.Endpoint
-	GetProposalCommandFileEndpoint         goa.Endpoint
-	GetStudioSnapshotEndpoint              goa.Endpoint
-	GetStudioSourceIndexEndpoint           goa.Endpoint
-	AnswerDecisionsEndpoint                goa.Endpoint
-	ChangeDesignAnswerEndpoint             goa.Endpoint
-	ExportAgreedDesignViewEndpoint         goa.Endpoint
-	GetSkepticAssignmentEndpoint           goa.Endpoint
-	RetryDesignReviewEndpoint              goa.Endpoint
-	SubmitDesignReviewEndpoint             goa.Endpoint
-	RecordDissentResponseEndpoint          goa.Endpoint
-	SaveDiagramLayoutEndpoint              goa.Endpoint
-	WriteBaselineLayoutEndpoint            goa.Endpoint
-	GetDesignOverviewEndpoint              goa.Endpoint
-	GetArchitectureOverviewEndpoint        goa.Endpoint
-	ReadDesignDetailEndpoint               goa.Endpoint
-	SubmitDesignChangeRequestEndpoint      goa.Endpoint
-	SubmitDesignUpdateEndpoint             goa.Endpoint
-	OpenDesignDocumentEndpoint             goa.Endpoint
-	CancelDesignUpdateEndpoint             goa.Endpoint
-	ResolveDesignUpdateEndpoint            goa.Endpoint
-	UndoDesignUpdateEndpoint               goa.Endpoint
-	RestoreDesignRevisionEndpoint          goa.Endpoint
-	TakeDesignUpdateEndpoint               goa.Endpoint
-	ReportDesignUpdateAttentionEndpoint    goa.Endpoint
+	GoldenPathEndpoint                      goa.Endpoint
+	ModelDiagramWritingEndpoint             goa.Endpoint
+	ProposeChangeEndpoint                   goa.Endpoint
+	ReviseChangeEndpoint                    goa.Endpoint
+	ConfirmIntentEndpoint                   goa.Endpoint
+	GetChangeEndpoint                       goa.Endpoint
+	DeclineRevisionEndpoint                 goa.Endpoint
+	PreviewArchitectureEndpoint             goa.Endpoint
+	DraftOverrideEndpoint                   goa.Endpoint
+	StartLiveTargetEndpoint                 goa.Endpoint
+	StopLiveTargetEndpoint                  goa.Endpoint
+	GetLiveTargetEndpoint                   goa.Endpoint
+	VerifyChangeEndpoint                    goa.Endpoint
+	GetVerificationEndpoint                 goa.Endpoint
+	ListVerificationsEndpoint               goa.Endpoint
+	ApproveMergeEndpoint                    goa.Endpoint
+	DiffEndpoint                            goa.Endpoint
+	ConfigureModelEndpoint                  goa.Endpoint
+	GetModelConnectionEndpoint              goa.Endpoint
+	HandOverModelSettingsEndpoint           goa.Endpoint
+	InitProjectEndpoint                     goa.Endpoint
+	GenerateCodeEndpoint                    goa.Endpoint
+	CheckProjectEndpoint                    goa.Endpoint
+	UpdateDependenciesEndpoint              goa.Endpoint
+	ReadCheckOutputEndpoint                 goa.Endpoint
+	ListTracesEndpoint                      goa.Endpoint
+	RefreshStoryEndpoint                    goa.Endpoint
+	RefreshDesignUpdateEndpoint             goa.Endpoint
+	RefreshDrawingReviewEndpoint            goa.Endpoint
+	GetStoryRefreshEndpoint                 goa.Endpoint
+	UpdateDraftEndpoint                     goa.Endpoint
+	GetTeamEndpoint                         goa.Endpoint
+	GetTeamConversationEndpoint             goa.Endpoint
+	SendTeamMessageEndpoint                 goa.Endpoint
+	DismissPersonQuestionEndpoint           goa.Endpoint
+	StartTeamAgentsEndpoint                 goa.Endpoint
+	StartTeamRoleEndpoint                   goa.Endpoint
+	SetParallelBuilderLimitEndpoint         goa.Endpoint
+	SetTeamAgentChoiceEndpoint              goa.Endpoint
+	RestartTeamRoleEndpoint                 goa.Endpoint
+	CreateTerminalTicketEndpoint            goa.Endpoint
+	AttachRoleTerminalEndpoint              goa.Endpoint
+	ListTeamInstalledAgentsEndpoint         goa.Endpoint
+	ListTeamAgentOptionsEndpoint            goa.Endpoint
+	DismissTeamNoticeEndpoint               goa.Endpoint
+	ReportProgressEndpoint                  goa.Endpoint
+	AskPersonEndpoint                       goa.Endpoint
+	WithdrawQuestionEndpoint                goa.Endpoint
+	OpenViewsEndpoint                       goa.Endpoint
+	MergeChangeEndpoint                     goa.Endpoint
+	ApproveAndMergeEndpoint                 goa.Endpoint
+	PrepareMergeReviewEndpoint              goa.Endpoint
+	ListMergeReviewFilesEndpoint            goa.Endpoint
+	GetMergeReviewFileEndpoint              goa.Endpoint
+	RunBaselineCheckEndpoint                goa.Endpoint
+	RerunBaselineCheckEndpoint              goa.Endpoint
+	RetryCheckCleanupEndpoint               goa.Endpoint
+	ConfirmCheckStoppedEndpoint             goa.Endpoint
+	StopRepositoryCheckEndpoint             goa.Endpoint
+	RetryRepositoryCheckEndpoint            goa.Endpoint
+	GetBaselineTestFailuresEndpoint         goa.Endpoint
+	GetBaselineTestSourceEndpoint           goa.Endpoint
+	ListRepositoryFindingFilesEndpoint      goa.Endpoint
+	GetRepositoryFindingFileEndpoint        goa.Endpoint
+	ListServiceImportFilesEndpoint          goa.Endpoint
+	GetServiceImportFileEndpoint            goa.Endpoint
+	GetWorkspaceEndpoint                    goa.Endpoint
+	GetWorkingCopyUpdateEndpoint            goa.Endpoint
+	GetWorkingCopyUpdateFileEndpoint        goa.Endpoint
+	RestoreMissingWorkingCopyEndpoint       goa.Endpoint
+	ResolveWorkingCopyUpdateEndpoint        goa.Endpoint
+	ListChangesEndpoint                     goa.Endpoint
+	WaitForChangesEndpoint                  goa.Endpoint
+	SubmitBriefEndpoint                     goa.Endpoint
+	StartRepositoryBriefEndpoint            goa.Endpoint
+	StartSavedRepositoryBriefEndpoint       goa.Endpoint
+	ContinueRepositoryDesignEndpoint        goa.Endpoint
+	RecoverBriefSubmissionEndpoint          goa.Endpoint
+	ReadSubmittedBriefEndpoint              goa.Endpoint
+	SendBriefToArchitectEndpoint            goa.Endpoint
+	BeginChangeEndpoint                     goa.Endpoint
+	GetBriefEndpoint                        goa.Endpoint
+	RecordBriefOutcomesEndpoint             goa.Endpoint
+	RecordBriefSourceReadsEndpoint          goa.Endpoint
+	AddressBriefCorrectionEndpoint          goa.Endpoint
+	SubmitBriefCorrectionEndpoint           goa.Endpoint
+	WithdrawBriefCorrectionEndpoint         goa.Endpoint
+	StartRepositoryMigrationEndpoint        goa.Endpoint
+	StopRepositoryMigrationEndpoint         goa.Endpoint
+	ResumeRepositoryMigrationEndpoint       goa.Endpoint
+	BeginMigrationChangeEndpoint            goa.Endpoint
+	SkipLegacyCleanupEndpoint               goa.Endpoint
+	StartLegacyCleanupEndpoint              goa.Endpoint
+	ApproveLegacyCleanupEndpoint            goa.Endpoint
+	DiscardLegacyCleanupEndpoint            goa.Endpoint
+	GetLegacyCleanupDiffEndpoint            goa.Endpoint
+	GetLegacyCleanupFileSourceEndpoint      goa.Endpoint
+	GetLegacyCleanupAssignmentEndpoint      goa.Endpoint
+	CheckLegacyCleanupEndpoint              goa.Endpoint
+	StartTestRepairEndpoint                 goa.Endpoint
+	ApproveTestRepairEndpoint               goa.Endpoint
+	RecoverRepositoryDiffEndpoint           goa.Endpoint
+	DiscardTestRepairEndpoint               goa.Endpoint
+	GetTestRepairDiffEndpoint               goa.Endpoint
+	GetTestRepairFileEndpoint               goa.Endpoint
+	GetTestRepairFileSourceEndpoint         goa.Endpoint
+	GetTestRepairAssignmentEndpoint         goa.Endpoint
+	CheckTestRepairEndpoint                 goa.Endpoint
+	DropBuildEndpoint                       goa.Endpoint
+	GetBuildEndpoint                        goa.Endpoint
+	GetTestFindingsEndpoint                 goa.Endpoint
+	GetBuilderAssignmentEndpoint            goa.Endpoint
+	GetTestWriterAssignmentEndpoint         goa.Endpoint
+	ReportTestsFinishedEndpoint             goa.Endpoint
+	DeferProposalEndpoint                   goa.Endpoint
+	AddToBuildEndpoint                      goa.Endpoint
+	PauseBuildEndpoint                      goa.Endpoint
+	ResumeBuildEndpoint                     goa.Endpoint
+	FinishBuildSetupEndpoint                goa.Endpoint
+	StartBuildWorkersEndpoint               goa.Endpoint
+	CheckBuildWorkingCopyEndpoint           goa.Endpoint
+	ListBuildIgnoredCollisionPathsEndpoint  goa.Endpoint
+	ListBuildWorkingCopyFilesEndpoint       goa.Endpoint
+	GetBuildWorkingCopyFileEndpoint         goa.Endpoint
+	ListServiceCommitFilesEndpoint          goa.Endpoint
+	GetServiceCommitFileEndpoint            goa.Endpoint
+	SetAsideChangeEndpoint                  goa.Endpoint
+	RestoreSetAsideChangeEndpoint           goa.Endpoint
+	VerifyBuildTargetEndpoint               goa.Endpoint
+	ListTargetVerificationsEndpoint         goa.Endpoint
+	RunChecksAgainEndpoint                  goa.Endpoint
+	PrepareTestsAgainEndpoint               goa.Endpoint
+	ProposeServiceStartupEndpoint           goa.Endpoint
+	ApproveServiceStartupEndpoint           goa.Endpoint
+	ReviewVerificationEndpoint              goa.Endpoint
+	GetRepositoryDocumentEndpoint           goa.Endpoint
+	GetRevisionRepositoryDocumentEndpoint   goa.Endpoint
+	ListProposalCommandFilesEndpoint        goa.Endpoint
+	GetProposalCommandFileEndpoint          goa.Endpoint
+	StartArchitectureRepairEndpoint         goa.Endpoint
+	AbandonArchitectureRepairEndpoint       goa.Endpoint
+	ContinueAfterArchitectureRepairEndpoint goa.Endpoint
+	ListProposalImportFilesEndpoint         goa.Endpoint
+	GetProposalImportFileEndpoint           goa.Endpoint
+	GetStudioSnapshotEndpoint               goa.Endpoint
+	GetStudioSourceIndexEndpoint            goa.Endpoint
+	AnswerDecisionsEndpoint                 goa.Endpoint
+	ChangeDesignAnswerEndpoint              goa.Endpoint
+	ExportAgreedDesignViewEndpoint          goa.Endpoint
+	GetSkepticAssignmentEndpoint            goa.Endpoint
+	RetryDesignReviewEndpoint               goa.Endpoint
+	SubmitDesignReviewEndpoint              goa.Endpoint
+	RecordDissentResponseEndpoint           goa.Endpoint
+	SaveDiagramLayoutEndpoint               goa.Endpoint
+	WriteBaselineLayoutEndpoint             goa.Endpoint
+	GetDesignOverviewEndpoint               goa.Endpoint
+	GetArchitectureOverviewEndpoint         goa.Endpoint
+	ReadDesignDetailEndpoint                goa.Endpoint
+	SubmitDesignChangeRequestEndpoint       goa.Endpoint
+	SubmitDesignUpdateEndpoint              goa.Endpoint
+	OpenDesignDocumentEndpoint              goa.Endpoint
+	CancelDesignUpdateEndpoint              goa.Endpoint
+	ResolveDesignUpdateEndpoint             goa.Endpoint
+	UndoDesignUpdateEndpoint                goa.Endpoint
+	RestoreDesignRevisionEndpoint           goa.Endpoint
+	TakeDesignUpdateEndpoint                goa.Endpoint
+	ReportDesignUpdateAttentionEndpoint     goa.Endpoint
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, retryCheckCleanup, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, getWorkingCopyUpdate, getWorkingCopyUpdateFile, restoreMissingWorkingCopy, resolveWorkingCopyUpdate, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, continueRepositoryDesign, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, startRepositoryMigration, stopRepositoryMigration, resumeRepositoryMigration, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildIgnoredCollisionPaths, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, verifyBuildTarget, listTargetVerifications, runChecksAgain, prepareTestsAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, retryDesignReview, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, refreshDrawingReview, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, retryCheckCleanup, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, getWorkingCopyUpdate, getWorkingCopyUpdateFile, restoreMissingWorkingCopy, resolveWorkingCopyUpdate, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, continueRepositoryDesign, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, startRepositoryMigration, stopRepositoryMigration, resumeRepositoryMigration, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildIgnoredCollisionPaths, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, verifyBuildTarget, listTargetVerifications, runChecksAgain, prepareTestsAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, startArchitectureRepair, abandonArchitectureRepair, continueAfterArchitectureRepair, listProposalImportFiles, getProposalImportFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, retryDesignReview, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
-		GoldenPathEndpoint:                     goldenPath,
-		ModelDiagramWritingEndpoint:            modelDiagramWriting,
-		ProposeChangeEndpoint:                  proposeChange,
-		ReviseChangeEndpoint:                   reviseChange,
-		ConfirmIntentEndpoint:                  confirmIntent,
-		GetChangeEndpoint:                      getChange,
-		DeclineRevisionEndpoint:                declineRevision,
-		PreviewArchitectureEndpoint:            previewArchitecture,
-		DraftOverrideEndpoint:                  draftOverride,
-		StartLiveTargetEndpoint:                startLiveTarget,
-		StopLiveTargetEndpoint:                 stopLiveTarget,
-		GetLiveTargetEndpoint:                  getLiveTarget,
-		VerifyChangeEndpoint:                   verifyChange,
-		GetVerificationEndpoint:                getVerification,
-		ListVerificationsEndpoint:              listVerifications,
-		ApproveMergeEndpoint:                   approveMerge,
-		DiffEndpoint:                           diff,
-		ConfigureModelEndpoint:                 configureModel,
-		GetModelConnectionEndpoint:             getModelConnection,
-		HandOverModelSettingsEndpoint:          handOverModelSettings,
-		InitProjectEndpoint:                    initProject,
-		GenerateCodeEndpoint:                   generateCode,
-		CheckProjectEndpoint:                   checkProject,
-		UpdateDependenciesEndpoint:             updateDependencies,
-		ReadCheckOutputEndpoint:                readCheckOutput,
-		ListTracesEndpoint:                     listTraces,
-		RefreshStoryEndpoint:                   refreshStory,
-		RefreshDesignUpdateEndpoint:            refreshDesignUpdate,
-		GetStoryRefreshEndpoint:                getStoryRefresh,
-		UpdateDraftEndpoint:                    updateDraft,
-		GetTeamEndpoint:                        getTeam,
-		GetTeamConversationEndpoint:            getTeamConversation,
-		SendTeamMessageEndpoint:                sendTeamMessage,
-		DismissPersonQuestionEndpoint:          dismissPersonQuestion,
-		StartTeamAgentsEndpoint:                startTeamAgents,
-		StartTeamRoleEndpoint:                  startTeamRole,
-		SetParallelBuilderLimitEndpoint:        setParallelBuilderLimit,
-		SetTeamAgentChoiceEndpoint:             setTeamAgentChoice,
-		RestartTeamRoleEndpoint:                restartTeamRole,
-		CreateTerminalTicketEndpoint:           createTerminalTicket,
-		AttachRoleTerminalEndpoint:             attachRoleTerminal,
-		ListTeamInstalledAgentsEndpoint:        listTeamInstalledAgents,
-		ListTeamAgentOptionsEndpoint:           listTeamAgentOptions,
-		DismissTeamNoticeEndpoint:              dismissTeamNotice,
-		ReportProgressEndpoint:                 reportProgress,
-		AskPersonEndpoint:                      askPerson,
-		WithdrawQuestionEndpoint:               withdrawQuestion,
-		OpenViewsEndpoint:                      openViews,
-		MergeChangeEndpoint:                    mergeChange,
-		ApproveAndMergeEndpoint:                approveAndMerge,
-		PrepareMergeReviewEndpoint:             prepareMergeReview,
-		ListMergeReviewFilesEndpoint:           listMergeReviewFiles,
-		GetMergeReviewFileEndpoint:             getMergeReviewFile,
-		RunBaselineCheckEndpoint:               runBaselineCheck,
-		RerunBaselineCheckEndpoint:             rerunBaselineCheck,
-		RetryCheckCleanupEndpoint:              retryCheckCleanup,
-		ConfirmCheckStoppedEndpoint:            confirmCheckStopped,
-		StopRepositoryCheckEndpoint:            stopRepositoryCheck,
-		RetryRepositoryCheckEndpoint:           retryRepositoryCheck,
-		GetBaselineTestFailuresEndpoint:        getBaselineTestFailures,
-		GetBaselineTestSourceEndpoint:          getBaselineTestSource,
-		ListRepositoryFindingFilesEndpoint:     listRepositoryFindingFiles,
-		GetRepositoryFindingFileEndpoint:       getRepositoryFindingFile,
-		ListServiceImportFilesEndpoint:         listServiceImportFiles,
-		GetServiceImportFileEndpoint:           getServiceImportFile,
-		GetWorkspaceEndpoint:                   getWorkspace,
-		GetWorkingCopyUpdateEndpoint:           getWorkingCopyUpdate,
-		GetWorkingCopyUpdateFileEndpoint:       getWorkingCopyUpdateFile,
-		RestoreMissingWorkingCopyEndpoint:      restoreMissingWorkingCopy,
-		ResolveWorkingCopyUpdateEndpoint:       resolveWorkingCopyUpdate,
-		ListChangesEndpoint:                    listChanges,
-		WaitForChangesEndpoint:                 waitForChanges,
-		SubmitBriefEndpoint:                    submitBrief,
-		StartRepositoryBriefEndpoint:           startRepositoryBrief,
-		StartSavedRepositoryBriefEndpoint:      startSavedRepositoryBrief,
-		ContinueRepositoryDesignEndpoint:       continueRepositoryDesign,
-		RecoverBriefSubmissionEndpoint:         recoverBriefSubmission,
-		ReadSubmittedBriefEndpoint:             readSubmittedBrief,
-		SendBriefToArchitectEndpoint:           sendBriefToArchitect,
-		BeginChangeEndpoint:                    beginChange,
-		GetBriefEndpoint:                       getBrief,
-		RecordBriefOutcomesEndpoint:            recordBriefOutcomes,
-		RecordBriefSourceReadsEndpoint:         recordBriefSourceReads,
-		AddressBriefCorrectionEndpoint:         addressBriefCorrection,
-		SubmitBriefCorrectionEndpoint:          submitBriefCorrection,
-		WithdrawBriefCorrectionEndpoint:        withdrawBriefCorrection,
-		StartRepositoryMigrationEndpoint:       startRepositoryMigration,
-		StopRepositoryMigrationEndpoint:        stopRepositoryMigration,
-		ResumeRepositoryMigrationEndpoint:      resumeRepositoryMigration,
-		BeginMigrationChangeEndpoint:           beginMigrationChange,
-		SkipLegacyCleanupEndpoint:              skipLegacyCleanup,
-		StartLegacyCleanupEndpoint:             startLegacyCleanup,
-		ApproveLegacyCleanupEndpoint:           approveLegacyCleanup,
-		DiscardLegacyCleanupEndpoint:           discardLegacyCleanup,
-		GetLegacyCleanupDiffEndpoint:           getLegacyCleanupDiff,
-		GetLegacyCleanupFileSourceEndpoint:     getLegacyCleanupFileSource,
-		GetLegacyCleanupAssignmentEndpoint:     getLegacyCleanupAssignment,
-		CheckLegacyCleanupEndpoint:             checkLegacyCleanup,
-		StartTestRepairEndpoint:                startTestRepair,
-		ApproveTestRepairEndpoint:              approveTestRepair,
-		RecoverRepositoryDiffEndpoint:          recoverRepositoryDiff,
-		DiscardTestRepairEndpoint:              discardTestRepair,
-		GetTestRepairDiffEndpoint:              getTestRepairDiff,
-		GetTestRepairFileEndpoint:              getTestRepairFile,
-		GetTestRepairFileSourceEndpoint:        getTestRepairFileSource,
-		GetTestRepairAssignmentEndpoint:        getTestRepairAssignment,
-		CheckTestRepairEndpoint:                checkTestRepair,
-		DropBuildEndpoint:                      dropBuild,
-		GetBuildEndpoint:                       getBuild,
-		GetTestFindingsEndpoint:                getTestFindings,
-		GetBuilderAssignmentEndpoint:           getBuilderAssignment,
-		GetTestWriterAssignmentEndpoint:        getTestWriterAssignment,
-		ReportTestsFinishedEndpoint:            reportTestsFinished,
-		DeferProposalEndpoint:                  deferProposal,
-		AddToBuildEndpoint:                     addToBuild,
-		PauseBuildEndpoint:                     pauseBuild,
-		ResumeBuildEndpoint:                    resumeBuild,
-		FinishBuildSetupEndpoint:               finishBuildSetup,
-		StartBuildWorkersEndpoint:              startBuildWorkers,
-		CheckBuildWorkingCopyEndpoint:          checkBuildWorkingCopy,
-		ListBuildIgnoredCollisionPathsEndpoint: listBuildIgnoredCollisionPaths,
-		ListBuildWorkingCopyFilesEndpoint:      listBuildWorkingCopyFiles,
-		GetBuildWorkingCopyFileEndpoint:        getBuildWorkingCopyFile,
-		ListServiceCommitFilesEndpoint:         listServiceCommitFiles,
-		GetServiceCommitFileEndpoint:           getServiceCommitFile,
-		SetAsideChangeEndpoint:                 setAsideChange,
-		RestoreSetAsideChangeEndpoint:          restoreSetAsideChange,
-		VerifyBuildTargetEndpoint:              verifyBuildTarget,
-		ListTargetVerificationsEndpoint:        listTargetVerifications,
-		RunChecksAgainEndpoint:                 runChecksAgain,
-		PrepareTestsAgainEndpoint:              prepareTestsAgain,
-		ProposeServiceStartupEndpoint:          proposeServiceStartup,
-		ApproveServiceStartupEndpoint:          approveServiceStartup,
-		ReviewVerificationEndpoint:             reviewVerification,
-		GetRepositoryDocumentEndpoint:          getRepositoryDocument,
-		GetRevisionRepositoryDocumentEndpoint:  getRevisionRepositoryDocument,
-		ListProposalCommandFilesEndpoint:       listProposalCommandFiles,
-		GetProposalCommandFileEndpoint:         getProposalCommandFile,
-		GetStudioSnapshotEndpoint:              getStudioSnapshot,
-		GetStudioSourceIndexEndpoint:           getStudioSourceIndex,
-		AnswerDecisionsEndpoint:                answerDecisions,
-		ChangeDesignAnswerEndpoint:             changeDesignAnswer,
-		ExportAgreedDesignViewEndpoint:         exportAgreedDesignView,
-		GetSkepticAssignmentEndpoint:           getSkepticAssignment,
-		RetryDesignReviewEndpoint:              retryDesignReview,
-		SubmitDesignReviewEndpoint:             submitDesignReview,
-		RecordDissentResponseEndpoint:          recordDissentResponse,
-		SaveDiagramLayoutEndpoint:              saveDiagramLayout,
-		WriteBaselineLayoutEndpoint:            writeBaselineLayout,
-		GetDesignOverviewEndpoint:              getDesignOverview,
-		GetArchitectureOverviewEndpoint:        getArchitectureOverview,
-		ReadDesignDetailEndpoint:               readDesignDetail,
-		SubmitDesignChangeRequestEndpoint:      submitDesignChangeRequest,
-		SubmitDesignUpdateEndpoint:             submitDesignUpdate,
-		OpenDesignDocumentEndpoint:             openDesignDocument,
-		CancelDesignUpdateEndpoint:             cancelDesignUpdate,
-		ResolveDesignUpdateEndpoint:            resolveDesignUpdate,
-		UndoDesignUpdateEndpoint:               undoDesignUpdate,
-		RestoreDesignRevisionEndpoint:          restoreDesignRevision,
-		TakeDesignUpdateEndpoint:               takeDesignUpdate,
-		ReportDesignUpdateAttentionEndpoint:    reportDesignUpdateAttention,
+		GoldenPathEndpoint:                      goldenPath,
+		ModelDiagramWritingEndpoint:             modelDiagramWriting,
+		ProposeChangeEndpoint:                   proposeChange,
+		ReviseChangeEndpoint:                    reviseChange,
+		ConfirmIntentEndpoint:                   confirmIntent,
+		GetChangeEndpoint:                       getChange,
+		DeclineRevisionEndpoint:                 declineRevision,
+		PreviewArchitectureEndpoint:             previewArchitecture,
+		DraftOverrideEndpoint:                   draftOverride,
+		StartLiveTargetEndpoint:                 startLiveTarget,
+		StopLiveTargetEndpoint:                  stopLiveTarget,
+		GetLiveTargetEndpoint:                   getLiveTarget,
+		VerifyChangeEndpoint:                    verifyChange,
+		GetVerificationEndpoint:                 getVerification,
+		ListVerificationsEndpoint:               listVerifications,
+		ApproveMergeEndpoint:                    approveMerge,
+		DiffEndpoint:                            diff,
+		ConfigureModelEndpoint:                  configureModel,
+		GetModelConnectionEndpoint:              getModelConnection,
+		HandOverModelSettingsEndpoint:           handOverModelSettings,
+		InitProjectEndpoint:                     initProject,
+		GenerateCodeEndpoint:                    generateCode,
+		CheckProjectEndpoint:                    checkProject,
+		UpdateDependenciesEndpoint:              updateDependencies,
+		ReadCheckOutputEndpoint:                 readCheckOutput,
+		ListTracesEndpoint:                      listTraces,
+		RefreshStoryEndpoint:                    refreshStory,
+		RefreshDesignUpdateEndpoint:             refreshDesignUpdate,
+		RefreshDrawingReviewEndpoint:            refreshDrawingReview,
+		GetStoryRefreshEndpoint:                 getStoryRefresh,
+		UpdateDraftEndpoint:                     updateDraft,
+		GetTeamEndpoint:                         getTeam,
+		GetTeamConversationEndpoint:             getTeamConversation,
+		SendTeamMessageEndpoint:                 sendTeamMessage,
+		DismissPersonQuestionEndpoint:           dismissPersonQuestion,
+		StartTeamAgentsEndpoint:                 startTeamAgents,
+		StartTeamRoleEndpoint:                   startTeamRole,
+		SetParallelBuilderLimitEndpoint:         setParallelBuilderLimit,
+		SetTeamAgentChoiceEndpoint:              setTeamAgentChoice,
+		RestartTeamRoleEndpoint:                 restartTeamRole,
+		CreateTerminalTicketEndpoint:            createTerminalTicket,
+		AttachRoleTerminalEndpoint:              attachRoleTerminal,
+		ListTeamInstalledAgentsEndpoint:         listTeamInstalledAgents,
+		ListTeamAgentOptionsEndpoint:            listTeamAgentOptions,
+		DismissTeamNoticeEndpoint:               dismissTeamNotice,
+		ReportProgressEndpoint:                  reportProgress,
+		AskPersonEndpoint:                       askPerson,
+		WithdrawQuestionEndpoint:                withdrawQuestion,
+		OpenViewsEndpoint:                       openViews,
+		MergeChangeEndpoint:                     mergeChange,
+		ApproveAndMergeEndpoint:                 approveAndMerge,
+		PrepareMergeReviewEndpoint:              prepareMergeReview,
+		ListMergeReviewFilesEndpoint:            listMergeReviewFiles,
+		GetMergeReviewFileEndpoint:              getMergeReviewFile,
+		RunBaselineCheckEndpoint:                runBaselineCheck,
+		RerunBaselineCheckEndpoint:              rerunBaselineCheck,
+		RetryCheckCleanupEndpoint:               retryCheckCleanup,
+		ConfirmCheckStoppedEndpoint:             confirmCheckStopped,
+		StopRepositoryCheckEndpoint:             stopRepositoryCheck,
+		RetryRepositoryCheckEndpoint:            retryRepositoryCheck,
+		GetBaselineTestFailuresEndpoint:         getBaselineTestFailures,
+		GetBaselineTestSourceEndpoint:           getBaselineTestSource,
+		ListRepositoryFindingFilesEndpoint:      listRepositoryFindingFiles,
+		GetRepositoryFindingFileEndpoint:        getRepositoryFindingFile,
+		ListServiceImportFilesEndpoint:          listServiceImportFiles,
+		GetServiceImportFileEndpoint:            getServiceImportFile,
+		GetWorkspaceEndpoint:                    getWorkspace,
+		GetWorkingCopyUpdateEndpoint:            getWorkingCopyUpdate,
+		GetWorkingCopyUpdateFileEndpoint:        getWorkingCopyUpdateFile,
+		RestoreMissingWorkingCopyEndpoint:       restoreMissingWorkingCopy,
+		ResolveWorkingCopyUpdateEndpoint:        resolveWorkingCopyUpdate,
+		ListChangesEndpoint:                     listChanges,
+		WaitForChangesEndpoint:                  waitForChanges,
+		SubmitBriefEndpoint:                     submitBrief,
+		StartRepositoryBriefEndpoint:            startRepositoryBrief,
+		StartSavedRepositoryBriefEndpoint:       startSavedRepositoryBrief,
+		ContinueRepositoryDesignEndpoint:        continueRepositoryDesign,
+		RecoverBriefSubmissionEndpoint:          recoverBriefSubmission,
+		ReadSubmittedBriefEndpoint:              readSubmittedBrief,
+		SendBriefToArchitectEndpoint:            sendBriefToArchitect,
+		BeginChangeEndpoint:                     beginChange,
+		GetBriefEndpoint:                        getBrief,
+		RecordBriefOutcomesEndpoint:             recordBriefOutcomes,
+		RecordBriefSourceReadsEndpoint:          recordBriefSourceReads,
+		AddressBriefCorrectionEndpoint:          addressBriefCorrection,
+		SubmitBriefCorrectionEndpoint:           submitBriefCorrection,
+		WithdrawBriefCorrectionEndpoint:         withdrawBriefCorrection,
+		StartRepositoryMigrationEndpoint:        startRepositoryMigration,
+		StopRepositoryMigrationEndpoint:         stopRepositoryMigration,
+		ResumeRepositoryMigrationEndpoint:       resumeRepositoryMigration,
+		BeginMigrationChangeEndpoint:            beginMigrationChange,
+		SkipLegacyCleanupEndpoint:               skipLegacyCleanup,
+		StartLegacyCleanupEndpoint:              startLegacyCleanup,
+		ApproveLegacyCleanupEndpoint:            approveLegacyCleanup,
+		DiscardLegacyCleanupEndpoint:            discardLegacyCleanup,
+		GetLegacyCleanupDiffEndpoint:            getLegacyCleanupDiff,
+		GetLegacyCleanupFileSourceEndpoint:      getLegacyCleanupFileSource,
+		GetLegacyCleanupAssignmentEndpoint:      getLegacyCleanupAssignment,
+		CheckLegacyCleanupEndpoint:              checkLegacyCleanup,
+		StartTestRepairEndpoint:                 startTestRepair,
+		ApproveTestRepairEndpoint:               approveTestRepair,
+		RecoverRepositoryDiffEndpoint:           recoverRepositoryDiff,
+		DiscardTestRepairEndpoint:               discardTestRepair,
+		GetTestRepairDiffEndpoint:               getTestRepairDiff,
+		GetTestRepairFileEndpoint:               getTestRepairFile,
+		GetTestRepairFileSourceEndpoint:         getTestRepairFileSource,
+		GetTestRepairAssignmentEndpoint:         getTestRepairAssignment,
+		CheckTestRepairEndpoint:                 checkTestRepair,
+		DropBuildEndpoint:                       dropBuild,
+		GetBuildEndpoint:                        getBuild,
+		GetTestFindingsEndpoint:                 getTestFindings,
+		GetBuilderAssignmentEndpoint:            getBuilderAssignment,
+		GetTestWriterAssignmentEndpoint:         getTestWriterAssignment,
+		ReportTestsFinishedEndpoint:             reportTestsFinished,
+		DeferProposalEndpoint:                   deferProposal,
+		AddToBuildEndpoint:                      addToBuild,
+		PauseBuildEndpoint:                      pauseBuild,
+		ResumeBuildEndpoint:                     resumeBuild,
+		FinishBuildSetupEndpoint:                finishBuildSetup,
+		StartBuildWorkersEndpoint:               startBuildWorkers,
+		CheckBuildWorkingCopyEndpoint:           checkBuildWorkingCopy,
+		ListBuildIgnoredCollisionPathsEndpoint:  listBuildIgnoredCollisionPaths,
+		ListBuildWorkingCopyFilesEndpoint:       listBuildWorkingCopyFiles,
+		GetBuildWorkingCopyFileEndpoint:         getBuildWorkingCopyFile,
+		ListServiceCommitFilesEndpoint:          listServiceCommitFiles,
+		GetServiceCommitFileEndpoint:            getServiceCommitFile,
+		SetAsideChangeEndpoint:                  setAsideChange,
+		RestoreSetAsideChangeEndpoint:           restoreSetAsideChange,
+		VerifyBuildTargetEndpoint:               verifyBuildTarget,
+		ListTargetVerificationsEndpoint:         listTargetVerifications,
+		RunChecksAgainEndpoint:                  runChecksAgain,
+		PrepareTestsAgainEndpoint:               prepareTestsAgain,
+		ProposeServiceStartupEndpoint:           proposeServiceStartup,
+		ApproveServiceStartupEndpoint:           approveServiceStartup,
+		ReviewVerificationEndpoint:              reviewVerification,
+		GetRepositoryDocumentEndpoint:           getRepositoryDocument,
+		GetRevisionRepositoryDocumentEndpoint:   getRevisionRepositoryDocument,
+		ListProposalCommandFilesEndpoint:        listProposalCommandFiles,
+		GetProposalCommandFileEndpoint:          getProposalCommandFile,
+		StartArchitectureRepairEndpoint:         startArchitectureRepair,
+		AbandonArchitectureRepairEndpoint:       abandonArchitectureRepair,
+		ContinueAfterArchitectureRepairEndpoint: continueAfterArchitectureRepair,
+		ListProposalImportFilesEndpoint:         listProposalImportFiles,
+		GetProposalImportFileEndpoint:           getProposalImportFile,
+		GetStudioSnapshotEndpoint:               getStudioSnapshot,
+		GetStudioSourceIndexEndpoint:            getStudioSourceIndex,
+		AnswerDecisionsEndpoint:                 answerDecisions,
+		ChangeDesignAnswerEndpoint:              changeDesignAnswer,
+		ExportAgreedDesignViewEndpoint:          exportAgreedDesignView,
+		GetSkepticAssignmentEndpoint:            getSkepticAssignment,
+		RetryDesignReviewEndpoint:               retryDesignReview,
+		SubmitDesignReviewEndpoint:              submitDesignReview,
+		RecordDissentResponseEndpoint:           recordDissentResponse,
+		SaveDiagramLayoutEndpoint:               saveDiagramLayout,
+		WriteBaselineLayoutEndpoint:             writeBaselineLayout,
+		GetDesignOverviewEndpoint:               getDesignOverview,
+		GetArchitectureOverviewEndpoint:         getArchitectureOverview,
+		ReadDesignDetailEndpoint:                readDesignDetail,
+		SubmitDesignChangeRequestEndpoint:       submitDesignChangeRequest,
+		SubmitDesignUpdateEndpoint:              submitDesignUpdate,
+		OpenDesignDocumentEndpoint:              openDesignDocument,
+		CancelDesignUpdateEndpoint:              cancelDesignUpdate,
+		ResolveDesignUpdateEndpoint:             resolveDesignUpdate,
+		UndoDesignUpdateEndpoint:                undoDesignUpdate,
+		RestoreDesignRevisionEndpoint:           restoreDesignRevision,
+		TakeDesignUpdateEndpoint:                takeDesignUpdate,
+		ReportDesignUpdateAttentionEndpoint:     reportDesignUpdateAttention,
 	}
 }
 
@@ -376,7 +388,7 @@ func (c *Client) ModelDiagramWriting(ctx context.Context) (res string, err error
 // ProposeChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): There is no submitted brief for change_id. For a new request in the coding session, call begin_change first.
 //   - "conflict" (type *goa.ServiceError): A Change Card already exists; the person saved the request or asked only for a plan, and has not started design; a brief correction is open; the direction must be recorded again on the request's commit; or the analysis does not use the brief's current revision.
-//   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.
+//   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id is blank, an ambiguity repeats an option, story_refresh_op_id does not name a current succeeded evaluation of this change's draft, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.
 //   - "drafted_before_drop" (type *goa.ServiceError): A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -393,7 +405,7 @@ func (c *Client) ProposeChange(ctx context.Context, p *ProposeChangePayload) (re
 // ReviseChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "conflict" (type *goa.ServiceError): request_revision does not name the latest revision (the waiting proposal's, when one waits); read the change with get_change.
-//   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, a question edit references an unknown or repeated ID, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, the analysis drops or does not implement an answer listed in pending_answers or keeps a question without accepting its answer listed in draft_answers, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.
+//   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, a question edit references an unknown or repeated ID, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, the analysis drops or does not implement an answer listed in pending_answers or keeps a question without accepting its answer listed in draft_answers, story_refresh_op_id does not name a current succeeded evaluation of this change's draft, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.
 //   - "drafted_before_drop" (type *goa.ServiceError): A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -786,7 +798,7 @@ func (c *Client) ListTraces(ctx context.Context, p *ListTracesPayload) (res *Tra
 
 // RefreshStory calls the "refresh_story" endpoint of the "highbay" service.
 // RefreshStory may return the following errors:
-//   - "unprocessable" (type *goa.ServiceError): The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed or imports a project package outside those design directories (the message names the file and line), a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.
+//   - "unprocessable" (type *goa.ServiceError): The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed, a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.
 //   - "conflict" (type *goa.ServiceError): The saved proposal or draft changed during preparation, or the saved request overlaps existing draft work. Call update_draft and correct any listed files before refreshing.
 //   - "not_implemented" (type *goa.ServiceError): The draft needs its first test module and this server has no exact published Highbay version to pin it to.
 //   - "unavailable" (type *goa.ServiceError): The control plane is shutting down and is no longer starting Story refresh operations.
@@ -813,6 +825,24 @@ func (c *Client) RefreshStory(ctx context.Context) (res *StoryRefresh, err error
 func (c *Client) RefreshDesignUpdate(ctx context.Context, p *RefreshDesignUpdatePayload) (res *StoryRefresh, err error) {
 	var ires any
 	ires, err = c.RefreshDesignUpdateEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*StoryRefresh), nil
+}
+
+// RefreshDrawingReview calls the "refresh_drawing_review" endpoint of the
+// "highbay" service.
+// RefreshDrawingReview may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The owner has no feature or separate repair at this address.
+//   - "conflict" (type *goa.ServiceError): The proposal, repair, or checked-out branch changed.
+//   - "unprocessable" (type *goa.ServiceError): The feature or repair is not ready for this choice.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the repair's state.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) RefreshDrawingReview(ctx context.Context, p *RefreshDrawingReviewPayload) (res *StoryRefresh, err error) {
+	var ires any
+	ires, err = c.RefreshDrawingReviewEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
@@ -2625,6 +2655,88 @@ func (c *Client) GetProposalCommandFile(ctx context.Context, p *GetProposalComma
 		return
 	}
 	return ires.(*CheckedFileSource), nil
+}
+
+// StartArchitectureRepair calls the "start_architecture_repair" endpoint of
+// the "highbay" service.
+// StartArchitectureRepair may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The owner has no feature or separate repair at this address.
+//   - "conflict" (type *goa.ServiceError): The proposal, repair, or checked-out branch changed.
+//   - "unprocessable" (type *goa.ServiceError): The feature or repair is not ready for this choice.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the repair's state.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) StartArchitectureRepair(ctx context.Context, p *StartArchitectureRepairPayload) (res *ArchitectureRepairChange, err error) {
+	var ires any
+	ires, err = c.StartArchitectureRepairEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ArchitectureRepairChange), nil
+}
+
+// AbandonArchitectureRepair calls the "abandon_architecture_repair" endpoint
+// of the "highbay" service.
+// AbandonArchitectureRepair may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The owner has no feature or separate repair at this address.
+//   - "conflict" (type *goa.ServiceError): The proposal, repair, or checked-out branch changed.
+//   - "unprocessable" (type *goa.ServiceError): The feature or repair is not ready for this choice.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the repair's state.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) AbandonArchitectureRepair(ctx context.Context, p *ArchitectureRepairReference) (err error) {
+	_, err = c.AbandonArchitectureRepairEndpoint(ctx, p)
+	return
+}
+
+// ContinueAfterArchitectureRepair calls the
+// "continue_after_architecture_repair" endpoint of the "highbay" service.
+// ContinueAfterArchitectureRepair may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The owner has no feature or separate repair at this address.
+//   - "conflict" (type *goa.ServiceError): The proposal, repair, or checked-out branch changed.
+//   - "unprocessable" (type *goa.ServiceError): The feature or repair is not ready for this choice.
+//   - "unavailable" (type *goa.ServiceError): Highbay could not read or save the repair's state.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ContinueAfterArchitectureRepair(ctx context.Context, p *ContinueAfterArchitectureRepairPayload) (err error) {
+	_, err = c.ContinueAfterArchitectureRepairEndpoint(ctx, p)
+	return
+}
+
+// ListProposalImportFiles calls the "list_proposal_import_files" endpoint of
+// the "highbay" service.
+// ListProposalImportFiles may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The proposal has no saved inherited import comparison.
+//   - "conflict" (type *goa.ServiceError): The current proposal or its repository commit changed.
+//   - "unprocessable" (type *goa.ServiceError): The offset is beyond the end of the affected files.
+//   - "unavailable" (type *goa.ServiceError): The proposal's saved import evidence could not be read.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ListProposalImportFiles(ctx context.Context, p *ListProposalImportFilesPayload) (res *ProposalImportFiles, err error) {
+	var ires any
+	ires, err = c.ListProposalImportFilesEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ProposalImportFiles), nil
+}
+
+// GetProposalImportFile calls the "get_proposal_import_file" endpoint of the
+// "highbay" service.
+// GetProposalImportFile may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No inherited finding in the active proposal names that file.
+//   - "conflict" (type *goa.ServiceError): The current proposal or its repository commit changed.
+//   - "unprocessable" (type *goa.ServiceError): The selected file path must be relative to the module.
+//   - "unavailable" (type *goa.ServiceError): The file or its saved findings could not be read.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetProposalImportFile(ctx context.Context, p *GetProposalImportFilePayload) (res *ProposalImportFile, err error) {
+	var ires any
+	ires, err = c.GetProposalImportFileEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ProposalImportFile), nil
 }
 
 // GetStudioSnapshot calls the "get_studio_snapshot" endpoint of the "highbay"

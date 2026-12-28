@@ -662,6 +662,22 @@ func RefreshDesignUpdateResultCodec() tools.JSONCodec[*RefreshDesignUpdateResult
 	}
 }
 
+// RefreshDrawingReviewPayloadCodec returns a fresh codec for *RefreshDrawingReviewPayload.
+func RefreshDrawingReviewPayloadCodec() tools.JSONCodec[*RefreshDrawingReviewPayload] {
+	return tools.JSONCodec[*RefreshDrawingReviewPayload]{
+		ToJSON:   MarshalRefreshDrawingReviewPayload,
+		FromJSON: UnmarshalRefreshDrawingReviewPayload,
+	}
+}
+
+// RefreshDrawingReviewResultCodec returns a fresh codec for *RefreshDrawingReviewResult.
+func RefreshDrawingReviewResultCodec() tools.JSONCodec[*RefreshDrawingReviewResult] {
+	return tools.JSONCodec[*RefreshDrawingReviewResult]{
+		ToJSON:   MarshalRefreshDrawingReviewResult,
+		FromJSON: UnmarshalRefreshDrawingReviewResult,
+	}
+}
+
 // RefreshStoryPayloadCodec returns a fresh codec for *RefreshStoryPayload.
 func RefreshStoryPayloadCodec() tools.JSONCodec[*RefreshStoryPayload] {
 	return tools.JSONCodec[*RefreshStoryPayload]{
@@ -1925,6 +1941,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalRefreshDesignUpdateResult(data)
+		},
+	}
+	// refreshDrawingReviewPayloadCodec provides an untyped codec for *RefreshDrawingReviewPayload.
+	refreshDrawingReviewPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*RefreshDrawingReviewPayload); ok {
+				return MarshalRefreshDrawingReviewPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *RefreshDrawingReviewPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalRefreshDrawingReviewPayload(data)
+		},
+	}
+	// refreshDrawingReviewResultCodec provides an untyped codec for *RefreshDrawingReviewResult.
+	refreshDrawingReviewResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*RefreshDrawingReviewResult); ok {
+				return MarshalRefreshDrawingReviewResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *RefreshDrawingReviewResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalRefreshDrawingReviewResult(data)
 		},
 	}
 	// refreshStoryPayloadCodec provides an untyped codec for *RefreshStoryPayload.
@@ -12580,6 +12622,11 @@ var confirmIntentPayloadFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "Required with waive_skeptic. The current review_id shown for the proposal when the person chose Agree without review.",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("keep_architecture")},
+		JSONType:    "object",
+		Description: "The owner's explicit choice to keep the architecture with this proposal. Send only when the named proposal offers the choice.",
+	},
 }
 var confirmIntentResultFields = []tools.FieldMetadata{
 	{
@@ -22027,6 +22074,86 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_documents"), tools.FixedField("remaining_folders")},
 		JSONType:    "integer",
 		Description: "Number of additional folders omitted from the folder counts.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings")},
+		JSONType:    "object",
+		Description: "For an active separate drawing review, the exact starting gaps, the proposal to use when continuing the catalog, and the private draft folder for the Architect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("proposal")},
+		JSONType:    "object",
+		Description: "The feature proposal whose exact starting design established the repair.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("proposal"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card that owns the saved Go files.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("proposal"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact saved revision displayed in the workspace.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("gaps")},
+		JSONType:    "object",
+		Description: "First references for the missing drawings, service containers, and connections. Open an item for its full keys or continue the catalog if a cursor is present.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("gaps"), tools.FixedField("items")},
+		JSONType:    "array",
+		Description: "References to items in this page.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("gaps"), tools.FixedField("items"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "References to items in this page.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("gaps"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Collection containing the item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("gaps"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reference")},
+		JSONType:    "string",
+		Description: "Owner-issued identity to pass unchanged when opening this item.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("gaps"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Authored or server-assigned key, when it fits in the index page.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("gaps"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("scope")},
+		JSONType:    "string",
+		Description: "Enclosing Flow, service or container key, when applicable and it fits in the index page.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("gaps"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("label")},
+		JSONType:    "string",
+		Description: "Short item label, when it fits in the index page.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("gaps"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("verification")},
+		JSONType:    "string",
+		Description: "Flow coverage in generated Story tests, when the item is a Flow.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("gaps"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("example_count")},
+		JSONType:    "integer",
+		Description: "Number of Examples declared on the Flow.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("gaps"), tools.FixedField("next_cursor")},
+		JSONType:    "string",
+		Description: "Continuation for this collection and scope. Absent at the end.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repair_drawings"), tools.FixedField("draft_folder")},
+		JSONType:    "string",
+		Description: "The writable design source for this drawing review, prepared from its starting commit. Only the Architect receives this path.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("outcomes")},
@@ -38382,7 +38509,7 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_folder")},
 		JSONType:    "string",
-		Description: "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and docs/design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.",
+		Description: "Absolute path of the draft this operation evaluates. An ordinary workspace with no evaluation reports its intended .highbay-draft path, which refresh_story creates when needed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("op_id")},
@@ -43878,7 +44005,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("kept_service_imports")},
 		JSONType:    "integer",
-		Description: "Number of existing service boundary exceptions the owner chose to keep at the starting commit. Present only for leave_as_is.",
+		Description: "Number of existing service boundary exceptions the owner chose to keep at the passing baseline they reviewed. This count describes that review when the request continues on a newer commit. Present only for leave_as_is.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("designing"), tools.DynamicField{}, tools.FixedField("delivery"), tools.FixedField("state")},
@@ -44991,7 +45118,7 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("story_refresh_op_id")},
 		JSONType:    "string",
-		Description: "op_id of a succeeded refresh_story operation whose evaluated draft this card adopts: its design, Stories, architecture, go.mod and made-from list. Required when the project folder holds a go.mod; Highbay reads no file.",
+		Description: "op_id of a succeeded draft evaluation for this change. Use refresh_story for the ordinary draft or refresh_drawing_review for a separate drawing review. Highbay saves the evaluated inputs: its design, Stories, architecture, go.mod and made-from list. Required when the project folder holds a go.mod; Highbay reads no file.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis")},
@@ -51461,7 +51588,1008 @@ var refreshDesignUpdateResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_folder")},
 		JSONType:    "string",
-		Description: "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and docs/design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.",
+		Description: "Absolute path of the draft this operation evaluates. An ordinary workspace with no evaluation reports its intended .highbay-draft path, which refresh_story creates when needed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("op_id")},
+		JSONType:    "string",
+		Description: "Identifier of the owner's current Story refresh operation for the guide's draft; present when state is running, succeeded, or failed. Pass it as story_refresh_op_id to propose_change or revise_change once state is succeeded to adopt the evaluated Story into a Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Current operation state: none, running, succeeded, or failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("eval_outcome")},
+		JSONType:    "string",
+		Description: "Draft evaluation outcome when state is succeeded or failed. The value is succeeded when the draft has no reported diagnostics, succeeded_with_diagnostics when evaluation succeeds with draft diagnostics, and failed when the refresh fails.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("snapshot_digest")},
+		JSONType:    "string",
+		Description: "Canonical SHA-256 digest of the draft snapshot read when this refresh started; present when state is running, succeeded, or failed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories")},
+		JSONType:    "array",
+		Description: "Evaluated domain Stories in declaration order when state is succeeded (empty when the design declares no Stories or when state is none, running, or failed).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Evaluated domain Stories in declaration order when state is succeeded (empty when the design declares no Stories or when state is none, running, or failed).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Human-facing Story title.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Optional longer explanation of the Story.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("actors")},
+		JSONType:    "array",
+		Description: "Domain roles declared in the Story in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("actors"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Domain roles declared in the Story in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("actors"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Story-scoped actor key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("actors"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Human-facing actor label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("actors"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Optional longer explanation of the actor role.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows")},
+		JSONType:    "array",
+		Description: "Timeline paths declared in the Story in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Timeline paths declared in the Story in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Story-scoped flow key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Human-facing flow title.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Optional longer explanation of the flow.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("complete")},
+		JSONType:    "boolean",
+		Description: "True when the flow's trigger reaches every step and the main path and each branch have an outcome.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps")},
+		JSONType:    "array",
+		Description: "Starting, intermediate, and outcome steps in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Starting, intermediate, and outcome steps in declaration order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Flow-scoped step key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("actor_key")},
+		JSONType:    "string",
+		Description: "Story-scoped key of the actor performing or observing the step. Empty for facts and reactions without an actor.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Timeline sticky-note sentence for the step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("description")},
+		JSONType:    "string",
+		Description: "Optional longer explanation of the step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stories"), tools.DynamicField{}, tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Step position in the flow: start, step, or outcome.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics")},
+		JSONType:    "array",
+		Description: "Draft evaluation findings such as unresolved Story keys or missing C4 relationships. Agreement assesses required service specifications against the baseline for a saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Draft evaluation findings such as unresolved Story keys or missing C4 relationships. Agreement assesses required service specifications against the baseline for a saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("code")},
+		JSONType:    "string",
+		Description: "Diagnostic category.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("file")},
+		JSONType:    "string",
+		Description: "Repository-relative file path when known.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("line")},
+		JSONType:    "integer",
+		Description: "1-based line number when known.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("target_key")},
+		JSONType:    "string",
+		Description: "Referenced element, relationship, service, decision, or @symbol key.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package")},
+		JSONType:    "object",
+		Description: "Structured naming failure; present exactly when code is client_package_name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("system_names")},
+		JSONType:    "array",
+		Description: "Display names of the external systems whose client package could not be named or collides.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("system_names"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Display names of the external systems whose client package could not be named or collides.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("calling_services")},
+		JSONType:    "array",
+		Description: "Sorted keys of the services that call the named systems.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("calling_services"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Sorted keys of the services that call the named systems.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("client_package"), tools.FixedField("attempted_package")},
+		JSONType:    "string",
+		Description: "Derived or attempted Go package name; absent when naming was never attempted because a clientPackage override was empty.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("command_dir")},
+		JSONType:    "string",
+		Description: "Module-relative command directory when code is missing_program_entrypoint.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostics"), tools.DynamicField{}, tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Plain-English explanation and fix guidance. A refresh_error names the failed action and any known remedy without including compiler or Git output.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements")},
+		JSONType:    "array",
+		Description: "Existing packages selected and locations reserved for new code, in service key order. Empty until the draft has resolved service locations.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Existing packages selected and locations reserved for new code, in service key order. Empty until the draft has resolved service locations.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Key of the Goa service in the evaluated design.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("implementation_dir")},
+		JSONType:    "string",
+		Description: "Directory of the implementation relative to the project module.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("command_dir")},
+		JSONType:    "string",
+		Description: "Directory of the command relative to the project module. Omitted for an implementation with no command.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("code")},
+		JSONType:    "string",
+		Description: "Whether the evaluated design uses existing code or reserves the location for new code.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("service_placements"), tools.DynamicField{}, tools.FixedField("adopted_command_file_count")},
+		JSONType:    "integer",
+		Description: "Committed files in the writable scope of the existing command the proposal would use with a new implementation. Omitted for ordinary new or already linked commands.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("diagnostic")},
+		JSONType:    "string",
+		Description: "Safe failure or timeout diagnostic when state is failed; omitted otherwise.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions")},
+		JSONType:    "array",
+		Description: "Standing of Decisions evaluated from this draft. Empty until evaluation succeeds.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Standing of Decisions evaluated from this draft. Empty until evaluation succeeds.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Key of the Decision in the evaluated draft.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment")},
+		JSONType:    "object",
+		Description: "How the Decision stands in the evaluated draft.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "How a Decision stands in this design.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"open",
+			"recorded_here",
+			"recorded_in_proposal",
+			"settled_in_predecessor",
+			"changed_commitment",
+			"decide_in_predecessor",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person can answer this Decision on this proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "open",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person answered on this change. The saved answer states whether the Architect still owes work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_here",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "An evaluated draft includes this exact choice recorded on an earlier proposal that still awaits Agreement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "An earlier agreed change authorized the exact commitment this draft offers.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "This draft removed the accepted commitment from the Decision's options. The person must choose again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person needs to settle the Decision in this earlier change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals")},
+		JSONType:    "array",
+		Description: "Previously accepted choices whose removal still needs a response.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Previously accepted choices whose removal still needs a response.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Stable key of the missing Decision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("prompt")},
+		JSONType:    "string",
+		Description: "Question the person previously answered.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "Exact choice this draft would remove.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment")},
+		JSONType:    "object",
+		Description: "Whether the person needs to respond here or in an earlier change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "How a Decision stands in this design.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"open",
+			"recorded_here",
+			"recorded_in_proposal",
+			"settled_in_predecessor",
+			"changed_commitment",
+			"decide_in_predecessor",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person can answer this Decision on this proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "open",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person answered on this change. The saved answer states whether the Architect still owes work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_here",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "An evaluated draft includes this exact choice recorded on an earlier proposal that still awaits Agreement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_in_proposal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "An earlier agreed change authorized the exact commitment this draft offers.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "This draft removed the accepted commitment from the Decision's options. The person must choose again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person needs to settle the Decision in this earlier change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
+		JSONType:    "string",
+		Description: "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.",
+	},
+}
+var refreshDrawingReviewPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "The drawing review's own change ID from get_brief.",
+	},
+}
+var refreshDrawingReviewResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and structured diagnostics; or failed with a safe diagnostic.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("draft_folder")},
+		JSONType:    "string",
+		Description: "Absolute path of the draft this operation evaluates. An ordinary workspace with no evaluation reports its intended .highbay-draft path, which refresh_story creates when needed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("op_id")},
@@ -52457,7 +53585,7 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_folder")},
 		JSONType:    "string",
-		Description: "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and docs/design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.",
+		Description: "Absolute path of the draft this operation evaluates. An ordinary workspace with no evaluation reports its intended .highbay-draft path, which refresh_story creates when needed.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("op_id")},
@@ -59419,7 +60547,7 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("story_refresh_op_id")},
 		JSONType:    "string",
-		Description: "op_id of a succeeded refresh_story operation whose evaluated draft this revision adopts. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.",
+		Description: "op_id of a succeeded evaluation of the draft this revision adopts. Use the evaluation for this change or its assigned Design update. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_update_id")},
@@ -63970,7 +65098,7 @@ var takeDesignUpdateResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("apply_with")},
 		JSONType:    "string",
-		Description: "How the Architect publishes this update. A Design change request uses refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.",
+		Description: "How the Architect publishes this update. Design change requests and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -66015,6 +67143,40 @@ func enrichRefreshDesignUpdateResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(refreshDesignUpdateResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichRefreshDrawingReviewPayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(refreshDrawingReviewPayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichRefreshDrawingReviewResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(refreshDrawingReviewResultFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -68925,6 +70087,68 @@ func invalidRefreshDesignUpdateResultFieldTypeError(err error) error {
 		nil,
 	)
 }
+func invalidRefreshDrawingReviewPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "RefreshDrawingReviewPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(refreshDrawingReviewPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidRefreshDrawingReviewResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "RefreshDrawingReviewResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(refreshDrawingReviewResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
 func invalidRefreshStoryPayloadFieldTypeError(err error) error {
 	var typeErr *json.UnmarshalTypeError
 	if !errors.As(err, &typeErr) {
@@ -71056,6 +72280,9 @@ func MarshalConfirmIntentPayload(v *ConfirmIntentPayload) ([]byte, error) {
 		}
 		out.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
 	}
+	if in.KeepArchitecture != nil {
+		out.KeepArchitecture = encodeKeepProposalArchitectureToKeepProposalArchitectureTransport(in.KeepArchitecture)
+	}
 	return json.Marshal(out)
 }
 
@@ -71106,6 +72333,9 @@ func UnmarshalConfirmIntentPayload(data []byte) (*ConfirmIntentPayload, error) {
 	}
 	if in.WaiveSkeptic == nil {
 		out.WaiveSkeptic = false
+	}
+	if in.KeepArchitecture != nil {
+		out.KeepArchitecture = decodeKeepProposalArchitectureTransportToKeepProposalArchitecture(in.KeepArchitecture)
 	}
 	return out, nil
 }
@@ -72125,6 +73355,9 @@ func MarshalGetBriefResult(v *GetBriefResult) ([]byte, error) {
 	if in.RepositoryDocuments != nil {
 		out.RepositoryDocuments = encodeRepositoryDocumentWindowToRepositoryDocumentWindowTransport(in.RepositoryDocuments)
 	}
+	if in.RepairDrawings != nil {
+		out.RepairDrawings = encodeRepairDrawingEvidenceToRepairDrawingEvidenceTransport(in.RepairDrawings)
+	}
 	if in.Outcomes != nil {
 		out.Outcomes = encodeBriefOutcomesToBriefOutcomesTransport(in.Outcomes)
 	}
@@ -72175,6 +73408,9 @@ func UnmarshalGetBriefResult(data []byte) (*GetBriefResult, error) {
 	}
 	if in.RepositoryDocuments != nil {
 		out.RepositoryDocuments = decodeRepositoryDocumentWindowTransportToRepositoryDocumentWindow(in.RepositoryDocuments)
+	}
+	if in.RepairDrawings != nil {
+		out.RepairDrawings = decodeRepairDrawingEvidenceTransportToRepairDrawingEvidence(in.RepairDrawings)
 	}
 	if in.Outcomes != nil {
 		out.Outcomes = decodeBriefOutcomesTransportToBriefOutcomes(in.Outcomes)
@@ -76110,6 +77346,178 @@ func UnmarshalRefreshDesignUpdateResult(data []byte) (*RefreshDesignUpdateResult
 	return out, nil
 }
 
+// MarshalRefreshDrawingReviewPayload serializes *RefreshDrawingReviewPayload into JSON.
+func MarshalRefreshDrawingReviewPayload(v *RefreshDrawingReviewPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("refreshDrawingReviewPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.RefreshDrawingReviewPayloadTransport
+	out = &toolhttp.RefreshDrawingReviewPayloadTransport{
+		ChangeID: &in.ChangeID,
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalRefreshDrawingReviewPayload deserializes JSON into *RefreshDrawingReviewPayload.
+func UnmarshalRefreshDrawingReviewPayload(data []byte) (*RefreshDrawingReviewPayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("refreshDrawingReviewPayload JSON is empty")
+	}
+	var tv toolhttp.RefreshDrawingReviewPayloadTransport
+	if err := validateRefreshDrawingReviewPayloadJSON(data); err != nil {
+		return nil, invalidRefreshDrawingReviewPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidRefreshDrawingReviewPayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateRefreshDrawingReviewPayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichRefreshDrawingReviewPayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *RefreshDrawingReviewPayload
+	out = &RefreshDrawingReviewPayload{
+		ChangeID: *in.ChangeID,
+	}
+	return out, nil
+}
+
+// MarshalRefreshDrawingReviewResult serializes *RefreshDrawingReviewResult into JSON.
+func MarshalRefreshDrawingReviewResult(v *RefreshDrawingReviewResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("refreshDrawingReviewResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.RefreshDrawingReviewResultTransport
+	out = &toolhttp.RefreshDrawingReviewResultTransport{
+		DraftFolder:    &in.DraftFolder,
+		OpID:           in.OpID,
+		State:          &in.State,
+		EvalOutcome:    in.EvalOutcome,
+		SnapshotDigest: in.SnapshotDigest,
+		Diagnostic:     in.Diagnostic,
+		Message:        &in.Message,
+	}
+	out.Stories = make([]*toolhttp.StorySummaryTransport, len(in.Stories))
+	for i, val := range in.Stories {
+		if val == nil {
+			out.Stories[i] = nil
+			continue
+		}
+		out.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
+	}
+	out.Diagnostics = make([]*toolhttp.StudioDesignDiagnosticTransport, len(in.Diagnostics))
+	for i, val := range in.Diagnostics {
+		if val == nil {
+			out.Diagnostics[i] = nil
+			continue
+		}
+		out.Diagnostics[i] = encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(val)
+	}
+	out.ServicePlacements = make([]*toolhttp.ServicePlacementTransport, len(in.ServicePlacements))
+	for i, val := range in.ServicePlacements {
+		if val == nil {
+			out.ServicePlacements[i] = nil
+			continue
+		}
+		out.ServicePlacements[i] = encodeServicePlacementToServicePlacementTransport(val)
+	}
+	out.Decisions = make([]*toolhttp.DraftDecisionTransport, len(in.Decisions))
+	for i, val := range in.Decisions {
+		if val == nil {
+			out.Decisions[i] = nil
+			continue
+		}
+		out.Decisions[i] = encodeDraftDecisionToDraftDecisionTransport(val)
+	}
+	out.DecisionRemovals = make([]*toolhttp.DecisionRemovalTransport, len(in.DecisionRemovals))
+	for i, val := range in.DecisionRemovals {
+		if val == nil {
+			out.DecisionRemovals[i] = nil
+			continue
+		}
+		out.DecisionRemovals[i] = encodeDecisionRemovalToDecisionRemovalTransport(val)
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalRefreshDrawingReviewResult deserializes JSON into *RefreshDrawingReviewResult.
+func UnmarshalRefreshDrawingReviewResult(data []byte) (*RefreshDrawingReviewResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("refreshDrawingReviewResult JSON is empty")
+	}
+	var tv toolhttp.RefreshDrawingReviewResultTransport
+	if err := validateRefreshStoryResultJSON(data); err != nil {
+		return nil, invalidRefreshDrawingReviewResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidRefreshDrawingReviewResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateRefreshDrawingReviewResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichRefreshDrawingReviewResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *RefreshDrawingReviewResult
+	out = &RefreshDrawingReviewResult{
+		DraftFolder:    *in.DraftFolder,
+		OpID:           in.OpID,
+		State:          *in.State,
+		EvalOutcome:    in.EvalOutcome,
+		SnapshotDigest: in.SnapshotDigest,
+		Diagnostic:     in.Diagnostic,
+		Message:        *in.Message,
+	}
+	out.Stories = make([]*StorySummary, len(in.Stories))
+	for i, val := range in.Stories {
+		if val == nil {
+			out.Stories[i] = nil
+			continue
+		}
+		out.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
+	}
+	out.Diagnostics = make([]*StudioDesignDiagnostic, len(in.Diagnostics))
+	for i, val := range in.Diagnostics {
+		if val == nil {
+			out.Diagnostics[i] = nil
+			continue
+		}
+		out.Diagnostics[i] = decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(val)
+	}
+	out.ServicePlacements = make([]*ServicePlacement, len(in.ServicePlacements))
+	for i, val := range in.ServicePlacements {
+		if val == nil {
+			out.ServicePlacements[i] = nil
+			continue
+		}
+		out.ServicePlacements[i] = decodeServicePlacementTransportToServicePlacement(val)
+	}
+	out.Decisions = make([]*DraftDecision, len(in.Decisions))
+	for i, val := range in.Decisions {
+		if val == nil {
+			out.Decisions[i] = nil
+			continue
+		}
+		out.Decisions[i] = decodeDraftDecisionTransportToDraftDecision(val)
+	}
+	out.DecisionRemovals = make([]*DecisionRemoval, len(in.DecisionRemovals))
+	for i, val := range in.DecisionRemovals {
+		if val == nil {
+			out.DecisionRemovals[i] = nil
+			continue
+		}
+		out.DecisionRemovals[i] = decodeDecisionRemovalTransportToDecisionRemoval(val)
+	}
+	return out, nil
+}
+
 // MarshalRefreshStoryPayload serializes *RefreshStoryPayload into JSON.
 func MarshalRefreshStoryPayload(v *RefreshStoryPayload) ([]byte, error) {
 	if v == nil {
@@ -78827,6 +80235,16 @@ func validateRefreshDesignUpdatePayloadJSON(data []byte) error {
 	return validateRefreshDesignUpdatePayloadJSONValue("", root, "")
 }
 
+// validateRefreshDrawingReviewPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateRefreshDrawingReviewPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateRefreshDrawingReviewPayloadJSONValue("", root, "")
+}
+
 // validateUpdateDraftResultJSON parses one JSON document and checks the exact value
 // shapes known from this generated Goa type.
 func validateUpdateDraftResultJSON(data []byte) error {
@@ -79423,7 +80841,7 @@ func validateProposeChangePayloadJSONValue(path string, value any, description s
 		case "story_refresh_op_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "op_id of a succeeded refresh_story operation whose evaluated draft this card adopts: its design, Stories, architecture, go.mod and made-from list. Required when the project folder holds a go.mod; Highbay reads no file.",
+				typed[key], "op_id of a succeeded draft evaluation for this change. Use refresh_story for the ordinary draft or refresh_drawing_review for a separate drawing review. Highbay saves the evaluated inputs: its design, Stories, architecture, go.mod and made-from list. Required when the project folder holds a go.mod; Highbay reads no file.",
 			); err != nil {
 				return err
 			}
@@ -83772,7 +85190,7 @@ func validateReviseChangePayloadJSONValue(path string, value any, description st
 		case "story_refresh_op_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "op_id of a succeeded refresh_story operation whose evaluated draft this revision adopts. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.",
+				typed[key], "op_id of a succeeded evaluation of the draft this revision adopts. Use the evaluation for this change or its assigned Design update. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.",
 			); err != nil {
 				return err
 			}
@@ -84246,6 +85664,13 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "keep_architecture":
+			if err := validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The owner's explicit choice to keep the architecture with this proposal. Send only when the named proposal offers the choice.",
+			); err != nil {
+				return err
+			}
 		case "request_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -84272,6 +85697,7 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 				"answers",
 				"change_id",
 				"examples",
+				"keep_architecture",
 				"request_revision",
 				"waive_review_id",
 				"waive_skeptic",
@@ -87446,7 +88872,7 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 		case "draft_folder":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and docs/design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.",
+				typed[key], "Absolute path of the draft this operation evaluates. An ordinary workspace with no evaluation reports its intended .highbay-draft path, which refresh_story creates when needed.",
 			); err != nil {
 				return err
 			}
@@ -88099,6 +89525,42 @@ func validateRefreshDesignUpdatePayloadJSONValue(path string, value any, descrip
 				"change_id",
 				"request_revision",
 				"update_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRefreshDrawingReviewPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshDrawingReviewPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The drawing review's own change ID from get_brief.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
 			})
 		}
 	}
@@ -89452,7 +90914,7 @@ func validateListChangesResultBriefDeliveryTransportJSONValue(path string, value
 		case "kept_service_imports":
 			if err := validateIntJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Number of existing service boundary exceptions the owner chose to keep at the starting commit. Present only for leave_as_is.",
+				typed[key], "Number of existing service boundary exceptions the owner chose to keep at the passing baseline they reviewed. This count describes that review when the request continues on a newer commit. Present only for leave_as_is.",
 			); err != nil {
 				return err
 			}
@@ -92347,6 +93809,13 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "repair_drawings":
+			if err := validateGetBriefResultRepairDrawingEvidenceTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "For an active separate drawing review, the exact starting gaps, the proposal to use when continuing the catalog, and the private draft folder for the Architect.",
+			); err != nil {
+				return err
+			}
 		case "repository_documents":
 			if err := validateGetBriefResultRepositoryDocumentWindowTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -92376,6 +93845,7 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 				"change_id",
 				"next_action",
 				"outcomes",
+				"repair_drawings",
 				"repository_documents",
 				"repository_scope",
 				"revision",
@@ -92635,6 +94105,254 @@ func validateGetBriefResultBriefSourceReadTransportJSONValue(path string, value 
 				"locator",
 				"observed",
 				"read_at",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultRepairDrawingEvidenceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultRepairDrawingEvidenceTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "draft_folder":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The writable design source for this drawing review, prepared from its starting commit. Only the Architect receives this path.",
+			); err != nil {
+				return err
+			}
+		case "gaps":
+			if err := validateGetBriefResultDesignEvidencePageTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "First references for the missing drawings, service containers, and connections. Open an item for its full keys or continue the catalog if a cursor is present.",
+			); err != nil {
+				return err
+			}
+		case "proposal":
+			if err := validateGetBriefResultStudioSourceRevisionTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The feature proposal whose exact starting design established the repair.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"draft_folder",
+				"gaps",
+				"proposal",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultDesignEvidencePageTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultDesignEvidencePageTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "items":
+			if err := validateGetBriefResultDesignEvidencePageTransportItemsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "References to items in this page.",
+			); err != nil {
+				return err
+			}
+		case "next_cursor":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Continuation for this collection and scope. Absent at the end.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"items",
+				"next_cursor",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultDesignEvidencePageTransportItemsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultDesignEvidencePageTransportItemsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBriefResultDesignEvidenceReferenceTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultDesignEvidenceReferenceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultDesignEvidenceReferenceTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "example_count":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of Examples declared on the Flow.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authored or server-assigned key, when it fits in the index page.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Collection containing the item.",
+			); err != nil {
+				return err
+			}
+		case "label":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short item label, when it fits in the index page.",
+			); err != nil {
+				return err
+			}
+		case "reference":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Owner-issued identity to pass unchanged when opening this item.",
+			); err != nil {
+				return err
+			}
+		case "scope":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Enclosing Flow, service or container key, when applicable and it fits in the index page.",
+			); err != nil {
+				return err
+			}
+		case "verification":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Flow coverage in generated Story tests, when the item is a Flow.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"example_count",
+				"key",
+				"kind",
+				"label",
+				"reference",
+				"scope",
+				"verification",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBriefResultStudioSourceRevisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBriefResultStudioSourceRevisionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card that owns the saved Go files.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact saved revision displayed in the workspace.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"request_revision",
 			})
 		}
 	}
@@ -100481,7 +102199,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				return err
 			}
 		case "evidence":
-			if err := validateGetStudioSnapshotResultRootEvidenceJSONValue(
+			if err := validateGetBriefResultDesignEvidencePageTransportItemsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "First review entries, including Flow and Example coverage and affected design changes.",
 			); err != nil {
@@ -100566,114 +102284,6 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"skeptic_status",
 				"stale",
 				"subject_kind",
-			})
-		}
-	}
-	return nil
-}
-
-// validateGetStudioSnapshotResultRootEvidenceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultRootEvidenceJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultDesignEvidenceReferenceTransportJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateGetStudioSnapshotResultDesignEvidenceReferenceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultDesignEvidenceReferenceTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "example_count":
-			if err := validateIntJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Number of Examples declared on the Flow.",
-			); err != nil {
-				return err
-			}
-		case "key":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Authored or server-assigned key, when it fits in the index page.",
-			); err != nil {
-				return err
-			}
-		case "kind":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Collection containing the item.",
-			); err != nil {
-				return err
-			}
-		case "label":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Short item label, when it fits in the index page.",
-			); err != nil {
-				return err
-			}
-		case "reference":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Owner-issued identity to pass unchanged when opening this item.",
-			); err != nil {
-				return err
-			}
-		case "scope":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Enclosing Flow, service or container key, when applicable and it fits in the index page.",
-			); err != nil {
-				return err
-			}
-		case "verification":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Flow coverage in generated Story tests, when the item is a Flow.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"example_count",
-				"key",
-				"kind",
-				"label",
-				"reference",
-				"scope",
-				"verification",
 			})
 		}
 	}
@@ -100827,7 +102437,7 @@ func validatePreviewArchitectureResultJSONValue(path string, value any, descript
 				return err
 			}
 		case "evidence":
-			if err := validateGetStudioSnapshotResultRootEvidenceJSONValue(
+			if err := validateGetBriefResultDesignEvidencePageTransportItemsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "First architecture references to open for review.",
 			); err != nil {
@@ -101082,56 +102692,12 @@ func validateReadDesignDetailPayloadRootTargetJSONValue(path string, value any, 
 	}
 	switch discriminator {
 	case "revision":
-		return validateReadDesignDetailPayloadStudioSourceRevisionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Read the exact saved revision of this Change Card.")
+		return validateGetBriefResultStudioSourceRevisionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Read the exact saved revision of this Change Card.")
 	case "head_commit":
 		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "Read the repository HEAD already displayed in the workspace.")
 	default:
 		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"revision", "head_commit"})
 	}
-}
-
-// validateReadDesignDetailPayloadStudioSourceRevisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateReadDesignDetailPayloadStudioSourceRevisionTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "change_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card that owns the saved Go files.",
-			); err != nil {
-				return err
-			}
-		case "request_revision":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact saved revision displayed in the workspace.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"change_id",
-				"request_revision",
-			})
-		}
-	}
-	return nil
 }
 
 // validateReadDesignDetailResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -101199,56 +102765,12 @@ func validateReadDesignDetailResultRootDetailJSONValue(path string, value any, d
 	}
 	switch discriminator {
 	case "catalog":
-		return validateReadDesignDetailResultDesignEvidencePageTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Page of item references.")
+		return validateGetBriefResultDesignEvidencePageTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Page of item references.")
 	case "item":
 		return validateReadDesignDetailResultDesignEvidenceContentTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "Page of the selected item's content.")
 	default:
 		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"catalog", "item"})
 	}
-}
-
-// validateReadDesignDetailResultDesignEvidencePageTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateReadDesignDetailResultDesignEvidencePageTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "items":
-			if err := validateGetStudioSnapshotResultRootEvidenceJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "References to items in this page.",
-			); err != nil {
-				return err
-			}
-		case "next_cursor":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Continuation for this collection and scope. Absent at the end.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"items",
-				"next_cursor",
-			})
-		}
-	}
-	return nil
 }
 
 // validateReadDesignDetailResultDesignEvidenceContentTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -101493,7 +103015,7 @@ func validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(pa
 		case "apply_with":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "How the Architect publishes this update. A Design change request uses refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.",
+				typed[key], "How the Architect publishes this update. Design change requests and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.",
 			); err != nil {
 				return err
 			}
@@ -105868,6 +107390,16 @@ func encodeRepairCheckStatusToRepairCheckStatusTransport(v *RepairCheckStatus) *
 
 	return res
 }
+func decodeKeepProposalArchitectureTransportToKeepProposalArchitecture(v *toolhttp.KeepProposalArchitectureTransport) *KeepProposalArchitecture {
+	res := &KeepProposalArchitecture{}
+
+	return res
+}
+func encodeKeepProposalArchitectureToKeepProposalArchitectureTransport(v *KeepProposalArchitecture) *toolhttp.KeepProposalArchitectureTransport {
+	res := &toolhttp.KeepProposalArchitectureTransport{}
+
+	return res
+}
 func decodeDesignSnapshotTransportToDesignSnapshot(v *toolhttp.DesignSnapshotTransport) *DesignSnapshot {
 	res := &DesignSnapshot{}
 	res.Files = make(map[string]string, len(v.Files))
@@ -105983,6 +107515,51 @@ func decodeRepositoryDocumentFolderTransportToRepositoryDocumentFolder(v *toolht
 
 	return res
 }
+func decodeRepairDrawingEvidenceTransportToRepairDrawingEvidence(v *toolhttp.RepairDrawingEvidenceTransport) *RepairDrawingEvidence {
+	res := &RepairDrawingEvidence{
+		DraftFolder: v.DraftFolder,
+	}
+	res.Proposal = decodeStudioSourceRevisionTransportToStudioSourceRevision(v.Proposal)
+	res.Gaps = decodeDesignEvidencePageTransportToDesignEvidencePage(v.Gaps)
+
+	return res
+}
+func decodeStudioSourceRevisionTransportToStudioSourceRevision(v *toolhttp.StudioSourceRevisionTransport) *StudioSourceRevision {
+	res := &StudioSourceRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+func decodeDesignEvidencePageTransportToDesignEvidencePage(v *toolhttp.DesignEvidencePageTransport) *DesignEvidencePage {
+	res := &DesignEvidencePage{
+		NextCursor: v.NextCursor,
+	}
+	res.Items = make([]*DesignEvidenceReference, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = decodeDesignEvidenceReferenceTransportToDesignEvidenceReference(val)
+	}
+
+	return res
+}
+func decodeDesignEvidenceReferenceTransportToDesignEvidenceReference(v *toolhttp.DesignEvidenceReferenceTransport) *DesignEvidenceReference {
+	res := &DesignEvidenceReference{
+		Kind:         DesignEvidenceKind(*v.Kind),
+		Reference:    *v.Reference,
+		Key:          v.Key,
+		Scope:        v.Scope,
+		Label:        v.Label,
+		Verification: v.Verification,
+		ExampleCount: v.ExampleCount,
+	}
+
+	return res
+}
 func decodeBriefOutcomesTransportToBriefOutcomes(v *toolhttp.BriefOutcomesTransport) *BriefOutcomes {
 	res := &BriefOutcomes{
 		Revision: *v.Revision,
@@ -106087,6 +107664,52 @@ func encodeRepositoryDocumentFolderToRepositoryDocumentFolderTransport(v *Reposi
 		Folder: &v.Folder,
 		Count:  &v.Count,
 	}
+
+	return res
+}
+func encodeRepairDrawingEvidenceToRepairDrawingEvidenceTransport(v *RepairDrawingEvidence) *toolhttp.RepairDrawingEvidenceTransport {
+	res := &toolhttp.RepairDrawingEvidenceTransport{
+		DraftFolder: v.DraftFolder,
+	}
+	res.Proposal = encodeStudioSourceRevisionToStudioSourceRevisionTransport(v.Proposal)
+	res.Gaps = encodeDesignEvidencePageToDesignEvidencePageTransport(v.Gaps)
+
+	return res
+}
+func encodeStudioSourceRevisionToStudioSourceRevisionTransport(v *StudioSourceRevision) *toolhttp.StudioSourceRevisionTransport {
+	res := &toolhttp.StudioSourceRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+func encodeDesignEvidencePageToDesignEvidencePageTransport(v *DesignEvidencePage) *toolhttp.DesignEvidencePageTransport {
+	res := &toolhttp.DesignEvidencePageTransport{
+		NextCursor: v.NextCursor,
+	}
+	res.Items = make([]*toolhttp.DesignEvidenceReferenceTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignEvidenceReferenceToDesignEvidenceReferenceTransport(val)
+	}
+
+	return res
+}
+func encodeDesignEvidenceReferenceToDesignEvidenceReferenceTransport(v *DesignEvidenceReference) *toolhttp.DesignEvidenceReferenceTransport {
+	res := &toolhttp.DesignEvidenceReferenceTransport{
+		Reference:    &v.Reference,
+		Key:          v.Key,
+		Scope:        v.Scope,
+		Label:        v.Label,
+		Verification: v.Verification,
+		ExampleCount: v.ExampleCount,
+	}
+	kind := toolhttp.DesignEvidenceKindTransport(v.Kind)
+	res.Kind = &kind
 
 	return res
 }
@@ -109541,36 +111164,9 @@ func decodeDesignEvidenceCountTransportToDesignEvidenceCount(v *toolhttp.DesignE
 
 	return res
 }
-func decodeDesignEvidenceReferenceTransportToDesignEvidenceReference(v *toolhttp.DesignEvidenceReferenceTransport) *DesignEvidenceReference {
-	res := &DesignEvidenceReference{
-		Kind:         DesignEvidenceKind(*v.Kind),
-		Reference:    *v.Reference,
-		Key:          v.Key,
-		Scope:        v.Scope,
-		Label:        v.Label,
-		Verification: v.Verification,
-		ExampleCount: v.ExampleCount,
-	}
-
-	return res
-}
 func encodeDesignEvidenceCountToDesignEvidenceCountTransport(v *DesignEvidenceCount) *toolhttp.DesignEvidenceCountTransport {
 	res := &toolhttp.DesignEvidenceCountTransport{
 		Count: &v.Count,
-	}
-	kind := toolhttp.DesignEvidenceKindTransport(v.Kind)
-	res.Kind = &kind
-
-	return res
-}
-func encodeDesignEvidenceReferenceToDesignEvidenceReferenceTransport(v *DesignEvidenceReference) *toolhttp.DesignEvidenceReferenceTransport {
-	res := &toolhttp.DesignEvidenceReferenceTransport{
-		Reference:    &v.Reference,
-		Key:          v.Key,
-		Scope:        v.Scope,
-		Label:        v.Label,
-		Verification: v.Verification,
-		ExampleCount: v.ExampleCount,
 	}
 	kind := toolhttp.DesignEvidenceKindTransport(v.Kind)
 	res.Kind = &kind
@@ -110736,14 +112332,6 @@ func decodeDesignEvidenceItemTransportToDesignEvidenceItem(v *toolhttp.DesignEvi
 
 	return res
 }
-func decodeStudioSourceRevisionTransportToStudioSourceRevision(v *toolhttp.StudioSourceRevisionTransport) *StudioSourceRevision {
-	res := &StudioSourceRevision{
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
-	}
-
-	return res
-}
 func encodeDesignEvidenceCatalogToDesignEvidenceCatalogTransport(v *DesignEvidenceCatalog) *toolhttp.DesignEvidenceCatalogTransport {
 	res := &toolhttp.DesignEvidenceCatalogTransport{
 		Cursor: v.Cursor,
@@ -110764,50 +112352,12 @@ func encodeDesignEvidenceItemToDesignEvidenceItemTransport(v *DesignEvidenceItem
 
 	return res
 }
-func encodeStudioSourceRevisionToStudioSourceRevisionTransport(v *StudioSourceRevision) *toolhttp.StudioSourceRevisionTransport {
-	res := &toolhttp.StudioSourceRevisionTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
-	}
-
-	return res
-}
-func decodeDesignEvidencePageTransportToDesignEvidencePage(v *toolhttp.DesignEvidencePageTransport) *DesignEvidencePage {
-	res := &DesignEvidencePage{
-		NextCursor: v.NextCursor,
-	}
-	res.Items = make([]*DesignEvidenceReference, len(v.Items))
-	for i, val := range v.Items {
-		if val == nil {
-			res.Items[i] = nil
-			continue
-		}
-		res.Items[i] = decodeDesignEvidenceReferenceTransportToDesignEvidenceReference(val)
-	}
-
-	return res
-}
 func decodeDesignEvidenceContentTransportToDesignEvidenceContent(v *toolhttp.DesignEvidenceContentTransport) *DesignEvidenceContent {
 	res := &DesignEvidenceContent{
 		Format:     *v.Format,
 		Text:       *v.Text,
 		TotalBytes: *v.TotalBytes,
 		NextCursor: v.NextCursor,
-	}
-
-	return res
-}
-func encodeDesignEvidencePageToDesignEvidencePageTransport(v *DesignEvidencePage) *toolhttp.DesignEvidencePageTransport {
-	res := &toolhttp.DesignEvidencePageTransport{
-		NextCursor: v.NextCursor,
-	}
-	res.Items = make([]*toolhttp.DesignEvidenceReferenceTransport, len(v.Items))
-	for i, val := range v.Items {
-		if val == nil {
-			res.Items[i] = nil
-			continue
-		}
-		res.Items[i] = encodeDesignEvidenceReferenceToDesignEvidenceReferenceTransport(val)
 	}
 
 	return res

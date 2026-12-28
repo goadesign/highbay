@@ -90,51 +90,50 @@ var (
 	}
 )
 
+// TestStudioBuildGoSumPresence distinguishes a committed empty file from a
+// draft empty file that adds no checksum lines to a project without go.sum.
+func TestStudioBuildGoSumPresence(t *testing.T) {
+	t.Parallel()
+	sum, present := studioBuildGoSum(map[string]string{"go.sum": ""}, nil, nil)
+	assert.True(t, present, "a committed empty file remains present")
+	assert.Empty(t, sum)
+
+	sum, present = studioBuildGoSum(nil, map[string]string{"go.sum": ""}, nil)
+	assert.False(t, present, "an empty draft checksum file adds nothing to an absent file")
+	assert.Empty(t, sum)
+}
+
 // TestStudioBuildCombinesProjectAndDesignChecksums reads the generated Build's
-// checksum file. It keeps the project file byte for byte when the design needs
-// nothing new and adds any checksums the generator needs from the draft.
+// checksum file when the real generator needs new checksums from the draft.
 func TestStudioBuildCombinesProjectAndDesignChecksums(t *testing.T) {
 	t.Parallel()
+	repo, _, cp := newStudioBuildHarness(t)
 	files, evaluation, dependencies, goMod := studioTwoServiceDesign(t)
 	files["go.sum"] = studioBuildSeed.goSum
 	const goaPrefix = "goa.design/goa/v3 "
-	const projectSum = "zz.example/unrelated v1.0.0/go.mod h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-	designLines := strings.Split(strings.TrimSpace(studioBuildSeed.goSum), "\n")
-	projectLines := append([]string{projectSum}, designLines...)
-	unchanged := strings.Join(projectLines, "\n") + "\n"
-	needsDraftLines := slices.DeleteFunc(slices.Clone(projectLines), func(line string) bool {
+	designLines := strings.Split(strings.TrimSpace(files["go.sum"]), "\n")
+	projectLines := slices.DeleteFunc(slices.Clone(designLines), func(line string) bool {
 		return strings.HasPrefix(line, goaPrefix)
 	})
-	needsDraft := strings.Join(needsDraftLines, "\n") + "\n"
-	slices.Sort(projectLines)
-	combined := strings.Join(projectLines, "\n") + "\n"
+	starting := strings.Join(append(projectLines, studioProjectChecksum), "\n") + "\n"
+	combined := append(designLines, studioProjectChecksum)
+	slices.Sort(combined)
 	require.Contains(t, files["go.sum"], goaPrefix)
-	require.NotContains(t, needsDraft, goaPrefix)
-	require.NotEqual(t, combined, unchanged, "the project checksum order must differ from sorted order")
-	for _, tc := range []struct {
-		name, project, want string
-	}{
-		{"unchanged", unchanged, unchanged},
-		{"needed_from_draft", needsDraft, combined},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			repo, _, cp := newStudioBuildHarness(t)
-			require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), []byte(tc.project), 0o600))
-			productionBuildGit(t, repo, "add", "go.sum")
-			productionBuildGit(t, repo, "commit", "-m", "Save project checksums")
-			base := productionBuildGit(t, repo, "rev-parse", "HEAD")
-			card := confirmStudioChange(t, cp, "chg-sums", base, files, goMod, dependencies, evaluation)
-			_, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
-				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-			})
-			require.NoError(t, err)
-			generated := waitForGitRef(t, repo, "refs/heads/"+testwriter.BaseBranch(1, 0))
-			got, found, err := readGitBlob(t.Context(), repo, generated, "go.sum")
-			require.NoError(t, err)
-			require.True(t, found)
-			assert.Equal(t, tc.want, string(got))
-		})
-	}
+	require.NotContains(t, starting, goaPrefix)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), []byte(starting), 0o600))
+	productionBuildGit(t, repo, "add", "--", "go.sum")
+	productionBuildGit(t, repo, "commit", "-m", "Save project checksums")
+	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	card := confirmStudioChange(t, cp, "chg-sums", base, files, goMod, dependencies, evaluation)
+	_, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err, "the real generator needs the draft checksums in readonly module mode")
+	generated := waitForGitRef(t, repo, "refs/heads/"+testwriter.BaseBranch(1, 0))
+	got, found, err := readGitBlob(t.Context(), repo, generated, "go.sum")
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, strings.Join(combined, "\n")+"\n", string(got))
 }
 
 // TestStudioBuildTwoServicesSequentialAndOwnership verifies that |S| == 2

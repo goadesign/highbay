@@ -15,7 +15,7 @@ var DesignEvidenceKind = Type("DesignEvidenceKind", String, func() {
 		"operations", "types", "containers", "relationships", "agent_policies",
 		"agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor",
 		"verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors",
-		"architecture_summary", "source_files", "agreed_predecessors", "clients",
+		"architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients",
 		"published_events", "subscribed_events", "dispatched_jobs", "processed_jobs",
 		"service_placements", "document_references",
 	)
@@ -172,7 +172,7 @@ func designReviewMethods() {
 		Error("conflict", ErrorResult, "The target changed, or the reference or cursor does not match the selected evidence.")
 		Error("unprocessable", ErrorResult, "The selection, reference or cursor is invalid.")
 		Error("unavailable", ErrorResult, "Committed design evaluation timed out. Retry the read.")
-		Tool("read_design_detail", "Open an item from get_studio_snapshot or preview_architecture or browse one collection for the same exact target. For an assigned review, pass the overview's review_id with the revision target. Use a service scope to find only its operations or types. Follow next_cursor until the relevant evidence is complete.")
+		Tool("read_design_detail", "Open evidence from get_studio_snapshot, preview_architecture, or the repair_drawings in get_brief. Browse a collection on the same exact target. For an assigned review, pass the overview's review_id with the revision target. Use a service scope to find only its operations or types. Follow next_cursor until the relevant evidence is complete.")
 	})
 }
 

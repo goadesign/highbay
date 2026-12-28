@@ -14,6 +14,63 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestScanServiceSourceChanges compares the same committed files after a
+// design changes generated package ownership, with no completed Build.
+func TestScanServiceSourceChanges(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	const shared = "example.org/shop/gen/shared"
+	const file = "app/orders/worker.go"
+	const manifest = "module example.org/shop\n\ngo 1.24\n"
+	writeFixture(t, dir, "go.mod", manifest)
+	writeFixture(t, dir, file, `package orders
+import (
+	_ "example.org/shop/gen/shared"
+	_ "example.org/shop/gen/shared"
+	_ "goa.design/pulse"
+)
+`)
+	writeFixture(t, dir, "cmd/orders/main.go", "package main\nimport _ \""+shared+"\"\n")
+	writeFixture(t, dir, "cmd/orders/unrelated/broken.go", "not a Go file")
+	writeFixture(t, dir, "app/orders/separate/go.mod", "module example.org/separate\n\ngo 1.24\n")
+	writeFixture(t, dir, "app/orders/separate/broken.go", "not a Go file")
+	original := ServiceSourceLayout{EntryDir: "api/public", Inventory: Inventory{
+		"orders": {
+			ServiceLocation: ServiceLocation{Composition: ProjectComposition, Implementation: "app/orders", Command: "cmd/orders"},
+			ServicePackageOwnership: ServicePackageOwnership{
+				ServicePackage: "gen/orders", Generated: []string{"gen/shared"}, Clients: []string{},
+			},
+		},
+	}}
+	proposed := ServiceSourceLayout{EntryDir: original.EntryDir, Inventory: Inventory{
+		"orders": original.Inventory["orders"],
+		"billing": {
+			ServiceLocation: ServiceLocation{Composition: ProjectComposition, Implementation: "app/billing", Command: "cmd/billing"},
+			ServicePackageOwnership: ServicePackageOwnership{
+				ServicePackage: "gen/billing", Generated: []string{}, Clients: []string{},
+			},
+		},
+	}}
+	orders := proposed.Inventory["orders"]
+	orders.Generated = []string{"gen/relocated"}
+	proposed.Inventory["orders"] = orders
+	first := ServiceSourceLayout{EntryDir: proposed.EntryDir, Inventory: Inventory{"billing": proposed.Inventory["billing"]}}
+	beforeReturning, err := ScanServiceSourceChanges(t.Context(), dir, original, first, manifest, nil)
+	require.NoError(t, err)
+	assert.Empty(t, beforeReturning, "the first proposal does not cover the orders implementation")
+	findings, err := ScanServiceSourceChanges(t.Context(), dir, original, proposed, manifest, nil)
+	require.NoError(t, err)
+	require.Len(t, findings, 2)
+	want := SourceIssue{Rule: RuleForeignGenerated, Service: "orders", File: file, Imported: shared}
+	assert.Equal(t, want, findings[0].SourceIssue)
+	assert.Equal(t, want, findings[1].SourceIssue)
+
+	writeFixture(t, dir, "app/orders/broken.go", "package orders\nimport (")
+	findings, err = ScanServiceSourceChanges(t.Context(), dir, original, proposed, manifest, nil)
+	assert.ErrorContains(t, err, "app/orders/broken.go")
+	assert.Empty(t, findings)
+}
+
 // TestScanServiceSourcesNamesEachRule checks that every static rule reports
 // its typed identity, and that a whole-file refusal pins the file's content.
 func TestScanServiceSourcesNamesEachRule(t *testing.T) {
@@ -133,10 +190,14 @@ func TestScanServiceSourcesJudgesDesignFoldersByRole(t *testing.T) {
 		writeFixture(t, dir, name, content)
 	}
 	inventory := Inventory{
-		"orders": {ServiceLocation: ServiceLocation{Composition: ProjectServiceWithoutCommand, Implementation: "apps/orders"},
-			ServicePackage: "gen/orders", Generated: []string{}, Clients: []string{}},
-		"reports": {ServiceLocation: HighbayServiceLocation("reports"), ServicePackage: "gen/reports",
-			Generated: []string{}, Clients: []string{}},
+		"orders": {
+			ServiceLocation:         ServiceLocation{Composition: ProjectServiceWithoutCommand, Implementation: "apps/orders"},
+			ServicePackageOwnership: ServicePackageOwnership{ServicePackage: "gen/orders", Generated: []string{}, Clients: []string{}},
+		},
+		"reports": {
+			ServiceLocation:         HighbayServiceLocation("reports"),
+			ServicePackageOwnership: ServicePackageOwnership{ServicePackage: "gen/reports", Generated: []string{}, Clients: []string{}},
+		},
 	}
 	findings, err := ScanServiceSources(t.Context(), dir, "design", inventory)
 	require.NoError(t, err)
@@ -373,8 +434,8 @@ func TestReviewedDesignIssues(t *testing.T) {
 	// Unchanged, the project keeps every accepted file. A review that never
 	// accepted the design file leaves its import to be reviewed.
 	findings, err := ScanServiceSources(t.Context(), dir, "design", Inventory{"orders": {
-		ServiceLocation: ServiceLocation{Composition: ProjectServiceWithoutCommand, Implementation: "apps/orders"},
-		ServicePackage:  "gen/orders", Generated: []string{}, Clients: []string{},
+		ServiceLocation:         ServiceLocation{Composition: ProjectServiceWithoutCommand, Implementation: "apps/orders"},
+		ServicePackageOwnership: ServicePackageOwnership{ServicePackage: "gen/orders", Generated: []string{}, Clients: []string{}},
 	}})
 	require.NoError(t, err)
 	_, unmatched := PartitionSourceFindings(findings, issues)
@@ -428,10 +489,22 @@ func ordersSource(shared string) string {
 // scanInventory declares orders with an internal billing client and billing.
 func scanInventory() Inventory {
 	return Inventory{
-		"orders": {ServiceLocation: HighbayServiceLocation("orders"), ServicePackage: "gen/orders",
-			Generated: []string{}, Clients: []string{"billing"}},
-		"billing": {ServiceLocation: HighbayServiceLocation("billing"), ServicePackage: "gen/billing",
-			Generated: []string{}, Clients: []string{}},
+		"orders": {
+			ServiceLocation: HighbayServiceLocation("orders"),
+			ServicePackageOwnership: ServicePackageOwnership{
+				ServicePackage: "gen/orders",
+				Generated:      []string{},
+				Clients:        []string{"billing"},
+			},
+		},
+		"billing": {
+			ServiceLocation: HighbayServiceLocation("billing"),
+			ServicePackageOwnership: ServicePackageOwnership{
+				ServicePackage: "gen/billing",
+				Generated:      []string{},
+				Clients:        []string{},
+			},
+		},
 	}
 }
 
@@ -448,8 +521,16 @@ func writeScanFixtureWithoutClients(t *testing.T) string {
 
 // scanInventoryWithoutClients declares only orders, with no clients.
 func scanInventoryWithoutClients() Inventory {
-	return Inventory{"orders": {ServiceLocation: HighbayServiceLocation("orders"), ServicePackage: "gen/orders",
-		Generated: []string{}, Clients: []string{}}}
+	return Inventory{
+		"orders": {
+			ServiceLocation: HighbayServiceLocation("orders"),
+			ServicePackageOwnership: ServicePackageOwnership{
+				ServicePackage: "gen/orders",
+				Generated:      []string{},
+				Clients:        []string{},
+			},
+		},
+	}
 }
 
 // TestImportLines checks that every import of the recorded path is located on

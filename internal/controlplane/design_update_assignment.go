@@ -23,6 +23,10 @@ import (
 // into its usual draft. It does not share the person's editable files.
 const designUpdateInputs = "design-update-inputs"
 
+// designUpdateAssignedRefresh tells the Architect to evaluate the supplied
+// source before publishing it with revise_change.
+const designUpdateAssignedRefresh = "refresh_design_update_then_revise_change"
+
 // TakeDesignUpdate assigns the oldest unfinished input and prepares its text
 // against the current proposal. A retry for the same assignment keeps its
 // input. The result also carries this Architect's undelivered person
@@ -55,6 +59,10 @@ func (c *ControlPlane) takeDesignUpdate(
 	}
 	c.mu.RLock()
 	record, err := c.ownedCard(principal, p.ChangeID)
+	var brief briefRecord
+	if err == nil {
+		brief, _, err = c.cards.loadBrief(p.ChangeID)
+	}
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
@@ -66,13 +74,14 @@ func (c *ControlPlane) takeDesignUpdate(
 	if update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindNeedsAttention {
 		return waitingDesignUpdate(update.Item.UpdateID), nil
 	}
+	applyWith := designUpdateApplyWith(record, *update, brief.ArchitectureRepairFor != "")
 	revision := record.latest().card.RequestRevision
 	directory := c.cards.designUpdateInputPath(p.ChangeID, update.Item.UpdateID, revision)
 	if update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
 		if update.AppliedFrom != revision {
 			return nil, genhighbay.MakeConflict(errors.New("the proposal changed after this Design update was taken; reopen the update"))
 		}
-		return assignedDesignUpdate(update.Item.UpdateID, revision, designUpdateApplyWith(record, *update), directory), nil
+		return assignedDesignUpdate(update.Item.UpdateID, revision, applyWith, directory), nil
 	}
 	files, attention, err := c.prepareDesignUpdate(ctx, record, *update)
 	if err != nil {
@@ -84,7 +93,7 @@ func (c *ControlPlane) takeDesignUpdate(
 		if restore, ok := update.Item.Input.AsRestore(); ok {
 			commit = record.designAtRevision(restore.TargetRevision)
 		}
-		prepared, err = c.cards.stageDesignUpdateInputs(ctx, *update, files, commit)
+		prepared, err = c.cards.stageDesignUpdateInputs(ctx, *update, files, commit, applyWith == designUpdateAssignedRefresh)
 		if err != nil {
 			return nil, err
 		}
@@ -129,7 +138,7 @@ func (c *ControlPlane) takeDesignUpdate(
 		return nil, err
 	}
 	notifyAssignmentsChanged(c.cards.assignmentsChanged)
-	return assignedDesignUpdate(first.Item.UpdateID, revision, designUpdateApplyWith(current, *first), directory), nil
+	return assignedDesignUpdate(first.Item.UpdateID, revision, applyWith, directory), nil
 }
 
 // ReportDesignUpdateAttention records why the assigned update cannot advance.
@@ -321,6 +330,7 @@ func (s *cardStore) designUpdateInputPath(changeID, updateID, revision string) s
 // stageDesignUpdateInputs builds a complete source tree before it becomes visible.
 func (s *cardStore) stageDesignUpdateInputs(
 	ctx context.Context, update savedDesignUpdate, files map[string]string, sourceCommit string,
+	includeSuite bool,
 ) (_ string, retErr error) {
 	directory, err := os.MkdirTemp(s.dir, ".design-update-*")
 	if err != nil {
@@ -351,23 +361,10 @@ func (s *cardStore) stageDesignUpdateInputs(
 	if err != nil {
 		return "", err
 	}
-	authored, manifests := splitAuthoredAndManifests(files, entryDir)
-	if len(original) > 0 && len(authored) > 0 {
-		assets := gitread.NewModuleSource(ctx, filepath.Join(s.dir, designRepoName), "", sourceCommit)
-		defer func() { retErr = errors.Join(retErr, assets.Close()) }()
-		if err := writeDesignAssets(ctx, root, original, assets, entryDir); err != nil {
-			return "", err
-		}
-	}
-	if err := writeBuildDesign(ctx, root, authored, entryDir); err != nil {
+	if err := s.writeAssignedDesign(ctx, root, sourceCommit, entryDir, original, files); err != nil {
 		return "", err
 	}
-	for path, text := range manifests {
-		if err := root.WriteFile(path, []byte(text), 0o600); err != nil {
-			return "", err
-		}
-	}
-	if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
+	if includeSuite {
 		suite, err := s.readDraftSuiteCommit(ctx, sourceCommit)
 		if err != nil {
 			return "", err
@@ -391,6 +388,31 @@ func (s *cardStore) stageDesignUpdateInputs(
 		return "", err
 	}
 	return directory, nil
+}
+
+// writeAssignedDesign writes authored files, their committed assets and the
+// Go manifests into a source the Architect can edit.
+func (s *cardStore) writeAssignedDesign(
+	ctx context.Context, root *os.Root, sourceCommit, entryDir string,
+	original, files map[string]string,
+) (retErr error) {
+	authored, manifests := splitAuthoredAndManifests(files, entryDir)
+	if len(original) > 0 && len(authored) > 0 {
+		assets := gitread.NewModuleSource(ctx, filepath.Join(s.dir, designRepoName), "", sourceCommit)
+		defer func() { retErr = errors.Join(retErr, assets.Close()) }()
+		if err := writeDesignAssets(ctx, root, original, assets, entryDir); err != nil {
+			return err
+		}
+	}
+	if err := writeBuildDesign(ctx, root, authored, entryDir); err != nil {
+		return err
+	}
+	for path, text := range manifests {
+		if err := root.WriteFile(path, []byte(text), 0o600); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // architectAnswer contains the choice the Architect can act on. Highbay
@@ -481,13 +503,20 @@ func (c *ControlPlane) retireDesignUpdateInputs(ctx context.Context, changeID st
 	if update.AppliedFrom == "" {
 		return
 	}
-	if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
-		c.retireAssignedStoryRefresh(designUpdateRefreshTarget{
-			changeID: changeID, updateID: update.Item.UpdateID, revision: update.AppliedFrom,
-		})
+	c.retireAssignedStoryRefresh(designUpdateRefreshTarget{
+		changeID: changeID, updateID: update.Item.UpdateID, revision: update.AppliedFrom,
+	})
+	brief, _, err := c.cards.loadBrief(changeID)
+	if err == nil && brief.ArchitectureRepairFor != "" {
+		// A completed update may be the drawing review's next writable
+		// source. A closed assignment can still hold unpublished edits.
+		return
 	}
 	directory := c.cards.designUpdateInputPath(changeID, update.Item.UpdateID, update.AppliedFrom)
-	if err := c.cards.removeDesignUpdateInputs(directory); err != nil {
+	if err == nil {
+		err = c.cards.removeDesignUpdateInputs(directory)
+	}
+	if err != nil {
 		_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.retire_design_update_input")
 		defer span.End()
 		span.RecordError(err)
@@ -519,6 +548,18 @@ func (s *cardStore) recoverDesignUpdateInputs() (retErr error) {
 	}
 	active := make(map[string]bool)
 	for _, record := range records {
+		brief, _, err := s.loadBrief(record.card.ChangeID)
+		if err != nil {
+			return err
+		}
+		if brief.ArchitectureRepairFor != "" {
+			for _, update := range record.designUpdates {
+				if update.AppliedFrom != "" {
+					path := s.designUpdateInputPath(record.card.ChangeID, update.Item.UpdateID, update.AppliedFrom)
+					active[filepath.Base(path)] = true
+				}
+			}
+		}
 		update := record.firstUnfinishedDesignUpdate()
 		if update != nil && update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
 			path := s.designUpdateInputPath(record.card.ChangeID, update.Item.UpdateID, update.AppliedFrom)
@@ -575,11 +616,12 @@ func designUpdateNeedsStoryRefresh(record storedChangeCard, update savedDesignUp
 }
 
 // designUpdateApplyWith names the publishing follow-up for an assigned
-// update from designUpdateNeedsStoryRefresh: revise_change directly, or
-// refresh_story first and name the succeeded op_id.
-func designUpdateApplyWith(record storedChangeCard, update savedDesignUpdate) string {
-	if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
-		return "refresh_design_update_then_revise_change"
+// update. Drawing reviews use the assigned source so their updates never
+// enter the ordinary draft.
+func designUpdateApplyWith(record storedChangeCard, update savedDesignUpdate, drawingReview bool) string {
+	if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest ||
+		(drawingReview && designUpdateNeedsStoryRefresh(record, update)) {
+		return designUpdateAssignedRefresh
 	}
 	if designUpdateNeedsStoryRefresh(record, update) {
 		return "refresh_story_then_revise_change"

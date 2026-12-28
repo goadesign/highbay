@@ -111,13 +111,30 @@ func ScanServiceSources(ctx context.Context, dir, entryDir string, inventory Inv
 // every finding the placements decide, such as an import of another service's
 // runtime package or of a module package that is not shared constants. A
 // design in a services/<folder>/design folder that no placement owns is judged
-// by the same design rules with no service, as Build judges it. Only
-// generation names the generated packages a service may import, so Build
-// alone reports RuleForeignGenerated. The caller owns source. Inspection
-// errors cannot be treated as reviewed imports.
+// by the same design rules with no service, as Build judges it. A caller
+// needs an evaluated package inventory to report RuleForeignGenerated.
+// The caller owns source. Inspection errors cannot be treated as reviewed imports.
 func ScanDesignImports(
 	ctx context.Context, authored map[string]string, goMod, entryDir string,
 	locations map[string]ServiceLocation, source contractSource,
+) ([]SourceFinding, error) {
+	return scanDesignImports(ctx, authored, goMod, entryDir, locations, nil, source)
+}
+
+// ScanAuthoredServicePackageImports checks the proposed authored files with
+// the actual generated package ownership alongside the service placements.
+func ScanAuthoredServicePackageImports(
+	ctx context.Context, authored map[string]string, goMod string,
+	layout ServiceSourceLayout, source contractSource,
+) ([]SourceFinding, error) {
+	return scanDesignImports(ctx, authored, goMod, layout.EntryDir, layout.Inventory.Locations(), layout.Inventory, source)
+}
+
+// scanDesignImports applies the same source rules with the package facts
+// available to the caller. Only the evaluated plan can decide generated ownership.
+func scanDesignImports(
+	ctx context.Context, authored map[string]string, goMod, entryDir string,
+	locations map[string]ServiceLocation, inventory Inventory, source contractSource,
 ) ([]SourceFinding, error) {
 	modules, err := parseModuleImports([]byte(goMod), locations, source, entryDir)
 	if err != nil {
@@ -138,12 +155,15 @@ func ScanDesignImports(
 			continue
 		}
 		service := Service{ServiceLocation: locations[key]}
+		if inventory != nil {
+			service = inventory[key]
+		}
 		issues, err := modules.checkServiceImports(name, []byte(authored[name]), key, local, service, false)
 		if err != nil {
 			return nil, err
 		}
 		for _, issue := range issues {
-			if issue.Rule != RuleForeignGenerated {
+			if inventory != nil || issue.Rule != RuleForeignGenerated {
 				findings = append(findings, issue)
 			}
 		}

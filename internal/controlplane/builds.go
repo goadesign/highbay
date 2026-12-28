@@ -466,6 +466,13 @@ func (c *ControlPlane) buildableCard(principal Principal, changeID, revision str
 	if err != nil {
 		return storedChangeCard{}, err
 	}
+	brief, _, err := c.cards.loadBrief(changeID)
+	if err != nil {
+		return storedChangeCard{}, err
+	}
+	if err := c.cards.requireArchitectureRepairAuthority(brief); err != nil {
+		return storedChangeCard{}, err
+	}
 	agreed := record.agreedRevision()
 	if agreed == "" {
 		return storedChangeCard{}, genhighbay.MakeConflict(fmt.Errorf("change_id %q must be confirmed before it is built (status %q)", changeID, record.card.Status))

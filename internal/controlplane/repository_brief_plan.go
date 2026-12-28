@@ -51,7 +51,10 @@ func (c *ControlPlane) admitSavedPlan(
 	if !found || brief.Owner != c.team.Owner {
 		return briefRecord{}, false, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
 	}
-	if _, proposed, err := c.cards.load(p.ChangeID); err != nil {
+	if brief.ArchitectureRepairFor != "" {
+		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("Open the original proposal to work on its separate architecture repair."))
+	}
+	if _, proposed, err := c.cards.loadWorkflow(p.ChangeID); err != nil {
 		return briefRecord{}, false, err
 	} else if proposed {
 		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has a Change Card; open it in the workspace"))

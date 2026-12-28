@@ -491,6 +491,26 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	}
 	targetRev, subjectKind := selected.revision, selected.subjectKind
 	isLatest, adopting, historical := selected.isLatest, selected.adopting, selected.historical
+	var proposalArchitecture *genhighbay.ProposalArchitecture
+	var architectureBlocker *genhighbay.StudioAgreementBlocker
+	if subjectKind == "proposal" && !historical {
+		architectureBlocker, err = c.architectureAgreementBlocker(ctx, record)
+		if err != nil {
+			c.mu.RUnlock()
+			return nil, err
+		}
+		if principal.Kind == CallerUser {
+			proposalArchitecture = targetRev.architectureReview.snapshot()
+			if proposalArchitecture != nil {
+				canOfferRepair := isLatest && (architectureBlocker == nil || record.activeArchitectureRepair() != nil)
+				proposalArchitecture.SeparateRepair, err = c.separateArchitectureRepair(ctx, record, targetRev, canOfferRepair)
+				if err != nil {
+					c.mu.RUnlock()
+					return nil, err
+				}
+			}
+		}
+	}
 
 	if subjectKind == "confirmed" {
 		targetRev.skepticFindings = record.agreementFindingsWithFollowup(targetRev)
@@ -645,15 +665,16 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		res.RefreshState = storyRefreshStateSucceeded
 	}
 	if subjectKind == "proposal" && !historical {
+		res.ProposalArchitecture = proposalArchitecture
 		res.Agreement = computeAgreementFromWorkflow(
 			targetRev,
 			workflow,
 			assessment,
-			baseline.workflow,
+			baseline,
 			serviceChanges,
 			res.RefreshState,
 			res.Diagnostics,
-			cmp.Or(record.designUpdateAgreementBlocker(), record.agreedObligationBlocker()),
+			cmp.Or(architectureBlocker, record.designUpdateAgreementBlocker(), record.agreedObligationBlocker()),
 		)
 	}
 	populateStudioSnapshotChanges(res, targetRev, baseline.comparedWith, baseline.projectCommit, baseline.evaluation, baselineAuthored)
@@ -734,17 +755,9 @@ func designCommitVerified(owner, commit string, latest map[string]verifyrun.Run,
 // storyOpStateAt returns the state and diagnostic of owner's Story refresh
 // operation for the workspace identified by (wsDir, wsDev, wsIno), acquiring
 // only storyRefreshMu so callers holding c.mu never invert workspaceMu -> c.mu.
-func (c *ControlPlane) storyOpStateAt(
-	owner, wsDir string, wsDev, wsIno uint64,
-) (string, *genhighbay.StudioDesignDiagnostic) {
-	if wsDir == "" {
+func (c *ControlPlane) storyOpStateAt(key storyRefreshKey) (string, *genhighbay.StudioDesignDiagnostic) {
+	if key.workspaceDir == "" {
 		return "", nil
-	}
-	key := storyRefreshKey{
-		owner:        owner,
-		workspaceDir: wsDir,
-		workspaceDev: wsDev,
-		workspaceIno: wsIno,
 	}
 	c.storyRefreshMu.Lock()
 	defer c.storyRefreshMu.Unlock()

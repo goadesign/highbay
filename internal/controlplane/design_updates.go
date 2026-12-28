@@ -46,7 +46,7 @@ type checkedDesignUpdate struct {
 	// Assignment is the state used to prepare the result.
 	Assignment savedDesignUpdate
 	// Refresh proves that a change request was evaluated from its assigned source.
-	Refresh *designUpdateRefreshWitness
+	Refresh *assignedStoryRefreshWitness
 	// Result describes the evaluated revision once it is saved.
 	Result genhighbay.DesignUpdateStateBranchApplied
 }

@@ -378,6 +378,9 @@ type (
 		// Required with waive_skeptic. The current review_id shown for the proposal
 		// when the person chose Agree without review.
 		WaiveReviewID *ReviewIDTransport `json:"waive_review_id,omitempty"`
+		// The owner's explicit choice to keep the architecture with this proposal.
+		// Send only when the named proposal offers the choice.
+		KeepArchitecture *KeepProposalArchitectureTransport `json:"keep_architecture,omitempty"`
 	}
 	// ConfirmIntentResultTransport is the internal JSON transport type for ConfirmIntentResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -723,6 +726,10 @@ type (
 		// Committed Markdown references for the Architect, using the authorized
 		// repository scope when present.
 		RepositoryDocuments *RepositoryDocumentWindowTransport `json:"repository_documents,omitempty"`
+		// For an active separate drawing review, the exact starting gaps, the proposal
+		// to use when continuing the catalog, and the private draft folder for the
+		// Architect.
+		RepairDrawings *RepairDrawingEvidenceTransport `json:"repair_drawings,omitempty"`
 		// The saved design direction, returned to the Architect after they report it.
 		Outcomes *BriefOutcomesTransport `json:"outcomes,omitempty"`
 		// Pass as previous_revision to record_brief_outcomes and as outcomes_revision
@@ -985,10 +992,9 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	GetStoryRefreshResultTransport struct {
-		// Absolute path intended for the guide's draft, .highbay-draft in the project
-		// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
-		// docs/design/ refresh_story reads. When state is none, this path does not
-		// mean the folder exists; refresh_story makes it when needed.
+		// Absolute path of the draft this operation evaluates. An ordinary workspace
+		// with no evaluation reports its intended .highbay-draft path, which
+		// refresh_story creates when needed.
 		DraftFolder *string `json:"draft_folder"`
 		// Identifier of the owner's current Story refresh operation for the guide's
 		// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1392,9 +1398,11 @@ type (
 		// The brief revision the Architect used in the analysis: revision from
 		// get_brief, or revision from the result that last saved the direction.
 		OutcomesRevision *int64 `json:"outcomes_revision"`
-		// op_id of a succeeded refresh_story operation whose evaluated draft this card
-		// adopts: its design, Stories, architecture, go.mod and made-from list.
-		// Required when the project folder holds a go.mod; Highbay reads no file.
+		// op_id of a succeeded draft evaluation for this change. Use refresh_story for
+		// the ordinary draft or refresh_drawing_review for a separate drawing review.
+		// Highbay saves the evaluated inputs: its design, Stories, architecture,
+		// go.mod and made-from list. Required when the project folder holds a go.mod;
+		// Highbay reads no file.
 		StoryRefreshOpID *string `json:"story_refresh_op_id,omitempty"`
 		// Your analysis of the saved brief against the target's current design.
 		Analysis *CP1AnalysisTransport `json:"analysis"`
@@ -1689,10 +1697,64 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	RefreshDesignUpdateResultTransport struct {
-		// Absolute path intended for the guide's draft, .highbay-draft in the project
-		// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
-		// docs/design/ refresh_story reads. When state is none, this path does not
-		// mean the folder exists; refresh_story makes it when needed.
+		// Absolute path of the draft this operation evaluates. An ordinary workspace
+		// with no evaluation reports its intended .highbay-draft path, which
+		// refresh_story creates when needed.
+		DraftFolder *string `json:"draft_folder"`
+		// Identifier of the owner's current Story refresh operation for the guide's
+		// draft; present when state is running, succeeded, or failed. Pass it as
+		// story_refresh_op_id to propose_change or revise_change once state is
+		// succeeded to adopt the evaluated Story into a Change Card.
+		OpID *string `json:"op_id,omitempty"`
+		// Current operation state: none, running, succeeded, or failed.
+		State *string `json:"state"`
+		// Draft evaluation outcome when state is succeeded or failed. The value is
+		// succeeded when the draft has no reported diagnostics,
+		// succeeded_with_diagnostics when evaluation succeeds with draft diagnostics,
+		// and failed when the refresh fails.
+		EvalOutcome *string `json:"eval_outcome,omitempty"`
+		// Canonical SHA-256 digest of the draft snapshot read when this refresh
+		// started; present when state is running, succeeded, or failed.
+		SnapshotDigest *string `json:"snapshot_digest,omitempty"`
+		// Evaluated domain Stories in declaration order when state is succeeded (empty
+		// when the design declares no Stories or when state is none, running, or
+		// failed).
+		Stories []*StorySummaryTransport `json:"stories"`
+		// Draft evaluation findings such as unresolved Story keys or missing C4
+		// relationships. Agreement assesses required service specifications against
+		// the baseline for a saved revision.
+		Diagnostics []*StudioDesignDiagnosticTransport `json:"diagnostics"`
+		// Existing packages selected and locations reserved for new code, in service
+		// key order. Empty until the draft has resolved service locations.
+		ServicePlacements []*ServicePlacementTransport `json:"service_placements"`
+		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
+		Diagnostic *string `json:"diagnostic,omitempty"`
+		// Standing of Decisions evaluated from this draft. Empty until evaluation
+		// succeeds.
+		Decisions []*DraftDecisionTransport `json:"decisions"`
+		// Previously accepted choices whose removal still needs a response.
+		DecisionRemovals []*DecisionRemovalTransport `json:"decision_removals"`
+		// Summary of the current Story refresh state and next action. After a dropped
+		// build remakes the draft and until a revision is saved from it, names the
+		// dropped change and says that edits made before then are gone.
+		Message *string `json:"message"`
+	}
+	// RefreshDrawingReviewPayloadTransport is the internal JSON transport type for RefreshDrawingReviewPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RefreshDrawingReviewPayloadTransport struct {
+		// The drawing review's own change ID from get_brief.
+		ChangeID *string `json:"change_id"`
+	}
+	// RefreshDrawingReviewResultTransport is the internal JSON transport type for RefreshDrawingReviewResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RefreshDrawingReviewResultTransport struct {
+		// Absolute path of the draft this operation evaluates. An ordinary workspace
+		// with no evaluation reports its intended .highbay-draft path, which
+		// refresh_story creates when needed.
 		DraftFolder *string `json:"draft_folder"`
 		// Identifier of the owner's current Story refresh operation for the guide's
 		// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1743,10 +1805,9 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	RefreshStoryResultTransport struct {
-		// Absolute path intended for the guide's draft, .highbay-draft in the project
-		// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
-		// docs/design/ refresh_story reads. When state is none, this path does not
-		// mean the folder exists; refresh_story makes it when needed.
+		// Absolute path of the draft this operation evaluates. An ordinary workspace
+		// with no evaluation reports its intended .highbay-draft path, which
+		// refresh_story creates when needed.
 		DraftFolder *string `json:"draft_folder"`
 		// Identifier of the owner's current Story refresh operation for the guide's
 		// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1956,11 +2017,12 @@ type (
 		// What this revision changes and why, in the user's terms, for example "Legal
 		// requires pre-approval before a listing goes live".
 		RevisionNote *string `json:"revision_note"`
-		// op_id of a succeeded refresh_story operation whose evaluated draft this
-		// revision adopts. When omitted, the revision keeps every snapshot field of
-		// the revision it revises: design, Stories, architecture, go.mod and made-from
-		// list, even with zero Stories. A project with a go.mod refuses an omitted
-		// op_id when that revision has no design. Highbay reads no file.
+		// op_id of a succeeded evaluation of the draft this revision adopts. Use the
+		// evaluation for this change or its assigned Design update. When omitted, the
+		// revision keeps every snapshot field of the revision it revises: design,
+		// Stories, architecture, go.mod and made-from list, even with zero Stories. A
+		// project with a go.mod refuses an omitted op_id when that revision has no
+		// design. Highbay reads no file.
 		StoryRefreshOpID *string `json:"story_refresh_op_id,omitempty"`
 		// Assigned update_id from take_design_update when this evaluated revision
 		// applies an accepted Design update. Supply the succeeded story_refresh_op_id
@@ -2547,7 +2609,8 @@ type (
 	// the public tool type.
 	BriefDeliveryTransport struct {
 		// Number of existing service boundary exceptions the owner chose to keep at
-		// the starting commit. Present only for leave_as_is.
+		// the passing baseline they reviewed. This count describes that review when
+		// the request continues on a newer commit. Present only for leave_as_is.
 		KeptServiceImports *int `json:"kept_service_imports,omitempty"`
 		// Notification progress. Saved means the person saved the request with these
 		// choices without planning or starting it: nothing runs and the Architect is
@@ -3795,10 +3858,11 @@ type (
 		UpdateID *string `json:"update_id"`
 		// Current revision on which to prepare the result.
 		RequestRevision *string `json:"request_revision"`
-		// How the Architect publishes this update. A Design change request uses
-		// refresh_design_update on the assigned source. Other updates use
-		// refresh_story first when they affect the evaluated design. With either
-		// refresh, pass its succeeded op_id to revise_change.
+		// How the Architect publishes this update. Design change requests and
+		// evaluated updates to a separate drawing review use refresh_design_update on
+		// the assigned source. Other updates use refresh_story first when they affect
+		// the evaluated design. With either refresh, pass its succeeded op_id to
+		// revise_change.
 		ApplyWith *string `json:"apply_with"`
 		// Local, private source folder. When apply_with is
 		// refresh_design_update_then_revise_change, make the requested edits in this
@@ -4005,6 +4069,12 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	InitializeProjectTransport struct {
+	}
+	// KeepProposalArchitectureTransport is the internal JSON transport type for KeepProposalArchitectureTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	KeepProposalArchitectureTransport struct {
 	}
 	// LegacyCleanupCandidateTransport is the internal JSON transport type for LegacyCleanupCandidateTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4709,6 +4779,21 @@ type (
 		State *string `json:"state"`
 		// Brief outcome or recovery instruction, when the check has stopped.
 		Message *string `json:"message,omitempty"`
+	}
+	// RepairDrawingEvidenceTransport is the internal JSON transport type for RepairDrawingEvidenceTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepairDrawingEvidenceTransport struct {
+		// The feature proposal whose exact starting design established the repair.
+		Proposal *StudioSourceRevisionTransport `json:"proposal"`
+		// First references for the missing drawings, service containers, and
+		// connections. Open an item for its full keys or continue the catalog if a
+		// cursor is present.
+		Gaps *DesignEvidencePageTransport `json:"gaps"`
+		// The writable design source for this drawing review, prepared from its
+		// starting commit. Only the Architect receives this path.
+		DraftFolder *string `json:"draft_folder,omitempty"`
 	}
 	// ReportedDesignUpdateObstacleCannotApplyTransport is the internal JSON transport type for ReportedDesignUpdateObstacleCannotApplyTransport.
 	// It lives in the toolset-local http package and is used only for JSON

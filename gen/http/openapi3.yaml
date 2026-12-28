@@ -5911,6 +5911,304 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /changes/{change_id}/architecture-repair:
+        post:
+            tags:
+                - highbay
+            summary: start_architecture_repair highbay
+            description: Start the separate repair offered for the starting architecture the owner reviewed. The original proposal waits for the repair and retains its saved request and review. Repeating the chosen offer returns the same repair while the proposal still holds it.
+            operationId: highbay#start_architecture_repair
+            parameters:
+                - name: change_id
+                  in: path
+                  description: The Change Card whose proposal the owner is reviewing.
+                  required: true
+                  schema:
+                    type: string
+                    description: The Change Card whose proposal the owner is reviewing.
+                    example: mdp
+                    minLength: 1
+                  example: mdp
+            requestBody:
+                description: Request body for start_architecture_repair.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StartArchitectureRepairRequestBody'
+                        example:
+                            expected_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            repair_change_id: aw
+                            request_revision: "6"
+            responses:
+                "202":
+                    description: Accepted response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ArchitectureRepairChange'
+                            example:
+                                change_id: fr
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The owner has no feature or separate repair at this address.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The proposal, repair, or checked-out branch changed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The feature or repair is not ready for this choice.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read or save the repair''s state.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/architecture-repair/abandon:
+        post:
+            tags:
+                - highbay
+            summary: abandon_architecture_repair highbay
+            description: Stop an unlanded architecture repair and return the original proposal to its architecture choice. Any accepted build must first take the repair out of its work.
+            operationId: highbay#abandon_architecture_repair
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Identifier of the Change Card.
+                  required: true
+                  schema:
+                    type: string
+                    description: Identifier of the Change Card.
+                    example: 1k6
+                    minLength: 1
+                    maxLength: 128
+                  example: 1k6
+            requestBody:
+                description: Request body for abandon_architecture_repair.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ArchitectureRepairReference'
+                        example:
+                            repair_change_id: i7
+                            request_revision: afecb8920c398537c837e5a8fec7b732880595fd3221c258a9b40f609667d855
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The owner has no feature or separate repair at this address.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The proposal, repair, or checked-out branch changed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The feature or repair is not ready for this choice.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read or save the repair''s state.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/architecture-repair/continue:
+        post:
+            tags:
+                - highbay
+            summary: continue_after_architecture_repair highbay
+            description: Continue the same feature on the exact commit where its repair landed. The Architect must refresh the proposal there before the owner can agree.
+            operationId: highbay#continue_after_architecture_repair
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Identifier of the Change Card.
+                  required: true
+                  schema:
+                    type: string
+                    description: Identifier of the Change Card.
+                    example: mp
+                    minLength: 1
+                    maxLength: 128
+                  example: mp
+            requestBody:
+                description: Request body for continue_after_architecture_repair.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ContinueAfterArchitectureRepairRequestBody'
+                        example:
+                            landed_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            repair_change_id: 4l
+                            request_revision: 399fa6695f6488c6c74d1318b56bb04ed41f8f3023582c3f5f6af17bc2cef1f0
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The owner has no feature or separate repair at this address.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The proposal, repair, or checked-out branch changed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The feature or repair is not ready for this choice.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read or save the repair''s state.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /changes/{change_id}/build:
         get:
             tags:
@@ -8564,7 +8862,7 @@ paths:
             tags:
                 - highbay
             summary: refresh_design_update highbay
-            description: Evaluate the Architect's edited source for an assigned Design change request. The assignment must still name the current proposal. Highbay reuses an evaluation while the source is unchanged and returns its operation identifier. A succeeded operation can save only that assignment through revise_change.
+            description: Evaluate the Architect's edited source when a Design update assignment directs the Architect to evaluate its own folder. The assignment must still name the current proposal. Highbay reuses an evaluation while the source is unchanged and returns its operation identifier. A succeeded operation can save only that assignment through revise_change.
             operationId: highbay#refresh_design_update
             parameters:
                 - name: change_id
@@ -9639,6 +9937,494 @@ paths:
                                 name: unprocessable
                                 temporary: false
                                 timeout: false
+    /changes/{change_id}/drawing-review/refresh:
+        post:
+            tags:
+                - highbay
+            summary: refresh_drawing_review highbay
+            description: Evaluate the Architect's draft for an active separate drawing review. Highbay reads the source prepared from the exact commit the person authorized for this repair and keeps the evaluation with this repair. Repeat the request to read its progress.
+            operationId: highbay#refresh_drawing_review
+            parameters:
+                - name: change_id
+                  in: path
+                  description: The drawing review's own change ID from get_brief.
+                  required: true
+                  schema:
+                    type: string
+                    description: The drawing review's own change ID from get_brief.
+                    example: v
+                    minLength: 1
+                  example: v
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/StoryRefresh'
+                            example:
+                                decision_removals:
+                                    - assessment:
+                                        standing:
+                                            commitment: u
+                                            kind: recorded_in_proposal
+                                            option: a
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Corrupti fugit aut eos ea consectetur.
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
+                                    - assessment:
+                                        standing:
+                                            commitment: u
+                                            kind: recorded_in_proposal
+                                            option: a
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Corrupti fugit aut eos ea consectetur.
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
+                                    - assessment:
+                                        standing:
+                                            commitment: u
+                                            kind: recorded_in_proposal
+                                            option: a
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Corrupti fugit aut eos ea consectetur.
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
+                                    - assessment:
+                                        standing:
+                                            commitment: u
+                                            kind: recorded_in_proposal
+                                            option: a
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Corrupti fugit aut eos ea consectetur.
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
+                                decisions:
+                                    - assessment:
+                                        standing:
+                                            commitment: u
+                                            kind: recorded_in_proposal
+                                            option: a
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Corrupti fugit aut eos ea consectetur.
+                                      key: "2"
+                                    - assessment:
+                                        standing:
+                                            commitment: u
+                                            kind: recorded_in_proposal
+                                            option: a
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Corrupti fugit aut eos ea consectetur.
+                                      key: "2"
+                                diagnostic: Culpa aut dolorem dolorem.
+                                diagnostics:
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
+                                      code: missing_c4_edge
+                                      command_dir: "139"
+                                      file: Quo rerum repudiandae.
+                                      flow_key: ddh
+                                      line: 8700192173967439402
+                                      message: a
+                                      target_key: Assumenda cum consequuntur quis.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
+                                      code: missing_c4_edge
+                                      command_dir: "139"
+                                      file: Quo rerum repudiandae.
+                                      flow_key: ddh
+                                      line: 8700192173967439402
+                                      message: a
+                                      target_key: Assumenda cum consequuntur quis.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
+                                      code: missing_c4_edge
+                                      command_dir: "139"
+                                      file: Quo rerum repudiandae.
+                                      flow_key: ddh
+                                      line: 8700192173967439402
+                                      message: a
+                                      target_key: Assumenda cum consequuntur quis.
+                                draft_folder: Autem repellendus similique et qui voluptatem totam.
+                                eval_outcome: succeeded_with_diagnostics
+                                message: Quam nisi dolores.
+                                op_id: Eaque eos maxime delectus.
+                                service_placements:
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
+                                    - adopted_command_file_count: 1825694379096978260
+                                      code: new
+                                      command_dir: nt
+                                      implementation_dir: "4"
+                                      service_key: gja
+                                snapshot_digest: Sequi fuga sint enim quisquam neque assumenda.
+                                state: failed
+                                stories:
+                                    - actors:
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                      description: Commodi adipisci vel ea consequatur.
+                                      flows:
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                      name: Voluptatem ut sed.
+                                    - actors:
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                        - description: Dolores reprehenderit.
+                                          key: Consequatur non qui vero.
+                                          title: Corporis iusto a laboriosam deserunt rerum rerum.
+                                      description: Commodi adipisci vel ea consequatur.
+                                      flows:
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                        - complete: true
+                                          description: Voluptas doloribus natus doloremque iusto.
+                                          key: Eos aut doloribus est.
+                                          steps:
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                            - actor_key: A et qui tempora consequatur perferendis.
+                                              description: Asperiores possimus molestiae.
+                                              key: Culpa sit sit consequatur.
+                                              kind: outcome
+                                              summary: Consequatur eveniet neque.
+                                          title: Voluptates quibusdam unde dolores est.
+                                      name: Voluptatem ut sed.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The owner has no feature or separate repair at this address.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The proposal, repair, or checked-out branch changed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The feature or repair is not ready for this choice.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read or save the repair''s state.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /changes/{change_id}/merge:
         post:
             tags:
@@ -10051,6 +10837,303 @@ paths:
                                 timeout: false
                 "503":
                     description: 'unavailable: The committed directory could not be listed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/studio/proposal-imports/file:
+        get:
+            tags:
+                - highbay
+            summary: get_proposal_import_file highbay
+            description: Open one committed file from the active proposal's inherited import evidence. Highbay returns the exact findings and highlights the refused import lines when it can show the text.
+            operationId: highbay#get_proposal_import_file
+            parameters:
+                - name: request_revision
+                  in: query
+                  description: The exact saved proposal revision visible to the owner.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: The exact saved proposal revision visible to the owner.
+                    example: "7"
+                    minLength: 1
+                  example: "7"
+                - name: expected_commit
+                  in: query
+                  description: The repository commit shown with the proposal's evidence.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: The repository commit shown with the proposal's evidence.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                  example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                - name: path
+                  in: query
+                  description: Exact module-relative file selected from list_proposal_import_files.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact module-relative file selected from list_proposal_import_files.
+                    example: vl
+                    minLength: 1
+                    maxLength: 4096
+                  example: vl
+                - name: change_id
+                  in: path
+                  description: The Change Card whose proposal the owner is reviewing.
+                  required: true
+                  schema:
+                    type: string
+                    description: The Change Card whose proposal the owner is reviewing.
+                    example: yg
+                    minLength: 1
+                  example: yg
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ProposalImportFile'
+                            example:
+                                content:
+                                    type: source
+                                    value:
+                                        refused_lines:
+                                            - 4248997233183082121
+                                            - 3163441863376974664
+                                            - 1563989210567315005
+                                            - 4684283466854686982
+                                        text: Illo necessitatibus aspernatur nihil.
+                                findings:
+                                    - category: shared_package
+                                      message: In fuga sunt.
+                                      policy: Reiciendis et qui.
+                                      refusal:
+                                        type: import
+                                        value:
+                                            imported: Commodi amet aut recusandae unde illum error.
+                                    - category: shared_package
+                                      message: In fuga sunt.
+                                      policy: Reiciendis et qui.
+                                      refusal:
+                                        type: import
+                                        value:
+                                            imported: Commodi amet aut recusandae unde illum error.
+                                    - category: shared_package
+                                      message: In fuga sunt.
+                                      policy: Reiciendis et qui.
+                                      refusal:
+                                        type: import
+                                        value:
+                                            imported: Commodi amet aut recusandae unde illum error.
+                                path: Est saepe omnis animi ipsum ut.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: No inherited finding in the active proposal names that file.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The current proposal or its repository commit changed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The selected file path must be relative to the module.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The file or its saved findings could not be read.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
+    /changes/{change_id}/studio/proposal-imports/files:
+        get:
+            tags:
+                - highbay
+            summary: list_proposal_import_files highbay
+            description: List one page of the distinct committed files whose inherited findings the active proposal adds. The owner can open each file with get_proposal_import_file.
+            operationId: highbay#list_proposal_import_files
+            parameters:
+                - name: request_revision
+                  in: query
+                  description: The exact saved proposal revision visible to the owner.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: The exact saved proposal revision visible to the owner.
+                    example: "9"
+                    minLength: 1
+                  example: "9"
+                - name: expected_commit
+                  in: query
+                  description: The repository commit shown with the proposal's evidence.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: The repository commit shown with the proposal's evidence.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                  example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                - name: offset
+                  in: query
+                  description: Number of affected paths to skip before this page.
+                  allowEmptyValue: true
+                  schema:
+                    type: integer
+                    description: Number of affected paths to skip before this page.
+                    default: 0
+                    example: 1507767154859919298
+                    format: int64
+                    minimum: 0
+                  example: 1507767154859919298
+                - name: change_id
+                  in: path
+                  description: The Change Card whose proposal the owner is reviewing.
+                  required: true
+                  schema:
+                    type: string
+                    description: The Change Card whose proposal the owner is reviewing.
+                    example: 3b
+                    minLength: 1
+                  example: 3b
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ProposalImportFiles'
+                            example:
+                                files:
+                                    - categories:
+                                        - shared_package
+                                        - shared_package
+                                      path: Autem porro fuga aut laboriosam.
+                                    - categories:
+                                        - shared_package
+                                        - shared_package
+                                      path: Autem porro fuga aut laboriosam.
+                                    - categories:
+                                        - shared_package
+                                        - shared_package
+                                      path: Autem porro fuga aut laboriosam.
+                                offset: 6945088858948351053
+                                total: 6615033532024073431
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The proposal has no saved inherited import comparison.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The current proposal or its repository commit changed.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The offset is beyond the end of the affected files.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The proposal''s saved import evidence could not be read.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -13104,6 +14187,28 @@ paths:
                                         system_scope: foo
                                     planned_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                     revision: 9195167714726826265
+                                repair_drawings:
+                                    draft_folder: b4
+                                    gaps:
+                                        items:
+                                            - example_count: 237598238376154005
+                                              key: Ipsam nisi cupiditate deserunt.
+                                              kind: changes
+                                              label: In perferendis nostrum sunt modi sunt delectus.
+                                              reference: d2k
+                                              scope: Et quia doloribus.
+                                              verification: generation_blocked
+                                            - example_count: 237598238376154005
+                                              key: Ipsam nisi cupiditate deserunt.
+                                              kind: changes
+                                              label: In perferendis nostrum sunt modi sunt delectus.
+                                              reference: d2k
+                                              scope: Et quia doloribus.
+                                              verification: generation_blocked
+                                        next_cursor: Repellendus nostrum.
+                                    proposal:
+                                        change_id: "7"
+                                        request_revision: 88b10be7e34195a00ea1c047092f230cd793354929d8fa5dcfa0258b6e3b73fd
                                 repository_documents:
                                     catalog:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -13484,6 +14589,7 @@ paths:
                                   input_summary: Quod eum iste autem unde.
                                   scenario: Ut blanditiis tempora.
                                   verification_kind: deterministic
+                            keep_architecture: {}
                             request_revision: Et quod praesentium.
                             waive_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                             waive_skeptic: false
@@ -16682,7 +17788,7 @@ paths:
             tags:
                 - highbay
             summary: propose_change highbay
-            description: 'Save the first Checkpoint 1 Change Card using the person''s words from the submitted brief and the caller''s analysis. Highbay checks the analysis''s structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft''s design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.'
+            description: 'Save the first Checkpoint 1 Change Card using the person''s words from the submitted brief and the caller''s analysis. Highbay checks the analysis''s structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded draft operation evaluated: the draft''s design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.'
             operationId: highbay#propose_change
             requestBody:
                 description: Request body for propose_change.
@@ -18009,7 +19115,7 @@ paths:
                                         temporary: false
                                         timeout: false
                 "422":
-                    description: 'unprocessable: The request could not be accepted: change_id is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner''s current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.'
+                    description: 'unprocessable: The request could not be accepted: change_id is blank, an ambiguity repeats an option, story_refresh_op_id does not name a current succeeded evaluation of this change''s draft, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -19419,7 +20525,7 @@ paths:
                                         temporary: false
                                         timeout: false
                 "422":
-                    description: 'unprocessable: The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, a question edit references an unknown or repeated ID, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, the analysis drops or does not implement an answer listed in pending_answers or keeps a question without accepting its answer listed in draft_answers, story_refresh_op_id does not name the owner''s current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.'
+                    description: 'unprocessable: The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, a question edit references an unknown or repeated ID, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, the analysis drops or does not implement an answer listed in pending_answers or keeps a question without accepting its answer listed in draft_answers, story_refresh_op_id does not name a current succeeded evaluation of this change''s draft, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -21497,16 +22603,16 @@ paths:
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 agreement:
                                     blockers:
-                                        - kind: defect
+                                        - kind: decision
                                           message: h
                                           target_key: Eum recusandae cum magnam.
-                                        - kind: defect
+                                        - kind: decision
                                           message: h
                                           target_key: Eum recusandae cum magnam.
-                                        - kind: defect
+                                        - kind: decision
                                           message: h
                                           target_key: Eum recusandae cum magnam.
-                                        - kind: defect
+                                        - kind: decision
                                           message: h
                                           target_key: Eum recusandae cum magnam.
                                     review_id: review_zzfyiqx5rzacotkkrchx27jrqz
@@ -23492,6 +24598,26 @@ paths:
                                       command_dir: nt
                                       implementation_dir: "4"
                                       service_key: gja
+                                proposal_architecture:
+                                    inherited_imports:
+                                        type: unavailable
+                                        value: {}
+                                    original:
+                                        services: present
+                                        system_context: present
+                                    proposed:
+                                        services: present
+                                        system_context: present
+                                    separate_repair:
+                                        type: unavailable
+                                        value: {}
+                                    services_view_keys:
+                                        - Autem et necessitatibus reprehenderit eos.
+                                        - Est pariatur.
+                                        - Molestiae odio omnis reiciendis sequi.
+                                    system_context_view_keys:
+                                        - Dignissimos culpa hic.
+                                        - Corporis qui odio explicabo repudiandae quisquam.
                                 proposal_flow_keys:
                                     - Iste dolores tempore iusto debitis non.
                                     - Inventore facere.
@@ -33683,6 +34809,9 @@ paths:
                                       review_recovery:
                                         action:
                                             kind: reconnect
+                                      separate_repair:
+                                        type: unavailable
+                                        value: {}
                                       state: proposal
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - actions:
@@ -33711,6 +34840,9 @@ paths:
                                       review_recovery:
                                         action:
                                             kind: reconnect
+                                      separate_repair:
+                                        type: unavailable
+                                        value: {}
                                       state: proposal
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: true
@@ -34982,7 +36114,7 @@ paths:
             tags:
                 - highbay
             summary: refresh_story highbay
-            description: 'Read the guide''s draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. If a saved Design change request is waiting to enter the draft, apply its exact edits before evaluating. If those edits overlap existing draft work, call update_draft to see what to correct. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft''s made-from list, with the project''s go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner''s in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft''s go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A Go design file that Go cannot parse, or that imports a package of the project outside design/, services/*/design/, and diagram/, is refused with its file and line.'
+            description: 'Read the guide''s draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. If a saved Design change request is waiting to enter the draft, apply its exact edits before evaluating. If those edits overlap existing draft work, call update_draft to see what to correct. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft''s made-from list, with the project''s go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner''s in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft''s go.mod and the made-from list it read. An unchanged committed service-design import that the proposed rules newly restrict can await the request''s review when propose_change or revise_change consumes the evaluation. A new or edited import violation fails the refresh and identifies the offending file and import.'
             operationId: highbay#refresh_story
             responses:
                 "200":
@@ -35378,7 +36510,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed or imports a project package outside those design directories (the message names the file and line), a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.'
+                    description: 'unprocessable: The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed, a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -37121,6 +38253,8 @@ components:
                     $ref: '#/components/schemas/BriefNextActionOutcome'
                 outcomes:
                     $ref: '#/components/schemas/BriefOutcomes'
+                repair_drawings:
+                    $ref: '#/components/schemas/RepairDrawingEvidence'
                 repository_documents:
                     $ref: '#/components/schemas/RepositoryDocumentWindow'
                 repository_scope:
@@ -37293,6 +38427,28 @@ components:
                         system_scope: foo
                     planned_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     revision: 9195167714726826265
+                repair_drawings:
+                    draft_folder: b4
+                    gaps:
+                        items:
+                            - example_count: 237598238376154005
+                              key: Ipsam nisi cupiditate deserunt.
+                              kind: changes
+                              label: In perferendis nostrum sunt modi sunt delectus.
+                              reference: d2k
+                              scope: Et quia doloribus.
+                              verification: generation_blocked
+                            - example_count: 237598238376154005
+                              key: Ipsam nisi cupiditate deserunt.
+                              kind: changes
+                              label: In perferendis nostrum sunt modi sunt delectus.
+                              reference: d2k
+                              scope: Et quia doloribus.
+                              verification: generation_blocked
+                        next_cursor: Repellendus nostrum.
+                    proposal:
+                        change_id: "7"
+                        request_revision: 88b10be7e34195a00ea1c047092f230cd793354929d8fa5dcfa0258b6e3b73fd
                 repository_documents:
                     catalog:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -37337,6 +38493,32 @@ components:
             required:
                 - name
                 - path
+        ArchitectureCoverage:
+            type: object
+            properties:
+                services:
+                    type: string
+                    description: Whether authored Services drawings together show the relevant service containers and their modeled connections within each owning system's scope.
+                    example: present
+                    enum:
+                        - present
+                        - missing
+                        - unavailable
+                system_context:
+                    type: string
+                    description: Whether authored System context or Landscape drawings together show each owning system and its modeled connections to outside people and systems.
+                    example: present
+                    enum:
+                        - present
+                        - missing
+                        - unavailable
+            description: The two kinds of authored view the owner reviews to understand the architecture.
+            example:
+                services: present
+                system_context: present
+            required:
+                - system_context
+                - services
         ArchitectureElementRef:
             type: object
             properties:
@@ -37674,6 +38856,100 @@ components:
                 - agent_policies
                 - tools
                 - banner
+        ArchitectureRepairChange:
+            type: object
+            properties:
+                change_id:
+                    type: string
+                    description: The linked repair change the owner can open in the workspace.
+                    example: "87"
+                    minLength: 1
+            description: The separate architecture change the owner chose for this feature.
+            example:
+                change_id: "87"
+            required:
+                - change_id
+        ArchitectureRepairCheckout:
+            type: object
+            properties:
+                branch:
+                    type: string
+                    description: The local branch selected when the owner started the repair.
+                    example: d
+                    minLength: 1
+                change_id:
+                    type: string
+                    description: The linked repair change the owner can open in the workspace.
+                    example: t2
+                    minLength: 1
+                commit:
+                    type: string
+                    description: The exact starting or landed commit required by this step.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                step:
+                    type: string
+                    description: Whether the repair must land, the owner can continue, or the Architect may refresh the feature.
+                    example: refresh_feature
+                    enum:
+                        - merge_repair
+                        - continue_feature
+                        - refresh_feature
+            description: The repair's expected branch and commit, and the work that can advance there.
+            example:
+                branch: d
+                change_id: t2
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                step: refresh_feature
+            required:
+                - branch
+                - commit
+                - step
+                - change_id
+        ArchitectureRepairLanding:
+            type: object
+            properties:
+                change_id:
+                    type: string
+                    description: The linked repair change the owner can open in the workspace.
+                    example: t
+                    minLength: 1
+                landed_commit:
+                    type: string
+                    description: The commit from which the owner can continue the original feature.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            description: The separate repair passed verification and reached the branch the owner chose.
+            example:
+                change_id: t
+                landed_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            required:
+                - landed_commit
+                - change_id
+        ArchitectureRepairNeedsFinishedFlow:
+            type: object
+            description: The starting design has a proven drawing gap but no finished Flow to verify in a drawing-only Build. The owner can review the architecture with a feature that supplies a finished Flow.
+            example: {}
+        ArchitectureRepairReference:
+            type: object
+            properties:
+                repair_change_id:
+                    type: string
+                    description: The linked repair change.
+                    example: i7
+                    minLength: 1
+                request_revision:
+                    type: string
+                    description: Identifier of the exact saved revision.
+                    example: afecb8920c398537c837e5a8fec7b732880595fd3221c258a9b40f609667d855
+                    pattern: ^[0-9a-f]{64}$
+            description: Request body for abandon_architecture_repair.
+            example:
+                repair_change_id: i7
+                request_revision: afecb8920c398537c837e5a8fec7b732880595fd3221c258a9b40f609667d855
+            required:
+                - repair_change_id
+                - request_revision
         AskPersonPayload:
             type: object
             properties:
@@ -38639,7 +39915,7 @@ components:
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 kept_service_imports:
                     type: integer
-                    description: Number of existing service boundary exceptions the owner chose to keep at the starting commit. Present only for leave_as_is.
+                    description: Number of existing service boundary exceptions the owner chose to keep at the passing baseline they reviewed. This count describes that review when the request continues on a newer commit. Present only for leave_as_is.
                     example: 1619895748437353163
                     format: int64
                     minimum: 1
@@ -46586,6 +47862,8 @@ components:
                           input_summary: Quod eum iste autem unde.
                           scenario: Ut blanditiis tempora.
                           verification_kind: deterministic
+                keep_architecture:
+                    $ref: '#/components/schemas/KeepProposalArchitecture'
                 request_revision:
                     type: string
                     description: Reviewed CP1 request_revision digest being confirmed.
@@ -46622,6 +47900,7 @@ components:
                       input_summary: Quod eum iste autem unde.
                       scenario: Ut blanditiis tempora.
                       verification_kind: deterministic
+                keep_architecture: {}
                 request_revision: Et quod praesentium.
                 waive_review_id: review_zzfyiqx5rzacotkkrchx27jrqz
                 waive_skeptic: false
@@ -46654,6 +47933,33 @@ components:
                 - id
                 - question
                 - answer
+        ContinueAfterArchitectureRepairRequestBody:
+            type: object
+            properties:
+                landed_commit:
+                    type: string
+                    description: The repair landing the owner reviewed.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                repair_change_id:
+                    type: string
+                    description: The linked repair change.
+                    example: 4l
+                    minLength: 1
+                request_revision:
+                    type: string
+                    description: Identifier of the exact saved revision.
+                    example: 399fa6695f6488c6c74d1318b56bb04ed41f8f3023582c3f5f6af17bc2cef1f0
+                    pattern: ^[0-9a-f]{64}$
+            description: Request body for continue_after_architecture_repair.
+            example:
+                landed_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                repair_change_id: 4l
+                request_revision: 399fa6695f6488c6c74d1318b56bb04ed41f8f3023582c3f5f6af17bc2cef1f0
+            required:
+                - landed_commit
+                - repair_change_id
+                - request_revision
         ContinueDesign:
             type: object
             properties:
@@ -47606,6 +48912,143 @@ components:
                 step: generating
             required:
                 - step
+        DesignEvidencePage:
+            type: object
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DesignEvidenceReference'
+                    description: References to items in this page.
+                    example:
+                        - example_count: 237598238376154005
+                          key: Ipsam nisi cupiditate deserunt.
+                          kind: changes
+                          label: In perferendis nostrum sunt modi sunt delectus.
+                          reference: d2k
+                          scope: Et quia doloribus.
+                          verification: generation_blocked
+                        - example_count: 237598238376154005
+                          key: Ipsam nisi cupiditate deserunt.
+                          kind: changes
+                          label: In perferendis nostrum sunt modi sunt delectus.
+                          reference: d2k
+                          scope: Et quia doloribus.
+                          verification: generation_blocked
+                next_cursor:
+                    type: string
+                    description: Continuation for this collection and scope. Absent at the end.
+                    example: Repellendus nostrum.
+            description: A page of references in the selected collection. Its next_cursor continues the same collection and scope.
+            example:
+                items:
+                    - example_count: 237598238376154005
+                      key: Ipsam nisi cupiditate deserunt.
+                      kind: changes
+                      label: In perferendis nostrum sunt modi sunt delectus.
+                      reference: d2k
+                      scope: Et quia doloribus.
+                      verification: generation_blocked
+                    - example_count: 237598238376154005
+                      key: Ipsam nisi cupiditate deserunt.
+                      kind: changes
+                      label: In perferendis nostrum sunt modi sunt delectus.
+                      reference: d2k
+                      scope: Et quia doloribus.
+                      verification: generation_blocked
+                next_cursor: Repellendus nostrum.
+            required:
+                - items
+        DesignEvidenceReference:
+            type: object
+            properties:
+                example_count:
+                    type: integer
+                    description: Number of Examples declared on the Flow.
+                    example: 237598238376154005
+                    format: int64
+                    minimum: 0
+                key:
+                    type: string
+                    description: Authored or server-assigned key, when it fits in the index page.
+                    example: Ipsam nisi cupiditate deserunt.
+                kind:
+                    type: string
+                    description: Collection containing the item.
+                    example: changes
+                    enum:
+                        - agreement_blockers
+                        - diagnostics
+                        - flows
+                        - changes
+                        - decisions
+                        - decision_removals
+                        - decision_answers
+                        - findings
+                        - areas
+                        - services
+                        - operations
+                        - types
+                        - containers
+                        - relationships
+                        - agent_policies
+                        - agent_tools
+                        - service_policies
+                        - service_tools
+                        - streams
+                        - pools
+                        - documents
+                        - dependency_floor
+                        - verification_plan
+                        - trace_ticks
+                        - embedded_files
+                        - model
+                        - design_predecessors
+                        - architecture_summary
+                        - architecture_repair_gaps
+                        - source_files
+                        - agreed_predecessors
+                        - clients
+                        - published_events
+                        - subscribed_events
+                        - dispatched_jobs
+                        - processed_jobs
+                        - service_placements
+                        - document_references
+                label:
+                    type: string
+                    description: Short item label, when it fits in the index page.
+                    example: In perferendis nostrum sunt modi sunt delectus.
+                reference:
+                    type: string
+                    description: Owner-issued identity to pass unchanged when opening this item.
+                    example: d2k
+                    maxLength: 120
+                scope:
+                    type: string
+                    description: Enclosing Flow, service or container key, when applicable and it fits in the index page.
+                    example: Et quia doloribus.
+                verification:
+                    type: string
+                    description: Flow coverage in generated Story tests, when the item is a Flow.
+                    example: generation_blocked
+                    enum:
+                        - included
+                        - unfinished
+                        - generation_blocked
+                        - not_generated
+            description: Owner-issued reference for one item in a named collection of the exact design.
+            example:
+                example_count: 237598238376154005
+                key: Ipsam nisi cupiditate deserunt.
+                kind: changes
+                label: In perferendis nostrum sunt modi sunt delectus.
+                reference: d2k
+                scope: Et quia doloribus.
+                verification: generation_blocked
+            required:
+                - kind
+                - reference
         DesignNoteReference:
             type: object
             properties:
@@ -48365,7 +49808,7 @@ components:
                                 example: Atque deserunt.
                             apply_with:
                                 type: string
-                                description: How the Architect publishes this update. A Design change request uses refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.
+                                description: How the Architect publishes this update. Design change requests and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.
                                 example: refresh_design_update_then_revise_change
                                 enum:
                                     - revise_change
@@ -50074,6 +51517,24 @@ components:
             required:
                 - paths
                 - total
+        ImportComparisonUnavailable:
+            type: object
+            description: Highbay could not compare the original and proposed rules on the committed files.
+            example: {}
+        InheritedImportCount:
+            type: object
+            properties:
+                occurrences:
+                    type: integer
+                    description: Number of findings the proposed boundaries add, including repeated imports in a file. Zero means the completed comparison found none.
+                    example: 5451608104449202087
+                    format: int64
+                    minimum: 0
+            description: The complete result of comparing service import rules against the same committed files.
+            example:
+                occurrences: 5451608104449202087
+            required:
+                - occurrences
         InitProjectPayload:
             type: object
             properties:
@@ -50357,6 +51818,10 @@ components:
                 - model_supported
                 - thinking_supported
                 - yolo_supported
+        KeepProposalArchitecture:
+            type: object
+            description: Explicit consent to the architecture and exact inherited findings offered on the reviewed proposal revision. Highbay accepts this choice only when that revision offers it.
+            example: {}
         LegacyCleanup:
             type: object
             properties:
@@ -51964,6 +53429,10 @@ components:
                 change_id: Optio consequuntur.
             required:
                 - change_id
+        NoSeparateArchitectureRepair:
+            type: object
+            description: This proposal does not offer separate work on its existing architecture.
+            example: {}
         NotComparedCommits:
             type: object
             description: The listing this file was selected from does not compare the Builder's commits with the assignment's base. Its committed state says why.
@@ -53825,6 +55294,184 @@ components:
                 - target_id
                 - run_id
                 - agreements
+        ProposalArchitecture:
+            type: object
+            properties:
+                inherited_imports:
+                    type: object
+                    description: Outcome of checking which committed source findings the proposal introduces.
+                    example:
+                        type: unavailable
+                        value: {}
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - checked
+                            value:
+                                $ref: '#/components/schemas/InheritedImportCount'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - unavailable
+                            value:
+                                $ref: '#/components/schemas/ImportComparisonUnavailable'
+                          required:
+                            - type
+                            - value
+                original:
+                    $ref: '#/components/schemas/ArchitectureCoverage'
+                proposed:
+                    $ref: '#/components/schemas/ArchitectureCoverage'
+                separate_repair:
+                    type: object
+                    description: What the owner can do about an existing architecture gap before agreeing to this feature.
+                    example:
+                        type: unavailable
+                        value: {}
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - unavailable
+                            value:
+                                $ref: '#/components/schemas/NoSeparateArchitectureRepair'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - needs_finished_flow
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairNeedsFinishedFlow'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - available
+                            value:
+                                $ref: '#/components/schemas/SeparateArchitectureRepairAvailable'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - waiting
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairChange'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - checkout_changed
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairCheckout'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - landing_unavailable
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairChange'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - ready_to_continue
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairLanding'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - revising_feature
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairLanding'
+                          required:
+                            - type
+                            - value
+                services_view_keys:
+                    type: array
+                    items:
+                        type: string
+                        example: Autem et necessitatibus reprehenderit eos.
+                    description: Relevant authored Services views to open in this proposal's Architecture.
+                    example:
+                        - Autem et necessitatibus reprehenderit eos.
+                        - Est pariatur.
+                        - Molestiae odio omnis reiciendis sequi.
+                system_context_view_keys:
+                    type: array
+                    items:
+                        type: string
+                        example: Dignissimos culpa hic.
+                    description: Relevant authored System context and Landscape views to open in this proposal's Architecture.
+                    example:
+                        - Dignissimos culpa hic.
+                        - Corporis qui odio explicabo repudiandae quisquam.
+            description: Evidence for the active proposal's architecture decision, saved with the proposal. Opening the design does not run the project.
+            example:
+                inherited_imports:
+                    type: unavailable
+                    value: {}
+                original:
+                    services: present
+                    system_context: present
+                proposed:
+                    services: present
+                    system_context: present
+                separate_repair:
+                    type: unavailable
+                    value: {}
+                services_view_keys:
+                    - Autem et necessitatibus reprehenderit eos.
+                    - Est pariatur.
+                    - Molestiae odio omnis reiciendis sequi.
+                system_context_view_keys:
+                    - Dignissimos culpa hic.
+                    - Corporis qui odio explicabo repudiandae quisquam.
+            required:
+                - original
+                - proposed
+                - system_context_view_keys
+                - services_view_keys
+                - inherited_imports
+                - separate_repair
         ProposalCommandFiles:
             type: object
             properties:
@@ -53887,6 +55534,174 @@ components:
             required:
                 - question_keys
                 - agreement_ready
+        ProposalImportFile:
+            type: object
+            properties:
+                content:
+                    type: object
+                    description: The committed file's text and highlighted lines, or why Highbay cannot show it inline.
+                    example:
+                        type: source
+                        value:
+                            refused_lines:
+                                - 4248997233183082121
+                                - 3163441863376974664
+                                - 1563989210567315005
+                                - 4684283466854686982
+                            text: Illo necessitatibus aspernatur nihil.
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - source
+                            value:
+                                $ref: '#/components/schemas/CheckedSource'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - omitted
+                            value:
+                                type: string
+                                description: Why Highbay returned the findings without the file's text.
+                                example: non_text
+                                enum:
+                                    - non_text
+                                    - too_large
+                          required:
+                            - type
+                            - value
+                findings:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ServiceImportFinding'
+                    description: The exact occurrences the proposal's ownership rules newly refuse in this file.
+                    example:
+                        - category: shared_package
+                          message: In fuga sunt.
+                          policy: Reiciendis et qui.
+                          refusal:
+                            type: import
+                            value:
+                                imported: Commodi amet aut recusandae unde illum error.
+                        - category: shared_package
+                          message: In fuga sunt.
+                          policy: Reiciendis et qui.
+                          refusal:
+                            type: import
+                            value:
+                                imported: Commodi amet aut recusandae unde illum error.
+                        - category: shared_package
+                          message: In fuga sunt.
+                          policy: Reiciendis et qui.
+                          refusal:
+                            type: import
+                            value:
+                                imported: Commodi amet aut recusandae unde illum error.
+                    minItems: 1
+                path:
+                    type: string
+                    description: The module-relative committed file the owner opened.
+                    example: Est saepe omnis animi ipsum ut.
+            description: The inherited findings for one file and the source at the authorized repository commit.
+            example:
+                content:
+                    type: source
+                    value:
+                        refused_lines:
+                            - 4248997233183082121
+                            - 3163441863376974664
+                            - 1563989210567315005
+                            - 4684283466854686982
+                        text: Illo necessitatibus aspernatur nihil.
+                findings:
+                    - category: shared_package
+                      message: In fuga sunt.
+                      policy: Reiciendis et qui.
+                      refusal:
+                        type: import
+                        value:
+                            imported: Commodi amet aut recusandae unde illum error.
+                    - category: shared_package
+                      message: In fuga sunt.
+                      policy: Reiciendis et qui.
+                      refusal:
+                        type: import
+                        value:
+                            imported: Commodi amet aut recusandae unde illum error.
+                    - category: shared_package
+                      message: In fuga sunt.
+                      policy: Reiciendis et qui.
+                      refusal:
+                        type: import
+                        value:
+                            imported: Commodi amet aut recusandae unde illum error.
+                path: Est saepe omnis animi ipsum ut.
+            required:
+                - path
+                - findings
+                - content
+        ProposalImportFiles:
+            type: object
+            properties:
+                files:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ServiceImportPath'
+                    description: Affected files on this page.
+                    example:
+                        - categories:
+                            - shared_package
+                            - shared_package
+                          path: Autem porro fuga aut laboriosam.
+                        - categories:
+                            - shared_package
+                            - shared_package
+                          path: Autem porro fuga aut laboriosam.
+                        - categories:
+                            - shared_package
+                            - shared_package
+                          path: Autem porro fuga aut laboriosam.
+                    maxItems: 15
+                offset:
+                    type: integer
+                    description: Number of affected files before this page.
+                    example: 6945088858948351053
+                    format: int64
+                    minimum: 0
+                total:
+                    type: integer
+                    description: Number of distinct affected files in this proposal.
+                    example: 6615033532024073431
+                    format: int64
+                    minimum: 0
+            description: One page of the distinct committed files whose findings the proposal adds.
+            example:
+                files:
+                    - categories:
+                        - shared_package
+                        - shared_package
+                      path: Autem porro fuga aut laboriosam.
+                    - categories:
+                        - shared_package
+                        - shared_package
+                      path: Autem porro fuga aut laboriosam.
+                    - categories:
+                        - shared_package
+                        - shared_package
+                      path: Autem porro fuga aut laboriosam.
+                offset: 6945088858948351053
+                total: 6615033532024073431
+            required:
+                - files
+                - offset
+                - total
         ProposeChangePayload:
             type: object
             properties:
@@ -53904,7 +55719,7 @@ components:
                     minimum: 0
                 story_refresh_op_id:
                     type: string
-                    description: 'op_id of a succeeded refresh_story operation whose evaluated draft this card adopts: its design, Stories, architecture, go.mod and made-from list. Required when the project folder holds a go.mod; Highbay reads no file.'
+                    description: 'op_id of a succeeded draft evaluation for this change. Use refresh_story for the ordinary draft or refresh_drawing_review for a separate drawing review. Highbay saves the evaluated inputs: its design, Stories, architecture, go.mod and made-from list. Required when the project folder holds a go.mod; Highbay reads no file.'
                     example: Est debitis enim reiciendis quisquam eos.
             description: Request body for propose_change.
             example:
@@ -55874,6 +57689,44 @@ components:
                 - check_op_id
                 - module_directory
                 - text
+        RepairDrawingEvidence:
+            type: object
+            properties:
+                draft_folder:
+                    type: string
+                    description: The writable design source for this drawing review, prepared from its starting commit. Only the Architect receives this path.
+                    example: b4
+                    minLength: 1
+                gaps:
+                    $ref: '#/components/schemas/DesignEvidencePage'
+                proposal:
+                    $ref: '#/components/schemas/StudioSourceRevision'
+            description: The drawing gaps Highbay found in the committed design behind the owner's proposal. Continue architecture_repair_gaps in read_design_detail with this proposal and the cursor from gaps.
+            example:
+                draft_folder: b4
+                gaps:
+                    items:
+                        - example_count: 237598238376154005
+                          key: Ipsam nisi cupiditate deserunt.
+                          kind: changes
+                          label: In perferendis nostrum sunt modi sunt delectus.
+                          reference: d2k
+                          scope: Et quia doloribus.
+                          verification: generation_blocked
+                        - example_count: 237598238376154005
+                          key: Ipsam nisi cupiditate deserunt.
+                          kind: changes
+                          label: In perferendis nostrum sunt modi sunt delectus.
+                          reference: d2k
+                          scope: Et quia doloribus.
+                          verification: generation_blocked
+                    next_cursor: Repellendus nostrum.
+                proposal:
+                    change_id: "7"
+                    request_revision: 88b10be7e34195a00ea1c047092f230cd793354929d8fa5dcfa0258b6e3b73fd
+            required:
+                - proposal
+                - gaps
         RepairExampleLocation:
             type: object
             properties:
@@ -57787,7 +59640,7 @@ components:
                     example: Qui commodi voluptatem est sed neque.
                 story_refresh_op_id:
                     type: string
-                    description: 'op_id of a succeeded refresh_story operation whose evaluated draft this revision adopts. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.'
+                    description: 'op_id of a succeeded evaluation of the draft this revision adopts. Use the evaluation for this change or its assigned Design update. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.'
                     example: Sint laborum neque dolor sit qui.
             description: Request body for revise_change.
             example:
@@ -58964,6 +60817,19 @@ components:
             required:
                 - to
                 - text
+        SeparateArchitectureRepairAvailable:
+            type: object
+            properties:
+                repair_change_id:
+                    type: string
+                    description: The prospective repair this exact proposal offers to start.
+                    example: x
+                    minLength: 1
+            description: The owner can repair a proven gap in the starting architecture before continuing the feature.
+            example:
+                repair_change_id: x
+            required:
+                - repair_change_id
         ServiceChoiceRequired:
             type: object
             properties:
@@ -59377,7 +61243,7 @@ components:
                           required:
                             - type
                             - value
-            description: One service source finding the baseline check recorded for this file.
+            description: One service source finding recorded for the file the owner opened.
             example:
                 category: shared_package
                 message: In fuga sunt.
@@ -59446,7 +61312,7 @@ components:
                     minItems: 1
                 path:
                     type: string
-                    description: The exact module-relative path to pass to get_service_import_file.
+                    description: The exact module-relative path to open from the same review.
                     example: Autem porro fuga aut laboriosam.
             description: A module-relative file named by service source findings, with each rule the check found in it.
             example:
@@ -61148,6 +63014,33 @@ components:
                 - reviewed_revision
                 - outcome
                 - observation
+        StartArchitectureRepairRequestBody:
+            type: object
+            properties:
+                expected_commit:
+                    type: string
+                    description: The repository commit shown with the proposal's evidence.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                repair_change_id:
+                    type: string
+                    description: The prospective repair ID from the proposal's available choice.
+                    example: aw
+                    minLength: 1
+                request_revision:
+                    type: string
+                    description: The exact saved proposal revision visible to the owner.
+                    example: "6"
+                    minLength: 1
+            description: Request body for start_architecture_repair.
+            example:
+                expected_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                repair_change_id: aw
+                request_revision: "6"
+            required:
+                - repair_change_id
+                - request_revision
+                - expected_commit
         StartLiveTargetPayload:
             type: object
             properties:
@@ -62832,7 +64725,7 @@ components:
                           target_key: Assumenda cum consequuntur quis.
                 draft_folder:
                     type: string
-                    description: Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and docs/design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.
+                    description: Absolute path of the draft this operation evaluates. An ordinary workspace with no evaluation reports its intended .highbay-draft path, which refresh_story creates when needed.
                     example: Dolor animi natus.
                 eval_outcome:
                     type: string
@@ -63794,12 +65687,15 @@ components:
                 kind:
                     type: string
                     description: Blocker category.
-                    example: defect
+                    example: decision
                     enum:
                         - pending_design_updates
                         - evaluation_not_run
                         - evaluation_running
                         - evaluation_failed
+                        - architecture_evidence
+                        - architecture_choice
+                        - architecture_repair
                         - diagnostic
                         - missing_specification
                         - missing_flow_or_example
@@ -63814,11 +65710,11 @@ components:
                     minLength: 1
                 target_key:
                     type: string
-                    description: Design update ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.
+                    description: Design update ID, linked architecture repair ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.
                     example: Eum recusandae cum magnam.
             description: One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.
             example:
-                kind: defect
+                kind: decision
                 message: h
                 target_key: Eum recusandae cum magnam.
             required:
@@ -63831,23 +65727,23 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/StudioAgreementBlocker'
-                    description: 'Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_running, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.'
+                    description: The conditions the owner and team must resolve before Agreement, in the order Highbay reports them. The pending review appears alone or alongside an architecture choice the owner can make in the same confirmation.
                     example:
-                        - kind: defect
+                        - kind: decision
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: defect
+                        - kind: decision
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: defect
+                        - kind: decision
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: defect
+                        - kind: decision
                           message: h
                           target_key: Eum recusandae cum magnam.
                 review_id:
                     type: string
-                    description: Exact review the person can waive when state is skeptic_running.
+                    description: Exact review assigned to the proposal when the owner can waive it, either alone or in the same confirmation as the architecture choice.
                     example: review_zzfyiqx5rzacotkkrchx27jrqz
                     pattern: ^review_[a-z2-7]{26}$
                 state:
@@ -63858,19 +65754,19 @@ components:
                         - ready
                         - skeptic_running
                         - blocked
-            description: 'Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent''s gate rules. Invariant: state is ready iff blockers is empty; state is skeptic_running iff blockers holds a single skeptic_running item; state is blocked iff blockers holds at least one non-skeptic_running item.'
+            description: Agreement readiness for a proposed Studio revision. State is ready when the list is empty, skeptic_running when only the independent review remains, and blocked when any other condition remains.
             example:
                 blockers:
-                    - kind: defect
+                    - kind: decision
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: defect
+                    - kind: decision
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: defect
+                    - kind: decision
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: defect
+                    - kind: decision
                       message: h
                       target_key: Eum recusandae cum magnam.
                 review_id: review_zzfyiqx5rzacotkkrchx27jrqz
@@ -70203,6 +72099,8 @@ components:
                           command_dir: nt
                           implementation_dir: "4"
                           service_key: gja
+                proposal_architecture:
+                    $ref: '#/components/schemas/ProposalArchitecture'
                 proposal_flow_keys:
                     type: array
                     items:
@@ -71593,16 +73491,16 @@ components:
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                 agreement:
                     blockers:
-                        - kind: defect
+                        - kind: decision
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: defect
+                        - kind: decision
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: defect
+                        - kind: decision
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: defect
+                        - kind: decision
                           message: h
                           target_key: Eum recusandae cum magnam.
                     review_id: review_zzfyiqx5rzacotkkrchx27jrqz
@@ -73588,6 +75486,26 @@ components:
                       command_dir: nt
                       implementation_dir: "4"
                       service_key: gja
+                proposal_architecture:
+                    inherited_imports:
+                        type: unavailable
+                        value: {}
+                    original:
+                        services: present
+                        system_context: present
+                    proposed:
+                        services: present
+                        system_context: present
+                    separate_repair:
+                        type: unavailable
+                        value: {}
+                    services_view_keys:
+                        - Autem et necessitatibus reprehenderit eos.
+                        - Est pariatur.
+                        - Molestiae odio omnis reiciendis sequi.
+                    system_context_view_keys:
+                        - Dignissimos culpa hic.
+                        - Corporis qui odio explicabo repudiandae quisquam.
                 proposal_flow_keys:
                     - Iste dolores tempore iusto debitis non.
                     - Inventore facere.
@@ -87443,7 +89361,7 @@ components:
             properties:
                 request:
                     type: object
-                    description: The proposal ready for agreement, incomplete review to retry, design question, Design update, agent request, person question, working copy review, or passing verdict.
+                    description: The proposal waiting for Agreement or an architecture choice, incomplete review to retry, design question, Design update, agent request, person question, working copy review, or passing verdict.
                     example:
                         type: design_update
                         value:
@@ -87570,6 +89488,101 @@ components:
                     example: Qui incidunt aperiam quasi modi.
                 review_recovery:
                     $ref: '#/components/schemas/ReviewRecovery'
+                separate_repair:
+                    type: object
+                    description: What the owner can do about an existing architecture gap before agreeing to this feature.
+                    example:
+                        type: unavailable
+                        value: {}
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - unavailable
+                            value:
+                                $ref: '#/components/schemas/NoSeparateArchitectureRepair'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - needs_finished_flow
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairNeedsFinishedFlow'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - available
+                            value:
+                                $ref: '#/components/schemas/SeparateArchitectureRepairAvailable'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - waiting
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairChange'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - checkout_changed
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairCheckout'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - landing_unavailable
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairChange'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - ready_to_continue
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairLanding'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - revising_feature
+                            value:
+                                $ref: '#/components/schemas/ArchitectureRepairLanding'
+                          required:
+                            - type
+                            - value
                 state:
                     type: string
                     description: Current stage of the saved change.
@@ -87611,6 +89624,9 @@ components:
                 review_recovery:
                     action:
                         kind: reconnect
+                separate_repair:
+                    type: unavailable
+                    value: {}
                 state: proposal
                 summary: Nesciunt odit rerum molestias quos temporibus.
             required:
@@ -88017,6 +90033,9 @@ components:
                           review_recovery:
                             action:
                                 kind: reconnect
+                          separate_repair:
+                            type: unavailable
+                            value: {}
                           state: proposal
                           summary: Nesciunt odit rerum molestias quos temporibus.
                         - actions:
@@ -88045,6 +90064,9 @@ components:
                           review_recovery:
                             action:
                                 kind: reconnect
+                          separate_repair:
+                            type: unavailable
+                            value: {}
                           state: proposal
                           summary: Nesciunt odit rerum molestias quos temporibus.
                 has_current_design:
@@ -88458,6 +90480,9 @@ components:
                       review_recovery:
                         action:
                             kind: reconnect
+                      separate_repair:
+                        type: unavailable
+                        value: {}
                       state: proposal
                       summary: Nesciunt odit rerum molestias quos temporibus.
                     - actions:
@@ -88486,6 +90511,9 @@ components:
                       review_recovery:
                         action:
                             kind: reconnect
+                      separate_repair:
+                        type: unavailable
+                        value: {}
                       state: proposal
                       summary: Nesciunt odit rerum molestias quos temporibus.
                 has_current_design: true

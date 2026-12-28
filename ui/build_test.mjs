@@ -1569,14 +1569,14 @@ test("workspace route rules keep single-agreement builds on ?change=<id> and res
   assert.notEqual(walkTick0, walkOther);
 });
 
-test("a build opens only when the workspace can show all exact agreements", () => {
+test("a build opens only when the workspace can show all exact agreements", async () => {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, "src/workspace-build-admission.ts")],
     bundle: true, platform: "node", format: "cjs", write: false,
   });
   const module = { exports: {} };
   vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams });
-  const { admissionNotice, buildErrorNotice, designBuildRecovery, visibleAddition } = module.exports;
+  const { admissionNotice, buildErrorNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition } = module.exports;
   const earlier = { change_id: "earlier", request_revision: "earlier-saved" };
   const latest = { change_id: "latest", request_revision: "latest-saved" };
   const base = { change_id: "base", request_revision: "base-saved" };
@@ -1606,6 +1606,60 @@ test("a build opens only when the workspace can show all exact agreements", () =
   assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, latest, branchInUse).externalBranchRecovery, true);
   assert.equal(buildErrorNotice({ body: { name: "tests_branch_in_use" }, message: "Branch held elsewhere" }).externalBranchRecovery, true);
   assert.equal(buildErrorNotice({ body: { name: "working_copy_busy" }, message: "Build is busy" }).externalBranchRecovery, undefined);
+
+  // Outdated-tab reload refusals (409 ui_build_changed):
+  // - Single-request refusal with nothing saved returns { reload: true } so the
+  //   workspace bar keeps the one Reload alert and skips a redundant overview read.
+  // - Partial operation where an earlier agreement saved first returns the truthful
+  //   earlier-save note without repeating Reload (and keeps the workspace refresh).
+  // - add_to_build reload refusal after confirmation keeps the saved-agreement notice
+  //   without repeating Reload text or offering a disabled Retry build now button.
+  const reloadFailure = {
+    ok: false, kind: "reload", status: 409,
+    message: "Reload this page before sending changes.",
+    body: { name: "ui_build_changed", message: "Reload this page before sending changes." },
+  };
+  const currentConfirm = { change_id: "latest", request_revision: "latest-saved", summary: "Latest", base_commit: "a".repeat(40) };
+  const singleReload = await confirmBuildAgreements(
+    async (op) => {
+      assert.equal(op, "confirm_intent");
+      return reloadFailure;
+    },
+    currentConfirm, [], [], () => true,
+  );
+  assert.deepEqual(structuredClone(singleReload), { reload: true },
+    "zero-save confirm_intent reload signals reload without duplicate alert text");
+
+  let confirmCalls = 0;
+  const partialReload = await confirmBuildAgreements(
+    async (op, payload) => {
+      if (op === "get_change") {
+        return {
+          ok: true,
+          result: {
+            change_id: payload.change_id, summary: "Earlier", prompt: "Earlier", status: "needs_confirmation",
+            request_revision: earlier.request_revision,
+          },
+        };
+      }
+      if (op === "get_studio_snapshot") {
+        return { ok: true, result: { base_commit: "a".repeat(40), repository_document_commit: "a".repeat(40) } };
+      }
+      assert.equal(op, "confirm_intent");
+      confirmCalls += 1;
+      if (confirmCalls === 1) return { ok: true, result: earlier };
+      return reloadFailure;
+    },
+    currentConfirm, [], [earlier], () => true,
+  );
+  assert.deepEqual(structuredClone(partialReload), { message: "Highbay saved your agreement on earlier requests." },
+    "partial-save reload keeps the truthful earlier-save note without repeating Reload");
+
+  const reloadAdmission = admissionNotice(request, reloadFailure);
+  assert.equal(reloadAdmission.retry, false, "outdated-tab add_to_build refusal does not offer disabled Retry build now");
+  assert.doesNotMatch(reloadAdmission.message, /Reload this page/,
+    "outdated-tab admission notice does not repeat the workspace bar Reload alert");
+  assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, latest, reloadAdmission).retry, undefined);
 });
 
 test("Activity keeps the Tester's recovery after acceptance tests are submitted", () => {
@@ -21144,6 +21198,89 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     assert.ok(dom.window.document.activeElement === delayedOpener,
       "closing returns to the original opener that became enabled after opening");
 
+    // 3. Still-mounted but disabled opener (direct disabled attribute or disabled
+    // fieldset ancestor) skips the disabled opener and moves focus to fallback;
+    // a disabled fallback is also skipped; deliberate owner-switch focus stays untouched.
+    const mountedOpener = dom.window.document.createElement("button");
+    mountedOpener.textContent = "Agree without review";
+    const fallbackRegion = dom.window.document.createElement("div");
+    fallbackRegion.tabIndex = -1;
+    const disabledFallback = dom.window.document.createElement("button");
+    disabledFallback.disabled = true;
+    const externalHeading = dom.window.document.createElement("h1");
+    externalHeading.tabIndex = -1;
+    dom.window.document.body.append(mountedOpener, fallbackRegion, disabledFallback, externalHeading);
+
+    assert.equal(
+      domMod.exports.resolveDialogReturnFocus({
+        active: dom.window.document.body, body: dom.window.document.body,
+        documentElement: dom.window.document.documentElement, dialog: null,
+        opener: disabledFallback, fallback: () => fallbackRegion,
+      }),
+      fallbackRegion,
+      "resolveDialogReturnFocus skips a natively disabled opener and picks fallback",
+    );
+    assert.equal(
+      domMod.exports.resolveDialogReturnFocus({
+        active: dom.window.document.body, body: dom.window.document.body,
+        documentElement: dom.window.document.documentElement, dialog: null,
+        opener: null, fallback: () => disabledFallback,
+      }),
+      null,
+      "resolveDialogReturnFocus skips a natively disabled fallback",
+    );
+
+    const fieldset = dom.window.document.createElement("fieldset");
+    const fieldsetOpener = dom.window.document.createElement("button");
+    fieldsetOpener.textContent = "Inside fieldset";
+    fieldset.append(fieldsetOpener);
+    dom.window.document.body.append(fieldset);
+
+    for (const [label, targetOpener, disableOpener] of [
+      ["disabled button opener", mountedOpener, () => { mountedOpener.disabled = true; }],
+      ["fieldset-disabled opener", fieldsetOpener, () => { fieldset.disabled = true; }],
+    ]) {
+      targetOpener.focus();
+      ReactDOM.flushSync(() => {
+        root.render(React.createElement(DomModalDialog, {
+          id: "disabled-opener-dialog",
+          open: true,
+          title: "Confirm action",
+          returnFocusTo: () => fallbackRegion,
+          onClose: () => {},
+        }, React.createElement("button", { id: "inside-disabled-case" }, "Confirm")));
+      });
+      dom.window.document.getElementById("inside-disabled-case").focus();
+      disableOpener();
+      ReactDOM.flushSync(() => {
+        root.render(React.createElement(DomModalDialog, {
+          id: "disabled-opener-dialog",
+          open: false,
+          title: "Confirm action",
+          returnFocusTo: () => fallbackRegion,
+          onClose: () => {},
+        }, React.createElement("button", { id: "inside-disabled-case" }, "Confirm")));
+      });
+      assert.ok(dom.window.document.activeElement === fallbackRegion,
+        `closing ModalDialog with still-mounted ${label} moves focus to fallback instead of body`);
+    }
+
+    // Deliberate owner switch while modal unmounts must leave new external focus intact.
+    fallbackBtn.focus();
+    ReactDOM.flushSync(() => {
+      root.render(React.createElement(DomModalDialog, {
+        id: "owner-switch-dialog",
+        open: true,
+        title: "Confirm action",
+        returnFocusTo: () => fallbackRegion,
+        onClose: () => {},
+      }, React.createElement("button", { id: "inside-switch-case" }, "Confirm")));
+    });
+    externalHeading.focus();
+    ReactDOM.flushSync(() => { root.render(null); });
+    assert.ok(dom.window.document.activeElement === externalHeading,
+      "owner-switch unmount does not steal focus deliberately moved outside the dialog");
+
     root.unmount();
   } finally {
     for (const [k, v] of Object.entries(prevGlobals)) {
@@ -21253,19 +21390,54 @@ test("early agreement closes when the review finishes or its assignment changes"
   const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, runtime);
 
-  const { ProposalAgreement } = bundleChannelModule("src/features/proposal/proposal-agreement.tsx", new Map(), runtime);
+  const builtEarly = buildSync({
+    stdin: {
+      contents: `export { ProposalAgreement } from "./src/features/proposal/proposal-agreement.tsx";
+export { WorkspaceReloadContext } from "./src/ui";`,
+      resolveDir: dirname, loader: "tsx",
+    },
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+  });
+  const earlyMod = { exports: {} };
+  vm.runInNewContext(builtEarly.outputFiles[0].text, {
+    module: earlyMod, exports: earlyMod.exports, console, AbortController, URL, URLSearchParams, Intl, TextEncoder,
+    queueMicrotask, ...runtime,
+    require(id) {
+      if (id === "react-dom") return { ...uiRequire("react-dom"), createPortal: (node) => node };
+      if (id === "@goadesign/model-viewer") return { ModelViewer: () => null };
+      if (id.startsWith("@xterm/")) return { Terminal: class {}, FitAddon: class {} };
+      return uiRequire(id);
+    },
+  });
+  const { ProposalAgreement, WorkspaceReloadContext } = earlyMod.exports;
+  const dialogProto = window.HTMLDialogElement?.prototype ?? window.HTMLElement.prototype;
+  if (typeof dialogProto.showModal !== "function") {
+    Object.defineProperty(dialogProto, "open", {
+      configurable: true,
+      get() { return this.hasAttribute("open"); },
+      set(val) { if (val) this.setAttribute("open", ""); else this.removeAttribute("open"); },
+    });
+    dialogProto.showModal = function showModal() { this.setAttribute("open", ""); };
+    dialogProto.close = function close() {
+      this.removeAttribute("open");
+      this.dispatchEvent(new window.Event("close"));
+    };
+  }
   const host = document.getElementById("root");
   const root = createRoot(host);
   const flows = [
     { key: "notify", title: "Notify the responder", complete: false, examples: [] },
     { key: "escalate", title: "Escalate an alert", complete: false, examples: [] },
   ];
-  const render = ({ state, revision, reviewID, reviewStatus, reviewDelivery, buildEffect = "start_build" }) => React.act(() => root.render(React.createElement(ProposalAgreement, {
-    state, reviewID, reviewStatus, reviewDelivery, prominent: true, availability: "available", launchUnavailable: false, buildEffect,
-    includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, holdFirst: false,
-    coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
-    onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
-  })));
+  const render = ({ state, revision, reviewID, reviewStatus, reviewDelivery, buildEffect = "start_build", reload = undefined }) =>
+    React.act(() => root.render(React.createElement(WorkspaceReloadContext.Provider, { value: reload },
+      React.createElement(ProposalAgreement, {
+        state, reviewID, reviewStatus, reviewDelivery, prominent: true, availability: "available", launchUnavailable: false, buildEffect,
+        includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] }, holdFirst: false,
+        coverage: { flows, affectedFlowKeys: new Set(flows.map(({ key }) => key)), changeID: "alerts", revision },
+        onNavigate: () => {}, onAgree: () => assert.fail("review transitions must never agree to a proposal"),
+      }))));
   const dialog = () => document.querySelector("dialog[open]");
   const openEarly = (action) => {
     const opener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without review");
@@ -21276,6 +21448,7 @@ test("early agreement closes when the review finishes or its assignment changes"
     assert.equal(dialog().querySelector("[data-primary-action]").textContent, "Back to proposal");
     assert.ok([...dialog().querySelectorAll("button")].some((button) => button.textContent === action + " build"));
     React.act(() => dialog().querySelector("[aria-expanded]").click());
+    return opener;
   };
   const assertClosed = () => {
     assert.ok(dialog() === null, "closing early agreement dismisses its dialog");
@@ -21295,10 +21468,23 @@ test("early agreement closes when the review finishes or its assignment changes"
     assert.match(host.textContent, /Highbay cannot check the Skeptic’s status right now\./);
     render({ state: "skeptic_running", revision: "revision-one", reviewID: "first-review", reviewStatus: "running", reviewDelivery: "subscribed" });
     assert.match(host.textContent, /Waiting for the Skeptic\./);
+    const coverageToggle = host.querySelector(".proposal-agreement-coverage [aria-expanded]");
+    coverageToggle.focus();
+    const earlyOpener = openEarly("Start");
+    const backToProposal = () => [...dialog().querySelectorAll("button")].find((button) => button.textContent === "Back to proposal");
+    backToProposal().focus();
+    React.act(() => backToProposal().click());
+    assertClosed();
+    assert.equal(document.activeElement === earlyOpener, true, "Back returns to Agree without review after a non-focusing activation");
+
+    coverageToggle.focus();
     openEarly("Start");
+    backToProposal().focus();
     render({ state: "ready", revision: "revision-one", reviewStatus: "reviewed" });
     assertClosed();
     assert.match(host.textContent, /Review complete/);
+    const reviewedAgree = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree and build");
+    assert.equal(document.activeElement === reviewedAgree, true, "review completion moves focus to the available agreement action");
 
     render({ state: "skeptic_running", revision: "revision-two", reviewID: "second-review", reviewStatus: "running", buildEffect: "update_build" });
     assertClosed();
@@ -21320,6 +21506,37 @@ test("early agreement closes when the review finishes or its assignment changes"
     assertClosed();
     assert.ok([...host.querySelectorAll("button")].some((button) => button.textContent === "Agree to design"));
     assert.doesNotMatch(host.textContent, /Agree and build|Agree and update build/);
+
+    // Outdated tab while #workspace-agree-early is open:
+    // - Confirm button & Agree without review opener disable;
+    // - Closing via Back to proposal, Escape, or Skeptic finishing while outdated
+    //   lands focus on the .proposal-agreement container instead of body or a disabled button.
+    const outdatedReload = { message: "Reload this page before sending changes.", run: () => {} };
+    for (const dismiss of ["back_button", "escape_key", "review_finished"]) {
+      render({ state: "skeptic_running", revision: "revision-outdated", reviewID: `rev-${dismiss}`, reviewStatus: "running" });
+      const earlyOpener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without review");
+      earlyOpener.focus();
+      React.act(() => earlyOpener.click());
+      const openDlg = dialog();
+      assert.ok(openDlg !== null, `${dismiss}: early modal opens`);
+      const backBtn = [...openDlg.querySelectorAll("button")].find((button) => button.textContent === "Back to proposal");
+      backBtn.focus();
+      render({ state: "skeptic_running", revision: "revision-outdated", reviewID: `rev-${dismiss}`, reviewStatus: "running", reload: outdatedReload });
+      assert.equal(earlyOpener.disabled, true, `${dismiss}: opener disables when tab becomes outdated`);
+      assert.equal([...openDlg.querySelectorAll("button")].find((button) => button.textContent === "Start build").disabled, true,
+        `${dismiss}: confirm button disables inside open modal`);
+      if (dismiss === "back_button") {
+        React.act(() => backBtn.click());
+      } else if (dismiss === "escape_key") {
+        React.act(() => openDlg.dispatchEvent(new window.Event("cancel", { cancelable: true })));
+      } else {
+        render({ state: "ready", revision: "revision-outdated", reviewStatus: "reviewed", reload: outdatedReload });
+      }
+      assertClosed();
+      const agreementRegion = host.querySelector(".proposal-agreement");
+      assert.equal(document.activeElement === agreementRegion, true,
+        `${dismiss}: closing #workspace-agree-early on outdated tab returns focus to .proposal-agreement instead of body`);
+    }
 
     // Agree keeps the person's place through a reconnect and while their own
     // agreement saves, which also makes build actions unavailable.
@@ -34960,4 +35177,1623 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
       delete doc.elementFromPoint;
     }
   });
+});
+
+// drawingReviewTestPage mounts the same Agreement and reload context used by
+// the proposal. Each test gets fresh DOM and React state.
+function drawingReviewTestPage() {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = uiRequire("jsdom");
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
+  const { window } = dom;
+  const { document } = window;
+  const runtime = {
+    window,
+    document,
+    HTMLElement: window.HTMLElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLInputElement: window.HTMLInputElement,
+    Element: window.Element,
+    Node: window.Node,
+    Event: window.Event,
+    MouseEvent: window.MouseEvent,
+    KeyboardEvent: window.KeyboardEvent,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+
+  const built = buildSync({
+    stdin: {
+      contents: [
+        `export { ProposalAgreement } from "./src/features/proposal/proposal-agreement.tsx";`,
+        `export { agreementArchitectureForProposal } from "./src/features/proposal/proposal-architecture.tsx";`,
+        `export { WorkspaceReloadContext } from "./src/ui/workspace-recovery.tsx";`,
+      ].join("\n"),
+      resolveDir: dirname,
+      loader: "tsx",
+    },
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "@xterm/*", "../model-viewer/model-viewer.js"],
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod, exports: mod.exports, URLSearchParams, console,
+    require: (id) => id.startsWith("@xterm/") || id.includes("model-viewer") ? {} : uiRequire(id),
+    ...runtime,
+    AbortController: globalThis.AbortController,
+    crypto: globalThis.crypto,
+    TextEncoder: globalThis.TextEncoder,
+    setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask,
+  });
+  const host = document.getElementById("root");
+  const root = createRoot(host);
+  const findButton = (label, scope = host) =>
+    [...scope.querySelectorAll("button")].find((button) => button.textContent?.trim() === label);
+  const cleanup = async () => {
+    try {
+      await React.act(async () => root.unmount());
+    } finally {
+      Object.assign(globalThis, previous);
+      window.close();
+    }
+  };
+  return {
+    React, window, document, host, root, findButton, cleanup, ...mod.exports,
+    dialog: () => document.querySelector("dialog[open]"),
+  };
+}
+
+function drawingReviewEvidence(overrides = {}) {
+  return {
+    original: { system_context: "missing", services: "missing" },
+    proposed: { system_context: "present", services: "present" },
+    system_context_view_keys: ["refund-region"],
+    services_view_keys: ["services-map"],
+    inherited_imports: { type: "checked", value: { occurrences: 0 } },
+    separate_repair: { type: "unavailable", value: {} },
+    ...overrides,
+  };
+}
+
+const drawingReviewWaiting = { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] };
+
+test("proposal architecture review owns drawing evidence, affected imports, explicit consent, and separate repair states", async () => {
+  const {
+    React, window, document, host, root, ProposalAgreement, agreementArchitectureForProposal,
+    findButton: findBtn, dialog, cleanup,
+  } = drawingReviewTestPage();
+  const commitA = "1111111111111111111111111111111111111111";
+  const commitB = "2222222222222222222222222222222222222222";
+  const landedCommit = "3333333333333333333333333333333333333333";
+  const flows = [
+    { key: "refund", title: "Issue refund", complete: false, examples: [] },
+  ];
+
+  const calls = [];
+  const navigations = [];
+  const agreed = [];
+  const held = [];
+  let designChanges = 0;
+  let refreshes = 0;
+  let refreshHandler = async () => true;
+  let requestHandler = async () => ({ ok: true, result: undefined });
+  const request = async (op, payload) => {
+    calls.push({ op, payload });
+    return requestHandler(op, payload);
+  };
+
+  const render = (overrides = {}) => React.act(async () => {
+    const {
+      changeID = "chg-feat-1",
+      revision = "rev-1",
+      expectedCommit = commitA,
+      visit = 1,
+      evidence = drawingReviewEvidence(),
+      blockers = [],
+      state = "blocked",
+      reviewID,
+      reviewStatus,
+      availability = "available",
+      blocker,
+      onHold,
+      reassurance = "The build uses this proposal and its design doc. Nothing is deployed.",
+      includeEvidence = true,
+    } = overrides;
+    root.render(React.createElement(ProposalAgreement, {
+      state,
+      reviewID,
+      reviewStatus,
+      prominent: true,
+      availability,
+      blocker,
+      launchUnavailable: false,
+      buildEffect: "start_build",
+      reassurance,
+      includes: [],
+      newServiceCode: [],
+      waiting: drawingReviewWaiting,
+      holdFirst: false,
+      coverage: { flows, affectedFlowKeys: new Set(["refund"]), changeID, revision },
+      architecture: agreementArchitectureForProposal({
+        currentDesign: true,
+        snapshot: {
+          agreement: { blockers },
+          proposal_architecture: includeEvidence ? evidence : undefined,
+          repository_document_commit: expectedCommit,
+          system_context_views: [],
+          landscape_views: [{ view_key: "refund-region", title: "Refund region" }],
+          services_views: [{ view_key: "services-map", title: "Services map" }],
+          flows,
+        },
+        visit,
+        designAddress: (position) => ({ kind: "change", id: changeID, proposal: { revision, design: position } }),
+        onRequestDesignChange: () => { designChanges += 1; },
+        onRefresh: async () => {
+          refreshes += 1;
+          return refreshHandler();
+        },
+      }),
+      request,
+      onNavigate: (address) => navigations.push(address),
+      onAgree: (waivedReviewID, keepArchitecture) => agreed.push({ waivedReviewID, keepArchitecture }),
+      onHold: onHold ? (keepArchitecture) => held.push({ keepArchitecture }) : undefined,
+    }));
+  });
+
+  const allBtns = (label, scope = host) =>
+    [...scope.querySelectorAll("button")].filter((button) => button.textContent?.trim() === label);
+  const checkbox = () => host.querySelector('input[type="checkbox"]');
+
+  try {
+    // 1. Quiet when separate_repair is unavailable and no architecture blocker exists.
+    await render({ state: "ready", blockers: [] });
+    assert.equal(host.querySelector(".proposal-architecture"), null, "no architecture section when nothing needs review");
+
+    // 2. architecture_evidence renders Missing drawings badge, server message, deep links,
+    // and only ONE Request a design change button even alongside needs_finished_flow + missing_flow_or_example.
+    await render({
+      evidence: drawingReviewEvidence({
+        proposed: { system_context: "missing", services: "missing" },
+        separate_repair: { type: "needs_finished_flow", value: {} },
+      }),
+      blockers: [
+        { kind: "architecture_evidence", message: "Ask the Architect to show the system, its services, and their missing connections in the architecture drawings before agreeing." },
+        { kind: "missing_flow_or_example", message: "Add a complete Flow." },
+      ],
+    });
+    assert.match(host.textContent, /Missing drawings/);
+    assert.match(host.textContent, /Ask the Architect to show the system, its services, and their missing connections/);
+    assert.equal(allBtns("Request a design change").length, 1, "renders a single Request a design change action");
+    assert.equal(checkbox(), null, "never offers keep-architecture consent when drawings are missing");
+    const landscapeLink = host.querySelector('a[href*="diagram=refund-region"]');
+    assert.equal(landscapeLink?.textContent.trim(), "Open Refund region",
+      "context evidence from a Landscape opens the exact drawing by its Architecture title");
+    assert.equal(host.querySelector('a[href*="diagram=services-map"]')?.textContent.trim(), "Open Services map");
+    assert.equal(landscapeLink.getAttribute("data-variant"), "accent",
+      "drawing deep links use visible accent link styling");
+    await React.act(async () => findBtn("Request a design change").click());
+    assert.equal(designChanges, 1, "Request a design change invokes callback");
+
+    // 3. architecture_choice with another open blocker hides the inert checkbox while still offering Review drawings separately.
+    await render({
+      evidence: drawingReviewEvidence({ separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1" } } }),
+      blockers: [
+        { kind: "decision", target_key: "dec-1", message: "Answer decision first." },
+        { kind: "architecture_choice", message: "Choose whether to include the architecture with this request." },
+      ],
+    });
+    assert.equal(checkbox(), null, "hides keep-architecture checkbox while another blocker holds Agreement");
+    assert.ok(findBtn("Review drawings separately") !== undefined, "still offers Review drawings separately");
+    assert.match(host.textContent, /Your feature waits until you merge the drawings\./);
+    assert.doesNotMatch(host.textContent, /Imports stay unchanged\./, "omits imports sentence when no conflicting imports exist");
+    assert.doesNotMatch(host.textContent, /aaaaaaaa/, "avoids raw commit hash in separate-review decision copy");
+
+    await render({
+      evidence: drawingReviewEvidence({
+        inherited_imports: { type: "checked", value: { occurrences: 2 } },
+        separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1" } },
+      }),
+      blockers: [{ kind: "architecture_choice", message: "Choose whether to include the architecture with this request." }],
+    });
+    assert.match(host.textContent, /Your feature waits until you merge the drawings\. Imports stay unchanged\./);
+    assert.doesNotMatch(host.textContent, /aaaaaaaa/, "still avoids raw commit hash when conflicting imports exist");
+
+    // 4. architecture_choice as the sole blocker: explicit consent unlocks Agree, unfinished-flow coverage note,
+    // reassurance, and Hold, and passes keepArchitecture=true; revision/commit change resets consent.
+    await render({
+      evidence: drawingReviewEvidence({
+        separate_repair: { type: "needs_finished_flow", value: {} },
+      }),
+      blockers: [{ kind: "architecture_choice", message: "Choose whether to include the architecture with this request." }],
+      onHold: true,
+    });
+    assert.match(host.textContent, /no complete Flow to verify in a separate drawing review/);
+    assert.equal(findBtn("Review drawings separately"), undefined, "needs_finished_flow hides separate drawing review button");
+    assert.equal(findBtn("Agree and build").disabled, true, "Agree stays disabled until explicit consent is checked");
+    assert.doesNotMatch(host.textContent, /Highbay won’t generate a test/, "unfinished flow note waits until Agreement unlocks");
+    assert.doesNotMatch(host.textContent, /Nothing is deployed\./, "reassurance waits until Agreement unlocks");
+
+    await React.act(async () => checkbox().click());
+    assert.equal(checkbox().checked, true);
+    assert.equal(findBtn("Agree and build").disabled, false, "checking consent unlocks Agree");
+    assert.match(host.textContent, /Highbay won’t generate a test for Issue refund/, "unlocking reveals unfinished-flow coverage warning");
+    assert.match(host.textContent, /Nothing is deployed\./, "unlocking reveals reassurance");
+
+    await React.act(async () => findBtn("Agree and build").click());
+    await React.act(async () => findBtn("Agree for after this build").click());
+    assert.deepEqual(agreed, [{ waivedReviewID: undefined, keepArchitecture: true }]);
+    assert.deepEqual(held, [{ keepArchitecture: true }]);
+
+    // Commit change resets consent so stale consent never carries forward.
+    await render({
+      expectedCommit: commitB,
+      evidence: drawingReviewEvidence({ separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1" } } }),
+      blockers: [{ kind: "architecture_choice", message: "Choose whether to include the architecture with this request." }],
+    });
+    assert.equal(checkbox().checked, false, "commit change resets explicit consent");
+    assert.equal(findBtn("Agree and build").disabled, true);
+
+    // 5. architecture_choice + skeptic_running: checking consent unlocks Agree without review and forwards both flags.
+    await render({
+      reviewID: "rev-sk-1",
+      reviewStatus: "running",
+      evidence: drawingReviewEvidence({ separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1" } } }),
+      blockers: [
+        { kind: "architecture_choice", message: "Choose whether to include the architecture with this request." },
+        { kind: "skeptic_running", message: "Waiting on Skeptic." },
+      ],
+    });
+    await React.act(async () => checkbox().click());
+    const waiveBtn = findBtn("Agree without review");
+    assert.ok(waiveBtn !== undefined, "consent unlocks Agree without review when Skeptic is running");
+    await React.act(async () => waiveBtn.click());
+    assert.ok(dialog() !== null);
+    await React.act(async () => findBtn("Start build", dialog()).click());
+    assert.deepEqual(agreed.at(-1), { waivedReviewID: "rev-sk-1", keepArchitecture: true });
+
+    // 6. Start separate repair sends the server-offered repair_change_id with zero
+    // client key persistence, reads saved state on unconfirmed replies (503 / lost network)
+    // with zero automatic background retry, refreshes on stale-offer 409 conflicts,
+    // and ignores late replies after switching tasks, changing visits, or unmounting.
+    const availableChoice = (offerID = "chg-repair-1") => ({
+      evidence: drawingReviewEvidence({ separate_repair: { type: "available", value: { repair_change_id: offerID } } }),
+      blockers: [{ kind: "architecture_choice", message: "Choose whether to include the architecture with this request." }],
+    });
+    window.localStorage.clear();
+    await render(availableChoice("chg-repair-1"));
+
+    // 6a. 503 unconfirmed reply reads saved state, shows calm status (no raw error or refusal),
+    // keeps focus, offers Refresh status, writes nothing to localStorage, and fires zero retries.
+    calls.length = 0;
+    navigations.length = 0;
+    refreshes = 0;
+    refreshHandler = async () => true;
+    const startBtn = findBtn("Review drawings separately");
+    startBtn.focus();
+    requestHandler = async () => ({ ok: false, kind: "server", status: 503, message: "Temporary outage." });
+    await React.act(async () => startBtn.click());
+    assert.equal(calls.length, 1, "unconfirmed 503 sends no automatic background retry");
+    assert.equal(calls[0].op, "start_architecture_repair");
+    assert.deepEqual(JSON.parse(JSON.stringify(calls[0].payload)), {
+      change_id: "chg-feat-1",
+      request_revision: "rev-1",
+      expected_commit: commitA,
+      repair_change_id: "chg-repair-1",
+    });
+    assert.equal(window.localStorage.length, 0, "Start never stores client keys in localStorage");
+    assert.equal(refreshes, 1, "unconfirmed Start reads saved state");
+    assert.equal(navigations.length, 0);
+    assert.match(host.textContent, /Highbay couldn’t confirm whether the separate drawing review started\./);
+    assert.doesNotMatch(host.textContent, /couldn’t start|Temporary outage\./);
+    assert.ok(findBtn("Refresh status") !== undefined, "unconfirmed Start offers in-place Refresh status");
+    assert.equal(document.activeElement, startBtn, "focus stays on Review drawings separately");
+
+    // Manual retry sends the same offered repair_change_id; 202 refreshes and navigates once waiting is confirmed.
+    let resolveHappyRefresh;
+    requestHandler = async () => ({ ok: true, result: { change_id: "chg-repair-1" } });
+    refreshHandler = () => new Promise((resolve) => { resolveHappyRefresh = resolve; });
+    await React.act(async () => startBtn.click());
+    await render({
+      evidence: drawingReviewEvidence({ separate_repair: { type: "waiting", value: { change_id: "chg-repair-1" } } }),
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting on drawing review." }],
+    });
+    await React.act(async () => {
+      resolveHappyRefresh(true);
+      await Promise.resolve();
+    });
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].payload.repair_change_id, "chg-repair-1", "retry sends the exact offered repair_change_id");
+    assert.equal(calls[1].payload.expected_commit, commitA);
+    assert.equal(window.localStorage.length, 0, "confirmed Start leaves localStorage untouched");
+    assert.equal(refreshes, 2);
+    assert.deepEqual(JSON.parse(JSON.stringify(navigations.at(-1))), { kind: "change", id: "chg-repair-1" });
+
+    // 6b. Saved Start + lost reply: refresh reveals saved review (waiting), clears unconfirmed
+    // status without late jump, and after Abandon the next Start uses the server's new target ID.
+    calls.length = 0;
+    navigations.length = 0;
+    refreshes = 0;
+    await render(availableChoice("chg-repair-lost"));
+    let resolveLostRefresh;
+    requestHandler = async () => ({ ok: false, kind: "network", status: 0, message: "Connection lost." });
+    refreshHandler = () => new Promise((resolve) => { resolveLostRefresh = resolve; });
+    await React.act(async () => findBtn("Review drawings separately").click());
+    await render({
+      evidence: drawingReviewEvidence({ separate_repair: { type: "waiting", value: { change_id: "chg-repair-lost" } } }),
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-lost", message: "Waiting on drawing review." }],
+    });
+    await React.act(async () => {
+      resolveLostRefresh(true);
+      await Promise.resolve();
+    });
+    assert.equal(calls[0].payload.repair_change_id, "chg-repair-lost");
+    assert.equal(refreshes, 1);
+    assert.equal(navigations.length, 0, "lost reply settled by refresh stays on saved waiting view without late jump");
+    assert.match(host.textContent, /Waiting on drawing review/);
+    assert.doesNotMatch(host.textContent, /couldn’t confirm|Connection lost/);
+    assert.equal(window.localStorage.length, 0);
+
+    // Abandon succeeds, server advances the target repair_change_id, and the next Start sends that new ID.
+    let resolveAbandonRefresh;
+    refreshHandler = () => new Promise((resolve) => { resolveAbandonRefresh = resolve; });
+    await React.act(async () => findBtn("Abandon drawing review").click());
+    requestHandler = async () => ({ ok: true, result: undefined });
+    await React.act(async () => findBtn("Abandon drawing review", dialog()).click());
+    await render(availableChoice("chg-repair-2"));
+    await React.act(async () => {
+      resolveAbandonRefresh(true);
+      await Promise.resolve();
+    });
+    assert.equal(calls.at(-1).op, "abandon_architecture_repair");
+    assert.equal(calls.at(-1).payload.repair_change_id, "chg-repair-lost");
+    requestHandler = async () => ({ ok: true, result: { change_id: "chg-repair-2" } });
+    refreshHandler = async () => true;
+    await React.act(async () => findBtn("Review drawings separately").click());
+    assert.equal(calls.at(-1).payload.repair_change_id, "chg-repair-2", "Start after Abandon sends the server's next target ID");
+
+    // 6c. Stale-target 409 conflict refreshes to the newer target -> calm status without red alert
+    // or "Reopen the current feature proposal", and late replies after switching tasks/visits/unmounting never hijack.
+    calls.length = 0;
+    navigations.length = 0;
+    refreshes = 0;
+    await render({ ...availableChoice("chg-repair-stale"), visit: 9 });
+    let resolveConflictRefresh;
+    requestHandler = async () => ({
+      ok: false, kind: "server", status: 409,
+      message: "This architecture repair is closed. Reopen the current feature proposal.",
+    });
+    refreshHandler = () => new Promise((resolve) => { resolveConflictRefresh = resolve; });
+    await React.act(async () => findBtn("Review drawings separately").click());
+    await render({ ...availableChoice("chg-repair-3"), visit: 9 });
+    await React.act(async () => {
+      resolveConflictRefresh(true);
+      await Promise.resolve();
+    });
+    assert.equal(refreshes, 1, "stale-target 409 refreshes to the current drawing review");
+    assert.equal(navigations.length, 0, "stale-target 409 never navigates");
+    assert.equal(host.querySelector('[role="alert"]'), null, "superseded 409 does not render a red alert");
+    assert.match(host.querySelector('[role="status"]')?.textContent ?? "", /The drawing review changed\. Highbay couldn’t start that review\./);
+    assert.doesNotMatch(host.textContent, /Reopen the current feature proposal/);
+    requestHandler = async () => ({ ok: true, result: { change_id: "chg-repair-3" } });
+    refreshHandler = async () => true;
+    await React.act(async () => findBtn("Review drawings separately").click());
+    assert.equal(calls.at(-1).payload.repair_change_id, "chg-repair-3", "next click after 409 refresh sends the refreshed target ID");
+
+    // Switching proposals while Start is in flight does not inherit busy state or hijack navigation.
+    calls.length = 0;
+    navigations.length = 0;
+    refreshes = 0;
+    await render({ ...availableChoice("chg-repair-4"), visit: 10 });
+    let resolveLateStart;
+    requestHandler = () => new Promise((resolve) => { resolveLateStart = resolve; });
+    await React.act(async () => findBtn("Review drawings separately").click());
+    await render({ ...availableChoice("chg-repair-other"), changeID: "chg-feat-2", visit: 11 });
+    assert.equal(findBtn("Review drawings separately").disabled, false,
+      "switching to another proposal does not inherit pending Start state");
+    await React.act(async () => {
+      resolveLateStart({ ok: true, result: { change_id: "chg-repair-4" } });
+      await Promise.resolve();
+    });
+    assert.equal(navigations.length, 0, "late Start reply after switching proposals never hijacks navigation");
+
+    // Same proposal revisited on a new visit (visit 12 -> 13) also ignores late Start navigation.
+    await render({ ...availableChoice("chg-repair-5"), visit: 12 });
+    let resolveVisitStart;
+    requestHandler = () => new Promise((resolve) => { resolveVisitStart = resolve; });
+    await React.act(async () => findBtn("Review drawings separately").click());
+    await render({ ...availableChoice("chg-repair-5"), visit: 13 });
+    await React.act(async () => {
+      resolveVisitStart({ ok: true, result: { change_id: "chg-repair-5" } });
+      await Promise.resolve();
+    });
+    assert.equal(navigations.length, 0, "late Start reply after leaving and returning to the proposal never navigates");
+
+    // Route unmount while Start is in flight: late 202 never navigates.
+    await render({ ...availableChoice("chg-repair-6"), visit: 15 });
+    let resolveUnmountStart;
+    requestHandler = () => new Promise((resolve) => { resolveUnmountStart = resolve; });
+    await React.act(async () => findBtn("Review drawings separately").click());
+    await React.act(async () => root.render(null));
+    await React.act(async () => {
+      resolveUnmountStart({ ok: true, result: { change_id: "chg-repair-6" } });
+      await Promise.resolve();
+    });
+    assert.equal(navigations.length, 0, "late Start reply after unmount never navigates");
+    assert.equal(window.localStorage.length, 0, "entire drawing review Start flow writes zero localStorage entries");
+
+    // 7. Waiting with the Abandon dialog, three checkout recovery steps,
+    // an unverified landing, Continue, and a closed drawing review.
+    const waitingState = {
+      evidence: drawingReviewEvidence({ separate_repair: { type: "waiting", value: { change_id: "chg-repair-1" } } }),
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "This feature is waiting for its separate drawing review." }],
+      visit: 20,
+    };
+    await render(waitingState);
+    assert.match(host.textContent, /Waiting on drawing review/);
+    assert.match(host.textContent, /Open drawing review/);
+
+    await React.act(async () => findBtn("Abandon drawing review").click());
+    assert.ok(dialog() !== null);
+    calls.length = 0;
+    refreshes = 0;
+    refreshHandler = async () => true;
+    requestHandler = async () => ({ ok: false, kind: "server", status: 409, message: "Take the drawing review out of the open build before abandoning it." });
+    await React.act(async () => findBtn("Abandon drawing review", dialog()).click());
+    assert.equal(calls[0].op, "abandon_architecture_repair");
+    assert.deepEqual(JSON.parse(JSON.stringify(calls[0].payload)), { change_id: "chg-feat-1", request_revision: "rev-1", repair_change_id: "chg-repair-1" });
+    assert.equal(refreshes, 1, "409 conflict refreshes proposal state");
+    assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /Take the drawing review out of the open build/);
+
+    for (const [step, expectAbandon, expectPattern] of [
+      ["merge_repair", true, /to merge the separate drawing review/],
+      ["continue_feature", false, /to continue this feature on the merged drawings/],
+      ["refresh_feature", false, /so the Architect can update this proposal/],
+    ]) {
+      await render({
+        evidence: drawingReviewEvidence({
+          separate_repair: { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: commitA, step } },
+        }),
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+      });
+      assert.match(host.textContent, /Checkout changed/);
+      assert.match(host.textContent, /main/);
+      assert.match(host.textContent, expectPattern);
+      assert.equal(findBtn("Abandon drawing review") !== undefined, expectAbandon, `checkout_changed:${step} abandon visibility`);
+    }
+
+    await render({
+      evidence: drawingReviewEvidence({ separate_repair: { type: "landing_unavailable", value: { change_id: "chg-repair-1" } } }),
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+    });
+    assert.match(host.textContent, /Couldn’t confirm the merge/);
+    assert.match(host.textContent, /Open drawing review/);
+
+    const readyToContinueState = {
+      evidence: drawingReviewEvidence({
+        separate_repair: { type: "ready_to_continue", value: { change_id: "chg-repair-1", landed_commit: landedCommit } },
+      }),
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+      visit: 21,
+    };
+    await render(readyToContinueState);
+    assert.match(host.textContent, /Drawings merged/);
+    assert.doesNotMatch(host.textContent, /cccccccc/, "ready_to_continue decision avoids raw commit hash");
+    assert.equal(findBtn("Continue this feature").getAttribute("data-variant"), "primary",
+      "Continue this feature takes primary emphasis when Agreement is prominent");
+    const repairAgree = findBtn("Agree and build");
+    assert.equal(document.getElementById(repairAgree.getAttribute("aria-describedby")).className, "highbay-visually-hidden",
+      "repair blocker avoids visible duplicate copy below Architecture review while keeping aria-describedby");
+
+    // An unconfirmed Continue keeps focus and lets the person retry the same landing.
+    calls.length = 0;
+    refreshes = 0;
+    refreshHandler = async () => true;
+    const continueBtn = findBtn("Continue this feature");
+    continueBtn.focus();
+    requestHandler = async () => ({ ok: false, kind: "server", status: 503, message: "Save uncertain." });
+    await React.act(async () => continueBtn.click());
+    assert.equal(calls.length, 1, "unconfirmed Continue sends no automatic background retry");
+    assert.equal(calls[0].op, "continue_after_architecture_repair");
+    assert.equal(refreshes, 1, "unconfirmed Continue reads saved state");
+    assert.equal(document.activeElement, continueBtn, "focus stays on Continue this feature");
+
+    requestHandler = async () => ({ ok: true, result: undefined });
+    await React.act(async () => continueBtn.click());
+    assert.equal(calls.at(-1).op, "continue_after_architecture_repair");
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1).payload)), {
+      change_id: "chg-feat-1", request_revision: "rev-1", repair_change_id: "chg-repair-1", landed_commit: landedCommit,
+    });
+    assert.equal(refreshes, 2);
+
+    await render({
+      evidence: drawingReviewEvidence({
+        separate_repair: { type: "revising_feature", value: { change_id: "chg-repair-1", landed_commit: landedCommit } },
+      }),
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
+      visit: 21,
+    });
+    assert.match(host.textContent, /Refreshing proposal/);
+
+    // Standalone drawing-review blocker (no proposal_architecture payload) links back to original feature.
+    await render({
+      includeEvidence: false,
+      blockers: [{
+        kind: "architecture_repair",
+        target_key: "chg-origin-1",
+        message: "This separate drawing review is closed. Open the original feature to see its current step.",
+      }],
+    });
+    assert.match(host.textContent, /Drawing review blocked/);
+    assert.match(host.textContent, /This separate drawing review is closed/);
+    assert.match(host.textContent, /Open original feature/);
+
+    // 8. ProposalImportFilesPane 15-item paging, ServiceImportSource highlight, focus return,
+    // and reconnect focus preservation with zero network calls.
+    const allFiles = Array.from({ length: 18 }, (_, i) => ({
+      path: `services/orders/file_${String(i + 1).padStart(2, "0")}.go`,
+      categories: ["other_service"],
+    }));
+    calls.length = 0;
+    requestHandler = async (op, payload) => {
+      if (op === "list_proposal_import_files") {
+        const start = payload.offset ?? 0;
+        return { ok: true, result: { total: allFiles.length, offset: start, files: allFiles.slice(start, start + 15) } };
+      }
+      if (op === "get_proposal_import_file") {
+        return {
+          ok: true,
+          result: {
+            path: payload.path,
+            findings: [{
+              category: "other_service",
+              policy: "Direct cross-service import",
+              message: "imports billing internal package directly.",
+              refusal: {
+                type: "import",
+                value: { imported: "github.com/example/shop/services/billing/internal/ledger" },
+              },
+            }],
+            content: {
+              type: "source",
+              value: {
+                text: 'package orders\nimport "github.com/example/shop/services/billing/internal/ledger"\n',
+                refused_lines: [2],
+              },
+            },
+          },
+        };
+      }
+      return { ok: true, result: undefined };
+    };
+    const importsEvidence = drawingReviewEvidence({
+      inherited_imports: { type: "checked", value: { occurrences: 18 } },
+      separate_repair: { type: "available", value: { repair_change_id: "chg-repair-1" } },
+    });
+    const choiceBlockers = [{ kind: "architecture_choice", message: "Review and accept the existing imports." }];
+    await render({ evidence: importsEvidence, blockers: choiceBlockers });
+    assert.match(host.textContent, /18 existing imports in committed files conflict/);
+    const reviewFilesBtn = findBtn("Review affected files");
+    reviewFilesBtn.focus();
+    await React.act(async () => reviewFilesBtn.click());
+    const pane = document.querySelector(".dp");
+    assert.ok(pane !== null, "opens non-modal affected files side pane");
+    assert.match(pane.textContent, /Files 1–15 of 18/);
+    assert.equal(calls.at(-1).op, "list_proposal_import_files");
+    assert.equal(calls.at(-1).payload.offset, 0);
+
+    // Next page (16-18).
+    await React.act(async () => findBtn("Next files", pane).click());
+    assert.equal(calls.at(-1).payload.offset, 15);
+    assert.match(pane.textContent, /Files 16–18 of 18/);
+
+    // Reconnecting keeps focus and blocks pagination/file open/checkbox/start repair with 0 calls.
+    const prevBtn = findBtn("Previous files", pane);
+    prevBtn.focus();
+    const callsBeforeReconnect = calls.length;
+    await render({ evidence: importsEvidence, blockers: choiceBlockers, availability: "reconnecting" });
+    await React.act(async () => prevBtn.click());
+    assert.deepEqual([
+      document.activeElement === prevBtn,
+      prevBtn.disabled,
+      prevBtn.getAttribute("aria-disabled"),
+      prevBtn.getAttribute("data-waiting"),
+      calls.length - callsBeforeReconnect,
+    ], [true, false, "true", "true", 0], "Previous files keeps focus and makes zero calls while reconnecting");
+
+    const file16Btn = pane.querySelector('button[aria-label="Open services/orders/file_16.go"]');
+    file16Btn.focus();
+    await React.act(async () => file16Btn.click());
+    assert.deepEqual([
+      document.activeElement === file16Btn,
+      file16Btn.disabled,
+      file16Btn.getAttribute("aria-disabled"),
+      file16Btn.getAttribute("data-waiting"),
+      calls.length - callsBeforeReconnect,
+    ], [true, false, "true", "true", 0], "file row keeps focus and makes zero calls while reconnecting");
+
+    const consentBox = checkbox();
+    assert.equal(findBtn("Agree and build").disabled, true, "Agree starts locked before consent");
+    consentBox.focus();
+    await React.act(async () => consentBox.click());
+    assert.deepEqual([
+      document.activeElement === consentBox,
+      consentBox.disabled,
+      consentBox.getAttribute("aria-disabled"),
+      consentBox.getAttribute("data-waiting"),
+      findBtn("Agree and build").disabled,
+    ], [true, false, "true", "true", true], "consent checkbox keeps focus and ignores clicks while reconnecting");
+
+    // Reconnected: open file 16 -> renders ServiceImportSource -> Back restores focus -> Close returns focus to opener.
+    await render({ evidence: importsEvidence, blockers: choiceBlockers, availability: "available" });
+    await React.act(async () => file16Btn.click());
+    assert.equal(calls.at(-1).op, "get_proposal_import_file");
+    assert.equal(calls.at(-1).payload.path, "services/orders/file_16.go");
+    assert.match(pane.textContent, /services\/billing\/internal\/ledger/);
+    await React.act(async () => pane.querySelector(".dp-back").click());
+    assert.equal(document.activeElement === file16Btn, true, "Back returns focus to the opened file row");
+    await React.act(async () => pane.querySelector(".dp-close").click());
+    assert.equal(document.querySelector(".dp"), null);
+    assert.equal(document.activeElement === reviewFilesBtn, true, "Close returns focus to Review affected files");
+  } finally {
+    await cleanup();
+  }
+});
+
+test("proposal architecture repair guards post-202 navigation and settles unconfirmed actions only affirmatively", async (t) => {
+  const { React, window, host, root, ProposalAgreement, findButton: findBtn, dialog, cleanup } = drawingReviewTestPage();
+  const commitA = "1111111111111111111111111111111111111111";
+  const landedCommit = "3333333333333333333333333333333333333333";
+  const otherCommit = "4444444444444444444444444444444444444444";
+  const flows = [{ key: "refund", title: "Issue refund", complete: false, examples: [] }];
+
+  const navigations = [];
+  let refreshHandler = async () => true;
+  let requestHandler = async () => ({ ok: true, result: undefined });
+  const buildElement = (overrides = {}) => {
+    const {
+      changeID = "chg-feat-1",
+      revision = "rev-1",
+      expectedCommit = commitA,
+      visit = 1,
+      separateRepair = { type: "available", value: { repair_change_id: "chg-repair-1" } },
+      blockers = [{ kind: "architecture_choice", message: "Choose whether to include the architecture with this request." }],
+    } = overrides;
+    return React.createElement(ProposalAgreement, {
+      state: "blocked",
+      prominent: true,
+      availability: "available",
+      launchUnavailable: false,
+      buildEffect: "start_build",
+      includes: [],
+      newServiceCode: [],
+      waiting: drawingReviewWaiting,
+      holdFirst: false,
+      coverage: { flows, affectedFlowKeys: new Set(["refund"]), changeID, revision },
+      architecture: {
+        evidence: drawingReviewEvidence({ separate_repair: separateRepair }),
+        drawings: [],
+        blockers,
+        expectedCommit,
+        visit,
+        designAddress: (position) => ({ kind: "change", id: changeID, proposal: { revision, design: position } }),
+        onRefresh: async () => refreshHandler(),
+      },
+      request: async (op, payload) => requestHandler(op, payload),
+      onNavigate: (address) => navigations.push(address),
+      onAgree: () => {},
+    });
+  };
+  const render = (overrides = {}) => React.act(async () => {
+    root.render(buildElement(overrides));
+  });
+  try {
+    await t.test("post-202 Start skips navigation on failed refresh or stale unchanged state", async () => {
+      window.localStorage.clear();
+      navigations.length = 0;
+      await render({ visit: 1 });
+      requestHandler = async () => ({ ok: true, result: { change_id: "chg-repair-1" } });
+      refreshHandler = async () => false;
+      await React.act(async () => findBtn("Review drawings separately").click());
+      assert.equal(navigations.length, 0, "failed refresh after 202 must not auto-navigate");
+
+      // Refresh returns true without updating separate_repair from available -> still no navigation,
+      // and a later unrelated waiting update must not trigger delayed navigation.
+      await render({ visit: 2 });
+      refreshHandler = async () => true;
+      await React.act(async () => findBtn("Review drawings separately").click());
+      assert.equal(navigations.length, 0, "stale available state after 202 must not auto-navigate");
+      await render({
+        visit: 2,
+        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+      });
+      assert.equal(navigations.length, 0, "cleared pending navigation must not fire on a later refresh");
+    });
+
+    await t.test("post-202 Start skips navigation on abandoned, unrelated, non-waiting, or different-visit repairs and navigates once on exact waiting repair", async () => {
+      const blockedCases = [
+        ["abandoned repair returning available", { type: "available", value: { repair_change_id: "chg-repair-2" } }, [{ kind: "architecture_choice", message: "Choose." }]],
+        ["unrelated active repair", { type: "waiting", value: { change_id: "chg-repair-2" } }, [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Waiting." }]],
+        ["unavailable repair state", { type: "unavailable", value: {} }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Closed." }]],
+        ["checkout_changed merge_repair", { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: commitA, step: "merge_repair" } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }]],
+        ["landing_unavailable", { type: "landing_unavailable", value: { change_id: "chg-repair-1" } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }]],
+        ["ready_to_continue", { type: "ready_to_continue", value: { change_id: "chg-repair-1", landed_commit: landedCommit } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }]],
+        ["revising_feature", { type: "revising_feature", value: { change_id: "chg-repair-1", landed_commit: landedCommit } }, [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }]],
+      ];
+      let visitNum = 10;
+      for (const [label, refreshedRepair, refreshedBlockers] of blockedCases) {
+        window.localStorage.clear();
+        navigations.length = 0;
+        const currentVisit = visitNum++;
+        await render({ visit: currentVisit });
+        let resolveRefresh;
+        requestHandler = async () => ({ ok: true, result: { change_id: "chg-repair-1" } });
+        refreshHandler = () => new Promise((resolve) => { resolveRefresh = resolve; });
+        await React.act(async () => findBtn("Review drawings separately").click());
+        await render({ visit: currentVisit, separateRepair: refreshedRepair, blockers: refreshedBlockers });
+        await React.act(async () => {
+          resolveRefresh(true);
+          await Promise.resolve();
+        });
+        assert.equal(navigations.length, 0, `${label} must not auto-navigate`);
+      }
+
+      // Leaving and returning during onRefresh changes the visit and suppresses auto-navigation.
+      window.localStorage.clear();
+      navigations.length = 0;
+      await render({ visit: 30 });
+      let resolveVisitRefresh;
+      requestHandler = async () => ({ ok: true, result: { change_id: "chg-repair-1" } });
+      refreshHandler = () => new Promise((resolve) => { resolveVisitRefresh = resolve; });
+      await React.act(async () => findBtn("Review drawings separately").click());
+      await render({
+        visit: 31,
+        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+      });
+      await React.act(async () => {
+        resolveVisitRefresh(true);
+        await Promise.resolve();
+      });
+      assert.equal(navigations.length, 0, "visit change during refresh must not auto-navigate");
+
+      // Exact current waiting repair on same visit with app.tsx-style unawaited root.render before returning true.
+      window.localStorage.clear();
+      navigations.length = 0;
+      await render({ visit: 32 });
+      requestHandler = async () => ({ ok: true, result: { change_id: "chg-repair-1" } });
+      refreshHandler = async () => {
+        root.render(buildElement({
+          visit: 32,
+          separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+          blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+        }));
+        return true;
+      };
+      await React.act(async () => {
+        findBtn("Review drawings separately").click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      assert.deepEqual(JSON.parse(JSON.stringify(navigations)), [{ kind: "change", id: "chg-repair-1" }],
+        "confirmed unawaited root.render of exact waiting repair on same visit navigates once");
+
+      // Exact current waiting repair on same visit with flushed render before returning true.
+      window.localStorage.clear();
+      navigations.length = 0;
+      await render({ visit: 33 });
+      let resolveFlushedRefresh;
+      refreshHandler = () => new Promise((resolve) => { resolveFlushedRefresh = resolve; });
+      await React.act(async () => findBtn("Review drawings separately").click());
+      await render({
+        visit: 33,
+        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+      });
+      await React.act(async () => {
+        resolveFlushedRefresh(true);
+        await Promise.resolve();
+      });
+      assert.deepEqual(JSON.parse(JSON.stringify(navigations)), [{ kind: "change", id: "chg-repair-1" }],
+        "confirmed flushed render of exact waiting repair on same visit navigates once");
+    });
+
+    await t.test("unconfirmed Continue settles only on exact revising_feature or refresh_feature checkout_changed", async () => {
+      const readyProps = {
+        visit: 40,
+        separateRepair: { type: "ready_to_continue", value: { change_id: "chg-repair-1", landed_commit: landedCommit } },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+      };
+      await render(readyProps);
+      requestHandler = async () => ({ ok: false, kind: "server", status: 503, message: "Uncertain." });
+      refreshHandler = async () => true;
+      await React.act(async () => findBtn("Continue this feature").click());
+      assert.match(host.textContent, /Highbay couldn’t confirm whether this feature continued\./);
+      assert.doesNotMatch(host.textContent, /couldn’t continue|Uncertain\./);
+
+      const nonAffirmative = [
+        ["checkout_changed(continue_feature)", { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, step: "continue_feature" } }],
+        ["landing_unavailable", { type: "landing_unavailable", value: { change_id: "chg-repair-1" } }],
+        ["unavailable", { type: "unavailable", value: {} }],
+        ["revising_feature wrong commit", { type: "revising_feature", value: { change_id: "chg-repair-1", landed_commit: otherCommit } }],
+        ["revising_feature wrong repair", { type: "revising_feature", value: { change_id: "chg-repair-2", landed_commit: landedCommit } }],
+        ["checkout_changed(refresh_feature) wrong commit", { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: otherCommit, step: "refresh_feature" } }],
+        ["checkout_changed(refresh_feature) wrong repair", { type: "checkout_changed", value: { change_id: "chg-repair-2", branch: "main", commit: landedCommit, step: "refresh_feature" } }],
+      ];
+      for (const [label, nextRepair] of nonAffirmative) {
+        await render({
+          visit: 40,
+          separateRepair: nextRepair,
+          blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+        });
+        assert.match(host.textContent, /Highbay couldn’t confirm whether this feature continued\./,
+          `${label} must not falsely settle unconfirmed Continue`);
+      }
+
+      // Affirmative checkout_changed(refresh_feature) with exact repair + commit settles it.
+      await render({
+        visit: 40,
+        separateRepair: { type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit: landedCommit, step: "refresh_feature" } },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
+      });
+      assert.doesNotMatch(host.textContent, /couldn’t confirm/,
+        "matching checkout_changed(refresh_feature) affirmatively settles unconfirmed Continue");
+
+      // Affirmative revising_feature with exact repair + commit also settles it.
+      await render({ ...readyProps, visit: 41 });
+      await React.act(async () => findBtn("Continue this feature").click());
+      assert.match(host.textContent, /Highbay couldn’t confirm whether this feature continued\./);
+      await render({
+        visit: 41,
+        separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-1", landed_commit: landedCommit } },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
+      });
+      assert.doesNotMatch(host.textContent, /couldn’t confirm/,
+        "matching revising_feature affirmatively settles unconfirmed Continue");
+    });
+
+    await t.test("unconfirmed Abandon never settles on unavailable and settles only affirmatively", async () => {
+      const waitingProps = (visit) => ({
+        visit,
+        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+      });
+      const triggerUnconfirmedAbandon = async (visit) => {
+        window.localStorage.clear();
+        await render(waitingProps(visit));
+        await React.act(async () => findBtn("Abandon drawing review").click());
+        const writes = [];
+        let refreshed = 0;
+        requestHandler = async (operation) => {
+          writes.push(operation);
+          return { ok: false, kind: "network", status: 0, message: "Network drop." };
+        };
+        refreshHandler = async () => { refreshed += 1; return true; };
+        await React.act(async () => findBtn("Abandon drawing review", dialog()).click());
+        assert.deepEqual(writes, ["abandon_architecture_repair"], "unconfirmed Abandon sends one write");
+        assert.equal(refreshed, 1, "unconfirmed Abandon reads saved state");
+        assert.match(host.textContent, /Highbay couldn’t confirm whether the separate drawing review was abandoned\./);
+        assert.doesNotMatch(host.textContent, /couldn’t abandon|Network drop\./);
+      };
+
+      await triggerUnconfirmedAbandon(50);
+      await render({
+        visit: 50,
+        separateRepair: { type: "unavailable", value: {} },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Closed." }],
+      });
+      assert.match(host.textContent, /Highbay couldn’t confirm whether the separate drawing review was abandoned\./,
+        "unavailable must not falsely settle unconfirmed Abandon");
+
+      // Affirmative needs_finished_flow settles Abandon.
+      await render({
+        visit: 50,
+        separateRepair: { type: "needs_finished_flow", value: {} },
+        blockers: [{ kind: "architecture_choice", message: "Choose." }],
+      });
+      assert.doesNotMatch(host.textContent, /couldn’t confirm/, "needs_finished_flow affirmatively settles Abandon");
+
+      // Affirmative replacement active repair (different change_id) settles Abandon.
+      await triggerUnconfirmedAbandon(51);
+      await render({
+        visit: 51,
+        separateRepair: { type: "waiting", value: { change_id: "chg-repair-2" } },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Waiting." }],
+      });
+      assert.doesNotMatch(host.textContent, /couldn’t confirm/, "different active repair affirmatively settles Abandon");
+
+      // Affirmative available settles Abandon.
+      await triggerUnconfirmedAbandon(52);
+      await render({
+        visit: 52,
+        separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2" } },
+        blockers: [{ kind: "architecture_choice", message: "Choose." }],
+      });
+      assert.doesNotMatch(host.textContent, /couldn’t confirm/, "available affirmatively settles Abandon");
+      assert.equal(window.localStorage.length, 0);
+    });
+
+    await t.test("unconfirmed Start settles only on saved review or advanced server target ID", async () => {
+      window.localStorage.clear();
+      await render({ visit: 60 });
+      requestHandler = async () => ({ ok: false, kind: "server", status: 503, message: "Uncertain." });
+      refreshHandler = async () => true;
+      await React.act(async () => findBtn("Review drawings separately").click());
+      assert.equal(window.localStorage.length, 0);
+      assert.match(host.textContent, /Highbay couldn’t confirm whether the separate drawing review started\./);
+
+      for (const [label, nextRepair, blockers] of [
+        ["same available target", { type: "available", value: { repair_change_id: "chg-repair-1" } }, [{ kind: "architecture_choice", message: "Choose." }]],
+        ["unavailable", { type: "unavailable", value: {} }, [{ kind: "architecture_repair", message: "Closed." }]],
+        ["needs_finished_flow", { type: "needs_finished_flow", value: {} }, [{ kind: "architecture_choice", message: "Choose." }]],
+      ]) {
+        await render({ visit: 60, separateRepair: nextRepair, blockers });
+        assert.match(host.textContent, /Highbay couldn’t confirm whether the separate drawing review started\./,
+          `${label} must not settle unconfirmed Start`);
+      }
+
+      // Affirmative waiting settles unconfirmed Start.
+      await render({
+        visit: 60,
+        separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+        blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Waiting." }],
+      });
+      assert.doesNotMatch(host.textContent, /couldn’t confirm/, "waiting affirmatively settles unconfirmed Start");
+
+      // Affirmative advanced target ID settles unconfirmed Start.
+      await render({ visit: 61 });
+      await React.act(async () => findBtn("Review drawings separately").click());
+      assert.match(host.textContent, /Highbay couldn’t confirm whether the separate drawing review started\./);
+      await render({
+        visit: 61,
+        separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2" } },
+        blockers: [{ kind: "architecture_choice", message: "Choose." }],
+      });
+      assert.doesNotMatch(host.textContent, /couldn’t confirm/,
+        "advanced offer repair_change_id affirmatively settles unconfirmed Start");
+    });
+  } finally {
+    await cleanup();
+  }
+});
+
+test("proposal architecture enforces old-tab reload, in-memory offer-scoped consent reset, focus recovery, and primary action priority", async (t) => {
+  const {
+    React, window, document, host, root, ProposalAgreement, WorkspaceReloadContext,
+    findButton: buttonNamed, cleanup,
+  } = drawingReviewTestPage();
+  const commit = "a".repeat(40);
+  const landed = "b".repeat(40);
+  const calls = [];
+  let refreshes = 0;
+  let refreshResult = true;
+  let nextResponse = { ok: true, result: undefined };
+
+  const request = async (op, payload) => {
+    calls.push({ op, payload });
+    if (op === "list_proposal_import_files") {
+      return { ok: true, result: { offset: 0, total: 1, files: [{ path: "services/orders/worker.go" }] } };
+    }
+    return typeof nextResponse === "function" ? nextResponse(op, payload) : nextResponse;
+  };
+  const baseEvidence = (separateRepair) => drawingReviewEvidence({
+    original: { system_context: "missing", services: "present" },
+    inherited_imports: { type: "checked", value: { occurrences: 1 } },
+    separate_repair: separateRepair,
+  });
+  const render = ({
+    separateRepair = { type: "available", value: { repair_change_id: "chg-repair-1" } },
+    blockers = [{ kind: "architecture_choice", message: "Choose how to handle the architecture." }],
+    blocker = undefined,
+    prominent = true,
+    reload = false,
+    visit = 1,
+  } = {}) => React.act(async () => {
+    root.render(React.createElement(WorkspaceReloadContext.Provider, {
+      value: reload ? { message: "Reload this page before sending changes.", run() {} } : undefined,
+    }, React.createElement(ProposalAgreement, {
+      state: "blocked",
+      availability: "available",
+      prominent,
+      blocker,
+      launchUnavailable: false,
+      launchChoices: null,
+      buildEffect: "start_build",
+      includes: [],
+      coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-feat-1", revision: "rev-1" },
+      newServiceCode: [],
+      waiting: drawingReviewWaiting,
+      holdFirst: false,
+      request,
+      onNavigate() {},
+      onAgree() {},
+      architecture: {
+        evidence: baseEvidence(separateRepair),
+        drawings: [],
+        blockers,
+        expectedCommit: commit,
+        visit,
+        designAddress: (position) => ({ kind: "change", id: "chg-feat-1", proposal: { revision: "rev-1", design: position } }),
+        onRefresh: async () => {
+          refreshes++;
+          return typeof refreshResult === "function" ? refreshResult() : refreshResult;
+        },
+      },
+    })));
+  });
+
+  try {
+    // 1. In-memory consent writes zero storage and resets when separate_repair target ID or state changes.
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    await render();
+    const box = () => host.querySelector("input[type='checkbox']");
+    assert.equal(box().checked, false);
+    const consentAgree = buttonNamed("Agree and build");
+    assert.equal(consentAgree.disabled, true, "Agree stays disabled before explicit consent");
+    assert.equal(host.querySelector(".proposal-agreement-reason"), null,
+      "omits redundant visible blocker note when unchecked consent is the sole remaining action");
+    const hiddenReason = document.getElementById(consentAgree.getAttribute("aria-describedby"));
+    assert.equal(hiddenReason?.className, "highbay-visually-hidden", "disabled Agree retains accessible aria-describedby guidance");
+    assert.match(hiddenReason?.textContent ?? "", /Choose how to handle the architecture\./);
+    // Another blocker alongside architecture_choice must still render visibly (never suppressed).
+    await render({ blocker: { message: "Answer open questions before agreeing." } });
+    assert.match(host.querySelector(".proposal-agreement-reason")?.textContent ?? "", /Answer open questions before agreeing\./,
+      "non-consent blocker remains visible alongside architecture_choice");
+    await render();
+    await React.act(async () => { box().click(); });
+    assert.equal(box().checked, true);
+    assert.equal(buttonNamed("Agree and build").disabled, false, "checked consent unlocks Agree");
+    assert.equal(window.localStorage.length, 0, "consent never writes localStorage");
+    assert.equal(window.sessionStorage.length, 0, "consent never writes sessionStorage");
+
+    await render({ separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2" } } });
+    assert.equal(box().checked, false, "changing separate_repair target ID resets consent");
+    assert.equal(buttonNamed("Agree and build").disabled, true, "Agree locks again until re-checked");
+
+    await React.act(async () => { box().click(); });
+    assert.equal(box().checked, true);
+    await render({
+      separateRepair: { type: "waiting", value: { change_id: "chg-repair-2" } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Waiting on drawing review." }],
+    });
+    await render({ separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2" } } });
+    assert.equal(box().checked, false, "returning from waiting resets consent");
+
+    // 2. Old-tab Reload disables all drawing-review writes and consent checkbox (0 POSTs) while keeping GET file reads open.
+    calls.length = 0;
+    await render({ reload: true });
+    const startBtn = buttonNamed("Review drawings separately");
+    assert.equal(startBtn.disabled, true, "old tab disables Review drawings separately");
+    assert.equal(box().disabled, true, "old tab disables explicit consent checkbox");
+    await React.act(async () => { startBtn.click(); box().click(); });
+    assert.equal(calls.length, 0, "old tab sends 0 drawing-review POSTs");
+    await React.act(async () => { buttonNamed("Review affected files").click(); });
+    assert.deepEqual(calls.map((c) => c.op), ["list_proposal_import_files"], "old tab still opens GET affected files");
+
+    await render({
+      reload: true,
+      separateRepair: { type: "ready_to_continue", value: { change_id: "chg-repair-2", landed_commit: landed } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Continue after drawing review." }],
+    });
+    assert.equal(buttonNamed("Continue this feature").disabled, true, "old tab disables Continue this feature");
+
+    await render({
+      reload: true,
+      separateRepair: { type: "waiting", value: { change_id: "chg-repair-2" } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Waiting on drawing review." }],
+    });
+    const abandonOpener = buttonNamed("Abandon drawing review");
+    assert.equal(abandonOpener.disabled, false, "Abandon modal opener stays inspectable on old tab");
+    await React.act(async () => { abandonOpener.click(); });
+    const abandonConfirm = [...document.querySelectorAll("#workspace-abandon-architecture-repair button")]
+      .find((b) => b.textContent.trim() === "Abandon drawing review");
+    assert.equal(abandonConfirm.disabled, true, "old tab disables modal Abandon drawing review write");
+
+    // 3. Live 409 ui_build_changed (kind: "reload") skips onRefresh and shows no duplicate error alert.
+    calls.length = 0;
+    refreshes = 0;
+    nextResponse = { ok: false, kind: "reload", status: 409, message: "Reload this page before sending changes." };
+    await render({ reload: false });
+    await React.act(async () => { buttonNamed("Review drawings separately").click(); });
+    assert.equal(refreshes, 0, "reload refusal skips onRefresh");
+    assert.equal(host.querySelector('[role="alert"]'), null, "reload refusal adds no duplicate alert");
+
+    // 3b. Stale 409 refresh failure keeps alert + in-place Refresh status (no page-reload instruction),
+    // preserves unresolved alert across unrelated GET reads, recovers cleanly onto superseding target
+    // moving focus to the heading, and clears resolved status on consent toggle.
+    const archHeading = () => host.querySelector("h3.proposal-architecture-title");
+    refreshes = 0;
+    refreshResult = false;
+    nextResponse = { ok: false, kind: "server", status: 409, message: "This architecture repair is closed. Reopen the current feature proposal." };
+    await render({ visit: 2, separateRepair: { type: "available", value: { repair_change_id: "chg-repair-2" } } });
+    await React.act(async () => { buttonNamed("Review drawings separately").click(); });
+    assert.equal(refreshes, 1);
+    assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /couldn’t refresh its status/);
+    assert.doesNotMatch(host.textContent, /Reopen the current feature proposal|Reload this page/);
+    // Unrelated GET read must not hide unresolved refresh failure.
+    await React.act(async () => { buttonNamed("Review affected files").click(); });
+    assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /couldn’t refresh its status/,
+      "unrelated file read does not hide unresolved refresh failure");
+    // Retry Refresh status fails once -> stays mounted & focused; then succeeds with newer target -> calm status + heading focus.
+    const refreshBtn = buttonNamed("Refresh status");
+    refreshBtn.focus();
+    await React.act(async () => { refreshBtn.click(); });
+    assert.equal(document.activeElement, refreshBtn, "failed Refresh status keeps focus");
+    let resolveRecovery;
+    refreshResult = () => new Promise((resolve) => { resolveRecovery = resolve; });
+    await React.act(async () => { refreshBtn.click(); });
+    await render({ visit: 2, separateRepair: { type: "available", value: { repair_change_id: "chg-repair-3" } } });
+    await React.act(async () => {
+      resolveRecovery(true);
+      await Promise.resolve();
+    });
+    await new Promise((r) => queueMicrotask(r));
+    assert.equal(host.querySelector('[role="alert"]'), null, "confirmed superseding recovery clears red alert");
+    assert.match(host.querySelector('[role="status"]')?.textContent ?? "", /The drawing review changed\. Highbay couldn’t start that review\./);
+    assert.equal(document.activeElement === archHeading(), true, "removing recovered Refresh status moves focus to heading");
+    // Toggling consent clears the resolved status cleanly (leaving the open affected-files pane intact).
+    await React.act(async () => { box().click(); });
+    assert.doesNotMatch(host.querySelector("section.proposal-architecture")?.textContent ?? "", /The drawing review changed\./,
+      "consent toggle clears resolved superseded notice");
+
+    // 4. Focus recovery on unmount (Continue, Abandon, stale Start -> waiting) moves focus to Architecture review heading.
+    refreshResult = true;
+    await render({
+      visit: 3,
+      separateRepair: { type: "ready_to_continue", value: { change_id: "chg-repair-2", landed_commit: landed } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Continue." }],
+    });
+    buttonNamed("Continue this feature").focus();
+    await render({
+      visit: 3,
+      separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-2", landed_commit: landed } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Refreshing." }],
+    });
+    await new Promise((r) => queueMicrotask(r));
+    assert.equal(document.activeElement === archHeading(), true, "Continue unmount moves focus to Architecture review heading");
+
+    for (const [separateRepair, dismissWithEscape] of [
+      [{ type: "waiting", value: { change_id: "chg-repair-2" } }, false],
+      [{ type: "checkout_changed", value: { change_id: "chg-repair-2", branch: "main", commit, step: "merge_repair" } }, true],
+    ]) {
+      await render({ visit: 3, separateRepair, blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Waiting." }] });
+      const opener = buttonNamed("Abandon drawing review");
+      buttonNamed("Review affected files").focus();
+      await React.act(async () => opener.click());
+      const dialog = document.querySelector("#workspace-abandon-architecture-repair[open]");
+      const keepWaiting = buttonNamed("Keep waiting", dialog);
+      keepWaiting.focus();
+      await React.act(async () => {
+        if (dismissWithEscape) dialog.dispatchEvent(new window.Event("cancel", { cancelable: true }));
+        else keepWaiting.click();
+      });
+      assert.equal(dialog.open, false);
+      assert.equal(document.activeElement === opener, true, `${separateRepair.type} returns to the Abandon drawing review opener`);
+    }
+
+    await render({
+      visit: 3,
+      separateRepair: { type: "waiting", value: { change_id: "chg-repair-2" } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-2", message: "Waiting." }],
+    });
+    buttonNamed("Abandon drawing review").focus();
+    await React.act(async () => buttonNamed("Abandon drawing review").click());
+    const abandoning = document.querySelector("#workspace-abandon-architecture-repair[open]");
+    buttonNamed("Abandon drawing review", abandoning).focus();
+    await render({ visit: 3, separateRepair: { type: "available", value: { repair_change_id: "chg-repair-3" } } });
+    await new Promise((r) => queueMicrotask(r));
+    assert.equal(document.activeElement === archHeading(), true, "Abandon unmount moves focus to Architecture review heading");
+
+    buttonNamed("Review drawings separately").focus();
+    await render({
+      visit: 3,
+      separateRepair: { type: "waiting", value: { change_id: "chg-repair-3" } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-3", message: "Waiting." }],
+    });
+    await new Promise((r) => queueMicrotask(r));
+    assert.equal(document.activeElement === archHeading(), true, "stale Start->waiting unmount moves focus to Architecture review heading");
+
+    // 4b. Abandon confirmation scopes to one target ID (never reopens for a newer review),
+    // and refused 422 Abandon keeps its alert accessible even across unrelated file reads.
+    await render({
+      visit: 3,
+      separateRepair: { type: "waiting", value: { change_id: "chg-repair-4" } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-4", message: "Waiting." }],
+    });
+    assert.equal(document.querySelector("#workspace-abandon-architecture-repair")?.hasAttribute("open"), false,
+      "abandon modal never carries open state onto a newer target ID");
+    nextResponse = { ok: false, kind: "server", status: 422, message: "Take the drawing review out of the open build first." };
+    await React.act(async () => { buttonNamed("Abandon drawing review").click(); });
+    const confirmAbandonBtn = [...document.querySelectorAll("#workspace-abandon-architecture-repair button")]
+      .find((b) => b.textContent.trim() === "Abandon drawing review");
+    await React.act(async () => { confirmAbandonBtn.click(); });
+    assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /Take the drawing review out of the open build first\./);
+    await React.act(async () => { buttonNamed("Review affected files").click(); });
+    assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /Take the drawing review out of the open build first\./,
+      "unrelated file read keeps unresolved 422 alert visible");
+
+    const liveRepair = (visit, separateRepair = { type: "waiting", value: { change_id: "chg-repair-live" } }) => ({
+      visit, separateRepair,
+      blockers: [{ kind: "architecture_repair", target_key: separateRepair.value.change_id, message: "Waiting." }],
+    });
+    const checkoutStep = (step, at) => ({
+      type: "checkout_changed", value: { change_id: "chg-repair-live", branch: "main", commit: at, step },
+    });
+    const openAbandonDialog = () => React.act(async () => buttonNamed("Abandon drawing review").click());
+    const openConfirmation = () => document.querySelector("#workspace-abandon-architecture-repair[open]");
+
+    await t.test("Abandon retains its opener when the same repair needs another checkout", async () => {
+      await render(liveRepair(5));
+      const opener = buttonNamed("Abandon drawing review");
+      await openAbandonDialog();
+      buttonNamed("Keep waiting", openConfirmation()).focus();
+      await render(liveRepair(5, checkoutStep("merge_repair", commit)));
+      assert.equal(buttonNamed("Abandon drawing review") === opener, true, "checkout update keeps the opening button mounted");
+      await React.act(async () => openConfirmation().dispatchEvent(new window.Event("cancel", { cancelable: true })));
+      assert.equal(openConfirmation() === null, true);
+      assert.equal(document.activeElement === opener, true, "Escape returns to the same opening button");
+    });
+
+    await t.test("interrupted Abandon stays closed and leaves focus the reader moved", async () => {
+      await render(liveRepair(6));
+      await openAbandonDialog();
+      const evidence = buttonNamed("Review affected files");
+      evidence.focus();
+      await render(liveRepair(6, { type: "landing_unavailable", value: { change_id: "chg-repair-live" } }));
+      assert.equal(openConfirmation() === null, true, "the unconfirmed landing removes Abandon");
+      assert.equal(document.activeElement === evidence, true, "removing Abandon preserves focus the reader moved");
+      await render(liveRepair(6));
+      assert.equal(openConfirmation() === null, true, "a later read of the same repair cannot reopen the dialog");
+      await openAbandonDialog();
+      assert.ok(openConfirmation(), "the restored action can open a fresh confirmation");
+    });
+
+    await t.test("Abandon feedback follows the checkout step and cannot revive a replaced repair", async () => {
+      calls.length = 0;
+      await render(liveRepair(7, checkoutStep("merge_repair", commit)));
+      await openAbandonDialog();
+      let settleAbandon;
+      nextResponse = () => new Promise((resolve) => { settleAbandon = resolve; });
+      await React.act(async () => buttonNamed("Abandon drawing review", openConfirmation()).click());
+      await render(liveRepair(7, checkoutStep("continue_feature", landed)));
+      await React.act(async () => settleAbandon({ ok: false, kind: "server", status: 409, message: "The architecture repair already landed." }));
+      assert.equal(host.querySelector('[role="alert"]') === null, true, "a changed checkout step supersedes the old refusal");
+      assert.match(host.querySelector('[role="status"]')?.textContent ?? "", /The drawing review changed/);
+
+      const replacement = { type: "waiting", value: { change_id: "chg-repair-replacement" } };
+      await render(liveRepair(7, replacement));
+      assert.equal(openConfirmation() === null, true, "the replacement can only open by a fresh click");
+      assert.deepEqual(calls.map(({ payload }) => payload.repair_change_id), ["chg-repair-live"]);
+      await openAbandonDialog();
+      nextResponse = () => new Promise((resolve) => { settleAbandon = resolve; });
+      await React.act(async () => buttonNamed("Abandon drawing review", openConfirmation()).click());
+      await render(liveRepair(7, { type: "waiting", value: { change_id: "chg-repair-new" } }));
+      await React.act(async () => settleAbandon({ ok: false, kind: "server", status: 503, message: "Outcome unknown." }));
+      assert.equal(openConfirmation() === null, true, "the previous write's reply leaves the new repair closed");
+      assert.doesNotMatch(host.querySelector("section.proposal-architecture").textContent, /couldn’t confirm/);
+      assert.deepEqual(calls.map(({ payload }) => payload.repair_change_id), ["chg-repair-live", "chg-repair-replacement"]);
+    });
+
+    // 5. When Open in Work leads (prominent=false), zero proposal/architecture controls take primary emphasis.
+    await render({
+      visit: 4,
+      prominent: false,
+      separateRepair: { type: "ready_to_continue", value: { change_id: "chg-repair-3", landed_commit: landed } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-3", message: "Continue." }],
+    });
+    assert.equal(host.querySelector('[data-primary-action="true"]'), null, "Continue stays secondary when Open in Work leads");
+    await render({ visit: 4, prominent: false });
+    await React.act(async () => { box().click(); });
+    assert.equal(host.querySelector('[data-primary-action="true"]'), null, "Agree and Review drawings separately stay secondary when Open in Work leads");
+  } finally {
+    await cleanup();
+  }
+});
+
+test("Work and Needs you share linked drawing-review steps and open the exact proposal without shortcut continue", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = uiRequire("jsdom");
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
+  const { window } = dom;
+  const { document } = window;
+  const runtime = {
+    window,
+    document,
+    HTMLElement: window.HTMLElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLAnchorElement: window.HTMLAnchorElement,
+    Element: window.Element,
+    Node: window.Node,
+    Event: window.Event,
+    CustomEvent: window.CustomEvent,
+    MouseEvent: window.MouseEvent,
+    KeyboardEvent: window.KeyboardEvent,
+    NodeFilter: window.NodeFilter,
+    MutationObserver: window.MutationObserver,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: (fn) => setTimeout(() => fn(0), 0),
+    cancelAnimationFrame: clearTimeout,
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(runtime).map((k) => [k, globalThis[k]]));
+  Object.assign(globalThis, runtime);
+  const built = buildSync({
+    stdin: {
+      contents: [
+        `export { ProjectHome } from "./src/features/project/project-view.tsx";`,
+        `export { NeedsYouTray } from "./src/ui/attention.tsx";`,
+      ].join("\n"),
+      resolveDir: dirname,
+      loader: "tsx",
+    },
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "react-dom/client", "@xterm/*", "../model-viewer/model-viewer.js"],
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod, exports: mod.exports, URLSearchParams, AbortController, console,
+    require: (id) => id.startsWith("@xterm/") ? {} : uiRequire(id),
+    setTimeout, clearTimeout, queueMicrotask, ...runtime,
+  });
+  const { ProjectHome, NeedsYouTray } = mod.exports;
+  const host = document.getElementById("root");
+  const root = createRoot(host);
+  const commit = "a".repeat(40);
+  const merged = "b".repeat(40);
+  const navigations = [];
+
+  const renderBoth = ({ separateRepair, inNeedsYou, deferral } = {}) => {
+    const change = {
+      change_id: "chg-feat-1",
+      summary: "Keep refunds bounded",
+      state: "proposal",
+      request_revision: "rev-1",
+      actions: { notice: "none", plan: false, start: false },
+      ...(separateRepair === undefined ? {} : { separate_repair: separateRepair }),
+      ...(deferral === undefined ? {} : { deferral }),
+    };
+    const waiting = inNeedsYou ? [{
+      request: {
+        type: "proposal",
+        value: { change_id: "chg-feat-1", summary: "Keep refunds bounded", request_revision: "rev-1" },
+      },
+    }] : [];
+    const workspace = {
+      version: "v-1",
+      target_branch: "main",
+      target_branch_commit: commit,
+      has_current_design: true,
+      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+      activity: [],
+      designing: [
+        change,
+        { change_id: "chg-repair-1", summary: "Repair the existing architecture drawings", state: "reading", actions: { notice: "none", plan: false, start: false } },
+      ],
+      ready_proposals: [],
+      ready_agreements: [],
+      waiting_agreements: [],
+      preparing_agreements: [],
+      waiting_agreement_details: { approval_blockers: [] },
+      set_aside_agreements: [],
+      checkable_merges: [],
+      agreement_summaries: [],
+      merged: [],
+      waiting,
+      unreadable: [],
+      working_copy_updates: [],
+    };
+    return React.act(async () => {
+      root.render(React.createElement(React.Fragment, null,
+        React.createElement(ProjectHome, {
+          workspace,
+          composer: null,
+          build: null,
+          setAside: null,
+          mergeChecks: [],
+          onNavigate: (address) => navigations.push({ from: "work", address }),
+          onRetry() {},
+        }),
+        React.createElement(NeedsYouTray, {
+          open: inNeedsYou === true,
+          onOpenChange() {},
+          waiting,
+          changes: workspace.designing,
+          designing: workspace.designing,
+          unreadable: [],
+          roles: [],
+          messages: [],
+          statusUnknown: false,
+          disconnected: false,
+          serviceTitles: new Map(),
+          onNavigate: (address) => navigations.push({ from: "needs-you", address }),
+          onOpenAgent() {},
+          onFocusAgent() {},
+          onOpenRecovery() {},
+          onOpenWorkingCopyReview() {},
+          onOpenChannel() {},
+          onReplyPersonQuestion: async () => ({ ok: true }),
+          onDismissQuestion: async () => {},
+          onRetry() {},
+        }),
+      ));
+    });
+  };
+
+  try {
+    // 1. Passive states: Work names the wait and opens the exact proposal; Needs you stays absent.
+    for (const [separateRepair, expectedLabel] of [
+      [{ type: "waiting", value: { change_id: "chg-repair-1" } }, "Waiting on drawing review"],
+      [{ type: "revising_feature", value: { change_id: "chg-repair-1", landed_commit: merged } }, "Refreshing proposal"],
+    ]) {
+      navigations.length = 0;
+      await renderBoth({ separateRepair, inNeedsYou: false });
+      const workRow = [...host.querySelectorAll('section[aria-label="Requests and designs"] a')]
+        .find((a) => a.textContent.includes("Keep refunds bounded"));
+      assert.ok(workRow !== undefined, `Work renders row for ${expectedLabel}`);
+      assert.match(workRow.textContent, new RegExp(expectedLabel));
+      assert.doesNotMatch(workRow.textContent, /\bDesign\b/, "passive drawing-review row never falls back to generic Design");
+      assert.equal(document.getElementById("highbay-needs-you-toggle"), null, "passive wait stays out of Needs you");
+      await React.act(async () => { workRow.click(); });
+      assert.deepEqual(JSON.parse(JSON.stringify(navigations)), [{
+        from: "work",
+        address: { kind: "change", id: "chg-feat-1", proposal: { revision: "rev-1" } },
+      }]);
+    }
+
+    // 2. Deferred waiting proposal keeps its passive drawing-review step in Work.
+    await renderBoth({
+      separateRepair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+      inNeedsYou: false,
+      deferral: { agreement_ready: false, question_keys: [] },
+    });
+    const deferredRow = [...host.querySelectorAll('section[aria-label="Requests and designs"] a')]
+      .find((a) => a.textContent.includes("Keep refunds bounded"));
+    assert.match(deferredRow.textContent, /Kept for later · Waiting on drawing review/);
+
+    // 3. Actionable states: Work and Needs you agree verbatim, both open the exact proposal,
+    // and Needs you never adds a one-click Continue button without reviewing.
+    for (const [separateRepair, expectedLabel] of [
+      [{ type: "ready_to_continue", value: { change_id: "chg-repair-1", landed_commit: merged } }, "Drawings merged · Continue this feature"],
+      [{ type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit, step: "merge_repair" } }, "Checkout changed"],
+      [{ type: "landing_unavailable", value: { change_id: "chg-repair-1" } }, "Couldn’t confirm the merge"],
+    ]) {
+      navigations.length = 0;
+      await renderBoth({ separateRepair, inNeedsYou: true });
+      const workRow = [...host.querySelectorAll('section[aria-label="Requests and designs"] a')]
+        .find((a) => a.textContent.includes("Keep refunds bounded"));
+      const tray = document.getElementById("highbay-needs-you-tray");
+      const trayRow = [...(tray?.querySelectorAll("a") ?? [])]
+        .find((a) => a.textContent.includes("Keep refunds bounded"));
+      assert.ok(workRow !== undefined && trayRow !== undefined, `Work and Needs you render ${expectedLabel}`);
+      assert.match(workRow.textContent, new RegExp(expectedLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+      assert.match(trayRow.textContent, new RegExp(expectedLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+      assert.doesNotMatch(workRow.textContent, /Review design/, "actionable drawing-review row overrides generic Review design");
+      assert.doesNotMatch(trayRow.textContent, /Review proposal/, "actionable Needs you row overrides generic Review proposal");
+      assert.equal([...(tray?.querySelectorAll("button") ?? [])].some((b) => /continue this feature/i.test(b.textContent ?? "")), false,
+        "Needs you never adds a shortcut Continue button");
+      await React.act(async () => { workRow.click(); });
+      await React.act(async () => { trayRow.click(); });
+      assert.deepEqual(JSON.parse(JSON.stringify(navigations)), [
+        { from: "work", address: { kind: "change", id: "chg-feat-1", proposal: { revision: "rev-1" } } },
+        { from: "needs-you", address: { kind: "change", id: "chg-feat-1", proposal: { revision: "rev-1" } } },
+      ]);
+    }
+
+    // 4. Ordinary proposal without separate_repair keeps Review design / Review proposal unchanged.
+    await renderBoth({ separateRepair: undefined, inNeedsYou: true });
+    const plainWork = [...host.querySelectorAll('section[aria-label="Requests and designs"] a')]
+      .find((a) => a.textContent.includes("Keep refunds bounded"));
+    const plainTray = [...(document.getElementById("highbay-needs-you-tray")?.querySelectorAll("a") ?? [])]
+      .find((a) => a.textContent.includes("Keep refunds bounded"));
+    assert.match(plainWork.textContent, /Review design/);
+    assert.match(plainTray.textContent, /Review proposal/);
+
+    // 5. Pending linked drawing-review Work rows derive "Drawing review for <feature>"
+    // distinctly for two linked reviews, keep ordinary pending requests untouched,
+    // keep evaluated drawing-review titles once a revision exists, ignore unaccepted
+    // available offers, and open the review change ID directly so full brief words stay intact.
+    navigations.length = 0;
+    const multiWorkspace = {
+      version: "v-multi",
+      target_branch: "main",
+      target_branch_commit: commit,
+      has_current_design: true,
+      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+      activity: [],
+      designing: [
+        {
+          change_id: "chg-feat-1", summary: "Keep refunds bounded", state: "proposal", request_revision: "rev-1",
+          actions: { notice: "none", plan: false, start: false },
+          separate_repair: { type: "waiting", value: { change_id: "chg-repair-1" } },
+        },
+        {
+          change_id: "chg-repair-1", summary: "Review the existing architecture drawings. Show the committed systems...", state: "reading",
+          actions: { notice: "none", plan: false, start: false },
+        },
+        {
+          change_id: "chg-feat-2", summary: "Limit merchant retry bursts", state: "proposal", request_revision: "rev-2",
+          actions: { notice: "none", plan: false, start: false },
+          separate_repair: { type: "waiting", value: { change_id: "chg-repair-2" } },
+        },
+        {
+          change_id: "chg-repair-2", summary: "Review the existing architecture drawings. Show the committed systems...", state: "brief_saved",
+          actions: { notice: "none", plan: false, start: false },
+        },
+        {
+          change_id: "chg-feat-3", summary: "Add payout webhooks", state: "proposal", request_revision: "rev-3",
+          actions: { notice: "none", plan: false, start: false },
+          separate_repair: { type: "waiting", value: { change_id: "chg-repair-3" } },
+        },
+        {
+          change_id: "chg-repair-3", summary: "Add missing billing service context diagram", state: "proposal", request_revision: "rev-r3",
+          actions: { notice: "none", plan: false, start: false },
+        },
+        {
+          change_id: "chg-feat-4", summary: "Export audit logs", state: "proposal", request_revision: "rev-4",
+          actions: { notice: "none", plan: false, start: false },
+          separate_repair: { type: "available", value: { repair_change_id: "chg-unaccepted" } },
+        },
+        {
+          change_id: "chg-unaccepted", summary: "Unaccepted brief stays as-is", state: "reading",
+          actions: { notice: "none", plan: false, start: false },
+        },
+        {
+          change_id: "chg-normal", summary: "Add CSV download for invoices", state: "reading",
+          actions: { notice: "none", plan: false, start: false },
+        },
+      ],
+      ready_proposals: [],
+      ready_agreements: [],
+      waiting_agreements: [],
+      preparing_agreements: [],
+      waiting_agreement_details: { approval_blockers: [] },
+      set_aside_agreements: [],
+      checkable_merges: [],
+      agreement_summaries: [],
+      merged: [],
+      waiting: [],
+      unreadable: [],
+      working_copy_updates: [],
+    };
+    await React.act(async () => {
+      root.render(React.createElement(ProjectHome, {
+        workspace: multiWorkspace,
+        composer: null,
+        build: null,
+        setAside: null,
+        mergeChecks: [],
+        onNavigate: (address) => navigations.push({ from: "work", address }),
+        onRetry() {},
+      }));
+    });
+    const rows = [...host.querySelectorAll('section[aria-label="Requests and designs"] a')];
+    const rowByChange = (id) => rows.find((a) => new URL(a.href).searchParams.get("change") === id);
+    assert.match(rowByChange("chg-repair-1")?.textContent ?? "", /Drawing review for Keep refunds bounded/);
+    assert.match(rowByChange("chg-repair-2")?.textContent ?? "", /Drawing review for Limit merchant retry bursts/);
+    assert.match(rowByChange("chg-repair-3")?.textContent ?? "", /Add missing billing service context diagram/,
+      "drawing review keeps its own evaluated title once a proposal revision exists");
+    assert.match(rowByChange("chg-unaccepted")?.textContent ?? "", /Unaccepted brief stays as-is/,
+      "unaccepted available repair_change_id never renames a pending row");
+    assert.match(rowByChange("chg-normal")?.textContent ?? "", /Add CSV download for invoices/,
+      "ordinary pending request keeps its own title");
+    await React.act(async () => { rowByChange("chg-repair-1").click(); });
+    assert.deepEqual(JSON.parse(JSON.stringify(navigations)), [{ from: "work", address: { kind: "change", id: "chg-repair-1" } }],
+      "opening a pending drawing review row opens its exact change ID so full brief words stay intact");
+  } finally {
+    await React.act(async () => root.unmount());
+    dom.window.close();
+    Object.assign(globalThis, previous);
+  }
 });

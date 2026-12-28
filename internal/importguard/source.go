@@ -9,3 +9,9 @@ import _ "embed"
 //
 //go:embed inventory.go
 var GeneratorInventorySource string
+
+// ServicePackageOwnershipSource is the declaration shared by the generator
+// and the proposal evaluator, which both compile with the target's Goa version.
+//
+//go:embed service_package_ownership.go
+var ServicePackageOwnershipSource string

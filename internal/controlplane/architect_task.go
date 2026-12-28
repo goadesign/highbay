@@ -78,6 +78,18 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 		return c.architectTaskAdoption(ctx)
 	})
 	nextAction := func(brief briefRecord) (*genhighbay.BriefNextActionOutcome, error) {
+		if brief.ArchitectureRepairFor != "" {
+			work, err := c.cards.classifyArchitectureBrief(brief, storedChangeCard{})
+			if err != nil {
+				return nil, err
+			}
+			if err := work.checkCheckout(ctx, brief); err != nil {
+				if expectedRequestRefusal(err) {
+					return personStartsRequest(), nil
+				}
+				return nil, err
+			}
+		}
 		adoption, err := readAdoption()
 		if err != nil {
 			return nil, err
@@ -91,6 +103,9 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 	var oldestUpdate time.Time
 	for _, card := range cards {
 		if card.owner != c.team.Owner {
+			continue
+		}
+		if repair := card.activeArchitectureRepair(); repair != nil && repair.ContinuedOn == "" {
 			continue
 		}
 		update := card.pendingDesignUpdate()

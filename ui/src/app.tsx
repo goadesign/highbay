@@ -6,6 +6,7 @@ import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandl
 import type { PausableBuild } from "./features/build/build-view";
 import { workspaceReload } from "./features/project/update-view";
 import { unsentProposalAnswers } from "./features/proposal/proposal-answer-drafts";
+import { canOfferAgreementAction } from "./features/proposal/proposal-architecture";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
   Button, ChangeHeader, ExternalBranchRecoveryLink, WorkspaceBar, WorkspaceReloadContext,
@@ -358,9 +359,8 @@ function openWorkspace(
     readError = null;
     documentDrafts.resume();
     render(preserveStage || address !== current);
-    const agreement = selected?.design?.snapshot.agreement?.state;
     if (agents.state.waitingForInstalledChoices &&
-        (current.kind === "project" || agreement === "ready" || agreement === "skeptic_running")) {
+        (current.kind === "project" || canOfferAgreementAction(selected?.design?.snapshot.agreement))) {
       void agents.refreshInstalledChoices();
     }
     return true;
@@ -453,14 +453,13 @@ function openWorkspace(
     agreementAction = { visit, phase: "saving" };
     proposalError = null;
     render(true);
+    let refreshAfter = true;
     try {
       const active = () => sessionCtrl.state.session === owner && sessionCtrl.isActive();
       const saved = await confirmBuildAgreements(request, payload, approved, pending, active);
       if (saved === undefined || !active()) return;
-      if ("message" in saved) {
-        if (visit === startedAt) proposalError = saved.message;
-        return;
-      }
+      if ("reload" in saved) { refreshAfter = false; return; }
+      if ("message" in saved) { if (visit === startedAt) proposalError = saved.message; return; }
       const { agreements } = saved;
       if (addTo !== undefined) {
         agreementAction = { visit: startedAt, phase: "adding" };
@@ -482,7 +481,7 @@ function openWorkspace(
     } finally {
       proposalPending = false;
       agreementAction = undefined;
-      if (visit === startedAt) await refresh(true);
+      if (visit === startedAt && refreshAfter) await refresh(true);
       else render();
     }
   }
@@ -824,6 +823,7 @@ function openWorkspace(
           request={request} onRefresh={() => void refresh()}>
           {(openCopyReview) => <WorkspaceStageBody openCopyReview={openCopyReview}
             draftScope={draftScope}
+            visit={visit}
             projectName={session.project_name}
           {...review.forSelection(address, selected, showBuild)} proposalArrival={proposalArrival}
           mergeNotice={mergeNotice === undefined ? undefined : {

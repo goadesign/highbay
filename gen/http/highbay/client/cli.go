@@ -113,7 +113,7 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		}
 		err = json.Unmarshal([]byte(*highbayConfirmIntentBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"request_revision\": \"Et quod praesentium.\",\n      \"waive_review_id\": \"review_zzfyiqx5rzacotkkrchx27jrqz\",\n      \"waive_skeptic\": false\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"keep_architecture\": {},\n      \"request_revision\": \"Et quod praesentium.\",\n      \"waive_review_id\": \"review_zzfyiqx5rzacotkkrchx27jrqz\",\n      \"waive_skeptic\": false\n   }'")
 		}
 		if body.Answers == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
@@ -169,6 +169,9 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		if v.WaiveSkeptic == zero {
 			v.WaiveSkeptic = false
 		}
+	}
+	if body.KeepArchitecture != nil {
+		v.KeepArchitecture = marshalKeepProposalArchitectureRequestBodyToHighbayKeepProposalArchitecture(body.KeepArchitecture)
 	}
 
 	return v, nil
@@ -699,6 +702,29 @@ func BuildRefreshDesignUpdatePayload(highbayRefreshDesignUpdateBody *string, hig
 	}
 	v.ChangeID = changeID
 	v.UpdateID = updateID
+
+	return v, nil
+}
+
+// BuildRefreshDrawingReviewPayload builds the payload for the highbay
+// refresh_drawing_review endpoint from CLI flags.
+func BuildRefreshDrawingReviewPayload(highbayRefreshDrawingReviewChangeID *string) (*highbay.RefreshDrawingReviewPayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayRefreshDrawingReviewChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayRefreshDrawingReviewChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.RefreshDrawingReviewPayload{}
+	v.ChangeID = changeID
 
 	return v, nil
 }
@@ -5009,6 +5035,278 @@ func BuildGetProposalCommandFilePayload(highbayGetProposalCommandFileChangeID *s
 	v.ChangeID = changeID
 	v.RequestRevision = requestRevision
 	v.ServiceKey = serviceKey
+	v.Path = path
+
+	return v, nil
+}
+
+// BuildStartArchitectureRepairPayload builds the payload for the highbay
+// start_architecture_repair endpoint from CLI flags.
+func BuildStartArchitectureRepairPayload(highbayStartArchitectureRepairBody *string, highbayStartArchitectureRepairChangeID *string) (*highbay.StartArchitectureRepairPayload, error) {
+	var err error
+	var body StartArchitectureRepairRequestBody
+	{
+		if highbayStartArchitectureRepairBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayStartArchitectureRepairBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"expected_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"repair_change_id\": \"aw\",\n      \"request_revision\": \"6\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.RepairChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.repair_change_id", body.RepairChangeID, utf8.RuneCountInString(body.RepairChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(body.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", body.RequestRevision, utf8.RuneCountInString(body.RequestRevision), 1, true))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_commit", body.ExpectedCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayStartArchitectureRepairChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayStartArchitectureRepairChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StartArchitectureRepairPayload{
+		RepairChangeID:  body.RepairChangeID,
+		RequestRevision: body.RequestRevision,
+		ExpectedCommit:  highbay.RepositoryCommit(body.ExpectedCommit),
+	}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildAbandonArchitectureRepairPayload builds the payload for the highbay
+// abandon_architecture_repair endpoint from CLI flags.
+func BuildAbandonArchitectureRepairPayload(highbayAbandonArchitectureRepairBody *string, highbayAbandonArchitectureRepairChangeID *string) (*highbay.ArchitectureRepairReference, error) {
+	var err error
+	var body AbandonArchitectureRepairRequestBody
+	{
+		if highbayAbandonArchitectureRepairBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayAbandonArchitectureRepairBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"repair_change_id\": \"i7\",\n      \"request_revision\": \"afecb8920c398537c837e5a8fec7b732880595fd3221c258a9b40f609667d855\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.RepairChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.repair_change_id", body.RepairChangeID, utf8.RuneCountInString(body.RepairChangeID), 1, true))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayAbandonArchitectureRepairChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayAbandonArchitectureRepairChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if utf8.RuneCountInString(changeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 128, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ArchitectureRepairReference{
+		RepairChangeID:  body.RepairChangeID,
+		RequestRevision: body.RequestRevision,
+	}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildContinueAfterArchitectureRepairPayload builds the payload for the
+// highbay continue_after_architecture_repair endpoint from CLI flags.
+func BuildContinueAfterArchitectureRepairPayload(highbayContinueAfterArchitectureRepairBody *string, highbayContinueAfterArchitectureRepairChangeID *string) (*highbay.ContinueAfterArchitectureRepairPayload, error) {
+	var err error
+	var body ContinueAfterArchitectureRepairRequestBody
+	{
+		if highbayContinueAfterArchitectureRepairBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayContinueAfterArchitectureRepairBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"landed_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"repair_change_id\": \"4l\",\n      \"request_revision\": \"399fa6695f6488c6c74d1318b56bb04ed41f8f3023582c3f5f6af17bc2cef1f0\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.landed_commit", body.LandedCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if utf8.RuneCountInString(body.RepairChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.repair_change_id", body.RepairChangeID, utf8.RuneCountInString(body.RepairChangeID), 1, true))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayContinueAfterArchitectureRepairChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayContinueAfterArchitectureRepairChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if utf8.RuneCountInString(changeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 128, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ContinueAfterArchitectureRepairPayload{
+		LandedCommit:    highbay.RepositoryCommit(body.LandedCommit),
+		RepairChangeID:  body.RepairChangeID,
+		RequestRevision: body.RequestRevision,
+	}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
+// BuildListProposalImportFilesPayload builds the payload for the highbay
+// list_proposal_import_files endpoint from CLI flags.
+func BuildListProposalImportFilesPayload(highbayListProposalImportFilesChangeID *string, highbayListProposalImportFilesRequestRevision *string, highbayListProposalImportFilesExpectedCommit *string, highbayListProposalImportFilesOffset string) (*highbay.ListProposalImportFilesPayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayListProposalImportFilesChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayListProposalImportFilesChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var requestRevision string
+	{
+		if highbayListProposalImportFilesRequestRevision == nil {
+			return nil, fmt.Errorf("missing required flag --request-revision")
+		}
+		requestRevision = *highbayListProposalImportFilesRequestRevision
+		if utf8.RuneCountInString(requestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("request_revision", requestRevision, utf8.RuneCountInString(requestRevision), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var expectedCommit string
+	{
+		if highbayListProposalImportFilesExpectedCommit == nil {
+			return nil, fmt.Errorf("missing required flag --expected-commit")
+		}
+		expectedCommit = *highbayListProposalImportFilesExpectedCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("expected_commit", expectedCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var offset int
+	{
+		var v int64
+		v, err = strconv.ParseInt(highbayListProposalImportFilesOffset, 10, strconv.IntSize)
+		offset = int(v)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for offset, must be INT")
+		}
+		if offset < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("offset", offset, 0, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ListProposalImportFilesPayload{}
+	v.ChangeID = changeID
+	v.RequestRevision = requestRevision
+	v.ExpectedCommit = highbay.RepositoryCommit(expectedCommit)
+	v.Offset = offset
+
+	return v, nil
+}
+
+// BuildGetProposalImportFilePayload builds the payload for the highbay
+// get_proposal_import_file endpoint from CLI flags.
+func BuildGetProposalImportFilePayload(highbayGetProposalImportFileChangeID *string, highbayGetProposalImportFileRequestRevision *string, highbayGetProposalImportFileExpectedCommit *string, highbayGetProposalImportFilePath *string) (*highbay.GetProposalImportFilePayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayGetProposalImportFileChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayGetProposalImportFileChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var requestRevision string
+	{
+		if highbayGetProposalImportFileRequestRevision == nil {
+			return nil, fmt.Errorf("missing required flag --request-revision")
+		}
+		requestRevision = *highbayGetProposalImportFileRequestRevision
+		if utf8.RuneCountInString(requestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("request_revision", requestRevision, utf8.RuneCountInString(requestRevision), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var expectedCommit string
+	{
+		if highbayGetProposalImportFileExpectedCommit == nil {
+			return nil, fmt.Errorf("missing required flag --expected-commit")
+		}
+		expectedCommit = *highbayGetProposalImportFileExpectedCommit
+		err = goa.MergeErrors(err, goa.ValidatePattern("expected_commit", expectedCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var path string
+	{
+		if highbayGetProposalImportFilePath == nil {
+			return nil, fmt.Errorf("missing required flag --path")
+		}
+		path = *highbayGetProposalImportFilePath
+		if utf8.RuneCountInString(path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 1, true))
+		}
+		if utf8.RuneCountInString(path) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("path", path, utf8.RuneCountInString(path), 4096, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetProposalImportFilePayload{}
+	v.ChangeID = changeID
+	v.RequestRevision = requestRevision
+	v.ExpectedCommit = highbay.RepositoryCommit(expectedCommit)
 	v.Path = path
 
 	return v, nil

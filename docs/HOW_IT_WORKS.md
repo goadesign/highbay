@@ -636,6 +636,46 @@ Links in a proposal's **Design doc** can open Markdown from the repository
 version that proposal used. Follow related links in the same reader and use
 your browser's Back button to return to your place.
 
+On the first proposal for an existing Goa project, review its architecture.
+Highbay shows what the committed design already covers. Read the **System
+context** drawings for the system's outside connections and the **Services**
+drawings for its services and their connections. Several drawings can cover
+the same system together. If a system, service, or connection is missing, ask
+the Architect to show it in a drawing. If the proposed
+boundaries restrict imports already in the committed code, open the affected
+files to see the imports and their lines. For example, choosing a different
+implementation can make a formerly shared constants package part of another
+service. If the file that imports it matches the committed file, the proposal
+can offer that import for review. Newly added or edited violations must be
+corrected before submitting. You can explicitly accept the reviewed imports
+and include the architecture with the request when the proposal offers that
+choice. Ask the Architect to check the design again if Highbay could not
+finish the comparison.
+
+Choose **Review drawings separately** to open a drawing review when the
+proposal shows a gap in the committed drawings. Your feature waits until you
+merge the drawings. Imports stay unchanged. You can open both the original
+proposal and the drawing review from **Work**. The drawing review goes through
+Agreement, checks, and Merge using a finished flow from the starting design.
+The Architect works from the committed design in the drawing review’s own
+draft. Other proposal drafts do not enter its Agreement or Build.
+If Discover asks you to check that commit again, open the original request in
+**Work** to see the next step.
+If your project has no finished flow yet, review the drawings with the feature
+that adds one.
+
+Before merging, choose **Abandon drawing review** on the original proposal to
+return to its architecture choice. Any unpublished drawing edits stay in the
+Architect’s review folder. If the drawing review is in a build, take it
+out of the build first. If you changed the checkout, open the proposal to see
+which branch and commit the review needs. After abandoning the review, you can
+start the original request on the current checkout and review its fresh proposal.
+
+After merging, open the original proposal from **Work** or **Needs you** and
+choose **Continue this feature**. The Architect checks the feature on the merged
+drawings and sends a fresh proposal. You can still open the earlier evidence at
+the commit it describes.
+
 Choose **Review proposal** in **Needs you** to open its Design overview.
 It shows the proposal and what agreement means for the build above the
 cases. Use **Walk the design** or open a specific case to see its expected

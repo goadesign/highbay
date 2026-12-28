@@ -75,9 +75,15 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	if err := validateRevisionMetadata(f.Architecture, f.ArchitectureDigest, f.DesignCommit, f.MadeFrom, f.Evaluation); err != nil {
 		return storedChangeCard{}, fmt.Errorf("change card %q metadata: %w", label, err)
 	}
+	if err := f.ArchitectureReview.validate(f.BaselineCommit, f.Card.Status); err != nil {
+		return storedChangeCard{}, fmt.Errorf("change card %q architecture review: %w", label, err)
+	}
+	if err := validateArchitectureRepairs(f.ArchitectureRepairs); err != nil {
+		return storedChangeCard{}, fmt.Errorf("change card %q architecture repairs: %w", label, err)
+	}
 	card, stories, err := decodeRevision(
 		label, f.Owner, f.Card, f.DesignCommit, f.DesignDeps, f.Stories,
-		f.SkepticStatus, f.SkepticFindings, f.DecisionAnswers,
+		f.SkepticStatus, f.SkepticFindings, f.DecisionAnswers, f.ArchitectureReview.revisionIdentity(f.BaselineCommit),
 	)
 	if err != nil {
 		return storedChangeCard{}, err
@@ -106,6 +112,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		baselineDesignCommit:     f.BaselineDesignCommit,
 		baselineEval:             f.BaselineEval,
 		baselineEvaluation:       evaluationBinding{ref: f.BaselineEvaluation},
+		architectureReview:       f.ArchitectureReview,
 		skepticStatus:            f.SkepticStatus,
 		skepticPass:              f.SkepticPass,
 		earlyAgreementReview:     f.EarlyAgreementReview,
@@ -122,6 +129,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		agreedLayoutJSON:         string(f.AgreedDiagramLayout),
 		designUpdates:            f.DesignUpdates,
 		deferredProposalRevision: f.DeferredProposalRevision,
+		architectureRepairs:      f.ArchitectureRepairs,
 		designHistory:            f.DesignHistory,
 		editableDocuments:        f.EditableDocuments,
 		savedAt:                  f.SavedAt,
@@ -160,17 +168,6 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	); err != nil {
 		return storedChangeCard{}, fmt.Errorf("proposed revision metadata: %w", err)
 	}
-	proposal, proposalStories, err := decodeRevision(
-		label, f.Owner, f.Proposed.Card, f.Proposed.DesignCommit, f.Proposed.DesignDeps,
-		f.Proposed.Stories, f.Proposed.SkepticStatus, f.Proposed.SkepticFindings, f.Proposed.DecisionAnswers,
-	)
-	if err != nil {
-		return storedChangeCard{}, fmt.Errorf("proposed revision: %w", err)
-	}
-	if proposal.Status != StatusNeedsConfirmation || len(proposal.Answers) > 0 ||
-		proposal.ConfirmedBy != nil || proposal.Approval != nil {
-		return storedChangeCard{}, fmt.Errorf("change card %q has a proposed revision that is not awaiting confirmation", label)
-	}
 	if !baselineCommitMatchesDraft(f.Proposed.BaselineCommit, f.Proposed.MadeFrom) {
 		return storedChangeCard{}, fmt.Errorf("proposed revision of %q baseline commit does not match its draft", label)
 	}
@@ -184,6 +181,21 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		baselineCommit = record.baselineCommit
 		baselineSource, baselineEval = record.baselineDesignCommit, record.baselineEval
 		baselineReference = f.BaselineEvaluation
+	}
+	if err := f.Proposed.ArchitectureReview.validate(baselineCommit, f.Proposed.Card.Status); err != nil {
+		return storedChangeCard{}, fmt.Errorf("proposed architecture review: %w", err)
+	}
+	proposal, proposalStories, err := decodeRevision(
+		label, f.Owner, f.Proposed.Card, f.Proposed.DesignCommit, f.Proposed.DesignDeps,
+		f.Proposed.Stories, f.Proposed.SkepticStatus, f.Proposed.SkepticFindings, f.Proposed.DecisionAnswers,
+		f.Proposed.ArchitectureReview.revisionIdentity(baselineCommit),
+	)
+	if err != nil {
+		return storedChangeCard{}, fmt.Errorf("proposed revision: %w", err)
+	}
+	if proposal.Status != StatusNeedsConfirmation || len(proposal.Answers) > 0 ||
+		proposal.ConfirmedBy != nil || proposal.Approval != nil {
+		return storedChangeCard{}, fmt.Errorf("change card %q has a proposed revision that is not awaiting confirmation", label)
 	}
 	record.proposed = &storedRevision{
 		card:                 proposal,
@@ -199,6 +211,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		baselineDesignCommit: baselineSource,
 		baselineEval:         baselineEval,
 		baselineEvaluation:   evaluationBinding{ref: baselineReference},
+		architectureReview:   f.Proposed.ArchitectureReview,
 		skepticStatus:        f.Proposed.SkepticStatus,
 		skepticPass:          f.Proposed.SkepticPass,
 		skepticFindings:      cloneSkepticFindings(f.Proposed.SkepticFindings),

@@ -531,6 +531,13 @@ func (c *ControlPlane) confirm(
 		return storedChangeCard{}, false, genhighbay.MakeConflict(fmt.Errorf("request_revision mismatch for %q: got %q, want %q", p.ChangeID, p.RequestRevision, record.latest().card.RequestRevision))
 	}
 	existing := base.card
+	architectureBlocker, err := c.architectureAgreementBlocker(ctx, record)
+	if err != nil {
+		return storedChangeCard{}, false, err
+	}
+	if architectureBlocker != nil {
+		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(architectureBlocker.Message))
+	}
 	if blocker := record.designUpdateAgreementBlocker(); blocker != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(blocker.Message))
 	}
@@ -567,6 +574,51 @@ func (c *ControlPlane) confirm(
 	}
 	forAgreement := base
 	forAgreement.skepticFindings = record.skepticFindingsOnRevision(base, base.skepticFindings)
+	if p.KeepArchitecture != nil {
+		if !base.architectureReview.offersKeep() || base.architectureReview.Kept || base.card.Status == StatusConfirmed {
+			return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(
+				"this proposal does not offer a choice to keep its architecture with the feature",
+			))
+		}
+		brief, found, err := c.cards.loadBrief(p.ChangeID)
+		if err != nil {
+			return storedChangeCard{}, false, err
+		}
+		if !found || brief.Delivery == nil || brief.Delivery.DesignTarget == nil ||
+			!c.sameAdoptionTarget(base.architectureReview.Target, *brief.Delivery.DesignTarget) {
+			return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
+				"the proposal's committed repository changed. Reopen the proposal before agreeing",
+			))
+		}
+		if base.architectureReview.Target.Directory != wsDir {
+			return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
+				"the proposal's checked project folder is unavailable. Return to that folder before agreeing",
+			))
+		}
+		root, err := openSavedAdoptionRoot(base.architectureReview.Target)
+		if err != nil {
+			return storedChangeCard{}, false, genhighbay.MakeConflict(fmt.Errorf(
+				"the proposal's checked project folder is unavailable: %w", err,
+			))
+		}
+		_, _, head, checkoutErr := currentProjectCommit(ctx, base.architectureReview.Target.Directory)
+		if err := errors.Join(checkoutErr, root.Close()); err != nil {
+			return storedChangeCard{}, false, err
+		}
+		if head != string(base.architectureReview.Target.Commit) {
+			return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
+				"the proposal's committed repository changed. Reopen the proposal before agreeing",
+			))
+		}
+		if _, err := c.cards.proposalImportIssues(base.architectureReview.Inherited); err != nil {
+			return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(
+				"Highbay could not read the proposal's saved import findings. Ask the Architect to check the design again",
+			))
+		}
+		kept := *base.architectureReview
+		kept.Kept = true
+		base.architectureReview, forAgreement.architectureReview = &kept, &kept
+	}
 	effectiveSkepticStatus, err := validateStudioAgreementGate(
 		forAgreement, workflow, decisions, baseline, serviceChanges, opState, opDiag, p.WaiveSkeptic,
 	)
@@ -703,6 +755,7 @@ func (c *ControlPlane) confirm(
 	}
 	// Adopting empties the proposal slot; promotion follows verification.
 	saved := storedChangeCard{
+		architectureRepairs:  record.architectureRepairs,
 		card:                 confirmed,
 		owner:                record.owner,
 		store:                c.cards,
@@ -718,6 +771,7 @@ func (c *ControlPlane) confirm(
 		baselineDesignCommit: base.baselineDesignCommit,
 		baselineEval:         base.baselineEval,
 		baselineEvaluation:   base.baselineEvaluation,
+		architectureReview:   base.architectureReview,
 		skepticStatus:        effectiveSkepticStatus,
 		skepticPass:          base.skepticPass,
 		earlyAgreementReview: earlyAgreementReview,

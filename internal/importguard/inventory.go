@@ -32,18 +32,11 @@ type (
 		Command        string      `json:"command_dir,omitempty"`
 	}
 
-	// Service identifies the generated imports and dedicated clients owned by
-	// one service. Only paths named by generation are admitted.
+	// Service binds generated package ownership to the service's resolved
+	// implementation and command directories in a module inventory.
 	Service struct {
 		ServiceLocation
-		// ServicePackage is the service-owned generation root, such as gen/intake.
-		ServicePackage string `json:"service_package"`
-		// Generated contains exact shared-type packages used by the service.
-		Generated []string `json:"generated"`
-		// Clients contains package names directly beneath services/<key>/clients.
-		Clients []string `json:"clients"`
-		// ExternalClients identifies the clients with builder-owned interfaces.
-		ExternalClients []string `json:"external_clients,omitempty"`
+		ServicePackageOwnership
 	}
 )
 

@@ -101,7 +101,7 @@ func TestSavedAgreementRejectsAddedChoices(t *testing.T) {
 	choices := []*genhighbay.DecisionAnswerState{
 		confirmedChoiceForIdentity("recipient", "Requester", "Send the receipt to the requester."),
 	}
-	_, _, err = decodeRevision(card.ChangeID, owner, savedCardOf(card), "", nil, nil, "", nil, choices)
+	_, _, err = decodeRevision(card.ChangeID, owner, savedCardOf(card), "", nil, nil, "", nil, choices, nil)
 	assert.ErrorContains(t, err, "does not match its request_revision")
 }
 

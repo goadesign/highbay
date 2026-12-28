@@ -442,17 +442,17 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	// inherit the original service design's permission after a restart.
 	locations := map[string]importguard.ServiceLocation{"shop": importguard.HighbayServiceLocation("shop")}
 	draft := map[string]string{shopFile: existing + "// Edited\n"}
-	diagnostic, details, err := resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), "design", draft, mod, locations)
+	imports, err := resumedPlane.checkStoryDesignImports(user, repo, "backend", string(current), "design", draft, mod, locations, nil)
 	require.NoError(t, err)
-	assert.Empty(t, diagnostic)
-	assert.Empty(t, details)
+	assert.Empty(t, imports.diagnostic)
+	assert.Empty(t, imports.details)
 	const added = "services/shop/design/added.go"
 	draft[added] = existing
-	diagnostic, details, err = resumedPlane.designImportDiagnostic(user, repo, "backend", string(current), "design", draft, mod, locations)
+	imports, err = resumedPlane.checkStoryDesignImports(user, repo, "backend", string(current), "design", draft, mod, locations, nil)
 	require.NoError(t, err)
-	assert.Contains(t, diagnostic, added)
-	assert.NotContains(t, diagnostic, shopFile)
-	assert.Empty(t, details)
+	assert.Contains(t, imports.diagnostic, added)
+	assert.NotContains(t, imports.diagnostic, shopFile)
+	assert.Empty(t, imports.details)
 	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", string(base))
 	require.NoError(t, err)
 	assert.Empty(t, known, "an older branch cannot inherit a later decision")
@@ -500,6 +500,25 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	unrelated("quiet-main", "docs/main.md")
 	adoptionTestGit(t, repo, "merge", "--no-ff", "-m", "Merge the quiet side", "quiet-side")
 	quiet := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", quiet)
+	require.NoError(t, err)
+	require.Len(t, known, 1)
+	assert.Equal(t, "example.com/backend/shared", known[0].Imported)
+
+	// Continuing after a drawing review moves the request's delivery to the
+	// merged commit. The earlier check still allows its surviving occurrence.
+	_, continuedTarget, err := resumedPlane.inspectAdoption(user)
+	require.NoError(t, err)
+	err = func() error {
+		resumedPlane.mu.Lock()
+		defer resumedPlane.mu.Unlock()
+		moved, found, err := resumedPlane.cards.loadBrief(brief.ChangeID)
+		require.NoError(t, err)
+		require.True(t, found)
+		moved.Delivery.Commit, moved.Delivery.DesignTarget = genhighbay.RepositoryCommit(quiet), &continuedTarget
+		return resumedPlane.cards.replaceBriefManifest(moved)
+	}()
+	require.NoError(t, err)
 	known, err = resumedPlane.approvedServiceImports(user, repo, "backend", quiet)
 	require.NoError(t, err)
 	require.Len(t, known, 1)

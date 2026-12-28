@@ -54,7 +54,7 @@ func (c *ControlPlane) ContinueRepositoryDesign(
 	if err != nil {
 		return err
 	}
-	claim, err := c.claimContinuedBrief(p.ChangeID, p.Commit, insp, target)
+	claim, err := c.claimContinuedBrief(ctx, p.ChangeID, p.Commit, insp, target)
 	if err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func (c *ControlPlane) ContinueRepositoryDesign(
 // holds for the readiness read from the saved checks. Either this claim or
 // the step after a check of the commit takes the notice, never both.
 func (c *ControlPlane) claimContinuedBrief(
-	changeID string, commit genhighbay.RepositoryCommit,
+	ctx context.Context, changeID string, commit genhighbay.RepositoryCommit,
 	insp repoclass.Inspection, target adoptionTarget,
 ) (briefNotice, error) {
 	c.mu.Lock()
@@ -80,12 +80,32 @@ func (c *ControlPlane) claimContinuedBrief(
 	if !found || brief.Owner != c.team.Owner {
 		return briefNotice{}, genhighbay.MakeNotFound(errors.New("there is no saved request for this change"))
 	}
-	reading, err := c.currentInspectedAdoption(insp, target)
+	record, _, err := c.cards.loadWorkflow(changeID)
 	if err != nil {
 		return briefNotice{}, err
 	}
-	if target.Commit != commit || !brief.awaitsReadinessNotice(reading.adoption) ||
-		!c.belongsToTarget(brief, reading.migration, target) {
+	work, err := c.cards.classifyArchitectureBrief(brief, record)
+	if err != nil {
+		return briefNotice{}, err
+	}
+	switch work.state {
+	case architectureBriefRepair:
+		if err := work.checkCheckout(ctx, brief); err != nil {
+			return briefNotice{}, err
+		}
+		if work.commit != commit || work.notice(brief) != "continue" {
+			return briefNotice{}, staleContinueNotice()
+		}
+	case architectureBriefOrdinary:
+		reading, err := c.currentInspectedAdoption(insp, target)
+		if err != nil {
+			return briefNotice{}, err
+		}
+		if target.Commit != commit || !brief.awaitsReadinessNotice(reading.adoption) ||
+			!c.belongsToTarget(brief, reading.migration, target) {
+			return briefNotice{}, staleContinueNotice()
+		}
+	default:
 		return briefNotice{}, staleContinueNotice()
 	}
 	claim, _ := brief.claimBriefNotice(false)

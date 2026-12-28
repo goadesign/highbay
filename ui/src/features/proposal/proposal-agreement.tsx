@@ -4,6 +4,7 @@ import {
   Alert, Button, DesignCheckLocation, DetailPane, ExternalBranchRecoveryLink, Ledger, LedgerRow, LinkButton, ModalDialog,
   WorkspaceLink, WorkspaceWriteButton, type DocumentEdits,
 } from "../../ui";
+import { architectureRepairTargetKey } from "../../domain/drawing-review";
 import { designCheckLines } from "../../domain/design-path";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import type { EarlierRequestLink, EarlierRequestStates } from "../../domain/earlier-requests";
@@ -11,9 +12,17 @@ import {
   EarlierRequestBlockers, earlierRequestConsequence, earlierRequestKinds, type EarlierRequestBlockerIDs,
 } from "./earlier-request-blockers";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
-import type { ServicePlacement, StudioAgreementBlocker, StudioAgreementReadiness, StudioFlow, StudioSnapshot, TeamRoleState } from "../../types";
+import type {
+  ServicePlacement, StudioAgreementBlocker, StudioAgreementReadiness, StudioFlow, StudioSnapshot, TeamRoleState,
+} from "../../types";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import { ProgramAdoptionReview } from "./program-adoption-review";
+import {
+  architectureNeedsReview, architectureOnlyAgreementBlocker,
+  ProposalArchitectureReview, type AgreementArchitecture,
+} from "./proposal-architecture";
+
+export type { AgreementArchitecture };
 
 // AgreementBuildEffect names what pressing Agree does beyond saving the
 // agreement: start a new build, add to the open build, or save agreement alone.
@@ -42,6 +51,7 @@ export interface ProposalAgreementProps {
     onAskArchitect?: () => void;
   };
   blocker?: { message: string; onOpenChecks?: React.MouseEventHandler<HTMLButtonElement> };
+  architecture?: AgreementArchitecture;
   launchUnavailable: boolean;
   launchChoices: React.ReactNode;
   buildEffect: AgreementBuildEffect;
@@ -62,8 +72,8 @@ export interface ProposalAgreementProps {
   onRequestUpdate?: () => void;
   holdFirst: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
-  onAgree: (waivedReviewID?: string) => void;
-  onHold?: () => void;
+  onAgree: (waivedReviewID?: string, keepArchitecture?: boolean) => void;
+  onHold?: (keepArchitecture?: boolean) => void;
   walkAction?: React.ReactNode;
   moreActions?: React.ReactNode;
   reassurance?: string;
@@ -93,20 +103,54 @@ export function pendingReviewText(
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
 export function ProposalAgreement(props: ProposalAgreementProps & { prominent: boolean }) {
   const {
-    state, reviewID, reviewStatus, reviewDelivery, prominent, availability, pending, admission, blocker, launchUnavailable, launchChoices, buildEffect, includes, coverage, newServiceCode, waiting,
+    state, reviewID, reviewStatus, reviewDelivery, prominent, availability, pending, admission, blocker, architecture,
+    launchUnavailable, launchChoices, buildEffect, includes, coverage, newServiceCode, waiting,
     holdFirst, onNavigate, onAgree, onHold, onRequestUpdate, walkAction, moreActions, reassurance, request,
   } = props;
   const { flows, changeID, revision, saved, walk } = coverage;
-  const ready = state === "ready" && blocker === undefined;
-  const reviewing = state === "skeptic_running" && blocker === undefined;
+  // Explicit architecture consent stays strictly in memory for the exact
+  // proposal revision, commit, and separate drawing-review target on screen.
+  const repairTargetKey = architectureRepairTargetKey(architecture?.evidence?.separate_repair);
+  const archScope = JSON.stringify([changeID, revision, architecture?.expectedCommit ?? "", repairTargetKey]);
+  const [archConsent, setArchConsent] = useState({ scope: archScope, keep: false });
+  if (archConsent.scope !== archScope) setArchConsent({ scope: archScope, keep: false });
+  const keepArchitecture = archConsent.scope === archScope && archConsent.keep;
+  const showArchitecture = architecture !== undefined &&
+    architectureNeedsReview(architecture.evidence, architecture.blockers);
+  const onlyArchChoice = architecture === undefined ? undefined
+    : architectureOnlyAgreementBlocker(architecture.blockers);
+  const archRepairBlocker = architecture?.blockers.find(({ kind }) => kind === "architecture_repair");
+  // Keep accessible aria-describedby guidance on disabled Agree while omitting
+  // redundant visible copy only when Architecture review above already shows
+  // the sole remaining repair or unchecked consent action.
+  const archBlockerShownAbove = showArchitecture && blocker === undefined &&
+    (archRepairBlocker !== undefined || (onlyArchChoice !== undefined && !keepArchitecture));
+  const effectiveBlocker = blocker ?? (
+    archRepairBlocker !== undefined ? { message: archRepairBlocker.message }
+      : onlyArchChoice !== undefined && !keepArchitecture ? { message: onlyArchChoice.choiceBlocker.message }
+        : undefined
+  );
+  const unlockedByArchConsent = onlyArchChoice !== undefined && keepArchitecture && effectiveBlocker === undefined;
+  const effectiveState = unlockedByArchConsent
+    ? onlyArchChoice.skepticRunning ? "skeptic_running" : "ready"
+    : state;
+  const ready = effectiveState === "ready" && effectiveBlocker === undefined;
+  const reviewing = effectiveState === "skeptic_running" && effectiveBlocker === undefined;
+  const submitKeepArchitecture = unlockedByArchConsent ? true : undefined;
   const reviewNote = reviewing ? pendingReviewText(reviewStatus, reviewDelivery)
     : ready && (reviewStatus === "reviewed" || reviewStatus === "same_model_family") ? "Review complete." : undefined;
-  const [controls, setControls] = useState({ revision, reviewID, reviewing, early: false, expanded: false });
+  const [controls, setControls] = useState<{
+    revision: string;
+    reviewID?: StudioAgreementReadiness["review_id"];
+    reviewing: boolean;
+    early: HTMLButtonElement | null;
+    expanded: boolean;
+  }>({ revision, reviewID, reviewing, early: null, expanded: false });
   // A replacement proposal can begin review before the page sees the earlier review end.
   if (controls.revision !== revision || controls.reviewID !== reviewID || controls.reviewing !== reviewing) {
-    setControls({ revision, reviewID, reviewing, early: false, expanded: false });
+    setControls({ revision, reviewID, reviewing, early: null, expanded: false });
   }
-  const earlyOpen = reviewing && reviewID !== undefined && controls.reviewID === reviewID && controls.early;
+  const earlyOpen = reviewing && reviewID !== undefined && controls.reviewID === reviewID && controls.early !== null;
   // filesPane names the one adopted program whose files pane is open, for
   // the revision on screen: opening another program's files replaces it,
   // so Close never reveals an earlier program's pane.
@@ -119,6 +163,8 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     unreadable: useId(), missing: useId(),
   };
   const feedback = useRef<HTMLDivElement>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const agreeButton = useRef<HTMLButtonElement>(null);
   const message = admission?.message;
   useLayoutEffect(() => {
     if (message !== undefined && document.activeElement === document.body) feedback.current?.focus({ preventScroll: true });
@@ -132,7 +178,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     </div>}
     <EarlierRequestBlockers waiting={waiting} ids={earlierIDs} onNavigate={onNavigate} onRequestUpdate={onRequestUpdate} />
   </>;
-  const unfinishedFlows = agreementUnfinishedFlows(props);
+  const unfinishedFlows = agreementUnfinishedFlows({ ...props, state: effectiveState, blocker: effectiveBlocker });
   const qualifiers = flowTitleQualifiers(flows, (flow) => flow.key);
   const describesCoverage = unfinishedFlows.length > 0 ? coverageID : undefined;
   // A disabled Agree is described by what it waits for, the label of each
@@ -145,7 +191,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const currentFlowKey = walk?.kind === "flow" ? walk.flowKey : undefined;
   const otherFlows = unfinishedFlows.filter((flow) => flow.key !== currentFlowKey);
   const currentUnfinished = otherFlows.length < unfinishedFlows.length;
-  const closeEarlyAgreement = () => setControls({ ...controls, early: false, expanded: false });
+  const closeEarlyAgreement = () => setControls({ ...controls, early: null, expanded: false });
   const openUnfinishedFlow = (address: WorkspaceAddress) => {
     closeEarlyAgreement();
     onNavigate(address);
@@ -193,20 +239,20 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     : buildEffect === "agree_only" ? "Agree without review"
     : "Start build";
   const hold = !ready || onHold === undefined ? null : <WorkspaceWriteButton variant={holdFirst ? prominent ? "primary" : "secondary" : "ghost"}
-    availability={availability} aria-describedby={describesAgree} onClick={onHold}>
+    availability={availability} aria-describedby={describesAgree} onClick={() => onHold(submitKeepArchitecture)}>
     Agree for after this build
   </WorkspaceWriteButton>;
   const preferHold = holdFirst && hold !== null;
-  const agree = blocker !== undefined ? (
+  const agree = effectiveBlocker !== undefined ? (
     <Button variant={prominent ? "primary" : "secondary"} disabled aria-describedby={blockerID}>
       {agreeLabel}
     </Button>
-  ) : ready ? <WorkspaceWriteButton variant={preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary"}
+  ) : ready ? <WorkspaceWriteButton ref={agreeButton} variant={preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary"}
     availability={availability} disabled={pending === undefined && launchUnavailable} busy={pending !== undefined}
-    aria-describedby={describesAgree} onClick={() => onAgree()}>
+    aria-describedby={describesAgree} onClick={() => onAgree(undefined, submitKeepArchitecture)}>
     {pending === "saving" ? "Saving agreement…" : pending === "adding" ? "Adding to build…" : agreeLabel}
   </WorkspaceWriteButton> : reviewing && reviewID !== undefined ? <WorkspaceWriteButton variant="secondary" availability={availability} aria-describedby={describesAgree}
-    onClick={() => setControls({ ...controls, early: true, expanded: false })}>
+    onClick={(event) => setControls({ ...controls, early: event.currentTarget, expanded: false })}>
     Agree without review
   </WorkspaceWriteButton> : null;
   const agreementAction = preferHold ? hold : agree;
@@ -228,10 +274,31 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     </div>
     {walkAction}
   </div>;
-  if (agree === null && walkAction === undefined && moreActions === undefined && newServiceCode.length === 0) return null;
+  if (agree === null && walkAction === undefined && moreActions === undefined && newServiceCode.length === 0 && !showArchitecture) return null;
   const newServices = newServiceCode.filter((placement) => placement.adopted_command_file_count === undefined);
 
-  return <div className="proposal-agreement">
+  return <div className="proposal-agreement" ref={container} tabIndex={-1}>
+    {showArchitecture && architecture !== undefined ? (
+      <ProposalArchitectureReview
+        changeID={changeID}
+        revision={revision}
+        expectedCommit={architecture.expectedCommit}
+        visit={architecture.visit}
+        architecture={architecture.evidence}
+        drawings={architecture.drawings}
+        blockers={architecture.blockers}
+        availability={availability}
+        prominent={prominent}
+        canAcceptArchitecture={onlyArchChoice !== undefined && blocker === undefined}
+        keepArchitecture={keepArchitecture}
+        onToggleKeepArchitecture={(keep) => setArchConsent({ scope: archScope, keep })}
+        onRequestDesignChange={architecture.onRequestDesignChange}
+        designAddress={architecture.designAddress}
+        onNavigate={onNavigate}
+        request={request}
+        onRefresh={architecture.onRefresh}
+      />
+    ) : null}
     {earlyOpen ? null : coverageNote}
     {reviewNote === undefined ? null : <p className="proposal-agreement-note" role="status">{reviewNote}</p>}
     {pending === undefined || ready ? null : <p role="status">{pending === "saving" ? "Saving agreement…" : "Adding to build…"}</p>}
@@ -251,14 +318,16 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
       {walkFirst ? walkAction : agreementAction}
       {walkFirst ? agreementAction : walkAction}
-      {blocker !== undefined ? (
+      {effectiveBlocker === undefined ? null : archBlockerShownAbove ? (
+        <span id={blockerID} className="highbay-visually-hidden">{effectiveBlocker.message}</span>
+      ) : (
         <div id={blockerID} className="proposal-agreement-note proposal-agreement-reason">
-          <span>{blocker.message}</span>
-          {blocker.onOpenChecks === undefined ? null : (
-            <LinkButton variant="text" aria-haspopup="dialog" onClick={blocker.onOpenChecks}>View design checks</LinkButton>
+          <span>{effectiveBlocker.message}</span>
+          {effectiveBlocker.onOpenChecks === undefined ? null : (
+            <LinkButton variant="text" aria-haspopup="dialog" onClick={effectiveBlocker.onOpenChecks}>View design checks</LinkButton>
           )}
         </div>
-      ) : null}
+      )}
     </div>}
     {alternateAgreement === null && moreActions === undefined ? null : <div className="workspace-actions">
       {alternateAgreement}
@@ -280,9 +349,11 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     <ModalDialog id="workspace-agree-early" open={earlyOpen}
       title={earlyTitle}
       availability={availability}
+      opener={earlyOpen ? controls.early ?? undefined : undefined}
+      returnFocusTo={() => feedback.current ?? (agreeButton.current?.matches(":disabled") ? null : agreeButton.current) ?? container.current}
       onClose={closeEarlyAgreement} footer={<>
         <WorkspaceWriteButton variant="secondary" availability={availability} disabled={launchUnavailable} aria-describedby={describesCoverage}
-          onClick={() => { if (earlyOpen) { closeEarlyAgreement(); onAgree(reviewID); } }}>{earlyConfirmLabel}</WorkspaceWriteButton>
+          onClick={() => { if (earlyOpen) { closeEarlyAgreement(); onAgree(reviewID, submitKeepArchitecture); } }}>{earlyConfirmLabel}</WorkspaceWriteButton>
         <Button variant="primary" onClick={closeEarlyAgreement}>Back to proposal</Button>
       </>}>
       <p>This accepts the proposal now. If the Skeptic reports findings later, you can read them in Validate.</p>

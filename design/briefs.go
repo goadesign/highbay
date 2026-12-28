@@ -123,7 +123,7 @@ var BriefProgress = Type("BriefProgress", String, func() {
 var BriefDelivery = Type("BriefDelivery", func() {
 	Description("Highbay's notification of the Architect for a saved request made against an existing repository.")
 	Extend(RepositoryScope)
-	Attribute("kept_service_imports", Int, "Number of existing service boundary exceptions the owner chose to keep at the starting commit. Present only for leave_as_is.", func() {
+	Attribute("kept_service_imports", Int, "Number of existing service boundary exceptions the owner chose to keep at the passing baseline they reviewed. This count describes that review when the request continues on a newer commit. Present only for leave_as_is.", func() {
 		Minimum(1)
 	})
 	Attribute("state", String, "Notification progress. Saved means the person saved the request with these choices without planning or starting it: nothing runs and the Architect is not told. Queued waits for the request's checks. Retry means the server could not confirm delivery.", func() {
@@ -178,11 +178,21 @@ var ArchitectBrief = Type("ArchitectBrief", func() {
 	Attribute("next_action", BriefNextActionOutcome, "Who acts next on this brief and the exact step, derived from its pending corrections and repository setup. Available to the Architect when the brief has a next step. The Skeptic's read does not return it.")
 	Attribute("repository_scope", RepositoryScope, "The repository commit and any service the owner selected for this request. For a selected plain Go program, name its package_dir as commandPackage in the service's Model container and name a free implementationPackage for the new service.")
 	Attribute("repository_documents", RepositoryDocumentWindow, "Committed Markdown references for the Architect, using the authorized repository scope when present.")
+	Attribute("repair_drawings", RepairDrawingEvidence, "For an active separate drawing review, the exact starting gaps, the proposal to use when continuing the catalog, and the private draft folder for the Architect.")
 	Attribute("outcomes", BriefOutcomes, "The saved design direction, returned to the Architect after they report it.")
 	Attribute("revision", Int64, "Pass as previous_revision to record_brief_outcomes and as outcomes_revision to propose_change. It changes whenever the direction or its corrections change, and whenever the request's repository scope changes, such as a start on another commit.", func() {
 		Minimum(0)
 	})
 	Required("change_id", "brief", "attachments", "revision")
+})
+
+// RepairDrawingEvidence gives a separate repair its exact saved drawing scope.
+var RepairDrawingEvidence = Type("RepairDrawingEvidence", func() {
+	Description("The drawing gaps Highbay found in the committed design behind the owner's proposal. Continue architecture_repair_gaps in read_design_detail with this proposal and the cursor from gaps.")
+	Attribute("proposal", StudioSourceRevision, "The feature proposal whose exact starting design established the repair.")
+	Attribute("gaps", DesignEvidencePage, "First references for the missing drawings, service containers, and connections. Open an item for its full keys or continue the catalog if a cursor is present.")
+	Attribute("draft_folder", String, "The writable design source for this drawing review, prepared from its starting commit. Only the Architect receives this path.", func() { MinLength(1) })
+	Required("proposal", "gaps")
 })
 
 // BegunChange identifies the new change the Architect opened from the user's chat request.
@@ -353,7 +363,7 @@ func briefMethods() {
 		Result(ArchitectBrief)
 		Error("not_found", ErrorResult, "The caller has no saved brief with this change identifier.")
 		Error("unprocessable", ErrorResult, "The owner selected migration before this feature can be read for design.")
-		Tool("get_brief", "Read the saved request, attachments, and current direction. Follow next_action when present, including any saved correction to address before drafting. Use the returned outcomes revision when reporting direction or proposing against a corrected brief.")
+		Tool("get_brief", "Read the saved request, attachments, and current direction. A separate drawing review includes the starting gaps and, for the Architect, draft_folder to edit for refresh_drawing_review. Follow next_action when present, including any saved correction to address before drafting. Use the returned outcomes revision when reporting direction or proposing against a corrected brief.")
 		HTTP(func() {
 			POST("/changes/briefs/{change_id}/open")
 			Response(StatusOK)
