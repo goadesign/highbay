@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090d16" />
-  <meta name="highbay-model-viewer" content="v1.17.2 90999ff4fbc541d3d49089db1558e5135af561ef675d4722bd549558ce192e89" />
+  <meta name="highbay-model-viewer" content="v1.17.3 87170523a103c404b77d43d1edc950833d904929ea910f79529f5fddc73fa6e5" />
   <!-- ELK license from the pinned Model viewer
 # Eclipse Public License - v 2.0
 
@@ -92423,7 +92423,7 @@ let w2 = { name: f2.name, description: u2.description, version: n2.version, elem
 f2.metadata = w2;
 let g2 = h3 ? [...b3].map((n3) => ({ id: n3 })) : u2.elements;
 if (!g2) return f2;
-let p2 = {};
+let p2 = {}, m2;
 if (s16 == "deploymentViews" || s16 == "containerViews") u2.elements.forEach((n3) => {
 let t3 = c2.get(n3.id);
 t3?.parent && (p2[t3.parent.id] = !0);
@@ -92433,9 +92433,12 @@ let t3 = c2.get(n3.id)?.parent;
 t3?.components && (t3.id === u2.containerId || u2.externalContainersBoundariesVisible) && (u2.elements.some((n4) => n4.id === t3.id) || (p2[t3.id] = !0));
 });
 else if (u2.softwareSystemId && !h3) u2.elements.find((n3) => n3.id == u2.softwareSystemId) || (p2[u2.softwareSystemId] = !0);
-else if (s16 == "systemLandscapeViews") {
-let t3 = { id: "__enterprise__", ...n2.model.enterprise };
-c2.set(t3.id, t3), n2.model.people && n2.model.people.filter((n3) => n3.location != "External").forEach((n3) => n3.parent = t3), n2.model.softwareSystems && n2.model.softwareSystems.filter((n3) => n3.location != "External").forEach((n3) => n3.parent = t3), p2[t3.id] = !0;
+else if (s16 == "systemLandscapeViews" && n2.model.enterprise) {
+let t3 = u2.elements.filter((n3) => {
+let t4 = c2.get(n3.id);
+return t4 !== void 0 && t4.location !== "External";
+});
+m2 = { name: n2.model.enterprise.name, members: t3.map((n3) => n3.id) };
 }
 g2.forEach((t3) => {
 if (p2[t3.id]) return;
@@ -92454,7 +92457,7 @@ return { href: "?id=".concat(n4), exportHref: "".concat(e4).concat(n4, ".svg") }
 if (n3?.url) return { href: n3.url, exportHref: n3.url };
 }(e3, i3, r2)), e3 && w2.elements.push({ id: e3.id, tags: e3.tags, location: e3.location, properties: e3.properties, elementViewKey: i3, technology: e3.technology, url: e3.url });
 });
-let m2 = [];
+let v3 = [];
 if (Array.isArray(u2.relationships)) {
 let t3 = /* @__PURE__ */ new Map(), e3 = /* @__PURE__ */ new Map();
 if (s16 === "dynamicViews") for (let { id: n3 } of u2.relationships) t3.set(n3, (t3.get(n3) ?? 0) + 1);
@@ -92488,25 +92491,25 @@ let i4 = "".concat(encodeURIComponent(t5), ":").concat(e4), r4 = (n5) => "step:"
 return { id: r4(n4.id), key: n4.key && r4(n4.key), legacyIds: n4.legacyIds?.map(r4), relationship: n4 };
 }(d3, n3, c3);
 }
-m2.push(w3);
+v3.push(w3);
 let g3 = f2.addEdge(w3.id, r3.sourceId, r3.destinationId, b4, h3 ? void 0 : i3.vertices, o4);
 l2 && l2.push({ kind: "link", edge: g3, order: i3.order, text: [i3.description || r3.description, r3.technology && "[".concat(r3.technology, "]")].filter(Boolean).join(" "), asynchronous: r3.interactionStyle === "Asynchronous", response: i3.response === !0 });
 });
 }
-let v3 = (n3) => {
+let y2 = (n3) => {
 let t3 = 0;
 for (let e3 = n3.parent; e3; e3 = e3.parent) t3++;
 return t3;
 };
-if (Object.keys(p2).map((n3) => c2.get(n3)).sort((n3, t3) => v3(n3) > v3(t3) ? -1 : 1).forEach((t3) => {
+if (Object.keys(p2).map((n3) => c2.get(n3)).sort((n3, t3) => y2(n3) > y2(t3) ? -1 : 1).forEach((t3) => {
 let e3 = {};
 if (s16 == "deploymentViews") {
 let i4 = c2.get(t3.id);
 e3 = Yt(n2, i4.tags.split(","), { background: "none", color: k.fill });
 }
-let i3 = u2.elements.map((n3) => c2.get(n3.id)).filter((n3) => !(!n3 || n3.parent !== t3 || s16 === "systemLandscapeViews" && t3.id === "__enterprise__" && n3.location === "External")).map((n3) => n3.id);
+let i3 = u2.elements.map((n3) => c2.get(n3.id)).filter((n3) => n3 && n3.parent === t3).map((n3) => n3.id);
 i3.length > 0 && f2.addGroup(t3.id, t3.name, i3, e3);
-}), f2.identities = { nodes: f2.nodes().map((n3) => ee(n3.id, c2.get(n3.id))), edges: m2 }, l2) {
+}), m2 && m2.members.length > 0 && f2.addGroup("__enterprise__", m2.name, m2.members, {}), f2.identities = { nodes: f2.nodes().map((n3) => ee(n3.id, c2.get(n3.id))), edges: v3 }, l2) {
 let n3 = /* @__PURE__ */ new Map();
 for (let { elementId: t3, order: e3, text: i3 } of u2.notes ?? []) {
 let r3 = c2.get(t3), a3 = "".concat(encodeURIComponent(r3.key || t3), ":").concat(encodeURIComponent(e3)), o4 = (n3.get(a3) ?? 0) + 1;
@@ -92519,9 +92522,9 @@ var t3;
 }).sort(et).map(({ step: n5 }) => n5);
 }(l2), f2.edges = f2.sequence.flatMap((n4) => n4.kind === "link" ? [n4.edge] : []), f2.nodesMap = new Map(f2.sequence.flatMap(Kn).map((n4) => [n4.id, n4])), f2;
 }
-let y2 = yt(t2, f2.id);
-if (y2) {
-let n3 = Mt(y2, f2.identities);
+let E2 = yt(t2, f2.id);
+if (E2) {
+let n3 = Mt(E2, f2.identities);
 f2.init({ ...n3.layout, ...n3.unmatched });
 } else f2.init();
 return f2;
