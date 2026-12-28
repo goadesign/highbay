@@ -90,34 +90,51 @@ var (
 	}
 )
 
-// TestStudioBuildCombinesProjectAndDesignChecksums builds an agreement whose
-// generator needs checksums recorded with the draft. The base commit supplies
-// other checksums that must also remain in the generated build.
+// TestStudioBuildCombinesProjectAndDesignChecksums reads the generated Build's
+// checksum file. It keeps the project file byte for byte when the design needs
+// nothing new and adds any checksums the generator needs from the draft.
 func TestStudioBuildCombinesProjectAndDesignChecksums(t *testing.T) {
 	t.Parallel()
-	repo, _, cp := newStudioBuildHarness(t)
 	files, evaluation, dependencies, goMod := studioTwoServiceDesign(t)
 	files["go.sum"] = studioBuildSeed.goSum
 	const goaPrefix = "goa.design/goa/v3 "
-	const projectSum = "example.com/unrelated v1.0.0/go.mod h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-	lines := strings.Split(strings.TrimSpace(studioBuildSeed.goSum), "\n")
-	baseLines := slices.DeleteFunc(lines, func(line string) bool { return strings.HasPrefix(line, goaPrefix) })
-	baseSum := strings.Join(append(baseLines, projectSum), "\n") + "\n"
-	require.Contains(t, files["go.sum"], goaPrefix)
-	require.NotContains(t, baseSum, goaPrefix)
-	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), []byte(baseSum), 0o600))
-	productionBuildGit(t, repo, "add", "go.sum")
-	productionBuildGit(t, repo, "commit", "-m", "Save project checksums")
-	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
-	card := confirmStudioChange(t, cp, "chg-sums", base, files, goMod, dependencies, evaluation)
-	_, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	const projectSum = "zz.example/unrelated v1.0.0/go.mod h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+	designLines := strings.Split(strings.TrimSpace(studioBuildSeed.goSum), "\n")
+	projectLines := append([]string{projectSum}, designLines...)
+	unchanged := strings.Join(projectLines, "\n") + "\n"
+	needsDraftLines := slices.DeleteFunc(slices.Clone(projectLines), func(line string) bool {
+		return strings.HasPrefix(line, goaPrefix)
 	})
-	require.NoError(t, err, "the real generator needs the draft checksums in readonly module mode")
-	waitForGitRef(t, repo, testwriter.BaseBranch(1, 0))
-	got := productionBuildGit(t, repo, "show", testwriter.BaseBranch(1, 0)+":go.sum")
-	assert.Contains(t, got, goaPrefix)
-	assert.Contains(t, got, projectSum)
+	needsDraft := strings.Join(needsDraftLines, "\n") + "\n"
+	slices.Sort(projectLines)
+	combined := strings.Join(projectLines, "\n") + "\n"
+	require.Contains(t, files["go.sum"], goaPrefix)
+	require.NotContains(t, needsDraft, goaPrefix)
+	require.NotEqual(t, combined, unchanged, "the project checksum order must differ from sorted order")
+	for _, tc := range []struct {
+		name, project, want string
+	}{
+		{"unchanged", unchanged, unchanged},
+		{"needed_from_draft", needsDraft, combined},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, _, cp := newStudioBuildHarness(t)
+			require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), []byte(tc.project), 0o600))
+			productionBuildGit(t, repo, "add", "go.sum")
+			productionBuildGit(t, repo, "commit", "-m", "Save project checksums")
+			base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+			card := confirmStudioChange(t, cp, "chg-sums", base, files, goMod, dependencies, evaluation)
+			_, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
+				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			})
+			require.NoError(t, err)
+			generated := waitForGitRef(t, repo, "refs/heads/"+testwriter.BaseBranch(1, 0))
+			got, found, err := readGitBlob(t.Context(), repo, generated, "go.sum")
+			require.NoError(t, err)
+			require.True(t, found)
+			assert.Equal(t, tc.want, string(got))
+		})
+	}
 }
 
 // TestStudioBuildTwoServicesSequentialAndOwnership verifies that |S| == 2
