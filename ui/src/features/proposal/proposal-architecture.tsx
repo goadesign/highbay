@@ -482,7 +482,8 @@ export function ProposalArchitectureReview({
       <div className="proposal-architecture-header">
         <h3 ref={sectionHeadingRef} className="proposal-architecture-title" tabIndex={-1}>Architecture review</h3>
         <ArchitectureStatusBadge repair={repair} hasEvidenceBlocker={hasEvidenceBlocker}
-          hasStandaloneRepairBlocker={standaloneRepairBlocker} />
+          hasStandaloneRepairBlocker={standaloneRepairBlocker}
+          architectNeedsStart={onOpenModels !== undefined} />
       </div>
 
       {/* Standalone architecture_repair blocker (closed/invalid drawing review or post-abandon checkout drift) */}
@@ -504,7 +505,7 @@ export function ProposalArchitectureReview({
       {linkedRepairID === undefined ? null : (
         <div className="proposal-architecture-repair">
           <p id={repairDescriptionID} className="proposal-architecture-copy">
-            {drawingReviewDescription(repair, hasInheritedImports, onOpenModels !== undefined)}
+            {drawingReviewDescription(repair, inheritedCount, onOpenModels !== undefined)}
           </p>
           <div className="workspace-actions">
             {repair?.type === "ready_to_continue" ? (
@@ -535,7 +536,8 @@ export function ProposalArchitectureReview({
                 {repair.value.notice === "retry" ? "Retry notification" : "Send to Architect"}
               </WorkspaceWriteButton>
             ) : repair?.type === "revising_feature" && onOpenModels !== undefined ? (
-              <Button ref={recoverActionFocus} variant="secondary" availability={availability} disabled={busy}
+              <Button ref={recoverActionFocus} variant={repairActionProminent ? "primary" : "secondary"}
+                availability={availability} disabled={busy} aria-describedby={repairDescriptionID}
                 onClick={(event) => onOpenModels(event.currentTarget)}>
                 Open Models
               </Button>
@@ -719,14 +721,15 @@ export function ProposalArchitectureReview({
 }
 
 // ArchitectureStatusBadge highlights active drawing review or missing-evidence states.
-function ArchitectureStatusBadge({ repair, hasEvidenceBlocker, hasStandaloneRepairBlocker }: {
+function ArchitectureStatusBadge({ repair, hasEvidenceBlocker, hasStandaloneRepairBlocker, architectNeedsStart }: {
   repair?: ProposalArchitecture["separate_repair"];
   hasEvidenceBlocker: boolean;
   hasStandaloneRepairBlocker: boolean;
+  architectNeedsStart: boolean;
 }) {
   if (hasEvidenceBlocker) return <Badge variant="warning">Missing drawings</Badge>;
   if (hasStandaloneRepairBlocker) return <Badge variant="warning">Drawing review blocked</Badge>;
-  const step = drawingReviewStep(repair);
+  const step = drawingReviewStep(repair, architectNeedsStart);
   return step === undefined ? null : <Badge variant={step.variant}>{step.badge}</Badge>;
 }
 
@@ -824,11 +827,13 @@ function keepConsentLabel(originalGap: boolean, inheritedCount: number | undefin
 // someone can advance the accepted drawing review without rewinding Git.
 function drawingReviewDescription(
   repair: ProposalArchitecture["separate_repair"] | undefined,
-  hasInheritedImports: boolean,
+  inheritedCount: number | undefined,
   architectNeedsStart: boolean,
 ): React.ReactNode {
-  const continueImportNote = hasInheritedImports ? " Continuing doesn’t accept any import exceptions." : "";
-  const refreshImportNote = hasInheritedImports ? " Refreshing doesn’t accept any import exceptions." : "";
+  const hasInheritedImports = inheritedCount !== undefined && inheritedCount > 0;
+  const exceptionsNoun = inheritedCount === 1 ? "the import exception below" : "the import exceptions below";
+  const continueImportNote = hasInheritedImports ? ` Continuing won’t accept ${exceptionsNoun}.` : "";
+  const refreshImportNote = hasInheritedImports ? ` Refreshing won’t accept ${exceptionsNoun}.` : "";
   switch (repair?.type) {
     case "waiting":
       return repair.value.in_open_build

@@ -35424,7 +35424,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     for (const [reason, expectPattern, expectRefresh] of [
       ["operator_evaluator", /operator-run verification checks.*include them with this feature instead\./, false],
       ["test_layout", /can’t use this repository’s existing test suite layout.*Commit a compatible Highbay test suite layout, then refresh this proposal/, false],
-      ["invalid_inventory", /saved service inventory couldn’t be read.*Commit a valid service inventory, then refresh this proposal/, false],
+      ["invalid_inventory", /Highbay can’t read the service inventory or match it to this design\. Commit a corrected inventory, then refresh the proposal\./, false],
       ["missing_service_command", /missing the runnable command.*Commit that command, then refresh this proposal/, false],
       ["generation_version", /needs an exact version to create the test module.*Install Highbay from a tag or a published commit\./, false],
       ["prerequisites_unavailable", /couldn’t check whether this project is ready/, true],
@@ -35774,7 +35774,8 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     const continueDescription = document.getElementById(continueBtn.getAttribute("aria-describedby"));
     assert.equal(continueBtn.getAttribute("data-variant"), "primary",
       "Continue this feature takes primary emphasis when Agreement is prominent");
-    assert.match(continueDescription?.textContent ?? "", /Continue to have the Architect update your proposal with the merged drawings\. Continuing doesn’t accept any import exceptions\./);
+    assert.match(continueDescription?.textContent ?? "", /Continue to have the Architect update your proposal with the merged drawings\. Continuing won’t accept the import exceptions below\./);
+    assert.doesNotMatch(continueDescription?.textContent ?? "", /any import exceptions/, "scopes note to this proposal's exceptions");
     assert.ok(continueDescription.parentElement.contains(continueBtn), "the explanation stays beside its action");
     assertAppearsBefore(host.textContent, "Continue this feature", "Original proposal",
       "current review action comes before earlier proposal evidence");
@@ -35852,7 +35853,8 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     assert.match(host.textContent, /Drawings merged outside Highbay/);
     assert.match(extCopy, /The Architect will update this proposal using main at 4444444\./);
     assert.equal(extCopy.match(/main at 4444444/g)?.length, 1, "external_merge names branch and commit once only");
-    assert.match(extCopy, /Refreshing doesn’t accept any import exceptions\./);
+    assert.match(extCopy, /Refreshing won’t accept the import exception below\./);
+    assert.doesNotMatch(extCopy, /any import exceptions/, "scopes note to this proposal's exceptions");
     assert.doesNotMatch(extCopy, /outside Highbay|didn’t verify|never tested|Switch to branch/, "external_merge body avoids repeating badge");
     assert.equal(findBtn("Abandon drawing review"), undefined);
     requestHandler = async () => ({ ok: false, kind: "server", status: 503, message: "Uncertain." });
@@ -35948,6 +35950,9 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
       visit: 24,
     });
     assert.match(host.textContent, /Waiting for the Architect to update this proposal on main at 4444444\./);
+    assert.equal(host.querySelector(".proposal-architecture-header .ui-badge")?.getAttribute("data-variant"), "default",
+      "running Architect keeps Proposal waiting badge neutral");
+    assert.equal(findBtn("Open Models"), undefined, "running Architect hides Open Models");
 
     let openedModels = 0;
     await render({
@@ -35962,10 +35967,33 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
       visit: 24,
     });
     assert.match(host.textContent, /Proposal waiting/);
+    assert.equal(host.querySelector(".proposal-architecture-header .ui-badge")?.getAttribute("data-variant"), "warning",
+      "stopped Architect elevates Proposal waiting badge to warning");
     assert.match(host.textContent, /ready to refresh on main at 4444444, but the Architect isn’t running\. Open Models, then choose Start Architect\./);
     assert.doesNotMatch(host.textContent, /The Architect is updating/, "never contradicts stopped Architect state");
-    await React.act(async () => findBtn("Open Models").click());
+    const openModelsBtn = findBtn("Open Models");
+    assert.equal(openModelsBtn.getAttribute("data-variant"), "primary",
+      "Open Models takes primary emphasis when Agreement is prominent and Architect is stopped");
+    assert.match(document.getElementById(openModelsBtn.getAttribute("aria-describedby"))?.textContent ?? "",
+      /Architect isn’t running\. Open Models, then choose Start Architect\./);
+    await React.act(async () => openModelsBtn.click());
     assert.equal(openedModels, 1, "Open Models invokes callback when Architect is stopped during refresh");
+
+    // Notice owed keeps precedence over stopped Architect on Proposal.
+    await render({
+      evidence: drawingReviewEvidence({
+        separate_repair: {
+          type: "revising_feature",
+          value: { change_id: "chg-repair-1", branch: "main", commit: descendantCommit, continuation_version: "cv-2", notice: "continue" },
+        },
+      }),
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-1", message: "Refreshing." }],
+      onOpenModels: () => { openedModels += 1; },
+      visit: 24,
+    });
+    assert.equal(findBtn("Send to Architect")?.getAttribute("data-variant"), "primary",
+      "Send to Architect keeps primary precedence even when Architect is stopped");
+    assert.equal(findBtn("Open Models"), undefined, "notice owed hides Open Models until notice is sent");
 
     // Standalone drawing-review blocker (no proposal_architecture payload) links back to original feature.
     await render({
@@ -36499,6 +36527,7 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
     prominent = true,
     reload = false,
     visit = 1,
+    onOpenModels = undefined,
   } = {}) => React.act(async () => {
     root.render(React.createElement(WorkspaceReloadContext.Provider, {
       value: reload ? { message: "Reload this page before sending changes.", run() {} } : undefined,
@@ -36525,6 +36554,7 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
         expectedCommit: commit,
         visit,
         designAddress: (position) => ({ kind: "change", id: "chg-feat-1", proposal: { revision: "rev-1", design: position } }),
+        onOpenModels,
         onRefresh: async () => {
           refreshes++;
           return typeof refreshResult === "function" ? refreshResult() : refreshResult;
@@ -36818,6 +36848,15 @@ test("proposal architecture enforces old-tab reload, in-memory offer-scoped cons
     nextResponse = { ok: false, kind: "server", status: 503, message: "Uncertain." };
     await React.act(async () => { buttonNamed("Refresh proposal").click(); });
     assert.equal(host.querySelector('[data-primary-action="true"]'), null, "Check status stays secondary when Open in Work leads");
+    await render({
+      visit: 4,
+      prominent: false,
+      separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-3", branch: "main", commit: landed, continuation_version: "cv-5", notice: "none" } },
+      blockers: [{ kind: "architecture_repair", target_key: "chg-repair-3", message: "Refreshing." }],
+      onOpenModels: () => {},
+    });
+    assert.equal(buttonNamed("Open Models")?.getAttribute("data-variant"), "secondary", "Open Models renders as secondary when Open in Work leads");
+    assert.equal(host.querySelector('[data-primary-action="true"]'), null, "Open Models stays secondary when Open in Work leads");
     await render({ visit: 4, prominent: false });
     await React.act(async () => { box().click(); });
     assert.equal(host.querySelector('[data-primary-action="true"]'), null, "Agree and Review drawings separately stay secondary when Open in Work leads");
@@ -36884,7 +36923,14 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
   const merged = "b".repeat(40);
   const navigations = [];
 
-  const renderBoth = ({ separateRepair, inNeedsYou, deferral } = {}) => {
+  const runningGuide = [{
+    role: "guide", handle: "architect-1", state: "working", availability: "running", has_terminal: true,
+  }];
+  const stoppedGuide = [{
+    role: "guide", handle: "architect-1", state: "ended", availability: "stopped", has_terminal: false,
+  }];
+
+  const renderBoth = ({ separateRepair, inNeedsYou, deferral, roles = [] } = {}) => {
     const change = {
       change_id: "chg-feat-1",
       summary: "Keep refunds bounded",
@@ -36905,7 +36951,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
       target_branch: "main",
       target_branch_commit: commit,
       has_current_design: true,
-      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles },
       activity: [],
       designing: [
         change,
@@ -36942,7 +36988,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
           changes: workspace.designing,
           designing: workspace.designing,
           unreadable: [],
-          roles: [],
+          roles,
           messages: [],
           statusUnknown: false,
           disconnected: false,
@@ -36963,17 +37009,18 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
 
   try {
     // 1. Passive states: Work names the wait and opens the exact proposal; Needs you stays absent.
-    for (const [separateRepair, expectedLabel] of [
-      [{ type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } }, "Waiting on drawing review"],
-      [{ type: "merge_pending", value: { change_id: "chg-repair-1" } }, "Drawing merge pending"],
-      [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "none" } }, "Proposal waiting"],
+    for (const [separateRepair, expectedLabel, roles] of [
+      [{ type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } }, "Waiting on drawing review", runningGuide],
+      [{ type: "merge_pending", value: { change_id: "chg-repair-1" } }, "Drawing merge pending", runningGuide],
+      [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "none" } }, "Proposal waiting", runningGuide],
     ]) {
       navigations.length = 0;
-      await renderBoth({ separateRepair, inNeedsYou: false });
+      await renderBoth({ separateRepair, inNeedsYou: false, roles });
       const workRow = [...host.querySelectorAll('section[aria-label="Requests and designs"] a')]
         .find((a) => a.textContent.includes("Keep refunds bounded"));
       assert.ok(workRow !== undefined, `Work renders row for ${expectedLabel}`);
       assert.match(workRow.textContent, new RegExp(expectedLabel));
+      assert.doesNotMatch(workRow.textContent, /Start Architect/, "running Architect stays passive without Start Architect");
       assert.doesNotMatch(workRow.textContent, /\bDesign\b/, "passive drawing-review row never falls back to generic Design");
       assert.equal(document.getElementById("highbay-needs-you-toggle"), null, "passive wait stays out of Needs you");
       await React.act(async () => { workRow.click(); });
@@ -36983,7 +37030,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
       }]);
     }
 
-    // 2. Deferred waiting proposal keeps its passive drawing-review step in Work.
+    // 2. Deferred waiting proposals keep their drawing-review step in Work, including Start Architect when stopped.
     await renderBoth({
       separateRepair: { type: "waiting", value: { change_id: "chg-repair-1", in_open_build: false } },
       inNeedsYou: false,
@@ -36993,28 +37040,46 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
       .find((a) => a.textContent.includes("Keep refunds bounded"));
     assert.match(deferredRow.textContent, /Kept for later · Waiting on drawing review/);
 
+    await renderBoth({
+      separateRepair: { type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "none" } },
+      inNeedsYou: false,
+      deferral: { agreement_ready: false, question_keys: [] },
+      roles: stoppedGuide,
+    });
+    const deferredStoppedRow = [...host.querySelectorAll('section[aria-label="Requests and designs"] a')]
+      .find((a) => a.textContent.includes("Keep refunds bounded"));
+    assert.match(deferredStoppedRow.textContent, /Kept for later · Proposal waiting · Start Architect/);
+
     // 3. Actionable states: Work and Needs you agree verbatim, both open the exact proposal,
-    // and Needs you never adds a one-click Continue/Refresh button without reviewing.
-    for (const [separateRepair, expectedLabel] of [
-      [{ type: "ready_to_continue", value: { change_id: "chg-repair-1", branch: "main", commit: merged, landed_commit: merged, continuation_version: "cv-1" } }, "Drawings merged · Continue this feature"],
-      [{ type: "external_merge", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-ext" } }, "Drawings merged outside Highbay · Refresh proposal"],
-      [{ type: "new_checkout", value: { change_id: "chg-repair-1", branch: "feature-b", commit: merged, continuation_version: "cv-new" } }, "Checkout changed · Refresh proposal"],
-      [{ type: "checkout_required", value: { change_id: "chg-repair-1" } }, "Local branch needed"],
-      [{ type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit, in_open_build: false } }, "Checkout changed"],
-      [{ type: "landing_unavailable", value: { change_id: "chg-repair-1" } }, "Drawing review status unavailable"],
-      [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "continue" } }, "Proposal waiting · Send to Architect"],
-      [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "retry" } }, "Proposal waiting · Retry notification"],
+    // stopped Architect surfaces Start Architect when notice is settled, notice owed keeps precedence,
+    // and Needs you never adds a one-click Continue/Refresh button or duplicate rows.
+    for (const [separateRepair, expectedLabel, roles] of [
+      [{ type: "ready_to_continue", value: { change_id: "chg-repair-1", branch: "main", commit: merged, landed_commit: merged, continuation_version: "cv-1" } }, "Drawings merged · Continue this feature", runningGuide],
+      [{ type: "external_merge", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-ext" } }, "Drawings merged outside Highbay · Refresh proposal", runningGuide],
+      [{ type: "new_checkout", value: { change_id: "chg-repair-1", branch: "feature-b", commit: merged, continuation_version: "cv-new" } }, "Checkout changed · Refresh proposal", runningGuide],
+      [{ type: "checkout_required", value: { change_id: "chg-repair-1" } }, "Local branch needed", runningGuide],
+      [{ type: "checkout_changed", value: { change_id: "chg-repair-1", branch: "main", commit, in_open_build: false } }, "Checkout changed", runningGuide],
+      [{ type: "landing_unavailable", value: { change_id: "chg-repair-1" } }, "Drawing review status unavailable", runningGuide],
+      [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "continue" } }, "Proposal waiting · Send to Architect", stoppedGuide],
+      [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "retry" } }, "Proposal waiting · Retry notification", stoppedGuide],
+      [{ type: "revising_feature", value: { change_id: "chg-repair-1", branch: "main", commit: merged, continuation_version: "cv-1", notice: "none" } }, "Proposal waiting · Start Architect", stoppedGuide],
     ]) {
       navigations.length = 0;
-      await renderBoth({ separateRepair, inNeedsYou: true });
+      await renderBoth({ separateRepair, inNeedsYou: true, roles });
       const workRow = [...host.querySelectorAll('section[aria-label="Requests and designs"] a')]
         .find((a) => a.textContent.includes("Keep refunds bounded"));
       const tray = document.getElementById("highbay-needs-you-tray");
-      const trayRow = [...(tray?.querySelectorAll("a") ?? [])]
-        .find((a) => a.textContent.includes("Keep refunds bounded"));
+      const trayRows = [...(tray?.querySelectorAll("a") ?? [])]
+        .filter((a) => a.textContent.includes("Keep refunds bounded"));
+      assert.equal(trayRows.length, 1, `Needs you renders exactly one row for ${expectedLabel}`);
+      const trayRow = trayRows[0];
       assert.ok(workRow !== undefined && trayRow !== undefined, `Work and Needs you render ${expectedLabel}`);
       assert.match(workRow.textContent, new RegExp(expectedLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
       assert.match(trayRow.textContent, new RegExp(expectedLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+      if (separateRepair.type === "revising_feature") {
+        assert.equal(trayRow.querySelector(".ui-badge")?.getAttribute("data-variant"), "warning",
+          `Needs you badge warns for ${expectedLabel}`);
+      }
       assert.doesNotMatch(workRow.textContent, /Review design/, "actionable drawing-review row overrides generic Review design");
       assert.doesNotMatch(trayRow.textContent, /Review proposal/, "actionable Needs you row overrides generic Review proposal");
       assert.equal([...(tray?.querySelectorAll("button") ?? [])].some((b) => /continue this feature|refresh proposal/i.test(b.textContent ?? "")), false,
