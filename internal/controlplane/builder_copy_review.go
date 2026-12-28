@@ -73,8 +73,8 @@ const testerCopyReviewWait = "The project owner needs to review ignored files in
 
 // CheckBuildWorkingCopy rechecks the Git condition without moving the copy.
 // A pass retires the owner request and makes the same assignment unread.
-// Once the check's result is saved, a failure is a fault, never a declared
-// refusal saying that nothing changed.
+// Once the check's result is saved, a failure is a fault that says what was
+// saved, so the page reads the build again.
 func (c *ControlPlane) CheckBuildWorkingCopy(
 	ctx context.Context, p *genhighbay.CheckBuildWorkingCopyPayload,
 ) (*genhighbay.BuildTargetProgress, error) {

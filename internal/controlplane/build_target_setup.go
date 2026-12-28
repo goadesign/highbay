@@ -16,9 +16,31 @@ import (
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
-// buildReadAfterAction is the answer to an owner's build action when the
-// read of the build that follows the action failed.
-const buildReadAfterAction = "Highbay couldn't read the build after this action."
+// setupEnd is what a build setup preparer reports when it returns: why the
+// preparation failed, if it did, and the result of the save that recorded
+// where the setup ended, ready or stopped. Only the preparer that ran that
+// save builds one, so an owner's action answers from the save's own result,
+// never from a later read that another action can already have changed. The
+// zero value reports a preparation that finished with its end saved, or an
+// action that prepared nothing.
+type setupEnd struct {
+	// failure is the preparation's own error; nil when it finished.
+	failure error
+	// record is the result of recording the end: nil once saved and flushed;
+	// an error savePublished accepts when other reads see the record but a
+	// restart can undo it; otherwise why it isn't recorded, such as a failed
+	// save or the server stopping first.
+	record error
+}
+
+const (
+	// buildReadAfterAction is the answer to an owner's build action when the
+	// read of the build that follows the action failed.
+	buildReadAfterAction = "Highbay couldn't read the build after this action."
+	// setupStopUnrecorded is the answer when a build's setup failed and
+	// Highbay couldn't record where it stopped.
+	setupStopUnrecorded = "Highbay saved this build, but its setup didn't finish, and Highbay couldn't record where it stopped."
+)
 
 // StartBuildWorkers asks the team owner to start missing workers for the
 // accepted target. A process-start failure leaves the saved setup ready.
@@ -67,26 +89,29 @@ func (c *ControlPlane) FinishBuildSetup(
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
-	saved, priorStep, saveErr := c.restartBuildSetup(work, string(p.TargetID))
+	targetID := string(p.TargetID)
+	saved, priorStep, saveErr := c.restartBuildSetup(work, targetID)
 	if !savePublished(saveErr) {
 		release()
 		return nil, saveErr
 	}
-	var prepareErr error
+	var progress *genhighbay.BuildTargetProgress
 	switch {
 	case saved.PendingBaseGen != nil || len(saved.PendingTargets) > 0:
 		release()
-		prepareErr = c.prepareTargetTransitions(accepted, team)
+		progress, err = c.answerQueuedSetup(accepted, team, targetID, c.prepareTargetTransitions(accepted, team))
 	case priorStep == "start_workers":
 		release()
+		progress, err = c.startPreparedBuildWorkers(accepted, team, targetID, setupEnd{})
 	case priorStep == "prepare_workers":
-		prepareErr = c.resumePublishedTargetWorkers(work, team, saved)
+		end := c.resumePublishedTargetWorkers(work, team, saved)
 		release()
+		progress, err = c.startPreparedBuildWorkers(accepted, team, targetID, end)
 	default:
-		prepareErr = c.resumeInitialBuildTarget(work, team, saved)
+		end := c.resumeInitialBuildTarget(work, team, saved)
 		release()
+		progress, err = c.startPreparedBuildWorkers(accepted, team, targetID, end)
 	}
-	progress, err := c.startPreparedBuildWorkers(accepted, team, string(p.TargetID), prepareErr)
 	if saveErr != nil {
 		return nil, buildEffectFault(accepted, saveErr,
 			"Highbay retried this build's setup, but "+publishedSaveCaveat(saveErr)+".")
@@ -95,10 +120,10 @@ func (c *ControlPlane) FinishBuildSetup(
 }
 
 // buildEffectFault answers an owner's build action that already changed the
-// build when Highbay cannot report what that change led to. It is never a
-// declared refusal, which says that nothing changed, so the page reads the
-// build again. message says, in the owner's words, what took effect; err,
-// which can name the cards folder, goes only to the call's span.
+// build when Highbay cannot report what that change led to. The answer is a
+// fault, so the page reads the build again and shows what the action left.
+// message says, in the owner's words, what took effect and what is at risk;
+// err, which can name the cards folder, goes only to the call's span.
 func buildEffectFault(ctx context.Context, err error, message string) error {
 	span := trace.SpanFromContext(ctx)
 	span.RecordError(err)
@@ -106,29 +131,72 @@ func buildEffectFault(ctx context.Context, err error, message string) error {
 	return goa.Fault("%s", message)
 }
 
-// startPreparedBuildWorkers starts workers after releasing the copy turns.
-// The owner still receives a ready target if a worker cannot be started.
-// Every caller saved the target first, so a preparation that failed without
-// a saved stopped setup is a fault, never a refusal saying that nothing
-// changed: a wait for the copy turns that ran out of time, a failed read of
-// the build before preparing, the server stopping, or a failed or unflushed
-// save of the stopped setup.
+// fault answers an owner's build action whose record of where the setup ended
+// failed. A record other reads already see (savePublished) took effect, so
+// the answer says what Highbay recorded and what a restart can undo;
+// otherwise the setup still shows its earlier step. The record's error,
+// which can name the cards folder, goes only to the call's span.
+func (end setupEnd) fault(ctx context.Context) error {
+	published := savePublished(end.record)
+	switch {
+	case end.failure == nil && published:
+		return buildEffectFault(ctx, end.record,
+			"Highbay finished this build's setup, but "+publishedSaveCaveat(end.record)+".")
+	case end.failure == nil:
+		return buildEffectFault(ctx, end.record, "Highbay couldn't record that this build's setup finished.")
+	case published:
+		return buildEffectFault(ctx, end.record,
+			"Highbay recorded where this build's setup stopped, but "+publishedSaveCaveat(end.record)+".")
+	default:
+		return buildEffectFault(ctx, end.record, setupStopUnrecorded)
+	}
+}
+
+// startPreparedBuildWorkers answers an owner's build action from where its
+// setup ended (end), then starts the build's workers when the setup is ready
+// for them. Callers release the copy turns first; one that prepared nothing
+// passes the zero setupEnd. The preparation's failure goes to the call's span.
+// An end Highbay couldn't record is a fault that starts nothing: the setup
+// still shows its earlier step. Otherwise startReadyBuildWorkers reads the
+// build the recorded end left, and a recorded end that a restart can undo is
+// a fault, after any workers start, saying what took effect and what is at
+// risk.
 func (c *ControlPlane) startPreparedBuildWorkers(
-	ctx context.Context, team Team, targetID string, prepareErr error,
+	ctx context.Context, team Team, targetID string, end setupEnd,
+) (*genhighbay.BuildTargetProgress, error) {
+	if end.failure != nil {
+		span := trace.SpanFromContext(ctx)
+		span.RecordError(end.failure)
+		span.SetStatus(codes.Error, "prepare the build's setup")
+	}
+	if !savePublished(end.record) {
+		return nil, end.fault(ctx)
+	}
+	progress, err := c.startReadyBuildWorkers(ctx, team, targetID)
+	if err != nil || end.record == nil {
+		return progress, err
+	}
+	return nil, end.fault(ctx)
+}
+
+// startReadyBuildWorkers reads the build and starts its workers only when
+// that read shows the target current, not paused, and ready or at
+// start_workers, so a stopped, replaced or paused target starts nobody. A
+// paused target at start_workers is recorded ready without starting them.
+// The owner still receives a ready target if a worker cannot be started: the
+// failure goes to the span, and Build offers Start the agents.
+func (c *ControlPlane) startReadyBuildWorkers(
+	ctx context.Context, team Team, targetID string,
 ) (*genhighbay.BuildTargetProgress, error) {
 	progress, err := c.readBuildTarget(ctx, team, targetID)
 	if err != nil {
 		return nil, err
 	}
-	if prepareErr != nil && progress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindStopped {
-		return nil, buildEffectFault(ctx, prepareErr,
-			"Highbay saved this build, but its setup didn't finish, and Highbay couldn't record where it stopped.")
-	}
 	if progress.Paused {
 		if progress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindPreparing {
 			if prep, ok := progress.Setup.Progress.AsPreparing(); ok && prep.Step == "start_workers" {
 				if err := c.saveBuildTargetSetup(targetID, buildTargetSetup{State: "ready"}); err != nil {
-					return nil, err
+					return nil, setupEnd{record: err}.fault(ctx)
 				}
 				return c.readBuildTarget(ctx, team, targetID)
 			}
@@ -154,29 +222,55 @@ func (c *ControlPlane) startPreparedBuildWorkers(
 	}
 	if startingWorkers && c.serverCtx.Err() == nil {
 		if err := c.saveBuildTargetSetup(targetID, buildTargetSetup{State: "ready"}); err != nil {
-			return nil, err
+			return nil, setupEnd{record: err}.fault(ctx)
 		}
 	}
 	return c.readBuildTarget(ctx, team, targetID)
 }
 
+// answerQueuedSetup answers Retry build setup after it prepared the build's
+// queued targets, with err from that preparation. Their preparer, shared with
+// Add to build, returns its failure joined with the result of the save that
+// stopped the setup, so after a failure the read decides: a stopped setup
+// shows its reason, and any other setup is a fault, because Highbay couldn't
+// record where it stopped. This read goes once that preparer reports a
+// setupEnd.
+func (c *ControlPlane) answerQueuedSetup(
+	ctx context.Context, team Team, targetID string, err error,
+) (*genhighbay.BuildTargetProgress, error) {
+	if err == nil {
+		return c.startPreparedBuildWorkers(ctx, team, targetID, setupEnd{})
+	}
+	span := trace.SpanFromContext(ctx)
+	span.RecordError(err)
+	span.SetStatus(codes.Error, "prepare the queued build targets")
+	progress, readErr := c.readBuildTarget(ctx, team, targetID)
+	if readErr != nil {
+		return nil, readErr
+	}
+	if progress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindStopped {
+		return nil, buildEffectFault(ctx, err, setupStopUnrecorded)
+	}
+	return progress, nil
+}
+
 // resumeInitialBuildTarget resolves the project before replaying the saved
-// initial target's preparation.
-func (c *ControlPlane) resumeInitialBuildTarget(ctx context.Context, team Team, saved buildFile) error {
+// initial target's preparation, and reports where that preparation ended.
+func (c *ControlPlane) resumeInitialBuildTarget(ctx context.Context, team Team, saved buildFile) setupEnd {
 	workspace := c.currentWorkspaceDir()
 	repo, _, err := resolveStarterRepo(ctx, workspace)
 	if err != nil {
 		setup := buildTargetSetup{State: "stopped", Step: "prepare_base", Reason: "The project repository could not be opened. Open the project and finish setup again."}
-		return errors.Join(err, c.saveBuildTargetSetup(saved.newestAcceptedTarget().ID, setup))
+		return setupEnd{failure: err, record: c.saveBuildTargetSetup(saved.newestAcceptedTarget().ID, setup)}
 	}
 	return c.prepareInitialBuildTarget(ctx, team, saved, workspace, repo)
 }
 
 // readBuildTarget answers an owner's build action with the saved target and
 // its observed workers. Every caller reads after an action that can have
-// changed the build (a save, a worker start or stop), so the only declared
-// refusal is a typed change of target (BuildTargetChanged); any other failed
-// read is a fault, never a refusal saying that nothing changed.
+// changed the build (a save, a worker start or stop). A newer target is the
+// typed change of target (BuildTargetChanged); any other failed read is a
+// fault, so the page reads the build again.
 func (c *ControlPlane) readBuildTarget(
 	ctx context.Context, team Team, targetID string,
 ) (*genhighbay.BuildTargetProgress, error) {
@@ -300,7 +394,7 @@ func (c *ControlPlane) resumeSavedWorkerStart(ctx context.Context, finish func()
 	if target == nil {
 		return
 	}
-	if _, err := c.startPreparedBuildWorkers(ctx, c.team.Service, target.ID, nil); err != nil {
+	if _, err := c.startPreparedBuildWorkers(ctx, c.team.Service, target.ID, setupEnd{}); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "resume worker start")
 	}
@@ -317,9 +411,9 @@ func (c *ControlPlane) resumeSavedPublishedWorkers(ctx context.Context, finish f
 	defer cancel()
 	release, err := c.holdTargetCopies(work)
 	if err == nil {
-		prepareErr := c.resumePublishedTargetWorkers(work, c.team.Service, saved)
+		end := c.resumePublishedTargetWorkers(work, c.team.Service, saved)
 		release()
-		_, err = c.startPreparedBuildWorkers(ctx, c.team.Service, saved.newestAcceptedTarget().ID, prepareErr)
+		_, err = c.startPreparedBuildWorkers(ctx, c.team.Service, saved.newestAcceptedTarget().ID, end)
 	}
 	if err != nil {
 		span.RecordError(err)
@@ -329,19 +423,32 @@ func (c *ControlPlane) resumeSavedPublishedWorkers(ctx context.Context, finish f
 
 // resumePublishedTargetWorkers finishes copy creation, role registration, and
 // worker handle sync for an already-published target (initial or successor)
-// using its current base commit instead of replaying g0 publication.
-func (c *ControlPlane) resumePublishedTargetWorkers(ctx context.Context, team Team, saved buildFile) (resultErr error) {
+// using its current base commit instead of replaying g0 publication, then
+// records the next step (advancePublishedTargetSetup) and reports that end. A
+// next step other reads already see is taken, even when its flush failed;
+// any other failure stops the setup at prepare_workers.
+func (c *ControlPlane) resumePublishedTargetWorkers(ctx context.Context, team Team, saved buildFile) setupEnd {
 	target := saved.newestAcceptedTarget()
 	if target == nil {
-		return nil
+		return setupEnd{}
 	}
-	workspace := c.currentWorkspaceDir()
-	defer func() {
-		if resultErr != nil && c.serverCtx.Err() == nil {
-			setup := stoppedBuildSetup(target.ID, "prepare_workers", resultErr)
-			resultErr = errors.Join(resultErr, c.saveBuildTargetSetup(target.ID, setup))
+	err := c.preparePublishedTargetWorkers(ctx, team, saved, *target)
+	if err == nil {
+		advanced := c.advancePublishedTargetSetup(target.ID)
+		if savePublished(advanced) {
+			return setupEnd{record: advanced}
 		}
-	}()
+		err = advanced
+	}
+	return c.saveSetupEnd(target.ID, "prepare_workers", err)
+}
+
+// preparePublishedTargetWorkers creates the worker copies of the published
+// target, registers its roles and syncs the Builders' handles.
+func (c *ControlPlane) preparePublishedTargetWorkers(
+	ctx context.Context, team Team, saved buildFile, target buildTarget,
+) error {
+	workspace := c.currentWorkspaceDir()
 	if target.Cause == buildTargetStoryTests {
 		copy, err := c.makeTesterCopy(ctx, workspace, saved.Number, saved.CurrentBaseCommit())
 		if err != nil {
@@ -353,7 +460,7 @@ func (c *ControlPlane) resumePublishedTargetWorkers(ctx context.Context, team Te
 		if err := team.RegisterBuildRoles(ctx, folders); err != nil {
 			return fmt.Errorf("register the Tester: %w", err)
 		}
-		return c.advancePublishedTargetSetup(target.ID)
+		return nil
 	}
 	folders, err := c.preparePublishedTargetFolders(ctx, saved, nil, workspace, "", saved.CurrentBaseCommit())
 	if err != nil {
@@ -363,11 +470,9 @@ func (c *ControlPlane) resumePublishedTargetWorkers(ctx context.Context, team Te
 		return fmt.Errorf("register the build roles: %w", err)
 	}
 	if saved.BaseGeneration == 0 {
-		if err := c.syncStudioWorkerHandles(ctx, team, saved.AttemptID); err != nil {
-			return err
-		}
+		return c.syncStudioWorkerHandles(ctx, team, saved.AttemptID)
 	}
-	return c.advancePublishedTargetSetup(target.ID)
+	return nil
 }
 
 // resumeSavedInitialTarget replays the first saved target before admitting
@@ -380,9 +485,9 @@ func (c *ControlPlane) resumeSavedInitialTarget(ctx context.Context, finish func
 	defer cancel()
 	release, err := c.holdTargetCopies(work)
 	if err == nil {
-		prepareErr := c.resumeInitialBuildTarget(work, c.team.Service, saved)
+		end := c.resumeInitialBuildTarget(work, c.team.Service, saved)
 		release()
-		_, err = c.startPreparedBuildWorkers(ctx, c.team.Service, saved.newestAcceptedTarget().ID, prepareErr)
+		_, err = c.startPreparedBuildWorkers(ctx, c.team.Service, saved.newestAcceptedTarget().ID, end)
 	}
 	if err != nil {
 		span.RecordError(err)
@@ -391,26 +496,25 @@ func (c *ControlPlane) resumeSavedInitialTarget(ctx context.Context, finish func
 }
 
 // prepareInitialBuildTarget publishes the accepted base before preparing
-// workers. The caller owns both copy turns. Each step can be repeated with
-// the same saved target after an interruption.
+// workers, then records where the setup ended and reports that end. The
+// caller owns both copy turns. Each step can be repeated with the same saved
+// target after an interruption.
 func (c *ControlPlane) prepareInitialBuildTarget(
 	ctx context.Context, team Team, saved buildFile, workspace, repo string,
-) (resultErr error) {
-	target := saved.newestAcceptedTarget()
+) setupEnd {
+	step, err := c.runInitialBuildSetup(ctx, team, saved, workspace, repo)
+	return c.saveSetupEnd(saved.newestAcceptedTarget().ID, step, err)
+}
+
+// runInitialBuildSetup runs the initial target's setup steps and returns the
+// step it reached, with the failure that stopped it there.
+func (c *ControlPlane) runInitialBuildSetup(
+	ctx context.Context, team Team, saved buildFile, workspace, repo string,
+) (string, error) {
 	step := "prepare_base"
-	defer func() {
-		if c.serverCtx.Err() != nil && resultErr != nil {
-			return
-		}
-		setup := buildTargetSetup{State: "ready"}
-		if resultErr != nil {
-			setup = stoppedBuildSetup(target.ID, step, resultErr)
-		}
-		resultErr = errors.Join(resultErr, c.saveBuildTargetSetup(target.ID, setup))
-	}()
 	commit := saved.BaseCommits[0]
 	if err := publishBuildBranch(ctx, repo, testwriter.BaseBranch(saved.Number, 0), commit); err != nil {
-		return fmt.Errorf("publish the generated base: %w", err)
+		return step, fmt.Errorf("publish the generated base: %w", err)
 	}
 	for _, slice := range saved.Slices {
 		if slice.WorkerSlot < 0 {
@@ -418,12 +522,12 @@ func (c *ControlPlane) prepareInitialBuildTarget(
 		}
 		branch := testwriter.SliceBranch(saved.Number, slice.ServiceKey)
 		if err := publishBuildBranch(ctx, repo, branch, commit); err != nil {
-			return fmt.Errorf("publish the first branch for %s: %w", slice.ServiceKey, err)
+			return step, fmt.Errorf("publish the first branch for %s: %w", slice.ServiceKey, err)
 		}
 	}
 	if saved.TestWriterOnly {
 		if err := publishBuildBranch(ctx, repo, testwriter.BuilderRole.Branch(saved.Number), commit); err != nil {
-			return fmt.Errorf("publish the checks-only branch: %w", err)
+			return step, fmt.Errorf("publish the checks-only branch: %w", err)
 		}
 	}
 
@@ -437,7 +541,7 @@ func (c *ControlPlane) prepareInitialBuildTarget(
 		branch := testwriter.SliceBranch(saved.Number, slice.ServiceKey)
 		copy, err := c.prepareWorkingCopy(ctx, workspace, branch, commit, role, slice.WorkerSlot, slice.ServiceKey)
 		if err != nil {
-			return fmt.Errorf("prepare the working copy for %s: %w", slice.ServiceKey, err)
+			return step, fmt.Errorf("prepare the working copy for %s: %w", slice.ServiceKey, err)
 		}
 		builders = append(builders, BuilderWorkerSlot{Slot: slice.WorkerSlot, Folder: copy.Project(), ServiceKey: slice.ServiceKey})
 	}
@@ -445,7 +549,7 @@ func (c *ControlPlane) prepareInitialBuildTarget(
 	if saved.Roles != buildRolesBuilderOnly {
 		copy, err := c.makeTesterCopy(ctx, workspace, saved.Number, commit)
 		if err != nil {
-			return fmt.Errorf("prepare the Tester's working copy: %w", err)
+			return step, fmt.Errorf("prepare the Tester's working copy: %w", err)
 		}
 		tester = copy.Project()
 	}
@@ -454,9 +558,24 @@ func (c *ControlPlane) prepareInitialBuildTarget(
 		folders = TestWriterOnly{TestWriterFolder: tester}
 	}
 	if err := team.RegisterBuildRoles(ctx, folders); err != nil {
-		return fmt.Errorf("register the build roles: %w", err)
+		return step, fmt.Errorf("register the build roles: %w", err)
 	}
-	return c.syncStudioWorkerHandles(ctx, team, saved.AttemptID)
+	return step, c.syncStudioWorkerHandles(ctx, team, saved.AttemptID)
+}
+
+// saveSetupEnd records where the preparation of the target targetID ended:
+// ready when failure is nil, otherwise stopped at step with failure's reason.
+// A failed preparation goes unrecorded while the server is stopping, so the
+// next start resumes the step, and the end reports the server's stop as why.
+func (c *ControlPlane) saveSetupEnd(targetID, step string, failure error) setupEnd {
+	if failure != nil && c.serverCtx.Err() != nil {
+		return setupEnd{failure: failure, record: c.serverCtx.Err()}
+	}
+	setup := buildTargetSetup{State: "ready"}
+	if failure != nil {
+		setup = stoppedBuildSetup(targetID, step, failure)
+	}
+	return setupEnd{failure: failure, record: c.saveBuildTargetSetup(targetID, setup)}
 }
 
 // publishBuildBranch creates the ref once. An interrupted publication can

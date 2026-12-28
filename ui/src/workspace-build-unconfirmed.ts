@@ -50,9 +50,9 @@ const unconfirmedResults: Record<UnconfirmedOperation, string> = {
 };
 
 // settlesFromRead reports whether a reply to action leaves its outcome to a
-// read of the workspace: the reply was lost or was a server failure that does
-// not declare the action did nothing (replyUnconfirmed). Any other failure
-// is a declared refusal and keeps the server's message.
+// read of the workspace: the reply was lost or unreadable, or was a server
+// failure other than the declared unavailable (replyUnconfirmed). Any other
+// failure is a declared refusal and keeps the server's message.
 export function settlesFromRead(action: BuildOperation, reply: Outcome<unknown>): boolean {
   return !reply.ok && settlesByRead(action) && replyUnconfirmed(reply);
 }

@@ -546,6 +546,54 @@ func coveringRefundReport(t *testing.T, report verify.Report) verify.Report {
 	return complete
 }
 
+// TestSetupContinuesAfterAPublishedSave follows a build whose setup save
+// other reads see but whose flush failed, as a disk error leaves it: Highbay
+// treats the step as taken. A ready build still starts automatic
+// verification, which here finds the Story tests a passing report lacks. Retry
+// build setup then starts the Tester after its start_workers step, instead of
+// stopping that step, and its answer is a fault that names the restart risk.
+func TestSetupContinuesAfterAPublishedSave(t *testing.T) {
+	t.Parallel()
+	cp, build, _, _ := existingStorySuiteBuild(t)
+	team := cp.team.Service.(*teamServiceFixture)
+	team.mu.Lock()
+	team.register = func(context.Context, BuildFolders) error {
+		return errors.New("fixture Tester registration stopped")
+	}
+	team.mu.Unlock()
+	report := passingReport(t, build.RequestRevision, build.AssembledCommit, reportSpec{
+		SuiteID: "shop_acceptance", SuiteCommit: build.Base, Environment: "sim",
+		Artifacts: map[string]string{"shop": "d1"},
+	})
+	writeTargetVerificationFixture(t, cp, build, report)
+	build.TargetSetup = buildTargetSetup{State: "preparing", Step: "start_workers"}
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &build})
+
+	failBuildFlushOf(cp, func(saved buildFile) bool { return saved.TargetSetup.State == "ready" })
+	err := cp.saveBuildTargetSetup(build.Targets[0].ID, buildTargetSetup{State: "ready"})
+	require.Error(t, err)
+	require.True(t, savePublished(err))
+	cp.work.wait(checkWork)
+	stopped := mustOpenBuildFile(t, cp)
+	require.Len(t, stopped.Targets, 2, "automatic verification added the missing Story tests")
+	require.Equal(t, "stopped", stopped.TargetSetup.State, stopped.TargetSetup.Reason)
+
+	team.mu.Lock()
+	team.register = nil
+	team.mu.Unlock()
+	starts := team.workerStarts()
+	failBuildFlushOf(cp, func(saved buildFile) bool { return saved.TargetSetup.Step == "start_workers" })
+	user := asCaller("alice@example.com", CallerUser)
+	_, err = cp.FinishBuildSetup(user, &genhighbay.FinishBuildSetupPayload{
+		TargetID: genhighbay.BuildTargetID(stopped.Targets[1].ID),
+	})
+	assertRefusalSays(t, err, "fault",
+		"Highbay finished this build's setup, but a disk error means restarting this computer can undo it.")
+	finished := mustOpenBuildFile(t, cp)
+	assert.Equal(t, "ready", finished.TargetSetup.State, finished.TargetSetup.Reason)
+	assert.Equal(t, starts+1, team.workerStarts(), "the Tester started once")
+}
+
 // existingStorySuiteBuild supplies a checked candidate and an unchanged public
 // Story on a target that selects the committed project suite.
 func existingStorySuiteBuild(t *testing.T) (*ControlPlane, buildFile, string, string) {
@@ -576,50 +624,101 @@ func existingStorySuiteBuild(t *testing.T) (*ControlPlane, buildFile, string, st
 	return cp, build, repo, layout.tests
 }
 
-// TestRunChecksAgainAfterItsSave opens a checks-only build whose save fails.
-// A failure before the save publishes the build saves nothing and is the
-// declared unavailable. Once the save publishes it, a failed flush still lets
-// the build's setup run, and the answer is a fault that names the restart
-// risk, never a refusal saying that nothing changed.
+// TestRunChecksAgainAfterItsSave opens a checks-only build whose saves fail.
+// A failure before the build's save publishes it saves nothing and is the
+// declared unavailable. Once that save publishes the build, its setup runs:
+// a failed flush of the build's save, or of the setup's ready save, still
+// starts the Tester, and the answer is a fault that names the restart risk.
+// Another action that replaces the new build's target before Highbay reads it
+// back is a fault too, since run_checks_again declares no target_changed.
 func TestRunChecksAgainAfterItsSave(t *testing.T) {
 	t.Parallel()
-	layout := newLayoutRepo(t, filepath.Join(realTempDir(t), "repo"))
-	productionBuildGit(t, layout.workspace, "switch", "-c", "project", layout.candidate)
-	cp := newBuildControlPlane(t, Options{
-		WorkspaceDir: layout.workspace, CardsDir: t.TempDir(), RunsDir: t.TempDir(),
-		BuildCacheDir: t.TempDir(), HighbayVersion: testHighbayVersion,
-		WrittenTestRuns: &WrittenTestRuns{
-			ReportDir: t.TempDir(), Timeout: time.Minute, Command: []string{"/bin/sh", "-c", "exit 0", "sh"},
-		},
-	})
 	user := asCaller("alice@example.com", CallerUser)
-	checks := numberedTargetFixture(t, cp, buildableChange(t, cp, "check-refunds"), 1)
-	saveProjectTargetFixture(t, cp, projectBuilds{Finished: []finishedBuild{{
-		Number: 1, ChangeID: checks.ChangeID, StartedAt: checks.StartedAt, ChecksOnly: true,
-		Merge:   &buildMerge{TargetID: checks.Targets[0].ID, RunID: "passed-checks"},
-		Targets: []buildTarget{*checks.newestAcceptedTarget()},
-	}}})
-	request := &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(checks.AttemptID)}
+	open := func(t *testing.T) (*ControlPlane, *teamServiceFixture, *genhighbay.RunChecksAgainPayload, string) {
+		t.Helper()
+		layout := newLayoutRepo(t, filepath.Join(realTempDir(t), "repo"))
+		productionBuildGit(t, layout.workspace, "switch", "-c", "project", layout.candidate)
+		cp := newBuildControlPlane(t, Options{
+			WorkspaceDir: layout.workspace, CardsDir: t.TempDir(), RunsDir: t.TempDir(),
+			BuildCacheDir: t.TempDir(), HighbayVersion: testHighbayVersion,
+			WrittenTestRuns: &WrittenTestRuns{
+				ReportDir: t.TempDir(), Timeout: time.Minute, Command: []string{"/bin/sh", "-c", "exit 0", "sh"},
+			},
+		})
+		checks := numberedTargetFixture(t, cp, buildableChange(t, cp, "check-refunds"), 1)
+		saveProjectTargetFixture(t, cp, projectBuilds{Finished: []finishedBuild{{
+			Number: 1, ChangeID: checks.ChangeID, StartedAt: checks.StartedAt, ChecksOnly: true,
+			Merge:   &buildMerge{TargetID: checks.Targets[0].ID, RunID: "passed-checks"},
+			Targets: []buildTarget{*checks.newestAcceptedTarget()},
+		}}})
+		request := &genhighbay.RunChecksAgainPayload{TargetID: genhighbay.BuildTargetID(checks.AttemptID)}
+		return cp, cp.team.Service.(*teamServiceFixture), request, checks.ChangeID
+	}
+	assertReadyChecks := func(t *testing.T, cp *ControlPlane, team *teamServiceFixture) {
+		t.Helper()
+		view, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		assert.Empty(t, view.CheckableMerges)
+		require.NotNil(t, view.OpenBuild)
+		require.NotNil(t, view.OpenBuild.TargetProgress)
+		assert.Equal(t, genhighbay.BuildSetupStateKindReady, view.OpenBuild.TargetProgress.Setup.Progress.Kind(),
+			"the published build's setup ran")
+		assert.True(t, mustOpenBuildFile(t, cp).TestWriterOnly)
+		assert.Equal(t, 1, team.workerStarts(), "the Tester started once")
+	}
 
-	// A directory where the save stages the record fails it before the rename.
-	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
-	require.NoError(t, os.Mkdir(staging, 0o700))
-	_, err := cp.RunChecksAgain(user, request)
-	assertRefused(t, err, "unavailable")
-	assertNoBuildSaved(t, cp, checks.ChangeID)
-	require.NoError(t, os.Remove(staging))
+	t.Run("build save", func(t *testing.T) {
+		t.Parallel()
+		cp, team, request, changeID := open(t)
+		// A directory where the save stages the record fails it before the rename.
+		staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
+		require.NoError(t, os.Mkdir(staging, 0o700))
+		_, err := cp.RunChecksAgain(user, request)
+		assertRefused(t, err, "unavailable")
+		assertNoBuildSaved(t, cp, changeID)
+		require.NoError(t, os.Remove(staging))
 
-	failNextBuildFlush(cp)
-	_, err = cp.RunChecksAgain(user, request)
-	assertRefusalSays(t, err, "fault", "a disk error means restarting this computer can undo it")
-	view, err := cp.GetWorkspace(user)
-	require.NoError(t, err)
-	assert.Empty(t, view.CheckableMerges)
-	require.NotNil(t, view.OpenBuild)
-	require.NotNil(t, view.OpenBuild.TargetProgress)
-	assert.Equal(t, genhighbay.BuildSetupStateKindReady, view.OpenBuild.TargetProgress.Setup.Progress.Kind(),
-		"the published build's setup ran")
-	assert.True(t, mustOpenBuildFile(t, cp).TestWriterOnly)
+		failNextBuildFlush(cp)
+		_, err = cp.RunChecksAgain(user, request)
+		assertRefusalSays(t, err, "fault",
+			"Highbay opened a checks-only build for these changes, but a disk error means restarting this computer can undo it.")
+		assertReadyChecks(t, cp, team)
+	})
+
+	t.Run("setup's ready save", func(t *testing.T) {
+		t.Parallel()
+		cp, team, request, _ := open(t)
+		failBuildFlushOf(cp, func(saved buildFile) bool { return saved.TargetSetup.State == "ready" })
+		_, err := cp.RunChecksAgain(user, request)
+		assertRefusalSays(t, err, "fault",
+			"Highbay finished this build's setup, but a disk error means restarting this computer can undo it.")
+		assertReadyChecks(t, cp, team)
+	})
+
+	t.Run("another action's target", func(t *testing.T) {
+		t.Parallel()
+		cp, team, request, _ := open(t)
+		team.mu.Lock()
+		team.register = func(context.Context, BuildFolders) error {
+			// Another action queues the next target while the setup runs.
+			cp.mu.Lock()
+			defer cp.mu.Unlock()
+			saved, _, err := cp.cards.loadOpenBuild()
+			if err != nil {
+				return err
+			}
+			current := saved.newestAcceptedTarget()
+			next := buildTargetTransition{buildTarget: *current, PredecessorID: current.ID}
+			next.ID = strings.Repeat("e", 32)
+			saved.PendingTargets = append(saved.PendingTargets, next)
+			return cp.cards.saveOpenBuild(saved)
+		}
+		team.mu.Unlock()
+		_, err := cp.RunChecksAgain(user, request)
+		assertRefusalSays(t, err, "fault",
+			"Highbay opened a checks-only build for these changes, but another action changed it before Highbay read it back.")
+		assert.Zero(t, team.workerStarts(), "the replaced target starts nobody")
+	})
 }
 
 // TestRunChecksAgain recognizes exact prior merges and keeps the original

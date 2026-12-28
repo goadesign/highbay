@@ -794,9 +794,9 @@ the retry. The message stays under the button you pressed, or moves to the top
 of Build once that button is gone, and a message about **Run checks again**
 names the changes it checked. If the page loses the reply, it says
 Highbay couldn't confirm whether the action ran, until the build shows what
-happened; when the checks did start, Build opens them. Pressing again is safe:
-Highbay refuses a retry of a finished setup and new checks while a build is
-open.
+happened; when the checks did start, Build opens them. Check the updated
+build and use the action it offers: Highbay refuses a retry of a finished
+setup, and new checks while a build is open.
 
 When a worker Highbay started ends while it still has an unread assignment,
 Highbay automatically tries once to resume it for that assignment and keeps

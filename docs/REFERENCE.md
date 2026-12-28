@@ -6072,15 +6072,24 @@ compares it with the latest accepted target, including one still in setup.
 | `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | `204 No Content` confirms the agreement was restored. Read `/workspace/overview` to see its current placement. |
 | `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
 
-A `fault` (`500`) from a build control means the action may have changed the
-build. Where Highbay knows what took effect, the message says so and what is
-at risk, for example "Highbay retried this build's setup, but a disk error
-means restarting this computer can undo it.", or "Highbay couldn't read the
-build after this action." From **Run checks again** and **Retry build
-setup**, `unavailable` (`503`) and the other declared refusals mean nothing
-was saved. From **Check again**, `unavailable` means nothing was saved, but a
-`conflict` (`409`) can follow a saved check, as
-[`check_build_working_copy`](#check_build_working_copy) describes.
+**Run checks again** opens a checks-only build, **Retry build setup** saves
+the retry, and **Check again** saves the check's result before each answers,
+so an error reply from one of them can follow a change to the build:
+
+- A `fault` (`500`) means the action may have changed the build. Where
+  Highbay knows what took effect, the message says so and what is at risk,
+  for example "Highbay retried this build's setup, but a disk error means
+  restarting this computer can undo it.", or "Highbay couldn't read the build
+  after this action."
+- From **Retry build setup**, `target_changed` (`409`) means another action,
+  such as **Add to build**, replaced the build's target, even after Highbay
+  saved the retry. Build reads the workspace again and shows the current
+  target. From **Run checks again**, the same change after the checks-only
+  build opened answers a `fault`.
+- From **Check again**, a `conflict` (`409`) can follow a saved check, as
+  [`check_build_working_copy`](#check_build_working_copy) describes.
+- Any other declared refusal, such as `unavailable` (`503`), shows the
+  server's message, which says why.
 
 After a fault, or a lost or unreadable reply, to **Run checks again**,
 **Retry build setup** or **Check again**, Build reads the workspace again and
@@ -6088,10 +6097,11 @@ never repeats the press. It shows the server's message under the pressed
 control while that control is still shown, and as the build's notice once it
 is gone. A message about **Run checks again** names the merge by its requests.
 Without a message, Build says it couldn't confirm whether the action ran,
-until the build shows what happened. Pressing again
-is safe: a finished setup refuses another retry with "Setup is already
-complete for this target.", and an open build refuses **Run checks again**
-with "Finish the open build before running these checks again."
+until the build shows what happened. Check the build it shows and use the
+action it offers. A press that already took effect is refused if repeated: a
+finished setup refuses another retry with "Setup is already complete for this
+target.", and an open build refuses **Run checks again** with "Finish the
+open build before running these checks again."
 
 After **Run checks again**, Build follows the build the press started once
 the workspace read shows a build with the merge's agreements in the same

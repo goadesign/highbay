@@ -134,7 +134,9 @@ func (build buildFile) canPreparePendingSetup() bool {
 }
 
 // saveBuildTargetSetup updates the outcome only while it still names the
-// latest accepted target. A concurrent newer target owns its own setup.
+// latest accepted target. A concurrent newer target owns its own setup. A
+// ready setup that other reads see (savePublished) schedules automatic
+// verification, even when the save returns an error because its flush failed.
 func (c *ControlPlane) saveBuildTargetSetup(targetID string, setup buildTargetSetup) error {
 	c.mu.Lock()
 	saved, found, err := c.cards.loadOpenBuild()
@@ -148,16 +150,14 @@ func (c *ControlPlane) saveBuildTargetSetup(targetID string, setup buildTargetSe
 		return nil
 	}
 	saved.TargetSetup = setup
-	if err := c.cards.saveOpenBuild(saved); err != nil {
-		c.mu.Unlock()
-		return err
-	}
-	shouldReconcile := setup.State == "ready" && readyForAutoVerification(saved, c.storedEvaluator())
+	err = c.cards.saveOpenBuild(saved)
+	shouldReconcile := savePublished(err) && setup.State == "ready" &&
+		readyForAutoVerification(saved, c.storedEvaluator())
 	c.mu.Unlock()
 	if shouldReconcile {
 		c.scheduleAutoVerification()
 	}
-	return nil
+	return err
 }
 
 // saveBuildTargetPreparingStep records the active preparation sub-step only

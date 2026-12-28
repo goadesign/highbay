@@ -18,10 +18,11 @@ import (
 
 // TestFinishBuildSetupKeepsWork interrupts setup after the actual working
 // copies exist, then retries and reads the same target from the service. A
-// retry whose save fails before it publishes runs nothing and is the
-// declared unavailable. A retry whose save published but did not flush still
-// prepares the target, and its answer is a fault, never a refusal. So is a
-// setup that failed but whose stop Highbay couldn't save.
+// retry that stops again, and whose stop's flush fails, keeps the stop, starts
+// nobody and says the stop is at risk. A retry whose save fails before it
+// publishes runs nothing and is the declared unavailable. A retry whose save
+// published but did not flush still prepares the target, and its answer is a
+// fault that says so. A setup end Highbay couldn't record is a fault too.
 func TestFinishBuildSetupKeepsWork(t *testing.T) {
 	t.Parallel()
 	repo, team, cp := newStudioBuildHarness(t)
@@ -66,8 +67,17 @@ func TestFinishBuildSetupKeepsWork(t *testing.T) {
 	edit := filepath.Join(repo, testwriter.BuilderSlotRole(0).Folder, "unfinished.go")
 	require.NoError(t, os.WriteFile(edit, []byte("package unfinished\n"), 0o600))
 
-	team.register = register
 	retry := &genhighbay.FinishBuildSetupPayload{TargetID: stopped.Target.ID}
+	starts := team.workerStarts()
+	failBuildFlushOf(cp, func(saved buildFile) bool { return saved.TargetSetup.State == "stopped" })
+	_, err = cp.FinishBuildSetup(ctx, retry)
+	assertRefusalSays(t, err, "fault",
+		"Highbay recorded where this build's setup stopped, but a disk error means restarting this computer can undo it.")
+	stopped = mustStartedBuild(t, cp, ctx, card.ChangeID).TargetProgress
+	assert.Equal(t, genhighbay.BuildSetupStateKindStopped, stopped.Setup.Progress.Kind())
+	assert.Equal(t, starts, team.workerStarts(), "a stopped setup starts nobody")
+
+	team.register = register
 	staging := filepath.Join(cp.cards.dir, openBuildStagingFile)
 	require.NoError(t, os.Mkdir(staging, 0o700))
 	_, err = cp.FinishBuildSetup(ctx, retry)
@@ -82,7 +92,11 @@ func TestFinishBuildSetupKeepsWork(t *testing.T) {
 	assert.Equal(t, genhighbay.BuildSetupStateKindReady, finished.Setup.Progress.Kind())
 	owned, err := cp.ownedTeam(ctx)
 	require.NoError(t, err)
-	_, err = cp.startPreparedBuildWorkers(ctx, owned, string(stopped.Target.ID), errors.New("preparation failed"))
+	unsaved := errors.New("save failed")
+	_, err = cp.startPreparedBuildWorkers(ctx, owned, string(stopped.Target.ID), setupEnd{record: unsaved})
+	assertRefusalSays(t, err, "fault", "Highbay couldn't record that this build's setup finished.")
+	_, err = cp.startPreparedBuildWorkers(ctx, owned, string(stopped.Target.ID),
+		setupEnd{failure: errors.New("preparation failed"), record: unsaved})
 	assertRefusalSays(t, err, "fault", "its setup didn't finish, and Highbay couldn't record where it stopped")
 	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 0)))
 	contents, err := os.ReadFile(edit)
@@ -201,8 +215,8 @@ func TestBuildTargetStartWorkersAcceptsWorkAndResumesCleanly(t *testing.T) {
 }
 
 // TestReadAfterABuildAction reads the build after an owner's action. A failed
-// read is a fault, never the declared unavailable that says nothing changed,
-// and a change of target stays the typed target_changed refusal.
+// read is a fault, so the page reads the build again, and a change of target
+// stays the typed target_changed refusal.
 func TestReadAfterABuildAction(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{}

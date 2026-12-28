@@ -884,6 +884,24 @@ func failNextBuildFlush(cp *ControlPlane) {
 	cp.mu.Unlock()
 }
 
+// failBuildFlushOf fails the first flush of the build record's folder after a
+// save that left an open build matching saved, as a disk error does, and lets
+// every other flush run. A test picks one save of an action this way without
+// counting the saves before it.
+func failBuildFlushOf(cp *ControlPlane, saved func(buildFile) bool) {
+	var failed atomic.Bool
+	cp.mu.Lock()
+	cards := cp.cards
+	cards.syncBuildDir = func(dir *os.File) error {
+		build, found, err := cards.loadOpenBuild()
+		if err == nil && found && saved(build) && failed.CompareAndSwap(false, true) {
+			return errors.New("flush failed")
+		}
+		return dir.Sync()
+	}
+	cp.mu.Unlock()
+}
+
 // readBuildFile returns the project-wide record while exercising changeID.
 func readBuildFile(t *testing.T, cp *ControlPlane, changeID string) []byte {
 	t.Helper()

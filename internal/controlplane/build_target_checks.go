@@ -18,8 +18,10 @@ import (
 // and retains the earlier merge under its original target. Once the build is
 // saved, its setup runs even when the save could not finish (a failed flush,
 // or files of the build it closed that Highbay couldn't remove), and every
-// later failure is a fault, never a declared refusal saying that nothing
-// changed.
+// later failure is a fault that says what took effect, so the page reads the
+// build again. That includes another action, such as Add to build, replacing
+// the new build's target before Highbay read it back: run_checks_again
+// declares no target_changed.
 func (c *ControlPlane) RunChecksAgain(
 	ctx context.Context, p *genhighbay.RunChecksAgainPayload,
 ) (*genhighbay.BuildTargetProgress, error) {
@@ -133,12 +135,17 @@ func (c *ControlPlane) RunChecksAgain(
 	if !savePublished(saveErr) {
 		return nil, saveErr
 	}
-	prepareErr := c.prepareInitialBuildTarget(work, team, saved, workspace, repo)
+	end := c.prepareInitialBuildTarget(work, team, saved, workspace, repo)
 	release()
-	progress, err := c.startPreparedBuildWorkers(accepted, team, saved.AttemptID, prepareErr)
+	progress, err := c.startPreparedBuildWorkers(accepted, team, saved.AttemptID, end)
 	if saveErr != nil {
 		return nil, buildEffectFault(accepted, saveErr,
 			"Highbay opened a checks-only build for these changes, but "+publishedSaveCaveat(saveErr)+".")
+	}
+	var changed *genhighbay.BuildTargetChanged
+	if errors.As(err, &changed) {
+		return nil, buildEffectFault(accepted, err,
+			"Highbay opened a checks-only build for these changes, but another action changed it before Highbay read it back.")
 	}
 	return progress, err
 }
