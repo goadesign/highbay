@@ -66,7 +66,7 @@ func TestRoleActivity(t *testing.T) {
 	assert.Equal(t, new("Implementing the new build"), restored.Activity,
 		"a later refusal restores the last accepted step, not a refused overlapping request")
 	assert.Equal(t, new(acceptedAt.UTC().Format(time.RFC3339Nano)), restored.ActivitySince)
-	endWait := observed.recordRoleActivity(time.Now, builder.Role, builder.Handle, "chg-b", controlplane.WaitingForBuilderAssignment, &replacement)
+	endWait := observed.recordRoleActivity(time.Now, builder.Role, builder.Handle, "chg-b", controlplane.WaitingForAssignment, &replacement)
 	waiting := observed.roleState(now, builder, "")
 	assert.Equal(t, "waiting", waiting.State, "the Builder has a waiting assignment request open")
 	assert.Nil(t, waiting.Activity)

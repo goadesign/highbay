@@ -63,7 +63,7 @@ func applyUnreportedWork(state *genhighbay.TeamRoleState, step *roleActivity, pa
 	switch {
 	case step != nil && step.pending:
 		state.State, state.Attention = "working", "none"
-		if step.step == controlplane.WaitingForBuilderAssignment {
+		if step.step == controlplane.WaitingForAssignment {
 			state.State = "waiting"
 		}
 	case parked || buildAssignmentRole(state.Role) && state.Assignment == "no_work":
