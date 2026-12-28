@@ -80,7 +80,12 @@ export function restoreDialogReturnFocus(
     nativeReturn,
   };
   const target = resolveDialogReturnFocus(input);
-  if (target === null || target === doc.activeElement) return;
+  if (target === null) return;
+  if (target === doc.activeElement) {
+    // Native dialog close can focus the opener without scrolling it into view.
+    if (target === nativeReturn) target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return;
+  }
   target.focus();
   if (target === opener && doc.activeElement !== opener) {
     const alternate = resolveDialogReturnFocus({ ...input, active: doc.activeElement, opener: null });

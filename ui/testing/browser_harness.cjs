@@ -10242,7 +10242,11 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
     })()`);
     await wait(patch, "Reopening did not read the same first page");
   };
-  await openFromSearch();
+  const openWithKeyboard = async () => {
+    await activate(full);
+    await wait(patch, "Reopening with Enter did not read the same first page");
+  };
+  await openWithKeyboard();
   await captureRepairDiff(tab, input.capture_directory, "repair-saved-diff-reopened");
   await setViewport(tab, 1440, 900);
   const visibleBefore = await position(full);
@@ -10268,13 +10272,18 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
     await setViewport(tab, 1440, 900);
   }
 
-  await openFromSearch();
+  await openWithKeyboard();
   await setViewport(tab, 1440, 460);
   await evaluate(tab, `(${finderScroll}).scrollTop = (${finderScroll}).scrollHeight`);
+  const finderBeforeEscape = await evaluate(tab, `(${finderScroll}).scrollTop`);
   const offscreenOpener = await position(full);
   assert.equal(offscreenOpener.visible, false, "The resized Finder should clip its connected opener");
   await closeTo(full);
   const connectedAfter = await position(full);
+  const finderAfterEscape = await evaluate(tab, `(${finderScroll}).scrollTop`);
+  assert.ok(finderAfterEscape < finderBeforeEscape, "Escape should scroll the Finder to its focused opener");
+  assert.deepEqual(connectedAfter.scroll.slice(0, 2), offscreenOpener.scroll.slice(0, 2),
+    "Revealing an opener inside the Finder should leave the page in place");
   await setViewport(tab, 1440, 900);
 
   await openFromSearch();
@@ -10285,7 +10294,7 @@ async function checkRestoredRepairDiff(tab, input, candidateCommit, firstPatch) 
   await closeRepairFiles(tab);
   assert.ok(fallbackAfter.visible && connectedAfter.visible,
     "Escape should reveal the repair fallback and the connected opener: " +
-    JSON.stringify({ fallback: fallbackAfter, opener: connectedAfter }));
+    JSON.stringify({ fallback: fallbackAfter, beforeEscape: offscreenOpener, afterEscape: connectedAfter }));
 
   const requests = tab.requests.slice(first).filter(({ url }) => url);
   const path = (request) => new URL(request.url).pathname;

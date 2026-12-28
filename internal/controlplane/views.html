@@ -40452,9 +40452,15 @@ opener,
 fallback,
 nativeReturn
 }, target = resolveDialogReturnFocus(input2);
-if (!(target === null || target === doc.activeElement) && (target.focus(), target === opener && doc.activeElement !== opener)) {
+if (target !== null) {
+if (target === doc.activeElement) {
+target === nativeReturn && target.scrollIntoView({ block: "nearest", inline: "nearest" });
+return;
+}
+if (target.focus(), target === opener && doc.activeElement !== opener) {
 let alternate = resolveDialogReturnFocus({ ...input2, active: doc.activeElement, opener: null });
 alternate !== opener && alternate !== doc.activeElement && alternate?.focus();
+}
 }
 }
 function ModalDialog({
