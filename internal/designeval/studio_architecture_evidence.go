@@ -75,6 +75,19 @@ type (
 	// architectureNode identifies the endpoint at system and container level.
 	architectureNode struct {
 		key, system, container, parent string
+		// service marks a container backed by a Goa service. external marks a
+		// system outside the project. Generation reads plain arrows between a
+		// service and an external system or a person.
+		service, external bool
+	}
+
+	// impliedArrow holds the only facts Model copies from an interaction when a
+	// design declares AddImpliedRelationships. A copy has no key, transport or
+	// calls of its own.
+	impliedArrow struct {
+		pair                               diagramConnection
+		description, technology, tags, url string
+		style                              mdl.InteractionStyleKind
 	}
 
 	// architectureModel resolves the exact references a static view can draw.
@@ -106,27 +119,37 @@ func AuthoredArchitectureOf(eval *SystemEvaluation, serviceKeys []string) (*Auth
 // supplies missing drawings without changing the modeled interactions. The
 // caller separately checks commit authority, source changes and the Build.
 // Absent evaluations cannot establish a repair. Malformed saved JSON is an error.
-func RepairsAuthoredDrawings(original, proposed *SystemEvaluation, serviceKeys []string) (bool, error) {
+// When an added arrow repeats no starting interaction, unexpected names the
+// first one so the caller can tell the Architect what to remove. It is nil for
+// a repair and for every other refusal.
+func RepairsAuthoredDrawings(
+	original, proposed *SystemEvaluation, serviceKeys []string,
+) (repairs bool, unexpected *ArchitectureConnection, err error) {
 	before, err := readAuthoredModel(original)
 	if err != nil || before == nil || before.Model == nil {
-		return false, err
+		return false, nil, err
 	}
 	previous, originalModel := readAuthoredDrawings(before, original.Bindings.ServiceContainers, serviceKeys)
 	if len(previous.Systems) == 0 || len(previous.UnboundServices) != 0 ||
 		(previous.CoversSystemContext() && previous.CoversServices()) {
-		return false, nil
+		return false, nil, nil
 	}
 	after, err := readAuthoredModel(proposed)
 	if err != nil || after == nil || after.Model == nil {
-		return false, err
+		return false, nil, err
 	}
 	if !maps.Equal(original.Bindings.ServiceContainers, proposed.Bindings.ServiceContainers) {
-		return false, nil
+		return false, nil, nil
 	}
-	proposedDrawings, _ := readAuthoredDrawings(after, proposed.Bindings.ServiceContainers, serviceKeys)
-	return proposedDrawings.CoversSystemContext() && proposedDrawings.CoversServices() &&
-		preservesAuthoredViewRoutes(before.Views, after.Views) &&
-		originalModel.preservesInteractions(before, after, previous), nil
+	drawings, proposedModel := readAuthoredDrawings(after, proposed.Bindings.ServiceContainers, serviceKeys)
+	drawn := drawings.CoversSystemContext() && drawings.CoversServices() &&
+		preservesAuthoredViewRoutes(before.Views, after.Views)
+	if edge := originalModel.removeRepeatedArrows(after.Model, previous); edge != nil {
+		return false, &ArchitectureConnection{
+			From: proposedModel.nodes[edge.SourceID].key, To: proposedModel.nodes[edge.DestinationID].key,
+		}, nil
+	}
+	return drawn && sameArchitecture(before, after), nil, nil
 }
 
 // CoversSystemContext reports whether the authored context drawings show
@@ -187,53 +210,145 @@ func readAuthoredDrawings(
 	return result, model
 }
 
-// preservesInteractions compares the two temporary decodings after excluding
-// only new context arrows that repeat a more specific original relationship.
-// Existing nodes, relationships and deployment facts must be unchanged.
-func (model architectureModel) preservesInteractions(before, after *mdl.Design, previous *AuthoredArchitecture) bool {
+// removeRepeatedArrows removes from proposed the added arrows that repeat a
+// starting interaction at a higher level, so the caller can compare the rest
+// exactly. An arrow either copies an interaction as Model does for
+// AddImpliedRelationships, or is the one summary allowed for a missing context
+// connection that no copy supplies. It returns the first other added arrow.
+func (model architectureModel) removeRepeatedArrows(
+	proposed *mdl.Model, previous *AuthoredArchitecture,
+) *mdl.Relationship {
+	var lists []*[]*mdl.Relationship
+	for _, person := range proposed.People {
+		lists = append(lists, &person.Relationships)
+	}
+	for _, system := range proposed.Systems {
+		lists = append(lists, &system.Relationships)
+		for _, container := range system.Containers {
+			lists = append(lists, &container.Relationships)
+			for _, component := range container.Components {
+				lists = append(lists, &component.Relationships)
+			}
+		}
+	}
+	copies := model.impliedArrows()
+	summaries := model.missingContextPairs(previous)
+
+	// A copy supplies its pair wherever it is declared, so settle which pairs
+	// still need a summary before accepting any arrow.
+	for _, edges := range lists {
+		for _, edge := range *edges {
+			if model.addsPlainArrow(edge) && edge.Key == "" && copies[impliedArrowOf(edge)] > 0 {
+				delete(summaries, diagramConnection{edge.SourceID, edge.DestinationID})
+			}
+		}
+	}
+	var unexpected *mdl.Relationship
+	repeats := func(edge *mdl.Relationship) bool {
+		if model.addsPlainArrow(edge) {
+			arrow := impliedArrowOf(edge)
+			if edge.Key == "" && copies[arrow] > 0 {
+				copies[arrow]--
+				return true
+			}
+			if summaries[arrow.pair] {
+				delete(summaries, arrow.pair)
+				return true
+			}
+		}
+		if unexpected == nil && model.relationships[edge.ID] == nil {
+			unexpected = edge
+		}
+		return false
+	}
+	for _, edges := range lists {
+		*edges = slices.DeleteFunc(*edges, repeats)
+		if len(*edges) == 0 {
+			*edges = nil // Model omits empty relationship lists.
+		}
+	}
+	return unexpected
+}
+
+// impliedArrows counts the copies Model can derive from the starting
+// interactions. Each interaction supplies one copy per pair of endpoints or
+// their parents, never between an element and its own parent. Generation adds
+// a client for a service's arrow to an external system, and can choose the
+// public entry from an arrow a person or external system has to a service.
+// Those copies would change behavior, so they are left out.
+func (model architectureModel) impliedArrows() map[impliedArrow]int {
+	lineage := func(id string) []string {
+		node := model.nodes[id]
+		ids := []string{id}
+		for _, parent := range [2]string{node.container, node.system} {
+			if parent != "" && parent != id {
+				ids = append(ids, parent)
+			}
+		}
+		return ids
+	}
+	copies := make(map[impliedArrow]int)
+	for _, edge := range model.relationships {
+		for _, source := range lineage(edge.SourceID) {
+			for _, destination := range lineage(edge.DestinationID) {
+				from, to := model.nodes[source], model.nodes[destination]
+				if source == edge.SourceID && destination == edge.DestinationID ||
+					slices.Contains(lineage(source), destination) || slices.Contains(lineage(destination), source) ||
+					from.service && to.external || to.service && (from.system == "" || from.external) {
+					continue
+				}
+				arrow := impliedArrowOf(edge)
+				arrow.pair = diagramConnection{source, destination}
+				copies[arrow]++
+			}
+		}
+	}
+	return copies
+}
+
+// missingContextPairs selects the context connections the starting drawings
+// omit and the starting Model states only between more specific elements.
+func (model architectureModel) missingContextPairs(previous *AuthoredArchitecture) map[diagramConnection]bool {
 	missing := make(map[ArchitectureConnection]bool)
 	for _, system := range previous.Systems {
 		for _, connection := range system.MissingContextConnections {
 			missing[connection] = true
 		}
 	}
-	allowed := make(map[diagramConnection]bool)
+	pairs := make(map[diagramConnection]bool)
 	for _, edge := range model.relationships {
 		pair := model.contextConnection(edge)
-		if pair == (diagramConnection{edge.SourceID, edge.DestinationID}) {
-			continue
-		}
-		key := ArchitectureConnection{From: model.nodes[pair.from].key, To: model.nodes[pair.to].key}
-		if missing[key] {
-			allowed[pair] = true
+		if missing[ArchitectureConnection{From: model.nodes[pair.from].key, To: model.nodes[pair.to].key}] {
+			pairs[pair] = true
 		}
 	}
 	for _, edge := range model.relationships {
-		delete(allowed, diagramConnection{edge.SourceID, edge.DestinationID})
+		delete(pairs, diagramConnection{edge.SourceID, edge.DestinationID})
 	}
-	projection := func(edge *mdl.Relationship) bool {
-		pair := diagramConnection{edge.SourceID, edge.DestinationID}
-		if !allowed[pair] || model.relationships[edge.ID] != nil || edge.LinkedRelationshipID != "" ||
-			edge.Transport != "" || len(edge.Properties) != 0 || len(edge.Calls) != 0 ||
-			len(edge.Publishes)+len(edge.Subscribes)+len(edge.Dispatches)+len(edge.Processes) != 0 {
-			return false
-		}
-		delete(allowed, pair)
-		return true
+	return pairs
+}
+
+// addsPlainArrow reports whether the arrow is new and only describes an
+// interaction. An arrow that names a transport, calls or Pulse work defines
+// behavior and can never be a repeated one.
+func (model architectureModel) addsPlainArrow(edge *mdl.Relationship) bool {
+	return model.relationships[edge.ID] == nil && edge.LinkedRelationshipID == "" &&
+		edge.Transport == "" && len(edge.Properties) == 0 && len(edge.Calls) == 0 &&
+		len(edge.Publishes)+len(edge.Subscribes)+len(edge.Dispatches)+len(edge.Processes) == 0
+}
+
+// impliedArrowOf reads the facts Model keeps in a copy of the arrow.
+func impliedArrowOf(edge *mdl.Relationship) impliedArrow {
+	return impliedArrow{
+		pair:        diagramConnection{edge.SourceID, edge.DestinationID},
+		description: edge.Description, technology: edge.Technology,
+		tags: edge.Tags, url: edge.URL, style: edge.InteractionStyle,
 	}
-	retained := func(edges []*mdl.Relationship) []*mdl.Relationship {
-		edges = slices.DeleteFunc(edges, projection)
-		if len(edges) == 0 {
-			return nil // Model omits empty relationship lists.
-		}
-		return edges
-	}
-	for _, person := range after.Model.People {
-		person.Relationships = retained(person.Relationships)
-	}
-	for _, system := range after.Model.Systems {
-		system.Relationships = retained(system.Relationships)
-	}
+}
+
+// sameArchitecture compares the two temporary decodings without their
+// drawings. Existing nodes, relationships and deployment facts must be equal.
+func sameArchitecture(before, after *mdl.Design) bool {
 	before.Views, after.Views = nil, nil
 	before.LayoutSpacingOverrides, after.LayoutSpacingOverrides = nil, nil
 	return reflect.DeepEqual(before, after)
@@ -265,10 +380,13 @@ func indexArchitectureModel(model *mdl.Model, nodes []studioNode) architectureMo
 		}
 	}
 	for _, system := range model.Systems {
-		index.nodes[system.ID] = architectureNode{key: modelKey(system.Key, system.ID), system: system.ID}
+		index.nodes[system.ID] = architectureNode{
+			key: modelKey(system.Key, system.ID), system: system.ID, external: system.Location == mdl.LocationExternal,
+		}
 		for _, container := range system.Containers {
 			index.nodes[container.ID] = architectureNode{
 				key: modelKey(container.Key, container.ID), system: system.ID, container: container.ID, parent: system.ID,
+				service: container.ServiceName != "",
 			}
 			for _, component := range container.Components {
 				index.nodes[component.ID] = architectureNode{

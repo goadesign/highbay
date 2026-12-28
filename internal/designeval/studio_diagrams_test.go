@@ -162,7 +162,8 @@ func TestAuthoredArchitectureOfCombinesDrawnConnections(t *testing.T) {
 }
 
 // TestRepairsAuthoredDrawings separates a missing drawing from missing behavior.
-// Only the checked starting Model can supply an interaction to draw.
+// Only the checked starting Model can supply an interaction to draw, including
+// the parent-level arrows Model copies for AddImpliedRelationships.
 func TestRepairsAuthoredDrawings(t *testing.T) {
 	t.Parallel()
 	const design = `{"model":{"people":[{"id":"operator","relationships":[%s]}],"softwareSystems":[
@@ -219,41 +220,102 @@ func TestRepairsAuthoredDrawings(t *testing.T) {
 	movedDrawings, err := AuthoredArchitectureOf(moved, []string{"intake"})
 	require.NoError(t, err)
 	require.True(t, movedDrawings.CoversSystemContext() && movedDrawings.CoversServices())
+	// The ledger design has calls in both directions at different levels. Model
+	// copies each one's words to the parents and leaves its key and transport.
+	arrow := func(id, from, to, description string) string {
+		return fmt.Sprintf(`{"id":"%s","sourceId":"%s","destinationId":"%s","description":"%s",
+			"technology":"HTTPS","tags":"Relationship"}`, id, from, to, description)
+	}
+	const ledgerDesign = `{"model":{"softwareSystems":[
+		{"id":"dispatch","relationships":[%s],"containers":[
+			{"id":"intake","serviceName":"intake","relationships":[
+				{"id":"reads","key":"reads","sourceId":"intake","destinationId":"api","transport":"http",
+				"description":"Reads entries","technology":"HTTPS","tags":"Relationship"}%s]},
+			{"id":"standby","serviceName":"standby","relationships":[
+				{"id":"posts","key":"posts","sourceId":"standby","destinationId":"ledger",
+				"description":"Posts entries","technology":"HTTPS","tags":"Relationship"},
+				{"id":"rereads","key":"rereads","sourceId":"standby","destinationId":"ledger",
+				"description":"Reads entries","technology":"HTTPS","tags":"Relationship"},
+				{"id":"checks","sourceId":"standby","destinationId":"intake","description":"Checks in",
+				"technology":"HTTPS","tags":"Relationship"}]}]},
+		{"id":"ledger","location":"%s","relationships":[%s],"containers":[{"id":"api","relationships":[
+			{"id":"sends","sourceId":"api","destinationId":"intake","description":"Sends receipts",
+			"technology":"HTTPS","tags":"Relationship"}]}]}]},
+		"views":{"systemContextViews":[%s],"containerViews":[{"key":"services","softwareSystemId":"dispatch",
+			"elements":[{"id":"intake"},{"id":"standby"},{"id":"api"}],
+			"relationships":[{"id":"reads"},{"id":"checks"},{"id":"sends"}]}]}}`
+	const ledgerContext = `{"key":"dispatch-context","softwareSystemId":"dispatch",
+		"elements":[{"id":"dispatch"},{"id":"ledger"}],"relationships":[{"id":"out"},{"id":"in"}]}`
+	ledger := func(location, fromDispatch, fromIntake, fromLedger, drawing string) *SystemEvaluation {
+		design := fmt.Sprintf(ledgerDesign, fromDispatch, fromIntake, location, fromLedger, drawing)
+		return &SystemEvaluation{
+			Outcome:   OutcomeSucceeded,
+			ModelJSON: strings.ReplaceAll(design, `"relationships":[],`, ""), // Model omits empty lists.
+			Bindings:  CrossLayerBindings{ServiceContainers: map[string]string{"intake": "intake"}},
+		}
+	}
+	internal, external := ledger("Internal", "", "", "", ""), ledger("External", "", "", "", "")
+	reads, sends := arrow("out", "dispatch", "ledger", "Reads entries"), arrow("in", "ledger", "dispatch", "Sends receipts")
+	rereads := arrow("out-again", "dispatch", "ledger", "Reads entries")
+	posts := arrow("out-posts", "dispatch", "ledger", "Posts entries")
+	fromIntake := "," + arrow("intake-ledger", "intake", "ledger", "Reads entries")
+	implied := strings.Join([]string{reads, posts, rereads, arrow("dispatch-api", "dispatch", "api", "Reads entries")}, ",")
+	impliedBack := sends + "," + arrow("ledger-intake", "ledger", "intake", "Sends receipts")
+	invented := arrow("out-deletes", "dispatch", "ledger", "Deletes entries")
+	anotherProtocol := strings.Replace(arrow("out-grpc", "dispatch", "ledger", "Posts entries"), "HTTPS", "gRPC", 1)
+	submits := &ArchitectureConnection{From: "operator", To: "dispatch"}
+	outgoing := &ArchitectureConnection{From: "dispatch", To: "ledger"}
 	for _, tc := range []struct {
 		name               string
 		original, proposed *SystemEvaluation
 		repairs            bool
+		unexpected         *ArchitectureConnection
 	}{
-		{"draw an existing system relationship", model(both, "Go", ""), repaired, true},
-		{"draw a higher level of a committed interaction", baseline, repaired, true},
-		{"summarize an existing interaction in the drawing", baseline, model(interaction+","+summary, "Go", context), true},
-		{"retain existing links while updating their labels and layout", withExistingLinks, withRecoveredLinks, true},
-		{"remove another system's view", withExistingLinks, repaired, false},
-		{"reuse another system's view key", withExistingLinks, model(both, "Go", context+","+repurposed), false},
-		{"move the default to another system", withExistingLinks, model(both, "Go", runner+","+context), false},
-		{"repair the existing Landscape", oldLandscape, withLandscape(both, "", repairedLandscape), true},
-		{"add a first native Context and retain the existing Landscape", oldLandscape, withLandscape(both, context, repairedLandscape), true},
-		{"drop a system from a linked Landscape", oldLandscape, withLandscape(both, "", narrowedLandscape), false},
-		{"redirect the saved service binding", redirected(interaction, "", "intake"), moved, false},
-		{"no original evaluation", nil, repaired, false},
-		{"new feature cannot supply starting interactions", model("", "Go", ""), repaired, false},
-		{"new Model direction with no underlying interaction", model("", "Go", ""), model(projection, "Go", context), false},
-		{"new callable relationship", baseline, model(interaction+","+callableProjection, "Go", context), false},
-		{"a service changed with the drawing", baseline, model(both, "Rust", context), false},
-		{"the proposal leaves the context arrow undrawn", baseline, model(both, "Go", ""), false},
-		{"only the proposal has a gap", repaired, baseline, false},
+		{"draw an existing system relationship", model(both, "Go", ""), repaired, true, nil},
+		{"draw a higher level of a committed interaction", baseline, repaired, true, nil},
+		{"summarize an existing interaction in the drawing", baseline, model(interaction+","+summary, "Go", context), true, nil},
+		{"retain existing links while updating their labels and layout", withExistingLinks, withRecoveredLinks, true, nil},
+		{"remove another system's view", withExistingLinks, repaired, false, nil},
+		{"reuse another system's view key", withExistingLinks, model(both, "Go", context+","+repurposed), false, nil},
+		{"move the default to another system", withExistingLinks, model(both, "Go", runner+","+context), false, nil},
+		{"repair the existing Landscape", oldLandscape, withLandscape(both, "", repairedLandscape), true, nil},
+		{"add a first native Context and retain the existing Landscape", oldLandscape, withLandscape(both, context, repairedLandscape), true, nil},
+		{"drop a system from a linked Landscape", oldLandscape, withLandscape(both, "", narrowedLandscape), false, nil},
+		{"redirect the saved service binding", redirected(interaction, "", "intake"), moved, false, nil},
+		{"no original evaluation", nil, repaired, false, nil},
+		{"new feature cannot supply starting interactions", model("", "Go", ""), repaired, false, &ArchitectureConnection{From: "operator", To: "intake"}},
+		{"new Model direction with no underlying interaction", model("", "Go", ""), model(projection, "Go", context), false, submits},
+		{"new callable relationship", baseline, model(interaction+","+callableProjection, "Go", context), false, submits},
+		{"a service changed with the drawing", baseline, model(both, "Rust", context), false, nil},
+		{"the proposal leaves the context arrow undrawn", baseline, model(both, "Go", ""), false, nil},
+		{"only the proposal has a gap", repaired, baseline, false, nil},
+		{"copy every interaction to its parents", internal, ledger("Internal", implied, fromIntake, impliedBack, ledgerContext), true, nil},
+		{"summarize where a copy would add a client", external, ledger("External", reads, "", sends, ledgerContext), true, nil},
+		{"copy a service call to an external system", external, ledger("External", implied, fromIntake, sends, ledgerContext), false,
+			&ArchitectureConnection{From: "intake", To: "ledger"}},
+		{"copy an external system's call to a service", external, ledger("External", implied, "", impliedBack, ledgerContext), false,
+			&ArchitectureConnection{From: "ledger", To: "intake"}},
+		{"copy one interaction twice", internal, ledger("Internal", implied+","+strings.Replace(posts, "out-posts", "out-posts-2", 1), "", sends, ledgerContext), false, outgoing},
+		{"invent an arrow before the copies", internal, ledger("Internal", invented+","+reads+","+rereads, "", sends, ledgerContext), false, outgoing},
+		{"summarize one connection twice", internal, ledger("Internal", invented+","+anotherProtocol, "", sends, ledgerContext), false, outgoing},
+		{"copy an interaction with another protocol", internal, ledger("Internal", reads+","+rereads+","+anotherProtocol, "", sends, ledgerContext), false, outgoing},
+		{"join a system to its own service", internal, ledger("Internal", implied+","+arrow("own", "dispatch", "intake", "Checks in"), "", sends, ledgerContext), false,
+			&ArchitectureConnection{From: "dispatch", To: "intake"}},
+		{"key a copied arrow", internal, ledger("Internal", reads+","+posts+","+strings.Replace(rereads, `"out-again"`, `"out-keyed","key":"again"`, 1), "", sends, ledgerContext), false, outgoing},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			repairs, err := RepairsAuthoredDrawings(tc.original, tc.proposed, []string{"intake"})
+			repairs, unexpected, err := RepairsAuthoredDrawings(tc.original, tc.proposed, []string{"intake"})
 			require.NoError(t, err)
 			assert.Equal(t, tc.repairs, repairs)
+			assert.Equal(t, tc.unexpected, unexpected)
 		})
 	}
 	invalid := &SystemEvaluation{Outcome: OutcomeSucceeded, ModelJSON: "{"}
 	for _, pair := range [][2]*SystemEvaluation{{invalid, repaired}, {baseline, invalid}} {
-		repairs, err := RepairsAuthoredDrawings(pair[0], pair[1], []string{"intake"})
+		repairs, unexpected, err := RepairsAuthoredDrawings(pair[0], pair[1], []string{"intake"})
 		assert.ErrorContains(t, err, "decode evaluated Model")
 		assert.False(t, repairs)
+		assert.Nil(t, unexpected)
 	}
 }
 
