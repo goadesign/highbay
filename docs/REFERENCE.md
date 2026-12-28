@@ -2890,6 +2890,13 @@ changes the workspace version, so an open
 the check stops reporting as running, except for a stopped check's
 `unsaved` result.
 
+The owner's workspace returns `last_completed` with the Activity observation
+for a repository check and with `test_repair.running_check` for a repair. It
+contains the package import name and `passed`, `failed`, or `skipped`, from the
+same report as the counts. The field first appears when Go reports a package
+completion. A skipped package can be one without tests. After a restart, the
+earlier check is unobserved until Highbay can report its saved verdict.
+
 While this server checks a Test Repair, `test_repair.running_check` follows
 the candidate's operation, then the original tests' operation if they need
 a separate run. A dependency update also reports the `repair_design` step

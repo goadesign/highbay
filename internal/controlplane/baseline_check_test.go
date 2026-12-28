@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -121,16 +122,17 @@ func TestBaselineShowsProgressWhileTestsRun(t *testing.T) {
 	release := filepath.Join(dir, "release")
 	require.NoError(t, syscall.Mkfifo(release, 0o600))
 	goCommand := filepath.Join(dir, "go")
+	const completedPackage = "example.com/shop/internal/orders"
 	script := fmt.Sprintf(`#!/bin/sh
 [ "$1" = test ] || exit 0
-echo '{"Action":"start","Package":"example.com/shop"}'
-echo '{"Action":"pass","Package":"example.com/shop"}'
-read line < '%s'
+echo '{"Action":"start","Package":%[1]q}'
+echo '{"Action":"pass","Package":%[1]q}'
+read line < '%[2]s'
 echo '{"Action":"output","Package":"example.com/shop/report","Test":"TestReport","Output":"report failed\\n"}'
 echo '{"Action":"fail","Package":"example.com/shop/report","Test":"TestReport"}'
 echo '{"Action":"fail","Package":"example.com/shop/report"}'
 exit 1
-`, strings.ReplaceAll(release, "'", `'"'"'`))
+`, completedPackage, strings.ReplaceAll(release, "'", `'"'"'`))
 	require.NoError(t, os.WriteFile(goCommand, []byte(script), 0o700))
 	team := testTeamBinding()
 	cp := newControlPlane(t, Options{
@@ -157,6 +159,50 @@ exit 1
 		_, err = cp.WaitForChanges(waiting, &genhighbay.WaitForChangesPayload{Since: view.Version})
 		require.NoError(t, err, "the finished package reaches the workspace while the tests are quiet")
 	}
+	server := roleServer(t, cp)
+	status, body := httpCall(t, server.URL, "user", http.MethodGet, "/workspace/overview", "")
+	require.Equal(t, http.StatusOK, status, body)
+	workspace, err := genhighbay.DecodeWorkspaceOverview([]byte(body))
+	require.NoError(t, err)
+	require.Len(t, workspace.Activity, 1)
+	require.Len(t, workspace.Activity[0].Work, 1)
+	check, ok := workspace.Activity[0].Work[0].Actor.AsRepositoryCheck()
+	require.True(t, ok)
+	activity, ok := check.State.AsProgress()
+	require.True(t, ok)
+	assert.Equal(t, accepted.OpID, activity.Observation.OpID)
+	counts, ok := activity.Observation.Progress.AsTesting()
+	require.True(t, ok)
+	assert.Equal(t, &genhighbay.GoTestPackages{Finished: 1}, counts)
+	assert.Equal(t, &genhighbay.GoTestPackageResult{Package: completedPackage, Result: "passed"}, activity.Observation.LastCompleted)
+	status, body = httpCall(t, server.URL, "guide", http.MethodGet, "/workspace/overview", "")
+	require.Equal(t, http.StatusForbidden, status, body)
+
+	toolErr, begunRaw := mcpToolCall(t, server.URL, "guide", "begin_change", `{"brief":"Show open orders"}`)
+	require.Empty(t, toolErr)
+	begun, err := genhighbay.DecodeBegunChange(begunRaw)
+	require.NoError(t, err)
+	toolErr, briefRaw := mcpToolCall(t, server.URL, "guide", "get_brief", fmt.Sprintf(`{"change_id":%q}`, begun.ChangeID))
+	require.Empty(t, toolErr)
+	brief, err := genhighbay.DecodeArchitectBrief(briefRaw)
+	require.NoError(t, err)
+	for _, projection := range []struct {
+		body     []byte
+		adoption *genhighbay.WorkspaceAdoption
+	}{
+		{body: begunRaw, adoption: begun.Adoption},
+		{body: briefRaw, adoption: brief.Adoption},
+	} {
+		assert.NotContains(t, string(projection.body), completedPackage)
+		assert.NotContains(t, string(projection.body), "last_completed")
+		require.NotNil(t, projection.adoption)
+		require.NotNil(t, projection.adoption.RunningCheck)
+		assert.Equal(t, accepted.OpID, projection.adoption.RunningCheck.OpID)
+		architectCounts, ok := projection.adoption.RunningCheck.Progress.AsTesting()
+		require.True(t, ok)
+		assert.Equal(t, counts, architectCounts)
+	}
+
 	// Opening the pipe for writing waits for the script's read, which comes
 	// right after the package it reported.
 	pipe, err := os.OpenFile(release, os.O_WRONLY, 0)

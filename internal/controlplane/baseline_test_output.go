@@ -170,7 +170,12 @@ func (capture *baselineTestCapture) record(line []byte) error {
 			if event.Action == "fail" {
 				capture.failedPackages++
 			}
-			capture.reportPackages()
+			if capture.report != nil {
+				capture.report.packages(goTestProgress{
+					Finished: capture.finishedPackages, Failed: capture.failedPackages,
+					LastCompleted: &goTestPackageResult{Package: event.Package, Action: event.Action},
+				})
+			}
 			return nil
 		}
 		if tests == nil {
@@ -197,14 +202,6 @@ func (capture *baselineTestCapture) record(line []byte) error {
 	capture.incomplete = true
 	_, err := capture.output.Write(line)
 	return err
-}
-
-// reportPackages sends the package counts after a package finished. The
-// caller holds mu.
-func (capture *baselineTestCapture) reportPackages() {
-	if capture.report != nil {
-		capture.report.packages(goTestPackageCounts{Finished: capture.finishedPackages, Failed: capture.failedPackages})
-	}
 }
 
 // recordLocation leaves matching repeated reports usable but refuses to pick

@@ -8,7 +8,7 @@ import type { RepairCheck, TestRepair } from "../../types";
 import { shortCommit, type CheckDetails, type OpenCheckOutput } from "../../domain/adoption";
 import { SavedPatch } from "./saved-patch";
 import { CheckedFileSourceContent } from "./checked-file-source";
-import { RunningCheckBadge, RunningCheckNotice } from "./running-check-status";
+import { RunningCheckBadge, RunningCheckLastFinished, RunningCheckNotice } from "./running-check-status";
 import { displayFilePath } from "../../domain/file-paths";
 import {
   canDiscardTestRepair, isRunningOriginalTestProof, partitionRepairFiles,
@@ -401,6 +401,7 @@ export function TestRepairPanel({
           ) : null}
         </div>
       ) : null}
+      <RunningCheckLastFinished running={running} label={checkingOriginal ? "Last finished in original tests:" : undefined} />
     </section>
   );
 }

@@ -1,21 +1,19 @@
-// server-contact.ts records when the page last heard from the Highbay server
-// about the workspace it shows. An answer proves contact with the server, not
-// that a check the server runs made progress. Only components that show the
-// contact subscribe, so recording it never renders the whole page.
+// server-contact.ts tracks whether the Highbay server answered recently about
+// the workspace shown on the page. An answer proves contact with the server,
+// not that a check the server runs made progress. Only components that render
+// running checks subscribe, so recording contact never re-renders the page.
 import { useSyncExternalStore } from "react";
 import { activeRepositoryChecks } from "./domain/adoption";
 import type { CheckContactState } from "./domain/check-progress";
 import type { WorkspaceOverview } from "./types";
 
-// ServerContact is the page's last confirmed contact with the server.
+// ServerContact tracks the page's contact state for the running checks shown.
 export interface ServerContact {
   // opIDs name the independent checks the confirmed workspace showed.
   opIDs: readonly (string | undefined)[];
-  // at is when the answer arrived, in milliseconds since the epoch.
-  at: number;
-  // state is "recent" until staleAfterMS passes without a newer answer
-  // ("stale"), and "reconnecting" from a failed read until a read succeeds.
-  // Both later states keep at, the last contact.
+  // state is "recent" until staleAfterMS passes without any answer from the
+  // server ("stale"), and "reconnecting" from a failed read until a read
+  // succeeds. Both later states end only when the page confirms what it shows.
   state: CheckContactState;
 }
 
@@ -34,20 +32,36 @@ const listeners = new Set<() => void>();
 // a wait that found answered unchanged. An answer about any other version,
 // such as a wait a newer read overtook, proves nothing about what the page
 // shows and is ignored. The contact names the running checks it confirmed.
-export function confirmServerContact(shown: WorkspaceOverview | null, answered = shown?.version, now = Date.now()) {
+export function confirmServerContact(shown: WorkspaceOverview | null, answered = shown?.version) {
   if (shown === null || shown.version !== answered) return;
   clearTimeout(staleTimer);
-  contact = {
-    opIDs: [activeRepositoryChecks(shown)?.running_check?.op_id, shown.test_repair?.running_check?.op_id],
-    at: now,
-    state: "recent",
-  };
+  const nextOpIDs: readonly (string | undefined)[] = [
+    activeRepositoryChecks(shown)?.running_check?.op_id,
+    shown.test_repair?.running_check?.op_id,
+  ];
+  const unchanged = contact?.state === "recent" &&
+    contact.opIDs.length === nextOpIDs.length &&
+    contact.opIDs.every((id, index) => id === nextOpIDs[index]);
   staleTimer = setTimeout(markStale, staleAfterMS);
+  if (unchanged) return;
+  contact = { opIDs: nextOpIDs, state: "recent" };
   publish();
 }
 
-// loseServerContact records that a read failed: the last contact stays as it
-// was until a read succeeds.
+// noteServerAnswer records an answer the page has not shown yet: a wait that
+// found a newer workspace version, or the workspace part of a read that is
+// still loading the open page. It proves the server answers, not that the
+// checks the page shows still run, so a recent contact only gets a new
+// deadline and keeps the checks it confirmed. A late or lost contact stays as
+// it is until the page shows the read that follows.
+export function noteServerAnswer() {
+  if (contact?.state !== "recent") return;
+  clearTimeout(staleTimer);
+  staleTimer = setTimeout(markStale, staleAfterMS);
+}
+
+// loseServerContact records that a read failed: the confirmed checks stay
+// until a read succeeds.
 export function loseServerContact() {
   clearTimeout(staleTimer);
   staleTimer = undefined;
@@ -56,25 +70,15 @@ export function loseServerContact() {
   publish();
 }
 
-// useServerContact renders the last contact, or undefined before any.
-export function useServerContact(): ServerContact | undefined {
-  return useSyncExternalStore(subscribe, () => contact, () => undefined);
-}
-
 // useCheckContactState subscribes only to the contact state for one running
 // check operation ID. Returning a primitive keeps callers from re-rendering
-// when 4-second heartbeats refresh contact.at without changing contact.state.
+// when 4-second heartbeats refresh the deadline without changing state.
 export function useCheckContactState(opID: string | undefined): CheckContactState | undefined {
   return useSyncExternalStore(
     subscribe,
     () => opID !== undefined && contact?.opIDs.includes(opID) ? contact.state : undefined,
     () => undefined,
   );
-}
-
-// contactTime formats a contact time to the second.
-export function contactTime(at: number): string {
-  return new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
 }
 
 function markStale() {

@@ -2,10 +2,8 @@
 import "./zod-jitless";
 import React from "react";
 import { createPortal } from "react-dom";
-import { createRoot } from "react-dom/client";
 import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild } from "./features/build/build-view";
-import { SignedOutView } from "./features/project/session-view";
 import { formatVersion } from "./features/project/update-view";
 import { unsentProposalAnswers } from "./features/proposal/proposal-answer-drafts";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
@@ -50,50 +48,23 @@ import {
   type AddAgreements, type BuildOperation,
   type ProposalArrival, type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
-import { createSessionController, type SessionController, type SessionControllerHost } from "./workspace-session-controller";
+import { bootstrapViewsPage, type WorkspacePageElements } from "./workspace-bootstrap";
+import type { SessionController, SessionControllerHost } from "./workspace-session-controller";
 import { addressFromReadingEntry, createWorkspaceNavigation, latestFromEarlierProposal, replaceFollowedProposalAddress } from "./workspace-navigation";
-import { listenForPageEvents, startBrowserSession } from "./workspace-page-events";
+import { listenForPageEvents } from "./workspace-page-events";
 import { WorkspaceStageBody } from "./workspace-stage-body";
 import { CopyUpdateReviews, openBuildExit } from "./workspace-copy-updates";
 import { createVerdictActions, type MergeNotice } from "./workspace-verdict-actions";
 import { createPlacementActions } from "./workspace-placement-actions";
-import { confirmServerContact, loseServerContact } from "./server-contact";
+import { confirmServerContact, loseServerContact, noteServerAnswer } from "./server-contact";
 import type { AnswerHandoff } from "./workspace-activity";
 
 const waitRetryMS = 4000;
 
-// bootstrapViewsPage owns session, navigation, and the saved state behind /views.
-export function bootstrapViewsPage() {
-  const rootElement = document.getElementById("highbay-workspace-root");
-  const viewElement = document.getElementById("highbay-workspace-view");
-  const statusElement = document.getElementById("highbay-workspace-status");
-  const noticesElement = document.getElementById("highbay-workspace-notices");
-  if (rootElement === null || viewElement === null || statusElement === null || noticesElement === null) return;
-  const root = rootElement, view = viewElement, status = statusElement, notices = noticesElement;
-  const viewRoot = createRoot(viewElement);
-  const build = document.querySelector<HTMLMetaElement>('meta[name="highbay-ui-build"]');
-  if (!build?.content || build.dataset.readPosts === undefined) {
-    viewRoot.render(<p className="workspace-status">Reload this page to open Highbay.</p>);
-    return;
-  }
-  const sessionCtrl: SessionController = createSessionController(
-    { digest: build.content, readPosts: new Set(build.dataset.readPosts.split(" ")) },
-    () => {
-      root.dataset.session = "signed-out";
-      view.dataset.stage = "signed-out";
-      viewRoot.render(<SignedOutView {...sessionCtrl.state.signedOut} />);
-    },
-    (draftScope) => openWorkspace(sessionCtrl, draftScope, root, view, status, notices, viewRoot),
-  );
-
-  viewRoot.render(<p className="workspace-status">Opening Highbay…</p>);
-  startBrowserSession(sessionCtrl);
-}
-
 // openWorkspace keeps draft owners and editors across credentials for this project.
 function openWorkspace(
-  sessionCtrl: SessionController, draftScope: string, root: HTMLElement, view: HTMLElement,
-  status: HTMLElement, notices: HTMLElement, viewRoot: ReturnType<typeof createRoot>,
+  sessionCtrl: SessionController, draftScope: string,
+  { root, view, status, notices, viewRoot }: WorkspacePageElements,
 ): SessionControllerHost {
   let address = addressFromReadingEntry();
   let visit = 0;
@@ -123,11 +94,13 @@ function openWorkspace(
   let reconnecting = false;
   let refreshRequest: { address: WorkspaceAddress; controller: AbortController; result: Promise<boolean | "outdated"> } | null = null;
   let followRequest: AbortController | null = null;
+  // readOnReturn makes follow read the page before its next wait once the tab is shown again.
+  let readOnReturn = false;
   let buildLaunchDraft: { revision: string; choices: AgentModels } | null = null;
 
   const request = sessionCtrl.request;
   const currentDesign = createCurrentDesignReader(request, () => render(true));
-  // reconnect shows the page as reconnecting with error; the last contact time stays until a read succeeds.
+  // reconnect keeps the last confirmed check report visible until a fresh read succeeds.
   const reconnect = (error: typeof readError) => { reconnecting = true; readError = error; loseServerContact(); };
   const canAct = () => sessionCtrl.isActive() && !reconnecting;
   const canSendChanges = () => canAct() && !sessionCtrl.state.buildChanged;
@@ -303,6 +276,8 @@ function openWorkspace(
       return false;
     }
     const latest = overview.result;
+    // The workspace answered: the server is there while the open page loads.
+    noteServerAnswer();
     sessionCtrl.observeWorkspace(latest.version);
     // Every read can confirm a Set aside whose reply was lost.
     setAsides.observe(latest);
@@ -563,7 +538,10 @@ function openWorkspace(
     followRequest = controller;
     try {
       while (!controller.signal.aborted && sessionCtrl.isActive() && !document.hidden) {
-        if (workspace === null || reconnecting) {
+        if (workspace === null || reconnecting || readOnReturn) {
+          // A tab shown again reads what it shows at once instead of waiting
+          // up to four seconds for an unchanged answer.
+          readOnReturn = false;
           if (await refresh()) continue;
           // A read that keeps failing can come from a server updated past
           // this page, whose answers the page cannot accept: check the build.
@@ -573,6 +551,8 @@ function openWorkspace(
           const result = await request("wait_for_changes", { since: version }, controller.signal);
           if (result.ok) {
             if (result.result.version === version) { if (!reconnecting) confirmServerContact(workspace, version); continue; }
+            // The server answered with a newer version: its read may take a while.
+            noteServerAnswer();
             if (await refresh()) continue;
             await browserPause(waitRetryMS, controller.signal);
             continue;
@@ -962,6 +942,7 @@ function openWorkspace(
     shown: () => {
       render();
       void sessionCtrl.probe();
+      readOnReturn = true;
       void follow();
     },
     asksBeforeLeaving: () => !sessionCtrl.state.confirmedReload && unsaved(),
@@ -996,4 +977,4 @@ function openWorkspace(
   };
 }
 
-bootstrapViewsPage();
+bootstrapViewsPage(openWorkspace);

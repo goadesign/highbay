@@ -4521,6 +4521,14 @@ type GoSourceSymbol struct {
 	Definition *GoSourceLocation
 }
 
+// A package completion the project owner sees with its check's package counts.
+type GoTestPackageResult struct {
+	// The Go import name from the package-level test event.
+	Package string
+	// The package passed, failed its build or tests, or was skipped by Go.
+	Result string
+}
+
 // Packages go test has reported so far. go test builds and runs packages at
 // the same time and announces no total, so these counts name no package and
 // imply no remaining work.
@@ -5263,7 +5271,7 @@ type ObservedRepositoryCheck struct {
 	// runs the module's tests.
 	Check string
 	// Highbay's latest observation of the check, read with the slot.
-	Observation *RunningRepositoryCheck
+	Observation *RepositoryCheckObservation
 }
 
 // A stale drop_build request that returns the build currently shown by the
@@ -6234,6 +6242,21 @@ type ReportedSkepticRecheck struct {
 type RepositoryCheckActivity struct {
 	// What the check holding the slot is doing.
 	State RepositoryCheckActivityState
+}
+
+// The project owner's observation of an operation, with a package result and
+// its counts taken from one live report.
+type RepositoryCheckObservation struct {
+	// The most recent package that Go reported finishing for this operation.
+	// Present after the first package completion while this server observes its
+	// tests.
+	LastCompleted *GoTestPackageResult
+	// Operation ID of the running check this observation describes.
+	OpID string
+	// What the check reported last, that Highbay cannot observe it, or that
+	// Highbay is still saving its result. Only a check reporting preparing or
+	// testing can be stopped.
+	Progress RepositoryCheckProgress
 }
 
 // Highbay is checking the selected commit's dependencies or preparing its
@@ -9259,7 +9282,7 @@ type TestRepair struct {
 	Candidate *RepairCandidate
 	// Live progress of the candidate check or a separate original test execution,
 	// identified by its operation ID. Present while this server runs that check.
-	RunningCheck *RunningRepositoryCheck
+	RunningCheck *RepositoryCheckObservation
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable bool
@@ -20746,6 +20769,38 @@ func validatejsonGoSourceSymbolTransport(value *jsonGoSourceSymbolTransport) (er
 	return err
 }
 
+// jsonGoTestPackageResultTransport stores JSON fields until they have been validated.
+type jsonGoTestPackageResultTransport struct {
+	// The Go import name from the package-level test event.
+	Package *string `json:"package"`
+	// The package passed, failed its build or tests, or was skipped by Go.
+	Result *string `json:"result"`
+}
+
+// validatejsonGoTestPackageResultTransport checks decoded JSON before it becomes a service value.
+func validatejsonGoTestPackageResultTransport(value *jsonGoTestPackageResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", "body"))
+	}
+	if value.Result == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("result", "body"))
+	}
+	if value.Package != nil {
+		if utf8.RuneCountInString(*value.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package", *value.Package, utf8.RuneCountInString(*value.Package), 1, true))
+		}
+	}
+	if value.Result != nil {
+		if !(*value.Result == "passed" || *value.Result == "failed" || *value.Result == "skipped") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.result", *value.Result, []any{"passed", "failed", "skipped"}))
+		}
+	}
+	return err
+}
+
 // jsonGoTestPackagesTransport stores JSON fields until they have been validated.
 type jsonGoTestPackagesTransport struct {
 	// Packages go test reported as passed, failed or skipped, including packages
@@ -22700,7 +22755,7 @@ type jsonObservedRepositoryCheckTransport struct {
 	// runs the module's tests.
 	Check *string `json:"check"`
 	// Highbay's latest observation of the check, read with the slot.
-	Observation *jsonRunningRepositoryCheckTransport `json:"observation"`
+	Observation *jsonRepositoryCheckObservationTransport `json:"observation"`
 }
 
 // validatejsonObservedRepositoryCheckTransport checks decoded JSON before it becomes a service value.
@@ -22720,7 +22775,7 @@ func validatejsonObservedRepositoryCheckTransport(value *jsonObservedRepositoryC
 		}
 	}
 	if value.Observation != nil {
-		if err2 := validatejsonRunningRepositoryCheckTransport(value.Observation); err2 != nil {
+		if err2 := validatejsonRepositoryCheckObservationTransport(value.Observation); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -25252,6 +25307,70 @@ func validatejsonRepositoryCheckActivityTransport(value *jsonRepositoryCheckActi
 				actual, _ := value.State.AsStopping()
 				if actual != nil {
 					if err2 := validatejsonStoppingRepositoryCheckTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonRepositoryCheckObservationTransport stores JSON fields until they have been validated.
+type jsonRepositoryCheckObservationTransport struct {
+	// The most recent package that Go reported finishing for this operation.
+	// Present after the first package completion while this server observes its
+	// tests.
+	LastCompleted *jsonGoTestPackageResultTransport `json:"last_completed,omitempty"`
+	// Operation ID of the running check this observation describes.
+	OpID *string `json:"op_id"`
+	// What the check reported last, that Highbay cannot observe it, or that
+	// Highbay is still saving its result. Only a check reporting preparing or
+	// testing can be stopped.
+	Progress *jsonRepositoryCheckProgressTransport `json:"progress"`
+}
+
+// validatejsonRepositoryCheckObservationTransport checks decoded JSON before it becomes a service value.
+func validatejsonRepositoryCheckObservationTransport(value *jsonRepositoryCheckObservationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if value.LastCompleted != nil {
+		if err2 := validatejsonGoTestPackageResultTransport(value.LastCompleted); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validatejsonRepositoryCheckPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "testing":
+				actual, _ := value.Progress.AsTesting()
+				if actual != nil {
+					if err2 := validatejsonGoTestPackagesTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unsaved":
+				actual, _ := value.Progress.AsUnsaved()
+				if actual != nil {
+					if err2 := validatejsonUnsavedRepositoryCheckTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -33775,7 +33894,7 @@ type jsonTestRepairTransport struct {
 	Candidate *jsonRepairCandidateTransport `json:"candidate,omitempty"`
 	// Live progress of the candidate check or a separate original test execution,
 	// identified by its operation ID. Present while this server runs that check.
-	RunningCheck *jsonRunningRepositoryCheckTransport `json:"running_check,omitempty"`
+	RunningCheck *jsonRepositoryCheckObservationTransport `json:"running_check,omitempty"`
 	// Whether the candidate check has saved the complete diff for the owner to
 	// read. The check can still be running.
 	DiffAvailable *bool `json:"diff_available"`
@@ -33836,7 +33955,7 @@ func validatejsonTestRepairTransport(value *jsonTestRepairTransport) (err error)
 		}
 	}
 	if value.RunningCheck != nil {
-		if err2 := validatejsonRunningRepositoryCheckTransport(value.RunningCheck); err2 != nil {
+		if err2 := validatejsonRepositoryCheckObservationTransport(value.RunningCheck); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -45423,6 +45542,17 @@ func validateGoSourceSymbolOriginal(value *GoSourceSymbol) (err error) {
 	return err
 }
 
+// validateGoTestPackageResultOriginal checks the original typed value before JSON conversion.
+func validateGoTestPackageResultOriginal(value *GoTestPackageResult) (err error) {
+	if utf8.RuneCountInString(value.Package) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.package", value.Package, utf8.RuneCountInString(value.Package), 1, true))
+	}
+	if !(value.Result == "passed" || value.Result == "failed" || value.Result == "skipped") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.result", value.Result, []any{"passed", "failed", "skipped"}))
+	}
+	return err
+}
+
 // validateGoaMethodSourceOriginal checks the original typed value before JSON conversion.
 func validateGoaMethodSourceOriginal(value *GoaMethodSource) (err error) {
 	if value.Definition == nil {
@@ -46100,10 +46230,52 @@ func validateObservedRepositoryCheckOriginal(value *ObservedRepositoryCheck) (er
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.check", value.Check, []any{"dependencies", "baseline"}))
 	}
 	if value.Observation != nil {
-		if err2 := validateRunningRepositoryCheckOriginal(value.Observation); err2 != nil {
+		if err2 := validateRepositoryCheckObservationOriginal(value.Observation); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// validateRepositoryCheckObservationOriginal checks the original typed value before JSON conversion.
+func validateRepositoryCheckObservationOriginal(value *RepositoryCheckObservation) (err error) {
+	if value.Progress.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "value"))
+	}
+	if value.LastCompleted != nil {
+		if err2 := validateGoTestPackageResultOriginal(value.LastCompleted); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+
+	if err2 := value.Progress.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Progress.Kind()) {
+		case "preparing":
+			actual, _ := value.Progress.AsPreparing()
+			if actual != nil {
+				if err2 := validateRepositoryCheckPreparationOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "testing":
+			actual, _ := value.Progress.AsTesting()
+			if actual != nil {
+				if err2 := validateGoTestPackagesOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "unsaved":
+			actual, _ := value.Progress.AsUnsaved()
+			if actual != nil {
+				if err2 := validateUnsavedRepositoryCheckOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
 	return err
 }
 
@@ -49348,7 +49520,7 @@ func validateTestRepairOriginal(value *TestRepair) (err error) {
 		}
 	}
 	if value.RunningCheck != nil {
-		if err2 := validateRunningRepositoryCheckOriginal(value.RunningCheck); err2 != nil {
+		if err2 := validateRepositoryCheckObservationOriginal(value.RunningCheck); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -91535,6 +91707,92 @@ func DecodeGoSourceSymbol(data []byte) (out *GoSourceSymbol, err error) {
 	return out, nil
 }
 
+// EncodeGoTestPackageResult turns a service value into JSON using the field names in the Goa design.
+func EncodeGoTestPackageResult(in *GoTestPackageResult) ([]byte, error) {
+	if err := checkGoTestPackageResultValue(in); err != nil {
+		return nil, fmt.Errorf("encode GoTestPackageResult JSON: %w", err)
+	}
+	if err := validateGoTestPackageResultOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate GoTestPackageResult value: %w", err)
+	}
+	var body *jsonGoTestPackageResultTransport
+	{
+		body = &jsonGoTestPackageResultTransport{
+			Package: &in.Package,
+			Result:  &in.Result,
+		}
+	}
+	if err := validatejsonGoTestPackageResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate GoTestPackageResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode GoTestPackageResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateGoTestPackageResultValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateGoTestPackageResultValue(in *GoTestPackageResult) error {
+	if err := checkGoTestPackageResultValue(in); err != nil {
+		return fmt.Errorf("validate GoTestPackageResult value: %w", err)
+	}
+	if err := validateGoTestPackageResultOriginal(in); err != nil {
+		return fmt.Errorf("validate GoTestPackageResult value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "GoTestPackageResult")
+	}
+
+	var body *jsonGoTestPackageResultTransport
+	{
+		body = &jsonGoTestPackageResultTransport{
+			Package: &in.Package,
+			Result:  &in.Result,
+		}
+	}
+	if err := validatejsonGoTestPackageResultTransport(body); err != nil {
+		return fmt.Errorf("validate GoTestPackageResult value: %w", err)
+	}
+	return nil
+}
+
+// DecodeGoTestPackageResult checks JSON field names from the Goa design and returns a service value.
+func DecodeGoTestPackageResult(data []byte) (out *GoTestPackageResult, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode GoTestPackageResult JSON: %w", err)
+	}
+	if err := validateGoTestPackageResultJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode GoTestPackageResult JSON: %w", err)
+	}
+	var body *jsonGoTestPackageResultTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode GoTestPackageResult JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode GoTestPackageResult JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode GoTestPackageResult JSON after first value: %w", err)
+	}
+	if err := validatejsonGoTestPackageResultTransport(body); err != nil {
+		return out, fmt.Errorf("validate GoTestPackageResult JSON: %w", err)
+	}
+	{
+		out = &GoTestPackageResult{
+			Package: *body.Package,
+			Result:  *body.Result,
+		}
+	}
+	return out, nil
+}
+
 // EncodeGoTestPackages turns a service value into JSON using the field names in the Goa design.
 func EncodeGoTestPackages(in *GoTestPackages) ([]byte, error) {
 	if err := checkGoTestPackagesValue(in); err != nil {
@@ -97051,7 +97309,7 @@ func EncodeObservedRepositoryCheck(in *ObservedRepositoryCheck) ([]byte, error) 
 		body = &jsonObservedRepositoryCheckTransport{
 			Check: &in.Check,
 		}
-		body.Observation = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport2(in.Observation)
+		body.Observation = encodeRepositoryCheckObservationToRepositoryCheckObservationTransport(in.Observation)
 	}
 	if err := validatejsonObservedRepositoryCheckTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ObservedRepositoryCheck JSON: %w", err)
@@ -97083,7 +97341,7 @@ func ValidateObservedRepositoryCheckValue(in *ObservedRepositoryCheck) error {
 		body = &jsonObservedRepositoryCheckTransport{
 			Check: &in.Check,
 		}
-		body.Observation = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport2(in.Observation)
+		body.Observation = encodeRepositoryCheckObservationToRepositoryCheckObservationTransport(in.Observation)
 	}
 	if err := validatejsonObservedRepositoryCheckTransport(body); err != nil {
 		return fmt.Errorf("validate ObservedRepositoryCheck value: %w", err)
@@ -97119,7 +97377,7 @@ func DecodeObservedRepositoryCheck(data []byte) (out *ObservedRepositoryCheck, e
 		out = &ObservedRepositoryCheck{
 			Check: *body.Check,
 		}
-		out.Observation = decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(body.Observation)
+		out.Observation = decodeRepositoryCheckObservationTransportToRepositoryCheckObservation(body.Observation)
 	}
 	return out, nil
 }
@@ -103491,6 +103749,216 @@ func DecodeRepositoryCheckActivity(data []byte) (out *RepositoryCheckActivity, e
 			u := out.State
 			u.SetServiceImports((*ServiceImportCheck)(obj))
 			out.State = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeRepositoryCheckObservation turns a service value into JSON using the field names in the Goa design.
+func EncodeRepositoryCheckObservation(in *RepositoryCheckObservation) ([]byte, error) {
+	if err := checkRepositoryCheckObservationValue(in); err != nil {
+		return nil, fmt.Errorf("encode RepositoryCheckObservation JSON: %w", err)
+	}
+	if err := validateRepositoryCheckObservationOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RepositoryCheckObservation value: %w", err)
+	}
+	var body *jsonRepositoryCheckObservationTransport
+	{
+		body = &jsonRepositoryCheckObservationTransport{
+			OpID: &in.OpID,
+		}
+		if in.LastCompleted != nil {
+			body.LastCompleted = encodeGoTestPackageResultToGoTestPackageResultTransport(in.LastCompleted)
+		}
+		var progressValue jsonRepositoryCheckProgressTransport
+		switch string(in.Progress.Kind()) {
+		case "preparing":
+			actual, _ := in.Progress.AsPreparing()
+			var obj *jsonRepositoryCheckPreparationTransport
+			if actual != nil {
+				obj = encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(actual)
+			}
+			u := progressValue
+			u.SetPreparing((*jsonRepositoryCheckPreparationTransport)(obj))
+			progressValue = u
+		case "testing":
+			actual, _ := in.Progress.AsTesting()
+			var obj *jsonGoTestPackagesTransport
+			if actual != nil {
+				obj = encodeGoTestPackagesToGoTestPackagesTransport(actual)
+			}
+			u := progressValue
+			u.SetTesting((*jsonGoTestPackagesTransport)(obj))
+			progressValue = u
+		case "unobserved":
+			actual, _ := in.Progress.AsUnobserved()
+			var obj *jsonUnobservedRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(actual)
+			}
+			u := progressValue
+			u.SetUnobserved((*jsonUnobservedRepositoryCheckTransport)(obj))
+			progressValue = u
+		case "unsaved":
+			actual, _ := in.Progress.AsUnsaved()
+			var obj *jsonUnsavedRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(actual)
+			}
+			u := progressValue
+			u.SetUnsaved((*jsonUnsavedRepositoryCheckTransport)(obj))
+			progressValue = u
+		}
+		body.Progress = &progressValue
+	}
+	if err := validatejsonRepositoryCheckObservationTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RepositoryCheckObservation JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RepositoryCheckObservation JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRepositoryCheckObservationValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRepositoryCheckObservationValue(in *RepositoryCheckObservation) error {
+	if err := checkRepositoryCheckObservationValue(in); err != nil {
+		return fmt.Errorf("validate RepositoryCheckObservation value: %w", err)
+	}
+	if err := validateRepositoryCheckObservationOriginal(in); err != nil {
+		return fmt.Errorf("validate RepositoryCheckObservation value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RepositoryCheckObservation")
+	}
+
+	var body *jsonRepositoryCheckObservationTransport
+	{
+		body = &jsonRepositoryCheckObservationTransport{
+			OpID: &in.OpID,
+		}
+		if in.LastCompleted != nil {
+			body.LastCompleted = encodeGoTestPackageResultToGoTestPackageResultTransport(in.LastCompleted)
+		}
+		var progressValue jsonRepositoryCheckProgressTransport
+		switch string(in.Progress.Kind()) {
+		case "preparing":
+			actual, _ := in.Progress.AsPreparing()
+			var obj *jsonRepositoryCheckPreparationTransport
+			if actual != nil {
+				obj = encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(actual)
+			}
+			u := progressValue
+			u.SetPreparing((*jsonRepositoryCheckPreparationTransport)(obj))
+			progressValue = u
+		case "testing":
+			actual, _ := in.Progress.AsTesting()
+			var obj *jsonGoTestPackagesTransport
+			if actual != nil {
+				obj = encodeGoTestPackagesToGoTestPackagesTransport(actual)
+			}
+			u := progressValue
+			u.SetTesting((*jsonGoTestPackagesTransport)(obj))
+			progressValue = u
+		case "unobserved":
+			actual, _ := in.Progress.AsUnobserved()
+			var obj *jsonUnobservedRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(actual)
+			}
+			u := progressValue
+			u.SetUnobserved((*jsonUnobservedRepositoryCheckTransport)(obj))
+			progressValue = u
+		case "unsaved":
+			actual, _ := in.Progress.AsUnsaved()
+			var obj *jsonUnsavedRepositoryCheckTransport
+			if actual != nil {
+				obj = encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(actual)
+			}
+			u := progressValue
+			u.SetUnsaved((*jsonUnsavedRepositoryCheckTransport)(obj))
+			progressValue = u
+		}
+		body.Progress = &progressValue
+	}
+	if err := validatejsonRepositoryCheckObservationTransport(body); err != nil {
+		return fmt.Errorf("validate RepositoryCheckObservation value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRepositoryCheckObservation checks JSON field names from the Goa design and returns a service value.
+func DecodeRepositoryCheckObservation(data []byte) (out *RepositoryCheckObservation, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckObservation JSON: %w", err)
+	}
+	if err := validateObservedRepositoryCheckJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckObservation JSON: %w", err)
+	}
+	var body *jsonRepositoryCheckObservationTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RepositoryCheckObservation JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RepositoryCheckObservation JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RepositoryCheckObservation JSON after first value: %w", err)
+	}
+	if err := validatejsonRepositoryCheckObservationTransport(body); err != nil {
+		return out, fmt.Errorf("validate RepositoryCheckObservation JSON: %w", err)
+	}
+	{
+		out = &RepositoryCheckObservation{
+			OpID: *body.OpID,
+		}
+		if body.LastCompleted != nil {
+			out.LastCompleted = decodeGoTestPackageResultTransportToGoTestPackageResult(body.LastCompleted)
+		}
+		switch string(body.Progress.Kind()) {
+		case "preparing":
+			actual, _ := body.Progress.AsPreparing()
+			var obj *RepositoryCheckPreparation
+			if actual != nil {
+				obj = decodeRepositoryCheckPreparationTransportToRepositoryCheckPreparation(actual)
+			}
+			u := out.Progress
+			u.SetPreparing((*RepositoryCheckPreparation)(obj))
+			out.Progress = u
+		case "testing":
+			actual, _ := body.Progress.AsTesting()
+			var obj *GoTestPackages
+			if actual != nil {
+				obj = decodeGoTestPackagesTransportToGoTestPackages(actual)
+			}
+			u := out.Progress
+			u.SetTesting((*GoTestPackages)(obj))
+			out.Progress = u
+		case "unobserved":
+			actual, _ := body.Progress.AsUnobserved()
+			var obj *UnobservedRepositoryCheck
+			if actual != nil {
+				obj = decodeUnobservedRepositoryCheckTransportToUnobservedRepositoryCheck(actual)
+			}
+			u := out.Progress
+			u.SetUnobserved((*UnobservedRepositoryCheck)(obj))
+			out.Progress = u
+		case "unsaved":
+			actual, _ := body.Progress.AsUnsaved()
+			var obj *UnsavedRepositoryCheck
+			if actual != nil {
+				obj = decodeUnsavedRepositoryCheckTransportToUnsavedRepositoryCheck(actual)
+			}
+			u := out.Progress
+			u.SetUnsaved((*UnsavedRepositoryCheck)(obj))
+			out.Progress = u
 		}
 	}
 	return out, nil
@@ -124978,7 +125446,7 @@ func EncodeTestRepair(in *TestRepair) ([]byte, error) {
 			body.Candidate = encodeRepairCandidateToRepairCandidateTransport(in.Candidate)
 		}
 		if in.RunningCheck != nil {
-			body.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport3(in.RunningCheck)
+			body.RunningCheck = encodeRepositoryCheckObservationToRepositoryCheckObservationTransport2(in.RunningCheck)
 		}
 		var approvalValue jsonRepairApprovalTransport
 		switch string(in.Approval.Kind()) {
@@ -125069,7 +125537,7 @@ func ValidateTestRepairValue(in *TestRepair) error {
 			body.Candidate = encodeRepairCandidateToRepairCandidateTransport(in.Candidate)
 		}
 		if in.RunningCheck != nil {
-			body.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport3(in.RunningCheck)
+			body.RunningCheck = encodeRepositoryCheckObservationToRepositoryCheckObservationTransport2(in.RunningCheck)
 		}
 		var approvalValue jsonRepairApprovalTransport
 		switch string(in.Approval.Kind()) {
@@ -125160,7 +125628,7 @@ func DecodeTestRepair(data []byte) (out *TestRepair, err error) {
 			out.Candidate = decodeRepairCandidateTransportToRepairCandidate(body.Candidate)
 		}
 		if body.RunningCheck != nil {
-			out.RunningCheck = decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(body.RunningCheck)
+			out.RunningCheck = decodeRepositoryCheckObservationTransportToRepositoryCheckObservation(body.RunningCheck)
 		}
 		switch string(body.Approval.Kind()) {
 		case "available":
@@ -141071,6 +141539,15 @@ func decodeGoSourceSymbolTransportToGoSourceSymbol(v *jsonGoSourceSymbolTranspor
 	return res
 }
 
+func decodeGoTestPackageResultTransportToGoTestPackageResult(v *jsonGoTestPackageResultTransport) *GoTestPackageResult {
+	res := &GoTestPackageResult{
+		Package: *v.Package,
+		Result:  *v.Result,
+	}
+
+	return res
+}
+
 func decodeGoTestPackagesTransportToGoTestPackages(v *jsonGoTestPackagesTransport) *GoTestPackages {
 	res := &GoTestPackages{
 		Finished: int(*v.Finished),
@@ -141500,7 +141977,7 @@ func decodeObservedRepositoryCheckTransportToObservedRepositoryCheck(v *jsonObse
 	res := &ObservedRepositoryCheck{
 		Check: *v.Check,
 	}
-	res.Observation = decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(v.Observation)
+	res.Observation = decodeRepositoryCheckObservationTransportToRepositoryCheckObservation(v.Observation)
 
 	return res
 }
@@ -142309,6 +142786,55 @@ func decodeRepositoryCheckActivityTransportToRepositoryCheckActivity(v *jsonRepo
 		u := res.State
 		u.SetServiceImports((*ServiceImportCheck)(obj))
 		res.State = u
+	}
+
+	return res
+}
+
+func decodeRepositoryCheckObservationTransportToRepositoryCheckObservation(v *jsonRepositoryCheckObservationTransport) *RepositoryCheckObservation {
+	res := &RepositoryCheckObservation{
+		OpID: *v.OpID,
+	}
+	if v.LastCompleted != nil {
+		res.LastCompleted = decodeGoTestPackageResultTransportToGoTestPackageResult(v.LastCompleted)
+	}
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *RepositoryCheckPreparation
+		if actual != nil {
+			obj = decodeRepositoryCheckPreparationTransportToRepositoryCheckPreparation(actual)
+		}
+		u := res.Progress
+		u.SetPreparing((*RepositoryCheckPreparation)(obj))
+		res.Progress = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *GoTestPackages
+		if actual != nil {
+			obj = decodeGoTestPackagesTransportToGoTestPackages(actual)
+		}
+		u := res.Progress
+		u.SetTesting((*GoTestPackages)(obj))
+		res.Progress = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *UnobservedRepositoryCheck
+		if actual != nil {
+			obj = decodeUnobservedRepositoryCheckTransportToUnobservedRepositoryCheck(actual)
+		}
+		u := res.Progress
+		u.SetUnobserved((*UnobservedRepositoryCheck)(obj))
+		res.Progress = u
+	case "unsaved":
+		actual, _ := v.Progress.AsUnsaved()
+		var obj *UnsavedRepositoryCheck
+		if actual != nil {
+			obj = decodeUnsavedRepositoryCheckTransportToUnsavedRepositoryCheck(actual)
+		}
+		u := res.Progress
+		u.SetUnsaved((*UnsavedRepositoryCheck)(obj))
+		res.Progress = u
 	}
 
 	return res
@@ -144988,7 +145514,7 @@ func decodeTestRepairTransportToTestRepair(v *jsonTestRepairTransport) *TestRepa
 		res.Candidate = decodeRepairCandidateTransportToRepairCandidate(v.Candidate)
 	}
 	if v.RunningCheck != nil {
-		res.RunningCheck = decodeRunningRepositoryCheckTransportToRunningRepositoryCheck(v.RunningCheck)
+		res.RunningCheck = decodeRepositoryCheckObservationTransportToRepositoryCheckObservation(v.RunningCheck)
 	}
 	switch string(v.Approval.Kind()) {
 	case "available":
@@ -150980,6 +151506,15 @@ func encodeGoSourceSymbolToGoSourceSymbolTransport(v *GoSourceSymbol) *jsonGoSou
 	return res
 }
 
+func encodeGoTestPackageResultToGoTestPackageResultTransport(v *GoTestPackageResult) *jsonGoTestPackageResultTransport {
+	res := &jsonGoTestPackageResultTransport{
+		Package: &v.Package,
+		Result:  &v.Result,
+	}
+
+	return res
+}
+
 func encodeGoTestPackagesToGoTestPackagesTransport(v *GoTestPackages) *jsonGoTestPackagesTransport {
 	res := &jsonGoTestPackagesTransport{}
 	finished := architectBriefIntTransport(v.Finished)
@@ -151473,7 +152008,7 @@ func encodeObservedRepositoryCheckToObservedRepositoryCheckTransport(v *Observed
 	res := &jsonObservedRepositoryCheckTransport{
 		Check: &v.Check,
 	}
-	res.Observation = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport2(v.Observation)
+	res.Observation = encodeRepositoryCheckObservationToRepositoryCheckObservationTransport(v.Observation)
 
 	return res
 }
@@ -152673,6 +153208,108 @@ func encodeRepositoryCheckActivityToRepositoryCheckActivityTransport(v *Reposito
 	return res
 }
 
+func encodeRepositoryCheckObservationToRepositoryCheckObservationTransport(v *RepositoryCheckObservation) *jsonRepositoryCheckObservationTransport {
+	res := &jsonRepositoryCheckObservationTransport{
+		OpID: &v.OpID,
+	}
+	if v.LastCompleted != nil {
+		res.LastCompleted = encodeGoTestPackageResultToGoTestPackageResultTransport(v.LastCompleted)
+	}
+	var progressValue jsonRepositoryCheckProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *jsonRepositoryCheckPreparationTransport
+		if actual != nil {
+			obj = encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*jsonRepositoryCheckPreparationTransport)(obj))
+		progressValue = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *jsonGoTestPackagesTransport
+		if actual != nil {
+			obj = encodeGoTestPackagesToGoTestPackagesTransport(actual)
+		}
+		u := progressValue
+		u.SetTesting((*jsonGoTestPackagesTransport)(obj))
+		progressValue = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *jsonUnobservedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnobserved((*jsonUnobservedRepositoryCheckTransport)(obj))
+		progressValue = u
+	case "unsaved":
+		actual, _ := v.Progress.AsUnsaved()
+		var obj *jsonUnsavedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnsaved((*jsonUnsavedRepositoryCheckTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
+
+	return res
+}
+
+func encodeRepositoryCheckObservationToRepositoryCheckObservationTransport2(v *RepositoryCheckObservation) *jsonRepositoryCheckObservationTransport {
+	res := &jsonRepositoryCheckObservationTransport{
+		OpID: &v.OpID,
+	}
+	if v.LastCompleted != nil {
+		res.LastCompleted = encodeGoTestPackageResultToGoTestPackageResultTransport(v.LastCompleted)
+	}
+	var progressValue jsonRepositoryCheckProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *jsonRepositoryCheckPreparationTransport
+		if actual != nil {
+			obj = encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*jsonRepositoryCheckPreparationTransport)(obj))
+		progressValue = u
+	case "testing":
+		actual, _ := v.Progress.AsTesting()
+		var obj *jsonGoTestPackagesTransport
+		if actual != nil {
+			obj = encodeGoTestPackagesToGoTestPackagesTransport(actual)
+		}
+		u := progressValue
+		u.SetTesting((*jsonGoTestPackagesTransport)(obj))
+		progressValue = u
+	case "unobserved":
+		actual, _ := v.Progress.AsUnobserved()
+		var obj *jsonUnobservedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnobserved((*jsonUnobservedRepositoryCheckTransport)(obj))
+		progressValue = u
+	case "unsaved":
+		actual, _ := v.Progress.AsUnsaved()
+		var obj *jsonUnsavedRepositoryCheckTransport
+		if actual != nil {
+			obj = encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(actual)
+		}
+		u := progressValue
+		u.SetUnsaved((*jsonUnsavedRepositoryCheckTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
+
+	return res
+}
+
 func encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(v *RepositoryCheckPreparation) *jsonRepositoryCheckPreparationTransport {
 	res := &jsonRepositoryCheckPreparationTransport{}
 	step := jsonRepositoryCheckStepTransport(v.Step)
@@ -153235,102 +153872,6 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 }
 
 func encodeRunningRepositoryCheckToRunningRepositoryCheckTransport(v *RunningRepositoryCheck) *jsonRunningRepositoryCheckTransport {
-	res := &jsonRunningRepositoryCheckTransport{
-		OpID: &v.OpID,
-	}
-	var progressValue jsonRepositoryCheckProgressTransport
-	switch string(v.Progress.Kind()) {
-	case "preparing":
-		actual, _ := v.Progress.AsPreparing()
-		var obj *jsonRepositoryCheckPreparationTransport
-		if actual != nil {
-			obj = encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(actual)
-		}
-		u := progressValue
-		u.SetPreparing((*jsonRepositoryCheckPreparationTransport)(obj))
-		progressValue = u
-	case "testing":
-		actual, _ := v.Progress.AsTesting()
-		var obj *jsonGoTestPackagesTransport
-		if actual != nil {
-			obj = encodeGoTestPackagesToGoTestPackagesTransport(actual)
-		}
-		u := progressValue
-		u.SetTesting((*jsonGoTestPackagesTransport)(obj))
-		progressValue = u
-	case "unobserved":
-		actual, _ := v.Progress.AsUnobserved()
-		var obj *jsonUnobservedRepositoryCheckTransport
-		if actual != nil {
-			obj = encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(actual)
-		}
-		u := progressValue
-		u.SetUnobserved((*jsonUnobservedRepositoryCheckTransport)(obj))
-		progressValue = u
-	case "unsaved":
-		actual, _ := v.Progress.AsUnsaved()
-		var obj *jsonUnsavedRepositoryCheckTransport
-		if actual != nil {
-			obj = encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(actual)
-		}
-		u := progressValue
-		u.SetUnsaved((*jsonUnsavedRepositoryCheckTransport)(obj))
-		progressValue = u
-	}
-	res.Progress = &progressValue
-
-	return res
-}
-
-func encodeRunningRepositoryCheckToRunningRepositoryCheckTransport2(v *RunningRepositoryCheck) *jsonRunningRepositoryCheckTransport {
-	res := &jsonRunningRepositoryCheckTransport{
-		OpID: &v.OpID,
-	}
-	var progressValue jsonRepositoryCheckProgressTransport
-	switch string(v.Progress.Kind()) {
-	case "preparing":
-		actual, _ := v.Progress.AsPreparing()
-		var obj *jsonRepositoryCheckPreparationTransport
-		if actual != nil {
-			obj = encodeRepositoryCheckPreparationToRepositoryCheckPreparationTransport(actual)
-		}
-		u := progressValue
-		u.SetPreparing((*jsonRepositoryCheckPreparationTransport)(obj))
-		progressValue = u
-	case "testing":
-		actual, _ := v.Progress.AsTesting()
-		var obj *jsonGoTestPackagesTransport
-		if actual != nil {
-			obj = encodeGoTestPackagesToGoTestPackagesTransport(actual)
-		}
-		u := progressValue
-		u.SetTesting((*jsonGoTestPackagesTransport)(obj))
-		progressValue = u
-	case "unobserved":
-		actual, _ := v.Progress.AsUnobserved()
-		var obj *jsonUnobservedRepositoryCheckTransport
-		if actual != nil {
-			obj = encodeUnobservedRepositoryCheckToUnobservedRepositoryCheckTransport(actual)
-		}
-		u := progressValue
-		u.SetUnobserved((*jsonUnobservedRepositoryCheckTransport)(obj))
-		progressValue = u
-	case "unsaved":
-		actual, _ := v.Progress.AsUnsaved()
-		var obj *jsonUnsavedRepositoryCheckTransport
-		if actual != nil {
-			obj = encodeUnsavedRepositoryCheckToUnsavedRepositoryCheckTransport(actual)
-		}
-		u := progressValue
-		u.SetUnsaved((*jsonUnsavedRepositoryCheckTransport)(obj))
-		progressValue = u
-	}
-	res.Progress = &progressValue
-
-	return res
-}
-
-func encodeRunningRepositoryCheckToRunningRepositoryCheckTransport3(v *RunningRepositoryCheck) *jsonRunningRepositoryCheckTransport {
 	res := &jsonRunningRepositoryCheckTransport{
 		OpID: &v.OpID,
 	}
@@ -156736,7 +157277,7 @@ func encodeTestRepairToTestRepairTransport(v *TestRepair) *jsonTestRepairTranspo
 		res.Candidate = encodeRepairCandidateToRepairCandidateTransport(v.Candidate)
 	}
 	if v.RunningCheck != nil {
-		res.RunningCheck = encodeRunningRepositoryCheckToRunningRepositoryCheckTransport3(v.RunningCheck)
+		res.RunningCheck = encodeRepositoryCheckObservationToRepositoryCheckObservationTransport2(v.RunningCheck)
 	}
 	var approvalValue jsonRepairApprovalTransport
 	switch string(v.Approval.Kind()) {
@@ -182847,6 +183388,50 @@ func validateGoSourceSymbolJSONValue(path string, value any, description string)
 	return nil
 }
 
+// validateGoTestPackageResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGoTestPackageResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "package":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Go import name from the package-level test event.",
+			); err != nil {
+				return err
+			}
+		case "result":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The package passed, failed its build or tests, or was skipped by Go.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"package",
+				"result",
+			})
+		}
+	}
+	return nil
+}
+
 // validateGoaMethodSourceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateGoaMethodSourceJSONValue(path string, value any, description string) error {
 	field := path
@@ -185696,7 +186281,7 @@ func validateObservedRepositoryCheckJSONValue(path string, value any, descriptio
 				return err
 			}
 		case "observation":
-			if err := validateArchitectBriefJSONValue17(
+			if err := validateObservedRepositoryCheckJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Highbay's latest observation of the check, read with the slot.",
 			); err != nil {
@@ -185706,6 +186291,58 @@ func validateObservedRepositoryCheckJSONValue(path string, value any, descriptio
 			return unknownJSONFieldError(path, key, []string{
 				"check",
 				"observation",
+			})
+		}
+	}
+	return nil
+}
+
+// validateObservedRepositoryCheckJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateObservedRepositoryCheckJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "last_completed":
+			if err := validateGoTestPackageResultJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The most recent package that Go reported finishing for this operation. Present after the first package completion while this server observes its tests.",
+			); err != nil {
+				return err
+			}
+		case "op_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Operation ID of the running check this observation describes.",
+			); err != nil {
+				return err
+			}
+		case "progress":
+			if err := validateArchitectBriefJSONValue18(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the check reported last, that Highbay cannot observe it, or that Highbay is still saving its result. Only a check reporting preparing or testing can be stopped.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"last_completed",
+				"op_id",
+				"progress",
 			})
 		}
 	}
@@ -198503,7 +199140,7 @@ func validateTestRepairJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "running_check":
-			if err := validateArchitectBriefJSONValue17(
+			if err := validateObservedRepositoryCheckJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Live progress of the candidate check or a separate original test execution, identified by its operation ID. Present while this server runs that check.",
 			); err != nil {
@@ -216579,6 +217216,39 @@ func checkGoSourceSymbolGoSourceSymbolValue(in *GoSourceSymbol, active map[any]b
 	return "", nil
 }
 
+// checkGoTestPackageResultValue checks text and cycles before conversion.
+func checkGoTestPackageResultValue(in *GoTestPackageResult) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkGoTestPackageResultGoTestPackageResultValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkGoTestPackageResultGoTestPackageResultValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkGoTestPackageResultGoTestPackageResultValue(in *GoTestPackageResult, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Package)) {
+			return generatedJSONChildPath("", "package", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Result)) {
+			return generatedJSONChildPath("", "result", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
 // checkGoTestPackagesValue checks text and cycles before conversion.
 func checkGoTestPackagesValue(in *GoTestPackages) error {
 	if in == nil {
@@ -218518,8 +219188,53 @@ func checkObservedRepositoryCheckObservedRepositoryCheckValue(in *ObservedReposi
 		if !utf8.ValidString(string(in.Check)) {
 			return generatedJSONChildPath("", "check", false), fmt.Errorf("invalid UTF-8")
 		}
-		if suffix, err := checkArchitectBriefRunningRepositoryCheckValue(in.Observation, active); err != nil {
+		if suffix, err := checkObservedRepositoryCheckRepositoryCheckObservationValue(in.Observation, active); err != nil {
 			return generatedJSONChildPath("", "observation", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkObservedRepositoryCheckRepositoryCheckObservationValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkObservedRepositoryCheckRepositoryCheckObservationValue(in *RepositoryCheckObservation, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkGoTestPackageResultGoTestPackageResultValue(in.LastCompleted, active); err != nil {
+			return generatedJSONChildPath("", "last_completed", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.OpID)) {
+			return generatedJSONChildPath("", "op_id", false), fmt.Errorf("invalid UTF-8")
+		}
+		if branch1, ok := in.Progress.AsPreparing(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefRepositoryCheckPreparationValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "progress", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Progress.AsTesting(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefGoTestPackagesValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "progress", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Progress.AsUnobserved(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefUnobservedRepositoryCheckValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "progress", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.Progress.AsUnsaved(); ok {
+			_ = branch1
+			if suffix, err := checkArchitectBriefUnsavedRepositoryCheckValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "progress", false), "value", false) + suffix, err
+			}
 		}
 	}
 	return "", nil
@@ -220279,6 +220994,18 @@ func checkRepositoryCheckActivityServiceImportCheckValue(in *ServiceImportCheck,
 	if in != nil {
 	}
 	return "", nil
+}
+
+// checkRepositoryCheckObservationValue checks text and cycles before conversion.
+func checkRepositoryCheckObservationValue(in *RepositoryCheckObservation) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkObservedRepositoryCheckRepositoryCheckObservationValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
 }
 
 // checkRepositoryCheckPreparationValue checks text and cycles before conversion.
@@ -226315,7 +227042,7 @@ func checkTestRepairTestRepairValue(in *TestRepair, active map[any]bool) (string
 		if suffix, err := checkRepairCandidateRepairCandidateValue(in.Candidate, active); err != nil {
 			return generatedJSONChildPath("", "candidate", false) + suffix, err
 		}
-		if suffix, err := checkArchitectBriefRunningRepositoryCheckValue(in.RunningCheck, active); err != nil {
+		if suffix, err := checkObservedRepositoryCheckRepositoryCheckObservationValue(in.RunningCheck, active); err != nil {
 			return generatedJSONChildPath("", "running_check", false) + suffix, err
 		}
 		if branch1, ok := in.Approval.AsAvailable(); ok {

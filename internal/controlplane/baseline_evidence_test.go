@@ -23,9 +23,17 @@ func TestBaselineTestEvidenceAnchorsTheOriginalLog(t *testing.T) {
 	output, err := newTestCapWriter(t, dir)
 	require.NoError(t, err)
 	const source = "/operation/src"
-	capture := baselineTestCapture{output: output, source: source}
+	var observed []goTestProgress
+	progress := &checkHelperStream{tool: checkToolBaseline, observe: func(record checkHelperProgress) {
+		observed = append(observed, *record.Packages)
+	}}
+	report := newCheckProgressReporter(progress, 0)
+	defer report.close()
+	capture := baselineTestCapture{output: output, source: source, report: report}
 	const stream = `{"Action":"start","Package":"example.com/a"}
 {"Action":"start","Package":"example.com/b"}
+{"Action":"pass","Package":"example.com/success"}
+{"Action":"skip","Package":"example.com/no_tests"}
 {"Action":"output","Package":"example.com/a","Test":"TestPass","Output":"a passing test's diagnostic\n"}
 {"Action":"pass","Package":"example.com/a","Test":"TestPass"}
 {"Action":"output","Package":"example.com/a","Test":"TestRun/one","Output":"    ` + source + `/a/run_test.go:8: first failure\n","OutputType":"error"}
@@ -46,6 +54,13 @@ plain fallback diagnostic
 		require.NoError(t, err)
 		require.Equal(t, len(part), written)
 	}
+	assert.Equal(t, []goTestProgress{
+		{Finished: 1, LastCompleted: &goTestPackageResult{Package: "example.com/success", Action: "pass"}},
+		{Finished: 2, LastCompleted: &goTestPackageResult{Package: "example.com/no_tests", Action: "skip"}},
+		{Finished: 3, Failed: 1, LastCompleted: &goTestPackageResult{Package: "example.com/b", Action: "fail"}},
+		{Finished: 4, Failed: 2, LastCompleted: &goTestPackageResult{Package: "example.com/a", Action: "fail"}},
+		{Finished: 5, Failed: 3, LastCompleted: &goTestPackageResult{Package: "example.com/compile", Action: "fail"}},
+	}, observed)
 	require.NoError(t, capture.Flush())
 	require.NoError(t, capture.save(true))
 	require.NoError(t, output.close())

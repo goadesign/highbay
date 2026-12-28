@@ -6,7 +6,7 @@ import {
 } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { ReviewDiffProblem } from "../../domain/test-repair";
-import type { RepositoryInspection, RepositoryMigration, RunningRepositoryCheck } from "../../types";
+import type { RepositoryCheckObservation, RepositoryInspection, RepositoryMigration } from "../../types";
 import { shortCommit, stopHoldsDesign, type AdoptionBadgeVariant, type BoundaryReview, type OpenCheckOutput, type serviceCheckStep, type StartState } from "../../domain/adoption";
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
@@ -33,7 +33,7 @@ export interface MigrationServiceCheckState {
   summary?: string;
   failure?: string;
   notice?: string;
-  running?: RunningRepositoryCheck;
+  running?: RepositoryCheckObservation;
   start: StartState;
   retryError?: string | null;
   onRetry?: () => void;

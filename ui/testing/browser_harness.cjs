@@ -4074,8 +4074,13 @@ async function runDeletedCopyReleaseScenario(dt, input) {
   } };
   const reconnecting = `Array.from(document.querySelectorAll('.recovery-banner')).some((banner) => banner.textContent.includes('Reconnecting to Highbay'))`;
   const beginBuildReconnect = async () => {
+    // Let any earlier refresh finish before holding the recovery overview.
+    const updates = "GET /change-updates";
+    await gateRequest(updates, "hold");
+    await gateRequest(updates, "wait-held");
     await gateRequest(overview, "hold");
-    await gateRequest("GET /change-updates", "reply", unavailable);
+    await gateRequest(updates, "reply", unavailable);
+    await gateRequest(updates, "release");
     await wait(reconnecting, "The failed change feed did not put the workspace into reconnect");
   };
   const finishBuildReconnect = async () => {
@@ -4337,13 +4342,7 @@ async function runDeletedCopyReleaseScenario(dt, input) {
       button.getAttribute("aria-disabled") === "true";
   })()`;
   await evaluate(tab, `(window.highbayCheckAgain = ${checkAgain}).focus()`);
-  // A change-feed request may already be waiting on the server, and the
-  // failed reply goes only to the next one: hiding the tab ends the waiting
-  // request and showing it again starts that next one.
-  await gateRequest(overview, "hold");
-  await gateRequest("GET /change-updates", "reply", unavailable);
-  await returnToBuildTab();
-  await wait(reconnecting, "The failed change feed did not put the workspace into reconnect");
+  await beginBuildReconnect();
   await wait(checkAgainHeld, "Reconnecting did not keep Check again focused and announced unavailable");
   const readsWhileReconnecting = reviewReads();
   await pressEnter(tab);

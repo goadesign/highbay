@@ -476,10 +476,10 @@ export function BriefView({
       (landedMigrationReady && canStartSaved) ||
       (heldByMigration && (!showSavedStatus || migrationCardSaysSaved)) ||
       (planningOnFailed && !reachedArchitect) ? null : deliveryStatus);
-  // A current plan beside Start states its delivery under the heading that takes
-  // focus when it is accepted; narrow screens put the request below the choices.
-  // requestStatus still decides whether it shows, as for Retry, holds or a report.
-  const planStatusLeads = planDelivery !== undefined && startBlock && typeof requestStatus === "string";
+  // Put Plan above changing repair evidence, with requestStatus owning confirmation.
+  const repairPlanLeads = blockedByTests && activeRepair !== undefined;
+  const planStatusLeads = planDelivery !== undefined && (startBlock || planningOnFailed) &&
+    typeof requestStatus === "string";
   const statusBesideRequest = typeof requestStatus !== "string" ? requestStatus
     : planStatusLeads ? null : <p className="stage-subtitle">{requestStatus}</p>;
 
@@ -647,6 +647,9 @@ export function BriefView({
     }
   }
 
+  const adoptionDetails = adoptionLeads ? adoptionPanel?.(headingNamesCheckout) : null;
+  const adoptionBeforeStart = !canStartSaved || findingsBeforeRestart ? adoptionDetails : null;
+
   return (
     <WorkspaceStage layout={requestInLead ? "solo" : "split"} view="brief">
       <StageLead>
@@ -668,7 +671,7 @@ export function BriefView({
         {check !== undefined && !canStartSaved && !waitsOnCheck && notice !== undefined
           ? <p className="stage-subtitle" role="status">{notice}</p> : null}
         {canStartSaved ? null : checkNotice}
-        {adoptionLeads && (!canStartSaved || findingsBeforeRestart) ? adoptionPanel?.(headingNamesCheckout) : null}
+        {repairPlanLeads ? null : adoptionBeforeStart}
         {planBlock ? (
           <div className="brief-delivery">
             <p>
@@ -678,11 +681,9 @@ export function BriefView({
                   The Architect can outline the scope for commit <code>{currentCommitShort}</code> now. Once tests pass
                   here, start design on this commit.
                 </>
-              ) : delivery?.state === "saved" ? (
-                "The Architect can outline the scope now. Design waits for you to start it."
-              ) : (
-                "The Architect can outline the scope now."
-              )}
+              ) : delivery?.state === "saved"
+                ? "The Architect can outline the scope now. Design waits for you to start it."
+                : "The Architect can outline the scope now."}
             </p>
             {savedServiceSelector}
             <WorkspaceWriteButton key="plan" ref={recoverFocus} variant="secondary" availability={actionAvailability}
@@ -695,6 +696,7 @@ export function BriefView({
             {actionResult}
           </div>
         ) : null}
+        {repairPlanLeads ? adoptionBeforeStart : null}
         {requestInLead && setupHeading !== undefined && !moveRequestAfterStart ? <>{original}{statusBesideRequest}</> : null}
         {(blockedByTests && direction !== undefined) || savedDecision ? (
           <div className="brief-request-jump">
@@ -795,7 +797,7 @@ export function BriefView({
           </div>
         ) : null}
         {requestInLead && setupHeading !== undefined && moveRequestAfterStart ? <>{original}{statusBesideRequest}</> : null}
-        {adoptionLeads && canStartSaved && !findingsBeforeRestart ? adoptionPanel?.(headingNamesCheckout) : null}
+        {canStartSaved && !findingsBeforeRestart ? adoptionDetails : null}
         {showEarlierBaseline ? (
           <LinkButton variant="text" disabled={disabled}
             onClick={(event) => onOpenStartingOutput(previousBaseline.op_id, "Earlier baseline tests failed", event.currentTarget)}>

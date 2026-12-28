@@ -14,9 +14,10 @@ import {
   hasMissedPlanNotice, hasServiceCheck,
   isUnblockedNewWorkspace, isUnsupportedRepository, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers,
   requestWaitsOnCheck,
-  resolveServiceSelection, resolveStrategySelection, runningCheckFor, serviceCheckStep, shortCommit, stoppableCheck,
+  resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type OpenRequestCheck, type SavedBriefProgress,
 } from "./domain/adoption";
+import { selectRunningCheckObservation } from "./domain/check-progress";
 import { designStartNotice } from "./domain/start-notice";
 import {
   checkRecoveryOffered, serviceCheckRequest, serviceCheckRetryable, type ServiceCheckRequest,
@@ -34,7 +35,7 @@ import {
 } from "./domain/test-repair";
 import type {
   BriefCorrection, RepositoryMigration, SubmittedBrief, TeamRoleState,
-  TeamSnapshot, TestRepair, WorkspaceAdoption, WorkspaceOverview,
+  TeamSnapshot, TestRepair, WorkspaceActivity, WorkspaceAdoption, WorkspaceOverview,
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import { startError, startProgress, startState, type RequestActions } from "./workspace-brief-controller";
@@ -119,6 +120,7 @@ export function projectDiscoverEntry({
 
 export interface WorkspaceAdoptionCardsProps {
   workspaceAdoption: WorkspaceAdoption | undefined;
+  activity?: readonly WorkspaceActivity[];
   testRepair: TestRepair | undefined;
   migration: RepositoryMigration | undefined;
   designing?: readonly ServiceCheckRequest[];
@@ -192,6 +194,7 @@ function workerAttentionTerminal(
 // and legacy cleanup, and repository readiness summaries whenever relevant.
 export function WorkspaceAdoptionCards({
   workspaceAdoption,
+  activity,
   testRepair,
   migration,
   designing,
@@ -335,7 +338,8 @@ export function WorkspaceAdoptionCards({
               : `Tests passed on commit ${checkedCommit}. Your request stays saved.`,
           failure: dependencyCheckFailure(migrationCheck) ?? migrationCheck.import_check_failure?.message,
           notice: designStartNotice(migrationCheck, { migration: true }),
-          running: migrationPresentsCheck ? runningCheckFor(migrationCheck, migrationCheck.dependency_check?.op_id) : undefined,
+          running: migrationPresentsCheck
+            ? selectRunningCheckObservation(migrationCheck.dependency_check?.op_id, activity, migrationCheck.running_check) : undefined,
           start: migration.feature_change_id !== undefined ? startState(requestActions, migration.feature_change_id)
             : adoption.state.migration.pending === "resume" ? "starting" : "ready",
           retryError: startError(requestActions, migration.feature_change_id),
@@ -419,6 +423,7 @@ export function WorkspaceAdoptionCards({
       {showAdoptionPanel ? (
         <AdoptionPanel
           adoption={checkAdoption}
+          activity={activity}
           disabled={disabled}
           availability={availability}
           startingBaseline={adoption.state.baseline.pending === "start"}
@@ -496,6 +501,7 @@ export interface WorkspaceBriefStageProps {
   guideWork?: GuideStageWork;
   designAddress?: WorkspaceAddress;
   workspaceAdoption: WorkspaceAdoption | undefined;
+  activity?: readonly WorkspaceActivity[];
   testRepair: TestRepair | undefined;
   migration: RepositoryMigration | undefined;
   team: TeamSnapshot;
@@ -533,7 +539,7 @@ export interface WorkspaceBriefStageProps {
 // WorkspaceBriefStage renders a saved request with its repository readiness,
 // baseline repair, migrate-first cleanup, and saved start-parameter controls.
 export function WorkspaceBriefStage({
-  brief, draftScope, guideWork, designAddress, workspaceAdoption, testRepair, migration, team, roleAttention, adoption,
+  brief, draftScope, guideWork, designAddress, workspaceAdoption, activity, testRepair, migration, team, roleAttention, adoption,
   actionAvailability, requestActions,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   onChangeSavedService, onChangeSavedStrategy,
@@ -645,6 +651,7 @@ export function WorkspaceBriefStage({
     : (checkoutNamedByStage: boolean) => (
       <WorkspaceAdoptionCards
         workspaceAdoption={workspaceAdoption}
+        activity={activity}
         testRepair={testRepair}
         migration={migrationForBrief}
         roles={team.roles}

@@ -199,6 +199,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const renderAdoptionPanel = (options?: AdoptionCardsOptions, showMigration = true) => (
     <WorkspaceAdoptionCards
       workspaceAdoption={workspaceAdoption}
+      activity={workspace.activity}
       testRepair={activeRepair}
       migration={showMigration ? workspaceMigration : undefined}
       designing={workspace.designing}
@@ -926,6 +927,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         guideWork={guideWork}
         designAddress={designRevision === undefined ? undefined : { kind: "change", id: changeID, proposal: { revision: designRevision } }}
         workspaceAdoption={workspaceAdoption}
+        activity={workspace.activity}
         testRepair={workspace.test_repair}
         migration={workspaceMigration}
         team={team}

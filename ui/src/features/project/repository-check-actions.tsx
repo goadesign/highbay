@@ -2,9 +2,10 @@
 // beside the check they affect: the design dependency check or the tests.
 import React, { useId, useRef } from "react";
 import { WorkspaceWriteButton, useFocusOnRemoval } from "../../ui";
-import type { WorkspaceAdoption } from "../../types";
+import type { WorkspaceActivity, WorkspaceAdoption } from "../../types";
+import { selectRunningCheckObservation } from "../../domain/check-progress";
 import {
-  dependencyCheckPurpose, heldDesign, restartableCheck, runningCheckFor, stopHoldsDesign, stoppableCheck,
+  dependencyCheckPurpose, heldDesign, restartableCheck, stopHoldsDesign, stoppableCheck,
   type CheckAction, type OpenRequestCheck, type RepositoryCheck, type RepositoryCheckChange,
 } from "../../domain/adoption";
 import { RunningCheckNotice, runningCheckStopDescription } from "./running-check-status";
@@ -111,8 +112,9 @@ export function RepositoryCheckButtons({
 // opening, which hides the repository heading and its badge, and where each
 // view states what the stop holds beside the step it offers, a stopping or
 // stopped check names its own state instead.
-export function DependencyCheckSection({ adoption, openRequest, discoverOpening, controls, disabled, recoverFocus }: {
+export function DependencyCheckSection({ adoption, activity, openRequest, discoverOpening, controls, disabled, recoverFocus }: {
   adoption: WorkspaceAdoption;
+  activity?: readonly WorkspaceActivity[];
   openRequest: OpenRequestCheck | undefined;
   discoverOpening: boolean;
   controls: RepositoryCheckControls;
@@ -131,7 +133,7 @@ export function DependencyCheckSection({ adoption, openRequest, discoverOpening,
   const running = adoption.next_action === "checking_design_dependencies" &&
     adoption.dependency_check?.state !== "passed" && controls.onStop !== undefined;
   if (!running && restart === undefined) return null;
-  const observation = runningCheckFor(adoption, adoption.dependency_check?.op_id);
+  const observation = selectRunningCheckObservation(adoption.dependency_check?.op_id, activity, adoption.running_check);
   const stopping = adoption.dependency_check?.state === "stopping";
   const held = restart !== undefined || stopping;
   const shown = stop ?? restart;
