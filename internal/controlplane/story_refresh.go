@@ -941,11 +941,16 @@ func storyRefreshDiagnostic(
 	case storyRefreshResolvingTests:
 		_, remedy, details = designeval.EvaluationDiagnostic(err)
 		if updates := designeval.SuiteDependencyUpdates(err); len(updates) > 0 {
-			// The project folder has the local replacements a draft lacks.
-			// -modfile keeps the project's own go.mod and go.sum unchanged.
-			details += "\nTo raise these versions in the draft, run this in the project folder, with draft_folder from this result: " +
-				"GOWORK=off go get -modfile=<draft_folder>/go.mod " + strings.Join(updates, " ") +
-				"\nIt changes only the draft's go.mod and go.sum. Then check the design again."
+			// The owner decides the project's versions. Agreement does not
+			// show a version raised only in the draft, and Build would write it
+			// over the project's go.mod.
+			details += "\nThe owner decides the project's dependency versions, so do not raise them only in the draft. " +
+				"Tell the owner which versions differ and that the new test module needs the project to select its versions. " +
+				"If they agree, they run this in the project folder, then commit go.mod and go.sum: GOWORK=off go get " +
+				strings.Join(updates, " ") +
+				"\nAfter the commit, call get_brief and follow its next_action. When the design can continue, call update_draft, " +
+				"set the versions it lists in the draft's go.mod, and add the lines of the project's go.sum that the draft's go.sum lacks. " +
+				"Then call refresh_story."
 		}
 	}
 	var sourceFailure *proposalSourceError
