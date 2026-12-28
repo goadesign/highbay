@@ -24,8 +24,10 @@ type (
 
 	// studioDiagramMembership is the exact set of nodes and edges in a scope.
 	studioDiagramMembership struct {
-		nodes    map[string]bool
-		edges    map[string]bool
+		nodes map[string]bool
+		edges map[string]bool
+		// systemID names the system drawn as an outline instead of a box. It is
+		// empty in a sequence and when the design's services have no single owner.
 		systemID string
 	}
 
@@ -154,10 +156,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 		paths[tick.FlowKey][label] = append(paths[tick.FlowKey][label], tick)
 	}
 
-	var systemID string
-	if len(views.ContainerViews) > 0 {
-		systemID = views.ContainerViews[0].SoftwareSystemID
-	}
+	systemID := serviceSystemID(design.Model)
 	proposal := proposalDiagramMembership(snapshot, index, systemID)
 	renderedFlows := slices.Clone(snapshot.Flows)
 	for i, original := range snapshot.Flows {
@@ -191,13 +190,11 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 		for _, id := range slices.Sorted(maps.Keys(proposal.edges)) {
 			scope.RelationshipViews = append(scope.RelationshipViews, &mdl.RelationshipView{ID: id})
 		}
-		if systemID == "" {
-			views.LandscapeViews = append(views.LandscapeViews, &mdl.LandscapeView{ViewProps: scope})
-		} else {
-			views.ContainerViews = append(views.ContainerViews, &mdl.ContainerView{
-				ViewProps: scope, SoftwareSystemID: systemID,
-			})
-		}
+		// A container view outlines the system of every container it shows. The
+		// browser reads the owner of new containers from SoftwareSystemID.
+		views.ContainerViews = append(views.ContainerViews, &mdl.ContainerView{
+			ViewProps: scope, SoftwareSystemID: systemID,
+		})
 		snapshot.ProposalViewKey = &key
 	}
 	if !styled && snapshot.ProposalViewKey == nil && len(views.DynamicViews) == authoredDynamicViews {
@@ -209,6 +206,31 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	}
 	snapshot.ModelJSON = string(encoded)
 	return nil
+}
+
+// serviceSystemID returns the system that owns the design's services: the only
+// internal system with a container bound to a Goa service or, before any
+// container is bound, the only internal system. It returns an empty string when
+// several systems qualify, because the design then does not say which of them
+// a new container belongs to.
+func serviceSystemID(model *mdl.Model) string {
+	var internal, owners []string
+	for _, system := range model.Systems {
+		if system.Location == mdl.LocationExternal {
+			continue
+		}
+		internal = append(internal, system.ID)
+		if slices.ContainsFunc(system.Containers, func(container *mdl.Container) bool { return container.ServiceName != "" }) {
+			owners = append(owners, system.ID)
+		}
+	}
+	if len(owners) == 0 {
+		owners = internal
+	}
+	if len(owners) != 1 {
+		return ""
+	}
+	return owners[0]
 }
 
 // applyDefaultDiagramStyles prefixes required Model base tags when absent,

@@ -144506,7 +144506,7 @@ var import_react92 = __toESM(require_react(), 1);
 var import_react91 = __toESM(require_react(), 1);
 
 function buildDecisionDiagramPreview(snapshot, decision, option) {
-let topology = parseModelTopology(snapshot.model_json), elements = [], relationships = [], diffMarks = {}, highlighted = /* @__PURE__ */ new Set(), impactLines = [], addedElements = /* @__PURE__ */ new Set(), titleFor = (key) => {
+let topology = parseModelTopology(snapshot.model_json), elements = [], relationships = [], diffMarks = {}, highlighted = /* @__PURE__ */ new Set(), impactLines = [], addedElements = /* @__PURE__ */ new Set(), needsOwner = [], ownerKey = snapshot.proposal_view_key === void 0 ? void 0 : topology.systemKeyByView.get(snapshot.proposal_view_key), titleFor = (key) => {
 let contract = (snapshot.service_contracts ?? []).find((item) => item.container_key === key || item.service_key === key);
 if (contract !== void 0) return contract.title;
 let area = (snapshot.areas ?? []).find((item) => item.key === key);
@@ -144515,6 +144515,7 @@ return area !== void 0 ? area.title : humanizeIdentifier(key);
 if (option !== void 0 && (option.deltas ?? []).forEach((delta, index2) => {
 applyDelta(delta, index2, {
 topology,
+ownerKey,
 snapshot,
 titleFor,
 elements,
@@ -144522,7 +144523,8 @@ relationships,
 diffMarks,
 highlighted,
 impactLines,
-addedElements
+addedElements,
+needsOwner
 });
 }), highlighted.size === 0) {
 let flow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key), step = decision.step_key === void 0 ? void 0 : flow?.steps.find((item) => item.key === decision.step_key), area = step?.area_key === void 0 ? void 0 : (snapshot.areas ?? []).find((item) => item.key === step.area_key);
@@ -144536,7 +144538,9 @@ snapshot.proposal_view_key,
 ].filter((key) => key !== void 0 && key !== ""), referencedExisting = Array.from(highlighted).filter((key) => topology.existingKeys.has(key)), bestView = referencedExisting.length === 0 ? candidateViews[0] : candidateViews.find((viewKey) => {
 let keys = topology.viewElementKeys.get(viewKey);
 return keys !== void 0 && referencedExisting.some((item) => keys.has(item));
-}) ?? candidateViews[0], hasStructuralImpact = elements.length > 0 || relationships.length > 0 || Object.keys(diffMarks).length > 0 || impactLines.length > 0;
+}) ?? candidateViews[0];
+ownerKey === void 0 && needsOwner.length > 0 && impactLines.push("The owning system for ".concat(new Intl.ListFormat("en").format(needsOwner), " isn\u2019t specified."));
+let hasStructuralImpact = elements.length > 0 || relationships.length > 0 || Object.keys(diffMarks).length > 0 || impactLines.length > 0;
 return {
 viewKey: bestView,
 proposed: { elements, relationships },
@@ -144556,18 +144560,34 @@ return key;
 return currentViewKey;
 }
 function applyDelta(delta, index2, ctx) {
-let { topology, snapshot, titleFor, elements, relationships, diffMarks, highlighted, impactLines, addedElements } = ctx;
+let {
+topology,
+ownerKey,
+snapshot,
+titleFor,
+elements,
+relationships,
+diffMarks,
+highlighted,
+impactLines,
+addedElements,
+needsOwner
+} = ctx;
 switch (delta.op) {
 case "adds_container": {
 let name = titleFor(delta.target);
-!topology.existingKeys.has(delta.target) && !addedElements.has(delta.target) && (addedElements.add(delta.target), elements.push({
+if (!topology.existingKeys.has(delta.target) && !addedElements.has(delta.target)) {
+let internal = delta.container_kind !== "external";
+addedElements.add(delta.target), internal && needsOwner.push(name), elements.push({
 key: delta.target,
 name,
 kind: containerKindLabel(delta.container_kind),
 tags: containerKindTags(delta.container_kind),
 description: delta.summary,
-parentKey: delta.container_kind === "external" ? void 0 : topology.systemKey
-})), diffMarks[delta.target] = "added", highlighted.add(delta.target), impactLines.push(delta.summary ?? "Adds ".concat(containerKindNoun(delta.container_kind), " ").concat(name));
+parentKey: internal ? ownerKey : void 0
+});
+}
+diffMarks[delta.target] = "added", highlighted.add(delta.target), impactLines.push(delta.summary ?? "Adds ".concat(containerKindNoun(delta.container_kind), " ").concat(name));
 break;
 }
 case "changes_container": {
@@ -144607,13 +144627,13 @@ break;
 }
 case "adds_stream": {
 let name = titleFor(delta.target);
-!topology.existingKeys.has(delta.target) && !addedElements.has(delta.target) && (addedElements.add(delta.target), elements.push({
+!topology.existingKeys.has(delta.target) && !addedElements.has(delta.target) && (addedElements.add(delta.target), needsOwner.push(name), elements.push({
 key: delta.target,
 name,
 kind: "Event stream",
 tags: ["Event stream"],
 description: delta.summary ?? (delta.detail === void 0 ? void 0 : "Topic ".concat(delta.detail)),
-parentKey: topology.systemKey
+parentKey: ownerKey
 })), diffMarks[delta.target] = "added", highlighted.add(delta.target);
 let topic = delta.detail === void 0 ? "" : " (".concat(delta.detail, ")");
 impactLines.push(delta.summary ?? "Adds event stream ".concat(name).concat(topic));
@@ -144639,17 +144659,17 @@ break;
 }
 }
 function parseModelTopology(json2) {
-let existingKeys = /* @__PURE__ */ new Set(), idToKey = /* @__PURE__ */ new Map(), relationships = [], viewElementKeys = /* @__PURE__ */ new Map(), systemKey, design;
+let existingKeys = /* @__PURE__ */ new Set(), idToKey = /* @__PURE__ */ new Map(), relationships = [], viewElementKeys = /* @__PURE__ */ new Map(), systemKeyByView = /* @__PURE__ */ new Map(), design;
 try {
 design = JSON.parse(json2);
 } catch {
-return { existingKeys, relationships, viewElementKeys };
+return { systemKeyByView, existingKeys, relationships, viewElementKeys };
 }
 if (!isRecord2(design) || !isRecord2(design.model))
-return { existingKeys, relationships, viewElementKeys };
-let rawRels = [], collect = (item, isSystem = !1) => {
+return { systemKeyByView, existingKeys, relationships, viewElementKeys };
+let rawRels = [], collect = (item) => {
 let id = typeof item.id == "string" ? item.id : void 0, key = typeof item.key == "string" && item.key !== "" ? item.key : id;
-if (key !== void 0 && existingKeys.add(key), id !== void 0 && key !== void 0 && idToKey.set(id, key), isSystem && systemKey === void 0 && key !== void 0 && ((typeof item.tags == "string" ? item.tags.split(",").map((s16) => s16.trim()) : []).includes("External") || (systemKey = key)), Array.isArray(item.relationships))
+if (key !== void 0 && existingKeys.add(key), id !== void 0 && key !== void 0 && idToKey.set(id, key), Array.isArray(item.relationships))
 for (let edge of item.relationships) {
 if (!isRecord2(edge)) continue;
 let edgeID = typeof edge.id == "string" ? edge.id : void 0, edgeKey = typeof edge.key == "string" && edge.key !== "" ? edge.key : edgeID, sourceId = typeof edge.sourceId == "string" ? edge.sourceId : id, destId = typeof edge.destinationId == "string" ? edge.destinationId : void 0;
@@ -144665,7 +144685,7 @@ if (Array.isArray(design.model.people))
 for (let person of design.model.people) isRecord2(person) && collect(person);
 if (Array.isArray(design.model.softwareSystems)) {
 for (let system of design.model.softwareSystems)
-if (isRecord2(system) && (collect(system, !0), Array.isArray(system.containers))) {
+if (isRecord2(system) && (collect(system), Array.isArray(system.containers))) {
 for (let container of system.containers)
 if (isRecord2(container) && (collect(container), Array.isArray(container.components)))
 for (let component of container.components) isRecord2(component) && collect(component);
@@ -144687,10 +144707,10 @@ let keys = /* @__PURE__ */ new Set();
 if (Array.isArray(view.elements))
 for (let ref of view.elements)
 isRecord2(ref) && typeof ref.id == "string" && keys.add(idToKey.get(ref.id) ?? ref.id);
-viewElementKeys.set(view.key, keys);
+viewElementKeys.set(view.key, keys), typeof view.softwareSystemId == "string" && view.softwareSystemId !== "" && systemKeyByView.set(view.key, idToKey.get(view.softwareSystemId) ?? view.softwareSystemId);
 }
 }
-return { systemKey, existingKeys, relationships, viewElementKeys };
+return { systemKeyByView, existingKeys, relationships, viewElementKeys };
 }
 function containerKindLabel(kind) {
 switch (kind) {
@@ -149291,7 +149311,8 @@ onClosePreview(), onNavigate(address);
 proposed: preview.proposed,
 diffMarks: preview.diffMarks,
 highlightedKeys: preview.highlightedKeys.size > 0 ? preview.highlightedKeys : void 0
-}
+},
+JSON.stringify([decision?.key, option?.label])
 ),
 /* @__PURE__ */ (0, import_jsx_runtime130.jsxs)(
 WorkspaceLink,

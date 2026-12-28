@@ -2171,6 +2171,8 @@ page.close();
 
 // TestViewsPageDecisionStepperArrowsRespectOpenPreviewDialog checks that
 // moving within the phone preview leaves the question and answer untouched.
+// On a wide page it also checks that another option opens in a new diagram, so
+// a box dragged for one option does not shape the next.
 func TestViewsPageDecisionStepperArrowsRespectOpenPreviewDialog(t *testing.T) {
 	t.Parallel()
 
@@ -2185,6 +2187,9 @@ func TestViewsPageDecisionStepperArrowsRespectOpenPreviewDialog(t *testing.T) {
 		]}]},
 		"views":{"containerViews":[{"key":"services","softwareSystemId":"sys-1","elements":[{"id":"c-intake"},{"id":"c-commander"}],"relationships":[]}]}
 	}`
+	eval.Decisions[1].Options[1].Deltas = []*genhighbay.StudioProposedDelta{
+		{Op: "adds_container", Target: "key_vault", ContainerKind: new("store")},
+	}
 	opID := seedStudioRefreshOp(t, cp, pageOwner, "41111111111111111111111111111111", "stepper-arrows-v1", eval)
 	card, err := proposeWithBriefFixture(t, cp, guide, "Verify stepper arrow shortcut scoping", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-stepper-arrows",
@@ -2218,6 +2223,28 @@ await until(() => page.$("#workspace-decision-preview[open]") === null, "Back to
 await until(() => page.win.document.activeElement === preview, "the preview did not restore trigger focus");
 expect(page.requests.every(({ method, path }) => method !== "POST" || !path.includes("/decisions/")),
   "preview and arrow movement must not send an answer");
+
+const wide = await openPage(origin, { search: page.win.location.search, storage: page.win.localStorage });
 page.close();
+const previews = await until(() => {
+  const found = wide.$$(".ui-question-option button[aria-expanded]");
+  return found.length === 2 && found;
+}, "the wide page did not offer a preview for each option");
+previews[0].click();
+const first = await until(() => wide.$(".decision-preview-body .mdl-viewer"), "the first preview did not open");
+await until(() => wide.win.document.activeElement?.textContent.trim() === "Back to flow", "opening the preview did not focus Back to flow");
+wide.type(wide.$(".ui-question-card textarea"), "Ask the security team.");
+await until(() => wide.$(".ui-question-card textarea").value === "Ask the security team.", "the draft was not kept");
+expect(wide.$(".decision-preview-body .mdl-viewer") === first, "drafting an answer replaced the open diagram");
+previews[1].focus();
+previews[1].click();
+await until(() => wide.text(".decision-preview-body .overview-status").includes("Two-person hardware key quorum"),
+  "the second preview did not open");
+expect(!first.isConnected && wide.$(".decision-preview-body .mdl-viewer") !== null,
+  "the second option was drawn in the first option's diagram");
+await new Promise((done) => wide.win.requestAnimationFrame(() => wide.win.requestAnimationFrame(done)));
+expect(wide.win.document.activeElement === previews[1], "switching the preview moved keyboard focus");
+expect(wide.$(".ui-question-card textarea").value === "Ask the security team.", "switching the preview lost the draft");
+wide.close();
 `)
 }

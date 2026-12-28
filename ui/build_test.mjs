@@ -17915,6 +17915,34 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.ok(deltaPreview.impactLines.some((line) => line.includes("Adds background retry worker")));
   assert.ok(deltaPreview.impactLines.some((line) => line.includes("Charge customer card")));
 
+  // A new box belongs to the system the server names on the proposal view, not to the first system in the model.
+  // An added outside system never has an owner, so the preview doesn't report one as missing.
+  const owned = JSON.parse(modelJSON);
+  owned.model.softwareSystems.unshift({ id: "acme", name: "Acme", location: "External", tags: "Partner" });
+  const withOutside = {
+    ...decision.options[1],
+    deltas: [...decision.options[1].deltas, { op: "adds_container", target: "ext-mail", container_kind: "external" }],
+  };
+  const owners = (view) => {
+    const preview = deltasMod.buildDecisionDiagramPreview(
+      { ...snap, model_json: JSON.stringify(owned), proposal_view_key: view }, decision, withOutside,
+    );
+    return {
+      parents: Object.fromEntries([...preview.proposed.elements].map((el) => [el.key, el.parentKey ?? null])),
+      unspecified: [...preview.impactLines].filter((line) => line.startsWith("The owning system")),
+    };
+  };
+  const unowned = {
+    parents: { "svc-retry-worker": null, "stream-payment-failed": null, "ext-mail": null },
+    unspecified: ["The owning system for Retry Worker and Payment Failed isn’t specified."],
+  };
+  assert.deepEqual(owners("view-core"), {
+    parents: { "svc-retry-worker": "sys-1", "stream-payment-failed": "sys-1", "ext-mail": null }, unspecified: [],
+  });
+  assert.deepEqual(owners(undefined), unowned, "there is no proposal view to name an owner");
+  owned.views.containerViews[0].softwareSystemId = "";
+  assert.deepEqual(owners("view-core"), unowned, "the server named no single owner");
+
   // 2. findContainingViewKey jumps across Architecture scopes when the element lives in another view.
   assert.equal(
     deltasMod.findContainingViewKey(modelJSON, "view-core", ["view-core", "view-billing"], "svc-orders"),

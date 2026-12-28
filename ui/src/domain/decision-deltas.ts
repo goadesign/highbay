@@ -29,7 +29,9 @@ export interface DecisionDiagramPreview {
 }
 
 interface ParsedModelTopology {
-  readonly systemKey?: string;
+  // systemKeyByView names the system each Services view describes. The server
+  // leaves it out of the proposal view when no single system owns the services.
+  readonly systemKeyByView: ReadonlyMap<string, string>;
   readonly existingKeys: ReadonlySet<string>;
   readonly relationships: readonly {
     key: string;
@@ -55,6 +57,9 @@ export function buildDecisionDiagramPreview(
   const highlighted = new Set<string>();
   const impactLines: string[] = [];
   const addedElements = new Set<string>();
+  // Names of the added boxes that belong inside one of the design's systems.
+  const needsOwner: string[] = [];
+  const ownerKey =snapshot.proposal_view_key === undefined ? undefined : topology.systemKeyByView.get(snapshot.proposal_view_key);
 
   const titleFor = (key: string): string => {
     const contract = (snapshot.service_contracts ?? []).find((item) => item.container_key === key || item.service_key === key);
@@ -68,6 +73,7 @@ export function buildDecisionDiagramPreview(
     (option.deltas ?? []).forEach((delta, index) => {
       applyDelta(delta, index, {
         topology,
+        ownerKey,
         snapshot,
         titleFor,
         elements,
@@ -76,6 +82,7 @@ export function buildDecisionDiagramPreview(
         highlighted,
         impactLines,
         addedElements,
+        needsOwner,
       });
     });
   }
@@ -103,6 +110,10 @@ export function buildDecisionDiagramPreview(
         const keys = topology.viewElementKeys.get(viewKey);
         return keys !== undefined && referencedExisting.some((item) => keys.has(item));
       }) ?? candidateViews[0];
+
+  if (ownerKey === undefined && needsOwner.length > 0) {
+    impactLines.push(`The owning system for ${new Intl.ListFormat("en").format(needsOwner)} isn’t specified.`);
+  }
 
   const hasStructuralImpact = elements.length > 0 || relationships.length > 0 || Object.keys(diffMarks).length > 0 || impactLines.length > 0;
   return {
@@ -140,6 +151,7 @@ function applyDelta(
   index: number,
   ctx: {
     topology: ParsedModelTopology;
+    ownerKey: string | undefined;
     snapshot: Pick<StudioSnapshot, "flows" | "areas" | "service_contracts">;
     titleFor: (key: string) => string;
     elements: DecisionDiagramPreview["proposed"]["elements"];
@@ -148,21 +160,26 @@ function applyDelta(
     highlighted: Set<string>;
     impactLines: string[];
     addedElements: Set<string>;
+    needsOwner: string[];
   },
 ) {
-  const { topology, snapshot, titleFor, elements, relationships, diffMarks, highlighted, impactLines, addedElements } = ctx;
+  const {
+    topology, ownerKey, snapshot, titleFor, elements, relationships, diffMarks, highlighted, impactLines, addedElements, needsOwner,
+  } = ctx;
   switch (delta.op) {
     case "adds_container": {
       const name = titleFor(delta.target);
       if (!topology.existingKeys.has(delta.target) && !addedElements.has(delta.target)) {
+        const internal = delta.container_kind !== "external";
         addedElements.add(delta.target);
+        if (internal) needsOwner.push(name);
         elements.push({
           key: delta.target,
           name,
           kind: containerKindLabel(delta.container_kind),
           tags: containerKindTags(delta.container_kind),
           description: delta.summary,
-          parentKey: delta.container_kind === "external" ? undefined : topology.systemKey,
+          parentKey: internal ? ownerKey : undefined,
         });
       }
       diffMarks[delta.target] = "added";
@@ -226,13 +243,14 @@ function applyDelta(
       const name = titleFor(delta.target);
       if (!topology.existingKeys.has(delta.target) && !addedElements.has(delta.target)) {
         addedElements.add(delta.target);
+        needsOwner.push(name);
         elements.push({
           key: delta.target,
           name,
           kind: "Event stream",
           tags: ["Event stream"],
           description: delta.summary ?? (delta.detail === undefined ? undefined : `Topic ${delta.detail}`),
-          parentKey: topology.systemKey,
+          parentKey: ownerKey,
         });
       }
       diffMarks[delta.target] = "added";
@@ -274,28 +292,24 @@ function parseModelTopology(json: string): ParsedModelTopology {
   const idToKey = new Map<string, string>();
   const relationships: { key: string; sourceKey: string; destinationKey: string; description?: string }[] = [];
   const viewElementKeys = new Map<string, Set<string>>();
-  let systemKey: string | undefined;
+  const systemKeyByView = new Map<string, string>();
 
   let design: unknown;
   try {
     design = JSON.parse(json);
   } catch {
-    return { existingKeys, relationships, viewElementKeys };
+    return { systemKeyByView, existingKeys, relationships, viewElementKeys };
   }
   if (!isRecord(design) || !isRecord(design.model)) {
-    return { existingKeys, relationships, viewElementKeys };
+    return { systemKeyByView, existingKeys, relationships, viewElementKeys };
   }
 
   const rawRels: { key: string; sourceId: string; destId: string; description?: string }[] = [];
-  const collect = (item: Record<string, unknown>, isSystem = false) => {
+  const collect = (item: Record<string, unknown>) => {
     const id = typeof item.id === "string" ? item.id : undefined;
     const key = typeof item.key === "string" && item.key !== "" ? item.key : id;
     if (key !== undefined) existingKeys.add(key);
     if (id !== undefined && key !== undefined) idToKey.set(id, key);
-    if (isSystem && systemKey === undefined && key !== undefined) {
-      const tags = typeof item.tags === "string" ? item.tags.split(",").map((s) => s.trim()) : [];
-      if (!tags.includes("External")) systemKey = key;
-    }
     if (Array.isArray(item.relationships)) {
       for (const edge of item.relationships) {
         if (!isRecord(edge)) continue;
@@ -323,7 +337,7 @@ function parseModelTopology(json: string): ParsedModelTopology {
   if (Array.isArray(design.model.softwareSystems)) {
     for (const system of design.model.softwareSystems) {
       if (!isRecord(system)) continue;
-      collect(system, true);
+      collect(system);
       if (Array.isArray(system.containers)) {
         for (const container of system.containers) {
           if (!isRecord(container)) continue;
@@ -359,11 +373,14 @@ function parseModelTopology(json: string): ParsedModelTopology {
           }
         }
         viewElementKeys.set(view.key, keys);
+        if (typeof view.softwareSystemId === "string" && view.softwareSystemId !== "") {
+          systemKeyByView.set(view.key, idToKey.get(view.softwareSystemId) ?? view.softwareSystemId);
+        }
       }
     }
   }
 
-  return { systemKey, existingKeys, relationships, viewElementKeys };
+  return { systemKeyByView, existingKeys, relationships, viewElementKeys };
 }
 
 function containerKindLabel(kind: StudioProposedDelta["container_kind"]): string {

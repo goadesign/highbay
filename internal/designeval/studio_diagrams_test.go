@@ -464,6 +464,65 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 	assert.ElementsMatch(t, []*mdl.RelationshipView{{ID: "r"}, {ID: "rb"}, {ID: "rd"}}, proposal.RelationshipViews)
 }
 
+// TestProposalScopeNamesServiceOwner checks which system the proposal view
+// describes and that the view keeps every box and call the change reaches.
+// The first Services view belongs to CRM, so its order must not decide.
+func TestProposalScopeNamesServiceOwner(t *testing.T) {
+	t.Parallel()
+	const model = `{
+	  "name":"Shop",
+	  "model":{"softwareSystems":[
+	    {"id":"acme","key":"acme","name":"Acme","location":"External","tags":"Partner"},
+	    {"id":"crm","key":"crm","name":"CRM","containers":[{"id":"crm_api","key":"crm_api","name":"CRM API","serviceName":%q}]},
+	    {"id":"orders","key":"orders","name":"Orders","containers":[
+	      {"id":"order_api","key":"order_api","name":"Order API","serviceName":%q,"relationships":[
+	        {"id":"reads","key":"reads","sourceId":"order_api","destinationId":"crm","description":"Reads customer"},
+	        {"id":"sends","key":"sends","sourceId":"order_api","destinationId":"acme","description":"Sends order"}
+	      ]}
+	    ]}
+	  ]},
+	  "views":{
+	    "containerViews":[
+	      {"key":"crm-services","softwareSystemId":"crm","elements":[{"id":"crm_api"}]},
+	      {"key":"services","softwareSystemId":"orders","elements":[{"id":"order_api"},{"id":"crm"},{"id":"acme"}]}
+	    ],
+	    "styles":{"elements":[{"tag":"Partner","background":"#ffe4e6"}]}
+	  }
+	}`
+	for _, test := range []struct {
+		name, crmService, orderService, owner string
+	}{
+		{name: "one system owns the services", orderService: "order_api", owner: "orders"},
+		{name: "two systems own services", crmService: "crm_api", orderService: "order_api"},
+		{name: "no service is bound in two internal systems"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			snapshot := &genhighbay.StudioSnapshot{
+				SubjectKind: "proposal", ComparedWith: "confirmed_revision",
+				ModelJSON: fmt.Sprintf(model, test.crmService, test.orderService),
+				Changes:   []*genhighbay.StudioChange{{Kind: "container", Key: "order_api", Change: "modified"}},
+			}
+			require.NoError(t, PopulateStudioDiagramViews(snapshot))
+			var rendered mdl.Design
+			require.NoError(t, json.Unmarshal([]byte(snapshot.ModelJSON), &rendered))
+			index := slices.IndexFunc(rendered.Views.ContainerViews, func(view *mdl.ContainerView) bool {
+				return studioValue(snapshot.ProposalViewKey) == view.Key
+			})
+			require.NotEqual(t, -1, index, "only a container view outlines the systems")
+			proposal := rendered.Views.ContainerViews[index]
+			assert.Equal(t, test.owner, proposal.SoftwareSystemID)
+			assert.ElementsMatch(t, []*mdl.ElementView{{ID: "order_api"}, {ID: "crm"}, {ID: "acme"}}, proposal.ElementViews)
+			assert.ElementsMatch(t, []*mdl.RelationshipView{{ID: "reads"}, {ID: "sends"}}, proposal.RelationshipViews)
+		})
+	}
+
+	// Before any service is bound, the only internal system owns the design.
+	assert.Equal(t, "shop", serviceSystemID(&mdl.Model{Systems: []*mdl.SoftwareSystem{
+		{ID: "acme", Location: mdl.LocationExternal}, {ID: "shop"},
+	}}))
+}
+
 // TestStudioDiagramDefaultStylesAndSemanticTags verifies that PopulateStudioDiagramViews
 // attaches default C4 role shapes/colors and infers semantic tags (External,
 // State store, Event stream, Async) for untagged models while preserving

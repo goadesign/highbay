@@ -462,7 +462,9 @@ export function DecisionImpactRail({
       {preview.impactLines.length === 0 ? null : (
         <ul className="decision-impact-list">{preview.impactLines.map((line, index) => <li key={index}>{line}</li>)}</ul>
       )}
+      {/* The viewer keeps boxes where a person drags them. Another option starts from a fresh layout. */}
       <DesignDiagram
+        key={JSON.stringify([decision?.key, option?.label])}
         embedded
         scope="Option impact preview"
         snapshot={snapshot}
