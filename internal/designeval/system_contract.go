@@ -142,6 +142,9 @@ type (
 		DesignDeps map[string]string `json:"design_deps"`
 		// Source reads repository packages from the same agreed tree as Files.
 		Source ModuleSource `json:"-"`
+		// Embedded holds the authored assets if they come from a draft
+		// instead of the tree supplying repository packages.
+		Embedded ModuleSource `json:"-"`
 		// EntryDir names the system's Goa package in that tree.
 		EntryDir string `json:"-"`
 	}

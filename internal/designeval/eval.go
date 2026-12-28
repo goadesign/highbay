@@ -627,8 +627,12 @@ func withPreparedHarness(
 		if err := stageSnapshot(baseDir, execution.suiteBase.Files); err != nil {
 			return nil, err
 		}
+		embedded := execution.suiteBase.Embedded
+		if embedded == nil {
+			embedded = execution.suiteBase.Source
+		}
 		if err := stageRootEmbeddedFiles(ctx, baseDir, execution.suiteBase.Files,
-			execution.suiteBase.Source, input.suiteParentEntry); err != nil {
+			embedded, input.suiteParentEntry); err != nil {
 			return nil, err
 		}
 		packageStage, err = stagePackageInputs(ctx, baseDir, parent, execution.suiteBase.Source,
