@@ -8,7 +8,7 @@ require (
 	go.opentelemetry.io/otel v1.48.0
 	goa.design/clue v1.3.0
 	goa.design/goa/v3 v3.38.0
-	goa.design/model v1.17.3
+	goa.design/model v1.17.4
 	golang.org/x/sync v0.25.0
 )
 
