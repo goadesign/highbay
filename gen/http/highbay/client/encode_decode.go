@@ -4297,6 +4297,164 @@ func DecodeRefreshDesignUpdateResponse(decoder func(*http.Response) goahttp.Deco
 	}
 }
 
+// BuildRefreshDrawingReviewRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "refresh_drawing_review"
+// endpoint
+func (c *Client) BuildRefreshDrawingReviewRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.RefreshDrawingReviewPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "refresh_drawing_review", "*highbay.RefreshDrawingReviewPayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/drawing-review/refresh", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RefreshDrawingReviewHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "refresh_drawing_review", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeRefreshDrawingReviewResponse returns a decoder for responses returned
+// by the highbay refresh_drawing_review endpoint. restoreBody controls whether
+// the response body should be restored after having been read.
+// DecodeRefreshDrawingReviewResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeRefreshDrawingReviewResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_drawing_review", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "refresh_drawing_review", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body RefreshDrawingReviewResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_drawing_review", err)
+			}
+			err = ValidateRefreshDrawingReviewResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_drawing_review", err)
+			}
+			res := NewRefreshDrawingReviewStoryRefreshOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body RefreshDrawingReviewNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_drawing_review", err)
+			}
+			err = ValidateRefreshDrawingReviewNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_drawing_review", err)
+			}
+			return nil, NewRefreshDrawingReviewNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body RefreshDrawingReviewConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_drawing_review", err)
+			}
+			err = ValidateRefreshDrawingReviewConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_drawing_review", err)
+			}
+			return nil, NewRefreshDrawingReviewConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body RefreshDrawingReviewUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_drawing_review", err)
+			}
+			err = ValidateRefreshDrawingReviewUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_drawing_review", err)
+			}
+			return nil, NewRefreshDrawingReviewUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body RefreshDrawingReviewUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_drawing_review", err)
+			}
+			err = ValidateRefreshDrawingReviewUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_drawing_review", err)
+			}
+			return nil, NewRefreshDrawingReviewUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body RefreshDrawingReviewForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_drawing_review", err)
+			}
+			err = ValidateRefreshDrawingReviewForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "refresh_drawing_review", err)
+			}
+			return nil, NewRefreshDrawingReviewForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "refresh_drawing_review", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "refresh_drawing_review", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetStoryRefreshRequest instantiates a HTTP request object with method
 // and path set to call the "highbay" service "get_story_refresh" endpoint
 func (c *Client) BuildGetStoryRefreshRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -11825,7 +11983,9 @@ func (c *Client) BuildGetBriefRequest(ctx context.Context, v any) (*http.Request
 // should be restored after having been read.
 // DecodeGetBriefResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeGetBriefResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -11878,6 +12038,20 @@ func DecodeGetBriefResponse(decoder func(*http.Response) goahttp.Decoder, restor
 				return nil, goahttp.ErrValidationError("highbay", "get_brief", err)
 			}
 			return nil, NewGetBriefNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body GetBriefConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_brief", err)
+			}
+			err = ValidateGetBriefConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_brief", err)
+			}
+			return nil, NewGetBriefConflict(&body)
 		case http.StatusUnprocessableEntity:
 			var (
 				body GetBriefUnprocessableResponseBody
@@ -11892,6 +12066,20 @@ func DecodeGetBriefResponse(decoder func(*http.Response) goahttp.Decoder, restor
 				return nil, goahttp.ErrValidationError("highbay", "get_brief", err)
 			}
 			return nil, NewGetBriefUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetBriefUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_brief", err)
+			}
+			err = ValidateGetBriefUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_brief", err)
+			}
+			return nil, NewGetBriefUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body GetBriefForbiddenResponseBody
@@ -21032,6 +21220,854 @@ func DecodeGetProposalCommandFileResponse(decoder func(*http.Response) goahttp.D
 	}
 }
 
+// BuildStartArchitectureRepairRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "start_architecture_repair" endpoint
+func (c *Client) BuildStartArchitectureRepairRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.StartArchitectureRepairPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "start_architecture_repair", "*highbay.StartArchitectureRepairPayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/architecture-repair", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StartArchitectureRepairHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "start_architecture_repair", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeStartArchitectureRepairRequest returns an encoder for requests sent to
+// the highbay start_architecture_repair server.
+func EncodeStartArchitectureRepairRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.StartArchitectureRepairPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "start_architecture_repair", "*highbay.StartArchitectureRepairPayload", v)
+		}
+		body := NewStartArchitectureRepairRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "start_architecture_repair", err)
+		}
+		return nil
+	}
+}
+
+// DecodeStartArchitectureRepairResponse returns a decoder for responses
+// returned by the highbay start_architecture_repair endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeStartArchitectureRepairResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeStartArchitectureRepairResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_architecture_repair", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "start_architecture_repair", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusAccepted:
+			var (
+				body StartArchitectureRepairResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_architecture_repair", err)
+			}
+			err = ValidateStartArchitectureRepairResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_architecture_repair", err)
+			}
+			res := NewStartArchitectureRepairArchitectureRepairChangeAccepted(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body StartArchitectureRepairNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_architecture_repair", err)
+			}
+			err = ValidateStartArchitectureRepairNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_architecture_repair", err)
+			}
+			return nil, NewStartArchitectureRepairNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body StartArchitectureRepairConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_architecture_repair", err)
+			}
+			err = ValidateStartArchitectureRepairConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_architecture_repair", err)
+			}
+			return nil, NewStartArchitectureRepairConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body StartArchitectureRepairUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_architecture_repair", err)
+			}
+			err = ValidateStartArchitectureRepairUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_architecture_repair", err)
+			}
+			return nil, NewStartArchitectureRepairUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body StartArchitectureRepairUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_architecture_repair", err)
+			}
+			err = ValidateStartArchitectureRepairUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_architecture_repair", err)
+			}
+			return nil, NewStartArchitectureRepairUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body StartArchitectureRepairForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_architecture_repair", err)
+			}
+			err = ValidateStartArchitectureRepairForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "start_architecture_repair", err)
+			}
+			return nil, NewStartArchitectureRepairForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "start_architecture_repair", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "start_architecture_repair", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildAbandonArchitectureRepairRequest instantiates a HTTP request object
+// with method and path set to call the "highbay" service
+// "abandon_architecture_repair" endpoint
+func (c *Client) BuildAbandonArchitectureRepairRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.ArchitectureRepairReference)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "abandon_architecture_repair", "*highbay.ArchitectureRepairReference", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/architecture-repair/abandon", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: AbandonArchitectureRepairHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "abandon_architecture_repair", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeAbandonArchitectureRepairRequest returns an encoder for requests sent
+// to the highbay abandon_architecture_repair server.
+func EncodeAbandonArchitectureRepairRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ArchitectureRepairReference)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "abandon_architecture_repair", "*highbay.ArchitectureRepairReference", v)
+		}
+		body := NewAbandonArchitectureRepairRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "abandon_architecture_repair", err)
+		}
+		return nil
+	}
+}
+
+// DecodeAbandonArchitectureRepairResponse returns a decoder for responses
+// returned by the highbay abandon_architecture_repair endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeAbandonArchitectureRepairResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeAbandonArchitectureRepairResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "abandon_architecture_repair", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "abandon_architecture_repair", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		case http.StatusNotFound:
+			var (
+				body AbandonArchitectureRepairNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "abandon_architecture_repair", err)
+			}
+			err = ValidateAbandonArchitectureRepairNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "abandon_architecture_repair", err)
+			}
+			return nil, NewAbandonArchitectureRepairNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body AbandonArchitectureRepairConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "abandon_architecture_repair", err)
+			}
+			err = ValidateAbandonArchitectureRepairConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "abandon_architecture_repair", err)
+			}
+			return nil, NewAbandonArchitectureRepairConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body AbandonArchitectureRepairUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "abandon_architecture_repair", err)
+			}
+			err = ValidateAbandonArchitectureRepairUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "abandon_architecture_repair", err)
+			}
+			return nil, NewAbandonArchitectureRepairUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body AbandonArchitectureRepairUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "abandon_architecture_repair", err)
+			}
+			err = ValidateAbandonArchitectureRepairUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "abandon_architecture_repair", err)
+			}
+			return nil, NewAbandonArchitectureRepairUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body AbandonArchitectureRepairForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "abandon_architecture_repair", err)
+			}
+			err = ValidateAbandonArchitectureRepairForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "abandon_architecture_repair", err)
+			}
+			return nil, NewAbandonArchitectureRepairForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "abandon_architecture_repair", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "abandon_architecture_repair", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildContinueAfterArchitectureRepairRequest instantiates a HTTP request
+// object with method and path set to call the "highbay" service
+// "continue_after_architecture_repair" endpoint
+func (c *Client) BuildContinueAfterArchitectureRepairRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.ContinueAfterArchitectureRepairPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "continue_after_architecture_repair", "*highbay.ContinueAfterArchitectureRepairPayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/architecture-repair/continue", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ContinueAfterArchitectureRepairHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "continue_after_architecture_repair", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeContinueAfterArchitectureRepairRequest returns an encoder for requests
+// sent to the highbay continue_after_architecture_repair server.
+func EncodeContinueAfterArchitectureRepairRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ContinueAfterArchitectureRepairPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "continue_after_architecture_repair", "*highbay.ContinueAfterArchitectureRepairPayload", v)
+		}
+		body := NewContinueAfterArchitectureRepairRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "continue_after_architecture_repair", err)
+		}
+		return nil
+	}
+}
+
+// DecodeContinueAfterArchitectureRepairResponse returns a decoder for
+// responses returned by the highbay continue_after_architecture_repair
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeContinueAfterArchitectureRepairResponse may return the following
+// errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeContinueAfterArchitectureRepairResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_after_architecture_repair", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "continue_after_architecture_repair", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		case http.StatusNotFound:
+			var (
+				body ContinueAfterArchitectureRepairNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_after_architecture_repair", err)
+			}
+			err = ValidateContinueAfterArchitectureRepairNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_after_architecture_repair", err)
+			}
+			return nil, NewContinueAfterArchitectureRepairNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body ContinueAfterArchitectureRepairConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_after_architecture_repair", err)
+			}
+			err = ValidateContinueAfterArchitectureRepairConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_after_architecture_repair", err)
+			}
+			return nil, NewContinueAfterArchitectureRepairConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body ContinueAfterArchitectureRepairUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_after_architecture_repair", err)
+			}
+			err = ValidateContinueAfterArchitectureRepairUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_after_architecture_repair", err)
+			}
+			return nil, NewContinueAfterArchitectureRepairUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ContinueAfterArchitectureRepairUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_after_architecture_repair", err)
+			}
+			err = ValidateContinueAfterArchitectureRepairUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_after_architecture_repair", err)
+			}
+			return nil, NewContinueAfterArchitectureRepairUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ContinueAfterArchitectureRepairForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_after_architecture_repair", err)
+			}
+			err = ValidateContinueAfterArchitectureRepairForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "continue_after_architecture_repair", err)
+			}
+			return nil, NewContinueAfterArchitectureRepairForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "continue_after_architecture_repair", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "continue_after_architecture_repair", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildListProposalImportFilesRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "list_proposal_import_files" endpoint
+func (c *Client) BuildListProposalImportFilesRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.ListProposalImportFilesPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "list_proposal_import_files", "*highbay.ListProposalImportFilesPayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/studio/proposal-imports/files", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListProposalImportFilesHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "list_proposal_import_files", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListProposalImportFilesRequest returns an encoder for requests sent to
+// the highbay list_proposal_import_files server.
+func EncodeListProposalImportFilesRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.ListProposalImportFilesPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "list_proposal_import_files", "*highbay.ListProposalImportFilesPayload", v)
+		}
+		values := req.URL.Query()
+		values.Add("request_revision", p.RequestRevision)
+		values.Add("expected_commit", string(p.ExpectedCommit))
+		values.Add("offset", strconv.Itoa(p.Offset))
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeListProposalImportFilesResponse returns a decoder for responses
+// returned by the highbay list_proposal_import_files endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeListProposalImportFilesResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeListProposalImportFilesResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_import_files", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "list_proposal_import_files", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListProposalImportFilesResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_import_files", err)
+			}
+			err = ValidateListProposalImportFilesResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_proposal_import_files", err)
+			}
+			res := NewListProposalImportFilesProposalImportFilesOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body ListProposalImportFilesNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_import_files", err)
+			}
+			err = ValidateListProposalImportFilesNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_proposal_import_files", err)
+			}
+			return nil, NewListProposalImportFilesNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body ListProposalImportFilesConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_import_files", err)
+			}
+			err = ValidateListProposalImportFilesConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_proposal_import_files", err)
+			}
+			return nil, NewListProposalImportFilesConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body ListProposalImportFilesUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_import_files", err)
+			}
+			err = ValidateListProposalImportFilesUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_proposal_import_files", err)
+			}
+			return nil, NewListProposalImportFilesUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListProposalImportFilesUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_import_files", err)
+			}
+			err = ValidateListProposalImportFilesUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_proposal_import_files", err)
+			}
+			return nil, NewListProposalImportFilesUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ListProposalImportFilesForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_import_files", err)
+			}
+			err = ValidateListProposalImportFilesForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "list_proposal_import_files", err)
+			}
+			return nil, NewListProposalImportFilesForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "list_proposal_import_files", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "list_proposal_import_files", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetProposalImportFileRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "get_proposal_import_file"
+// endpoint
+func (c *Client) BuildGetProposalImportFileRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID string
+	)
+	{
+		p, ok := v.(*highbay.GetProposalImportFilePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "get_proposal_import_file", "*highbay.GetProposalImportFilePayload", v)
+		}
+		changeID = p.ChangeID
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/studio/proposal-imports/file", url.PathEscape(fmt.Sprint(changeID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetProposalImportFileHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_proposal_import_file", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetProposalImportFileRequest returns an encoder for requests sent to
+// the highbay get_proposal_import_file server.
+func EncodeGetProposalImportFileRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetProposalImportFilePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_proposal_import_file", "*highbay.GetProposalImportFilePayload", v)
+		}
+		values := req.URL.Query()
+		values.Add("request_revision", p.RequestRevision)
+		values.Add("expected_commit", string(p.ExpectedCommit))
+		values.Add("path", p.Path)
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetProposalImportFileResponse returns a decoder for responses returned
+// by the highbay get_proposal_import_file endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeGetProposalImportFileResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetProposalImportFileResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_import_file", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_proposal_import_file", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetProposalImportFileResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_import_file", err)
+			}
+			err = ValidateGetProposalImportFileResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_import_file", err)
+			}
+			res := NewGetProposalImportFileProposalImportFileOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GetProposalImportFileNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_import_file", err)
+			}
+			err = ValidateGetProposalImportFileNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_import_file", err)
+			}
+			return nil, NewGetProposalImportFileNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body GetProposalImportFileConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_import_file", err)
+			}
+			err = ValidateGetProposalImportFileConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_import_file", err)
+			}
+			return nil, NewGetProposalImportFileConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body GetProposalImportFileUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_import_file", err)
+			}
+			err = ValidateGetProposalImportFileUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_import_file", err)
+			}
+			return nil, NewGetProposalImportFileUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetProposalImportFileUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_import_file", err)
+			}
+			err = ValidateGetProposalImportFileUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_import_file", err)
+			}
+			return nil, NewGetProposalImportFileUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body GetProposalImportFileForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_import_file", err)
+			}
+			err = ValidateGetProposalImportFileForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_import_file", err)
+			}
+			return nil, NewGetProposalImportFileForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_import_file", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_proposal_import_file", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetStudioSnapshotRequest instantiates a HTTP request object with method
 // and path set to call the "highbay" service "get_studio_snapshot" endpoint
 func (c *Client) BuildGetStudioSnapshotRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -25867,6 +26903,15 @@ func marshalHighbayAcceptanceExampleToAcceptanceExampleRequestBody(v *highbay.Ac
 	return res
 }
 
+// marshalHighbayKeepProposalArchitectureToKeepProposalArchitectureRequestBody
+// builds a value of type *KeepProposalArchitectureRequestBody from a value of
+// type *highbay.KeepProposalArchitecture.
+func marshalHighbayKeepProposalArchitectureToKeepProposalArchitectureRequestBody(v *highbay.KeepProposalArchitecture) *KeepProposalArchitectureRequestBody {
+	res := &KeepProposalArchitectureRequestBody{}
+
+	return res
+}
+
 // marshalAcceptanceExampleRequestBodyToHighbayAcceptanceExample builds a value
 // of type *highbay.AcceptanceExample from a value of type
 // *AcceptanceExampleRequestBody.
@@ -25878,6 +26923,15 @@ func marshalAcceptanceExampleRequestBodyToHighbayAcceptanceExample(v *Acceptance
 		ExpectedOutcome:  v.ExpectedOutcome,
 		VerificationKind: v.VerificationKind,
 	}
+
+	return res
+}
+
+// marshalKeepProposalArchitectureRequestBodyToHighbayKeepProposalArchitecture
+// builds a value of type *highbay.KeepProposalArchitecture from a value of
+// type *KeepProposalArchitectureRequestBody.
+func marshalKeepProposalArchitectureRequestBodyToHighbayKeepProposalArchitecture(v *KeepProposalArchitectureRequestBody) *highbay.KeepProposalArchitecture {
+	res := &highbay.KeepProposalArchitecture{}
 
 	return res
 }
@@ -28527,6 +29581,136 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 	if v.ReviewRecovery != nil {
 		res.ReviewRecovery = unmarshalReviewRecoveryResponseBodyToHighbayReviewRecovery(v.ReviewRecovery)
 	}
+	if v.SeparateRepair != nil {
+		switch string(v.SeparateRepair.Kind()) {
+		case "unavailable":
+			actual, _ := v.SeparateRepair.AsUnavailable()
+			var obj *highbay.NoSeparateArchitectureRepair
+			if actual != nil {
+				obj = unmarshalNoSeparateArchitectureRepairResponseBodyToHighbayNoSeparateArchitectureRepair(actual)
+			}
+			u := res.SeparateRepair
+			u.SetUnavailable((*highbay.NoSeparateArchitectureRepair)(obj))
+			res.SeparateRepair = u
+		case "needs_finished_flow":
+			actual, _ := v.SeparateRepair.AsNeedsFinishedFlow()
+			var obj *highbay.ArchitectureRepairNeedsFinishedFlow
+			if actual != nil {
+				obj = unmarshalArchitectureRepairNeedsFinishedFlowResponseBodyToHighbayArchitectureRepairNeedsFinishedFlow(actual)
+			}
+			u := res.SeparateRepair
+			u.SetNeedsFinishedFlow((*highbay.ArchitectureRepairNeedsFinishedFlow)(obj))
+			res.SeparateRepair = u
+		case "starting_checkout_changed":
+			actual, _ := v.SeparateRepair.AsStartingCheckoutChanged()
+			var obj *highbay.DrawingReviewStartingCommit
+			if actual != nil {
+				obj = unmarshalDrawingReviewStartingCommitResponseBodyToHighbayDrawingReviewStartingCommit(actual)
+			}
+			u := res.SeparateRepair
+			u.SetStartingCheckoutChanged((*highbay.DrawingReviewStartingCommit)(obj))
+			res.SeparateRepair = u
+		case "blocked":
+			actual, _ := v.SeparateRepair.AsBlocked()
+			var obj *highbay.DrawingReviewPrerequisiteBlocker
+			if actual != nil {
+				obj = unmarshalDrawingReviewPrerequisiteBlockerResponseBodyToHighbayDrawingReviewPrerequisiteBlocker(actual)
+			}
+			u := res.SeparateRepair
+			u.SetBlocked((*highbay.DrawingReviewPrerequisiteBlocker)(obj))
+			res.SeparateRepair = u
+		case "available":
+			actual, _ := v.SeparateRepair.AsAvailable()
+			var obj *highbay.SeparateArchitectureRepairAvailable
+			if actual != nil {
+				obj = unmarshalSeparateArchitectureRepairAvailableResponseBodyToHighbaySeparateArchitectureRepairAvailable(actual)
+			}
+			u := res.SeparateRepair
+			u.SetAvailable((*highbay.SeparateArchitectureRepairAvailable)(obj))
+			res.SeparateRepair = u
+		case "waiting":
+			actual, _ := v.SeparateRepair.AsWaiting()
+			var obj *highbay.OpenDrawingReview
+			if actual != nil {
+				obj = unmarshalOpenDrawingReviewResponseBodyToHighbayOpenDrawingReview(actual)
+			}
+			u := res.SeparateRepair
+			u.SetWaiting((*highbay.OpenDrawingReview)(obj))
+			res.SeparateRepair = u
+		case "checkout_changed":
+			actual, _ := v.SeparateRepair.AsCheckoutChanged()
+			var obj *highbay.OpenDrawingReviewCheckout
+			if actual != nil {
+				obj = unmarshalOpenDrawingReviewCheckoutResponseBodyToHighbayOpenDrawingReviewCheckout(actual)
+			}
+			u := res.SeparateRepair
+			u.SetCheckoutChanged((*highbay.OpenDrawingReviewCheckout)(obj))
+			res.SeparateRepair = u
+		case "merge_pending":
+			actual, _ := v.SeparateRepair.AsMergePending()
+			var obj *highbay.ArchitectureRepairChange
+			if actual != nil {
+				obj = unmarshalArchitectureRepairChangeResponseBodyToHighbayArchitectureRepairChange(actual)
+			}
+			u := res.SeparateRepair
+			u.SetMergePending((*highbay.ArchitectureRepairChange)(obj))
+			res.SeparateRepair = u
+		case "landing_unavailable":
+			actual, _ := v.SeparateRepair.AsLandingUnavailable()
+			var obj *highbay.ArchitectureRepairChange
+			if actual != nil {
+				obj = unmarshalArchitectureRepairChangeResponseBodyToHighbayArchitectureRepairChange(actual)
+			}
+			u := res.SeparateRepair
+			u.SetLandingUnavailable((*highbay.ArchitectureRepairChange)(obj))
+			res.SeparateRepair = u
+		case "checkout_required":
+			actual, _ := v.SeparateRepair.AsCheckoutRequired()
+			var obj *highbay.ArchitectureRepairChange
+			if actual != nil {
+				obj = unmarshalArchitectureRepairChangeResponseBodyToHighbayArchitectureRepairChange(actual)
+			}
+			u := res.SeparateRepair
+			u.SetCheckoutRequired((*highbay.ArchitectureRepairChange)(obj))
+			res.SeparateRepair = u
+		case "ready_to_continue":
+			actual, _ := v.SeparateRepair.AsReadyToContinue()
+			var obj *highbay.ArchitectureRepairLanding
+			if actual != nil {
+				obj = unmarshalArchitectureRepairLandingResponseBodyToHighbayArchitectureRepairLanding(actual)
+			}
+			u := res.SeparateRepair
+			u.SetReadyToContinue((*highbay.ArchitectureRepairLanding)(obj))
+			res.SeparateRepair = u
+		case "external_merge":
+			actual, _ := v.SeparateRepair.AsExternalMerge()
+			var obj *highbay.DrawingReviewContinuation
+			if actual != nil {
+				obj = unmarshalDrawingReviewContinuationResponseBodyToHighbayDrawingReviewContinuation(actual)
+			}
+			u := res.SeparateRepair
+			u.SetExternalMerge((*highbay.DrawingReviewContinuation)(obj))
+			res.SeparateRepair = u
+		case "new_checkout":
+			actual, _ := v.SeparateRepair.AsNewCheckout()
+			var obj *highbay.DrawingReviewContinuation
+			if actual != nil {
+				obj = unmarshalDrawingReviewContinuationResponseBodyToHighbayDrawingReviewContinuation(actual)
+			}
+			u := res.SeparateRepair
+			u.SetNewCheckout((*highbay.DrawingReviewContinuation)(obj))
+			res.SeparateRepair = u
+		case "revising_feature":
+			actual, _ := v.SeparateRepair.AsRevisingFeature()
+			var obj *highbay.DrawingReviewFeatureRefresh
+			if actual != nil {
+				obj = unmarshalDrawingReviewFeatureRefreshResponseBodyToHighbayDrawingReviewFeatureRefresh(actual)
+			}
+			u := res.SeparateRepair
+			u.SetRevisingFeature((*highbay.DrawingReviewFeatureRefresh)(obj))
+			res.SeparateRepair = u
+		}
+	}
 	if v.Deferral != nil {
 		res.Deferral = unmarshalProposalDeferralResponseBodyToHighbayProposalDeferral(v.Deferral)
 	}
@@ -28583,6 +29767,142 @@ func unmarshalOwedProposalReviewResponseBodyToHighbayOwedProposalReview(v *OwedP
 // *ReviewerConnectionResponseBody.
 func unmarshalReviewerConnectionResponseBodyToHighbayReviewerConnection(v *ReviewerConnectionResponseBody) *highbay.ReviewerConnection {
 	res := &highbay.ReviewerConnection{}
+
+	return res
+}
+
+// unmarshalNoSeparateArchitectureRepairResponseBodyToHighbayNoSeparateArchitectureRepair
+// builds a value of type *highbay.NoSeparateArchitectureRepair from a value of
+// type *NoSeparateArchitectureRepairResponseBody.
+func unmarshalNoSeparateArchitectureRepairResponseBodyToHighbayNoSeparateArchitectureRepair(v *NoSeparateArchitectureRepairResponseBody) *highbay.NoSeparateArchitectureRepair {
+	res := &highbay.NoSeparateArchitectureRepair{}
+
+	return res
+}
+
+// unmarshalArchitectureRepairNeedsFinishedFlowResponseBodyToHighbayArchitectureRepairNeedsFinishedFlow
+// builds a value of type *highbay.ArchitectureRepairNeedsFinishedFlow from a
+// value of type *ArchitectureRepairNeedsFinishedFlowResponseBody.
+func unmarshalArchitectureRepairNeedsFinishedFlowResponseBodyToHighbayArchitectureRepairNeedsFinishedFlow(v *ArchitectureRepairNeedsFinishedFlowResponseBody) *highbay.ArchitectureRepairNeedsFinishedFlow {
+	res := &highbay.ArchitectureRepairNeedsFinishedFlow{}
+
+	return res
+}
+
+// unmarshalDrawingReviewStartingCommitResponseBodyToHighbayDrawingReviewStartingCommit
+// builds a value of type *highbay.DrawingReviewStartingCommit from a value of
+// type *DrawingReviewStartingCommitResponseBody.
+func unmarshalDrawingReviewStartingCommitResponseBodyToHighbayDrawingReviewStartingCommit(v *DrawingReviewStartingCommitResponseBody) *highbay.DrawingReviewStartingCommit {
+	res := &highbay.DrawingReviewStartingCommit{
+		StartingCommit: highbay.RepositoryCommit(*v.StartingCommit),
+	}
+
+	return res
+}
+
+// unmarshalDrawingReviewPrerequisiteBlockerResponseBodyToHighbayDrawingReviewPrerequisiteBlocker
+// builds a value of type *highbay.DrawingReviewPrerequisiteBlocker from a
+// value of type *DrawingReviewPrerequisiteBlockerResponseBody.
+func unmarshalDrawingReviewPrerequisiteBlockerResponseBodyToHighbayDrawingReviewPrerequisiteBlocker(v *DrawingReviewPrerequisiteBlockerResponseBody) *highbay.DrawingReviewPrerequisiteBlocker {
+	res := &highbay.DrawingReviewPrerequisiteBlocker{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+
+// unmarshalSeparateArchitectureRepairAvailableResponseBodyToHighbaySeparateArchitectureRepairAvailable
+// builds a value of type *highbay.SeparateArchitectureRepairAvailable from a
+// value of type *SeparateArchitectureRepairAvailableResponseBody.
+func unmarshalSeparateArchitectureRepairAvailableResponseBodyToHighbaySeparateArchitectureRepairAvailable(v *SeparateArchitectureRepairAvailableResponseBody) *highbay.SeparateArchitectureRepairAvailable {
+	res := &highbay.SeparateArchitectureRepairAvailable{
+		RepairChangeID: *v.RepairChangeID,
+	}
+	res.Prerequisites = make([]string, len(v.Prerequisites))
+	for i, val := range v.Prerequisites {
+		res.Prerequisites[i] = val
+	}
+
+	return res
+}
+
+// unmarshalOpenDrawingReviewResponseBodyToHighbayOpenDrawingReview builds a
+// value of type *highbay.OpenDrawingReview from a value of type
+// *OpenDrawingReviewResponseBody.
+func unmarshalOpenDrawingReviewResponseBodyToHighbayOpenDrawingReview(v *OpenDrawingReviewResponseBody) *highbay.OpenDrawingReview {
+	res := &highbay.OpenDrawingReview{
+		InOpenBuild: *v.InOpenBuild,
+		ChangeID:    *v.ChangeID,
+	}
+
+	return res
+}
+
+// unmarshalOpenDrawingReviewCheckoutResponseBodyToHighbayOpenDrawingReviewCheckout
+// builds a value of type *highbay.OpenDrawingReviewCheckout from a value of
+// type *OpenDrawingReviewCheckoutResponseBody.
+func unmarshalOpenDrawingReviewCheckoutResponseBodyToHighbayOpenDrawingReviewCheckout(v *OpenDrawingReviewCheckoutResponseBody) *highbay.OpenDrawingReviewCheckout {
+	res := &highbay.OpenDrawingReviewCheckout{
+		InOpenBuild: *v.InOpenBuild,
+		Branch:      *v.Branch,
+		Commit:      highbay.RepositoryCommit(*v.Commit),
+		ChangeID:    *v.ChangeID,
+	}
+
+	return res
+}
+
+// unmarshalArchitectureRepairChangeResponseBodyToHighbayArchitectureRepairChange
+// builds a value of type *highbay.ArchitectureRepairChange from a value of
+// type *ArchitectureRepairChangeResponseBody.
+func unmarshalArchitectureRepairChangeResponseBodyToHighbayArchitectureRepairChange(v *ArchitectureRepairChangeResponseBody) *highbay.ArchitectureRepairChange {
+	res := &highbay.ArchitectureRepairChange{
+		ChangeID: *v.ChangeID,
+	}
+
+	return res
+}
+
+// unmarshalArchitectureRepairLandingResponseBodyToHighbayArchitectureRepairLanding
+// builds a value of type *highbay.ArchitectureRepairLanding from a value of
+// type *ArchitectureRepairLandingResponseBody.
+func unmarshalArchitectureRepairLandingResponseBodyToHighbayArchitectureRepairLanding(v *ArchitectureRepairLandingResponseBody) *highbay.ArchitectureRepairLanding {
+	res := &highbay.ArchitectureRepairLanding{
+		LandedCommit:        highbay.RepositoryCommit(*v.LandedCommit),
+		ContinuationVersion: *v.ContinuationVersion,
+		Branch:              *v.Branch,
+		Commit:              highbay.RepositoryCommit(*v.Commit),
+		ChangeID:            *v.ChangeID,
+	}
+
+	return res
+}
+
+// unmarshalDrawingReviewContinuationResponseBodyToHighbayDrawingReviewContinuation
+// builds a value of type *highbay.DrawingReviewContinuation from a value of
+// type *DrawingReviewContinuationResponseBody.
+func unmarshalDrawingReviewContinuationResponseBodyToHighbayDrawingReviewContinuation(v *DrawingReviewContinuationResponseBody) *highbay.DrawingReviewContinuation {
+	res := &highbay.DrawingReviewContinuation{
+		ContinuationVersion: *v.ContinuationVersion,
+		Branch:              *v.Branch,
+		Commit:              highbay.RepositoryCommit(*v.Commit),
+		ChangeID:            *v.ChangeID,
+	}
+
+	return res
+}
+
+// unmarshalDrawingReviewFeatureRefreshResponseBodyToHighbayDrawingReviewFeatureRefresh
+// builds a value of type *highbay.DrawingReviewFeatureRefresh from a value of
+// type *DrawingReviewFeatureRefreshResponseBody.
+func unmarshalDrawingReviewFeatureRefreshResponseBodyToHighbayDrawingReviewFeatureRefresh(v *DrawingReviewFeatureRefreshResponseBody) *highbay.DrawingReviewFeatureRefresh {
+	res := &highbay.DrawingReviewFeatureRefresh{
+		Notice:              highbay.BriefNoticeAction(*v.Notice),
+		ContinuationVersion: *v.ContinuationVersion,
+		Branch:              *v.Branch,
+		Commit:              highbay.RepositoryCommit(*v.Commit),
+		ChangeID:            *v.ChangeID,
+	}
 
 	return res
 }
@@ -30661,6 +31981,9 @@ func unmarshalChangeSummaryResponseBodyToHighbayChangeSummary(v *ChangeSummaryRe
 	if v.LastMerge != nil {
 		res.LastMerge = unmarshalMergedChangeResponseBodyToHighbayMergedChange(v.LastMerge)
 	}
+	if v.DrawingRefresh != nil {
+		res.DrawingRefresh = unmarshalPendingDrawingRefreshResponseBodyToHighbayPendingDrawingRefresh(v.DrawingRefresh)
+	}
 
 	return res
 }
@@ -30696,6 +32019,17 @@ func unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(
 			u.SetRunningScenarios((*highbay.VerificationScenarios)(obj))
 			res.Progress = u
 		}
+	}
+
+	return res
+}
+
+// unmarshalPendingDrawingRefreshResponseBodyToHighbayPendingDrawingRefresh
+// builds a value of type *highbay.PendingDrawingRefresh from a value of type
+// *PendingDrawingRefreshResponseBody.
+func unmarshalPendingDrawingRefreshResponseBodyToHighbayPendingDrawingRefresh(v *PendingDrawingRefreshResponseBody) *highbay.PendingDrawingRefresh {
+	res := &highbay.PendingDrawingRefresh{
+		Commit: highbay.RepositoryCommit(*v.Commit),
 	}
 
 	return res
@@ -31546,6 +32880,67 @@ func unmarshalRepositoryDocumentFolderResponseBodyToHighbayRepositoryDocumentFol
 	res := &highbay.RepositoryDocumentFolder{
 		Folder: *v.Folder,
 		Count:  *v.Count,
+	}
+
+	return res
+}
+
+// unmarshalRepairDrawingEvidenceResponseBodyToHighbayRepairDrawingEvidence
+// builds a value of type *highbay.RepairDrawingEvidence from a value of type
+// *RepairDrawingEvidenceResponseBody.
+func unmarshalRepairDrawingEvidenceResponseBodyToHighbayRepairDrawingEvidence(v *RepairDrawingEvidenceResponseBody) *highbay.RepairDrawingEvidence {
+	res := &highbay.RepairDrawingEvidence{
+		DraftFolder: v.DraftFolder,
+	}
+	res.Proposal = unmarshalStudioSourceRevisionResponseBodyToHighbayStudioSourceRevision(v.Proposal)
+	res.Gaps = unmarshalDesignEvidencePageResponseBodyToHighbayDesignEvidencePage(v.Gaps)
+
+	return res
+}
+
+// unmarshalStudioSourceRevisionResponseBodyToHighbayStudioSourceRevision
+// builds a value of type *highbay.StudioSourceRevision from a value of type
+// *StudioSourceRevisionResponseBody.
+func unmarshalStudioSourceRevisionResponseBodyToHighbayStudioSourceRevision(v *StudioSourceRevisionResponseBody) *highbay.StudioSourceRevision {
+	res := &highbay.StudioSourceRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+// unmarshalDesignEvidencePageResponseBodyToHighbayDesignEvidencePage builds a
+// value of type *highbay.DesignEvidencePage from a value of type
+// *DesignEvidencePageResponseBody.
+func unmarshalDesignEvidencePageResponseBodyToHighbayDesignEvidencePage(v *DesignEvidencePageResponseBody) *highbay.DesignEvidencePage {
+	res := &highbay.DesignEvidencePage{
+		NextCursor: v.NextCursor,
+	}
+	res.Items = make([]*highbay.DesignEvidenceReference, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = unmarshalDesignEvidenceReferenceResponseBodyToHighbayDesignEvidenceReference(val)
+	}
+
+	return res
+}
+
+// unmarshalDesignEvidenceReferenceResponseBodyToHighbayDesignEvidenceReference
+// builds a value of type *highbay.DesignEvidenceReference from a value of type
+// *DesignEvidenceReferenceResponseBody.
+func unmarshalDesignEvidenceReferenceResponseBodyToHighbayDesignEvidenceReference(v *DesignEvidenceReferenceResponseBody) *highbay.DesignEvidenceReference {
+	res := &highbay.DesignEvidenceReference{
+		Kind:         highbay.DesignEvidenceKind(*v.Kind),
+		Reference:    *v.Reference,
+		Key:          v.Key,
+		Scope:        v.Scope,
+		Label:        v.Label,
+		Verification: v.Verification,
+		ExampleCount: v.ExampleCount,
 	}
 
 	return res
@@ -34570,6 +35965,205 @@ func unmarshalStudioAgreementBlockerResponseBodyToHighbayStudioAgreementBlocker(
 	return res
 }
 
+// unmarshalProposalArchitectureResponseBodyToHighbayProposalArchitecture
+// builds a value of type *highbay.ProposalArchitecture from a value of type
+// *ProposalArchitectureResponseBody.
+func unmarshalProposalArchitectureResponseBodyToHighbayProposalArchitecture(v *ProposalArchitectureResponseBody) *highbay.ProposalArchitecture {
+	res := &highbay.ProposalArchitecture{}
+	res.Original = unmarshalArchitectureCoverageResponseBodyToHighbayArchitectureCoverage(v.Original)
+	res.Proposed = unmarshalArchitectureCoverageResponseBodyToHighbayArchitectureCoverage(v.Proposed)
+	res.SystemContextViewKeys = make([]string, len(v.SystemContextViewKeys))
+	for i, val := range v.SystemContextViewKeys {
+		res.SystemContextViewKeys[i] = val
+	}
+	res.ServicesViewKeys = make([]string, len(v.ServicesViewKeys))
+	for i, val := range v.ServicesViewKeys {
+		res.ServicesViewKeys[i] = val
+	}
+	switch string(v.InheritedImports.Kind()) {
+	case "checked":
+		actual, _ := v.InheritedImports.AsChecked()
+		var obj *highbay.InheritedImportCount
+		if actual != nil {
+			obj = unmarshalInheritedImportCountResponseBodyToHighbayInheritedImportCount(actual)
+		}
+		u := res.InheritedImports
+		u.SetChecked((*highbay.InheritedImportCount)(obj))
+		res.InheritedImports = u
+	case "unavailable":
+		actual, _ := v.InheritedImports.AsUnavailable()
+		var obj *highbay.ImportComparisonUnavailable
+		if actual != nil {
+			obj = unmarshalImportComparisonUnavailableResponseBodyToHighbayImportComparisonUnavailable(actual)
+		}
+		u := res.InheritedImports
+		u.SetUnavailable((*highbay.ImportComparisonUnavailable)(obj))
+		res.InheritedImports = u
+	}
+	switch string(v.SeparateRepair.Kind()) {
+	case "unavailable":
+		actual, _ := v.SeparateRepair.AsUnavailable()
+		var obj *highbay.NoSeparateArchitectureRepair
+		if actual != nil {
+			obj = unmarshalNoSeparateArchitectureRepairResponseBodyToHighbayNoSeparateArchitectureRepair(actual)
+		}
+		u := res.SeparateRepair
+		u.SetUnavailable((*highbay.NoSeparateArchitectureRepair)(obj))
+		res.SeparateRepair = u
+	case "needs_finished_flow":
+		actual, _ := v.SeparateRepair.AsNeedsFinishedFlow()
+		var obj *highbay.ArchitectureRepairNeedsFinishedFlow
+		if actual != nil {
+			obj = unmarshalArchitectureRepairNeedsFinishedFlowResponseBodyToHighbayArchitectureRepairNeedsFinishedFlow(actual)
+		}
+		u := res.SeparateRepair
+		u.SetNeedsFinishedFlow((*highbay.ArchitectureRepairNeedsFinishedFlow)(obj))
+		res.SeparateRepair = u
+	case "starting_checkout_changed":
+		actual, _ := v.SeparateRepair.AsStartingCheckoutChanged()
+		var obj *highbay.DrawingReviewStartingCommit
+		if actual != nil {
+			obj = unmarshalDrawingReviewStartingCommitResponseBodyToHighbayDrawingReviewStartingCommit(actual)
+		}
+		u := res.SeparateRepair
+		u.SetStartingCheckoutChanged((*highbay.DrawingReviewStartingCommit)(obj))
+		res.SeparateRepair = u
+	case "blocked":
+		actual, _ := v.SeparateRepair.AsBlocked()
+		var obj *highbay.DrawingReviewPrerequisiteBlocker
+		if actual != nil {
+			obj = unmarshalDrawingReviewPrerequisiteBlockerResponseBodyToHighbayDrawingReviewPrerequisiteBlocker(actual)
+		}
+		u := res.SeparateRepair
+		u.SetBlocked((*highbay.DrawingReviewPrerequisiteBlocker)(obj))
+		res.SeparateRepair = u
+	case "available":
+		actual, _ := v.SeparateRepair.AsAvailable()
+		var obj *highbay.SeparateArchitectureRepairAvailable
+		if actual != nil {
+			obj = unmarshalSeparateArchitectureRepairAvailableResponseBodyToHighbaySeparateArchitectureRepairAvailable(actual)
+		}
+		u := res.SeparateRepair
+		u.SetAvailable((*highbay.SeparateArchitectureRepairAvailable)(obj))
+		res.SeparateRepair = u
+	case "waiting":
+		actual, _ := v.SeparateRepair.AsWaiting()
+		var obj *highbay.OpenDrawingReview
+		if actual != nil {
+			obj = unmarshalOpenDrawingReviewResponseBodyToHighbayOpenDrawingReview(actual)
+		}
+		u := res.SeparateRepair
+		u.SetWaiting((*highbay.OpenDrawingReview)(obj))
+		res.SeparateRepair = u
+	case "checkout_changed":
+		actual, _ := v.SeparateRepair.AsCheckoutChanged()
+		var obj *highbay.OpenDrawingReviewCheckout
+		if actual != nil {
+			obj = unmarshalOpenDrawingReviewCheckoutResponseBodyToHighbayOpenDrawingReviewCheckout(actual)
+		}
+		u := res.SeparateRepair
+		u.SetCheckoutChanged((*highbay.OpenDrawingReviewCheckout)(obj))
+		res.SeparateRepair = u
+	case "merge_pending":
+		actual, _ := v.SeparateRepair.AsMergePending()
+		var obj *highbay.ArchitectureRepairChange
+		if actual != nil {
+			obj = unmarshalArchitectureRepairChangeResponseBodyToHighbayArchitectureRepairChange(actual)
+		}
+		u := res.SeparateRepair
+		u.SetMergePending((*highbay.ArchitectureRepairChange)(obj))
+		res.SeparateRepair = u
+	case "landing_unavailable":
+		actual, _ := v.SeparateRepair.AsLandingUnavailable()
+		var obj *highbay.ArchitectureRepairChange
+		if actual != nil {
+			obj = unmarshalArchitectureRepairChangeResponseBodyToHighbayArchitectureRepairChange(actual)
+		}
+		u := res.SeparateRepair
+		u.SetLandingUnavailable((*highbay.ArchitectureRepairChange)(obj))
+		res.SeparateRepair = u
+	case "checkout_required":
+		actual, _ := v.SeparateRepair.AsCheckoutRequired()
+		var obj *highbay.ArchitectureRepairChange
+		if actual != nil {
+			obj = unmarshalArchitectureRepairChangeResponseBodyToHighbayArchitectureRepairChange(actual)
+		}
+		u := res.SeparateRepair
+		u.SetCheckoutRequired((*highbay.ArchitectureRepairChange)(obj))
+		res.SeparateRepair = u
+	case "ready_to_continue":
+		actual, _ := v.SeparateRepair.AsReadyToContinue()
+		var obj *highbay.ArchitectureRepairLanding
+		if actual != nil {
+			obj = unmarshalArchitectureRepairLandingResponseBodyToHighbayArchitectureRepairLanding(actual)
+		}
+		u := res.SeparateRepair
+		u.SetReadyToContinue((*highbay.ArchitectureRepairLanding)(obj))
+		res.SeparateRepair = u
+	case "external_merge":
+		actual, _ := v.SeparateRepair.AsExternalMerge()
+		var obj *highbay.DrawingReviewContinuation
+		if actual != nil {
+			obj = unmarshalDrawingReviewContinuationResponseBodyToHighbayDrawingReviewContinuation(actual)
+		}
+		u := res.SeparateRepair
+		u.SetExternalMerge((*highbay.DrawingReviewContinuation)(obj))
+		res.SeparateRepair = u
+	case "new_checkout":
+		actual, _ := v.SeparateRepair.AsNewCheckout()
+		var obj *highbay.DrawingReviewContinuation
+		if actual != nil {
+			obj = unmarshalDrawingReviewContinuationResponseBodyToHighbayDrawingReviewContinuation(actual)
+		}
+		u := res.SeparateRepair
+		u.SetNewCheckout((*highbay.DrawingReviewContinuation)(obj))
+		res.SeparateRepair = u
+	case "revising_feature":
+		actual, _ := v.SeparateRepair.AsRevisingFeature()
+		var obj *highbay.DrawingReviewFeatureRefresh
+		if actual != nil {
+			obj = unmarshalDrawingReviewFeatureRefreshResponseBodyToHighbayDrawingReviewFeatureRefresh(actual)
+		}
+		u := res.SeparateRepair
+		u.SetRevisingFeature((*highbay.DrawingReviewFeatureRefresh)(obj))
+		res.SeparateRepair = u
+	}
+
+	return res
+}
+
+// unmarshalArchitectureCoverageResponseBodyToHighbayArchitectureCoverage
+// builds a value of type *highbay.ArchitectureCoverage from a value of type
+// *ArchitectureCoverageResponseBody.
+func unmarshalArchitectureCoverageResponseBodyToHighbayArchitectureCoverage(v *ArchitectureCoverageResponseBody) *highbay.ArchitectureCoverage {
+	res := &highbay.ArchitectureCoverage{
+		SystemContext: highbay.ArchitectureViewCoverage(*v.SystemContext),
+		Services:      highbay.ArchitectureViewCoverage(*v.Services),
+	}
+
+	return res
+}
+
+// unmarshalInheritedImportCountResponseBodyToHighbayInheritedImportCount
+// builds a value of type *highbay.InheritedImportCount from a value of type
+// *InheritedImportCountResponseBody.
+func unmarshalInheritedImportCountResponseBodyToHighbayInheritedImportCount(v *InheritedImportCountResponseBody) *highbay.InheritedImportCount {
+	res := &highbay.InheritedImportCount{
+		Occurrences: *v.Occurrences,
+	}
+
+	return res
+}
+
+// unmarshalImportComparisonUnavailableResponseBodyToHighbayImportComparisonUnavailable
+// builds a value of type *highbay.ImportComparisonUnavailable from a value of
+// type *ImportComparisonUnavailableResponseBody.
+func unmarshalImportComparisonUnavailableResponseBodyToHighbayImportComparisonUnavailable(v *ImportComparisonUnavailableResponseBody) *highbay.ImportComparisonUnavailable {
+	res := &highbay.ImportComparisonUnavailable{}
+
+	return res
+}
+
 // unmarshalTraceTickResponseBodyToHighbayTraceTick builds a value of type
 // *highbay.TraceTick from a value of type *TraceTickResponseBody.
 func unmarshalTraceTickResponseBodyToHighbayTraceTick(v *TraceTickResponseBody) *highbay.TraceTick {
@@ -35349,18 +36943,6 @@ func unmarshalGoaTypeSourceResponseBodyToHighbayGoaTypeSource(v *GoaTypeSourceRe
 		Kind: *v.Kind,
 	}
 	res.Definition = unmarshalGoSourceLocationResponseBodyToHighbayGoSourceLocation(v.Definition)
-
-	return res
-}
-
-// unmarshalStudioSourceRevisionResponseBodyToHighbayStudioSourceRevision
-// builds a value of type *highbay.StudioSourceRevision from a value of type
-// *StudioSourceRevisionResponseBody.
-func unmarshalStudioSourceRevisionResponseBodyToHighbayStudioSourceRevision(v *StudioSourceRevisionResponseBody) *highbay.StudioSourceRevision {
-	res := &highbay.StudioSourceRevision{
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
-	}
 
 	return res
 }

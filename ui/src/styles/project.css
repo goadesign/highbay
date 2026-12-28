@@ -185,10 +185,17 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
   border-radius: 0;
 }
 
+.workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])):has(> [data-icon="chevron"]) {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
 .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) strong {
   color: var(--text);
   font-weight: 600;
   overflow-wrap: break-word;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .workspace-rows span:not(.ui-badge) {
@@ -196,13 +203,27 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
   font-size: 13px;
 }
 
-.project-row-end {
-  display: inline-flex;
+.workspace-rows span.project-row-body {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  white-space: nowrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  color: inherit;
+  font-size: inherit;
+  text-align: start;
 }
-.project-row-end .icon {
+
+.project-row-end {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
+}
+
+.workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) > [data-icon="chevron"] {
+  flex: none;
   width: 14px;
   height: 14px;
   color: var(--faint);

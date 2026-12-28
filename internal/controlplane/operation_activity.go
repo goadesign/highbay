@@ -153,6 +153,8 @@ func agentWorkStep(name string, req any) (changeID, step string) {
 		return "", "Updating the design draft"
 	case "refresh_story":
 		return "", "Evaluating planned behavior"
+	case "refresh_drawing_review":
+		return req.(*genhighbay.RefreshDrawingReviewPayload).ChangeID, "Checking the drawing review"
 	case "propose_change":
 		return "", "Preparing the proposal"
 	case "revise_change":

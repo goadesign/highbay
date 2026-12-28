@@ -71,7 +71,7 @@ var ServicePlacement = Type("ServicePlacement", func() {
 // StoryRefresh reports the project owner's current Story refresh operation for the guide's draft.
 var StoryRefresh = Type("StoryRefresh", func() {
 	Description("Current Story refresh operation of the project's owner for the guide's draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide's draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and structured diagnostics; or failed with a safe diagnostic.")
-	Attribute("draft_folder", String, "Absolute path intended for the guide's draft, .highbay-draft in the project folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and docs/design/ refresh_story reads. When state is none, this path does not mean the folder exists; refresh_story makes it when needed.")
+	Attribute("draft_folder", String, "Absolute path of the draft this operation evaluates. An ordinary workspace with no evaluation reports its intended .highbay-draft path, which refresh_story creates when needed.")
 	Attribute("op_id", String, "Identifier of the owner's current Story refresh operation for the guide's draft; present when state is running, succeeded, or failed. Pass it as story_refresh_op_id to propose_change or revise_change once state is succeeded to adopt the evaluated Story into a Change Card.")
 	Attribute("state", String, "Current operation state: none, running, succeeded, or failed.", func() {
 		Enum("none", "running", "succeeded", "failed")
@@ -115,13 +115,13 @@ var DraftUpdateResult = Type("DraftUpdateResult", func() {
 // storyRefreshMethods exposes guide draft Story evaluation over HTTP and MCP.
 func storyRefreshMethods() {
 	Method("refresh_story", func() {
-		Description("Read the guide's draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. If a saved Design change request is waiting to enter the draft, apply its exact edits before evaluating. If those edits overlap existing draft work, call update_draft to see what to correct. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft's made-from list, with the project's go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner's in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft's go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A Go design file that Go cannot parse, or that imports a package of the project outside design/, services/*/design/, and diagram/, is refused with its file and line.")
+		Description("Read the guide's draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. If a saved Design change request is waiting to enter the draft, apply its exact edits before evaluating. If those edits overlap existing draft work, call update_draft to see what to correct. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft's made-from list, with the project's go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner's in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft's go.mod and the made-from list it read. An unchanged committed service-design import that the proposed rules newly restrict can await the request's review when propose_change or revise_change consumes the evaluation. A new or edited import violation fails the refresh and identifies the offending file and import.")
 		Result(StoryRefresh)
-		Error("unprocessable", ErrorResult, "The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed or imports a project package outside those design directories (the message names the file and line), a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.")
+		Error("unprocessable", ErrorResult, "The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed, a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.")
 		Error("conflict", ErrorResult, "The saved proposal or draft changed during preparation, or the saved request overlaps existing draft work. Call update_draft and correct any listed files before refreshing.")
 		Error("not_implemented", ErrorResult, "The draft needs its first test module and this server has no exact published Highbay version to pin it to.")
 		Error("unavailable", ErrorResult, "The control plane is shutting down and is no longer starting Story refresh operations.")
-		Tool("refresh_story", "Start or reuse an evaluation of your draft (design/, services/*/design/, diagram/, and docs/design/), waiting briefly so fast evaluations return succeeded or failed directly, and otherwise returning op_id, state running, snapshot_digest and draft_folder. The design runs as an ordinary process with the user's file and network access. Takes no input. If a saved request needs draft corrections, call update_draft first. Write the next revision's design only in draft_folder, never in the project folder, and run go there as GOWORK=off go …. When state is still running, poll get_story_refresh until state is succeeded or failed. Draft diagnostics cover the design itself. Agreement assesses required service specifications after the evaluated draft is saved with a Change Card. Unresolved keys and missing C4 edges inside unfinished Story flows remain advisory.")
+		Tool("refresh_story", "Start or reuse an evaluation of your draft (design/, services/*/design/, diagram/, and docs/design/), waiting briefly so fast evaluations return succeeded or failed directly, and otherwise returning op_id, state running, snapshot_digest and draft_folder. The design runs as an ordinary process with the user's file and network access. Takes no input. If a saved request needs draft corrections, call update_draft first. Write the next revision's design only in draft_folder, never in the project folder, and run go there as GOWORK=off go …. When state is still running, poll get_story_refresh until state is succeeded or failed. Draft diagnostics cover the design itself. If the result says an unchanged committed import needs review, submit the evaluation with the proposal so Highbay can check that request. Agreement assesses required service specifications after the evaluated draft is saved with a Change Card. Unresolved keys and missing C4 edges inside unfinished Story flows remain advisory.")
 		HTTP(func() {
 			POST("/workspace/story/refresh")
 			Response(StatusOK)
@@ -133,7 +133,7 @@ func storyRefreshMethods() {
 	})
 
 	Method("refresh_design_update", func() {
-		Description("Evaluate the Architect's edited source for an assigned Design change request. The assignment must still name the current proposal. Highbay reuses an evaluation while the source is unchanged and returns its operation identifier. A succeeded operation can save only that assignment through revise_change.")
+		Description("Evaluate the Architect's edited source when a Design update assignment directs the Architect to evaluate its own folder. The assignment must still name the current proposal. Highbay reuses an evaluation while the source is unchanged and returns its operation identifier. A succeeded operation can save only that assignment through revise_change.")
 		Payload(func() {
 			designUpdateIdentity()
 			Attribute("request_revision", String, "Current proposal revision from the Design update assignment.", func() { MinLength(1) })
@@ -142,12 +142,28 @@ func storyRefreshMethods() {
 		Result(StoryRefresh)
 		designUpdateWriteErrors()
 		Error("unavailable", ErrorResult, "The control plane is shutting down.")
-		Tool("refresh_design_update", "Evaluate the edited input_directory from take_design_update for a Design change request. Use its update_id and request_revision for the addressed change_id. If the result is running, call refresh_design_update again with the same assignment. If it succeeds, pass its op_id as story_refresh_op_id together with the update_id to revise_change. A withdrawn or replaced assignment cannot publish a result.")
+		Tool("refresh_design_update", "Evaluate the edited input_directory from take_design_update when apply_with is refresh_design_update_then_revise_change. Use its update_id and request_revision for the addressed change_id. If the result is running, call refresh_design_update again with the same assignment. If it succeeds, pass its op_id as story_refresh_op_id together with the update_id to revise_change. A withdrawn or replaced assignment cannot publish a result.")
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates/{update_id}/refresh")
 			Response(StatusOK)
 			designUpdateErrorResponses()
 			Response("unavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("refresh_drawing_review", func() {
+		Description("Evaluate the Architect's draft for an active separate drawing review. Highbay reads the source prepared from the exact commit the person authorized for this repair and keeps the evaluation with this repair. Repeat the request to read its progress.")
+		Payload(func() {
+			Attribute("change_id", String, "The drawing review's own change ID from get_brief.", func() { MinLength(1) })
+			Required("change_id")
+		})
+		Result(StoryRefresh)
+		architectureRepairErrors()
+		Tool("refresh_drawing_review", "Evaluate the drawing review draft_folder returned by get_brief. Pass the drawing review's own change_id. Repeat with the same change_id while the result is running. Pass the succeeded result's op_id as story_refresh_op_id when proposing or revising that drawing review.")
+		HTTP(func() {
+			POST("/changes/{change_id}/drawing-review/refresh")
+			Response(StatusOK)
+			architectureRepairErrorResponses()
 		})
 	})
 

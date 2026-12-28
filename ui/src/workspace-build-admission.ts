@@ -32,10 +32,13 @@ export interface BuildAdmissionNotice {
 }
 
 // confirmBuildAgreements confirms earlier proposals in order and uses the exact saved revisions.
+// A zero-save reload refusal returns { reload: true } so the workspace bar keeps
+// the one Reload alert without a duplicate proposal error or redundant refresh;
+// a reload refusal after earlier agreements saved returns the truthful partial-save note.
 export async function confirmBuildAgreements(
   request: WorkspaceRequest, current: Operations["confirm_intent"]["request"],
   approved: readonly BuildAgreement[], pending: readonly ChangeRevision[], sessionIsActive: () => boolean,
-): Promise<{ agreements: BuildAgreement[] } | { message: string } | undefined> {
+): Promise<{ agreements: BuildAgreement[] } | { message: string } | { reload: true } | undefined> {
   const collected = await collectPendingConfirmations(pending, request);
   if (!collected.ok) return { message: collected.message };
   const agreements = [...approved];
@@ -43,6 +46,11 @@ export async function confirmBuildAgreements(
     if (!sessionIsActive()) return;
     const saved = await request("confirm_intent", confirmation);
     if (!saved.ok) {
+      if (saved.kind === "reload") {
+        return agreements.length > approved.length
+          ? { message: "Highbay saved your agreement on earlier requests." }
+          : { reload: true };
+      }
       const earlier = agreements.length > approved.length ? "Highbay saved your agreement on earlier requests. " : "";
       return { message: earlier + (saved.body === undefined
         ? "Highbay could not confirm whether it saved this agreement. Check the latest design before continuing."
@@ -75,6 +83,9 @@ export function admissionNotice(
     request, message: "Highbay accepted the build update.", retry: false,
     acceptedBuild: accepted === undefined ? { kind: "build" } : addressForBuildTarget(accepted.agreements),
   };
+  if (failure.kind === "reload") {
+    return { request, message: "Highbay could not add it to the build from this tab.", retry: false, receivedOnOtherVisit };
+  }
   if (failure.body === undefined || failure.body.name === "unavailable") {
     return { request, message: "Highbay could not confirm whether the build accepted your agreement.", retry: true, receivedOnOtherVisit };
   }

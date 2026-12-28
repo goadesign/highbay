@@ -498,9 +498,9 @@ func TestReplaceArchitectRecoversUnopenedBrief(t *testing.T) {
 	assert.Empty(t, fakes.chorus.posted())
 }
 
-// TestReplaceArchitectRecoversOtherSavedTasks follows a Design update and a
-// migration through a terminal stop before the Architect opens the task. The
-// replacement carries the task only during its first turn; a later wake posts.
+// TestReplaceArchitectRecoversOtherSavedTasks follows saved work through a
+// terminal stop. The replacement carries the task during its first turn;
+// a later explicit wake posts to that terminal.
 func TestReplaceArchitectRecoversOtherSavedTasks(t *testing.T) {
 	for _, test := range []struct {
 		name string
@@ -520,6 +520,14 @@ func TestReplaceArchitectRecoversOtherSavedTasks(t *testing.T) {
 				Kind: controlplane.ArchitectMigration, ChangeID: "feature", StartingCommit: genhighbay.RepositoryCommit(strings.Repeat("a", 40)),
 			},
 			want: "call begin_migration_change",
+		},
+		{
+			name: "drawing review refresh",
+			task: controlplane.ArchitectTask{
+				Kind: controlplane.ArchitectDrawingRefresh, ChangeID: "feature",
+				StartingCommit: genhighbay.RepositoryCommit(strings.Repeat("b", 40)),
+			},
+			want: "after its drawing review. Call get_brief and follow its next_action.",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

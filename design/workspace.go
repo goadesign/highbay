@@ -14,11 +14,15 @@ var ChangeStage = Type("ChangeStage", String, func() {
 // WorkspaceChange identifies one change and its current stage of work.
 var WorkspaceChange = Type("WorkspaceChange", func() {
 	Description("One saved change as seen from the project workspace.")
+	Extend(ProposalDrawingReview)
 	Attribute("change_id", String, "Server-issued identifier used to open the brief or evaluated Change Card.")
 	Attribute("summary", String, "The brief's first line or the evaluated change's plain-English summary.")
 	Attribute("state", ChangeStage, "Current stage of the saved change.")
 	Attribute("request_revision", String, "The proposed revision when state is proposal.")
 	Attribute("review_recovery", ReviewRecovery, "How to recover the incomplete review for the exact proposal at request_revision.")
+	Attribute("separate_repair", func() {
+		Description("The current step of the accepted drawing review linked to this feature proposal. Absent when this proposal has no accepted linked review.")
+	})
 	Attribute("deferral", ProposalDeferral, "Work status for this exact proposal when the owner keeps it for later.")
 	Attribute("delivery", BriefDelivery, "Notification state for a request saved during repository setup.")
 	Attribute("actions", BriefActions, "What the owner can do now with this change from Work: for a saved request, what its page offers; for a proposal in first use, only the start its request's page also offers.")
@@ -149,7 +153,7 @@ var WorkspaceWorkingCopyReview = Type("WorkspaceWorkingCopyReview", func() {
 // WorkspaceAttention carries one actual request for the user's attention.
 var WorkspaceAttention = Type("WorkspaceAttention", func() {
 	Description("One request for the project owner's attention.")
-	OneOf("request", "The proposal ready for agreement, incomplete review to retry, design question, Design update, agent request, person question, working copy review, or passing verdict.", func() {
+	OneOf("request", "The proposal waiting for Agreement or an architecture choice, incomplete review to retry, design question, Design update, agent request, person question, working copy review, or passing verdict.", func() {
 		TypeName("WorkspaceRequest")
 		Attribute("proposal", WorkspaceProposal)
 		Attribute("question", WorkspaceQuestion)

@@ -116,7 +116,10 @@ import _ "example.org/incident/services/correlator"
 	writeFixture(t, dir, "services/intake/cmd/intake/leak.go", `package main
 import _ "example.org/incident/diagram/model"
 `)
-	inventory["correlator"] = Service{ServiceLocation: HighbayServiceLocation("correlator"), Clients: []string{"missing"}}
+	inventory["correlator"] = Service{
+		ServiceLocation:         HighbayServiceLocation("correlator"),
+		ServicePackageOwnership: ServicePackageOwnership{Clients: []string{"missing"}},
+	}
 	writeFixture(t, dir, "services/intake/clients/correlator/leak_gen.go", `package correlator
 
 import (
@@ -337,7 +340,13 @@ func TestCheckAllServiceSource(t *testing.T) {
 	}
 	const ext = "services/intake/clients/external"
 	inventory := Inventory{
-		"intake":     {ServiceLocation: HighbayServiceLocation("intake"), Clients: []string{"correlator", "external"}, ExternalClients: []string{"external"}},
+		"intake": {
+			ServiceLocation: HighbayServiceLocation("intake"),
+			ServicePackageOwnership: ServicePackageOwnership{
+				Clients:         []string{"correlator", "external"},
+				ExternalClients: []string{"external"},
+			},
+		},
 		"correlator": {ServiceLocation: HighbayServiceLocation("correlator")},
 	}
 	mocks, err := ExternalMocks(t.Context(), dir, os.Environ(), inventory)
@@ -386,7 +395,14 @@ type Client interface {
 	writeFixture(t, dir, clientPath+"/client.go", source)
 	mockPath := clientPath + "/mocks/mock_gen.go"
 	inventory := Inventory{
-		"intake": {ServiceLocation: HighbayServiceLocation("intake"), Generated: []string{}, Clients: []string{"control"}, ExternalClients: []string{"control"}},
+		"intake": {
+			ServiceLocation: HighbayServiceLocation("intake"),
+			ServicePackageOwnership: ServicePackageOwnership{
+				Generated:       []string{},
+				Clients:         []string{"control"},
+				ExternalClients: []string{"control"},
+			},
+		},
 	}
 	mocks, err := ExternalMocks(t.Context(), dir, os.Environ(), inventory)
 	require.NoError(t, err)
@@ -435,7 +451,15 @@ func describe(*gengateway.OpenPayload) string { return "old" }
 	} {
 		writeFixture(t, dir, name, content)
 	}
-	inventory := Inventory{"intake": {ServiceLocation: HighbayServiceLocation("intake"), Clients: []string{"control"}, ExternalClients: []string{"control"}}}
+	inventory := Inventory{
+		"intake": {
+			ServiceLocation: HighbayServiceLocation("intake"),
+			ServicePackageOwnership: ServicePackageOwnership{
+				Clients:         []string{"control"},
+				ExternalClients: []string{"control"},
+			},
+		},
+	}
 	mocks, err := ExternalMocks(t.Context(), dir, os.Environ(), inventory)
 	require.NoError(t, err)
 	assert.Contains(t, string(mocks[client+"mocks/mock_gen.go"]), "Lookup(arg0 [12]byte) owner.Result")
@@ -461,7 +485,14 @@ type result struct{ Release string }
 type Client interface { Rollback() result }
 `)
 	_, err := ExternalMocks(t.Context(), dir, os.Environ(), Inventory{
-		"intake": {ServiceLocation: HighbayServiceLocation("intake"), Generated: []string{}, Clients: []string{"control"}, ExternalClients: []string{"control"}},
+		"intake": {
+			ServiceLocation: HighbayServiceLocation("intake"),
+			ServicePackageOwnership: ServicePackageOwnership{
+				Generated:       []string{},
+				Clients:         []string{"control"},
+				ExternalClients: []string{"control"},
+			},
+		},
 	})
 	assert.ErrorContains(t, err, `"result" cannot be used from mocks`)
 }
@@ -489,8 +520,20 @@ type Client interface {
 	writeFixture(t, dir, "services/beta/clients/other/client.go", "package other\ntype Client interface { Broken(UndefinedType) }\n")
 
 	inventory := Inventory{
-		"alpha": {ServiceLocation: HighbayServiceLocation("alpha"), Clients: []string{"ledger"}, ExternalClients: []string{"ledger"}},
-		"beta":  {ServiceLocation: HighbayServiceLocation("beta"), Clients: []string{"other"}, ExternalClients: []string{"other"}},
+		"alpha": {
+			ServiceLocation: HighbayServiceLocation("alpha"),
+			ServicePackageOwnership: ServicePackageOwnership{
+				Clients:         []string{"ledger"},
+				ExternalClients: []string{"ledger"},
+			},
+		},
+		"beta": {
+			ServiceLocation: HighbayServiceLocation("beta"),
+			ServicePackageOwnership: ServicePackageOwnership{
+				Clients:         []string{"other"},
+				ExternalClients: []string{"other"},
+			},
+		},
 	}
 
 	_, err := CheckService(t.Context(), dir, os.Environ(), inventory, "unknown", "design", nil, nil)
@@ -549,7 +592,10 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	writeFixture(t, testOnlyDir, "services/alpha/clients/good/client_gen.go", "package good\n")
 	writeFixture(t, testOnlyDir, "services/alpha/clients/good/mocks/extra_test.go", "package mocks_test\n")
 	testOnlyInv := Inventory{
-		"alpha": {ServiceLocation: HighbayServiceLocation("alpha"), Clients: []string{"peer", "good"}},
+		"alpha": {
+			ServiceLocation:         HighbayServiceLocation("alpha"),
+			ServicePackageOwnership: ServicePackageOwnership{Clients: []string{"peer", "good"}},
+		},
 	}
 	testOnlyFindings, err := CheckService(t.Context(), testOnlyDir, os.Environ(), testOnlyInv, "alpha", "design", nil, nil)
 	require.NoError(t, err)
@@ -583,7 +629,12 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	writeFixture(t, symClientDir, "go.mod", "module example.org/incident\n\ngo 1.24\n")
 	require.NoError(t, os.MkdirAll(filepath.Join(symClientDir, "services/alpha/clients"), 0o750))
 	require.NoError(t, os.Symlink(t.TempDir(), filepath.Join(symClientDir, "services/alpha/clients/ledger")))
-	_, err = CheckService(t.Context(), symClientDir, os.Environ(), Inventory{"alpha": {ServiceLocation: HighbayServiceLocation("alpha"), Clients: []string{"ledger"}}}, "alpha", "design", nil, nil)
+	_, err = CheckService(t.Context(), symClientDir, os.Environ(), Inventory{
+		"alpha": {
+			ServiceLocation:         HighbayServiceLocation("alpha"),
+			ServicePackageOwnership: ServicePackageOwnership{Clients: []string{"ledger"}},
+		},
+	}, "alpha", "design", nil, nil)
 	require.ErrorContains(t, err, "symbolic link")
 
 	symLateFileDir := t.TempDir()
@@ -618,7 +669,13 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	defer func() { assert.NoError(t, compatRoot.Close()) }()
 	require.NoError(t, CheckSymlinks(t.Context(), compatRoot))
 	compatFindings, err := CheckService(t.Context(), compatDir, os.Environ(), Inventory{
-		"alpha": {ServiceLocation: HighbayServiceLocation("alpha"), ServicePackage: "gen/alpha", Generated: []string{}, Clients: []string{"ledger"}},
+		"alpha": {
+			ServiceLocation: HighbayServiceLocation("alpha"),
+			ServicePackageOwnership: ServicePackageOwnership{
+				ServicePackage: "gen/alpha", Generated: []string{},
+				Clients: []string{"ledger"},
+			},
+		},
 	}, "alpha", "design", nil, nil)
 	require.NoError(t, err)
 	assert.Empty(t, compatFindings)
@@ -632,7 +689,13 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	writeFixture(t, dotDesignDir, "services/alpha/service.go",
 		"package alpha\nimport _ \"example.org/incident/gen/alpha/.evil\"\n")
 	dotFindings, err := CheckService(t.Context(), dotDesignDir, os.Environ(), Inventory{
-		"alpha": {ServiceLocation: HighbayServiceLocation("alpha"), ServicePackage: "gen/alpha", Generated: []string{}, Clients: []string{}},
+		"alpha": {
+			ServiceLocation: HighbayServiceLocation("alpha"),
+			ServicePackageOwnership: ServicePackageOwnership{
+				ServicePackage: "gen/alpha", Generated: []string{},
+				Clients: []string{},
+			},
+		},
 	}, "alpha", "design", nil, nil)
 	require.NoError(t, err)
 	require.Len(t, dotFindings, 3)

@@ -32,7 +32,7 @@ func (c *ControlPlane) studioReviewable(
 	if !studioEvaluationReviewable(workflow.Outcome, workflow.Flows, withoutSpecifications) {
 		return false, nil
 	}
-	baseline, err := c.studioComparisonBaseline(ctx, record, rev, adopting)
+	baseline, err := c.studioDesignComparison(ctx, record, rev, adopting)
 	if err != nil {
 		return false, err
 	}

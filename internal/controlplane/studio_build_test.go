@@ -90,51 +90,50 @@ var (
 	}
 )
 
+// TestStudioBuildGoSumPresence distinguishes a committed empty file from a
+// draft empty file that adds no checksum lines to a project without go.sum.
+func TestStudioBuildGoSumPresence(t *testing.T) {
+	t.Parallel()
+	sum, present := studioBuildGoSum(map[string]string{"go.sum": ""}, nil, nil)
+	assert.True(t, present, "a committed empty file remains present")
+	assert.Empty(t, sum)
+
+	sum, present = studioBuildGoSum(nil, map[string]string{"go.sum": ""}, nil)
+	assert.False(t, present, "an empty draft checksum file adds nothing to an absent file")
+	assert.Empty(t, sum)
+}
+
 // TestStudioBuildCombinesProjectAndDesignChecksums reads the generated Build's
-// checksum file. It keeps the project file byte for byte when the design needs
-// nothing new and adds any checksums the generator needs from the draft.
+// checksum file when the real generator needs new checksums from the draft.
 func TestStudioBuildCombinesProjectAndDesignChecksums(t *testing.T) {
 	t.Parallel()
+	repo, _, cp := newStudioBuildHarness(t)
 	files, evaluation, dependencies, goMod := studioTwoServiceDesign(t)
 	files["go.sum"] = studioBuildSeed.goSum
 	const goaPrefix = "goa.design/goa/v3 "
-	const projectSum = "zz.example/unrelated v1.0.0/go.mod h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-	designLines := strings.Split(strings.TrimSpace(studioBuildSeed.goSum), "\n")
-	projectLines := append([]string{projectSum}, designLines...)
-	unchanged := strings.Join(projectLines, "\n") + "\n"
-	needsDraftLines := slices.DeleteFunc(slices.Clone(projectLines), func(line string) bool {
+	designLines := strings.Split(strings.TrimSpace(files["go.sum"]), "\n")
+	projectLines := slices.DeleteFunc(slices.Clone(designLines), func(line string) bool {
 		return strings.HasPrefix(line, goaPrefix)
 	})
-	needsDraft := strings.Join(needsDraftLines, "\n") + "\n"
-	slices.Sort(projectLines)
-	combined := strings.Join(projectLines, "\n") + "\n"
+	starting := strings.Join(append(projectLines, studioProjectChecksum), "\n") + "\n"
+	combined := append(designLines, studioProjectChecksum)
+	slices.Sort(combined)
 	require.Contains(t, files["go.sum"], goaPrefix)
-	require.NotContains(t, needsDraft, goaPrefix)
-	require.NotEqual(t, combined, unchanged, "the project checksum order must differ from sorted order")
-	for _, tc := range []struct {
-		name, project, want string
-	}{
-		{"unchanged", unchanged, unchanged},
-		{"needed_from_draft", needsDraft, combined},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			repo, _, cp := newStudioBuildHarness(t)
-			require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), []byte(tc.project), 0o600))
-			productionBuildGit(t, repo, "add", "go.sum")
-			productionBuildGit(t, repo, "commit", "-m", "Save project checksums")
-			base := productionBuildGit(t, repo, "rev-parse", "HEAD")
-			card := confirmStudioChange(t, cp, "chg-sums", base, files, goMod, dependencies, evaluation)
-			_, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
-				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-			})
-			require.NoError(t, err)
-			generated := waitForGitRef(t, repo, "refs/heads/"+testwriter.BaseBranch(1, 0))
-			got, found, err := readGitBlob(t.Context(), repo, generated, "go.sum")
-			require.NoError(t, err)
-			require.True(t, found)
-			assert.Equal(t, tc.want, string(got))
-		})
-	}
+	require.NotContains(t, starting, goaPrefix)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), []byte(starting), 0o600))
+	productionBuildGit(t, repo, "add", "--", "go.sum")
+	productionBuildGit(t, repo, "commit", "-m", "Save project checksums")
+	base := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	card := confirmStudioChange(t, cp, "chg-sums", base, files, goMod, dependencies, evaluation)
+	_, err := addSingleAgreement(cp, asCaller(studioOwner, CallerUser), &genhighbay.BuildAgreement{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err, "the real generator needs the draft checksums in readonly module mode")
+	generated := waitForGitRef(t, repo, "refs/heads/"+testwriter.BaseBranch(1, 0))
+	got, found, err := readGitBlob(t.Context(), repo, generated, "go.sum")
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, strings.Join(combined, "\n")+"\n", string(got))
 }
 
 // TestStudioBuildTwoServicesSequentialAndOwnership verifies that |S| == 2
@@ -1080,6 +1079,16 @@ func studioTwoServiceFiles() map[string]string {
 	return buildMinimalStudioDesign([]string{"alpha", "beta"})
 }
 
+// studioModelWithContext draws the existing caller's connection to the system.
+func studioModelWithContext(t *testing.T, model string) string {
+	t.Helper()
+	drawn := strings.Replace(model, "Views(func() {", `AddImpliedRelationships()
+	Views(func() {
+		SystemContextView(Sys, "context", "System context", func() { AddAll() })`, 1)
+	require.NotEqual(t, model, drawn, "the Studio fixture declares a Views block")
+	return drawn
+}
+
 // studioTwoServiceModule adds the manifests required to save a complete draft.
 func studioTwoServiceModule(t *testing.T) map[string]string {
 	t.Helper()
@@ -1390,6 +1399,20 @@ func confirmStudioChange(
 	sysEval *designeval.SystemEvaluation,
 ) *genhighbay.ChangeCard {
 	t.Helper()
+	key, op := prepareStudioDraftFixture(t, cp, changeID, baseCommit, authored, goMod, designDeps, sysEval)
+	return confirmStudioDraftFixture(t, cp, key, op, genhighbay.ProposeChangePayload{
+		ChangeID: changeID, Analysis: studioCP1Analysis(),
+	})
+}
+
+// prepareStudioDraftFixture records authored source and provenance for an
+// evaluated draft. Each caller binds the draft to its own workspace.
+func prepareStudioDraftFixture(
+	t *testing.T, cp *ControlPlane, changeID, baseCommit string,
+	authored map[string]string, goMod string, designDeps map[string]string,
+	sysEval *designeval.SystemEvaluation,
+) (storyRefreshKey, *storyRefreshOp) {
+	t.Helper()
 	encoded, err := designSourceFromModuleSnapshot(authored)
 	require.NoError(t, err)
 	sum := sha256.Sum256([]byte(encoded))
@@ -1485,6 +1508,16 @@ func confirmStudioChange(
 		madeFrom:       snapMadeFrom,
 		revisions:      order,
 	}
+	return key, op
+}
+
+// confirmStudioDraftFixture makes the saved refresh available, then submits
+// the proposal and agrees through the same operations as the user.
+func confirmStudioDraftFixture(
+	t *testing.T, cp *ControlPlane, key storyRefreshKey, op *storyRefreshOp,
+	proposal genhighbay.ProposeChangePayload,
+) *genhighbay.ChangeCard {
+	t.Helper()
 	cp.storyRefreshMu.Lock()
 	if cp.storyRefreshes == nil {
 		cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
@@ -1495,15 +1528,12 @@ func confirmStudioChange(
 	guideCtx := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "guide-1", Kind: CallerGuide})
 	userCtx := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: cp.team.Owner, Kind: CallerUser})
 
-	card, err := proposeWithBriefFixture(t, cp, guideCtx, "Build "+changeID, &genhighbay.ProposeChangePayload{
-		ChangeID:         changeID,
-		StoryRefreshOpID: &opID,
-		Analysis:         studioCP1Analysis(),
-	})
+	proposal.StoryRefreshOpID = &op.id
+	card, err := proposeWithBriefFixture(t, cp, guideCtx, "Build "+proposal.ChangeID, &proposal)
 	require.NoError(t, err)
 
 	confirmed, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        changeID,
+		ChangeID:        proposal.ChangeID,
 		RequestRevision: card.RequestRevision,
 		Answers:         map[string]string{},
 		Examples:        card.Examples,

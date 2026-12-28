@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/importguard"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -84,10 +86,14 @@ func (c *ControlPlane) ReviseChange(
 	if err := checkLatestRevision(record, p.RequestRevision); err != nil {
 		return nil, err
 	}
+	if err := record.checkArchitectureRepairRevision(p.StoryRefreshOpID); err != nil {
+		return nil, err
+	}
+	var brief briefRecord
 	if p.StoryRefreshOpID != nil {
 		// A new draft at first use needs this request's own Start on the
 		// current commit; a revision without one keeps its saved design.
-		brief, _, err := c.lookupOwnedBrief(principal.ID, p.ChangeID)
+		brief, _, err = c.lookupOwnedBrief(principal.ID, p.ChangeID)
 		if err != nil {
 			return nil, err
 		}
@@ -112,9 +118,13 @@ func (c *ControlPlane) ReviseChange(
 	}
 	var prepared, preparedBaseline preparedDesignCommit
 	if p.StoryRefreshOpID != nil {
-		target := designUpdateRefreshTarget{}
+		var target assignedStoryTarget
 		refreshTool := "refresh_story"
-		if applying != nil && applying.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
+		if brief.ArchitectureRepairFor != "" {
+			target = drawingReviewRefreshTarget(brief.ChangeID)
+			refreshTool = "refresh_drawing_review"
+		}
+		if applying != nil && designUpdateApplyWith(record, *applying, brief.ArchitectureRepairFor != "") == designUpdateAssignedRefresh {
 			target = designUpdateRefreshTarget{changeID: p.ChangeID, updateID: applying.Item.UpdateID, revision: p.RequestRevision}
 			refreshTool = "refresh_design_update"
 		}
@@ -122,7 +132,7 @@ func (c *ControlPlane) ReviseChange(
 		if err != nil {
 			return nil, err
 		}
-		if target.updateID != "" {
+		if applying != nil && applying.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
 			if err := c.requireChangedDesignRequestSource(ctx, latest.designCommit, snapshot); err != nil {
 				return nil, err
 			}
@@ -160,7 +170,9 @@ func (c *ControlPlane) ReviseChange(
 			}
 			return nil, err
 		}
-		updateResult.Refresh = snapshot.assignment
+		if applying.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
+			updateResult.Refresh = snapshot.assignment
+		}
 	}
 
 	// Phase 2: build the revision. The examples and questions checked here
@@ -229,18 +241,37 @@ func (c *ControlPlane) ReviseChange(
 		baselineCommit = latest.madeFrom.projectCommit()
 	}
 	if p.StoryRefreshOpID != nil {
+		target, err := c.proposalArchitectureTarget(ctx, brief, snapshot, latest.architectureReview)
+		if err != nil {
+			return nil, err
+		}
+		snapshot.architectureTarget = target
+		var originalRules *importguard.ServiceSourceLayout
+		previousArchitecture := latest.architectureReview
+		// A completed original plan keeps its package rules for this
+		// commit. An explicit refresh may recover an incomplete original plan.
+		needsOriginalRules := target != nil && (previousArchitecture == nil || previousArchitecture.OriginalRules == nil)
 		switch {
 		case snapshot.systemEval == nil || snapshot.madeFrom == nil || snapshot.madeFrom.projectCommit() == "":
 			baselineCommit, baselineDesign, baselineEval = "", "", nil
-		case snapshot.madeFrom.projectCommit() != baselineCommit:
+		case snapshot.madeFrom.projectCommit() != baselineCommit || needsOriginalRules:
 			baselineCommit = snapshot.madeFrom.projectCommit()
 			baselineDesign = ""
-			baselineEval, preparedBaseline, err = c.evaluateProjectCommitBaseline(ctx, baselineCommit)
+			previousArchitecture = nil
+			baselineEval, preparedBaseline, originalRules, err = c.evaluateProjectCommitBaseline(
+				ctx, baselineCommit, target != nil,
+			)
 			if err != nil {
 				span.RecordError(err)
 				span.SetStatus(codes.Error, "evaluate baseline commit for cp1 revision")
 				return nil, err
 			}
+		}
+		snapshot.preparedArchitecture, err = c.prepareProposalArchitecture(
+			ctx, target, baselineEval, originalRules, previousArchitecture, snapshot,
+		)
+		if err != nil {
+			return nil, err
 		}
 	}
 
@@ -258,7 +289,7 @@ func (c *ControlPlane) ReviseChange(
 		baselineDesignCommit: baselineDesign,
 		baselineEval:         baselineEval,
 	}
-	if updateResult != nil && updateResult.Refresh != nil {
+	if brief.ArchitectureRepairFor == "" && updateResult != nil && updateResult.Refresh != nil {
 		if err := c.finishPriorDraftRequest(ctx); err != nil {
 			return nil, err
 		}
@@ -323,6 +354,7 @@ func (r storedChangeCard) revisionInForce() storedRevision {
 		baselineDesignCommit: r.baselineDesignCommit,
 		baselineEval:         r.baselineEval,
 		baselineEvaluation:   r.baselineEvaluation,
+		architectureReview:   r.architectureReview,
 		skepticStatus:        r.skepticStatus,
 		skepticPass:          r.skepticPass,
 		skepticFindings:      r.skepticFindings,
@@ -387,6 +419,8 @@ func (c *ControlPlane) saveRevision(
 	updateResult *checkedDesignUpdate,
 ) (storedChangeCard, error) {
 	if p.StoryRefreshOpID != nil && next.madeFrom != nil {
+		c.workspaceMu.RLock()
+		defer c.workspaceMu.RUnlock()
 		c.draftMu.Lock()
 		defer c.draftMu.Unlock()
 	}
@@ -411,18 +445,49 @@ func (c *ControlPlane) saveRevision(
 		span.SetAttributes(attribute.String("highbay.public_summary", "Change Card request_revision changed concurrently (this request did not modify the Change Card); call get_change and retry revise_change."))
 		return storedChangeCard{}, err
 	}
+	brief, _, err := c.cards.loadBrief(p.ChangeID)
+	if err != nil {
+		return storedChangeCard{}, err
+	}
+	work, err := c.cards.classifyArchitectureBrief(brief, current)
+	if err != nil {
+		return storedChangeCard{}, err
+	}
+	if work.state == architectureBriefClosed {
+		return storedChangeCard{}, work.requireOpen()
+	}
+	if work.state == architectureBriefRepair {
+		if err := work.checkCheckout(ctx, brief); err != nil {
+			return storedChangeCard{}, err
+		}
+	}
+	if err := current.checkArchitectureRepairRevision(p.StoryRefreshOpID); err != nil {
+		return storedChangeCard{}, err
+	}
+	if repair := current.activeArchitectureRepair(); repair != nil {
+		target := current.latest().architectureReview.Target
+		target.Commit = repair.Refresh.Commit
+		if snapshot.madeFrom == nil || snapshot.madeFrom.projectCommit() != string(target.Commit) ||
+			snapshot.preparedArchitecture == nil || snapshot.architectureTarget == nil ||
+			!c.sameAdoptionTarget(target, *snapshot.architectureTarget) {
+			return storedChangeCard{}, genhighbay.MakeConflict(errors.New("Refresh the feature's architecture on the authorized commit before revising this proposal."))
+		}
+		if err := work.checkCheckout(ctx, brief); err != nil {
+			return storedChangeCard{}, err
+		}
+	}
 	applying, err := designUpdateForRevision(current, p)
 	if err != nil {
 		return storedChangeCard{}, err
 	}
+	if snapshot.assignment != nil {
+		if err := c.verifyAssignedStoryRefresh(ctx, snapshot.assignment); err != nil {
+			return storedChangeCard{}, err
+		}
+	}
 	if applying != nil {
 		if !sameDesignUpdatePreparation(&updateResult.Assignment, applying) {
 			return storedChangeCard{}, genhighbay.MakeConflict(errors.New("the Design update changed while checking its result; take the current assignment again"))
-		}
-		if updateResult.Refresh != nil {
-			if err := c.verifyAssignedStoryRefresh(updateResult.Refresh); err != nil {
-				return storedChangeCard{}, err
-			}
 		}
 		if response, ok := applying.Item.Input.AsResolveQuestionAnswer(); ok && !current.questionAnswerResponseCurrent(response) {
 			return storedChangeCard{}, genhighbay.MakeConflict(errors.New("the earlier answer changed while you were applying this update"))
@@ -444,12 +509,32 @@ func (c *ControlPlane) saveRevision(
 		next.architectureDigest, next.evaluation = latest.architectureDigest, latest.evaluation
 		next.baselineCommit, next.baselineDesignCommit, next.baselineEval = latest.baselineCommit, latest.baselineDesignCommit, latest.baselineEval
 		next.baselineEvaluation = latest.baselineEvaluation
+		next.architectureReview = latest.architectureReview
 		next.card.Stories = storySummaryItemsOrNil(next.stories)
 		next.card.BasedOn = revisionReferences(changeRevisions(latest.card.BasedOn))
 	} else {
 		authored, _ := splitAuthoredAndManifests(snapshot.files, snapshot.entryDir)
 		if err := c.checkRevisedProposalBrief(principal.ID, p.ChangeID, next.card.BasedOn, snapshot, authored); err != nil {
 			return storedChangeCard{}, err
+		}
+		if err := c.architectureTargetStillApplies(
+			ctx, p.ChangeID, snapshot.architectureTarget, current.latest().architectureReview, snapshot.pendingImports,
+		); err != nil {
+			return storedChangeCard{}, err
+		}
+		next.architectureReview, err = c.cards.saveProposalArchitecture(snapshot.preparedArchitecture)
+		if err != nil {
+			return storedChangeCard{}, err
+		}
+		previous := current.latest()
+		if previous.architectureReview != nil && previous.architectureReview.Kept && next.architectureReview != nil {
+			nextChoice := next.architectureReview.revisionIdentity(next.baselineCommit)
+			if nextChoice != nil {
+				nextChoice.Kept = true
+				priorChoice := previous.architectureReview.revisionIdentity(previous.baselineCommit)
+				next.architectureReview.Kept = reflect.DeepEqual(priorChoice, nextChoice) &&
+					c.sameAdoptionTarget(previous.architectureReview.Target, next.architectureReview.Target)
+			}
 		}
 	}
 	priorRev := current.latest()
@@ -471,10 +556,12 @@ func (c *ControlPlane) saveRevision(
 		if preparedBaseline != (preparedDesignCommit{}) {
 			next.baselineDesignCommit = preparedBaseline.commit
 		}
-		if updateResult != nil {
-			snapshot.assignment = updateResult.Refresh
+		if work.state == architectureBriefRepair {
+			err = c.recordDrawingReviewSnapshot(ctx, next.baselineDesignCommit, snapshot)
+		} else {
+			err = c.recordRefreshedSnapshot(span, snapshot)
 		}
-		if err := c.recordRefreshedSnapshot(span, snapshot); err != nil {
+		if err != nil {
 			return storedChangeCard{}, err
 		}
 		next.designCommit, err = c.cards.anchorDesignCommit(ctx, prepared)
@@ -488,8 +575,9 @@ func (c *ControlPlane) saveRevision(
 			}
 		}
 	}
-	rev, err := computeCanonicalRevisionWithStories(
+	rev, err := computeRevisionWithArchitecture(
 		next.card, principal.ID, next.designCommit, next.designDeps, next.stories, nil,
+		next.architectureReview.revisionIdentity(next.baselineCommit),
 	)
 	if err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1SafeFaultSummary(true, cp1FaultRevision)))
@@ -589,6 +677,8 @@ func (c *ControlPlane) saveRevision(
 		baselineDesignCommit: next.baselineDesignCommit,
 		baselineEval:         next.baselineEval,
 		baselineEvaluation:   next.baselineEvaluation,
+		architectureReview:   next.architectureReview,
+		architectureRepairs:  current.architectureRepairs,
 		skepticStatus:        next.skepticStatus,
 		skepticPass:          next.skepticPass,
 		skepticFindings:      next.skepticFindings,
@@ -615,7 +705,7 @@ func (c *ControlPlane) saveRevision(
 		summary = "Proposed a revision beside the confirmed Change Card (needs the user's adoption)."
 	}
 	saved.rememberDesign(current.latest())
-	if updateResult != nil && updateResult.Refresh != nil {
+	if work.state != architectureBriefRepair && updateResult != nil && updateResult.Refresh != nil {
 		if err := c.stageDraftRequest(p.ChangeID, applying.Item.UpdateID, rev); err != nil {
 			return storedChangeCard{}, err
 		}
@@ -628,9 +718,15 @@ func (c *ControlPlane) saveRevision(
 	}
 	if applying != nil {
 		c.retireDesignUpdateInputs(ctx, p.ChangeID, applying)
+		if work.state == architectureBriefRepair && snapshot.assignment != nil {
+			// The applied assignment is now the repair's writable source.
+			c.retireDrawingReviewRefresh(p.ChangeID)
+		}
 		notifyAssignmentsChanged(c.cards.assignmentsChanged)
 	}
-	c.suppressDraftDropNote(next.madeFrom)
+	if work.state != architectureBriefRepair {
+		c.suppressDraftDropNote(next.madeFrom)
+	}
 	span.SetAttributes(attribute.String("highbay.public_summary", summary))
 	return saved, nil
 }

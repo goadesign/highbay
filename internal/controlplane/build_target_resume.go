@@ -96,6 +96,9 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 			ID: id, ProjectBranch: branch, ProjectCommit: commit,
 			DesignCommit: target.DesignCommit, Agreements: slices.Clone(target.Agreements), Cause: buildTargetProjectMoved,
 		}
+		if _, err := c.cards.architectureRepairForBuild(target); err != nil {
+			return buildTarget{}, false, err
+		}
 		saved.queueTarget(buildTargetTransition{buildTarget: target, PredecessorID: targetID})
 	}
 	saved.Paused = false

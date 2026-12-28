@@ -142,7 +142,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	if err != nil {
 		return err
 	}
-	source, err := c.buildTestSource(ctx, repo, prefix, next.ProjectCommit, revision.designCommit)
+	source, err := c.buildTestSource(ctx, repo, prefix, next.ProjectCommit, revision.designCommit, revision.card.ChangeID)
 	if err != nil {
 		return err
 	}

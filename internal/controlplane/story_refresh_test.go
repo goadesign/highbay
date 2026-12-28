@@ -110,7 +110,7 @@ func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 	assert.Contains(t, *failed.Diagnostic, design)
 	assert.Contains(t, *failed.Diagnostic, shared)
 	assert.Contains(t, *failed.Diagnostic, storage+" from another service. A design can import another service's design package")
-	assert.Contains(t, *failed.Diagnostic, "constants")
+	assert.Contains(t, *failed.Diagnostic, "shared constants rules.\n")
 	assert.Contains(t, *failed.Diagnostic, "refresh_story")
 	_, err = cp.adoptStoryRefresh(Principal{ID: studioOwner}, *failed.OpID)
 	assert.ErrorContains(t, err, "failed")
@@ -163,7 +163,7 @@ func TestStoryRefreshChecksCommittedServiceImports(t *testing.T) {
 	require.NotNil(t, inspection.Diagnostic)
 	assert.Contains(t, *inspection.Diagnostic, variant+" contains invalid Go syntax.")
 	assert.Contains(t, *inspection.Diagnostic, "call update_draft")
-	assert.Contains(t, *inspection.Diagnostic, "Call refresh_story again.")
+	assert.Contains(t, *inspection.Diagnostic, "refresh_story again")
 	assert.NotContains(t, *inspection.Diagnostic, repo)
 	assert.NotContains(t, *inspection.Diagnostic, invalidSyntax)
 
@@ -338,7 +338,7 @@ func TestStoryRefreshRecordsFailureAfterReplacement(t *testing.T) {
 	cp.storyRefreshMu.Unlock()
 	ctx, cancel := context.WithCancel(t.Context())
 	cp.work.begin(storyRefreshWork)
-	cp.runStoryRefresh(ctx, cancel, time.Minute, key, old, nil)
+	cp.runStoryRefresh(ctx, cancel, time.Minute, key, old, false)
 	cp.storyRefreshMu.Lock()
 	observed, diagnostic := cp.storyRefreshes[key], old.diagnostic
 	cp.storyRefreshMu.Unlock()

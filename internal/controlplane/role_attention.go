@@ -236,6 +236,26 @@ func projectRoleErrorAttention(role string) string {
 	}
 }
 
+// architectRecoveryNeedsWork checks whether the observed role needs its owed
+// work resolved before the project can decide to show terminal recovery.
+func architectRecoveryNeedsWork(roles []*genhighbay.TeamRoleState) bool {
+	active := roleAttentionContext{architectOwesWork: true}
+	for _, role := range roles {
+		if role == nil || role.Role != "guide" {
+			continue
+		}
+		reason, needsInput := roleNeedsUserInput(role, active)
+		return roleOwesErrorRecovery(role, active) || needsInput && reason == "unknown"
+	}
+	return false
+}
+
+// drawingRefreshOwesArchitect excludes a refresh whose notice still requires
+// the person's action. The proposal already offers that action.
+func drawingRefreshOwesArchitect(refresh pendingDrawingRefresh) bool {
+	return refresh.notice == "none"
+}
+
 // architectOwesWork reports whether the Architect currently owes work based on
 // persisted unevaluated briefs and owned Change Cards. Both GetWorkspace and
 // ProjectStatus call this single owner over the same saved records, so an

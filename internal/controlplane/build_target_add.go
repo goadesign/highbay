@@ -135,6 +135,9 @@ func (c *ControlPlane) acceptAddedAgreements(
 		},
 		PredecessorID: base.ID,
 	}
+	if _, err := c.cards.architectureRepairForBuild(target.buildTarget); err != nil {
+		return buildFile{}, err
+	}
 	saved.queueTarget(target)
 	if err := c.cards.saveOpenBuild(saved); err != nil {
 		return buildFile{}, genhighbay.MakeUnavailable(err)

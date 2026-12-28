@@ -1335,6 +1335,8 @@ all act for that owner.
 | [`get_repository_finding_file`](#get_repository_finding_file) | ✓ |  | | | | | HTTP |
 | [`list_service_import_files`](#list_service_import_files) | ✓ |  | | | | | HTTP |
 | [`get_service_import_file`](#get_service_import_file) | ✓ |  | | | | | HTTP |
+| [`list_proposal_import_files`](#list_proposal_import_files) | ✓ |  | | | | | HTTP |
+| [`get_proposal_import_file`](#get_proposal_import_file) | ✓ |  | | | | | HTTP |
 | [`start_test_repair`](#start_test_repair) | ✓ |  | | | | | HTTP |
 | [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
@@ -1387,6 +1389,7 @@ all act for that owner.
 | [`save_diagram_layout`](#save_diagram_layout) | ✓ | | | | | | HTTP |
 | [`write_baseline_layout`](#write_baseline_layout) | ✓ | | | | | | HTTP |
 | [`refresh_story`](#refresh_story) | | ✓ | | | | | MCP tool and HTTP |
+| [`refresh_drawing_review`](#refresh_drawing_review) | | ✓ | | | | | MCP tool and HTTP |
 | [`get_story_refresh`](#get_story_refresh) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`update_draft`](#update_draft) | | ✓ | | | | | MCP tool and HTTP |
 | [`highbay://golden-path`](#mcp-resources) (`golden_path`) | ✓ | ✓ | ✓ | ✓ | ✓ | | MCP resource and HTTP |
@@ -1603,10 +1606,11 @@ returns the original brief. Different words or files with that UUID return
 A newly launched Architect receives the saved change ID in its first task
 and opens it with `get_brief`. A running or attached Architect receives the
 ID in a Project channel notice. If the Architect stops before opening a saved
-request, **Start the Architect** gives the replacement the oldest request
+request, **Start Architect** gives the replacement the oldest request
 that is ready and still unopened. With no unopened request, a new Architect
-can resume the oldest pending Design update or an authorized migration it
-has yet to start.
+can resume a pending feature refresh after a drawing review, even if a past
+session opened its brief. It can also resume a pending Design update or an
+authorized migration it has yet to start.
 
 #### `run_baseline_check`
 
@@ -2822,6 +2826,10 @@ Change Card exists. Each item has `change_id`, `summary`, `status`
 the [current verification progress](#get_verification), and a new stage
 changes the version returned by `wait_for_changes`. `last_merge` names the
 revision and exact verification run of the latest landing Highbay recorded.
+An Architect can use `drawing_refresh` on a Change Card to resume work after
+connecting from an editor or terminal. Call `get_brief` with that change ID
+and follow the action for the authorized commit. The refresh appears while
+that checkout is current and until the Architect saves the revised proposal.
 Use [`get_build`](#get_build) to see the open build's result, including a
 merge Highbay observed in Git before recording it.
 `approval_available` is
@@ -3285,9 +3293,13 @@ user, populating `ChangeCard.prompt` from the saved brief's words. Use a saved
 brief's `change_id` from [`begin_change`](#begin_change) or
 [`get_brief`](#get_brief). The operation returns `not_found` when the owner
 has no saved brief with that ID. Highbay runs no model to propose or revise, so these operations need no
-model key. The Architect reads [`highbay://golden-path`](#mcp-resources), drafts only
-in the `.highbay-draft` folder [`refresh_story`](#refresh_story) returns, and
-sends `analysis`:
+model key. The Architect reads [`highbay://golden-path`](#mcp-resources) and
+sends `analysis` after evaluating the source for this change:
+
+- For an ordinary proposal, edit the `.highbay-draft` folder and call
+  [`refresh_story`](#refresh_story).
+- For a separate drawing review, edit `repair_drawings.draft_folder` from
+  [`get_brief`](#get_brief) and call [`refresh_drawing_review`](#refresh_drawing_review).
 
 | Field | Content |
 | --- | --- |
@@ -3300,8 +3312,8 @@ Highbay numbers the questions `<change_id>-ambiguity-NN` and the examples
 `check_01`, `check_02`, …, keeps every text as sent, computes
 `request_revision`, and saves the card as `needs_confirmation`, even with no
 question. With `story_refresh_op_id`, it saves what that succeeded
-[`refresh_story`](#refresh_story) operation evaluated from the draft—its
-design, Stories, architecture, `go.mod` and made-from record—without rereading
+operation evaluated from the draft: its design, Stories, architecture,
+`go.mod` and made-from record. Highbay saves these without rereading
 the working draft. A project folder with a `go.mod` requires
 `story_refresh_op_id` for a new card. With neither a `go.mod` nor
 `story_refresh_op_id`, the card records no design.
@@ -3442,7 +3454,8 @@ Decision answers:
 #### `confirm_intent`
 
 `POST /changes/confirm`. **Input:** `change_id`, `request_revision`,
-`answers`, `examples`, `waive_skeptic?` (default `false`), `waive_review_id?`. **Output:**
+`answers`, `examples`, `waive_skeptic?` (default `false`), `waive_review_id?`,
+`keep_architecture?`. **Output:**
 `ChangeCard`.
 
 Confirms a waiting card, refines an agreed card, or adopts the proposed
@@ -3492,12 +3505,15 @@ current target stay visible in the project workspace.
 checks that nothing blocks agreement, and refuses with `unprocessable` and
 the first blocker's message otherwise. The gate applies to every
 `confirm_intent` on such a revision, whatever the caller saw.
-[`get_studio_snapshot`](#get_studio_snapshot) reports the same verdict state
-for a proposal in `agreement_state`. The state is `ready`,
+[`get_studio_snapshot`](#get_studio_snapshot) reports the same verdict
+for a proposal in `agreement.state`. The state is `ready`,
 `skeptic_running`, or `blocked`.
 
 | Blocker `kind` | When | Message starts |
 | --- | --- | --- |
+| `architecture_evidence` | The first proposal on an authorized Goa commit omits a required system, service, or connection from its authored drawings, or the comparison could not finish. | `Ask the Architect to show …`, `Ask the Architect to check …`, or `Highbay could not finish checking …` |
+| `architecture_choice` | The proposal supplies the required views and its comparison found a gap in the original architecture or newly restricted imports in committed source. The owner must explicitly accept that evidence. | `Choose whether to include the architecture …` or `Review …` |
+| `architecture_repair` | A drawing review holds the original proposal while the owner reviews the drawings or the Architect refreshes the feature on the newly authorized checkout. The active review links the other change. | `This feature is waiting …`, `The Architect needs to refresh …`, or `The checkout changed …` |
 | `decision` | A Decision on a finished flow has no answer, or its answer is not settled: `draft`, `pending_architect`, `options_updated`, or `superseded`. An answer is settled when it is `confirmed`, or `superseded` by another Decision whose answer is settled; an answer superseded by an unrelated edit (`intervening_edit`) is not. | `decision "<key>" (<prompt>) has no recorded answer; choose an option before confirming Agreement`, or a message naming the answer's state, such as `decision "<key>" options changed since your answer was recorded; reconfirm your choice before confirming Agreement` |
 | `review_note` | A `needs_decision` review note whose target did not change since the review has no settled Decision addressing it. | `Skeptic finding "<id>" (<title>) requires a decision before Agreement. Ask the Architect to link a Decision, then answer it.` |
 | `evaluation_failed` | The design evaluation failed. | `system design evaluation failed: …` |
@@ -3506,7 +3522,7 @@ for a proposal in `agreement_state`. The state is `ready`,
 | `diagnostic` | The evaluation reported a diagnostic other than `missing_service_doc`. An `unresolved_key` or `missing_c4_edge` on an unfinished flow does not block. | `system design still has unresolved diagnostic [<code>]: <message>; ask your Architect to resolve it and revise the change before confirming Agreement` |
 | `missing_specification` | An affected service is missing its required specification or `@service` anchor, or the required overview is missing or empty. See the [design document policy](POLICIES.md#agreeing-to-a-design). | The diagnostic's own message, such as `service "intake" has no specification file at docs/design/intake.md` |
 | `missing_flow_or_example` | The system declares no Goa service or has no finished flow. With a baseline, a proposal must change a service, a finished flow, or an example on a finished flow. Affected services need coverage as described below. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
-| `skeptic_running` | No other blocker and this proposal still owes an independent review. | `The current proposal still needs a Skeptic review.` |
+| `skeptic_running` | The proposal owes an independent review. The review appears on its own or alongside `architecture_choice`. | `The current proposal still needs a Skeptic review.` |
 
 When only the written specification for a service changes, an existing
 finished flow that exercises the service supplies coverage. Highbay reruns
@@ -3514,11 +3530,62 @@ the agreed checks and tests. A change to the evaluated service contract,
 its calls, or its Goa design source needs a new or updated finished flow or
 flow example exercising that service.
 
+When the proposal shows `architecture_choice`, send `"keep_architecture": {}`
+to accept its reviewed architecture and inherited findings. Highbay checks the
+exact proposal revision and its authorized module before saving the choice.
+Changed view coverage or findings give a proposal that offers the choice a new
+`request_revision`, even when the proposal uses the same repository commit.
+An agreement to the same reviewed revision remains available after Abandon
+on the proposal's checkout.
+
+When `proposal_architecture.separate_repair` is `available`, the owner calls
+`start_architecture_repair` with its `repair_change_id`, the proposal's
+`request_revision`, and its `expected_commit`. Highbay returns the drawing
+review's `change_id` and holds Agreement on the original proposal. The
+`prerequisites` array lists any files Highbay adds for verification. An
+`import_inventory` supplies the starting design's service package and command
+locations. `test_suite` adds the initial Highbay test module for the Tester
+to prepare. The merge comparison includes these files. The Build uses the
+committed runtime code and updates drawing outputs that Highbay owns.
+An interrupted Start retains the same review ID. `needs_finished_flow`,
+`starting_checkout_changed`, and `blocked` explain why the review cannot start.
+
+For an unlanded review, `waiting` and `checkout_changed` report whether the
+owner must set the review aside before calling `abandon_architecture_repair`.
+On the starting checkout, Abandon returns to the original proposal's
+architecture choice. `merge_pending` links the review whose merge needs to
+finish. `landing_unavailable` lets the owner refresh an unreadable status.
+
+For `ready_to_continue`, `external_merge`, and `new_checkout`, the owner
+passes the proposal revision, linked review, `branch`, `commit`, and
+`continuation_version` to `continue_after_architecture_repair`. The checked
+commit may be newer than the reviewed `landed_commit`. An observed Git
+integration uses `external_merge` when the checkout contains that result.
+`new_checkout` asks for a fresh proposal on the current checkout after a
+review that landed elsewhere or was abandoned. `checkout_required` asks the
+owner to check out a local branch before continuing. Highbay checks the
+selected scope again before accepting the new proposal. If it moves, the
+owner chooses the action for the new checkout. The selected scope and version
+appear in `revising_feature` once saved. If its `notice` offers delivery or
+retry, call `send_brief_to_architect` for the original feature.
+
+`get_brief` returns `repair_drawings` to the Architect and Skeptic while the
+drawing review is active. Its proposal identifies the exact saved comparison.
+Use that revision with `read_design_detail` to open an item or continue the
+`architecture_repair_gaps` collection. Abandoning the drawing review or continuing the
+original request closes its evidence references.
+The Architect's brief also includes `draft_folder` while the review is
+editable. The folder starts with the accepted commit's design and keeps edits
+across server restarts. The feature's ordinary draft stays available. Use
+[`refresh_drawing_review`](#refresh_drawing_review) to evaluate the drawings and
+pass its operation to `propose_change` or `revise_change`. Design updates that
+need evaluation use the assigned source and `refresh_design_update`.
+
 The baseline is the agreed revision's evaluation when adopting a proposal, and
 the project commit's evaluation captured by `propose_change` when confirming a
 waiting card; refining an agreed card has none. When confirming a waiting card
 or adopting a proposal, any card, a system's or not, is also refused while
-the Architect's latest `refresh_story` for it is running or failed.
+the Architect's latest evaluation for its draft is running or failed.
 
 Highbay starts an independent review of a complete proposal. The person can
 continue reading and requesting edits. A saved change to the design, its
@@ -3529,6 +3596,10 @@ reuse the current review when the reviewed inputs are unchanged.
 **Agree without review** sets `waive_skeptic: true` and sends the proposal's
 `agreement.review_id` as `waive_review_id`. Highbay refuses a review ID sent
 without an explicit waiver. Omit both fields for ordinary Agreement.
+When the proposal shows `architecture_choice` and an assigned review is the
+only other condition, Studio includes `agreement.review_id` and the state
+stays `blocked`. To accept the architecture and waive the review together,
+send `keep_architecture: {}` with both waiver fields in one confirmation.
 Highbay records
 `skeptic_status: waived_while_running` for that occurrence, even if the Skeptic
 could not start. If another blocker remains, the call returns that blocker's
@@ -3641,6 +3712,7 @@ source files, and step-through data.
 | `model_json`, `layout_json`, `baseline_layout_dirty` | The evaluated C4 model with this revision's views, the arrangement Highbay saved with an agreement or the current arrangement on an editable view, and whether repository HEAD has unwritten layout changes. See [`save_diagram_layout`](#save_diagram_layout). |
 | `system_context_views`, `landscape_views`, `services_views` | Separate arrays of authored Context, Landscape, and Container views in Model order, with each view's exact key and optional authored title. Landscape views are listed when they show a software system with a service container. Each array is empty when no view qualifies. |
 | `proposal_view_key` | The Model viewer key for the part of the model reached by this proposal, when known. |
+| `proposal_architecture` | For the owner reviewing the first proposal on an authorized Goa commit, the original and proposed coverage from drawn elements and directed connections across the authored views of each owning system. Includes the relevant proposed view keys and the result of comparing the committed imports. `inherited_imports` reports `checked` with an occurrence count or `unavailable` when the comparison could not finish. |
 | `flows[].diagram_view_key` | The Model view for the flow's trunk. Branches carry their own view keys. An example that names steps in one branch carries that branch's label and view key when available. |
 | `design_docs` | The Markdown files under `docs/design/` with their contents and `@symbol` references, and, read-only, the design's Go source. |
 | `embedded_design_changes` | Added, changed, and removed files matched by the design's Go embed directives. Shows paths, byte sizes, and complete short text previews where they fit. Includes a count of changed files beyond the response budget. |
@@ -3784,6 +3856,23 @@ superseded proposal, an earlier selection that is no longer part of the active
 design, or a different repository module. Working-tree edits do not change the
 result.
 
+#### `list_proposal_import_files`
+
+The project owner sends `GET /changes/{change_id}/studio/proposal-imports/files`
+with the active `request_revision` and `expected_commit` from the snapshot's
+`repository_document_commit`. Highbay returns up to 15 affected paths with
+their finding categories, the page `offset`, and the `total` number of affected
+files. Use `offset` to read further pages.
+
+#### `get_proposal_import_file`
+
+The project owner sends `GET /changes/{change_id}/studio/proposal-imports/file`
+with the same revision and commit and a `path` from the list. Highbay returns
+the findings for that path and the committed source with the physical import
+line numbers, or the reason it could not show the source inline. Both reads
+refuse a superseded proposal or a changed repository scope. The file read
+requires a path named in the saved findings and an available checked folder.
+
 #### `export_agreed_design_view`
 
 The project owner sends `POST /studio/diagram/export` with the `change_id`,
@@ -3896,14 +3985,14 @@ takes the update.
 The Architect calls `take_design_update` and receives the prepared source,
 accepted input and the exact assignment: the update's `update_id`, the
 revision to prepare against, and `apply_with`, the publishing follow-up
-Highbay derived from the update kind and whether the current proposal has
-an evaluated design. `apply_with` is `revise_change`, publishing directly,
-or `refresh_story_then_revise_change`, evaluating the result with
-`refresh_story` and naming the succeeded `op_id`. A response to an earlier
-Change Card answer uses the accepted input to revise the Change Card. When
-a Story proposal drops an earlier answer and the person chooses to keep it,
-the assignment's `apply_with` is `refresh_story_then_revise_change`, and the
-Architect names the implemented option using a `carry` question edit.
+Highbay derives from the update and its proposal. `revise_change` publishes
+directly. `refresh_story_then_revise_change` evaluates the ordinary draft
+with `refresh_story`. `refresh_design_update_then_revise_change` evaluates
+the assignment's own folder with `refresh_design_update`. For either
+evaluation, pass the succeeded `op_id` to `revise_change`. When the person
+keeps an earlier Change Card answer that a Story proposal dropped, the
+Architect evaluates the design and names the implemented option using a
+`carry` question edit.
 Design shows the earlier answer beside the Story commitment. Agreement
 authorizes that commitment. The Architect calls `revise_change` with the
 assignment's `update_id` as `design_update_id`. When an existing Decision or a constraint
@@ -4136,18 +4225,21 @@ user drops a build with [`drop_build`](#drop_build), Highbay remakes
 `.highbay-draft` from the project folder and notes in `message` that edits made
 before the drop are gone until a revision is saved.
 
-Once all service locations resolve, Highbay checks the draft's service
-designs with the [import check](#the-import-check) rules that those locations
-decide, using the same project commit and
-[reviewed exceptions](#existing-service-import-exceptions) as the proposed
-change. For example, a design in `services/orders/design` that imports
-`services/billing/storage`, or a package that is not
-[shared constants](#shared-constants), returns `state: failed`. Importing
-`services/billing/design` is allowed. The `diagnostic` names each file,
-package and reason. Correct the draft import, or commit the package fix and
-call [`update_draft`](#update_draft) to use the newer commit. Then call
-`refresh_story` again. Build checks imports of generated packages once
-generation names the ones each service owns.
+Once all service locations resolve, Highbay checks the draft's service designs
+against the [import check](#the-import-check) rules and the
+[reviewed exceptions](#existing-service-import-exceptions) at the evaluated
+project commit. A new or edited violation fails the refresh. The diagnostic
+names the file, import and rule. Correct the draft or the proposed package
+ownership and refresh it again. If the project commit changed, call
+[`update_draft`](#update_draft) first.
+
+A succeeded evaluation can identify an unchanged committed import that the
+proposed ownership restricts. Submit the evaluation with the proposal.
+Highbay checks whether that request can offer the exact import for owner
+review. A request that cannot offer it must correct the import or ownership
+before submitting. The evaluation grants no import permission. Agreement
+records the owner's choice, and Build checks the generated service inventory
+against the applicable reviewed occurrences.
 
 When a draft path starts with `services/`, `diagram/`, `docs/` or
 `design/stories/`, is `design/events.go`, or a `design/*.go` file uses
@@ -4182,6 +4274,20 @@ proposal and its saved revision.
 | `unprocessable` (`422`) | The project folder has no `go.mod` or was replaced, a draft file is not valid UTF-8 or cannot be parsed as Go, or `.highbay-draft` is a link or a file. |
 | `not_implemented` (`501`) | Starting the draft would create the adopted project's first `eval/` module, and the running Highbay has no exact published version to pin. Follow the [starter generation recovery](#init_project), then call `refresh_story` again. |
 | `unavailable` (`503`) | The server is stopping. |
+
+#### `refresh_drawing_review`
+
+`POST /changes/{change_id}/drawing-review/refresh` or MCP tool
+`refresh_drawing_review`. Pass the drawing review's own `change_id`. The
+Architect prepares its private `draft_folder` by opening
+[`get_brief`](#get_brief). Highbay evaluates that folder on the branch and
+commit the person chose when starting the review, and returns `StoryRefresh`.
+
+Repeat the call with the same ID to check a running evaluation. Pass the
+succeeded `op_id` as `story_refresh_op_id` when proposing or revising that
+drawing review. An operation from an ordinary draft or another review cannot
+save this review. If the required checkout moved or the review closed,
+Highbay returns `conflict`. Reopen the original feature to see its next step.
 
 #### `get_story_refresh`
 
@@ -4224,6 +4330,12 @@ commit, once its project checks pass and the owner starts it there if
 [`update_draft`](#update_draft), sets the versions it lists in the draft's
 `go.mod`, adds the project's new `go.sum` lines to the draft and refreshes
 again.
+
+A separate drawing review adds the same test module during Build setup when
+its starting commit has none. A drawing review cannot change dependency
+versions, so a difference stops setup. [`get_build`](#get_build) then lists
+the versions and tells the owner to set the drawing review aside, abandon it
+on the original proposal and resolve the versions with that feature.
 
 #### `update_draft`
 
@@ -4795,7 +4907,7 @@ path to fix.
 New projects enforce every rule in the table above. For an existing module,
 Highbay reads the inventory committed with the service sources or, when
 the owner [starts design](#start_repository_brief), generates it from the
-committed Goa system design. A module with neither gets no exceptions.
+committed Goa system design for the initial check.
 
 When a passing commit has service-source findings and the project owner
 chooses `strategy: "leave_as_is"` on [`start_repository_brief`](#start_repository_brief)
@@ -4803,9 +4915,15 @@ or [`start_saved_repository_brief`](#start_saved_repository_brief), Highbay bind
 that decision to the saved check `op_id`, the physical module directory (path,
 device, and inode), and the reviewed commit.
 
-On builds starting from that reviewed commit or a descendant commit in the same
-checkout and Git history, Highbay exempts only the reviewed service-source
-occurrences that still exist in the build's starting project commit:
+The owner can also accept committed imports the first proposal's boundaries
+newly restrict. That choice belongs to the exact [agreement](#confirm_intent).
+A Build can use it when its target contains that agreement. A later draft
+or Build can use it when its starting commit includes a recorded landing that
+contains the agreement.
+
+For either decision, Highbay checks the physical project folder and uses
+reviewed occurrences that survive from the reviewed commit through the draft
+or Build's starting project commit.
 
 - Each reviewed occurrence matches exact rule, owning service, module-relative
   file path, and either the imported package path (for import rules) or the

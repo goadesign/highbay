@@ -19,7 +19,7 @@ type (
 	studioDiagramIndex struct {
 		nodes    map[string]studioNode
 		edges    map[string]*mdl.Relationship
-		usedKeys map[string]bool
+		usedKeys map[string]studioViewRoute
 	}
 
 	// studioDiagramMembership is the exact set of nodes and edges in a scope.
@@ -138,7 +138,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 			return fmt.Errorf("read diagram layout keys: %w", err)
 		}
 		for key := range layout {
-			index.usedKeys[key] = true
+			index.usedKeys[key] = studioViewRoute{}
 		}
 	}
 	paths := make(map[string]map[string][]*genhighbay.TraceTick)
@@ -454,34 +454,13 @@ func serviceLandscapeViews(views []*mdl.LandscapeView, nodes []studioNode) []*md
 func indexStudioDiagrams(views *mdl.Views, nodes []studioNode) studioDiagramIndex {
 	index := studioDiagramIndex{
 		nodes: make(map[string]studioNode, len(nodes)), edges: map[string]*mdl.Relationship{},
-		usedKeys: map[string]bool{},
+		usedKeys: authoredViewRoutes(views),
 	}
 	for _, node := range nodes {
 		index.nodes[node.key] = node
 		for _, edge := range node.relationships {
 			index.edges[modelKey(edge.Key, edge.ID)] = edge
 		}
-	}
-	for _, view := range views.ContextViews {
-		index.usedKeys[view.Key] = true
-	}
-	for _, view := range views.ContainerViews {
-		index.usedKeys[view.Key] = true
-	}
-	for _, view := range views.LandscapeViews {
-		index.usedKeys[view.Key] = true
-	}
-	for _, view := range views.ComponentViews {
-		index.usedKeys[view.Key] = true
-	}
-	for _, view := range views.DynamicViews {
-		index.usedKeys[view.Key] = true
-	}
-	for _, view := range views.DeploymentViews {
-		index.usedKeys[view.Key] = true
-	}
-	for _, view := range views.FilteredViews {
-		index.usedKeys[view.Key] = true
 	}
 	return index
 }
@@ -491,10 +470,13 @@ func (index studioDiagramIndex) newKey(scope, path string) string {
 	digest := sha256.Sum256([]byte(scope + "\x00" + path))
 	base := fmt.Sprintf("highbay-%s-%x", scope, digest[:8])
 	key := base
-	for i := 1; index.usedKeys[key]; i++ {
+	for i := 1; ; i++ {
+		if _, used := index.usedKeys[key]; !used {
+			break
+		}
 		key = base + "-" + strconv.Itoa(i)
 	}
-	index.usedKeys[key] = true
+	index.usedKeys[key] = studioViewRoute{}
 	return key
 }
 

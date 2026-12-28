@@ -149,6 +149,11 @@ func RefreshDesignUpdateHighbayPath(changeID string, updateID string) string {
 	return fmt.Sprintf("/changes/%v/design-updates/%v/refresh", changeID, updateID)
 }
 
+// RefreshDrawingReviewHighbayPath returns the URL path to the highbay service refresh_drawing_review HTTP endpoint.
+func RefreshDrawingReviewHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/drawing-review/refresh", changeID)
+}
+
 // GetStoryRefreshHighbayPath returns the URL path to the highbay service get_story_refresh HTTP endpoint.
 func GetStoryRefreshHighbayPath() string {
 	return "/workspace/story/refresh"
@@ -697,6 +702,31 @@ func ListProposalCommandFilesHighbayPath(changeID string, requestRevision string
 // GetProposalCommandFileHighbayPath returns the URL path to the highbay service get_proposal_command_file HTTP endpoint.
 func GetProposalCommandFileHighbayPath(changeID string, requestRevision string) string {
 	return fmt.Sprintf("/changes/%v/revisions/%v/command-file", changeID, requestRevision)
+}
+
+// StartArchitectureRepairHighbayPath returns the URL path to the highbay service start_architecture_repair HTTP endpoint.
+func StartArchitectureRepairHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/architecture-repair", changeID)
+}
+
+// AbandonArchitectureRepairHighbayPath returns the URL path to the highbay service abandon_architecture_repair HTTP endpoint.
+func AbandonArchitectureRepairHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/architecture-repair/abandon", changeID)
+}
+
+// ContinueAfterArchitectureRepairHighbayPath returns the URL path to the highbay service continue_after_architecture_repair HTTP endpoint.
+func ContinueAfterArchitectureRepairHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/architecture-repair/continue", changeID)
+}
+
+// ListProposalImportFilesHighbayPath returns the URL path to the highbay service list_proposal_import_files HTTP endpoint.
+func ListProposalImportFilesHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/studio/proposal-imports/files", changeID)
+}
+
+// GetProposalImportFileHighbayPath returns the URL path to the highbay service get_proposal_import_file HTTP endpoint.
+func GetProposalImportFileHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/studio/proposal-imports/file", changeID)
 }
 
 // GetStudioSnapshotHighbayPath returns the URL path to the highbay service get_studio_snapshot HTTP endpoint.

@@ -349,7 +349,7 @@ var DesignUpdateAssignment = Type("DesignUpdateAssignment", func() {
 			Description("The update assigned to the Architect against an exact revision.")
 			Attribute("update_id", String, "Identifier of the accepted update to apply.")
 			Attribute("request_revision", String, "Current revision on which to prepare the result.")
-			Attribute("apply_with", String, "How the Architect publishes this update. A Design change request uses refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.", func() {
+			Attribute("apply_with", String, "How the Architect publishes this update. Design change requests and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.", func() {
 				Enum("revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change")
 			})
 			Attribute("input_directory", String, "Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update. When apply_with is refresh_story_then_revise_change, apply the prepared input to the ordinary draft and evaluate that draft with refresh_story.")

@@ -7,6 +7,7 @@ import { describeActivitySubject, questionActivitySubject } from "../domain/acti
 import {
   teamMessageRefID, teamMessageRefKey, teamMessageRefMatches, type QuestionDismissal,
 } from "../domain/conversation";
+import { architectRefreshRecovery, drawingReviewStep } from "../domain/drawing-review";
 import type { WorkspaceAddress } from "../domain/journey";
 import { startupAttention } from "../domain/service-startup";
 import { copyReviewTitle, formatRelativeTime, formatSenderName, needsYouLabel, uncommittedCopyFiles, type ChangeTitle } from "../domain/roles";
@@ -38,6 +39,8 @@ export interface NeedsYouTrayProps {
   onOpenChange: (open: boolean) => void;
   waiting: WorkspaceOverview["waiting"];
   changes: readonly ChangeTitle[];
+  designing?: WorkspaceOverview["designing"];
+  activity?: WorkspaceOverview["activity"];
   build?: WorkspaceOverview["open_build"];
   unreadable: WorkspaceOverview["unreadable"];
   roles: readonly TeamRoleState[];
@@ -67,6 +70,8 @@ export function NeedsYouTray({
   onOpenChange,
   waiting,
   changes,
+  designing = [],
+  activity = [],
   build,
   unreadable,
   roles,
@@ -100,6 +105,12 @@ export function NeedsYouTray({
   );
   const startupNeedsYou = startup?.kind === "review" || (startup?.kind === "blocked" && startup.canRetry);
   const reviewCount = waiting.length + (startupNeedsYou ? 1 : 0);
+  const architectRecovery = architectRefreshRecovery(roles, activity)?.kind;
+  const hasGuideRestartRow = waiting.some(({ request }) =>
+    request.type === "agent" && request.value.role === "guide" &&
+    (request.value.kind === "error" || request.value.kind === "first_turn_without_tools"));
+  const proposalArchitectRecovery = hasGuideRestartRow && architectRecovery === "restart"
+    ? undefined : architectRecovery;
   const orderedWaiting = useOpenListOrder(open, waiting, waitingRequestKey);
 
   function closeForAction() {
@@ -356,11 +367,18 @@ export function NeedsYouTray({
                             decision: request.type === "question" ? request.value.decision_key : undefined,
                           },
                         };
-                  const badgeVariant = request.type === "design_update" || request.type === "review_recovery"
-                    ? "warning"
-                    : request.type === "question"
-                      ? "accent"
-                      : request.type === "verdict" ? "success" : "default";
+                  const pairedChange = request.type === "proposal"
+                    ? designing.find((change) => change.change_id === request.value.change_id &&
+                        change.request_revision === request.value.request_revision)
+                    : undefined;
+                  const drawingReview = drawingReviewStep(pairedChange?.separate_repair, proposalArchitectRecovery);
+                  const badgeVariant = drawingReview !== undefined
+                    ? drawingReview.variant
+                    : request.type === "design_update" || request.type === "review_recovery"
+                      ? "warning"
+                      : request.type === "question"
+                        ? "accent"
+                        : request.type === "verdict" ? "success" : "default";
                   const badgeLabel = request.type === "design_update"
                     ? "Design update"
                     : request.type === "question"
@@ -368,13 +386,15 @@ export function NeedsYouTray({
                       : request.type === "verdict"
                         ? "Validate"
                         : "Design";
-                  const detailText = request.type === "design_update"
-                    ? "Needs your decision"
-                    : request.type === "question"
-                      ? request.value.prompt
-                      : request.type === "verdict"
-                        ? "Verification passed. Review result"
-                        : request.type === "review_recovery" ? "Review incomplete" : "Review proposal";
+                  const detailText = drawingReview !== undefined
+                    ? drawingReview.summary
+                    : request.type === "design_update"
+                      ? "Needs your decision"
+                      : request.type === "question"
+                        ? request.value.prompt
+                        : request.type === "verdict"
+                          ? "Verification passed. Review result"
+                          : request.type === "review_recovery" ? "Review incomplete" : "Review proposal";
                   return (
                     <li key={itemKey} className="needs-you-tray-row">
                       <WorkspaceLink

@@ -76,7 +76,11 @@ func (e *Evaluator) ResolveSuiteManifests(
 		if err := stageSnapshot(dir, snapshot.Authored); err != nil {
 			return err
 		}
-		if err := stageRootEmbeddedFiles(ctx, dir, snapshot.Authored, snapshot.Embedded, snapshot.EntryDir); err != nil {
+		embedded := snapshot.Embedded
+		if embedded == nil {
+			embedded = snapshot.Source
+		}
+		if err := stageRootEmbeddedFiles(ctx, dir, snapshot.Authored, embedded, snapshot.EntryDir); err != nil {
 			return err
 		}
 		if _, err := stagePackageInputs(ctx, dir, parent, snapshot.Source, snapshot.Authored,

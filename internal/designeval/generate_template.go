@@ -58,8 +58,14 @@ const (
 
 // c4GeneratorFiles are compiled using the target's own Goa and Model versions.
 //
-//go:embed c4_adopted_layout.go c4_agent_packages.go c4_errors.go c4_external.go c4_generate.go c4_mcp.go c4_mocks.go c4_pulse.go c4_rpc.go c4_types.go c4_union_json.go c4_topology.go c4_eval_topology.go c4_eval_externals.go c4_suite_command.go c4_service_command.go c4_working_service_paths.go studio_nodes.go studio_clients.go studio_pulse_links.go
+//go:embed c4_adopted_layout.go c4_agent_packages.go c4_errors.go c4_external.go c4_generate.go c4_mcp.go c4_mocks.go c4_pulse.go c4_rpc.go c4_types.go c4_union_json.go c4_topology.go c4_eval_topology.go c4_eval_externals.go c4_suite_command.go c4_service_command.go c4_working_service_paths.go
 var c4GeneratorFiles embed.FS
+
+// c4OwnershipFiles link the authored topology and Goa package plan. The
+// ownership evaluator needs these sources without the client or command emitters.
+//
+//go:embed c4_package_ownership.go studio_nodes.go studio_clients.go studio_pulse_links.go
+var c4OwnershipFiles embed.FS
 
 // c4HTTPContractSource is also compiled into the Studio evaluation program.
 //
@@ -257,13 +263,6 @@ func fail(err error) {
 // temporary module. It includes C4 source and command rules when the target
 // declares service-backed containers.
 func generateProgram(studio studioGeneration) map[string]string {
-	asMain := func(name, source string) string {
-		_, body, ok := strings.Cut(source, "\npackage designeval\n")
-		if !ok {
-			panic(name + " has no package designeval clause")
-		}
-		return "package main\n" + body
-	}
 	var sections strings.Builder
 	sections.WriteString("package main\n\nvar quickstartSections = map[string]string{\n")
 	for _, name := range slices.Sorted(maps.Keys(quickstartSections)) {
@@ -319,13 +318,14 @@ func generateProgram(studio studioGeneration) map[string]string {
 			"{{STUDIO_CLIENT_SOURCES}}", clientSources,
 			"{{STUDIO_MODEL_OUTPUT}}", modelOutput,
 		).Replace(generateMainTemplate),
-		"quickstart.go":          asMain("quickstart.go", quickstartSource),
+		"quickstart.go":          generatorMainSource("quickstart.go", quickstartSource),
 		"quickstart_sections.go": sections.String(),
 	}
 	addModelProgram(files, studio.legacyModel, studio.model)
 	if studio.clients {
-		files["test_layout.go"] = asMain("test_layout.go", testLayoutSource)
-		files["c4_http_contract.go"] = asMain("c4_http_contract.go", c4HTTPContractSource)
+		addC4OwnershipProgram(files, studio.pulse)
+		files["test_layout.go"] = generatorMainSource("test_layout.go", testLayoutSource)
+		files["c4_http_contract.go"] = generatorMainSource("c4_http_contract.go", c4HTTPContractSource)
 		entries, err := c4GeneratorFiles.ReadDir(".")
 		if err != nil {
 			panic(err)
@@ -354,24 +354,50 @@ func generateProgram(studio studioGeneration) map[string]string {
 			if err != nil {
 				panic(err)
 			}
-			main := asMain(name, string(source))
-			if name == "c4_generate.go" || name == "c4_adopted_layout.go" ||
-				name == "c4_service_command.go" || name == "c4_working_service_paths.go" {
-				main = strings.ReplaceAll(main, "\n\t\"github.com/goadesign/highbay/internal/importguard\"\n", "\n")
-				main = strings.ReplaceAll(main, "importguard.", "")
-			}
-			files[name] = main
+			files[name] = generatorMainSource(name, string(source))
 		}
 		files["client_inventory.go"] = strings.Replace(importguard.GeneratorInventorySource,
 			"\npackage importguard\n", "\npackage main\n", 1)
-		if studio.pulse {
-			files["pulse_resource_types.go"] = pulseResourceSource
-		}
 		if studio.composition == projectComposition {
 			files["adopted_packages.go"] = adoptedPackageSource(studio)
 		}
 	}
 	return files
+}
+
+// addC4OwnershipProgram supplies only the shared package-planning sources
+// and the Pulse reader when the target's Story DSL declares its resources.
+func addC4OwnershipProgram(files map[string]string, pulse bool) {
+	entries, err := c4OwnershipFiles.ReadDir(".")
+	if err != nil {
+		panic(err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		source, err := c4OwnershipFiles.ReadFile(name)
+		if err != nil {
+			panic(err)
+		}
+		files[name] = generatorMainSource(name, string(source))
+	}
+	files["service_package_ownership.go"] = strings.Replace(importguard.ServicePackageOwnershipSource,
+		"\npackage importguard\n", "\npackage main\n", 1)
+	if pulse {
+		files["pulse_resource_types.go"] = pulseResourceSource
+	}
+}
+
+// generatorMainSource links a shared source into the standalone program.
+// Its importguard declarations are compiled alongside it in package main.
+func generatorMainSource(name, source string) string {
+	_, body, ok := strings.Cut(source, "\npackage designeval\n")
+	if !ok {
+		panic(name + " has no package designeval clause")
+	}
+	return "package main\n" + strings.NewReplacer(
+		"\n\t\"github.com/goadesign/highbay/internal/importguard\"\n", "\n",
+		"importguard.", "",
+	).Replace(body)
 }
 
 // adoptedPackageSource records the package data used by the staged generator.

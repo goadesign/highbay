@@ -25,9 +25,11 @@ type ProposeChangeRequestBody struct {
 	// The brief revision the Architect used in the analysis: revision from
 	// get_brief, or revision from the result that last saved the direction.
 	OutcomesRevision int64 `form:"outcomes_revision" json:"outcomes_revision" xml:"outcomes_revision"`
-	// op_id of a succeeded refresh_story operation whose evaluated draft this card
-	// adopts: its design, Stories, architecture, go.mod and made-from list.
-	// Required when the project folder holds a go.mod; Highbay reads no file.
+	// op_id of a succeeded draft evaluation for this change. Use refresh_story for
+	// the ordinary draft or refresh_drawing_review for a separate drawing review.
+	// Highbay saves the evaluated inputs: its design, Stories, architecture,
+	// go.mod and made-from list. Required when the project folder holds a go.mod;
+	// Highbay reads no file.
 	StoryRefreshOpID *string `form:"story_refresh_op_id,omitempty" json:"story_refresh_op_id,omitempty" xml:"story_refresh_op_id,omitempty"`
 	// Your analysis of the saved brief against the target's current design.
 	Analysis *CP1AnalysisRequestBody `form:"analysis" json:"analysis" xml:"analysis"`
@@ -53,11 +55,12 @@ type ReviseChangeRequestBody struct {
 	// What this revision changes and why, in the user's terms, for example "Legal
 	// requires pre-approval before a listing goes live".
 	RevisionNote string `form:"revision_note" json:"revision_note" xml:"revision_note"`
-	// op_id of a succeeded refresh_story operation whose evaluated draft this
-	// revision adopts. When omitted, the revision keeps every snapshot field of
-	// the revision it revises: design, Stories, architecture, go.mod and made-from
-	// list, even with zero Stories. A project with a go.mod refuses an omitted
-	// op_id when that revision has no design. Highbay reads no file.
+	// op_id of a succeeded evaluation of the draft this revision adopts. Use the
+	// evaluation for this change or its assigned Design update. When omitted, the
+	// revision keeps every snapshot field of the revision it revises: design,
+	// Stories, architecture, go.mod and made-from list, even with zero Stories. A
+	// project with a go.mod refuses an omitted op_id when that revision has no
+	// design. Highbay reads no file.
 	StoryRefreshOpID *string `form:"story_refresh_op_id,omitempty" json:"story_refresh_op_id,omitempty" xml:"story_refresh_op_id,omitempty"`
 	// Assigned update_id from take_design_update when this evaluated revision
 	// applies an accepted Design update. Supply the succeeded story_refresh_op_id
@@ -95,6 +98,9 @@ type ConfirmIntentRequestBody struct {
 	// Required with waive_skeptic. The current review_id shown for the proposal
 	// when the person chose Agree without review.
 	WaiveReviewID *string `form:"waive_review_id,omitempty" json:"waive_review_id,omitempty" xml:"waive_review_id,omitempty"`
+	// The owner's explicit choice to keep the architecture with this proposal.
+	// Send only when the named proposal offers the choice.
+	KeepArchitecture *KeepProposalArchitectureRequestBody `form:"keep_architecture,omitempty" json:"keep_architecture,omitempty" xml:"keep_architecture,omitempty"`
 }
 
 // DeclineRevisionRequestBody is the type of the "highbay" service
@@ -686,6 +692,41 @@ type ProposeServiceStartupRequestBody struct {
 type ApproveServiceStartupRequestBody struct {
 	// Exact version shown in the startup review.
 	Version string `form:"version" json:"version" xml:"version"`
+}
+
+// StartArchitectureRepairRequestBody is the type of the "highbay" service
+// "start_architecture_repair" endpoint HTTP request body.
+type StartArchitectureRepairRequestBody struct {
+	// The drawing review ID from the proposal's available choice.
+	RepairChangeID string `form:"repair_change_id" json:"repair_change_id" xml:"repair_change_id"`
+	// The exact saved proposal revision visible to the owner.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// The repository commit shown with the proposal's evidence.
+	ExpectedCommit string `form:"expected_commit" json:"expected_commit" xml:"expected_commit"`
+}
+
+// AbandonArchitectureRepairRequestBody is the type of the "highbay" service
+// "abandon_architecture_repair" endpoint HTTP request body.
+type AbandonArchitectureRepairRequestBody struct {
+	// The linked drawing review.
+	RepairChangeID string `form:"repair_change_id" json:"repair_change_id" xml:"repair_change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+}
+
+// ContinueAfterArchitectureRepairRequestBody is the type of the "highbay"
+// service "continue_after_architecture_repair" endpoint HTTP request body.
+type ContinueAfterArchitectureRepairRequestBody struct {
+	// The named local branch shown for continuing this feature.
+	Branch string `form:"branch" json:"branch" xml:"branch"`
+	// The current checkout shown for continuing this feature.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// The version of the continuation shown with that branch and commit.
+	ContinuationVersion string `form:"continuation_version" json:"continuation_version" xml:"continuation_version"`
+	// The linked drawing review.
+	RepairChangeID string `form:"repair_change_id" json:"repair_change_id" xml:"repair_change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 }
 
 // GetStudioSourceIndexRequestBody is the type of the "highbay" service
@@ -1806,10 +1847,9 @@ type ListTracesResponseBody struct {
 // RefreshStoryResponseBody is the type of the "highbay" service
 // "refresh_story" endpoint HTTP response body.
 type RefreshStoryResponseBody struct {
-	// Absolute path intended for the guide's draft, .highbay-draft in the project
-	// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
-	// docs/design/ refresh_story reads. When state is none, this path does not
-	// mean the folder exists; refresh_story makes it when needed.
+	// Absolute path of the draft this operation evaluates. An ordinary workspace
+	// with no evaluation reports its intended .highbay-draft path, which
+	// refresh_story creates when needed.
 	DraftFolder *string `form:"draft_folder,omitempty" json:"draft_folder,omitempty" xml:"draft_folder,omitempty"`
 	// Identifier of the owner's current Story refresh operation for the guide's
 	// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1853,10 +1893,55 @@ type RefreshStoryResponseBody struct {
 // RefreshDesignUpdateResponseBody is the type of the "highbay" service
 // "refresh_design_update" endpoint HTTP response body.
 type RefreshDesignUpdateResponseBody struct {
-	// Absolute path intended for the guide's draft, .highbay-draft in the project
-	// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
-	// docs/design/ refresh_story reads. When state is none, this path does not
-	// mean the folder exists; refresh_story makes it when needed.
+	// Absolute path of the draft this operation evaluates. An ordinary workspace
+	// with no evaluation reports its intended .highbay-draft path, which
+	// refresh_story creates when needed.
+	DraftFolder *string `form:"draft_folder,omitempty" json:"draft_folder,omitempty" xml:"draft_folder,omitempty"`
+	// Identifier of the owner's current Story refresh operation for the guide's
+	// draft; present when state is running, succeeded, or failed. Pass it as
+	// story_refresh_op_id to propose_change or revise_change once state is
+	// succeeded to adopt the evaluated Story into a Change Card.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// Current operation state: none, running, succeeded, or failed.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Draft evaluation outcome when state is succeeded or failed. The value is
+	// succeeded when the draft has no reported diagnostics,
+	// succeeded_with_diagnostics when evaluation succeeds with draft diagnostics,
+	// and failed when the refresh fails.
+	EvalOutcome *string `form:"eval_outcome,omitempty" json:"eval_outcome,omitempty" xml:"eval_outcome,omitempty"`
+	// Canonical SHA-256 digest of the draft snapshot read when this refresh
+	// started; present when state is running, succeeded, or failed.
+	SnapshotDigest *string `form:"snapshot_digest,omitempty" json:"snapshot_digest,omitempty" xml:"snapshot_digest,omitempty"`
+	// Evaluated domain Stories in declaration order when state is succeeded (empty
+	// when the design declares no Stories or when state is none, running, or
+	// failed).
+	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
+	// Draft evaluation findings such as unresolved Story keys or missing C4
+	// relationships. Agreement assesses required service specifications against
+	// the baseline for a saved revision.
+	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
+	// Existing packages selected and locations reserved for new code, in service
+	// key order. Empty until the draft has resolved service locations.
+	ServicePlacements []*ServicePlacementResponseBody `form:"service_placements,omitempty" json:"service_placements,omitempty" xml:"service_placements,omitempty"`
+	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
+	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
+	// Standing of Decisions evaluated from this draft. Empty until evaluation
+	// succeeds.
+	Decisions []*DraftDecisionResponseBody `form:"decisions,omitempty" json:"decisions,omitempty" xml:"decisions,omitempty"`
+	// Previously accepted choices whose removal still needs a response.
+	DecisionRemovals []*DecisionRemovalResponseBody `form:"decision_removals,omitempty" json:"decision_removals,omitempty" xml:"decision_removals,omitempty"`
+	// Summary of the current Story refresh state and next action. After a dropped
+	// build remakes the draft and until a revision is saved from it, names the
+	// dropped change and says that edits made before then are gone.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// RefreshDrawingReviewResponseBody is the type of the "highbay" service
+// "refresh_drawing_review" endpoint HTTP response body.
+type RefreshDrawingReviewResponseBody struct {
+	// Absolute path of the draft this operation evaluates. An ordinary workspace
+	// with no evaluation reports its intended .highbay-draft path, which
+	// refresh_story creates when needed.
 	DraftFolder *string `form:"draft_folder,omitempty" json:"draft_folder,omitempty" xml:"draft_folder,omitempty"`
 	// Identifier of the owner's current Story refresh operation for the guide's
 	// draft; present when state is running, succeeded, or failed. Pass it as
@@ -1900,10 +1985,9 @@ type RefreshDesignUpdateResponseBody struct {
 // GetStoryRefreshResponseBody is the type of the "highbay" service
 // "get_story_refresh" endpoint HTTP response body.
 type GetStoryRefreshResponseBody struct {
-	// Absolute path intended for the guide's draft, .highbay-draft in the project
-	// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
-	// docs/design/ refresh_story reads. When state is none, this path does not
-	// mean the folder exists; refresh_story makes it when needed.
+	// Absolute path of the draft this operation evaluates. An ordinary workspace
+	// with no evaluation reports its intended .highbay-draft path, which
+	// refresh_story creates when needed.
 	DraftFolder *string `form:"draft_folder,omitempty" json:"draft_folder,omitempty" xml:"draft_folder,omitempty"`
 	// Identifier of the owner's current Story refresh operation for the guide's
 	// draft; present when state is running, succeeded, or failed. Pass it as
@@ -2811,6 +2895,10 @@ type GetBriefResponseBody struct {
 	// Committed Markdown references for the Architect, using the authorized
 	// repository scope when present.
 	RepositoryDocuments *RepositoryDocumentWindowResponseBody `form:"repository_documents,omitempty" json:"repository_documents,omitempty" xml:"repository_documents,omitempty"`
+	// For an active separate drawing review, the exact starting gaps, the proposal
+	// to use when continuing the catalog, and the private draft folder for the
+	// Architect.
+	RepairDrawings *RepairDrawingEvidenceResponseBody `form:"repair_drawings,omitempty" json:"repair_drawings,omitempty" xml:"repair_drawings,omitempty"`
 	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
 	// Pass as previous_revision to record_brief_outcomes and as outcomes_revision
@@ -4053,6 +4141,37 @@ type GetProposalCommandFileResponseBody struct {
 	Content *CheckedFileTextResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
 }
 
+// StartArchitectureRepairResponseBody is the type of the "highbay" service
+// "start_architecture_repair" endpoint HTTP response body.
+type StartArchitectureRepairResponseBody struct {
+	// The linked drawing review the owner can open in the workspace.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+}
+
+// ListProposalImportFilesResponseBody is the type of the "highbay" service
+// "list_proposal_import_files" endpoint HTTP response body.
+type ListProposalImportFilesResponseBody struct {
+	// Affected files on this page.
+	Files []*ServiceImportPathResponseBody `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
+	// Number of affected files before this page.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty" xml:"offset,omitempty"`
+	// Number of distinct affected files in this proposal.
+	Total *int `form:"total,omitempty" json:"total,omitempty" xml:"total,omitempty"`
+}
+
+// GetProposalImportFileResponseBody is the type of the "highbay" service
+// "get_proposal_import_file" endpoint HTTP response body.
+type GetProposalImportFileResponseBody struct {
+	// The module-relative committed file the owner opened.
+	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
+	// The exact occurrences the proposal's ownership rules newly refuse in this
+	// file.
+	Findings []*ServiceImportFindingResponseBody `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
+	// The committed file's text and highlighted lines, or why Highbay cannot show
+	// it inline.
+	Content *ProposalImportSourceResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
+}
+
 // GetStudioSnapshotResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body.
 type GetStudioSnapshotResponseBody struct {
@@ -4142,6 +4261,9 @@ type GetStudioSnapshotResponseBody struct {
 	// Server-evaluated Agreement gate readiness, present if and only if
 	// subject_kind is proposal.
 	Agreement *StudioAgreementReadinessResponseBody `form:"agreement,omitempty" json:"agreement,omitempty" xml:"agreement,omitempty"`
+	// The reviewed architecture evidence for a proposal adopting a committed
+	// project.
+	ProposalArchitecture *ProposalArchitectureResponseBody `form:"proposal_architecture,omitempty" json:"proposal_architecture,omitempty" xml:"proposal_architecture,omitempty"`
 	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
 	TraceTicks []*TraceTickResponseBody `form:"trace_ticks,omitempty" json:"trace_ticks,omitempty" xml:"trace_ticks,omitempty"`
 	// Per-service Contract Sheet summaries.
@@ -6777,6 +6899,101 @@ type RefreshDesignUpdateUnavailableResponseBody struct {
 // service "refresh_design_update" endpoint HTTP response body for the
 // "forbidden" error.
 type RefreshDesignUpdateForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RefreshDrawingReviewNotFoundResponseBody is the type of the "highbay"
+// service "refresh_drawing_review" endpoint HTTP response body for the
+// "not_found" error.
+type RefreshDrawingReviewNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RefreshDrawingReviewConflictResponseBody is the type of the "highbay"
+// service "refresh_drawing_review" endpoint HTTP response body for the
+// "conflict" error.
+type RefreshDrawingReviewConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RefreshDrawingReviewUnprocessableResponseBody is the type of the "highbay"
+// service "refresh_drawing_review" endpoint HTTP response body for the
+// "unprocessable" error.
+type RefreshDrawingReviewUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RefreshDrawingReviewUnavailableResponseBody is the type of the "highbay"
+// service "refresh_drawing_review" endpoint HTTP response body for the
+// "unavailable" error.
+type RefreshDrawingReviewUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RefreshDrawingReviewForbiddenResponseBody is the type of the "highbay"
+// service "refresh_drawing_review" endpoint HTTP response body for the
+// "forbidden" error.
+type RefreshDrawingReviewForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -10577,9 +10794,45 @@ type GetBriefNotFoundResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// GetBriefConflictResponseBody is the type of the "highbay" service
+// "get_brief" endpoint HTTP response body for the "conflict" error.
+type GetBriefConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // GetBriefUnprocessableResponseBody is the type of the "highbay" service
 // "get_brief" endpoint HTTP response body for the "unprocessable" error.
 type GetBriefUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetBriefUnavailableResponseBody is the type of the "highbay" service
+// "get_brief" endpoint HTTP response body for the "unavailable" error.
+type GetBriefUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -15394,6 +15647,481 @@ type GetProposalCommandFileForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// StartArchitectureRepairNotFoundResponseBody is the type of the "highbay"
+// service "start_architecture_repair" endpoint HTTP response body for the
+// "not_found" error.
+type StartArchitectureRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartArchitectureRepairConflictResponseBody is the type of the "highbay"
+// service "start_architecture_repair" endpoint HTTP response body for the
+// "conflict" error.
+type StartArchitectureRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartArchitectureRepairUnprocessableResponseBody is the type of the
+// "highbay" service "start_architecture_repair" endpoint HTTP response body
+// for the "unprocessable" error.
+type StartArchitectureRepairUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartArchitectureRepairUnavailableResponseBody is the type of the "highbay"
+// service "start_architecture_repair" endpoint HTTP response body for the
+// "unavailable" error.
+type StartArchitectureRepairUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// StartArchitectureRepairForbiddenResponseBody is the type of the "highbay"
+// service "start_architecture_repair" endpoint HTTP response body for the
+// "forbidden" error.
+type StartArchitectureRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AbandonArchitectureRepairNotFoundResponseBody is the type of the "highbay"
+// service "abandon_architecture_repair" endpoint HTTP response body for the
+// "not_found" error.
+type AbandonArchitectureRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AbandonArchitectureRepairConflictResponseBody is the type of the "highbay"
+// service "abandon_architecture_repair" endpoint HTTP response body for the
+// "conflict" error.
+type AbandonArchitectureRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AbandonArchitectureRepairUnprocessableResponseBody is the type of the
+// "highbay" service "abandon_architecture_repair" endpoint HTTP response body
+// for the "unprocessable" error.
+type AbandonArchitectureRepairUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AbandonArchitectureRepairUnavailableResponseBody is the type of the
+// "highbay" service "abandon_architecture_repair" endpoint HTTP response body
+// for the "unavailable" error.
+type AbandonArchitectureRepairUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AbandonArchitectureRepairForbiddenResponseBody is the type of the "highbay"
+// service "abandon_architecture_repair" endpoint HTTP response body for the
+// "forbidden" error.
+type AbandonArchitectureRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ContinueAfterArchitectureRepairNotFoundResponseBody is the type of the
+// "highbay" service "continue_after_architecture_repair" endpoint HTTP
+// response body for the "not_found" error.
+type ContinueAfterArchitectureRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ContinueAfterArchitectureRepairConflictResponseBody is the type of the
+// "highbay" service "continue_after_architecture_repair" endpoint HTTP
+// response body for the "conflict" error.
+type ContinueAfterArchitectureRepairConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ContinueAfterArchitectureRepairUnprocessableResponseBody is the type of the
+// "highbay" service "continue_after_architecture_repair" endpoint HTTP
+// response body for the "unprocessable" error.
+type ContinueAfterArchitectureRepairUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ContinueAfterArchitectureRepairUnavailableResponseBody is the type of the
+// "highbay" service "continue_after_architecture_repair" endpoint HTTP
+// response body for the "unavailable" error.
+type ContinueAfterArchitectureRepairUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ContinueAfterArchitectureRepairForbiddenResponseBody is the type of the
+// "highbay" service "continue_after_architecture_repair" endpoint HTTP
+// response body for the "forbidden" error.
+type ContinueAfterArchitectureRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListProposalImportFilesNotFoundResponseBody is the type of the "highbay"
+// service "list_proposal_import_files" endpoint HTTP response body for the
+// "not_found" error.
+type ListProposalImportFilesNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListProposalImportFilesConflictResponseBody is the type of the "highbay"
+// service "list_proposal_import_files" endpoint HTTP response body for the
+// "conflict" error.
+type ListProposalImportFilesConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListProposalImportFilesUnprocessableResponseBody is the type of the
+// "highbay" service "list_proposal_import_files" endpoint HTTP response body
+// for the "unprocessable" error.
+type ListProposalImportFilesUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListProposalImportFilesUnavailableResponseBody is the type of the "highbay"
+// service "list_proposal_import_files" endpoint HTTP response body for the
+// "unavailable" error.
+type ListProposalImportFilesUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ListProposalImportFilesForbiddenResponseBody is the type of the "highbay"
+// service "list_proposal_import_files" endpoint HTTP response body for the
+// "forbidden" error.
+type ListProposalImportFilesForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetProposalImportFileNotFoundResponseBody is the type of the "highbay"
+// service "get_proposal_import_file" endpoint HTTP response body for the
+// "not_found" error.
+type GetProposalImportFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetProposalImportFileConflictResponseBody is the type of the "highbay"
+// service "get_proposal_import_file" endpoint HTTP response body for the
+// "conflict" error.
+type GetProposalImportFileConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetProposalImportFileUnprocessableResponseBody is the type of the "highbay"
+// service "get_proposal_import_file" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetProposalImportFileUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetProposalImportFileUnavailableResponseBody is the type of the "highbay"
+// service "get_proposal_import_file" endpoint HTTP response body for the
+// "unavailable" error.
+type GetProposalImportFileUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetProposalImportFileForbiddenResponseBody is the type of the "highbay"
+// service "get_proposal_import_file" endpoint HTTP response body for the
+// "forbidden" error.
+type GetProposalImportFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // GetStudioSnapshotNotFoundResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body for the "not_found" error.
 type GetStudioSnapshotNotFoundResponseBody struct {
@@ -18644,7 +19372,7 @@ type CurrentLocalFileResponseBody struct {
 // ServiceImportPathResponseBody is used to define fields on response body
 // types.
 type ServiceImportPathResponseBody struct {
-	// The exact module-relative path to pass to get_service_import_file.
+	// The exact module-relative path to open from the same review.
 	Path *string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
 	// Distinct rule families reported for the file.
 	Categories []string `form:"categories,omitempty" json:"categories,omitempty" xml:"categories,omitempty"`
@@ -18972,6 +19700,9 @@ type WorkspaceChangeResponseBody struct {
 	// How to recover the incomplete review for the exact proposal at
 	// request_revision.
 	ReviewRecovery *ReviewRecoveryResponseBody `form:"review_recovery,omitempty" json:"review_recovery,omitempty" xml:"review_recovery,omitempty"`
+	// What the owner can do about an existing architecture gap before agreeing to
+	// this feature.
+	SeparateRepair *SeparateArchitectureRepairResponseBody `form:"separate_repair,omitempty" json:"separate_repair,omitempty" xml:"separate_repair,omitempty"`
 	// Work status for this exact proposal when the owner keeps it for later.
 	Deferral *ProposalDeferralResponseBody `form:"deferral,omitempty" json:"deferral,omitempty" xml:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
@@ -19000,6 +19731,118 @@ type OwedProposalReviewResponseBody struct {
 type ReviewerConnectionResponseBody struct {
 }
 
+// NoSeparateArchitectureRepairResponseBody is used to define fields on
+// response body types.
+type NoSeparateArchitectureRepairResponseBody struct {
+}
+
+// ArchitectureRepairNeedsFinishedFlowResponseBody is used to define fields on
+// response body types.
+type ArchitectureRepairNeedsFinishedFlowResponseBody struct {
+}
+
+// DrawingReviewStartingCommitResponseBody is used to define fields on response
+// body types.
+type DrawingReviewStartingCommitResponseBody struct {
+	// The exact starting commit shown in the proposal.
+	StartingCommit *string `form:"starting_commit,omitempty" json:"starting_commit,omitempty" xml:"starting_commit,omitempty"`
+}
+
+// DrawingReviewPrerequisiteBlockerResponseBody is used to define fields on
+// response body types.
+type DrawingReviewPrerequisiteBlockerResponseBody struct {
+	// The stored evaluator, test module layout, import inventory, service command,
+	// seeder version or prerequisite read that blocks the review.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// SeparateArchitectureRepairAvailableResponseBody is used to define fields on
+// response body types.
+type SeparateArchitectureRepairAvailableResponseBody struct {
+	// The drawing review this exact proposal offers to start.
+	RepairChangeID *string `form:"repair_change_id,omitempty" json:"repair_change_id,omitempty" xml:"repair_change_id,omitempty"`
+	// Files the separate review will introduce so Highbay can run the checks.
+	// Empty when the starting commit already supplies them.
+	Prerequisites []string `form:"prerequisites,omitempty" json:"prerequisites,omitempty" xml:"prerequisites,omitempty"`
+}
+
+// OpenDrawingReviewResponseBody is used to define fields on response body
+// types.
+type OpenDrawingReviewResponseBody struct {
+	// Whether the owner must first take the review out of the open Build.
+	InOpenBuild *bool `form:"in_open_build,omitempty" json:"in_open_build,omitempty" xml:"in_open_build,omitempty"`
+	// The linked drawing review the owner can open in the workspace.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+}
+
+// OpenDrawingReviewCheckoutResponseBody is used to define fields on response
+// body types.
+type OpenDrawingReviewCheckoutResponseBody struct {
+	// Whether the owner must first take the review out of the open Build.
+	InOpenBuild *bool `form:"in_open_build,omitempty" json:"in_open_build,omitempty" xml:"in_open_build,omitempty"`
+	// The named local branch for this step.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// The exact commit for this step.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// The linked drawing review the owner can open in the workspace.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+}
+
+// ArchitectureRepairChangeResponseBody is used to define fields on response
+// body types.
+type ArchitectureRepairChangeResponseBody struct {
+	// The linked drawing review the owner can open in the workspace.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+}
+
+// ArchitectureRepairLandingResponseBody is used to define fields on response
+// body types.
+type ArchitectureRepairLandingResponseBody struct {
+	// The commit recorded by the reviewed merge. The current branch may have
+	// advanced beyond it.
+	LandedCommit *string `form:"landed_commit,omitempty" json:"landed_commit,omitempty" xml:"landed_commit,omitempty"`
+	// Version of the action on this checkout. Pass it unchanged so a stale page
+	// cannot authorize a different refresh.
+	ContinuationVersion *string `form:"continuation_version,omitempty" json:"continuation_version,omitempty" xml:"continuation_version,omitempty"`
+	// The named local branch for this step.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// The exact commit for this step.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// The linked drawing review the owner can open in the workspace.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+}
+
+// DrawingReviewContinuationResponseBody is used to define fields on response
+// body types.
+type DrawingReviewContinuationResponseBody struct {
+	// Version of the action on this checkout. Pass it unchanged so a stale page
+	// cannot authorize a different refresh.
+	ContinuationVersion *string `form:"continuation_version,omitempty" json:"continuation_version,omitempty" xml:"continuation_version,omitempty"`
+	// The named local branch for this step.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// The exact commit for this step.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// The linked drawing review the owner can open in the workspace.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+}
+
+// DrawingReviewFeatureRefreshResponseBody is used to define fields on response
+// body types.
+type DrawingReviewFeatureRefreshResponseBody struct {
+	// The notice the owner can send again or send after a restart while the
+	// feature waits for the Architect.
+	Notice *string `form:"notice,omitempty" json:"notice,omitempty" xml:"notice,omitempty"`
+	// Version of the action on this checkout. Pass it unchanged so a stale page
+	// cannot authorize a different refresh.
+	ContinuationVersion *string `form:"continuation_version,omitempty" json:"continuation_version,omitempty" xml:"continuation_version,omitempty"`
+	// The named local branch for this step.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// The exact commit for this step.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// The linked drawing review the owner can open in the workspace.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+}
+
 // ProposalDeferralResponseBody is used to define fields on response body types.
 type ProposalDeferralResponseBody struct {
 	// Decision keys and ambiguity IDs still available to answer on this proposal.
@@ -19013,7 +19856,8 @@ type ProposalDeferralResponseBody struct {
 // BriefDeliveryResponseBody is used to define fields on response body types.
 type BriefDeliveryResponseBody struct {
 	// Number of existing service boundary exceptions the owner chose to keep at
-	// the starting commit. Present only for leave_as_is.
+	// the passing baseline they reviewed. This count describes that review when
+	// the request continues on a newer commit. Present only for leave_as_is.
 	KeptServiceImports *int `form:"kept_service_imports,omitempty" json:"kept_service_imports,omitempty" xml:"kept_service_imports,omitempty"`
 	// Notification progress. Saved means the person saved the request with these
 	// choices without planning or starting it: nothing runs and the Architect is
@@ -19124,9 +19968,9 @@ type CurrentDesignSourceResponseBody struct {
 // WorkspaceAttentionResponseBody is used to define fields on response body
 // types.
 type WorkspaceAttentionResponseBody struct {
-	// The proposal ready for agreement, incomplete review to retry, design
-	// question, Design update, agent request, person question, working copy
-	// review, or passing verdict.
+	// The proposal waiting for Agreement or an architecture choice, incomplete
+	// review to retry, design question, Design update, agent request, person
+	// question, working copy review, or passing verdict.
 	Request *WorkspaceRequestResponseBody `form:"request,omitempty" json:"request,omitempty" xml:"request,omitempty"`
 }
 
@@ -20342,6 +21186,10 @@ type ChangeSummaryResponseBody struct {
 	// change, while it waits for the user to adopt or decline it; absent
 	// otherwise. status and request_revision describe the revision in force.
 	ProposedRevision *string `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// For the Architect, the work to refresh this proposal after the owner
+	// continued from its drawing review. Absent when the refresh cannot proceed on
+	// the checked-out commit or its revised proposal has been saved.
+	DrawingRefresh *PendingDrawingRefreshResponseBody `form:"drawing_refresh,omitempty" json:"drawing_refresh,omitempty" xml:"drawing_refresh,omitempty"`
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt *string `form:"saved_at,omitempty" json:"saved_at,omitempty" xml:"saved_at,omitempty"`
 }
@@ -20367,6 +21215,13 @@ type VerificationRunSummaryResponseBody struct {
 	// known after the suite declares it. In a run summary or attempt, this field
 	// is present exactly when state is running.
 	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+}
+
+// PendingDrawingRefreshResponseBody is used to define fields on response body
+// types.
+type PendingDrawingRefreshResponseBody struct {
+	// The project commit the owner authorized for the refreshed proposal.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 }
 
 // DesigningChangeResponseBody is used to define fields on response body types.
@@ -20743,6 +21598,58 @@ type RepositoryDocumentFolderResponseBody struct {
 	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
 	// Additional paths directly in this folder.
 	Count *int `form:"count,omitempty" json:"count,omitempty" xml:"count,omitempty"`
+}
+
+// RepairDrawingEvidenceResponseBody is used to define fields on response body
+// types.
+type RepairDrawingEvidenceResponseBody struct {
+	// The feature proposal whose exact starting design established the repair.
+	Proposal *StudioSourceRevisionResponseBody `form:"proposal,omitempty" json:"proposal,omitempty" xml:"proposal,omitempty"`
+	// First references for the missing drawings, service containers, and
+	// connections. Open an item for its full keys or continue the catalog if a
+	// cursor is present.
+	Gaps *DesignEvidencePageResponseBody `form:"gaps,omitempty" json:"gaps,omitempty" xml:"gaps,omitempty"`
+	// The writable design source for this drawing review, prepared from its
+	// starting commit. Only the Architect receives this path.
+	DraftFolder *string `form:"draft_folder,omitempty" json:"draft_folder,omitempty" xml:"draft_folder,omitempty"`
+}
+
+// StudioSourceRevisionResponseBody is used to define fields on response body
+// types.
+type StudioSourceRevisionResponseBody struct {
+	// Change Card that owns the saved Go files.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact saved revision displayed in the workspace.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+}
+
+// DesignEvidencePageResponseBody is used to define fields on response body
+// types.
+type DesignEvidencePageResponseBody struct {
+	// References to items in this page.
+	Items []*DesignEvidenceReferenceResponseBody `form:"items,omitempty" json:"items,omitempty" xml:"items,omitempty"`
+	// Continuation for this collection and scope. Absent at the end.
+	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
+}
+
+// DesignEvidenceReferenceResponseBody is used to define fields on response
+// body types.
+type DesignEvidenceReferenceResponseBody struct {
+	// Collection containing the item.
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// Owner-issued identity to pass unchanged when opening this item.
+	Reference *string `form:"reference,omitempty" json:"reference,omitempty" xml:"reference,omitempty"`
+	// Authored or server-assigned key, when it fits in the index page.
+	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
+	// Enclosing Flow, service or container key, when applicable and it fits in the
+	// index page.
+	Scope *string `form:"scope,omitempty" json:"scope,omitempty" xml:"scope,omitempty"`
+	// Short item label, when it fits in the index page.
+	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
+	// Flow coverage in generated Story tests, when the item is a Flow.
+	Verification *string `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
+	// Number of Examples declared on the Flow.
+	ExampleCount *int `form:"example_count,omitempty" json:"example_count,omitempty" xml:"example_count,omitempty"`
 }
 
 // TestRepairProgressResponseBody is used to define fields on response body
@@ -21981,13 +22888,12 @@ type DecisionAnswerStateResponseBody struct {
 type StudioAgreementReadinessResponseBody struct {
 	// Server verdict on what Agreement actions the person can take.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// Conditions ordered by priority: unfinished Design updates, user choices
-	// (decision, review_note), evaluation state (evaluation_failed,
-	// evaluation_running, evaluation_not_run), team obligations (defect,
-	// diagnostic, missing_specification, missing_flow_or_example), and
-	// skeptic_running only when no other blocker exists.
+	// The conditions the owner and team must resolve before Agreement, in the
+	// order Highbay reports them. The pending review appears alone or alongside an
+	// architecture choice the owner can make in the same confirmation.
 	Blockers []*StudioAgreementBlockerResponseBody `form:"blockers,omitempty" json:"blockers,omitempty" xml:"blockers,omitempty"`
-	// Exact review the person can waive when state is skeptic_running.
+	// Exact review assigned to the proposal when the owner can waive it, either
+	// alone or in the same confirmation as the architecture choice.
 	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 }
 
@@ -21996,11 +22902,54 @@ type StudioAgreementReadinessResponseBody struct {
 type StudioAgreementBlockerResponseBody struct {
 	// Blocker category.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
-	// Design update ID, decision key, Skeptic finding ID, service key, or
-	// diagnostic target key when applicable.
+	// Design update ID, linked drawing review ID, decision key, Skeptic finding
+	// ID, service key, or diagnostic target key when applicable.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Plain-English explanation of what needs attention before Agreement.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ProposalArchitectureResponseBody is used to define fields on response body
+// types.
+type ProposalArchitectureResponseBody struct {
+	// Authored coverage at the repository commit the proposal was based on.
+	Original *ArchitectureCoverageResponseBody `form:"original,omitempty" json:"original,omitempty" xml:"original,omitempty"`
+	// Authored coverage the proposal provides.
+	Proposed *ArchitectureCoverageResponseBody `form:"proposed,omitempty" json:"proposed,omitempty" xml:"proposed,omitempty"`
+	// Relevant authored System context and Landscape views to open in this
+	// proposal's Architecture.
+	SystemContextViewKeys []string `form:"system_context_view_keys,omitempty" json:"system_context_view_keys,omitempty" xml:"system_context_view_keys,omitempty"`
+	// Relevant authored Services views to open in this proposal's Architecture.
+	ServicesViewKeys []string `form:"services_view_keys,omitempty" json:"services_view_keys,omitempty" xml:"services_view_keys,omitempty"`
+	// Outcome of checking which committed source findings the proposal introduces.
+	InheritedImports *ProposalImportComparisonResponseBody `form:"inherited_imports,omitempty" json:"inherited_imports,omitempty" xml:"inherited_imports,omitempty"`
+	// What the owner can do about an existing architecture gap before agreeing to
+	// this feature.
+	SeparateRepair *SeparateArchitectureRepairResponseBody `form:"separate_repair,omitempty" json:"separate_repair,omitempty" xml:"separate_repair,omitempty"`
+}
+
+// ArchitectureCoverageResponseBody is used to define fields on response body
+// types.
+type ArchitectureCoverageResponseBody struct {
+	// Whether authored System context or Landscape drawings together show each
+	// owning system and its modeled connections to outside people and systems.
+	SystemContext *string `form:"system_context,omitempty" json:"system_context,omitempty" xml:"system_context,omitempty"`
+	// Whether authored Services drawings together show the relevant service
+	// containers and their modeled connections within each owning system's scope.
+	Services *string `form:"services,omitempty" json:"services,omitempty" xml:"services,omitempty"`
+}
+
+// InheritedImportCountResponseBody is used to define fields on response body
+// types.
+type InheritedImportCountResponseBody struct {
+	// Number of findings the proposed boundaries add, including repeated imports
+	// in a file. Zero means the completed comparison found none.
+	Occurrences *int `form:"occurrences,omitempty" json:"occurrences,omitempty" xml:"occurrences,omitempty"`
+}
+
+// ImportComparisonUnavailableResponseBody is used to define fields on response
+// body types.
+type ImportComparisonUnavailableResponseBody struct {
 }
 
 // TraceTickResponseBody is used to define fields on response body types.
@@ -22502,15 +23451,6 @@ type GoaTypeSourceResponseBody struct {
 	Definition *GoSourceLocationResponseBody `form:"definition,omitempty" json:"definition,omitempty" xml:"definition,omitempty"`
 }
 
-// StudioSourceRevisionResponseBody is used to define fields on response body
-// types.
-type StudioSourceRevisionResponseBody struct {
-	// Change Card that owns the saved Go files.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Exact saved revision displayed in the workspace.
-	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-}
-
 // DecisionAnswerReceiptResponseBody is used to define fields on response body
 // types.
 type DecisionAnswerReceiptResponseBody struct {
@@ -22642,10 +23582,11 @@ type DesignUpdateWorkApplyingResponseBody struct {
 	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
 	// Current revision on which to prepare the result.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// How the Architect publishes this update. A Design change request uses
-	// refresh_design_update on the assigned source. Other updates use
-	// refresh_story first when they affect the evaluated design. With either
-	// refresh, pass its succeeded op_id to revise_change.
+	// How the Architect publishes this update. Design change requests and
+	// evaluated updates to a separate drawing review use refresh_design_update on
+	// the assigned source. Other updates use refresh_story first when they affect
+	// the evaluated design. With either refresh, pass its succeeded op_id to
+	// revise_change.
 	ApplyWith *string `form:"apply_with,omitempty" json:"apply_with,omitempty" xml:"apply_with,omitempty"`
 	// Local, private source folder. When apply_with is
 	// refresh_design_update_then_revise_change, make the requested edits in this
@@ -22830,6 +23771,11 @@ type AcceptanceExampleRequestBody struct {
 	ExpectedOutcome string `form:"expected_outcome" json:"expected_outcome" xml:"expected_outcome"`
 	// Evaluator check classification (deterministic or model_judged).
 	VerificationKind string `form:"verification_kind" json:"verification_kind" xml:"verification_kind"`
+}
+
+// KeepProposalArchitectureRequestBody is used to define fields on request body
+// types.
+type KeepProposalArchitectureRequestBody struct {
 }
 
 // DesignSnapshotRequestBody is used to define fields on request body types.
@@ -34954,6 +35900,319 @@ func (u *ProjectCheckOutcomeResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ProposalImportComparisonResponseBody holds exactly one of its branch values.
+type ProposalImportComparisonResponseBody struct {
+	kind        ProposalImportComparisonResponseBodyKind
+	checked     *InheritedImportCountResponseBody
+	unavailable *ImportComparisonUnavailableResponseBody
+}
+
+// ProposalImportComparisonResponseBodyKind records which ProposalImportComparisonResponseBody branch is selected.
+type ProposalImportComparisonResponseBodyKind string
+
+const (
+	// ProposalImportComparisonResponseBodyKindChecked identifies the checked branch.
+	ProposalImportComparisonResponseBodyKindChecked ProposalImportComparisonResponseBodyKind = "checked"
+	// ProposalImportComparisonResponseBodyKindUnavailable identifies the unavailable branch.
+	ProposalImportComparisonResponseBodyKindUnavailable ProposalImportComparisonResponseBodyKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u ProposalImportComparisonResponseBody) Kind() ProposalImportComparisonResponseBodyKind {
+	return u.kind
+}
+
+// NewProposalImportComparisonResponseBodyChecked constructs ProposalImportComparisonResponseBody with the checked branch set.
+func NewProposalImportComparisonResponseBodyChecked(v *InheritedImportCountResponseBody) ProposalImportComparisonResponseBody {
+	return ProposalImportComparisonResponseBody{
+		kind:    ProposalImportComparisonResponseBodyKindChecked,
+		checked: v,
+	}
+}
+
+// AsChecked returns the value when the checked branch is selected.
+func (u ProposalImportComparisonResponseBody) AsChecked() (_ *InheritedImportCountResponseBody, ok bool) {
+	if u.kind != ProposalImportComparisonResponseBodyKindChecked {
+		return
+	}
+	return u.checked, true
+}
+
+// SetChecked selects the checked branch and stores v.
+func (u *ProposalImportComparisonResponseBody) SetChecked(v *InheritedImportCountResponseBody) {
+	*u = ProposalImportComparisonResponseBody{
+		kind:    ProposalImportComparisonResponseBodyKindChecked,
+		checked: v,
+	}
+}
+
+// NewProposalImportComparisonResponseBodyUnavailable constructs ProposalImportComparisonResponseBody with the unavailable branch set.
+func NewProposalImportComparisonResponseBodyUnavailable(v *ImportComparisonUnavailableResponseBody) ProposalImportComparisonResponseBody {
+	return ProposalImportComparisonResponseBody{
+		kind:        ProposalImportComparisonResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u ProposalImportComparisonResponseBody) AsUnavailable() (_ *ImportComparisonUnavailableResponseBody, ok bool) {
+	if u.kind != ProposalImportComparisonResponseBodyKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *ProposalImportComparisonResponseBody) SetUnavailable(v *ImportComparisonUnavailableResponseBody) {
+	*u = ProposalImportComparisonResponseBody{
+		kind:        ProposalImportComparisonResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ProposalImportComparisonResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ProposalImportComparisonResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(ProposalImportComparisonResponseBodyKindChecked),
+			string(ProposalImportComparisonResponseBodyKindUnavailable),
+		})
+	case ProposalImportComparisonResponseBodyKindChecked:
+		if u.checked == nil {
+			return nil, goa.MissingFieldError("value", "ProposalImportComparisonResponseBody")
+		}
+		return u.checked, nil
+	case ProposalImportComparisonResponseBodyKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "ProposalImportComparisonResponseBody")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(ProposalImportComparisonResponseBodyKindChecked),
+			string(ProposalImportComparisonResponseBodyKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u ProposalImportComparisonResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *ProposalImportComparisonResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "ProposalImportComparisonResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(ProposalImportComparisonResponseBodyKindChecked):
+		var v *InheritedImportCountResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChecked(v)
+	case string(ProposalImportComparisonResponseBodyKindUnavailable):
+		var v *ImportComparisonUnavailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "ProposalImportComparisonResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(ProposalImportComparisonResponseBodyKindChecked),
+			string(ProposalImportComparisonResponseBodyKindUnavailable),
+		})
+	}
+	return nil
+}
+
+// ProposalImportSourceResponseBody holds exactly one of its branch values.
+type ProposalImportSourceResponseBody struct {
+	kind    ProposalImportSourceResponseBodyKind
+	source  *CheckedSourceResponseBody
+	omitted string
+}
+
+// ProposalImportSourceResponseBodyKind records which ProposalImportSourceResponseBody branch is selected.
+type ProposalImportSourceResponseBodyKind string
+
+const (
+	// ProposalImportSourceResponseBodyKindSource identifies the source branch.
+	ProposalImportSourceResponseBodyKindSource ProposalImportSourceResponseBodyKind = "source"
+	// ProposalImportSourceResponseBodyKindOmitted identifies the omitted branch.
+	ProposalImportSourceResponseBodyKindOmitted ProposalImportSourceResponseBodyKind = "omitted"
+)
+
+// Kind returns the selected branch.
+func (u ProposalImportSourceResponseBody) Kind() ProposalImportSourceResponseBodyKind {
+	return u.kind
+}
+
+// NewProposalImportSourceResponseBodySource constructs ProposalImportSourceResponseBody with the source branch set.
+func NewProposalImportSourceResponseBodySource(v *CheckedSourceResponseBody) ProposalImportSourceResponseBody {
+	return ProposalImportSourceResponseBody{
+		kind:   ProposalImportSourceResponseBodyKindSource,
+		source: v,
+	}
+}
+
+// AsSource returns the value when the source branch is selected.
+func (u ProposalImportSourceResponseBody) AsSource() (_ *CheckedSourceResponseBody, ok bool) {
+	if u.kind != ProposalImportSourceResponseBodyKindSource {
+		return
+	}
+	return u.source, true
+}
+
+// SetSource selects the source branch and stores v.
+func (u *ProposalImportSourceResponseBody) SetSource(v *CheckedSourceResponseBody) {
+	*u = ProposalImportSourceResponseBody{
+		kind:   ProposalImportSourceResponseBodyKindSource,
+		source: v,
+	}
+}
+
+// NewProposalImportSourceResponseBodyOmitted constructs ProposalImportSourceResponseBody with the omitted branch set.
+func NewProposalImportSourceResponseBodyOmitted(v string) ProposalImportSourceResponseBody {
+	return ProposalImportSourceResponseBody{
+		kind:    ProposalImportSourceResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// AsOmitted returns the value when the omitted branch is selected.
+func (u ProposalImportSourceResponseBody) AsOmitted() (_ string, ok bool) {
+	if u.kind != ProposalImportSourceResponseBodyKindOmitted {
+		return
+	}
+	return u.omitted, true
+}
+
+// SetOmitted selects the omitted branch and stores v.
+func (u *ProposalImportSourceResponseBody) SetOmitted(v string) {
+	*u = ProposalImportSourceResponseBody{
+		kind:    ProposalImportSourceResponseBodyKindOmitted,
+		omitted: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ProposalImportSourceResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ProposalImportSourceResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(ProposalImportSourceResponseBodyKindSource),
+			string(ProposalImportSourceResponseBodyKindOmitted),
+		})
+	case ProposalImportSourceResponseBodyKindSource:
+		if u.source == nil {
+			return nil, goa.MissingFieldError("value", "ProposalImportSourceResponseBody")
+		}
+		return u.source, nil
+	case ProposalImportSourceResponseBodyKindOmitted:
+		return u.omitted, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(ProposalImportSourceResponseBodyKindSource),
+			string(ProposalImportSourceResponseBodyKindOmitted),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u ProposalImportSourceResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *ProposalImportSourceResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "ProposalImportSourceResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(ProposalImportSourceResponseBodyKindSource):
+		var v *CheckedSourceResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSource(v)
+	case string(ProposalImportSourceResponseBodyKindOmitted):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOmitted(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "ProposalImportSourceResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(ProposalImportSourceResponseBodyKindSource),
+			string(ProposalImportSourceResponseBodyKindOmitted),
+		})
+	}
+	return nil
+}
+
 // QuestionAnswerResponseResponseBody holds exactly one of its branch values.
 type QuestionAnswerResponseResponseBody struct {
 	kind   QuestionAnswerResponseResponseBodyKind
@@ -39082,6 +40341,656 @@ func (u *SavedServiceRecheckResponseBody) UnmarshalJSON(data []byte) error {
 			string(SavedServiceRecheckResponseBodyKindKeep),
 			string(SavedServiceRecheckResponseBodyKindOmit),
 			string(SavedServiceRecheckResponseBodyKindChoose),
+		})
+	}
+	return nil
+}
+
+// SeparateArchitectureRepairResponseBody holds exactly one of its branch values.
+type SeparateArchitectureRepairResponseBody struct {
+	kind                    SeparateArchitectureRepairResponseBodyKind
+	unavailable             *NoSeparateArchitectureRepairResponseBody
+	needsFinishedFlow       *ArchitectureRepairNeedsFinishedFlowResponseBody
+	startingCheckoutChanged *DrawingReviewStartingCommitResponseBody
+	blocked                 *DrawingReviewPrerequisiteBlockerResponseBody
+	available               *SeparateArchitectureRepairAvailableResponseBody
+	waiting                 *OpenDrawingReviewResponseBody
+	checkoutChanged         *OpenDrawingReviewCheckoutResponseBody
+	mergePending            *ArchitectureRepairChangeResponseBody
+	landingUnavailable      *ArchitectureRepairChangeResponseBody
+	checkoutRequired        *ArchitectureRepairChangeResponseBody
+	readyToContinue         *ArchitectureRepairLandingResponseBody
+	externalMerge           *DrawingReviewContinuationResponseBody
+	newCheckout             *DrawingReviewContinuationResponseBody
+	revisingFeature         *DrawingReviewFeatureRefreshResponseBody
+}
+
+// SeparateArchitectureRepairResponseBodyKind records which SeparateArchitectureRepairResponseBody branch is selected.
+type SeparateArchitectureRepairResponseBodyKind string
+
+const (
+	// SeparateArchitectureRepairResponseBodyKindUnavailable identifies the unavailable branch.
+	SeparateArchitectureRepairResponseBodyKindUnavailable SeparateArchitectureRepairResponseBodyKind = "unavailable"
+	// SeparateArchitectureRepairResponseBodyKindNeedsFinishedFlow identifies the needs_finished_flow branch.
+	SeparateArchitectureRepairResponseBodyKindNeedsFinishedFlow SeparateArchitectureRepairResponseBodyKind = "needs_finished_flow"
+	// SeparateArchitectureRepairResponseBodyKindStartingCheckoutChanged identifies the starting_checkout_changed branch.
+	SeparateArchitectureRepairResponseBodyKindStartingCheckoutChanged SeparateArchitectureRepairResponseBodyKind = "starting_checkout_changed"
+	// SeparateArchitectureRepairResponseBodyKindBlocked identifies the blocked branch.
+	SeparateArchitectureRepairResponseBodyKindBlocked SeparateArchitectureRepairResponseBodyKind = "blocked"
+	// SeparateArchitectureRepairResponseBodyKindAvailable identifies the available branch.
+	SeparateArchitectureRepairResponseBodyKindAvailable SeparateArchitectureRepairResponseBodyKind = "available"
+	// SeparateArchitectureRepairResponseBodyKindWaiting identifies the waiting branch.
+	SeparateArchitectureRepairResponseBodyKindWaiting SeparateArchitectureRepairResponseBodyKind = "waiting"
+	// SeparateArchitectureRepairResponseBodyKindCheckoutChanged identifies the checkout_changed branch.
+	SeparateArchitectureRepairResponseBodyKindCheckoutChanged SeparateArchitectureRepairResponseBodyKind = "checkout_changed"
+	// SeparateArchitectureRepairResponseBodyKindMergePending identifies the merge_pending branch.
+	SeparateArchitectureRepairResponseBodyKindMergePending SeparateArchitectureRepairResponseBodyKind = "merge_pending"
+	// SeparateArchitectureRepairResponseBodyKindLandingUnavailable identifies the landing_unavailable branch.
+	SeparateArchitectureRepairResponseBodyKindLandingUnavailable SeparateArchitectureRepairResponseBodyKind = "landing_unavailable"
+	// SeparateArchitectureRepairResponseBodyKindCheckoutRequired identifies the checkout_required branch.
+	SeparateArchitectureRepairResponseBodyKindCheckoutRequired SeparateArchitectureRepairResponseBodyKind = "checkout_required"
+	// SeparateArchitectureRepairResponseBodyKindReadyToContinue identifies the ready_to_continue branch.
+	SeparateArchitectureRepairResponseBodyKindReadyToContinue SeparateArchitectureRepairResponseBodyKind = "ready_to_continue"
+	// SeparateArchitectureRepairResponseBodyKindExternalMerge identifies the external_merge branch.
+	SeparateArchitectureRepairResponseBodyKindExternalMerge SeparateArchitectureRepairResponseBodyKind = "external_merge"
+	// SeparateArchitectureRepairResponseBodyKindNewCheckout identifies the new_checkout branch.
+	SeparateArchitectureRepairResponseBodyKindNewCheckout SeparateArchitectureRepairResponseBodyKind = "new_checkout"
+	// SeparateArchitectureRepairResponseBodyKindRevisingFeature identifies the revising_feature branch.
+	SeparateArchitectureRepairResponseBodyKindRevisingFeature SeparateArchitectureRepairResponseBodyKind = "revising_feature"
+)
+
+// Kind returns the selected branch.
+func (u SeparateArchitectureRepairResponseBody) Kind() SeparateArchitectureRepairResponseBodyKind {
+	return u.kind
+}
+
+// NewSeparateArchitectureRepairResponseBodyUnavailable constructs SeparateArchitectureRepairResponseBody with the unavailable branch set.
+func NewSeparateArchitectureRepairResponseBodyUnavailable(v *NoSeparateArchitectureRepairResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:        SeparateArchitectureRepairResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsUnavailable() (_ *NoSeparateArchitectureRepairResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetUnavailable(v *NoSeparateArchitectureRepairResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:        SeparateArchitectureRepairResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// NewSeparateArchitectureRepairResponseBodyNeedsFinishedFlow constructs SeparateArchitectureRepairResponseBody with the needs_finished_flow branch set.
+func NewSeparateArchitectureRepairResponseBodyNeedsFinishedFlow(v *ArchitectureRepairNeedsFinishedFlowResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:              SeparateArchitectureRepairResponseBodyKindNeedsFinishedFlow,
+		needsFinishedFlow: v,
+	}
+}
+
+// AsNeedsFinishedFlow returns the value when the needs_finished_flow branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsNeedsFinishedFlow() (_ *ArchitectureRepairNeedsFinishedFlowResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindNeedsFinishedFlow {
+		return
+	}
+	return u.needsFinishedFlow, true
+}
+
+// SetNeedsFinishedFlow selects the needs_finished_flow branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetNeedsFinishedFlow(v *ArchitectureRepairNeedsFinishedFlowResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:              SeparateArchitectureRepairResponseBodyKindNeedsFinishedFlow,
+		needsFinishedFlow: v,
+	}
+}
+
+// NewSeparateArchitectureRepairResponseBodyStartingCheckoutChanged constructs SeparateArchitectureRepairResponseBody with the starting_checkout_changed branch set.
+func NewSeparateArchitectureRepairResponseBodyStartingCheckoutChanged(v *DrawingReviewStartingCommitResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:                    SeparateArchitectureRepairResponseBodyKindStartingCheckoutChanged,
+		startingCheckoutChanged: v,
+	}
+}
+
+// AsStartingCheckoutChanged returns the value when the starting_checkout_changed branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsStartingCheckoutChanged() (_ *DrawingReviewStartingCommitResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindStartingCheckoutChanged {
+		return
+	}
+	return u.startingCheckoutChanged, true
+}
+
+// SetStartingCheckoutChanged selects the starting_checkout_changed branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetStartingCheckoutChanged(v *DrawingReviewStartingCommitResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:                    SeparateArchitectureRepairResponseBodyKindStartingCheckoutChanged,
+		startingCheckoutChanged: v,
+	}
+}
+
+// NewSeparateArchitectureRepairResponseBodyBlocked constructs SeparateArchitectureRepairResponseBody with the blocked branch set.
+func NewSeparateArchitectureRepairResponseBodyBlocked(v *DrawingReviewPrerequisiteBlockerResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:    SeparateArchitectureRepairResponseBodyKindBlocked,
+		blocked: v,
+	}
+}
+
+// AsBlocked returns the value when the blocked branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsBlocked() (_ *DrawingReviewPrerequisiteBlockerResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindBlocked {
+		return
+	}
+	return u.blocked, true
+}
+
+// SetBlocked selects the blocked branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetBlocked(v *DrawingReviewPrerequisiteBlockerResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:    SeparateArchitectureRepairResponseBodyKindBlocked,
+		blocked: v,
+	}
+}
+
+// NewSeparateArchitectureRepairResponseBodyAvailable constructs SeparateArchitectureRepairResponseBody with the available branch set.
+func NewSeparateArchitectureRepairResponseBodyAvailable(v *SeparateArchitectureRepairAvailableResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:      SeparateArchitectureRepairResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// AsAvailable returns the value when the available branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsAvailable() (_ *SeparateArchitectureRepairAvailableResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindAvailable {
+		return
+	}
+	return u.available, true
+}
+
+// SetAvailable selects the available branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetAvailable(v *SeparateArchitectureRepairAvailableResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:      SeparateArchitectureRepairResponseBodyKindAvailable,
+		available: v,
+	}
+}
+
+// NewSeparateArchitectureRepairResponseBodyWaiting constructs SeparateArchitectureRepairResponseBody with the waiting branch set.
+func NewSeparateArchitectureRepairResponseBodyWaiting(v *OpenDrawingReviewResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:    SeparateArchitectureRepairResponseBodyKindWaiting,
+		waiting: v,
+	}
+}
+
+// AsWaiting returns the value when the waiting branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsWaiting() (_ *OpenDrawingReviewResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindWaiting {
+		return
+	}
+	return u.waiting, true
+}
+
+// SetWaiting selects the waiting branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetWaiting(v *OpenDrawingReviewResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:    SeparateArchitectureRepairResponseBodyKindWaiting,
+		waiting: v,
+	}
+}
+
+// NewSeparateArchitectureRepairResponseBodyCheckoutChanged constructs SeparateArchitectureRepairResponseBody with the checkout_changed branch set.
+func NewSeparateArchitectureRepairResponseBodyCheckoutChanged(v *OpenDrawingReviewCheckoutResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:            SeparateArchitectureRepairResponseBodyKindCheckoutChanged,
+		checkoutChanged: v,
+	}
+}
+
+// AsCheckoutChanged returns the value when the checkout_changed branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsCheckoutChanged() (_ *OpenDrawingReviewCheckoutResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindCheckoutChanged {
+		return
+	}
+	return u.checkoutChanged, true
+}
+
+// SetCheckoutChanged selects the checkout_changed branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetCheckoutChanged(v *OpenDrawingReviewCheckoutResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:            SeparateArchitectureRepairResponseBodyKindCheckoutChanged,
+		checkoutChanged: v,
+	}
+}
+
+// NewSeparateArchitectureRepairResponseBodyMergePending constructs SeparateArchitectureRepairResponseBody with the merge_pending branch set.
+func NewSeparateArchitectureRepairResponseBodyMergePending(v *ArchitectureRepairChangeResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:         SeparateArchitectureRepairResponseBodyKindMergePending,
+		mergePending: v,
+	}
+}
+
+// AsMergePending returns the value when the merge_pending branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsMergePending() (_ *ArchitectureRepairChangeResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindMergePending {
+		return
+	}
+	return u.mergePending, true
+}
+
+// SetMergePending selects the merge_pending branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetMergePending(v *ArchitectureRepairChangeResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:         SeparateArchitectureRepairResponseBodyKindMergePending,
+		mergePending: v,
+	}
+}
+
+// NewSeparateArchitectureRepairResponseBodyLandingUnavailable constructs SeparateArchitectureRepairResponseBody with the landing_unavailable branch set.
+func NewSeparateArchitectureRepairResponseBodyLandingUnavailable(v *ArchitectureRepairChangeResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:               SeparateArchitectureRepairResponseBodyKindLandingUnavailable,
+		landingUnavailable: v,
+	}
+}
+
+// AsLandingUnavailable returns the value when the landing_unavailable branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsLandingUnavailable() (_ *ArchitectureRepairChangeResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindLandingUnavailable {
+		return
+	}
+	return u.landingUnavailable, true
+}
+
+// SetLandingUnavailable selects the landing_unavailable branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetLandingUnavailable(v *ArchitectureRepairChangeResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:               SeparateArchitectureRepairResponseBodyKindLandingUnavailable,
+		landingUnavailable: v,
+	}
+}
+
+// NewSeparateArchitectureRepairResponseBodyCheckoutRequired constructs SeparateArchitectureRepairResponseBody with the checkout_required branch set.
+func NewSeparateArchitectureRepairResponseBodyCheckoutRequired(v *ArchitectureRepairChangeResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:             SeparateArchitectureRepairResponseBodyKindCheckoutRequired,
+		checkoutRequired: v,
+	}
+}
+
+// AsCheckoutRequired returns the value when the checkout_required branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsCheckoutRequired() (_ *ArchitectureRepairChangeResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindCheckoutRequired {
+		return
+	}
+	return u.checkoutRequired, true
+}
+
+// SetCheckoutRequired selects the checkout_required branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetCheckoutRequired(v *ArchitectureRepairChangeResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:             SeparateArchitectureRepairResponseBodyKindCheckoutRequired,
+		checkoutRequired: v,
+	}
+}
+
+// NewSeparateArchitectureRepairResponseBodyReadyToContinue constructs SeparateArchitectureRepairResponseBody with the ready_to_continue branch set.
+func NewSeparateArchitectureRepairResponseBodyReadyToContinue(v *ArchitectureRepairLandingResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:            SeparateArchitectureRepairResponseBodyKindReadyToContinue,
+		readyToContinue: v,
+	}
+}
+
+// AsReadyToContinue returns the value when the ready_to_continue branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsReadyToContinue() (_ *ArchitectureRepairLandingResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindReadyToContinue {
+		return
+	}
+	return u.readyToContinue, true
+}
+
+// SetReadyToContinue selects the ready_to_continue branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetReadyToContinue(v *ArchitectureRepairLandingResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:            SeparateArchitectureRepairResponseBodyKindReadyToContinue,
+		readyToContinue: v,
+	}
+}
+
+// NewSeparateArchitectureRepairResponseBodyExternalMerge constructs SeparateArchitectureRepairResponseBody with the external_merge branch set.
+func NewSeparateArchitectureRepairResponseBodyExternalMerge(v *DrawingReviewContinuationResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:          SeparateArchitectureRepairResponseBodyKindExternalMerge,
+		externalMerge: v,
+	}
+}
+
+// AsExternalMerge returns the value when the external_merge branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsExternalMerge() (_ *DrawingReviewContinuationResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindExternalMerge {
+		return
+	}
+	return u.externalMerge, true
+}
+
+// SetExternalMerge selects the external_merge branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetExternalMerge(v *DrawingReviewContinuationResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:          SeparateArchitectureRepairResponseBodyKindExternalMerge,
+		externalMerge: v,
+	}
+}
+
+// NewSeparateArchitectureRepairResponseBodyNewCheckout constructs SeparateArchitectureRepairResponseBody with the new_checkout branch set.
+func NewSeparateArchitectureRepairResponseBodyNewCheckout(v *DrawingReviewContinuationResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:        SeparateArchitectureRepairResponseBodyKindNewCheckout,
+		newCheckout: v,
+	}
+}
+
+// AsNewCheckout returns the value when the new_checkout branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsNewCheckout() (_ *DrawingReviewContinuationResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindNewCheckout {
+		return
+	}
+	return u.newCheckout, true
+}
+
+// SetNewCheckout selects the new_checkout branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetNewCheckout(v *DrawingReviewContinuationResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:        SeparateArchitectureRepairResponseBodyKindNewCheckout,
+		newCheckout: v,
+	}
+}
+
+// NewSeparateArchitectureRepairResponseBodyRevisingFeature constructs SeparateArchitectureRepairResponseBody with the revising_feature branch set.
+func NewSeparateArchitectureRepairResponseBodyRevisingFeature(v *DrawingReviewFeatureRefreshResponseBody) SeparateArchitectureRepairResponseBody {
+	return SeparateArchitectureRepairResponseBody{
+		kind:            SeparateArchitectureRepairResponseBodyKindRevisingFeature,
+		revisingFeature: v,
+	}
+}
+
+// AsRevisingFeature returns the value when the revising_feature branch is selected.
+func (u SeparateArchitectureRepairResponseBody) AsRevisingFeature() (_ *DrawingReviewFeatureRefreshResponseBody, ok bool) {
+	if u.kind != SeparateArchitectureRepairResponseBodyKindRevisingFeature {
+		return
+	}
+	return u.revisingFeature, true
+}
+
+// SetRevisingFeature selects the revising_feature branch and stores v.
+func (u *SeparateArchitectureRepairResponseBody) SetRevisingFeature(v *DrawingReviewFeatureRefreshResponseBody) {
+	*u = SeparateArchitectureRepairResponseBody{
+		kind:            SeparateArchitectureRepairResponseBodyKindRevisingFeature,
+		revisingFeature: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u SeparateArchitectureRepairResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u SeparateArchitectureRepairResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(SeparateArchitectureRepairResponseBodyKindUnavailable),
+			string(SeparateArchitectureRepairResponseBodyKindNeedsFinishedFlow),
+			string(SeparateArchitectureRepairResponseBodyKindStartingCheckoutChanged),
+			string(SeparateArchitectureRepairResponseBodyKindBlocked),
+			string(SeparateArchitectureRepairResponseBodyKindAvailable),
+			string(SeparateArchitectureRepairResponseBodyKindWaiting),
+			string(SeparateArchitectureRepairResponseBodyKindCheckoutChanged),
+			string(SeparateArchitectureRepairResponseBodyKindMergePending),
+			string(SeparateArchitectureRepairResponseBodyKindLandingUnavailable),
+			string(SeparateArchitectureRepairResponseBodyKindCheckoutRequired),
+			string(SeparateArchitectureRepairResponseBodyKindReadyToContinue),
+			string(SeparateArchitectureRepairResponseBodyKindExternalMerge),
+			string(SeparateArchitectureRepairResponseBodyKindNewCheckout),
+			string(SeparateArchitectureRepairResponseBodyKindRevisingFeature),
+		})
+	case SeparateArchitectureRepairResponseBodyKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.unavailable, nil
+	case SeparateArchitectureRepairResponseBodyKindNeedsFinishedFlow:
+		if u.needsFinishedFlow == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.needsFinishedFlow, nil
+	case SeparateArchitectureRepairResponseBodyKindStartingCheckoutChanged:
+		if u.startingCheckoutChanged == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.startingCheckoutChanged, nil
+	case SeparateArchitectureRepairResponseBodyKindBlocked:
+		if u.blocked == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.blocked, nil
+	case SeparateArchitectureRepairResponseBodyKindAvailable:
+		if u.available == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.available, nil
+	case SeparateArchitectureRepairResponseBodyKindWaiting:
+		if u.waiting == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.waiting, nil
+	case SeparateArchitectureRepairResponseBodyKindCheckoutChanged:
+		if u.checkoutChanged == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.checkoutChanged, nil
+	case SeparateArchitectureRepairResponseBodyKindMergePending:
+		if u.mergePending == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.mergePending, nil
+	case SeparateArchitectureRepairResponseBodyKindLandingUnavailable:
+		if u.landingUnavailable == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.landingUnavailable, nil
+	case SeparateArchitectureRepairResponseBodyKindCheckoutRequired:
+		if u.checkoutRequired == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.checkoutRequired, nil
+	case SeparateArchitectureRepairResponseBodyKindReadyToContinue:
+		if u.readyToContinue == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.readyToContinue, nil
+	case SeparateArchitectureRepairResponseBodyKindExternalMerge:
+		if u.externalMerge == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.externalMerge, nil
+	case SeparateArchitectureRepairResponseBodyKindNewCheckout:
+		if u.newCheckout == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.newCheckout, nil
+	case SeparateArchitectureRepairResponseBodyKindRevisingFeature:
+		if u.revisingFeature == nil {
+			return nil, goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+		}
+		return u.revisingFeature, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(SeparateArchitectureRepairResponseBodyKindUnavailable),
+			string(SeparateArchitectureRepairResponseBodyKindNeedsFinishedFlow),
+			string(SeparateArchitectureRepairResponseBodyKindStartingCheckoutChanged),
+			string(SeparateArchitectureRepairResponseBodyKindBlocked),
+			string(SeparateArchitectureRepairResponseBodyKindAvailable),
+			string(SeparateArchitectureRepairResponseBodyKindWaiting),
+			string(SeparateArchitectureRepairResponseBodyKindCheckoutChanged),
+			string(SeparateArchitectureRepairResponseBodyKindMergePending),
+			string(SeparateArchitectureRepairResponseBodyKindLandingUnavailable),
+			string(SeparateArchitectureRepairResponseBodyKindCheckoutRequired),
+			string(SeparateArchitectureRepairResponseBodyKindReadyToContinue),
+			string(SeparateArchitectureRepairResponseBodyKindExternalMerge),
+			string(SeparateArchitectureRepairResponseBodyKindNewCheckout),
+			string(SeparateArchitectureRepairResponseBodyKindRevisingFeature),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u SeparateArchitectureRepairResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *SeparateArchitectureRepairResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "SeparateArchitectureRepairResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(SeparateArchitectureRepairResponseBodyKindUnavailable):
+		var v *NoSeparateArchitectureRepairResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	case string(SeparateArchitectureRepairResponseBodyKindNeedsFinishedFlow):
+		var v *ArchitectureRepairNeedsFinishedFlowResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNeedsFinishedFlow(v)
+	case string(SeparateArchitectureRepairResponseBodyKindStartingCheckoutChanged):
+		var v *DrawingReviewStartingCommitResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStartingCheckoutChanged(v)
+	case string(SeparateArchitectureRepairResponseBodyKindBlocked):
+		var v *DrawingReviewPrerequisiteBlockerResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBlocked(v)
+	case string(SeparateArchitectureRepairResponseBodyKindAvailable):
+		var v *SeparateArchitectureRepairAvailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAvailable(v)
+	case string(SeparateArchitectureRepairResponseBodyKindWaiting):
+		var v *OpenDrawingReviewResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWaiting(v)
+	case string(SeparateArchitectureRepairResponseBodyKindCheckoutChanged):
+		var v *OpenDrawingReviewCheckoutResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCheckoutChanged(v)
+	case string(SeparateArchitectureRepairResponseBodyKindMergePending):
+		var v *ArchitectureRepairChangeResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMergePending(v)
+	case string(SeparateArchitectureRepairResponseBodyKindLandingUnavailable):
+		var v *ArchitectureRepairChangeResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetLandingUnavailable(v)
+	case string(SeparateArchitectureRepairResponseBodyKindCheckoutRequired):
+		var v *ArchitectureRepairChangeResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCheckoutRequired(v)
+	case string(SeparateArchitectureRepairResponseBodyKindReadyToContinue):
+		var v *ArchitectureRepairLandingResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReadyToContinue(v)
+	case string(SeparateArchitectureRepairResponseBodyKindExternalMerge):
+		var v *DrawingReviewContinuationResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetExternalMerge(v)
+	case string(SeparateArchitectureRepairResponseBodyKindNewCheckout):
+		var v *DrawingReviewContinuationResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNewCheckout(v)
+	case string(SeparateArchitectureRepairResponseBodyKindRevisingFeature):
+		var v *DrawingReviewFeatureRefreshResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRevisingFeature(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "SeparateArchitectureRepairResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(SeparateArchitectureRepairResponseBodyKindUnavailable),
+			string(SeparateArchitectureRepairResponseBodyKindNeedsFinishedFlow),
+			string(SeparateArchitectureRepairResponseBodyKindStartingCheckoutChanged),
+			string(SeparateArchitectureRepairResponseBodyKindBlocked),
+			string(SeparateArchitectureRepairResponseBodyKindAvailable),
+			string(SeparateArchitectureRepairResponseBodyKindWaiting),
+			string(SeparateArchitectureRepairResponseBodyKindCheckoutChanged),
+			string(SeparateArchitectureRepairResponseBodyKindMergePending),
+			string(SeparateArchitectureRepairResponseBodyKindLandingUnavailable),
+			string(SeparateArchitectureRepairResponseBodyKindCheckoutRequired),
+			string(SeparateArchitectureRepairResponseBodyKindReadyToContinue),
+			string(SeparateArchitectureRepairResponseBodyKindExternalMerge),
+			string(SeparateArchitectureRepairResponseBodyKindNewCheckout),
+			string(SeparateArchitectureRepairResponseBodyKindRevisingFeature),
 		})
 	}
 	return nil
@@ -45317,6 +47226,9 @@ func NewConfirmIntentRequestBody(p *highbay.ConfirmIntentPayload) *ConfirmIntent
 			body.WaiveSkeptic = false
 		}
 	}
+	if p.KeepArchitecture != nil {
+		body.KeepArchitecture = marshalHighbayKeepProposalArchitectureToKeepProposalArchitectureRequestBody(p.KeepArchitecture)
+	}
 	return body
 }
 
@@ -46290,6 +48202,42 @@ func NewProposeServiceStartupRequestBody(p *highbay.ProposeServiceStartupPayload
 func NewApproveServiceStartupRequestBody(p *highbay.ApproveServiceStartupPayload) *ApproveServiceStartupRequestBody {
 	body := &ApproveServiceStartupRequestBody{
 		Version: string(p.Version),
+	}
+	return body
+}
+
+// NewStartArchitectureRepairRequestBody builds the HTTP request body from the
+// payload of the "start_architecture_repair" endpoint of the "highbay" service.
+func NewStartArchitectureRepairRequestBody(p *highbay.StartArchitectureRepairPayload) *StartArchitectureRepairRequestBody {
+	body := &StartArchitectureRepairRequestBody{
+		RepairChangeID:  p.RepairChangeID,
+		RequestRevision: p.RequestRevision,
+		ExpectedCommit:  string(p.ExpectedCommit),
+	}
+	return body
+}
+
+// NewAbandonArchitectureRepairRequestBody builds the HTTP request body from
+// the payload of the "abandon_architecture_repair" endpoint of the "highbay"
+// service.
+func NewAbandonArchitectureRepairRequestBody(p *highbay.ArchitectureRepairReference) *AbandonArchitectureRepairRequestBody {
+	body := &AbandonArchitectureRepairRequestBody{
+		RepairChangeID:  p.RepairChangeID,
+		RequestRevision: p.RequestRevision,
+	}
+	return body
+}
+
+// NewContinueAfterArchitectureRepairRequestBody builds the HTTP request body
+// from the payload of the "continue_after_architecture_repair" endpoint of the
+// "highbay" service.
+func NewContinueAfterArchitectureRepairRequestBody(p *highbay.ContinueAfterArchitectureRepairPayload) *ContinueAfterArchitectureRepairRequestBody {
+	body := &ContinueAfterArchitectureRepairRequestBody{
+		Branch:              p.Branch,
+		Commit:              string(p.Commit),
+		ContinuationVersion: p.ContinuationVersion,
+		RepairChangeID:      p.RepairChangeID,
+		RequestRevision:     p.RequestRevision,
 	}
 	return body
 }
@@ -49941,6 +51889,137 @@ func NewRefreshDesignUpdateUnavailable(body *RefreshDesignUpdateUnavailableRespo
 // NewRefreshDesignUpdateForbidden builds a highbay service
 // refresh_design_update endpoint forbidden error.
 func NewRefreshDesignUpdateForbidden(body *RefreshDesignUpdateForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRefreshDrawingReviewStoryRefreshOK builds a "highbay" service
+// "refresh_drawing_review" endpoint result from a HTTP "OK" response.
+func NewRefreshDrawingReviewStoryRefreshOK(body *RefreshDrawingReviewResponseBody) *highbay.StoryRefresh {
+	v := &highbay.StoryRefresh{
+		DraftFolder:    *body.DraftFolder,
+		OpID:           body.OpID,
+		State:          *body.State,
+		EvalOutcome:    body.EvalOutcome,
+		SnapshotDigest: body.SnapshotDigest,
+		Diagnostic:     body.Diagnostic,
+		Message:        *body.Message,
+	}
+	v.Stories = make([]*highbay.StorySummary, len(body.Stories))
+	for i, val := range body.Stories {
+		if val == nil {
+			v.Stories[i] = nil
+			continue
+		}
+		v.Stories[i] = unmarshalStorySummaryResponseBodyToHighbayStorySummary(val)
+	}
+	v.Diagnostics = make([]*highbay.StudioDesignDiagnostic, len(body.Diagnostics))
+	for i, val := range body.Diagnostics {
+		if val == nil {
+			v.Diagnostics[i] = nil
+			continue
+		}
+		v.Diagnostics[i] = unmarshalStudioDesignDiagnosticResponseBodyToHighbayStudioDesignDiagnostic(val)
+	}
+	v.ServicePlacements = make([]*highbay.ServicePlacement, len(body.ServicePlacements))
+	for i, val := range body.ServicePlacements {
+		if val == nil {
+			v.ServicePlacements[i] = nil
+			continue
+		}
+		v.ServicePlacements[i] = unmarshalServicePlacementResponseBodyToHighbayServicePlacement(val)
+	}
+	v.Decisions = make([]*highbay.DraftDecision, len(body.Decisions))
+	for i, val := range body.Decisions {
+		if val == nil {
+			v.Decisions[i] = nil
+			continue
+		}
+		v.Decisions[i] = unmarshalDraftDecisionResponseBodyToHighbayDraftDecision(val)
+	}
+	v.DecisionRemovals = make([]*highbay.DecisionRemoval, len(body.DecisionRemovals))
+	for i, val := range body.DecisionRemovals {
+		if val == nil {
+			v.DecisionRemovals[i] = nil
+			continue
+		}
+		v.DecisionRemovals[i] = unmarshalDecisionRemovalResponseBodyToHighbayDecisionRemoval(val)
+	}
+
+	return v
+}
+
+// NewRefreshDrawingReviewNotFound builds a highbay service
+// refresh_drawing_review endpoint not_found error.
+func NewRefreshDrawingReviewNotFound(body *RefreshDrawingReviewNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRefreshDrawingReviewConflict builds a highbay service
+// refresh_drawing_review endpoint conflict error.
+func NewRefreshDrawingReviewConflict(body *RefreshDrawingReviewConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRefreshDrawingReviewUnprocessable builds a highbay service
+// refresh_drawing_review endpoint unprocessable error.
+func NewRefreshDrawingReviewUnprocessable(body *RefreshDrawingReviewUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRefreshDrawingReviewUnavailable builds a highbay service
+// refresh_drawing_review endpoint unavailable error.
+func NewRefreshDrawingReviewUnavailable(body *RefreshDrawingReviewUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRefreshDrawingReviewForbidden builds a highbay service
+// refresh_drawing_review endpoint forbidden error.
+func NewRefreshDrawingReviewForbidden(body *RefreshDrawingReviewForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -54191,6 +56270,9 @@ func NewGetBriefArchitectBriefOK(body *GetBriefResponseBody) *highbay.ArchitectB
 	if body.RepositoryDocuments != nil {
 		v.RepositoryDocuments = unmarshalRepositoryDocumentWindowResponseBodyToHighbayRepositoryDocumentWindow(body.RepositoryDocuments)
 	}
+	if body.RepairDrawings != nil {
+		v.RepairDrawings = unmarshalRepairDrawingEvidenceResponseBodyToHighbayRepairDrawingEvidence(body.RepairDrawings)
+	}
 	if body.Outcomes != nil {
 		v.Outcomes = unmarshalBriefOutcomesResponseBodyToHighbayBriefOutcomes(body.Outcomes)
 	}
@@ -54213,9 +56295,39 @@ func NewGetBriefNotFound(body *GetBriefNotFoundResponseBody) *goa.ServiceError {
 	return v
 }
 
+// NewGetBriefConflict builds a highbay service get_brief endpoint conflict
+// error.
+func NewGetBriefConflict(body *GetBriefConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetBriefUnprocessable builds a highbay service get_brief endpoint
 // unprocessable error.
 func NewGetBriefUnprocessable(body *GetBriefUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetBriefUnavailable builds a highbay service get_brief endpoint
+// unavailable error.
+func NewGetBriefUnavailable(body *GetBriefUnavailableResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -60055,6 +62167,447 @@ func NewGetProposalCommandFileForbidden(body *GetProposalCommandFileForbiddenRes
 	return v
 }
 
+// NewStartArchitectureRepairArchitectureRepairChangeAccepted builds a
+// "highbay" service "start_architecture_repair" endpoint result from a HTTP
+// "Accepted" response.
+func NewStartArchitectureRepairArchitectureRepairChangeAccepted(body *StartArchitectureRepairResponseBody) *highbay.ArchitectureRepairChange {
+	v := &highbay.ArchitectureRepairChange{
+		ChangeID: *body.ChangeID,
+	}
+
+	return v
+}
+
+// NewStartArchitectureRepairNotFound builds a highbay service
+// start_architecture_repair endpoint not_found error.
+func NewStartArchitectureRepairNotFound(body *StartArchitectureRepairNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartArchitectureRepairConflict builds a highbay service
+// start_architecture_repair endpoint conflict error.
+func NewStartArchitectureRepairConflict(body *StartArchitectureRepairConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartArchitectureRepairUnprocessable builds a highbay service
+// start_architecture_repair endpoint unprocessable error.
+func NewStartArchitectureRepairUnprocessable(body *StartArchitectureRepairUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartArchitectureRepairUnavailable builds a highbay service
+// start_architecture_repair endpoint unavailable error.
+func NewStartArchitectureRepairUnavailable(body *StartArchitectureRepairUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewStartArchitectureRepairForbidden builds a highbay service
+// start_architecture_repair endpoint forbidden error.
+func NewStartArchitectureRepairForbidden(body *StartArchitectureRepairForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAbandonArchitectureRepairNotFound builds a highbay service
+// abandon_architecture_repair endpoint not_found error.
+func NewAbandonArchitectureRepairNotFound(body *AbandonArchitectureRepairNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAbandonArchitectureRepairConflict builds a highbay service
+// abandon_architecture_repair endpoint conflict error.
+func NewAbandonArchitectureRepairConflict(body *AbandonArchitectureRepairConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAbandonArchitectureRepairUnprocessable builds a highbay service
+// abandon_architecture_repair endpoint unprocessable error.
+func NewAbandonArchitectureRepairUnprocessable(body *AbandonArchitectureRepairUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAbandonArchitectureRepairUnavailable builds a highbay service
+// abandon_architecture_repair endpoint unavailable error.
+func NewAbandonArchitectureRepairUnavailable(body *AbandonArchitectureRepairUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAbandonArchitectureRepairForbidden builds a highbay service
+// abandon_architecture_repair endpoint forbidden error.
+func NewAbandonArchitectureRepairForbidden(body *AbandonArchitectureRepairForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewContinueAfterArchitectureRepairNotFound builds a highbay service
+// continue_after_architecture_repair endpoint not_found error.
+func NewContinueAfterArchitectureRepairNotFound(body *ContinueAfterArchitectureRepairNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewContinueAfterArchitectureRepairConflict builds a highbay service
+// continue_after_architecture_repair endpoint conflict error.
+func NewContinueAfterArchitectureRepairConflict(body *ContinueAfterArchitectureRepairConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewContinueAfterArchitectureRepairUnprocessable builds a highbay service
+// continue_after_architecture_repair endpoint unprocessable error.
+func NewContinueAfterArchitectureRepairUnprocessable(body *ContinueAfterArchitectureRepairUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewContinueAfterArchitectureRepairUnavailable builds a highbay service
+// continue_after_architecture_repair endpoint unavailable error.
+func NewContinueAfterArchitectureRepairUnavailable(body *ContinueAfterArchitectureRepairUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewContinueAfterArchitectureRepairForbidden builds a highbay service
+// continue_after_architecture_repair endpoint forbidden error.
+func NewContinueAfterArchitectureRepairForbidden(body *ContinueAfterArchitectureRepairForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListProposalImportFilesProposalImportFilesOK builds a "highbay" service
+// "list_proposal_import_files" endpoint result from a HTTP "OK" response.
+func NewListProposalImportFilesProposalImportFilesOK(body *ListProposalImportFilesResponseBody) *highbay.ProposalImportFiles {
+	v := &highbay.ProposalImportFiles{
+		Offset: *body.Offset,
+		Total:  *body.Total,
+	}
+	v.Files = make([]*highbay.ServiceImportPath, len(body.Files))
+	for i, val := range body.Files {
+		if val == nil {
+			v.Files[i] = nil
+			continue
+		}
+		v.Files[i] = unmarshalServiceImportPathResponseBodyToHighbayServiceImportPath(val)
+	}
+
+	return v
+}
+
+// NewListProposalImportFilesNotFound builds a highbay service
+// list_proposal_import_files endpoint not_found error.
+func NewListProposalImportFilesNotFound(body *ListProposalImportFilesNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListProposalImportFilesConflict builds a highbay service
+// list_proposal_import_files endpoint conflict error.
+func NewListProposalImportFilesConflict(body *ListProposalImportFilesConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListProposalImportFilesUnprocessable builds a highbay service
+// list_proposal_import_files endpoint unprocessable error.
+func NewListProposalImportFilesUnprocessable(body *ListProposalImportFilesUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListProposalImportFilesUnavailable builds a highbay service
+// list_proposal_import_files endpoint unavailable error.
+func NewListProposalImportFilesUnavailable(body *ListProposalImportFilesUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewListProposalImportFilesForbidden builds a highbay service
+// list_proposal_import_files endpoint forbidden error.
+func NewListProposalImportFilesForbidden(body *ListProposalImportFilesForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetProposalImportFileProposalImportFileOK builds a "highbay" service
+// "get_proposal_import_file" endpoint result from a HTTP "OK" response.
+func NewGetProposalImportFileProposalImportFileOK(body *GetProposalImportFileResponseBody) *highbay.ProposalImportFile {
+	v := &highbay.ProposalImportFile{
+		Path: *body.Path,
+	}
+	v.Findings = make([]*highbay.ServiceImportFinding, len(body.Findings))
+	for i, val := range body.Findings {
+		if val == nil {
+			v.Findings[i] = nil
+			continue
+		}
+		v.Findings[i] = unmarshalServiceImportFindingResponseBodyToHighbayServiceImportFinding(val)
+	}
+	switch string(body.Content.Kind()) {
+	case "source":
+		actual, _ := body.Content.AsSource()
+		var obj *highbay.CheckedSource
+		if actual != nil {
+			obj = unmarshalCheckedSourceResponseBodyToHighbayCheckedSource(actual)
+		}
+		u := v.Content
+		u.SetSource((*highbay.CheckedSource)(obj))
+		v.Content = u
+	case "omitted":
+		actual, _ := body.Content.AsOmitted()
+		obj := highbay.SourceTextOmission(actual)
+
+		u := v.Content
+		u.SetOmitted((highbay.SourceTextOmission)(obj))
+		v.Content = u
+	}
+
+	return v
+}
+
+// NewGetProposalImportFileNotFound builds a highbay service
+// get_proposal_import_file endpoint not_found error.
+func NewGetProposalImportFileNotFound(body *GetProposalImportFileNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetProposalImportFileConflict builds a highbay service
+// get_proposal_import_file endpoint conflict error.
+func NewGetProposalImportFileConflict(body *GetProposalImportFileConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetProposalImportFileUnprocessable builds a highbay service
+// get_proposal_import_file endpoint unprocessable error.
+func NewGetProposalImportFileUnprocessable(body *GetProposalImportFileUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetProposalImportFileUnavailable builds a highbay service
+// get_proposal_import_file endpoint unavailable error.
+func NewGetProposalImportFileUnavailable(body *GetProposalImportFileUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetProposalImportFileForbidden builds a highbay service
+// get_proposal_import_file endpoint forbidden error.
+func NewGetProposalImportFileForbidden(body *GetProposalImportFileForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetStudioSnapshotStudioSnapshotOK builds a "highbay" service
 // "get_studio_snapshot" endpoint result from a HTTP "OK" response.
 func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *highbay.StudioSnapshot {
@@ -60193,6 +62746,9 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 	}
 	if body.Agreement != nil {
 		v.Agreement = unmarshalStudioAgreementReadinessResponseBodyToHighbayStudioAgreementReadiness(body.Agreement)
+	}
+	if body.ProposalArchitecture != nil {
+		v.ProposalArchitecture = unmarshalProposalArchitectureResponseBodyToHighbayProposalArchitecture(body.ProposalArchitecture)
 	}
 	v.TraceTicks = make([]*highbay.TraceTick, len(body.TraceTicks))
 	for i, val := range body.TraceTicks {
@@ -64537,6 +67093,81 @@ func ValidateRefreshDesignUpdateResponseBody(body *RefreshDesignUpdateResponseBo
 	return
 }
 
+// ValidateRefreshDrawingReviewResponseBody runs the validations defined on
+// RefreshDrawingReviewResponseBody
+func ValidateRefreshDrawingReviewResponseBody(body *RefreshDrawingReviewResponseBody) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Stories == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
+	}
+	if body.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
+	if body.ServicePlacements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_placements", "body"))
+	}
+	if body.Decisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
+	}
+	if body.DecisionRemovals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_removals", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.DraftFolder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("draft_folder", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "none" || *body.State == "running" || *body.State == "succeeded" || *body.State == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"none", "running", "succeeded", "failed"}))
+		}
+	}
+	if body.EvalOutcome != nil {
+		if !(*body.EvalOutcome == "succeeded" || *body.EvalOutcome == "succeeded_with_diagnostics" || *body.EvalOutcome == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.eval_outcome", *body.EvalOutcome, []any{"succeeded", "succeeded_with_diagnostics", "failed"}))
+		}
+	}
+	for _, e := range body.Stories {
+		if e != nil {
+			if err2 := validateStorySummaryResponseBody(e, "body.stories[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Diagnostics {
+		if e != nil {
+			if err2 := validateStudioDesignDiagnosticResponseBody(e, "body.diagnostics[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicePlacements {
+		if e != nil {
+			if err2 := validateServicePlacementResponseBody(e, "body.service_placements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Decisions {
+		if e != nil {
+			if err2 := validateDraftDecisionResponseBody(e, "body.decisions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.DecisionRemovals {
+		if e != nil {
+			if err2 := validateDecisionRemovalResponseBody(e, "body.decision_removals[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
 // ValidateGetStoryRefreshResponseBody runs the validations defined on
 // GetStoryRefreshResponseBody
 func ValidateGetStoryRefreshResponseBody(body *GetStoryRefreshResponseBody) (err error) {
@@ -66427,6 +69058,11 @@ func ValidateGetBriefResponseBody(body *GetBriefResponseBody) (err error) {
 	}
 	if body.RepositoryDocuments != nil {
 		if err2 := validateRepositoryDocumentWindowResponseBody(body.RepositoryDocuments, "body.repository_documents"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RepairDrawings != nil {
+		if err2 := validateRepairDrawingEvidenceResponseBody(body.RepairDrawings, "body.repair_drawings"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -69319,6 +71955,102 @@ func ValidateGetProposalCommandFileResponseBody(body *GetProposalCommandFileResp
 	return
 }
 
+// ValidateStartArchitectureRepairResponseBody runs the validations defined on
+// StartArchitectureRepairResponseBody
+func ValidateStartArchitectureRepairResponseBody(body *StartArchitectureRepairResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateListProposalImportFilesResponseBody runs the validations defined on
+// ListProposalImportFilesResponseBody
+func ValidateListProposalImportFilesResponseBody(body *ListProposalImportFilesResponseBody) (err error) {
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if body.Offset == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("offset", "body"))
+	}
+	if body.Total == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("total", "body"))
+	}
+	if len(body.Files) > 15 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", body.Files, len(body.Files), 15, false))
+	}
+	for _, e := range body.Files {
+		if e != nil {
+			if err2 := validateServiceImportPathResponseBody(e, "body.files[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Offset != nil {
+		if *body.Offset < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.offset", *body.Offset, 0, true))
+		}
+	}
+	if body.Total != nil {
+		if *body.Total < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total", *body.Total, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateGetProposalImportFileResponseBody runs the validations defined on
+// GetProposalImportFileResponseBody
+func ValidateGetProposalImportFileResponseBody(body *GetProposalImportFileResponseBody) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Findings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+	}
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if len(body.Findings) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.findings", body.Findings, len(body.Findings), 1, true))
+	}
+	for _, e := range body.Findings {
+		if e != nil {
+			if err2 := validateServiceImportFindingResponseBody(e, "body.findings[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Content != nil {
+
+		if err2 := body.Content.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Content.Kind()) {
+			case "source":
+				actual, _ := body.Content.AsSource()
+				if actual != nil {
+					if err2 := validateCheckedSourceResponseBody(actual, "body.content.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "omitted":
+				actual, _ := body.Content.AsOmitted()
+				if !(actual == "non_text" || actual == "too_large") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content.value", actual, []any{"non_text", "too_large"}))
+				}
+			}
+		}
+
+	}
+	return
+}
+
 // ValidateGetStudioSnapshotResponseBody runs the validations defined on
 // GetStudioSnapshotResponseBody
 func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) (err error) {
@@ -69536,6 +72268,11 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	}
 	if body.Agreement != nil {
 		if err2 := validateStudioAgreementReadinessResponseBody(body.Agreement, "body.agreement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ProposalArchitecture != nil {
+		if err2 := validateProposalArchitectureResponseBody(body.ProposalArchitecture, "body.proposal_architecture"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -74023,6 +76760,126 @@ func ValidateRefreshDesignUpdateUnavailableResponseBody(body *RefreshDesignUpdat
 // ValidateRefreshDesignUpdateForbiddenResponseBody runs the validations
 // defined on RefreshDesignUpdateForbiddenResponseBody
 func ValidateRefreshDesignUpdateForbiddenResponseBody(body *RefreshDesignUpdateForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRefreshDrawingReviewNotFoundResponseBody runs the validations
+// defined on RefreshDrawingReviewNotFoundResponseBody
+func ValidateRefreshDrawingReviewNotFoundResponseBody(body *RefreshDrawingReviewNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRefreshDrawingReviewConflictResponseBody runs the validations
+// defined on RefreshDrawingReviewConflictResponseBody
+func ValidateRefreshDrawingReviewConflictResponseBody(body *RefreshDrawingReviewConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRefreshDrawingReviewUnprocessableResponseBody runs the validations
+// defined on RefreshDrawingReviewUnprocessableResponseBody
+func ValidateRefreshDrawingReviewUnprocessableResponseBody(body *RefreshDrawingReviewUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRefreshDrawingReviewUnavailableResponseBody runs the validations
+// defined on RefreshDrawingReviewUnavailableResponseBody
+func ValidateRefreshDrawingReviewUnavailableResponseBody(body *RefreshDrawingReviewUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRefreshDrawingReviewForbiddenResponseBody runs the validations
+// defined on RefreshDrawingReviewForbiddenResponseBody
+func ValidateRefreshDrawingReviewForbiddenResponseBody(body *RefreshDrawingReviewForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -78912,9 +81769,57 @@ func ValidateGetBriefNotFoundResponseBody(body *GetBriefNotFoundResponseBody) (e
 	return
 }
 
+// ValidateGetBriefConflictResponseBody runs the validations defined on
+// GetBriefConflictResponseBody
+func ValidateGetBriefConflictResponseBody(body *GetBriefConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateGetBriefUnprocessableResponseBody runs the validations defined on
 // GetBriefUnprocessableResponseBody
 func ValidateGetBriefUnprocessableResponseBody(body *GetBriefUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetBriefUnavailableResponseBody runs the validations defined on
+// GetBriefUnavailableResponseBody
+func ValidateGetBriefUnavailableResponseBody(body *GetBriefUnavailableResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -85100,6 +88005,607 @@ func ValidateGetProposalCommandFileUnavailableResponseBody(body *GetProposalComm
 // ValidateGetProposalCommandFileForbiddenResponseBody runs the validations
 // defined on GetProposalCommandFileForbiddenResponseBody
 func ValidateGetProposalCommandFileForbiddenResponseBody(body *GetProposalCommandFileForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartArchitectureRepairNotFoundResponseBody runs the validations
+// defined on StartArchitectureRepairNotFoundResponseBody
+func ValidateStartArchitectureRepairNotFoundResponseBody(body *StartArchitectureRepairNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartArchitectureRepairConflictResponseBody runs the validations
+// defined on StartArchitectureRepairConflictResponseBody
+func ValidateStartArchitectureRepairConflictResponseBody(body *StartArchitectureRepairConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartArchitectureRepairUnprocessableResponseBody runs the
+// validations defined on StartArchitectureRepairUnprocessableResponseBody
+func ValidateStartArchitectureRepairUnprocessableResponseBody(body *StartArchitectureRepairUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartArchitectureRepairUnavailableResponseBody runs the validations
+// defined on StartArchitectureRepairUnavailableResponseBody
+func ValidateStartArchitectureRepairUnavailableResponseBody(body *StartArchitectureRepairUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateStartArchitectureRepairForbiddenResponseBody runs the validations
+// defined on StartArchitectureRepairForbiddenResponseBody
+func ValidateStartArchitectureRepairForbiddenResponseBody(body *StartArchitectureRepairForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAbandonArchitectureRepairNotFoundResponseBody runs the validations
+// defined on AbandonArchitectureRepairNotFoundResponseBody
+func ValidateAbandonArchitectureRepairNotFoundResponseBody(body *AbandonArchitectureRepairNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAbandonArchitectureRepairConflictResponseBody runs the validations
+// defined on AbandonArchitectureRepairConflictResponseBody
+func ValidateAbandonArchitectureRepairConflictResponseBody(body *AbandonArchitectureRepairConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAbandonArchitectureRepairUnprocessableResponseBody runs the
+// validations defined on AbandonArchitectureRepairUnprocessableResponseBody
+func ValidateAbandonArchitectureRepairUnprocessableResponseBody(body *AbandonArchitectureRepairUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAbandonArchitectureRepairUnavailableResponseBody runs the
+// validations defined on AbandonArchitectureRepairUnavailableResponseBody
+func ValidateAbandonArchitectureRepairUnavailableResponseBody(body *AbandonArchitectureRepairUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAbandonArchitectureRepairForbiddenResponseBody runs the validations
+// defined on AbandonArchitectureRepairForbiddenResponseBody
+func ValidateAbandonArchitectureRepairForbiddenResponseBody(body *AbandonArchitectureRepairForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateContinueAfterArchitectureRepairNotFoundResponseBody runs the
+// validations defined on ContinueAfterArchitectureRepairNotFoundResponseBody
+func ValidateContinueAfterArchitectureRepairNotFoundResponseBody(body *ContinueAfterArchitectureRepairNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateContinueAfterArchitectureRepairConflictResponseBody runs the
+// validations defined on ContinueAfterArchitectureRepairConflictResponseBody
+func ValidateContinueAfterArchitectureRepairConflictResponseBody(body *ContinueAfterArchitectureRepairConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateContinueAfterArchitectureRepairUnprocessableResponseBody runs the
+// validations defined on
+// ContinueAfterArchitectureRepairUnprocessableResponseBody
+func ValidateContinueAfterArchitectureRepairUnprocessableResponseBody(body *ContinueAfterArchitectureRepairUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateContinueAfterArchitectureRepairUnavailableResponseBody runs the
+// validations defined on ContinueAfterArchitectureRepairUnavailableResponseBody
+func ValidateContinueAfterArchitectureRepairUnavailableResponseBody(body *ContinueAfterArchitectureRepairUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateContinueAfterArchitectureRepairForbiddenResponseBody runs the
+// validations defined on ContinueAfterArchitectureRepairForbiddenResponseBody
+func ValidateContinueAfterArchitectureRepairForbiddenResponseBody(body *ContinueAfterArchitectureRepairForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListProposalImportFilesNotFoundResponseBody runs the validations
+// defined on ListProposalImportFilesNotFoundResponseBody
+func ValidateListProposalImportFilesNotFoundResponseBody(body *ListProposalImportFilesNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListProposalImportFilesConflictResponseBody runs the validations
+// defined on ListProposalImportFilesConflictResponseBody
+func ValidateListProposalImportFilesConflictResponseBody(body *ListProposalImportFilesConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListProposalImportFilesUnprocessableResponseBody runs the
+// validations defined on ListProposalImportFilesUnprocessableResponseBody
+func ValidateListProposalImportFilesUnprocessableResponseBody(body *ListProposalImportFilesUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListProposalImportFilesUnavailableResponseBody runs the validations
+// defined on ListProposalImportFilesUnavailableResponseBody
+func ValidateListProposalImportFilesUnavailableResponseBody(body *ListProposalImportFilesUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateListProposalImportFilesForbiddenResponseBody runs the validations
+// defined on ListProposalImportFilesForbiddenResponseBody
+func ValidateListProposalImportFilesForbiddenResponseBody(body *ListProposalImportFilesForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalImportFileNotFoundResponseBody runs the validations
+// defined on GetProposalImportFileNotFoundResponseBody
+func ValidateGetProposalImportFileNotFoundResponseBody(body *GetProposalImportFileNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalImportFileConflictResponseBody runs the validations
+// defined on GetProposalImportFileConflictResponseBody
+func ValidateGetProposalImportFileConflictResponseBody(body *GetProposalImportFileConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalImportFileUnprocessableResponseBody runs the validations
+// defined on GetProposalImportFileUnprocessableResponseBody
+func ValidateGetProposalImportFileUnprocessableResponseBody(body *GetProposalImportFileUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalImportFileUnavailableResponseBody runs the validations
+// defined on GetProposalImportFileUnavailableResponseBody
+func ValidateGetProposalImportFileUnavailableResponseBody(body *GetProposalImportFileUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalImportFileForbiddenResponseBody runs the validations
+// defined on GetProposalImportFileForbiddenResponseBody
+func ValidateGetProposalImportFileForbiddenResponseBody(body *GetProposalImportFileForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -95866,6 +99372,100 @@ func ValidateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody) (err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.SeparateRepair != nil {
+
+		if err2 := body.SeparateRepair.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.SeparateRepair.Kind()) {
+			case "starting_checkout_changed":
+				actual, _ := body.SeparateRepair.AsStartingCheckoutChanged()
+				if actual != nil {
+					if err2 := validateDrawingReviewStartingCommitResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "blocked":
+				actual, _ := body.SeparateRepair.AsBlocked()
+				if actual != nil {
+					if err2 := validateDrawingReviewPrerequisiteBlockerResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "available":
+				actual, _ := body.SeparateRepair.AsAvailable()
+				if actual != nil {
+					if err2 := validateSeparateArchitectureRepairAvailableResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "waiting":
+				actual, _ := body.SeparateRepair.AsWaiting()
+				if actual != nil {
+					if err2 := validateOpenDrawingReviewResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "checkout_changed":
+				actual, _ := body.SeparateRepair.AsCheckoutChanged()
+				if actual != nil {
+					if err2 := validateOpenDrawingReviewCheckoutResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merge_pending":
+				actual, _ := body.SeparateRepair.AsMergePending()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "landing_unavailable":
+				actual, _ := body.SeparateRepair.AsLandingUnavailable()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "checkout_required":
+				actual, _ := body.SeparateRepair.AsCheckoutRequired()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "ready_to_continue":
+				actual, _ := body.SeparateRepair.AsReadyToContinue()
+				if actual != nil {
+					if err2 := validateArchitectureRepairLandingResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "external_merge":
+				actual, _ := body.SeparateRepair.AsExternalMerge()
+				if actual != nil {
+					if err2 := validateDrawingReviewContinuationResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "new_checkout":
+				actual, _ := body.SeparateRepair.AsNewCheckout()
+				if actual != nil {
+					if err2 := validateDrawingReviewContinuationResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "revising_feature":
+				actual, _ := body.SeparateRepair.AsRevisingFeature()
+				if actual != nil {
+					if err2 := validateDrawingReviewFeatureRefreshResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
 	if body.Deferral != nil {
 		if err2 := validateProposalDeferralResponseBody(body.Deferral, "body.deferral"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -95908,6 +99508,100 @@ func validateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody, path
 		if err2 := validateReviewRecoveryResponseBody(body.ReviewRecovery, path+".review_recovery"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.SeparateRepair != nil {
+
+		if err2 := body.SeparateRepair.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.SeparateRepair.Kind()) {
+			case "starting_checkout_changed":
+				actual, _ := body.SeparateRepair.AsStartingCheckoutChanged()
+				if actual != nil {
+					if err2 := validateDrawingReviewStartingCommitResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "blocked":
+				actual, _ := body.SeparateRepair.AsBlocked()
+				if actual != nil {
+					if err2 := validateDrawingReviewPrerequisiteBlockerResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "available":
+				actual, _ := body.SeparateRepair.AsAvailable()
+				if actual != nil {
+					if err2 := validateSeparateArchitectureRepairAvailableResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "waiting":
+				actual, _ := body.SeparateRepair.AsWaiting()
+				if actual != nil {
+					if err2 := validateOpenDrawingReviewResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "checkout_changed":
+				actual, _ := body.SeparateRepair.AsCheckoutChanged()
+				if actual != nil {
+					if err2 := validateOpenDrawingReviewCheckoutResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merge_pending":
+				actual, _ := body.SeparateRepair.AsMergePending()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "landing_unavailable":
+				actual, _ := body.SeparateRepair.AsLandingUnavailable()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "checkout_required":
+				actual, _ := body.SeparateRepair.AsCheckoutRequired()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "ready_to_continue":
+				actual, _ := body.SeparateRepair.AsReadyToContinue()
+				if actual != nil {
+					if err2 := validateArchitectureRepairLandingResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "external_merge":
+				actual, _ := body.SeparateRepair.AsExternalMerge()
+				if actual != nil {
+					if err2 := validateDrawingReviewContinuationResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "new_checkout":
+				actual, _ := body.SeparateRepair.AsNewCheckout()
+				if actual != nil {
+					if err2 := validateDrawingReviewContinuationResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "revising_feature":
+				actual, _ := body.SeparateRepair.AsRevisingFeature()
+				if actual != nil {
+					if err2 := validateDrawingReviewFeatureRefreshResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	if body.Deferral != nil {
 		if err2 := validateProposalDeferralResponseBody(body.Deferral, path+".deferral"); err2 != nil {
@@ -95999,6 +99693,477 @@ func validateOwedProposalReviewResponseBody(body *OwedProposalReviewResponseBody
 	}
 	if body.ReviewID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".review_id", *body.ReviewID, "^review_[a-z2-7]{26}$"))
+	}
+	return
+}
+
+// ValidateDrawingReviewStartingCommitResponseBody runs the validations defined
+// on DrawingReviewStartingCommit
+func ValidateDrawingReviewStartingCommitResponseBody(body *DrawingReviewStartingCommitResponseBody) (err error) {
+	if body.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
+	if body.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// validateDrawingReviewStartingCommitResponseBody checks
+// DrawingReviewStartingCommit and reports errors using the path supplied by
+// its caller
+func validateDrawingReviewStartingCommitResponseBody(body *DrawingReviewStartingCommitResponseBody, path string) (err error) {
+	if body.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", path))
+	}
+	if body.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".starting_commit", *body.StartingCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateDrawingReviewPrerequisiteBlockerResponseBody runs the validations
+// defined on DrawingReviewPrerequisiteBlocker
+func ValidateDrawingReviewPrerequisiteBlockerResponseBody(body *DrawingReviewPrerequisiteBlockerResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "operator_evaluator" || *body.Reason == "test_layout" || *body.Reason == "invalid_inventory" || *body.Reason == "missing_service_command" || *body.Reason == "generation_version" || *body.Reason == "prerequisites_unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"operator_evaluator", "test_layout", "invalid_inventory", "missing_service_command", "generation_version", "prerequisites_unavailable"}))
+		}
+	}
+	return
+}
+
+// validateDrawingReviewPrerequisiteBlockerResponseBody checks
+// DrawingReviewPrerequisiteBlocker and reports errors using the path supplied
+// by its caller
+func validateDrawingReviewPrerequisiteBlockerResponseBody(body *DrawingReviewPrerequisiteBlockerResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "operator_evaluator" || *body.Reason == "test_layout" || *body.Reason == "invalid_inventory" || *body.Reason == "missing_service_command" || *body.Reason == "generation_version" || *body.Reason == "prerequisites_unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"operator_evaluator", "test_layout", "invalid_inventory", "missing_service_command", "generation_version", "prerequisites_unavailable"}))
+		}
+	}
+	return
+}
+
+// ValidateSeparateArchitectureRepairAvailableResponseBody runs the validations
+// defined on SeparateArchitectureRepairAvailable
+func ValidateSeparateArchitectureRepairAvailableResponseBody(body *SeparateArchitectureRepairAvailableResponseBody) (err error) {
+	if body.RepairChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair_change_id", "body"))
+	}
+	if body.Prerequisites == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prerequisites", "body"))
+	}
+	if body.RepairChangeID != nil {
+		if utf8.RuneCountInString(*body.RepairChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.repair_change_id", *body.RepairChangeID, utf8.RuneCountInString(*body.RepairChangeID), 1, true))
+		}
+	}
+	for _, e := range body.Prerequisites {
+		if !(e == "import_inventory" || e == "test_suite") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.prerequisites[*]", e, []any{"import_inventory", "test_suite"}))
+		}
+	}
+	return
+}
+
+// validateSeparateArchitectureRepairAvailableResponseBody checks
+// SeparateArchitectureRepairAvailable and reports errors using the path
+// supplied by its caller
+func validateSeparateArchitectureRepairAvailableResponseBody(body *SeparateArchitectureRepairAvailableResponseBody, path string) (err error) {
+	if body.RepairChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repair_change_id", path))
+	}
+	if body.Prerequisites == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prerequisites", path))
+	}
+	if body.RepairChangeID != nil {
+		if utf8.RuneCountInString(*body.RepairChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".repair_change_id", *body.RepairChangeID, utf8.RuneCountInString(*body.RepairChangeID), 1, true))
+		}
+	}
+	for _, e := range body.Prerequisites {
+		if !(e == "import_inventory" || e == "test_suite") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".prerequisites[*]", e, []any{"import_inventory", "test_suite"}))
+		}
+	}
+	return
+}
+
+// ValidateOpenDrawingReviewResponseBody runs the validations defined on
+// OpenDrawingReview
+func ValidateOpenDrawingReviewResponseBody(body *OpenDrawingReviewResponseBody) (err error) {
+	if body.InOpenBuild == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_open_build", "body"))
+	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// validateOpenDrawingReviewResponseBody checks OpenDrawingReview and reports
+// errors using the path supplied by its caller
+func validateOpenDrawingReviewResponseBody(body *OpenDrawingReviewResponseBody, path string) (err error) {
+	if body.InOpenBuild == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_open_build", path))
+	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateOpenDrawingReviewCheckoutResponseBody runs the validations defined
+// on OpenDrawingReviewCheckout
+func ValidateOpenDrawingReviewCheckoutResponseBody(body *OpenDrawingReviewCheckoutResponseBody) (err error) {
+	if body.InOpenBuild == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_open_build", "body"))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// validateOpenDrawingReviewCheckoutResponseBody checks
+// OpenDrawingReviewCheckout and reports errors using the path supplied by its
+// caller
+func validateOpenDrawingReviewCheckoutResponseBody(body *OpenDrawingReviewCheckoutResponseBody, path string) (err error) {
+	if body.InOpenBuild == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_open_build", path))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", path))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateArchitectureRepairChangeResponseBody runs the validations defined on
+// ArchitectureRepairChange
+func ValidateArchitectureRepairChangeResponseBody(body *ArchitectureRepairChangeResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// validateArchitectureRepairChangeResponseBody checks ArchitectureRepairChange
+// and reports errors using the path supplied by its caller
+func validateArchitectureRepairChangeResponseBody(body *ArchitectureRepairChangeResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateArchitectureRepairLandingResponseBody runs the validations defined
+// on ArchitectureRepairLanding
+func ValidateArchitectureRepairLandingResponseBody(body *ArchitectureRepairLandingResponseBody) (err error) {
+	if body.LandedCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("landed_commit", "body"))
+	}
+	if body.ContinuationVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("continuation_version", "body"))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.LandedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.landed_commit", *body.LandedCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ContinuationVersion != nil {
+		if utf8.RuneCountInString(*body.ContinuationVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.continuation_version", *body.ContinuationVersion, utf8.RuneCountInString(*body.ContinuationVersion), 1, true))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// validateArchitectureRepairLandingResponseBody checks
+// ArchitectureRepairLanding and reports errors using the path supplied by its
+// caller
+func validateArchitectureRepairLandingResponseBody(body *ArchitectureRepairLandingResponseBody, path string) (err error) {
+	if body.LandedCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("landed_commit", path))
+	}
+	if body.ContinuationVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("continuation_version", path))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", path))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.LandedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".landed_commit", *body.LandedCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ContinuationVersion != nil {
+		if utf8.RuneCountInString(*body.ContinuationVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".continuation_version", *body.ContinuationVersion, utf8.RuneCountInString(*body.ContinuationVersion), 1, true))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateDrawingReviewContinuationResponseBody runs the validations defined
+// on DrawingReviewContinuation
+func ValidateDrawingReviewContinuationResponseBody(body *DrawingReviewContinuationResponseBody) (err error) {
+	if body.ContinuationVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("continuation_version", "body"))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.ContinuationVersion != nil {
+		if utf8.RuneCountInString(*body.ContinuationVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.continuation_version", *body.ContinuationVersion, utf8.RuneCountInString(*body.ContinuationVersion), 1, true))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// validateDrawingReviewContinuationResponseBody checks
+// DrawingReviewContinuation and reports errors using the path supplied by its
+// caller
+func validateDrawingReviewContinuationResponseBody(body *DrawingReviewContinuationResponseBody, path string) (err error) {
+	if body.ContinuationVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("continuation_version", path))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", path))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.ContinuationVersion != nil {
+		if utf8.RuneCountInString(*body.ContinuationVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".continuation_version", *body.ContinuationVersion, utf8.RuneCountInString(*body.ContinuationVersion), 1, true))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateDrawingReviewFeatureRefreshResponseBody runs the validations defined
+// on DrawingReviewFeatureRefresh
+func ValidateDrawingReviewFeatureRefreshResponseBody(body *DrawingReviewFeatureRefreshResponseBody) (err error) {
+	if body.Notice == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("notice", "body"))
+	}
+	if body.ContinuationVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("continuation_version", "body"))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.Notice != nil {
+		if !(*body.Notice == "none" || *body.Notice == "retry" || *body.Notice == "continue") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.notice", *body.Notice, []any{"none", "retry", "continue"}))
+		}
+	}
+	if body.ContinuationVersion != nil {
+		if utf8.RuneCountInString(*body.ContinuationVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.continuation_version", *body.ContinuationVersion, utf8.RuneCountInString(*body.ContinuationVersion), 1, true))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	return
+}
+
+// validateDrawingReviewFeatureRefreshResponseBody checks
+// DrawingReviewFeatureRefresh and reports errors using the path supplied by
+// its caller
+func validateDrawingReviewFeatureRefreshResponseBody(body *DrawingReviewFeatureRefreshResponseBody, path string) (err error) {
+	if body.Notice == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("notice", path))
+	}
+	if body.ContinuationVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("continuation_version", path))
+	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", path))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.Notice != nil {
+		if !(*body.Notice == "none" || *body.Notice == "retry" || *body.Notice == "continue") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".notice", *body.Notice, []any{"none", "retry", "continue"}))
+		}
+	}
+	if body.ContinuationVersion != nil {
+		if utf8.RuneCountInString(*body.ContinuationVersion) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".continuation_version", *body.ContinuationVersion, utf8.RuneCountInString(*body.ContinuationVersion), 1, true))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
 	}
 	return
 }
@@ -101725,6 +105890,11 @@ func ValidateChangeSummaryResponseBody(body *ChangeSummaryResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.DrawingRefresh != nil {
+		if err2 := validatePendingDrawingRefreshResponseBody(body.DrawingRefresh, "body.drawing_refresh"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.SavedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.saved_at", *body.SavedAt, goa.FormatDateTime))
 	}
@@ -101764,6 +105934,11 @@ func validateChangeSummaryResponseBody(body *ChangeSummaryResponseBody, path str
 	}
 	if body.LastMerge != nil {
 		if err2 := validateMergedChangeResponseBody(body.LastMerge, path+".last_merge"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.DrawingRefresh != nil {
+		if err2 := validatePendingDrawingRefreshResponseBody(body.DrawingRefresh, path+".drawing_refresh"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -101869,6 +106044,30 @@ func validateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResp
 			}
 		}
 
+	}
+	return
+}
+
+// ValidatePendingDrawingRefreshResponseBody runs the validations defined on
+// PendingDrawingRefresh
+func ValidatePendingDrawingRefreshResponseBody(body *PendingDrawingRefreshResponseBody) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// validatePendingDrawingRefreshResponseBody checks PendingDrawingRefresh and
+// reports errors using the path supplied by its caller
+func validatePendingDrawingRefreshResponseBody(body *PendingDrawingRefreshResponseBody, path string) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -103557,6 +107756,196 @@ func validateRepositoryDocumentFolderResponseBody(body *RepositoryDocumentFolder
 	if body.Count != nil {
 		if *body.Count < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".count", *body.Count, 1, true))
+		}
+	}
+	return
+}
+
+// ValidateRepairDrawingEvidenceResponseBody runs the validations defined on
+// RepairDrawingEvidence
+func ValidateRepairDrawingEvidenceResponseBody(body *RepairDrawingEvidenceResponseBody) (err error) {
+	if body.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", "body"))
+	}
+	if body.Gaps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("gaps", "body"))
+	}
+	if body.Proposal != nil {
+		if err2 := validateStudioSourceRevisionResponseBody(body.Proposal, "body.proposal"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Gaps != nil {
+		if err2 := validateDesignEvidencePageResponseBody(body.Gaps, "body.gaps"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.DraftFolder != nil {
+		if utf8.RuneCountInString(*body.DraftFolder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.draft_folder", *body.DraftFolder, utf8.RuneCountInString(*body.DraftFolder), 1, true))
+		}
+	}
+	return
+}
+
+// validateRepairDrawingEvidenceResponseBody checks RepairDrawingEvidence and
+// reports errors using the path supplied by its caller
+func validateRepairDrawingEvidenceResponseBody(body *RepairDrawingEvidenceResponseBody, path string) (err error) {
+	if body.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", path))
+	}
+	if body.Gaps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("gaps", path))
+	}
+	if body.Proposal != nil {
+		if err2 := validateStudioSourceRevisionResponseBody(body.Proposal, path+".proposal"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Gaps != nil {
+		if err2 := validateDesignEvidencePageResponseBody(body.Gaps, path+".gaps"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.DraftFolder != nil {
+		if utf8.RuneCountInString(*body.DraftFolder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".draft_folder", *body.DraftFolder, utf8.RuneCountInString(*body.DraftFolder), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateStudioSourceRevisionResponseBody runs the validations defined on
+// StudioSourceRevision
+func ValidateStudioSourceRevisionResponseBody(body *StudioSourceRevisionResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// validateStudioSourceRevisionResponseBody checks StudioSourceRevision and
+// reports errors using the path supplied by its caller
+func validateStudioSourceRevisionResponseBody(body *StudioSourceRevisionResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// ValidateDesignEvidencePageResponseBody runs the validations defined on
+// DesignEvidencePage
+func ValidateDesignEvidencePageResponseBody(body *DesignEvidencePageResponseBody) (err error) {
+	if body.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", "body"))
+	}
+	for _, e := range body.Items {
+		if e != nil {
+			if err2 := validateDesignEvidenceReferenceResponseBody(e, "body.items[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateDesignEvidencePageResponseBody checks DesignEvidencePage and reports
+// errors using the path supplied by its caller
+func validateDesignEvidencePageResponseBody(body *DesignEvidencePageResponseBody, path string) (err error) {
+	if body.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", path))
+	}
+	for _, e := range body.Items {
+		if e != nil {
+			if err2 := validateDesignEvidenceReferenceResponseBody(e, path+".items[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateDesignEvidenceReferenceResponseBody runs the validations defined on
+// DesignEvidenceReference
+func ValidateDesignEvidenceReferenceResponseBody(body *DesignEvidenceReferenceResponseBody) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if body.Reference != nil {
+		if utf8.RuneCountInString(*body.Reference) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *body.Reference, utf8.RuneCountInString(*body.Reference), 120, false))
+		}
+	}
+	if body.Verification != nil {
+		if !(*body.Verification == "included" || *body.Verification == "unfinished" || *body.Verification == "generation_blocked" || *body.Verification == "not_generated") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification", *body.Verification, []any{"included", "unfinished", "generation_blocked", "not_generated"}))
+		}
+	}
+	if body.ExampleCount != nil {
+		if *body.ExampleCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.example_count", *body.ExampleCount, 0, true))
+		}
+	}
+	return
+}
+
+// validateDesignEvidenceReferenceResponseBody checks DesignEvidenceReference
+// and reports errors using the path supplied by its caller
+func validateDesignEvidenceReferenceResponseBody(body *DesignEvidenceReferenceResponseBody, path string) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", path))
+	}
+	if body.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", path))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "agreement_blockers" || *body.Kind == "diagnostics" || *body.Kind == "flows" || *body.Kind == "changes" || *body.Kind == "decisions" || *body.Kind == "decision_removals" || *body.Kind == "decision_answers" || *body.Kind == "findings" || *body.Kind == "areas" || *body.Kind == "services" || *body.Kind == "operations" || *body.Kind == "types" || *body.Kind == "containers" || *body.Kind == "relationships" || *body.Kind == "agent_policies" || *body.Kind == "agent_tools" || *body.Kind == "service_policies" || *body.Kind == "service_tools" || *body.Kind == "streams" || *body.Kind == "pools" || *body.Kind == "documents" || *body.Kind == "dependency_floor" || *body.Kind == "verification_plan" || *body.Kind == "trace_ticks" || *body.Kind == "embedded_files" || *body.Kind == "model" || *body.Kind == "design_predecessors" || *body.Kind == "architecture_summary" || *body.Kind == "architecture_repair_gaps" || *body.Kind == "source_files" || *body.Kind == "agreed_predecessors" || *body.Kind == "clients" || *body.Kind == "published_events" || *body.Kind == "subscribed_events" || *body.Kind == "dispatched_jobs" || *body.Kind == "processed_jobs" || *body.Kind == "service_placements" || *body.Kind == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if body.Reference != nil {
+		if utf8.RuneCountInString(*body.Reference) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reference", *body.Reference, utf8.RuneCountInString(*body.Reference), 120, false))
+		}
+	}
+	if body.Verification != nil {
+		if !(*body.Verification == "included" || *body.Verification == "unfinished" || *body.Verification == "generation_blocked" || *body.Verification == "not_generated") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".verification", *body.Verification, []any{"included", "unfinished", "generation_blocked", "not_generated"}))
+		}
+	}
+	if body.ExampleCount != nil {
+		if *body.ExampleCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".example_count", *body.ExampleCount, 0, true))
 		}
 	}
 	return
@@ -108540,8 +112929,8 @@ func ValidateStudioAgreementBlockerResponseBody(body *StudioAgreementBlockerResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "architecture_evidence" || *body.Kind == "architecture_choice" || *body.Kind == "architecture_repair" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if body.Message != nil {
@@ -108562,13 +112951,375 @@ func validateStudioAgreementBlockerResponseBody(body *StudioAgreementBlockerResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "architecture_evidence" || *body.Kind == "architecture_choice" || *body.Kind == "architecture_repair" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if body.Message != nil {
 		if utf8.RuneCountInString(*body.Message) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateProposalArchitectureResponseBody runs the validations defined on
+// ProposalArchitecture
+func ValidateProposalArchitectureResponseBody(body *ProposalArchitectureResponseBody) (err error) {
+	if body.Original == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original", "body"))
+	}
+	if body.Proposed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposed", "body"))
+	}
+	if body.SystemContextViewKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_view_keys", "body"))
+	}
+	if body.ServicesViewKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services_view_keys", "body"))
+	}
+	if body.InheritedImports == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inherited_imports", "body"))
+	}
+	if body.SeparateRepair == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("separate_repair", "body"))
+	}
+	if body.Original != nil {
+		if err2 := validateArchitectureCoverageResponseBody(body.Original, "body.original"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Proposed != nil {
+		if err2 := validateArchitectureCoverageResponseBody(body.Proposed, "body.proposed"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.InheritedImports != nil {
+
+		if err2 := body.InheritedImports.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.InheritedImports.Kind()) {
+			case "checked":
+				actual, _ := body.InheritedImports.AsChecked()
+				if actual != nil {
+					if err2 := validateInheritedImportCountResponseBody(actual, "body.inherited_imports.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.SeparateRepair != nil {
+
+		if err2 := body.SeparateRepair.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.SeparateRepair.Kind()) {
+			case "starting_checkout_changed":
+				actual, _ := body.SeparateRepair.AsStartingCheckoutChanged()
+				if actual != nil {
+					if err2 := validateDrawingReviewStartingCommitResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "blocked":
+				actual, _ := body.SeparateRepair.AsBlocked()
+				if actual != nil {
+					if err2 := validateDrawingReviewPrerequisiteBlockerResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "available":
+				actual, _ := body.SeparateRepair.AsAvailable()
+				if actual != nil {
+					if err2 := validateSeparateArchitectureRepairAvailableResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "waiting":
+				actual, _ := body.SeparateRepair.AsWaiting()
+				if actual != nil {
+					if err2 := validateOpenDrawingReviewResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "checkout_changed":
+				actual, _ := body.SeparateRepair.AsCheckoutChanged()
+				if actual != nil {
+					if err2 := validateOpenDrawingReviewCheckoutResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merge_pending":
+				actual, _ := body.SeparateRepair.AsMergePending()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "landing_unavailable":
+				actual, _ := body.SeparateRepair.AsLandingUnavailable()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "checkout_required":
+				actual, _ := body.SeparateRepair.AsCheckoutRequired()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "ready_to_continue":
+				actual, _ := body.SeparateRepair.AsReadyToContinue()
+				if actual != nil {
+					if err2 := validateArchitectureRepairLandingResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "external_merge":
+				actual, _ := body.SeparateRepair.AsExternalMerge()
+				if actual != nil {
+					if err2 := validateDrawingReviewContinuationResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "new_checkout":
+				actual, _ := body.SeparateRepair.AsNewCheckout()
+				if actual != nil {
+					if err2 := validateDrawingReviewContinuationResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "revising_feature":
+				actual, _ := body.SeparateRepair.AsRevisingFeature()
+				if actual != nil {
+					if err2 := validateDrawingReviewFeatureRefreshResponseBody(actual, "body.separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateProposalArchitectureResponseBody checks ProposalArchitecture and
+// reports errors using the path supplied by its caller
+func validateProposalArchitectureResponseBody(body *ProposalArchitectureResponseBody, path string) (err error) {
+	if body.Original == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original", path))
+	}
+	if body.Proposed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposed", path))
+	}
+	if body.SystemContextViewKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_view_keys", path))
+	}
+	if body.ServicesViewKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services_view_keys", path))
+	}
+	if body.InheritedImports == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inherited_imports", path))
+	}
+	if body.SeparateRepair == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("separate_repair", path))
+	}
+	if body.Original != nil {
+		if err2 := validateArchitectureCoverageResponseBody(body.Original, path+".original"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Proposed != nil {
+		if err2 := validateArchitectureCoverageResponseBody(body.Proposed, path+".proposed"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.InheritedImports != nil {
+
+		if err2 := body.InheritedImports.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.InheritedImports.Kind()) {
+			case "checked":
+				actual, _ := body.InheritedImports.AsChecked()
+				if actual != nil {
+					if err2 := validateInheritedImportCountResponseBody(actual, path+".inherited_imports.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.SeparateRepair != nil {
+
+		if err2 := body.SeparateRepair.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.SeparateRepair.Kind()) {
+			case "starting_checkout_changed":
+				actual, _ := body.SeparateRepair.AsStartingCheckoutChanged()
+				if actual != nil {
+					if err2 := validateDrawingReviewStartingCommitResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "blocked":
+				actual, _ := body.SeparateRepair.AsBlocked()
+				if actual != nil {
+					if err2 := validateDrawingReviewPrerequisiteBlockerResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "available":
+				actual, _ := body.SeparateRepair.AsAvailable()
+				if actual != nil {
+					if err2 := validateSeparateArchitectureRepairAvailableResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "waiting":
+				actual, _ := body.SeparateRepair.AsWaiting()
+				if actual != nil {
+					if err2 := validateOpenDrawingReviewResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "checkout_changed":
+				actual, _ := body.SeparateRepair.AsCheckoutChanged()
+				if actual != nil {
+					if err2 := validateOpenDrawingReviewCheckoutResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merge_pending":
+				actual, _ := body.SeparateRepair.AsMergePending()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "landing_unavailable":
+				actual, _ := body.SeparateRepair.AsLandingUnavailable()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "checkout_required":
+				actual, _ := body.SeparateRepair.AsCheckoutRequired()
+				if actual != nil {
+					if err2 := validateArchitectureRepairChangeResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "ready_to_continue":
+				actual, _ := body.SeparateRepair.AsReadyToContinue()
+				if actual != nil {
+					if err2 := validateArchitectureRepairLandingResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "external_merge":
+				actual, _ := body.SeparateRepair.AsExternalMerge()
+				if actual != nil {
+					if err2 := validateDrawingReviewContinuationResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "new_checkout":
+				actual, _ := body.SeparateRepair.AsNewCheckout()
+				if actual != nil {
+					if err2 := validateDrawingReviewContinuationResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "revising_feature":
+				actual, _ := body.SeparateRepair.AsRevisingFeature()
+				if actual != nil {
+					if err2 := validateDrawingReviewFeatureRefreshResponseBody(actual, path+".separate_repair.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateArchitectureCoverageResponseBody runs the validations defined on
+// ArchitectureCoverage
+func ValidateArchitectureCoverageResponseBody(body *ArchitectureCoverageResponseBody) (err error) {
+	if body.SystemContext == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_context", "body"))
+	}
+	if body.Services == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services", "body"))
+	}
+	if body.SystemContext != nil {
+		if !(*body.SystemContext == "present" || *body.SystemContext == "missing" || *body.SystemContext == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.system_context", *body.SystemContext, []any{"present", "missing", "unavailable"}))
+		}
+	}
+	if body.Services != nil {
+		if !(*body.Services == "present" || *body.Services == "missing" || *body.Services == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.services", *body.Services, []any{"present", "missing", "unavailable"}))
+		}
+	}
+	return
+}
+
+// validateArchitectureCoverageResponseBody checks ArchitectureCoverage and
+// reports errors using the path supplied by its caller
+func validateArchitectureCoverageResponseBody(body *ArchitectureCoverageResponseBody, path string) (err error) {
+	if body.SystemContext == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_context", path))
+	}
+	if body.Services == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services", path))
+	}
+	if body.SystemContext != nil {
+		if !(*body.SystemContext == "present" || *body.SystemContext == "missing" || *body.SystemContext == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".system_context", *body.SystemContext, []any{"present", "missing", "unavailable"}))
+		}
+	}
+	if body.Services != nil {
+		if !(*body.Services == "present" || *body.Services == "missing" || *body.Services == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".services", *body.Services, []any{"present", "missing", "unavailable"}))
+		}
+	}
+	return
+}
+
+// ValidateInheritedImportCountResponseBody runs the validations defined on
+// InheritedImportCount
+func ValidateInheritedImportCountResponseBody(body *InheritedImportCountResponseBody) (err error) {
+	if body.Occurrences == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("occurrences", "body"))
+	}
+	if body.Occurrences != nil {
+		if *body.Occurrences < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.occurrences", *body.Occurrences, 0, true))
+		}
+	}
+	return
+}
+
+// validateInheritedImportCountResponseBody checks InheritedImportCount and
+// reports errors using the path supplied by its caller
+func validateInheritedImportCountResponseBody(body *InheritedImportCountResponseBody, path string) (err error) {
+	if body.Occurrences == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("occurrences", path))
+	}
+	if body.Occurrences != nil {
+		if *body.Occurrences < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".occurrences", *body.Occurrences, 0, true))
 		}
 	}
 	return
@@ -110661,46 +115412,6 @@ func validateGoaTypeSourceResponseBody(body *GoaTypeSourceResponseBody, path str
 		if err2 := validateGoSourceLocationResponseBody(body.Definition, path+".definition"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
-	}
-	return
-}
-
-// ValidateStudioSourceRevisionResponseBody runs the validations defined on
-// StudioSourceRevision
-func ValidateStudioSourceRevisionResponseBody(body *StudioSourceRevisionResponseBody) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if body.ChangeID != nil {
-		if utf8.RuneCountInString(*body.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
-		}
-	}
-	if body.RequestRevision != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
-	}
-	return
-}
-
-// validateStudioSourceRevisionResponseBody checks StudioSourceRevision and
-// reports errors using the path supplied by its caller
-func validateStudioSourceRevisionResponseBody(body *StudioSourceRevisionResponseBody, path string) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
-	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
-	}
-	if body.ChangeID != nil {
-		if utf8.RuneCountInString(*body.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
-		}
-	}
-	if body.RequestRevision != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
 	}
 	return
 }

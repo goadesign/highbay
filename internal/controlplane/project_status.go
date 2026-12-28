@@ -67,6 +67,15 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 	}
 	team := wt.Snapshot
 	c.retireSettledDesignWorkForRoles(ctx, team, wt.PendingActivities)
+	if !selected.work.architectOwesWork && architectRecoveryNeedsWork(team.Roles) {
+		c.mu.RLock()
+		refreshes, err := c.pendingDrawingRefreshes(ctx, selected.readable)
+		c.mu.RUnlock()
+		if err != nil {
+			return nil, err
+		}
+		selected.work.architectOwesWork = slices.ContainsFunc(refreshes, drawingRefreshOwesArchitect)
+	}
 
 	selected.work.restartingWorkers = wt.RestartingWorkers
 	status := &genproject.ProjectStatus{
@@ -298,9 +307,7 @@ func (c *ControlPlane) projectStatusCardAttention(
 	if record.latest().card.Status != StatusNeedsConfirmation || record.proposalDeferred() {
 		return ""
 	}
-	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
-	storyState, _ := c.storyOpStateAt(record.owner, wsDir, wsDev, wsIno)
-	request, err := c.proposalRequest(ctx, selected.readable, storyState, record, team)
+	request, err := c.proposalRequest(ctx, selected.readable, record, team)
 	if err != nil {
 		span := trace.SpanFromContext(ctx)
 		span.RecordError(err)
@@ -316,6 +323,8 @@ func (c *ControlPlane) projectStatusCardAttention(
 		return "Answer the proposal’s questions."
 	case len(request.questions) > 0:
 		return "Review the proposed changes."
+	case request.architectureChoice != "":
+		return request.architectureChoice
 	case request.agreementState != "ready":
 		return ""
 	case record.agreedRevision() == "":

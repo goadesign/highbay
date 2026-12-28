@@ -106,15 +106,6 @@ func planC4RPC(
 	return rpc, nil
 }
 
-// c4MethodAttributes is the exact set of method values exposed to clients.
-func c4MethodAttributes(method *expr.MethodExpr) []*expr.AttributeExpr {
-	attributes := []*expr.AttributeExpr{method.Payload, method.Result, method.StreamingPayload, method.StreamingResult}
-	for _, declared := range method.Errors {
-		attributes = append(attributes, declared.AttributeExpr)
-	}
-	return attributes
-}
-
 // render reads the linked transport and method records for the selected RPCs.
 func (r *c4RPC) render(plan *generator.Plan) ([]*codegen.File, error) {
 	if err := r.imports.Link(); err != nil {

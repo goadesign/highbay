@@ -37,6 +37,15 @@ type (
 		CanReuseFlow bool
 	}
 
+	// ServicePackagePlan is the transient package ownership produced by the
+	// same evaluation that returned the proposal's authored contracts.
+	ServicePackagePlan struct {
+		// Services contains unlocated ownership for each service in the plan.
+		Services map[string]importguard.ServicePackageOwnership
+		// Failure identifies why the plan could not determine package ownership.
+		Failure error
+	}
+
 	// SystemEvaluation holds the complete 4-layer compiler result produced from
 	// an authored system snapshot (Goa/Goa-AI/MCP + Pulse + C4 Model + Story +
 	// modular docs/design/ Markdown) plus its resolved module manifests.
@@ -440,18 +449,41 @@ func authoredServiceKey(name string) string {
 func (e *Evaluator) EvaluateSystem(
 	ctx context.Context, snapshot SystemSnapshot,
 ) (*SystemEvaluation, error) {
+	eval, _, err := e.evaluateSystem(ctx, snapshot, evaluateStudioProgram)
+	return eval, err
+}
+
+// EvaluateSystemPackagePlan evaluates an authorized proposal or its committed
+// baseline with one Goa run. The caller pairs the returned package facts
+// with resolved locations before inspecting committed source. A failure to
+// derive the package facts prevents that inspection but keeps design readable.
+func (e *Evaluator) EvaluateSystemPackagePlan(
+	ctx context.Context, snapshot SystemSnapshot,
+) (*SystemEvaluation, ServicePackagePlan, error) {
+	return e.evaluateSystem(ctx, snapshot, evaluateOwnershipProgram)
+}
+
+// evaluateSystem shares the staged source, dependency checks and Studio
+// compilation between the standard evaluator and the package plan reader.
+func (e *Evaluator) evaluateSystem(
+	ctx context.Context, snapshot SystemSnapshot, program harnessProgram,
+) (*SystemEvaluation, ServicePackagePlan, error) {
 	module, parsedDocs, err := systemEvaluationInputs(snapshot)
 	if err != nil {
-		return nil, err
+		return nil, ServicePackagePlan{}, err
 	}
 	var res evaluatedDesign
 	var deps map[string]string
 	if err := e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
-		entryDir := cmp.Or(snapshot.EntryDir, repoclass.StandardDesignDir)
-		res, deps, err = evaluateWithMatrix(ctx, module, workDir, e.buildCacheDir, entryDir, true, snapshot.Progress)
+		execution := programExecution{
+			designDir:           cmp.Or(snapshot.EntryDir, repoclass.StandardDesignDir),
+			requireSystemMatrix: true,
+			progress:            snapshot.Progress,
+		}
+		res, deps, err = evaluateSnapshot(ctx, module, workDir, e.buildCacheDir, execution, program)
 		return err
 	}); err != nil {
-		return nil, err
+		return nil, ServicePackagePlan{}, err
 	}
 	out := &SystemEvaluation{
 		Result:       res.Result,
@@ -465,7 +497,7 @@ func (e *Evaluator) EvaluateSystem(
 		ParsedDocs:   parsedDocs,
 	}
 	if err := compileStudio(out, res); err != nil {
-		return nil, err
+		return nil, ServicePackagePlan{}, err
 	}
 	out.ServicePackages = make(map[string]string, len(res.Services))
 	for _, service := range res.Services {
@@ -479,7 +511,11 @@ func (e *Evaluator) EvaluateSystem(
 			out.WorkerAgentPackages[service.ServiceKey] = service.AgentImports
 		}
 	}
-	return out, nil
+	plan := ServicePackagePlan{Services: res.PackageOwnership}
+	if res.PackageOwnershipError != "" {
+		plan.Failure = errors.New(res.PackageOwnershipError)
+	}
+	return out, plan, nil
 }
 
 // ResolveSystemDesignDependencies returns the exact authored dependency
@@ -493,9 +529,6 @@ func (e *Evaluator) ResolveSystemDesignDependencies(
 	if err != nil {
 		return nil, err
 	}
-	program := func(loaded designLoad) (map[string]string, error) {
-		return evaluateProgram(loaded, true), nil
-	}
 	execution := programExecution{
 		designDir:           cmp.Or(snapshot.EntryDir, repoclass.StandardDesignDir),
 		requireSystemMatrix: true, progress: snapshot.Progress,
@@ -503,7 +536,7 @@ func (e *Evaluator) ResolveSystemDesignDependencies(
 	var deps map[string]string
 	err = e.admitted(ctx, func(ctx context.Context, workDir string) (err error) {
 		deps, err = withPreparedHarness(
-			ctx, module, workDir, e.buildCacheDir, program, execution,
+			ctx, module, workDir, e.buildCacheDir, evaluateStudioProgram, execution,
 			func(*preparedProgram) error { return ctx.Err() },
 		)
 		return err

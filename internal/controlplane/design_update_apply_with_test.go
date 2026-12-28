@@ -82,8 +82,15 @@ func TestDesignUpdateApplyWithPerKind(t *testing.T) {
 			preservedResponse, "revise_change"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := designUpdateApplyWith(tc.record, savedDesignUpdate{Item: genhighbay.DesignUpdate{Input: tc.input}})
+			update := savedDesignUpdate{Item: genhighbay.DesignUpdate{Input: tc.input}}
+			got := designUpdateApplyWith(tc.record, update, false)
 			assert.Equal(t, tc.want, got)
+			drawingReview := designUpdateApplyWith(tc.record, update, true)
+			if tc.want == "refresh_story_then_revise_change" {
+				assert.Equal(t, "refresh_design_update_then_revise_change", drawingReview)
+			} else {
+				assert.Equal(t, tc.want, drawingReview)
+			}
 		})
 	}
 }

@@ -22,7 +22,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -46,13 +45,22 @@ type (
 		architecture *savedArchitecture
 		// systemEval holds the evaluated 4-layer SystemEvaluation when evaluated.
 		systemEval *designeval.SystemEvaluation
+		// packagePlan supplies the proposed rules for comparison with committed source.
+		packagePlan designeval.ServicePackagePlan
+		// pendingImports are proposed findings from byte-identical committed
+		// files that the specific consuming request must qualify for review.
+		pendingImports []importguard.SourceFinding
+		// architectureTarget is the exact scope this revision's comparison used.
+		architectureTarget *adoptionTarget
+		// preparedArchitecture is computed before a revision takes the card lock.
+		preparedArchitecture *preparedProposalArchitecture
 		// madeFrom is the provenance read alongside that exact evaluated draft.
 		madeFrom *madeFromSnapshot
 		// revisions is the saved design order observed when evaluating the draft.
 		revisions []draftDesignRevision
 		// assignment binds an isolated evaluation to the current request and
 		// its admitted operation so only that claim can publish the snapshot.
-		assignment *designUpdateRefreshWitness
+		assignment *assignedStoryRefreshWitness
 	}
 	// storyRefreshKey identifies the owner's current Story refresh slot for a
 	// verified bound workspace directory identity.
@@ -65,8 +73,8 @@ type (
 		workspaceDev uint64
 		// workspaceIno is the inode number of workspaceDir.
 		workspaceIno uint64
-		// update selects an assigned source when this is a Design change request.
-		update designUpdateRefreshTarget
+		// source selects an explicit editable assignment. The ordinary draft has none.
+		source assignedStoryTarget
 	}
 
 	// storyEvaluationVersion is what the change list's version covers of the
@@ -91,6 +99,9 @@ type (
 		// reading_draft without making an operation active. It is empty when
 		// neither is in progress.
 		Step genhighbay.DesignCheckStep `json:"step,omitempty"`
+		// DrawingReviews lets the page notice each separate drawing review's
+		// evaluation state before its proposal changes.
+		DrawingReviews map[string]string `json:"drawing_reviews,omitempty"`
 	}
 
 	// storyRefreshOp holds the in-memory state of one Story refresh operation.
@@ -98,9 +109,9 @@ type (
 	storyRefreshOp struct {
 		// id is the 32-character lowercase hex operation identifier.
 		id string
-		// assignedSource identifies the opened source of a Design change
-		// request so a replacement folder cannot reuse the operation.
+		// assignedSource and sourceDir identify the particular folder that was read.
 		assignedSource os.FileInfo
+		sourceDir      string
 		// state is storyRefreshStateRunning, storyRefreshStateSucceeded, or
 		// storyRefreshStateFailed.
 		state string
@@ -126,6 +137,10 @@ type (
 		architecture *savedArchitecture
 		// systemEval retains the evaluated 4-layer SystemEvaluation.
 		systemEval *designeval.SystemEvaluation
+		// packagePlan is read from the same authorized Goa evaluation.
+		packagePlan designeval.ServicePackagePlan
+		// pendingImports need the consuming request's committed comparison.
+		pendingImports []importguard.SourceFinding
 		// listWrite identifies every persisted list change, including take recovery.
 		listWrite uint64
 		// madeFrom is the immutable list read alongside the evaluated draft.
@@ -183,13 +198,13 @@ const (
 // RefreshStory reads the guide draft and provenance together, then starts
 // or reuses the owner's evaluation without holding the draft lock.
 func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefresh, error) {
-	return c.refreshStory(ctx, designUpdateRefreshTarget{})
+	return c.refreshStory(ctx, nil)
 }
 
 // refreshStory captures the selected input before starting or reusing the
 // server-owned evaluator for it.
 func (c *ControlPlane) refreshStory(
-	ctx context.Context, update designUpdateRefreshTarget,
+	ctx context.Context, target assignedStoryTarget,
 ) (_ *genhighbay.StoryRefresh, retErr error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
@@ -205,7 +220,7 @@ func (c *ControlPlane) refreshStory(
 		workspaceDir: wsDir,
 		workspaceDev: wsDev,
 		workspaceIno: wsIno,
-		update:       update,
+		source:       target,
 	}
 
 	// The project shows the check reading the draft while this call prepares
@@ -224,8 +239,9 @@ func (c *ControlPlane) refreshStory(
 	}()
 	var capture storySourceSnapshot
 	var assignedSource os.FileInfo
+	var sourceDir string
 	var err error
-	if update.updateID == "" {
+	if target == nil {
 		capture, err = c.readDraftSnapshot(ctx, workspace)
 	} else {
 		var source *os.Root
@@ -233,6 +249,7 @@ func (c *ControlPlane) refreshStory(
 		if err == nil {
 			defer func() { retErr = errors.Join(retErr, source.Close()) }()
 			assignedSource, err = source.Stat(".")
+			sourceDir = source.Name()
 		}
 	}
 	if err != nil {
@@ -254,7 +271,7 @@ func (c *ControlPlane) refreshStory(
 	if c.activeWorkspaceDir != wsDir || c.boundWorkspaceDev != wsDev || c.boundWorkspaceIno != wsIno {
 		c.workspaceMu.RUnlock()
 		return nil, genhighbay.MakeUnprocessable(errors.New(
-			"bound workspace changed while reading the module snapshot; call refresh_story again",
+			"bound workspace changed while reading the module snapshot; reopen the project and refresh the draft again",
 		))
 	}
 
@@ -263,13 +280,13 @@ func (c *ControlPlane) refreshStory(
 	c.mu.RLock()
 	var showDropNote bool
 	var order []draftDesignRevision
-	if assignedSource == nil {
+	if target == nil {
 		showDropNote, err = c.draftDropNote(madeFrom.Start)
 		if err == nil {
 			order, err = c.draftRevisionOrder(ctx, principal.ID, madeFrom)
 		}
 	} else {
-		order, err = c.assignedStoryOrder(key, assignedSource)
+		order, err = c.assignedStoryOrder(ctx, key, assignedSource)
 	}
 	if err != nil {
 		c.mu.RUnlock()
@@ -306,6 +323,7 @@ func (c *ControlPlane) refreshStory(
 	op := &storyRefreshOp{
 		id:             opID,
 		assignedSource: assignedSource,
+		sourceDir:      sourceDir,
 		state:          storyRefreshStateRunning,
 		step:           designCheckReadingDraft,
 		snapshotDigest: digest,
@@ -337,7 +355,7 @@ func (c *ControlPlane) refreshStory(
 	if prevCancel != nil {
 		prevCancel()
 	}
-	go c.runStoryRefresh(evalCtx, cancel, defaultStoryRefreshTimeout, key, op, files)
+	go c.runStoryRefresh(evalCtx, cancel, defaultStoryRefreshTimeout, key, op, capture.drawingReview)
 	return c.waitStoryRefresh(ctx, key, op)
 }
 
@@ -383,7 +401,8 @@ func (c *ControlPlane) GetStoryRefresh(ctx context.Context) (*genhighbay.StoryRe
 // storyEvaluation returns what the change list's version covers of owner's
 // current Story evaluation for the bound workspace, together with whether the
 // operation matches the current draft provenance read alongside the list. It
-// reads the same slot GetStoryRefresh reads, without starting anything.
+// reads the ordinary draft and its separate drawing reviews together,
+// without starting anything.
 func (c *ControlPlane) storyEvaluation(
 	owner string, provenance madeFromRecord, madeFromFound bool,
 ) (storyEvaluationVersion, bool) {
@@ -391,21 +410,30 @@ func (c *ControlPlane) storyEvaluation(
 	key := storyRefreshKey{owner: owner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
 	c.storyRefreshMu.Lock()
 	defer c.storyRefreshMu.Unlock()
+	version := storyEvaluationVersion{State: storyRefreshStateNone}
+	for candidate, review := range c.storyRefreshes {
+		target, scoped := candidate.source.(drawingReviewRefreshTarget)
+		if !scoped || candidate.owner != owner || candidate.workspaceDir != wsDir ||
+			candidate.workspaceDev != wsDev || candidate.workspaceIno != wsIno {
+			continue
+		}
+		if version.DrawingReviews == nil {
+			version.DrawingReviews = make(map[string]string)
+		}
+		version.DrawingReviews[string(target)] = review.state
+	}
 	reading := c.storyRefreshAdmissions[key] > 0
 	op := c.storyRefreshes[key]
 	if op == nil {
-		version := storyEvaluationVersion{State: storyRefreshStateNone}
 		if reading {
 			version.Step = designCheckReadingDraft
 		}
 		return version, false
 	}
-	version := storyEvaluationVersion{
-		OpID:           op.id,
-		State:          op.state,
-		EvalOutcome:    op.evalOutcome,
-		SnapshotDigest: op.snapshotDigest,
-	}
+	version.OpID = op.id
+	version.State = op.state
+	version.EvalOutcome = op.evalOutcome
+	version.SnapshotDigest = op.snapshotDigest
 	switch {
 	case op.state == storyRefreshStateRunning:
 		version.Step = op.step
@@ -424,7 +452,7 @@ func (c *ControlPlane) runStoryRefresh(
 	timeout time.Duration,
 	key storyRefreshKey,
 	op *storyRefreshOp,
-	files map[string]string,
+	drawingReview bool,
 ) {
 	defer c.work.finish(storyRefreshWork)
 	defer close(op.done)
@@ -434,9 +462,10 @@ func (c *ControlPlane) runStoryRefresh(
 	defer span.End()
 
 	started := time.Now()
-	authored, manifests := splitAuthoredAndManifests(files, op.entryDir)
+	authored, manifests := splitAuthoredAndManifests(op.files, op.entryDir)
 	var repo, prefix string
 	var sysEval *designeval.SystemEvaluation
+	var packagePlan designeval.ServicePackagePlan
 	var err error
 	action := "opening the project commit"
 	commit := op.madeFrom.projectCommit()
@@ -453,11 +482,16 @@ func (c *ControlPlane) runStoryRefresh(
 				c.enterDesignCheckStep(key, op, designCheckGenerating)
 			}
 		}
-		sysEval, err = c.evaluateSystemAt(spanCtx, repo, prefix, commit, op.prepared.commit, designeval.SystemSnapshot{
+		snapshot := designeval.SystemSnapshot{
 			Authored: authored, Manifests: manifests, EntryDir: op.entryDir, Progress: progress,
-		})
+		}
+		if commit == "" || drawingReview {
+			sysEval, err = c.evaluateSystemAt(spanCtx, repo, prefix, commit, op.prepared.commit, snapshot)
+		} else {
+			sysEval, packagePlan, err = c.evaluateSystemPackagePlanAt(spanCtx, repo, prefix, commit, op.prepared.commit, snapshot)
+		}
 	}
-	var importDiagnostic, importDetails string
+	var imports storyDesignImports
 	if err == nil && sysEval.Outcome != designeval.OutcomeFailed && sysEval.ModelJSON != "" &&
 		len(sysEval.ServicePackages) > 0 {
 		action = "resolving service locations"
@@ -468,12 +502,15 @@ func (c *ControlPlane) runStoryRefresh(
 		if err == nil && commit != "" && len(sysEval.ServiceLocations) == len(sysEval.ServicePackages) {
 			action = "checking service design imports"
 			c.enterDesignCheckStep(key, op, designCheckFinishing)
-			importDiagnostic, importDetails, err = c.designImportDiagnostic(spanCtx, repo, prefix, commit, op.entryDir,
-				authored, manifests["go.mod"], sysEval.ServiceLocations)
+			layout := sourceLayout(op.entryDir, packagePlan, sysEval.ServiceLocations)
+			imports, err = c.checkStoryDesignImports(
+				spanCtx, repo, prefix, commit, op.entryDir, authored, manifests["go.mod"],
+				sysEval.ServiceLocations, layout,
+			)
 		}
 	}
 	prepared := op.prepared
-	if err == nil && importDiagnostic == "" && sysEval.Outcome != designeval.OutcomeFailed {
+	if err == nil && imports.diagnostic == "" && sysEval.Outcome != designeval.OutcomeFailed {
 		action = storyRefreshResolvingTests
 		c.enterDesignCheckStep(key, op, designCheckFinishing)
 		prepared, err = c.resolveDraftSuiteAt(spanCtx, repo, prefix, commit, prepared, authored, manifests, op.entryDir, sysEval)
@@ -496,14 +533,14 @@ func (c *ControlPlane) runStoryRefresh(
 	if current && err == nil && evalCtx.Err() != nil {
 		err = context.Cause(evalCtx)
 		timedOut = timedOut || errors.Is(err, context.DeadlineExceeded)
-		if importDiagnostic == "" {
+		if imports.diagnostic == "" {
 			action = "finishing the refresh"
 		}
 	}
+	var sourceFailure *proposalSourceError
 	if err != nil && !errors.Is(err, context.Canceled) {
 		// Use bounded exception text. Go and Git errors can include host
 		// configuration and paths that an operation span may export.
-		var sourceFailure *proposalSourceError
 		var evidence []attribute.KeyValue
 		if errors.As(err, &sourceFailure) {
 			evidence = append(evidence, attribute.String("highbay.refresh.cause", sourceFailure.kind))
@@ -516,75 +553,37 @@ func (c *ControlPlane) runStoryRefresh(
 	}
 	op.cancel = nil
 	op.systemEval = sysEval
-	if err != nil || importDiagnostic != "" || sysEval.Outcome == designeval.OutcomeFailed {
+	op.packagePlan = packagePlan
+	if err != nil || imports.diagnostic != "" || sysEval.Outcome == designeval.OutcomeFailed {
 		op.state = storyRefreshStateFailed
 		op.evalOutcome = designeval.OutcomeFailed
 		op.stories = nil
 		switch {
-		case timedOut && importDiagnostic != "":
+		case timedOut && imports.diagnostic != "":
 			op.diagnostic, _ = storyRefreshDiagnostic(err, action, timeout, true)
-		case importDiagnostic != "":
-			op.diagnostic = &genhighbay.StudioDesignDiagnostic{Code: studioRefreshError, Message: importDiagnostic}
-			op.callerDetails = importDetails
+		case imports.diagnostic != "":
+			op.diagnostic = &genhighbay.StudioDesignDiagnostic{
+				Code: studioRefreshError, Message: imports.diagnostic + " " + storyRefreshRecovery(key.source),
+			}
+			op.callerDetails = imports.details
 		case err != nil:
 			op.diagnostic, op.callerDetails = storyRefreshDiagnostic(err, action, timeout, timedOut)
+			if sourceFailure != nil && !timedOut {
+				op.callerDetails += " " + storyRefreshRecovery(key.source)
+			}
 		default:
 			op.diagnostic = firstSystemFailure(sysEval)
 		}
 		return
 	}
 	op.state = storyRefreshStateSucceeded
+	op.pendingImports = imports.pending
 	op.prepared = prepared
 	op.evalOutcome = sysEval.Outcome
 	op.designDeps = maps.Clone(sysEval.DesignDeps)
 	res := sysEval.Result
 	op.stories = cloneStorySummaries(res.Stories)
 	op.architecture = architectureFromEvaluation(op.snapshotDigest, sysEval)
-}
-
-// designImportDiagnostic identifies new service-design imports before the
-// proposal can be adopted. A reviewed occurrence keeps its Build permission.
-// Only the Architect receives the checked file and reason for a source error.
-func (c *ControlPlane) designImportDiagnostic(
-	ctx context.Context, repo, prefix, commit, entryDir string, authored map[string]string,
-	goMod string, locations map[string]importguard.ServiceLocation,
-) (diagnostic, details string, err error) {
-	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
-	findings, scanErr := importguard.ScanDesignImports(ctx, authored, goMod, entryDir, locations, source)
-	if err := errors.Join(scanErr, source.Close()); err != nil {
-		var contract *importguard.SharedContractSourceError
-		var designFile *importguard.UnparsableSourceError
-		switch {
-		case errors.As(scanErr, &contract):
-			details = "\n" + contract.Error() + "."
-		case errors.As(scanErr, &designFile):
-			details = "\n" + designFile.File + " contains invalid Go syntax."
-		}
-		if details != "" {
-			details += " If you changed the project commit, call update_draft. Call refresh_story again."
-		}
-		return "Could not inspect service design imports in the project commit. " +
-			"Correct the import or restore its committed source, then check the design again.", details, err
-	}
-	if len(findings) == 0 {
-		return "", "", nil
-	}
-	approved, err := c.approvedServiceImports(ctx, repo, prefix, commit)
-	if err != nil {
-		return "Could not verify the saved service import review. Restore the project and its check records, then call refresh_story again.", "", err
-	}
-	_, blocked := importguard.PartitionSourceFindings(findings, approved)
-	if len(blocked) == 0 {
-		return "", "", nil
-	}
-	var message strings.Builder
-	for _, issue := range blocked {
-		fmt.Fprintf(&message, "%s %s.\n", issue.File, issue.Message)
-	}
-	message.WriteString("A service design can import another service's design package and committed packages of " +
-		"shared scalar constants without variables or initialization code. Remove or replace each import above, or " +
-		"define the constants in the design. If the project commit changed, call update_draft. Then call refresh_story again.")
-	return message.String(), "", nil
 }
 
 // closeStoryRefreshes waits for all admitted Story refresh evaluations to
@@ -609,20 +608,24 @@ func (c *ControlPlane) adoptStoryRefresh(
 	principal Principal,
 	rawOpID string,
 ) (refreshedSnapshot, error) {
-	return c.adoptStoryRefreshFrom(principal, rawOpID, designUpdateRefreshTarget{})
+	return c.adoptStoryRefreshFrom(principal, rawOpID, nil)
 }
 
 // adoptStoryRefreshFrom reads the succeeded operation for an exact source.
 // A request never adopts the ordinary workspace refresh or another claim.
 func (c *ControlPlane) adoptStoryRefreshFrom(
-	principal Principal, rawOpID string, target designUpdateRefreshTarget,
+	principal Principal, rawOpID string, target assignedStoryTarget,
 ) (refreshedSnapshot, error) {
 	opID := strings.TrimSpace(rawOpID)
 	tool := "refresh_story"
 	operation := "Story refresh operation for this project and workspace"
-	if target.updateID != "" {
+	switch target.(type) {
+	case designUpdateRefreshTarget:
 		tool = "refresh_design_update"
 		operation = "evaluation of this Design change request"
+	case drawingReviewRefreshTarget:
+		tool = "refresh_drawing_review"
+		operation = "evaluation of this drawing review"
 	}
 	if opID == "" {
 		return refreshedSnapshot{}, genhighbay.MakeUnprocessable(fmt.Errorf(
@@ -637,7 +640,7 @@ func (c *ControlPlane) adoptStoryRefreshFrom(
 		workspaceDir: wsDir,
 		workspaceDev: wsDev,
 		workspaceIno: wsIno,
-		update:       target,
+		source:       target,
 	}
 	c.storyRefreshMu.Lock()
 	defer c.storyRefreshMu.Unlock()
@@ -650,10 +653,10 @@ func (c *ControlPlane) adoptStoryRefreshFrom(
 		))
 	}
 	if op.state != storyRefreshStateSucceeded {
-		if target.updateID != "" {
+		if target != nil {
 			return refreshedSnapshot{}, genhighbay.MakeUnprocessable(fmt.Errorf(
-				"story_refresh_op_id %q has state %q; call refresh_design_update for the current assignment",
-				opID, op.state,
+				"story_refresh_op_id %q has state %q; call %s for the current assignment",
+				opID, op.state, tool,
 			))
 		}
 		return refreshedSnapshot{}, genhighbay.MakeUnprocessable(fmt.Errorf(
@@ -662,18 +665,20 @@ func (c *ControlPlane) adoptStoryRefreshFrom(
 		))
 	}
 	result := refreshedSnapshot{
-		files:        op.files,
-		prepared:     op.prepared,
-		entryDir:     op.entryDir,
-		designDeps:   maps.Clone(op.designDeps),
-		stories:      cloneStorySummaries(op.stories),
-		architecture: op.architecture,
-		systemEval:   op.systemEval,
-		madeFrom:     cloneMadeFromSnapshot(op.madeFrom),
-		revisions:    slices.Clone(op.revisions),
+		files:          op.files,
+		prepared:       op.prepared,
+		entryDir:       op.entryDir,
+		designDeps:     maps.Clone(op.designDeps),
+		stories:        cloneStorySummaries(op.stories),
+		architecture:   op.architecture,
+		systemEval:     op.systemEval,
+		packagePlan:    op.packagePlan,
+		pendingImports: op.pendingImports,
+		madeFrom:       cloneMadeFromSnapshot(op.madeFrom),
+		revisions:      slices.Clone(op.revisions),
 	}
-	if target.updateID != "" {
-		result.assignment = &designUpdateRefreshWitness{key: key, opID: opID, source: op.assignedSource}
+	if target != nil {
+		result.assignment = &assignedStoryRefreshWitness{key: key, opID: opID, source: op.assignedSource}
 	}
 	return result, nil
 }
@@ -866,6 +871,9 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 		if len(res.Diagnostics) > 0 {
 			res.Message += fmt.Sprintf(" %d system design diagnostic(s) reported in diagnostics.", len(res.Diagnostics))
 		}
+		if len(op.pendingImports) > 0 {
+			res.Message += " Some imports are unchanged from the repository but require review under the new service ownership."
+		}
 		res.Message += " Save this evaluation with the Change Card. Open the saved revision to see any missing specifications required for Agreement."
 	case storyRefreshStateFailed:
 		diag := op.diagnostic.Message + op.callerDetails
@@ -888,17 +896,16 @@ func (c *ControlPlane) readStoryRefreshResult(
 	key storyRefreshKey, op *storyRefreshOp,
 ) (*genhighbay.StoryRefresh, error) {
 	c.storyRefreshMu.Lock()
-	if key.update.updateID != "" && c.storyRefreshes[key] != op {
+	if key.source != nil && c.storyRefreshes[key] != op {
 		c.storyRefreshMu.Unlock()
-		return nil, genhighbay.MakeConflict(errors.New("the Design change request evaluation was withdrawn or replaced"))
+		return nil, genhighbay.MakeConflict(errors.New("the assigned design evaluation was closed or replaced"))
 	}
 	if op == nil {
 		op = c.storyRefreshes[key]
 	}
 	result := storyRefreshResultFromOp(op, key.workspaceDir)
-	if key.update.updateID != "" {
-		path := c.cards.designUpdateInputPath(key.update.changeID, key.update.updateID, key.update.revision)
-		result.DraftFolder = filepath.Join(path, "source")
+	if op != nil && key.source != nil {
+		result.DraftFolder = op.sourceDir
 	}
 	var revisions []draftDesignRevision
 	var evaluation *designeval.SystemEvaluation
@@ -940,23 +947,11 @@ func storyRefreshDiagnostic(
 		action, remedy, details = designeval.EvaluationDiagnostic(err)
 	case storyRefreshResolvingTests:
 		_, remedy, details = designeval.EvaluationDiagnostic(err)
-		if updates := designeval.SuiteDependencyUpdates(err); len(updates) > 0 {
-			// The owner decides the project's versions. Agreement does not
-			// show a version raised only in the draft, and Build would write it
-			// over the project's go.mod.
-			details += "\nThe owner decides the project's dependency versions, so do not raise them only in the draft. " +
-				"Tell the owner which versions differ and that the new test module needs the project to select its versions. " +
-				"If they agree, they run this in the project folder, then commit go.mod and go.sum: GOWORK=off go get " +
-				strings.Join(updates, " ") +
-				"\nAfter the commit, call get_brief and follow its next_action. When the design can continue, call update_draft, " +
-				"set the versions it lists in the draft's go.mod, and add the lines of the project's go.sum that the draft's go.sum lacks. " +
-				"Then call refresh_story."
-		}
+		details += draftSuiteVersionAdvice(err)
 	}
 	var sourceFailure *proposalSourceError
 	if errors.As(err, &sourceFailure) {
 		remedy = sourceFailure.recovery()
-		details = " If you changed the project commit, call update_draft. Call refresh_story again."
 	}
 	if timedOut {
 		message = fmt.Sprintf("Story refresh timed out after %s", timeout)
@@ -966,6 +961,19 @@ func storyRefreshDiagnostic(
 		remedy = " " + stuck
 	}
 	return studioFailedDesignAction(message, action, remedy), details
+}
+
+// storyRefreshRecovery names the refresh the Architect can repeat on the
+// same source. Only the ordinary project draft can be remade with update_draft.
+func storyRefreshRecovery(source assignedStoryTarget) string {
+	switch source.(type) {
+	case drawingReviewRefreshTarget:
+		return "Keep the drawing review on its starting checkout, then call refresh_drawing_review again."
+	case designUpdateRefreshTarget:
+		return "Use the current assigned source, then call refresh_design_update again."
+	default:
+		return "If the project commit changed, call update_draft. Then call refresh_story again."
+	}
 }
 
 // studioFailedDesignAction presents the failed phase and known remedy without

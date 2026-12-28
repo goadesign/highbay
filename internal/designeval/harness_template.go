@@ -66,16 +66,61 @@ const (
 
 	// harnessModelRead binds Model before generators attach synthetic services.
 	harnessModelRead = `
-	modelJSON, modelDiagnostics, modelErr := marshalStudioModel()
-	if modelErr != nil {
-		fmt.Fprintln(os.Stderr, modelErr)
-		os.Exit(1)
+	studioModel, modelDiagnostics := evaluatedStudioModel()
+	var modelJSON json.RawMessage
+	if studioModel != nil {
+		encoded, err := json.Marshal(studioModel)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		modelJSON = encoded
 	}`
 
 	// harnessModelJSONCall publishes the evaluated Model and its diagnostics.
 	harnessModelJSONCall = `
 	out.ModelJSON = modelJSON
 	out.ModelDiagnostics = modelDiagnostics`
+
+	// harnessOwnershipField adds the result of the proposal's package plan.
+	harnessOwnershipField = `
+		PackageOwnership map[string]ServicePackageOwnership ` + "`json:\"package_ownership,omitempty\"`" + `
+		PackageOwnershipError string ` + "`json:\"package_ownership_error,omitempty\"`"
+
+	// harnessOwnershipRead observes the existing Goa plan without rendering the
+	// C4 clients. An ownership-specific failure leaves the authored design readable.
+	harnessOwnershipRead = `
+	var packageOwnership map[string]ServicePackageOwnership
+	var packageOwnershipError string
+	if studioModel != nil {
+		{{OWNERSHIP_RESOURCES}}
+		if packageOwnershipError == "" {
+			packages, err := resolveC4Packages(goaexpr.Root, studioModel.Model, resources)
+			if err != nil {
+				packageOwnershipError = err.Error()
+			} else if len(packages.targets) > 0 {
+				generator.RegisterPluginLast("highbay-c4-ownership", "gen", func() generator.Plugin {
+					return generator.Plugin{Generate: func(plan *generator.Plan, files []*codegen.File) ([]*codegen.File, error) {
+						planned := make(map[string]ServicePackageOwnership)
+						err := packages.planServicePackageOwnership(plan, func(key string, service ServicePackageOwnership) {
+							planned[key] = service
+						})
+						if err == nil {
+							packageOwnership = planned
+						} else {
+							packageOwnershipError = err.Error()
+						}
+						return files, nil
+					}}
+				})
+			}
+		}
+	}`
+
+	// harnessOwnershipCall returns the ownership facts with the same evaluation.
+	harnessOwnershipCall = `
+	out.PackageOwnership = packageOwnership
+	out.PackageOwnershipError = packageOwnershipError`
 
 	// harnessMainHead contains the package declarations, structured record types,
 	// and main evaluation flow of the standalone evaluator program.
@@ -93,7 +138,7 @@ import (
 	_ {{DESIGN_IMPORT}}
 	_ "goa.design/goa-ai/codegen/agent"
 	_ "goa.design/goa-ai/codegen/mcp"
-	"goa.design/goa/v3/codegen/generator"
+	"goa.design/goa/v3/codegen/generator"{{OWNERSHIP_IMPORT}}
 	"goa.design/goa-ai/codegen/jsonschema"
 	evalexpr "goa.design/goa-ai/eval/expr"
 	agentexpr "goa.design/goa-ai/expr/agent"
@@ -167,7 +212,7 @@ type (
 		Containers    []c4Container     ` + "`json:\"containers\"`" + `
 		Edges         []c4Edge          ` + "`json:\"edges\"`" + `
 		AgentPolicies []agentPolicy     ` + "`json:\"agent_policies\"`" + `
-		Tools         []toolContract    ` + "`json:\"tools\"`" + `{{STORY_OUTPUT_FIELD}}{{STORY_LAYER_FIELD}}{{MODEL_JSON_FIELD}}{{SERVICE_FIELD}}
+		Tools         []toolContract    ` + "`json:\"tools\"`" + `{{STORY_OUTPUT_FIELD}}{{STORY_LAYER_FIELD}}{{MODEL_JSON_FIELD}}{{SERVICE_FIELD}}{{OWNERSHIP_FIELD}}
 	}
 
 	schemaDecl struct {
@@ -290,7 +335,7 @@ func main() {
 	if err := eval.RunDSL(); err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
-	}{{SERVICE_PRE_GEN}}{{MODEL_READ}}
+	}{{SERVICE_PRE_GEN}}{{MODEL_READ}}{{OWNERSHIP_READ}}
 	roots, err := eval.Context.Roots()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -615,7 +660,7 @@ func main() {
 		}
 	}
 
-	{{STORY_LAYER_CALL}}{{MODEL_JSON_CALL}}{{SERVICE_CALL}}
+	{{STORY_LAYER_CALL}}{{MODEL_JSON_CALL}}{{SERVICE_CALL}}{{OWNERSHIP_CALL}}
 	rawOut, err := json.Marshal(out)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
@@ -644,6 +689,22 @@ var storyReaderSource string
 // loaded modules, omitting Model and Story extraction when the target does not
 // load those DSL modules.
 func evaluateProgram(loaded designLoad, studio bool) map[string]string {
+	return buildEvaluationProgram(loaded, studio, false)
+}
+
+// evaluateStudioProgram links the regular 4-layer evaluator.
+func evaluateStudioProgram(loaded designLoad) (map[string]string, error) {
+	return evaluateProgram(loaded, true), nil
+}
+
+// evaluateOwnershipProgram includes the package facts required by an authorized
+// proposal check. Ordinary design previews do not link that plugin.
+func evaluateOwnershipProgram(loaded designLoad) (map[string]string, error) {
+	return buildEvaluationProgram(loaded, true, true), nil
+}
+
+// buildEvaluationProgram renders the selected compiler sources for one target.
+func buildEvaluationProgram(loaded designLoad, studio, ownership bool) map[string]string {
 	var field, preEval, call, apiGuard, modelCall string
 	if loaded.modules[harnessStoryModule] {
 		field = harnessStoryOutputField
@@ -679,7 +740,30 @@ func evaluateProgram(loaded designLoad, studio bool) map[string]string {
 	mainSrc = strings.ReplaceAll(mainSrc, "{{SERVICE_FIELD}}", serviceField)
 	mainSrc = strings.ReplaceAll(mainSrc, "{{SERVICE_PRE_GEN}}", servicePreGen)
 	mainSrc = strings.ReplaceAll(mainSrc, "{{SERVICE_CALL}}", serviceCall)
+	withOwnership := ownership && loaded.modules[harnessModelModule]
+	var ownershipImport, ownershipField, ownershipRead, ownershipCall string
+	if withOwnership {
+		ownershipImport = "\n\t\"goa.design/goa/v3/codegen\""
+		ownershipField, ownershipCall = harnessOwnershipField, harnessOwnershipCall
+		resources := "var resources map[string]c4PulseResource"
+		if loaded.modules[harnessStoryModule] {
+			resources = `resources, err := pulseResourceAttributes()
+			if err != nil {
+				packageOwnershipError = err.Error()
+			}`
+		}
+		ownershipRead = strings.ReplaceAll(harnessOwnershipRead, "{{OWNERSHIP_RESOURCES}}", resources)
+	}
+	mainSrc = strings.NewReplacer(
+		"{{OWNERSHIP_IMPORT}}", ownershipImport,
+		"{{OWNERSHIP_FIELD}}", ownershipField,
+		"{{OWNERSHIP_READ}}", ownershipRead,
+		"{{OWNERSHIP_CALL}}", ownershipCall,
+	).Replace(mainSrc)
 	files := map[string]string{"main.go": mainSrc}
+	if withOwnership {
+		addC4OwnershipProgram(files, loaded.modules[harnessStoryModule])
+	}
 	if studio {
 		files["studio_goa.go"] = studioGoaSource
 		files["studio_contract.go"] = strings.Replace(studioContractSource, "\npackage designeval\n", "\npackage main\n", 1)

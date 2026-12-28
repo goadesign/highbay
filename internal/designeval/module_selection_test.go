@@ -195,6 +195,8 @@ func TestPrepareHarnessScopesSuiteReplay(t *testing.T) {
 				require.ErrorContains(t, err, "suite resolves different design dependency "+diagram)
 				assert.Contains(t, GenerationDiagnosticSummary(err), fmt.Sprintf(
 					"%s (project %s, test module %s).", diagram, agreedVersion, newerVersion))
+				assert.Contains(t, SuiteDependencyVersions(err), fmt.Sprintf(
+					"%s (project %s, test module %s).", diagram, agreedVersion, newerVersion))
 				assert.Equal(t, []string{diagram + "@" + newerVersion}, SuiteDependencyUpdates(err))
 			case test.badSuiteSum:
 				require.ErrorContains(t, err, "checksum mismatch")

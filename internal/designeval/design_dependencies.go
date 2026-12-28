@@ -116,6 +116,17 @@ func (e *suiteDependencyError) remedy() string {
 		strings.Join(selections, "; ") + "."
 }
 
+// SuiteDependencyVersions states the versions that differ when err reports
+// that a new test module and the project select different design
+// dependencies. It returns an empty string for every other cause.
+func SuiteDependencyVersions(err error) string {
+	var difference *suiteDependencyError
+	if !errors.As(err, &difference) {
+		return ""
+	}
+	return strings.TrimSpace(difference.remedy())
+}
+
 // SuiteDependencyUpdates returns the module@version arguments that raise the
 // project's design dependencies to the versions its new test module needs,
 // when err reports only released modules the project selects at an older

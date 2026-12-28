@@ -8872,6 +8872,19 @@ func ValidateConfirmIntentPayloadAcceptanceExampleTransport(value *ConfirmIntent
 	return err
 }
 
+// ConfirmIntentPayloadKeepProposalArchitectureTransport stores JSON fields until they have been validated.
+type ConfirmIntentPayloadKeepProposalArchitectureTransport struct {
+}
+
+// ValidateConfirmIntentPayloadKeepProposalArchitectureTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentPayloadKeepProposalArchitectureTransport(value *ConfirmIntentPayloadKeepProposalArchitectureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // ConfirmIntentPayloadReviewIDTransport stores JSON fields until they have been validated.
 type ConfirmIntentPayloadReviewIDTransport string
 
@@ -8907,6 +8920,9 @@ type ConfirmIntentPayloadTransport struct {
 	// Required with waive_skeptic. The current review_id shown for the proposal
 	// when the person chose Agree without review.
 	WaiveReviewID *ConfirmIntentPayloadReviewIDTransport `json:"waive_review_id,omitempty"`
+	// The owner's explicit choice to keep the architecture with this proposal.
+	// Send only when the named proposal offers the choice.
+	KeepArchitecture *ConfirmIntentPayloadKeepProposalArchitectureTransport `json:"keep_architecture,omitempty"`
 }
 
 // ValidateConfirmIntentPayloadTransport checks decoded JSON before it becomes a service value.
@@ -14823,8 +14839,8 @@ func ValidateGetArchitectureOverviewResultDesignEvidenceCountTransport(value *Ge
 		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
 	}
 	if value.Kind != nil {
-		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 		}
 	}
 	if value.Count != nil {
@@ -14840,8 +14856,8 @@ type GetArchitectureOverviewResultDesignEvidenceKindTransport string
 
 // ValidateGetArchitectureOverviewResultDesignEvidenceKindTransport checks decoded JSON before it becomes a service value.
 func ValidateGetArchitectureOverviewResultDesignEvidenceKindTransport(value GetArchitectureOverviewResultDesignEvidenceKindTransport) (err error) {
-	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "architecture_repair_gaps" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 	}
 	return err
 }
@@ -14877,8 +14893,8 @@ func ValidateGetArchitectureOverviewResultDesignEvidenceReferenceTransport(value
 		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
 	}
 	if value.Kind != nil {
-		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 		}
 	}
 	if value.Reference != nil {
@@ -15790,6 +15806,96 @@ func ValidateGetBriefResultDependencyFloorBlockTransport(value *GetBriefResultDe
 	return err
 }
 
+// GetBriefResultDesignEvidenceKindTransport stores JSON fields until they have been validated.
+type GetBriefResultDesignEvidenceKindTransport string
+
+// ValidateGetBriefResultDesignEvidenceKindTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultDesignEvidenceKindTransport(value GetBriefResultDesignEvidenceKindTransport) (err error) {
+	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "architecture_repair_gaps" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	}
+	return err
+}
+
+// GetBriefResultDesignEvidencePageTransport stores JSON fields until they have been validated.
+type GetBriefResultDesignEvidencePageTransport struct {
+	// References to items in this page.
+	Items []*GetBriefResultDesignEvidenceReferenceTransport `json:"items"`
+	// Continuation for this collection and scope. Absent at the end.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// ValidateGetBriefResultDesignEvidencePageTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultDesignEvidencePageTransport(value *GetBriefResultDesignEvidencePageTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Items == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("items", "body"))
+	}
+	for _, e := range value.Items {
+		if e != nil {
+			if err2 := ValidateGetBriefResultDesignEvidenceReferenceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// GetBriefResultDesignEvidenceReferenceTransport stores JSON fields until they have been validated.
+type GetBriefResultDesignEvidenceReferenceTransport struct {
+	// Collection containing the item.
+	Kind *GetBriefResultDesignEvidenceKindTransport `json:"kind"`
+	// Owner-issued identity to pass unchanged when opening this item.
+	Reference *string `json:"reference"`
+	// Authored or server-assigned key, when it fits in the index page.
+	Key *string `json:"key,omitempty"`
+	// Enclosing Flow, service or container key, when applicable and it fits in the
+	// index page.
+	Scope *string `json:"scope,omitempty"`
+	// Short item label, when it fits in the index page.
+	Label *string `json:"label,omitempty"`
+	// Flow coverage in generated Story tests, when the item is a Flow.
+	Verification *string `json:"verification,omitempty"`
+	// Number of Examples declared on the Flow.
+	ExampleCount *int `json:"example_count,omitempty"`
+}
+
+// ValidateGetBriefResultDesignEvidenceReferenceTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultDesignEvidenceReferenceTransport(value *GetBriefResultDesignEvidenceReferenceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Reference == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
+	}
+	if value.Kind != nil {
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		}
+	}
+	if value.Reference != nil {
+		if utf8.RuneCountInString(*value.Reference) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reference", *value.Reference, utf8.RuneCountInString(*value.Reference), 120, false))
+		}
+	}
+	if value.Verification != nil {
+		if !(*value.Verification == "included" || *value.Verification == "unfinished" || *value.Verification == "generation_blocked" || *value.Verification == "not_generated") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification", *value.Verification, []any{"included", "unfinished", "generation_blocked", "not_generated"}))
+		}
+	}
+	if value.ExampleCount != nil {
+		if *value.ExampleCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.example_count", *value.ExampleCount, 0, true))
+		}
+	}
+	return err
+}
+
 // GetBriefResultEarlierRepositoryCheckTransport stores JSON fields until they have been validated.
 type GetBriefResultEarlierRepositoryCheckTransport struct {
 	// Which check holds the slot: dependencies selects Go modules, baseline runs
@@ -16149,6 +16255,48 @@ func ValidateGetBriefResultRemovedBriefOutcomeTransport(value *GetBriefResultRem
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// GetBriefResultRepairDrawingEvidenceTransport stores JSON fields until they have been validated.
+type GetBriefResultRepairDrawingEvidenceTransport struct {
+	// The feature proposal whose exact starting design established the repair.
+	Proposal *GetBriefResultStudioSourceRevisionTransport `json:"proposal"`
+	// First references for the missing drawings, service containers, and
+	// connections. Open an item for its full keys or continue the catalog if a
+	// cursor is present.
+	Gaps *GetBriefResultDesignEvidencePageTransport `json:"gaps"`
+	// The writable design source for this drawing review, prepared from its
+	// starting commit. Only the Architect receives this path.
+	DraftFolder *string `json:"draft_folder,omitempty"`
+}
+
+// ValidateGetBriefResultRepairDrawingEvidenceTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepairDrawingEvidenceTransport(value *GetBriefResultRepairDrawingEvidenceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Proposal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal", "body"))
+	}
+	if value.Gaps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("gaps", "body"))
+	}
+	if value.Proposal != nil {
+		if err2 := ValidateGetBriefResultStudioSourceRevisionTransport(value.Proposal); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Gaps != nil {
+		if err2 := ValidateGetBriefResultDesignEvidencePageTransport(value.Gaps); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.DraftFolder != nil {
+		if utf8.RuneCountInString(*value.DraftFolder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.draft_folder", *value.DraftFolder, utf8.RuneCountInString(*value.DraftFolder), 1, true))
+		}
+	}
 	return err
 }
 
@@ -16984,6 +17132,36 @@ func ValidateGetBriefResultStartRequestTransport(value *GetBriefResultStartReque
 	return err
 }
 
+// GetBriefResultStudioSourceRevisionTransport stores JSON fields until they have been validated.
+type GetBriefResultStudioSourceRevisionTransport struct {
+	// Change Card that owns the saved Go files.
+	ChangeID *string `json:"change_id"`
+	// Exact saved revision displayed in the workspace.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateGetBriefResultStudioSourceRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultStudioSourceRevisionTransport(value *GetBriefResultStudioSourceRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // GetBriefResultTransport stores JSON fields until they have been validated.
 type GetBriefResultTransport struct {
 	// Server-issued identity of the change the person described.
@@ -17007,6 +17185,10 @@ type GetBriefResultTransport struct {
 	// Committed Markdown references for the Architect, using the authorized
 	// repository scope when present.
 	RepositoryDocuments *GetBriefResultRepositoryDocumentWindowTransport `json:"repository_documents,omitempty"`
+	// For an active separate drawing review, the exact starting gaps, the proposal
+	// to use when continuing the catalog, and the private draft folder for the
+	// Architect.
+	RepairDrawings *GetBriefResultRepairDrawingEvidenceTransport `json:"repair_drawings,omitempty"`
 	// The saved design direction, returned to the Architect after they report it.
 	Outcomes *GetBriefResultBriefOutcomesTransport `json:"outcomes,omitempty"`
 	// Pass as previous_revision to record_brief_outcomes and as outcomes_revision
@@ -17057,6 +17239,11 @@ func ValidateGetBriefResultTransport(value *GetBriefResultTransport) (err error)
 	}
 	if value.RepositoryDocuments != nil {
 		if err2 := ValidateGetBriefResultRepositoryDocumentWindowTransport(value.RepositoryDocuments); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RepairDrawings != nil {
+		if err2 := ValidateGetBriefResultRepairDrawingEvidenceTransport(value.RepairDrawings); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -24365,8 +24552,8 @@ func ValidateGetDesignOverviewResultDesignEvidenceCountTransport(value *GetDesig
 		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
 	}
 	if value.Kind != nil {
-		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 		}
 	}
 	if value.Count != nil {
@@ -24382,8 +24569,8 @@ type GetDesignOverviewResultDesignEvidenceKindTransport string
 
 // ValidateGetDesignOverviewResultDesignEvidenceKindTransport checks decoded JSON before it becomes a service value.
 func ValidateGetDesignOverviewResultDesignEvidenceKindTransport(value GetDesignOverviewResultDesignEvidenceKindTransport) (err error) {
-	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "architecture_repair_gaps" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 	}
 	return err
 }
@@ -24419,8 +24606,8 @@ func ValidateGetDesignOverviewResultDesignEvidenceReferenceTransport(value *GetD
 		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
 	}
 	if value.Kind != nil {
-		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 		}
 	}
 	if value.Reference != nil {
@@ -26198,10 +26385,9 @@ func ValidateGetStoryRefreshResultStudioDesignDiagnosticTransport(value *GetStor
 
 // GetStoryRefreshResultTransport stores JSON fields until they have been validated.
 type GetStoryRefreshResultTransport struct {
-	// Absolute path intended for the guide's draft, .highbay-draft in the project
-	// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
-	// docs/design/ refresh_story reads. When state is none, this path does not
-	// mean the folder exists; refresh_story makes it when needed.
+	// Absolute path of the draft this operation evaluates. An ordinary workspace
+	// with no evaluation reports its intended .highbay-draft path, which
+	// refresh_story creates when needed.
 	DraftFolder *string `json:"draft_folder"`
 	// Identifier of the owner's current Story refresh operation for the guide's
 	// draft; present when state is running, succeeded, or failed. Pass it as
@@ -28992,7 +29178,8 @@ func ValidateListChangesResultBranchCommitTransport(value *ListChangesResultBran
 // ListChangesResultBriefDeliveryTransport stores JSON fields until they have been validated.
 type ListChangesResultBriefDeliveryTransport struct {
 	// Number of existing service boundary exceptions the owner chose to keep at
-	// the starting commit. Present only for leave_as_is.
+	// the passing baseline they reviewed. This count describes that review when
+	// the request continues on a newer commit. Present only for leave_as_is.
 	KeptServiceImports *int `json:"kept_service_imports,omitempty"`
 	// Notification progress. Saved means the person saved the request with these
 	// choices without planning or starting it: nothing runs and the Architect is
@@ -29102,6 +29289,10 @@ type ListChangesResultChangeSummaryTransport struct {
 	// change, while it waits for the user to adopt or decline it; absent
 	// otherwise. status and request_revision describe the revision in force.
 	ProposedRevision *string `json:"proposed_revision,omitempty"`
+	// For the Architect, the work to refresh this proposal after the owner
+	// continued from its drawing review. Absent when the refresh cannot proceed on
+	// the checked-out commit or its revised proposal has been saved.
+	DrawingRefresh *ListChangesResultPendingDrawingRefreshTransport `json:"drawing_refresh,omitempty"`
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt *string `json:"saved_at"`
 }
@@ -29141,6 +29332,11 @@ func ValidateListChangesResultChangeSummaryTransport(value *ListChangesResultCha
 	}
 	if value.LastMerge != nil {
 		if err2 := ValidateListChangesResultMergedChangeTransport(value.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.DrawingRefresh != nil {
+		if err2 := ValidateListChangesResultPendingDrawingRefreshTransport(value.DrawingRefresh); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -29354,6 +29550,26 @@ func ValidateListChangesResultOpenBuildSummaryTransport(value *ListChangesResult
 	}
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// ListChangesResultPendingDrawingRefreshTransport stores JSON fields until they have been validated.
+type ListChangesResultPendingDrawingRefreshTransport struct {
+	// The project commit the owner authorized for the refreshed proposal.
+	Commit *ListChangesResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateListChangesResultPendingDrawingRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultPendingDrawingRefreshTransport(value *ListChangesResultPendingDrawingRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -30786,9 +31002,11 @@ type ProposeChangePayloadTransport struct {
 	// The brief revision the Architect used in the analysis: revision from
 	// get_brief, or revision from the result that last saved the direction.
 	OutcomesRevision *ProposeChangePayloadInt64Transport `json:"outcomes_revision"`
-	// op_id of a succeeded refresh_story operation whose evaluated draft this card
-	// adopts: its design, Stories, architecture, go.mod and made-from list.
-	// Required when the project folder holds a go.mod; Highbay reads no file.
+	// op_id of a succeeded draft evaluation for this change. Use refresh_story for
+	// the ordinary draft or refresh_drawing_review for a separate drawing review.
+	// Highbay saves the evaluated inputs: its design, Stories, architecture,
+	// go.mod and made-from list. Required when the project folder holds a go.mod;
+	// Highbay reads no file.
 	StoryRefreshOpID *string `json:"story_refresh_op_id,omitempty"`
 	// Your analysis of the saved brief against the target's current design.
 	Analysis *ProposeChangePayloadCP1AnalysisTransport `json:"analysis"`
@@ -34277,8 +34495,8 @@ func ValidateReadDesignDetailPayloadDesignEvidenceCatalogTransport(value *ReadDe
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
 	}
 	if value.Kind != nil {
-		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 		}
 	}
 	if value.Cursor != nil {
@@ -34316,8 +34534,8 @@ func ValidateReadDesignDetailPayloadDesignEvidenceItemTransport(value *ReadDesig
 		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
 	}
 	if value.Kind != nil {
-		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 		}
 	}
 	if value.Reference != nil {
@@ -34338,8 +34556,8 @@ type ReadDesignDetailPayloadDesignEvidenceKindTransport string
 
 // ValidateReadDesignDetailPayloadDesignEvidenceKindTransport checks decoded JSON before it becomes a service value.
 func ValidateReadDesignDetailPayloadDesignEvidenceKindTransport(value ReadDesignDetailPayloadDesignEvidenceKindTransport) (err error) {
-	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "architecture_repair_gaps" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 	}
 	return err
 }
@@ -34509,8 +34727,8 @@ type ReadDesignDetailResultDesignEvidenceKindTransport string
 
 // ValidateReadDesignDetailResultDesignEvidenceKindTransport checks decoded JSON before it becomes a service value.
 func ValidateReadDesignDetailResultDesignEvidenceKindTransport(value ReadDesignDetailResultDesignEvidenceKindTransport) (err error) {
-	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+	if !(string(value) == "agreement_blockers" || string(value) == "diagnostics" || string(value) == "flows" || string(value) == "changes" || string(value) == "decisions" || string(value) == "decision_removals" || string(value) == "decision_answers" || string(value) == "findings" || string(value) == "areas" || string(value) == "services" || string(value) == "operations" || string(value) == "types" || string(value) == "containers" || string(value) == "relationships" || string(value) == "agent_policies" || string(value) == "agent_tools" || string(value) == "service_policies" || string(value) == "service_tools" || string(value) == "streams" || string(value) == "pools" || string(value) == "documents" || string(value) == "dependency_floor" || string(value) == "verification_plan" || string(value) == "trace_ticks" || string(value) == "embedded_files" || string(value) == "model" || string(value) == "design_predecessors" || string(value) == "architecture_summary" || string(value) == "architecture_repair_gaps" || string(value) == "source_files" || string(value) == "agreed_predecessors" || string(value) == "clients" || string(value) == "published_events" || string(value) == "subscribed_events" || string(value) == "dispatched_jobs" || string(value) == "processed_jobs" || string(value) == "service_placements" || string(value) == "document_references") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 	}
 	return err
 }
@@ -34572,8 +34790,8 @@ func ValidateReadDesignDetailResultDesignEvidenceReferenceTransport(value *ReadD
 		err = goa.MergeErrors(err, goa.MissingFieldError("reference", "body"))
 	}
 	if value.Kind != nil {
-		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
+		if !(string(*value.Kind) == "agreement_blockers" || string(*value.Kind) == "diagnostics" || string(*value.Kind) == "flows" || string(*value.Kind) == "changes" || string(*value.Kind) == "decisions" || string(*value.Kind) == "decision_removals" || string(*value.Kind) == "decision_answers" || string(*value.Kind) == "findings" || string(*value.Kind) == "areas" || string(*value.Kind) == "services" || string(*value.Kind) == "operations" || string(*value.Kind) == "types" || string(*value.Kind) == "containers" || string(*value.Kind) == "relationships" || string(*value.Kind) == "agent_policies" || string(*value.Kind) == "agent_tools" || string(*value.Kind) == "service_policies" || string(*value.Kind) == "service_tools" || string(*value.Kind) == "streams" || string(*value.Kind) == "pools" || string(*value.Kind) == "documents" || string(*value.Kind) == "dependency_floor" || string(*value.Kind) == "verification_plan" || string(*value.Kind) == "trace_ticks" || string(*value.Kind) == "embedded_files" || string(*value.Kind) == "model" || string(*value.Kind) == "design_predecessors" || string(*value.Kind) == "architecture_summary" || string(*value.Kind) == "architecture_repair_gaps" || string(*value.Kind) == "source_files" || string(*value.Kind) == "agreed_predecessors" || string(*value.Kind) == "clients" || string(*value.Kind) == "published_events" || string(*value.Kind) == "subscribed_events" || string(*value.Kind) == "dispatched_jobs" || string(*value.Kind) == "processed_jobs" || string(*value.Kind) == "service_placements" || string(*value.Kind) == "document_references") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"agreement_blockers", "diagnostics", "flows", "changes", "decisions", "decision_removals", "decision_answers", "findings", "areas", "services", "operations", "types", "containers", "relationships", "agent_policies", "agent_tools", "service_policies", "service_tools", "streams", "pools", "documents", "dependency_floor", "verification_plan", "trace_ticks", "embedded_files", "model", "design_predecessors", "architecture_summary", "architecture_repair_gaps", "source_files", "agreed_predecessors", "clients", "published_events", "subscribed_events", "dispatched_jobs", "processed_jobs", "service_placements", "document_references"}))
 		}
 	}
 	if value.Reference != nil {
@@ -36655,10 +36873,9 @@ func ValidateRefreshDesignUpdateResultStudioDesignDiagnosticTransport(value *Ref
 
 // RefreshDesignUpdateResultTransport stores JSON fields until they have been validated.
 type RefreshDesignUpdateResultTransport struct {
-	// Absolute path intended for the guide's draft, .highbay-draft in the project
-	// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
-	// docs/design/ refresh_story reads. When state is none, this path does not
-	// mean the folder exists; refresh_story makes it when needed.
+	// Absolute path of the draft this operation evaluates. An ordinary workspace
+	// with no evaluation reports its intended .highbay-draft path, which
+	// refresh_story creates when needed.
 	DraftFolder *string `json:"draft_folder"`
 	// Identifier of the owner's current Story refresh operation for the guide's
 	// draft; present when state is running, succeeded, or failed. Pass it as
@@ -36769,6 +36986,718 @@ func ValidateRefreshDesignUpdateResultTransport(value *RefreshDesignUpdateResult
 	for _, e := range value.DecisionRemovals {
 		if e != nil {
 			if err2 := ValidateRefreshDesignUpdateResultDecisionRemovalTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// RefreshDrawingReviewPayloadTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewPayloadTransport struct {
+	// The drawing review's own change ID from get_brief.
+	ChangeID *string `json:"change_id"`
+}
+
+// ValidateRefreshDrawingReviewPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewPayloadTransport(value *RefreshDrawingReviewPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultChangeRevisionTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateRefreshDrawingReviewResultChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultChangeRevisionTransport(value *RefreshDrawingReviewResultChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultClientPackageNamingTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultClientPackageNamingTransport struct {
+	// Display names of the external systems whose client package could not be
+	// named or collides.
+	SystemNames []string `json:"system_names"`
+	// Sorted keys of the services that call the named systems.
+	CallingServices []string `json:"calling_services"`
+	// Derived or attempted Go package name; absent when naming was never attempted
+	// because a clientPackage override was empty.
+	AttemptedPackage *string `json:"attempted_package,omitempty"`
+}
+
+// ValidateRefreshDrawingReviewResultClientPackageNamingTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultClientPackageNamingTransport(value *RefreshDrawingReviewResultClientPackageNamingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "body"))
+	}
+	if value.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultDecisionAssessmentTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultDecisionAssessmentTransport struct {
+	// How a Decision stands in this design.
+	Standing *RefreshDrawingReviewResultDecisionStandingTransport `json:"standing"`
+}
+
+// ValidateRefreshDrawingReviewResultDecisionAssessmentTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultDecisionAssessmentTransport(value *RefreshDrawingReviewResultDecisionAssessmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Standing == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("standing", "body"))
+	}
+	if value.Standing != nil {
+
+		if err2 := value.Standing.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Standing.Kind()) {
+			case "recorded_in_proposal":
+				actual, _ := value.Standing.AsRecordedInProposal()
+				if actual != nil {
+					if err2 := ValidateRefreshDrawingReviewResultRecordedCommitmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "settled_in_predecessor":
+				actual, _ := value.Standing.AsSettledInPredecessor()
+				if actual != nil {
+					if err2 := ValidateRefreshDrawingReviewResultRecordedCommitmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "changed_commitment":
+				actual, _ := value.Standing.AsChangedCommitment()
+				if actual != nil {
+					if err2 := ValidateRefreshDrawingReviewResultRecordedCommitmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "decide_in_predecessor":
+				actual, _ := value.Standing.AsDecideInPredecessor()
+				if actual != nil {
+					if err2 := ValidateRefreshDrawingReviewResultDecisionSourceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultDecisionRemovalTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultDecisionRemovalTransport struct {
+	// Stable key of the missing Decision.
+	DecisionKey *string `json:"decision_key"`
+	// Question the person previously answered.
+	Prompt *string `json:"prompt"`
+	// Exact choice this draft would remove.
+	Previous *RefreshDrawingReviewResultRecordedCommitmentTransport `json:"previous"`
+	// Whether the person needs to respond here or in an earlier change.
+	Assessment *RefreshDrawingReviewResultDecisionAssessmentTransport `json:"assessment"`
+}
+
+// ValidateRefreshDrawingReviewResultDecisionRemovalTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultDecisionRemovalTransport(value *RefreshDrawingReviewResultDecisionRemovalTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if value.Assessment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assessment", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateRefreshDrawingReviewResultRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Assessment != nil {
+		if err2 := ValidateRefreshDrawingReviewResultDecisionAssessmentTransport(value.Assessment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultDecisionSourceTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultDecisionSourceTransport struct {
+	// Saved change and revision that recorded the choice.
+	Source *RefreshDrawingReviewResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateRefreshDrawingReviewResultDecisionSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultDecisionSourceTransport(value *RefreshDrawingReviewResultDecisionSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateRefreshDrawingReviewResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultDraftDecisionTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultDraftDecisionTransport struct {
+	// Key of the Decision in the evaluated draft.
+	Key *string `json:"key"`
+	// How the Decision stands in the evaluated draft.
+	Assessment *RefreshDrawingReviewResultDecisionAssessmentTransport `json:"assessment"`
+}
+
+// ValidateRefreshDrawingReviewResultDraftDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultDraftDecisionTransport(value *RefreshDrawingReviewResultDraftDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Assessment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assessment", "body"))
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.Assessment != nil {
+		if err2 := ValidateRefreshDrawingReviewResultDecisionAssessmentTransport(value.Assessment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultOpenDecisionTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultOpenDecisionTransport struct {
+}
+
+// ValidateRefreshDrawingReviewResultOpenDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultOpenDecisionTransport(value *RefreshDrawingReviewResultOpenDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// RefreshDrawingReviewResultRecordedCommitmentTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *RefreshDrawingReviewResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateRefreshDrawingReviewResultRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultRecordedCommitmentTransport(value *RefreshDrawingReviewResultRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateRefreshDrawingReviewResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultRecordedDecisionTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultRecordedDecisionTransport struct {
+}
+
+// ValidateRefreshDrawingReviewResultRecordedDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultRecordedDecisionTransport(value *RefreshDrawingReviewResultRecordedDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// RefreshDrawingReviewResultServicePlacementTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultServicePlacementTransport struct {
+	// Key of the Goa service in the evaluated design.
+	ServiceKey *string `json:"service_key"`
+	// Directory of the implementation relative to the project module.
+	ImplementationDir *string `json:"implementation_dir"`
+	// Directory of the command relative to the project module. Omitted for an
+	// implementation with no command.
+	CommandDir *string `json:"command_dir,omitempty"`
+	// Whether the evaluated design uses existing code or reserves the location for
+	// new code.
+	Code *string `json:"code"`
+	// Committed files in the writable scope of the existing command the proposal
+	// would use with a new implementation. Omitted for ordinary new or already
+	// linked commands.
+	AdoptedCommandFileCount *int `json:"adopted_command_file_count,omitempty"`
+}
+
+// ValidateRefreshDrawingReviewResultServicePlacementTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultServicePlacementTransport(value *RefreshDrawingReviewResultServicePlacementTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.ImplementationDir == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("implementation_dir", "body"))
+	}
+	if value.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.ImplementationDir != nil {
+		if utf8.RuneCountInString(*value.ImplementationDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.implementation_dir", *value.ImplementationDir, utf8.RuneCountInString(*value.ImplementationDir), 1, true))
+		}
+	}
+	if value.CommandDir != nil {
+		if utf8.RuneCountInString(*value.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *value.CommandDir, utf8.RuneCountInString(*value.CommandDir), 1, true))
+		}
+	}
+	if value.Code != nil {
+		if !(*value.Code == "existing" || *value.Code == "new") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"existing", "new"}))
+		}
+	}
+	if value.AdoptedCommandFileCount != nil {
+		if *value.AdoptedCommandFileCount < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.adopted_command_file_count", *value.AdoptedCommandFileCount, 1, true))
+		}
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultStoryActorTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultStoryActorTransport struct {
+	// Story-scoped actor key.
+	Key *string `json:"key"`
+	// Human-facing actor label.
+	Title *string `json:"title"`
+	// Optional longer explanation of the actor role.
+	Description *string `json:"description,omitempty"`
+}
+
+// ValidateRefreshDrawingReviewResultStoryActorTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultStoryActorTransport(value *RefreshDrawingReviewResultStoryActorTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultStoryFlowTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultStoryFlowTransport struct {
+	// Story-scoped flow key.
+	Key *string `json:"key"`
+	// Human-facing flow title.
+	Title *string `json:"title"`
+	// Optional longer explanation of the flow.
+	Description *string `json:"description,omitempty"`
+	// True when the flow's trigger reaches every step and the main path and each
+	// branch have an outcome.
+	Complete *bool `json:"complete"`
+	// Starting, intermediate, and outcome steps in declaration order.
+	Steps []*RefreshDrawingReviewResultStoryStepTransport `json:"steps"`
+}
+
+// ValidateRefreshDrawingReviewResultStoryFlowTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultStoryFlowTransport(value *RefreshDrawingReviewResultStoryFlowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Complete == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("complete", "body"))
+	}
+	if value.Steps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
+	}
+	for _, e := range value.Steps {
+		if e != nil {
+			if err2 := ValidateRefreshDrawingReviewResultStoryStepTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultStoryStepTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultStoryStepTransport struct {
+	// Flow-scoped step key.
+	Key *string `json:"key"`
+	// Story-scoped key of the actor performing or observing the step. Empty for
+	// facts and reactions without an actor.
+	ActorKey *string `json:"actor_key"`
+	// Timeline sticky-note sentence for the step.
+	Summary *string `json:"summary"`
+	// Optional longer explanation of the step.
+	Description *string `json:"description,omitempty"`
+	// Step position in the flow: start, step, or outcome.
+	Kind *string `json:"kind"`
+}
+
+// ValidateRefreshDrawingReviewResultStoryStepTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultStoryStepTransport(value *RefreshDrawingReviewResultStoryStepTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.ActorKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actor_key", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
+		}
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultStorySummaryTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultStorySummaryTransport struct {
+	// Human-facing Story title.
+	Name *string `json:"name"`
+	// Optional longer explanation of the Story.
+	Description *string `json:"description,omitempty"`
+	// Domain roles declared in the Story in declaration order.
+	Actors []*RefreshDrawingReviewResultStoryActorTransport `json:"actors"`
+	// Timeline paths declared in the Story in declaration order.
+	Flows []*RefreshDrawingReviewResultStoryFlowTransport `json:"flows"`
+}
+
+// ValidateRefreshDrawingReviewResultStorySummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultStorySummaryTransport(value *RefreshDrawingReviewResultStorySummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Actors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actors", "body"))
+	}
+	if value.Flows == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flows", "body"))
+	}
+	for _, e := range value.Actors {
+		if e != nil {
+			if err2 := ValidateRefreshDrawingReviewResultStoryActorTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Flows {
+		if e != nil {
+			if err2 := ValidateRefreshDrawingReviewResultStoryFlowTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultStudioDesignDiagnosticTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultStudioDesignDiagnosticTransport struct {
+	// Diagnostic category.
+	Code *string `json:"code"`
+	// Repository-relative file path when known.
+	File *string `json:"file,omitempty"`
+	// 1-based line number when known.
+	Line *int `json:"line,omitempty"`
+	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
+	// flow-scoped binding.
+	FlowKey *string `json:"flow_key,omitempty"`
+	// Referenced element, relationship, service, decision, or @symbol key.
+	TargetKey *string `json:"target_key,omitempty"`
+	// Structured naming failure; present exactly when code is client_package_name.
+	ClientPackage *RefreshDrawingReviewResultClientPackageNamingTransport `json:"client_package,omitempty"`
+	// Module-relative command directory when code is missing_program_entrypoint.
+	CommandDir *string `json:"command_dir,omitempty"`
+	// Plain-English explanation and fix guidance. A refresh_error names the failed
+	// action and any known remedy without including compiler or Git output.
+	Message *string `json:"message"`
+}
+
+// ValidateRefreshDrawingReviewResultStudioDesignDiagnosticTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultStudioDesignDiagnosticTransport(value *RefreshDrawingReviewResultStudioDesignDiagnosticTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.Code != nil {
+		if !(*value.Code == "compile_error" || *value.Code == "refresh_error" || *value.Code == "unresolved_key" || *value.Code == "missing_c4_edge" || *value.Code == "incomplete_c4_notation" || *value.Code == "option_mismatch" || *value.Code == "missing_doc_anchor" || *value.Code == "missing_service_doc" || *value.Code == "client_package_name" || *value.Code == "service_location" || *value.Code == "missing_program_entrypoint") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"compile_error", "refresh_error", "unresolved_key", "missing_c4_edge", "incomplete_c4_notation", "option_mismatch", "missing_doc_anchor", "missing_service_doc", "client_package_name", "service_location", "missing_program_entrypoint"}))
+		}
+	}
+	if value.Line != nil {
+		if *value.Line < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.line", *value.Line, 1, true))
+		}
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ClientPackage != nil {
+		if err2 := ValidateRefreshDrawingReviewResultClientPackageNamingTransport(value.ClientPackage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.CommandDir != nil {
+		if utf8.RuneCountInString(*value.CommandDir) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command_dir", *value.CommandDir, utf8.RuneCountInString(*value.CommandDir), 1, true))
+		}
+	}
+	if value.Message != nil {
+		if utf8.RuneCountInString(*value.Message) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *value.Message, utf8.RuneCountInString(*value.Message), 1, true))
+		}
+	}
+	return err
+}
+
+// RefreshDrawingReviewResultTransport stores JSON fields until they have been validated.
+type RefreshDrawingReviewResultTransport struct {
+	// Absolute path of the draft this operation evaluates. An ordinary workspace
+	// with no evaluation reports its intended .highbay-draft path, which
+	// refresh_story creates when needed.
+	DraftFolder *string `json:"draft_folder"`
+	// Identifier of the owner's current Story refresh operation for the guide's
+	// draft; present when state is running, succeeded, or failed. Pass it as
+	// story_refresh_op_id to propose_change or revise_change once state is
+	// succeeded to adopt the evaluated Story into a Change Card.
+	OpID *string `json:"op_id,omitempty"`
+	// Current operation state: none, running, succeeded, or failed.
+	State *string `json:"state"`
+	// Draft evaluation outcome when state is succeeded or failed. The value is
+	// succeeded when the draft has no reported diagnostics,
+	// succeeded_with_diagnostics when evaluation succeeds with draft diagnostics,
+	// and failed when the refresh fails.
+	EvalOutcome *string `json:"eval_outcome,omitempty"`
+	// Canonical SHA-256 digest of the draft snapshot read when this refresh
+	// started; present when state is running, succeeded, or failed.
+	SnapshotDigest *string `json:"snapshot_digest,omitempty"`
+	// Evaluated domain Stories in declaration order when state is succeeded (empty
+	// when the design declares no Stories or when state is none, running, or
+	// failed).
+	Stories []*RefreshDrawingReviewResultStorySummaryTransport `json:"stories"`
+	// Draft evaluation findings such as unresolved Story keys or missing C4
+	// relationships. Agreement assesses required service specifications against
+	// the baseline for a saved revision.
+	Diagnostics []*RefreshDrawingReviewResultStudioDesignDiagnosticTransport `json:"diagnostics"`
+	// Existing packages selected and locations reserved for new code, in service
+	// key order. Empty until the draft has resolved service locations.
+	ServicePlacements []*RefreshDrawingReviewResultServicePlacementTransport `json:"service_placements"`
+	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
+	Diagnostic *string `json:"diagnostic,omitempty"`
+	// Standing of Decisions evaluated from this draft. Empty until evaluation
+	// succeeds.
+	Decisions []*RefreshDrawingReviewResultDraftDecisionTransport `json:"decisions"`
+	// Previously accepted choices whose removal still needs a response.
+	DecisionRemovals []*RefreshDrawingReviewResultDecisionRemovalTransport `json:"decision_removals"`
+	// Summary of the current Story refresh state and next action. After a dropped
+	// build remakes the draft and until a revision is saved from it, names the
+	// dropped change and says that edits made before then are gone.
+	Message *string `json:"message"`
+}
+
+// ValidateRefreshDrawingReviewResultTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshDrawingReviewResultTransport(value *RefreshDrawingReviewResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Stories == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
+	}
+	if value.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
+	if value.ServicePlacements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_placements", "body"))
+	}
+	if value.Decisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
+	}
+	if value.DecisionRemovals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_removals", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.DraftFolder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("draft_folder", "body"))
+	}
+	if value.State != nil {
+		if !(*value.State == "none" || *value.State == "running" || *value.State == "succeeded" || *value.State == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"none", "running", "succeeded", "failed"}))
+		}
+	}
+	if value.EvalOutcome != nil {
+		if !(*value.EvalOutcome == "succeeded" || *value.EvalOutcome == "succeeded_with_diagnostics" || *value.EvalOutcome == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.eval_outcome", *value.EvalOutcome, []any{"succeeded", "succeeded_with_diagnostics", "failed"}))
+		}
+	}
+	for _, e := range value.Stories {
+		if e != nil {
+			if err2 := ValidateRefreshDrawingReviewResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Diagnostics {
+		if e != nil {
+			if err2 := ValidateRefreshDrawingReviewResultStudioDesignDiagnosticTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.ServicePlacements {
+		if e != nil {
+			if err2 := ValidateRefreshDrawingReviewResultServicePlacementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Decisions {
+		if e != nil {
+			if err2 := ValidateRefreshDrawingReviewResultDraftDecisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.DecisionRemovals {
+		if e != nil {
+			if err2 := ValidateRefreshDrawingReviewResultDecisionRemovalTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -37346,10 +38275,9 @@ func ValidateRefreshStoryResultStudioDesignDiagnosticTransport(value *RefreshSto
 
 // RefreshStoryResultTransport stores JSON fields until they have been validated.
 type RefreshStoryResultTransport struct {
-	// Absolute path intended for the guide's draft, .highbay-draft in the project
-	// folder, whose go.mod, go.sum, design/, services/*/design/, diagram/, and
-	// docs/design/ refresh_story reads. When state is none, this path does not
-	// mean the folder exists; refresh_story makes it when needed.
+	// Absolute path of the draft this operation evaluates. An ordinary workspace
+	// with no evaluation reports its intended .highbay-draft path, which
+	// refresh_story creates when needed.
 	DraftFolder *string `json:"draft_folder"`
 	// Identifier of the owner's current Story refresh operation for the guide's
 	// draft; present when state is running, succeeded, or failed. Pass it as
@@ -41898,11 +42826,12 @@ type ReviseChangePayloadTransport struct {
 	// What this revision changes and why, in the user's terms, for example "Legal
 	// requires pre-approval before a listing goes live".
 	RevisionNote *string `json:"revision_note"`
-	// op_id of a succeeded refresh_story operation whose evaluated draft this
-	// revision adopts. When omitted, the revision keeps every snapshot field of
-	// the revision it revises: design, Stories, architecture, go.mod and made-from
-	// list, even with zero Stories. A project with a go.mod refuses an omitted
-	// op_id when that revision has no design. Highbay reads no file.
+	// op_id of a succeeded evaluation of the draft this revision adopts. Use the
+	// evaluation for this change or its assigned Design update. When omitted, the
+	// revision keeps every snapshot field of the revision it revises: design,
+	// Stories, architecture, go.mod and made-from list, even with zero Stories. A
+	// project with a go.mod refuses an omitted op_id when that revision has no
+	// design. Highbay reads no file.
 	StoryRefreshOpID *string `json:"story_refresh_op_id,omitempty"`
 	// Assigned update_id from take_design_update when this evaluated revision
 	// applies an accepted Design update. Supply the succeeded story_refresh_op_id
@@ -45534,10 +46463,11 @@ type TakeDesignUpdateResultDesignUpdateWorkApplyingTransport struct {
 	UpdateID *string `json:"update_id"`
 	// Current revision on which to prepare the result.
 	RequestRevision *string `json:"request_revision"`
-	// How the Architect publishes this update. A Design change request uses
-	// refresh_design_update on the assigned source. Other updates use
-	// refresh_story first when they affect the evaluated design. With either
-	// refresh, pass its succeeded op_id to revise_change.
+	// How the Architect publishes this update. Design change requests and
+	// evaluated updates to a separate drawing review use refresh_design_update on
+	// the assigned source. Other updates use refresh_story first when they affect
+	// the evaluated design. With either refresh, pass its succeeded op_id to
+	// revise_change.
 	ApplyWith *string `json:"apply_with"`
 	// Local, private source folder. When apply_with is
 	// refresh_design_update_then_revise_change, make the requested edits in this
@@ -66090,6 +67020,232 @@ func (u RefreshDesignUpdateResultDecisionStandingTransport) MarshalJSON() ([]byt
 	return json.Marshal(fields)
 }
 
+// RefreshDrawingReviewResultDecisionStandingTransport stores exactly one selected Goa OneOf branch.
+type RefreshDrawingReviewResultDecisionStandingTransport struct {
+	kind                 RefreshDrawingReviewResultDecisionStandingTransportKind
+	Open                 *RefreshDrawingReviewResultOpenDecisionTransport
+	RecordedHere         *RefreshDrawingReviewResultRecordedDecisionTransport
+	RecordedInProposal   *RefreshDrawingReviewResultRecordedCommitmentTransport
+	SettledInPredecessor *RefreshDrawingReviewResultRecordedCommitmentTransport
+	ChangedCommitment    *RefreshDrawingReviewResultRecordedCommitmentTransport
+	DecideInPredecessor  *RefreshDrawingReviewResultDecisionSourceTransport
+}
+
+// RefreshDrawingReviewResultDecisionStandingTransportKind identifies the selected branch of RefreshDrawingReviewResultDecisionStandingTransport.
+type RefreshDrawingReviewResultDecisionStandingTransportKind string
+
+const (
+	RefreshDrawingReviewResultDecisionStandingTransportKindOpen                 RefreshDrawingReviewResultDecisionStandingTransportKind = "open"
+	RefreshDrawingReviewResultDecisionStandingTransportKindRecordedHere         RefreshDrawingReviewResultDecisionStandingTransportKind = "recorded_here"
+	RefreshDrawingReviewResultDecisionStandingTransportKindRecordedInProposal   RefreshDrawingReviewResultDecisionStandingTransportKind = "recorded_in_proposal"
+	RefreshDrawingReviewResultDecisionStandingTransportKindSettledInPredecessor RefreshDrawingReviewResultDecisionStandingTransportKind = "settled_in_predecessor"
+	RefreshDrawingReviewResultDecisionStandingTransportKindChangedCommitment    RefreshDrawingReviewResultDecisionStandingTransportKind = "changed_commitment"
+	RefreshDrawingReviewResultDecisionStandingTransportKindDecideInPredecessor  RefreshDrawingReviewResultDecisionStandingTransportKind = "decide_in_predecessor"
+)
+
+// Kind returns the selected branch.
+func (u RefreshDrawingReviewResultDecisionStandingTransport) Kind() RefreshDrawingReviewResultDecisionStandingTransportKind {
+	return u.kind
+}
+
+// NewRefreshDrawingReviewResultDecisionStandingTransportOpen creates RefreshDrawingReviewResultDecisionStandingTransport with its open branch selected.
+func NewRefreshDrawingReviewResultDecisionStandingTransportOpen(value *RefreshDrawingReviewResultOpenDecisionTransport) RefreshDrawingReviewResultDecisionStandingTransport {
+	return RefreshDrawingReviewResultDecisionStandingTransport{kind: RefreshDrawingReviewResultDecisionStandingTransportKindOpen, Open: value}
+}
+
+// AsOpen returns the open branch when it is selected.
+func (u RefreshDrawingReviewResultDecisionStandingTransport) AsOpen() (_ *RefreshDrawingReviewResultOpenDecisionTransport, ok bool) {
+	if u.kind != RefreshDrawingReviewResultDecisionStandingTransportKindOpen {
+		return
+	}
+	return u.Open, true
+}
+
+// SetOpen selects the open branch.
+func (u *RefreshDrawingReviewResultDecisionStandingTransport) SetOpen(value *RefreshDrawingReviewResultOpenDecisionTransport) {
+	u.kind = RefreshDrawingReviewResultDecisionStandingTransportKindOpen
+	u.Open = value
+}
+
+// NewRefreshDrawingReviewResultDecisionStandingTransportRecordedHere creates RefreshDrawingReviewResultDecisionStandingTransport with its recorded_here branch selected.
+func NewRefreshDrawingReviewResultDecisionStandingTransportRecordedHere(value *RefreshDrawingReviewResultRecordedDecisionTransport) RefreshDrawingReviewResultDecisionStandingTransport {
+	return RefreshDrawingReviewResultDecisionStandingTransport{kind: RefreshDrawingReviewResultDecisionStandingTransportKindRecordedHere, RecordedHere: value}
+}
+
+// AsRecordedHere returns the recorded_here branch when it is selected.
+func (u RefreshDrawingReviewResultDecisionStandingTransport) AsRecordedHere() (_ *RefreshDrawingReviewResultRecordedDecisionTransport, ok bool) {
+	if u.kind != RefreshDrawingReviewResultDecisionStandingTransportKindRecordedHere {
+		return
+	}
+	return u.RecordedHere, true
+}
+
+// SetRecordedHere selects the recorded_here branch.
+func (u *RefreshDrawingReviewResultDecisionStandingTransport) SetRecordedHere(value *RefreshDrawingReviewResultRecordedDecisionTransport) {
+	u.kind = RefreshDrawingReviewResultDecisionStandingTransportKindRecordedHere
+	u.RecordedHere = value
+}
+
+// NewRefreshDrawingReviewResultDecisionStandingTransportRecordedInProposal creates RefreshDrawingReviewResultDecisionStandingTransport with its recorded_in_proposal branch selected.
+func NewRefreshDrawingReviewResultDecisionStandingTransportRecordedInProposal(value *RefreshDrawingReviewResultRecordedCommitmentTransport) RefreshDrawingReviewResultDecisionStandingTransport {
+	return RefreshDrawingReviewResultDecisionStandingTransport{kind: RefreshDrawingReviewResultDecisionStandingTransportKindRecordedInProposal, RecordedInProposal: value}
+}
+
+// AsRecordedInProposal returns the recorded_in_proposal branch when it is selected.
+func (u RefreshDrawingReviewResultDecisionStandingTransport) AsRecordedInProposal() (_ *RefreshDrawingReviewResultRecordedCommitmentTransport, ok bool) {
+	if u.kind != RefreshDrawingReviewResultDecisionStandingTransportKindRecordedInProposal {
+		return
+	}
+	return u.RecordedInProposal, true
+}
+
+// SetRecordedInProposal selects the recorded_in_proposal branch.
+func (u *RefreshDrawingReviewResultDecisionStandingTransport) SetRecordedInProposal(value *RefreshDrawingReviewResultRecordedCommitmentTransport) {
+	u.kind = RefreshDrawingReviewResultDecisionStandingTransportKindRecordedInProposal
+	u.RecordedInProposal = value
+}
+
+// NewRefreshDrawingReviewResultDecisionStandingTransportSettledInPredecessor creates RefreshDrawingReviewResultDecisionStandingTransport with its settled_in_predecessor branch selected.
+func NewRefreshDrawingReviewResultDecisionStandingTransportSettledInPredecessor(value *RefreshDrawingReviewResultRecordedCommitmentTransport) RefreshDrawingReviewResultDecisionStandingTransport {
+	return RefreshDrawingReviewResultDecisionStandingTransport{kind: RefreshDrawingReviewResultDecisionStandingTransportKindSettledInPredecessor, SettledInPredecessor: value}
+}
+
+// AsSettledInPredecessor returns the settled_in_predecessor branch when it is selected.
+func (u RefreshDrawingReviewResultDecisionStandingTransport) AsSettledInPredecessor() (_ *RefreshDrawingReviewResultRecordedCommitmentTransport, ok bool) {
+	if u.kind != RefreshDrawingReviewResultDecisionStandingTransportKindSettledInPredecessor {
+		return
+	}
+	return u.SettledInPredecessor, true
+}
+
+// SetSettledInPredecessor selects the settled_in_predecessor branch.
+func (u *RefreshDrawingReviewResultDecisionStandingTransport) SetSettledInPredecessor(value *RefreshDrawingReviewResultRecordedCommitmentTransport) {
+	u.kind = RefreshDrawingReviewResultDecisionStandingTransportKindSettledInPredecessor
+	u.SettledInPredecessor = value
+}
+
+// NewRefreshDrawingReviewResultDecisionStandingTransportChangedCommitment creates RefreshDrawingReviewResultDecisionStandingTransport with its changed_commitment branch selected.
+func NewRefreshDrawingReviewResultDecisionStandingTransportChangedCommitment(value *RefreshDrawingReviewResultRecordedCommitmentTransport) RefreshDrawingReviewResultDecisionStandingTransport {
+	return RefreshDrawingReviewResultDecisionStandingTransport{kind: RefreshDrawingReviewResultDecisionStandingTransportKindChangedCommitment, ChangedCommitment: value}
+}
+
+// AsChangedCommitment returns the changed_commitment branch when it is selected.
+func (u RefreshDrawingReviewResultDecisionStandingTransport) AsChangedCommitment() (_ *RefreshDrawingReviewResultRecordedCommitmentTransport, ok bool) {
+	if u.kind != RefreshDrawingReviewResultDecisionStandingTransportKindChangedCommitment {
+		return
+	}
+	return u.ChangedCommitment, true
+}
+
+// SetChangedCommitment selects the changed_commitment branch.
+func (u *RefreshDrawingReviewResultDecisionStandingTransport) SetChangedCommitment(value *RefreshDrawingReviewResultRecordedCommitmentTransport) {
+	u.kind = RefreshDrawingReviewResultDecisionStandingTransportKindChangedCommitment
+	u.ChangedCommitment = value
+}
+
+// NewRefreshDrawingReviewResultDecisionStandingTransportDecideInPredecessor creates RefreshDrawingReviewResultDecisionStandingTransport with its decide_in_predecessor branch selected.
+func NewRefreshDrawingReviewResultDecisionStandingTransportDecideInPredecessor(value *RefreshDrawingReviewResultDecisionSourceTransport) RefreshDrawingReviewResultDecisionStandingTransport {
+	return RefreshDrawingReviewResultDecisionStandingTransport{kind: RefreshDrawingReviewResultDecisionStandingTransportKindDecideInPredecessor, DecideInPredecessor: value}
+}
+
+// AsDecideInPredecessor returns the decide_in_predecessor branch when it is selected.
+func (u RefreshDrawingReviewResultDecisionStandingTransport) AsDecideInPredecessor() (_ *RefreshDrawingReviewResultDecisionSourceTransport, ok bool) {
+	if u.kind != RefreshDrawingReviewResultDecisionStandingTransportKindDecideInPredecessor {
+		return
+	}
+	return u.DecideInPredecessor, true
+}
+
+// SetDecideInPredecessor selects the decide_in_predecessor branch.
+func (u *RefreshDrawingReviewResultDecisionStandingTransport) SetDecideInPredecessor(value *RefreshDrawingReviewResultDecisionSourceTransport) {
+	u.kind = RefreshDrawingReviewResultDecisionStandingTransportKindDecideInPredecessor
+	u.DecideInPredecessor = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u RefreshDrawingReviewResultDecisionStandingTransport) Validate() error {
+	switch u.kind {
+	case RefreshDrawingReviewResultDecisionStandingTransportKindOpen:
+		if u.Open == nil {
+			return goa.MissingFieldError("value", "RefreshDrawingReviewResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshDrawingReviewResultDecisionStandingTransportKindRecordedHere:
+		if u.RecordedHere == nil {
+			return goa.MissingFieldError("value", "RefreshDrawingReviewResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshDrawingReviewResultDecisionStandingTransportKindRecordedInProposal:
+		if u.RecordedInProposal == nil {
+			return goa.MissingFieldError("value", "RefreshDrawingReviewResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshDrawingReviewResultDecisionStandingTransportKindSettledInPredecessor:
+		if u.SettledInPredecessor == nil {
+			return goa.MissingFieldError("value", "RefreshDrawingReviewResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshDrawingReviewResultDecisionStandingTransportKindChangedCommitment:
+		if u.ChangedCommitment == nil {
+			return goa.MissingFieldError("value", "RefreshDrawingReviewResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshDrawingReviewResultDecisionStandingTransportKindDecideInPredecessor:
+		if u.DecideInPredecessor == nil {
+			return goa.MissingFieldError("value", "RefreshDrawingReviewResultDecisionStandingTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "RefreshDrawingReviewResultDecisionStandingTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(RefreshDrawingReviewResultDecisionStandingTransportKindOpen), string(RefreshDrawingReviewResultDecisionStandingTransportKindRecordedHere), string(RefreshDrawingReviewResultDecisionStandingTransportKindRecordedInProposal), string(RefreshDrawingReviewResultDecisionStandingTransportKindSettledInPredecessor), string(RefreshDrawingReviewResultDecisionStandingTransportKindChangedCommitment), string(RefreshDrawingReviewResultDecisionStandingTransportKindDecideInPredecessor)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u RefreshDrawingReviewResultDecisionStandingTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case RefreshDrawingReviewResultDecisionStandingTransportKindOpen:
+		value = u.Open
+	case RefreshDrawingReviewResultDecisionStandingTransportKindRecordedHere:
+		value = u.RecordedHere
+	case RefreshDrawingReviewResultDecisionStandingTransportKindRecordedInProposal:
+		value = u.RecordedInProposal
+	case RefreshDrawingReviewResultDecisionStandingTransportKindSettledInPredecessor:
+		value = u.SettledInPredecessor
+	case RefreshDrawingReviewResultDecisionStandingTransportKindChangedCommitment:
+		value = u.ChangedCommitment
+	case RefreshDrawingReviewResultDecisionStandingTransportKindDecideInPredecessor:
+		value = u.DecideInPredecessor
+	default:
+		return nil, fmt.Errorf("unexpected RefreshDrawingReviewResultDecisionStandingTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("RefreshDrawingReviewResultDecisionStandingTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
 // RefreshStoryResultDecisionStandingTransport stores exactly one selected Goa OneOf branch.
 type RefreshStoryResultDecisionStandingTransport struct {
 	kind                 RefreshStoryResultDecisionStandingTransportKind
@@ -71162,6 +72318,9 @@ func DecodeConfirmIntentPayload(data []byte) (out *highbay.ConfirmIntentPayload,
 		if body.WaiveSkeptic == nil {
 			out.WaiveSkeptic = false
 		}
+		if body.KeepArchitecture != nil {
+			out.KeepArchitecture = decodeConfirmIntentPayloadKeepProposalArchitectureTransportToKeepProposalArchitecture(body.KeepArchitecture)
+		}
 	}
 	return out, nil
 }
@@ -71764,6 +72923,9 @@ func EncodeGetBriefResult(in *highbay.ArchitectBrief) ([]byte, error) {
 		}
 		if in.RepositoryDocuments != nil {
 			body.RepositoryDocuments = encodeRepositoryDocumentWindowToGetBriefResultRepositoryDocumentWindowTransport(in.RepositoryDocuments)
+		}
+		if in.RepairDrawings != nil {
+			body.RepairDrawings = encodeRepairDrawingEvidenceToGetBriefResultRepairDrawingEvidenceTransport(in.RepairDrawings)
 		}
 		if in.Outcomes != nil {
 			body.Outcomes = encodeBriefOutcomesToGetBriefResultBriefOutcomesTransport(in.Outcomes)
@@ -73590,6 +74752,95 @@ func EncodeRefreshDesignUpdateResult(in *highbay.StoryRefresh) ([]byte, error) {
 	return data, nil
 }
 
+// DecodeRefreshDrawingReviewPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeRefreshDrawingReviewPayload(data []byte) (out *highbay.RefreshDrawingReviewPayload, err error) {
+	var body *RefreshDrawingReviewPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RefreshDrawingReviewPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RefreshDrawingReviewPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RefreshDrawingReviewPayload JSON after first value: %w", err)
+	}
+	if err := ValidateRefreshDrawingReviewPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate RefreshDrawingReviewPayload JSON: %w", err)
+	}
+	{
+		out = &highbay.RefreshDrawingReviewPayload{
+			ChangeID: *body.ChangeID,
+		}
+	}
+	return out, nil
+}
+
+// EncodeRefreshDrawingReviewResult turns a service value into JSON using the field names in the Goa design.
+func EncodeRefreshDrawingReviewResult(in *highbay.StoryRefresh) ([]byte, error) {
+	var body *RefreshDrawingReviewResultTransport
+	{
+		body = &RefreshDrawingReviewResultTransport{
+			DraftFolder:    &in.DraftFolder,
+			OpID:           in.OpID,
+			State:          &in.State,
+			EvalOutcome:    in.EvalOutcome,
+			SnapshotDigest: in.SnapshotDigest,
+			Diagnostic:     in.Diagnostic,
+			Message:        &in.Message,
+		}
+		body.Stories = make([]*RefreshDrawingReviewResultStorySummaryTransport, len(in.Stories))
+		for i, val := range in.Stories {
+			if val == nil {
+				body.Stories[i] = nil
+				continue
+			}
+			body.Stories[i] = encodeStorySummaryToRefreshDrawingReviewResultStorySummaryTransport(val)
+		}
+		body.Diagnostics = make([]*RefreshDrawingReviewResultStudioDesignDiagnosticTransport, len(in.Diagnostics))
+		for i, val := range in.Diagnostics {
+			if val == nil {
+				body.Diagnostics[i] = nil
+				continue
+			}
+			body.Diagnostics[i] = encodeStudioDesignDiagnosticToRefreshDrawingReviewResultStudioDesignDiagnosticTransport(val)
+		}
+		body.ServicePlacements = make([]*RefreshDrawingReviewResultServicePlacementTransport, len(in.ServicePlacements))
+		for i, val := range in.ServicePlacements {
+			if val == nil {
+				body.ServicePlacements[i] = nil
+				continue
+			}
+			body.ServicePlacements[i] = encodeServicePlacementToRefreshDrawingReviewResultServicePlacementTransport(val)
+		}
+		body.Decisions = make([]*RefreshDrawingReviewResultDraftDecisionTransport, len(in.Decisions))
+		for i, val := range in.Decisions {
+			if val == nil {
+				body.Decisions[i] = nil
+				continue
+			}
+			body.Decisions[i] = encodeDraftDecisionToRefreshDrawingReviewResultDraftDecisionTransport(val)
+		}
+		body.DecisionRemovals = make([]*RefreshDrawingReviewResultDecisionRemovalTransport, len(in.DecisionRemovals))
+		for i, val := range in.DecisionRemovals {
+			if val == nil {
+				body.DecisionRemovals[i] = nil
+				continue
+			}
+			body.DecisionRemovals[i] = encodeDecisionRemovalToRefreshDrawingReviewResultDecisionRemovalTransport(val)
+		}
+	}
+	if err := ValidateRefreshDrawingReviewResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RefreshDrawingReviewResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RefreshDrawingReviewResult JSON: %w", err)
+	}
+	return data, nil
+}
+
 // EncodeRefreshStoryResult turns a service value into JSON using the field names in the Goa design.
 func EncodeRefreshStoryResult(in *highbay.StoryRefresh) ([]byte, error) {
 	var body *RefreshStoryResultTransport
@@ -74881,6 +76132,12 @@ func decodeConfirmIntentPayloadAcceptanceExampleTransportToAcceptanceExample(v *
 		ExpectedOutcome:  *v.ExpectedOutcome,
 		VerificationKind: *v.VerificationKind,
 	}
+
+	return res
+}
+
+func decodeConfirmIntentPayloadKeepProposalArchitectureTransportToKeepProposalArchitecture(v *ConfirmIntentPayloadKeepProposalArchitectureTransport) *highbay.KeepProposalArchitecture {
+	res := &highbay.KeepProposalArchitecture{}
 
 	return res
 }
@@ -81743,6 +83000,87 @@ func encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport9(v *
 	return res
 }
 
+func encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport(v *highbay.ChangeRevision) *RefreshDrawingReviewResultChangeRevisionTransport {
+	res := &RefreshDrawingReviewResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport2(v *highbay.ChangeRevision) *RefreshDrawingReviewResultChangeRevisionTransport {
+	res := &RefreshDrawingReviewResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport3(v *highbay.ChangeRevision) *RefreshDrawingReviewResultChangeRevisionTransport {
+	res := &RefreshDrawingReviewResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport4(v *highbay.ChangeRevision) *RefreshDrawingReviewResultChangeRevisionTransport {
+	res := &RefreshDrawingReviewResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport5(v *highbay.ChangeRevision) *RefreshDrawingReviewResultChangeRevisionTransport {
+	res := &RefreshDrawingReviewResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport6(v *highbay.ChangeRevision) *RefreshDrawingReviewResultChangeRevisionTransport {
+	res := &RefreshDrawingReviewResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport7(v *highbay.ChangeRevision) *RefreshDrawingReviewResultChangeRevisionTransport {
+	res := &RefreshDrawingReviewResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport8(v *highbay.ChangeRevision) *RefreshDrawingReviewResultChangeRevisionTransport {
+	res := &RefreshDrawingReviewResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport9(v *highbay.ChangeRevision) *RefreshDrawingReviewResultChangeRevisionTransport {
+	res := &RefreshDrawingReviewResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport(v *highbay.ChangeRevision) *RefreshStoryResultChangeRevisionTransport {
 	res := &RefreshStoryResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
@@ -81966,6 +83304,9 @@ func encodeChangeSummaryToListChangesResultChangeSummaryTransport(v *highbay.Cha
 	if v.LastMerge != nil {
 		res.LastMerge = encodeMergedChangeToListChangesResultMergedChangeTransport(v.LastMerge)
 	}
+	if v.DrawingRefresh != nil {
+		res.DrawingRefresh = encodePendingDrawingRefreshToListChangesResultPendingDrawingRefreshTransport(v.DrawingRefresh)
+	}
 
 	return res
 }
@@ -82028,6 +83369,22 @@ func encodeClientPackageNamingToGetStoryRefreshResultClientPackageNamingTranspor
 
 func encodeClientPackageNamingToRefreshDesignUpdateResultClientPackageNamingTransport(v *highbay.ClientPackageNaming) *RefreshDesignUpdateResultClientPackageNamingTransport {
 	res := &RefreshDesignUpdateResultClientPackageNamingTransport{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	res.SystemNames = make([]string, len(v.SystemNames))
+	for i, val := range v.SystemNames {
+		res.SystemNames[i] = val
+	}
+	res.CallingServices = make([]string, len(v.CallingServices))
+	for i, val := range v.CallingServices {
+		res.CallingServices[i] = val
+	}
+
+	return res
+}
+
+func encodeClientPackageNamingToRefreshDrawingReviewResultClientPackageNamingTransport(v *highbay.ClientPackageNaming) *RefreshDrawingReviewResultClientPackageNamingTransport {
+	res := &RefreshDrawingReviewResultClientPackageNamingTransport{
 		AttemptedPackage: v.AttemptedPackage,
 	}
 	res.SystemNames = make([]string, len(v.SystemNames))
@@ -82554,6 +83911,134 @@ func encodeDecisionAssessmentToRefreshDesignUpdateResultDecisionAssessmentTransp
 	return res
 }
 
+func encodeDecisionAssessmentToRefreshDrawingReviewResultDecisionAssessmentTransport(v *highbay.DecisionAssessment) *RefreshDrawingReviewResultDecisionAssessmentTransport {
+	res := &RefreshDrawingReviewResultDecisionAssessmentTransport{}
+	var standingValue RefreshDrawingReviewResultDecisionStandingTransport
+	switch string(v.Standing.Kind()) {
+	case "open":
+		actual, _ := v.Standing.AsOpen()
+		var obj *RefreshDrawingReviewResultOpenDecisionTransport
+		if actual != nil {
+			obj = encodeOpenDecisionToRefreshDrawingReviewResultOpenDecisionTransport(actual)
+		}
+		u := standingValue
+		u.SetOpen((*RefreshDrawingReviewResultOpenDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_here":
+		actual, _ := v.Standing.AsRecordedHere()
+		var obj *RefreshDrawingReviewResultRecordedDecisionTransport
+		if actual != nil {
+			obj = encodeRecordedDecisionToRefreshDrawingReviewResultRecordedDecisionTransport(actual)
+		}
+		u := standingValue
+		u.SetRecordedHere((*RefreshDrawingReviewResultRecordedDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_in_proposal":
+		actual, _ := v.Standing.AsRecordedInProposal()
+		var obj *RefreshDrawingReviewResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport(actual)
+		}
+		u := standingValue
+		u.SetRecordedInProposal((*RefreshDrawingReviewResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "settled_in_predecessor":
+		actual, _ := v.Standing.AsSettledInPredecessor()
+		var obj *RefreshDrawingReviewResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport2(actual)
+		}
+		u := standingValue
+		u.SetSettledInPredecessor((*RefreshDrawingReviewResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "changed_commitment":
+		actual, _ := v.Standing.AsChangedCommitment()
+		var obj *RefreshDrawingReviewResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport3(actual)
+		}
+		u := standingValue
+		u.SetChangedCommitment((*RefreshDrawingReviewResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "decide_in_predecessor":
+		actual, _ := v.Standing.AsDecideInPredecessor()
+		var obj *RefreshDrawingReviewResultDecisionSourceTransport
+		if actual != nil {
+			obj = encodeDecisionSourceToRefreshDrawingReviewResultDecisionSourceTransport(actual)
+		}
+		u := standingValue
+		u.SetDecideInPredecessor((*RefreshDrawingReviewResultDecisionSourceTransport)(obj))
+		standingValue = u
+	}
+	res.Standing = &standingValue
+
+	return res
+}
+
+func encodeDecisionAssessmentToRefreshDrawingReviewResultDecisionAssessmentTransport2(v *highbay.DecisionAssessment) *RefreshDrawingReviewResultDecisionAssessmentTransport {
+	res := &RefreshDrawingReviewResultDecisionAssessmentTransport{}
+	var standingValue RefreshDrawingReviewResultDecisionStandingTransport
+	switch string(v.Standing.Kind()) {
+	case "open":
+		actual, _ := v.Standing.AsOpen()
+		var obj *RefreshDrawingReviewResultOpenDecisionTransport
+		if actual != nil {
+			obj = encodeOpenDecisionToRefreshDrawingReviewResultOpenDecisionTransport2(actual)
+		}
+		u := standingValue
+		u.SetOpen((*RefreshDrawingReviewResultOpenDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_here":
+		actual, _ := v.Standing.AsRecordedHere()
+		var obj *RefreshDrawingReviewResultRecordedDecisionTransport
+		if actual != nil {
+			obj = encodeRecordedDecisionToRefreshDrawingReviewResultRecordedDecisionTransport2(actual)
+		}
+		u := standingValue
+		u.SetRecordedHere((*RefreshDrawingReviewResultRecordedDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_in_proposal":
+		actual, _ := v.Standing.AsRecordedInProposal()
+		var obj *RefreshDrawingReviewResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport5(actual)
+		}
+		u := standingValue
+		u.SetRecordedInProposal((*RefreshDrawingReviewResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "settled_in_predecessor":
+		actual, _ := v.Standing.AsSettledInPredecessor()
+		var obj *RefreshDrawingReviewResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport6(actual)
+		}
+		u := standingValue
+		u.SetSettledInPredecessor((*RefreshDrawingReviewResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "changed_commitment":
+		actual, _ := v.Standing.AsChangedCommitment()
+		var obj *RefreshDrawingReviewResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport7(actual)
+		}
+		u := standingValue
+		u.SetChangedCommitment((*RefreshDrawingReviewResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "decide_in_predecessor":
+		actual, _ := v.Standing.AsDecideInPredecessor()
+		var obj *RefreshDrawingReviewResultDecisionSourceTransport
+		if actual != nil {
+			obj = encodeDecisionSourceToRefreshDrawingReviewResultDecisionSourceTransport2(actual)
+		}
+		u := standingValue
+		u.SetDecideInPredecessor((*RefreshDrawingReviewResultDecisionSourceTransport)(obj))
+		standingValue = u
+	}
+	res.Standing = &standingValue
+
+	return res
+}
+
 func encodeDecisionAssessmentToRefreshStoryResultDecisionAssessmentTransport(v *highbay.DecisionAssessment) *RefreshStoryResultDecisionAssessmentTransport {
 	res := &RefreshStoryResultDecisionAssessmentTransport{}
 	var standingValue RefreshStoryResultDecisionStandingTransport
@@ -82704,6 +84189,17 @@ func encodeDecisionRemovalToRefreshDesignUpdateResultDecisionRemovalTransport(v 
 	return res
 }
 
+func encodeDecisionRemovalToRefreshDrawingReviewResultDecisionRemovalTransport(v *highbay.DecisionRemoval) *RefreshDrawingReviewResultDecisionRemovalTransport {
+	res := &RefreshDrawingReviewResultDecisionRemovalTransport{
+		DecisionKey: &v.DecisionKey,
+		Prompt:      &v.Prompt,
+	}
+	res.Previous = encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport4(v.Previous)
+	res.Assessment = encodeDecisionAssessmentToRefreshDrawingReviewResultDecisionAssessmentTransport2(v.Assessment)
+
+	return res
+}
+
 func encodeDecisionRemovalToRefreshStoryResultDecisionRemovalTransport(v *highbay.DecisionRemoval) *RefreshStoryResultDecisionRemovalTransport {
 	res := &RefreshStoryResultDecisionRemovalTransport{
 		DecisionKey: &v.DecisionKey,
@@ -82747,6 +84243,24 @@ func encodeDecisionSourceToRefreshDesignUpdateResultDecisionSourceTransport2(v *
 		Summary: &v.Summary,
 	}
 	res.Source = encodeChangeRevisionToRefreshDesignUpdateResultChangeRevisionTransport9(v.Source)
+
+	return res
+}
+
+func encodeDecisionSourceToRefreshDrawingReviewResultDecisionSourceTransport(v *highbay.DecisionSource) *RefreshDrawingReviewResultDecisionSourceTransport {
+	res := &RefreshDrawingReviewResultDecisionSourceTransport{
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport4(v.Source)
+
+	return res
+}
+
+func encodeDecisionSourceToRefreshDrawingReviewResultDecisionSourceTransport2(v *highbay.DecisionSource) *RefreshDrawingReviewResultDecisionSourceTransport {
+	res := &RefreshDrawingReviewResultDecisionSourceTransport{
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport9(v.Source)
 
 	return res
 }
@@ -83537,6 +85051,22 @@ func encodeDesignEvidenceCountToGetDesignOverviewResultDesignEvidenceCountTransp
 	return res
 }
 
+func encodeDesignEvidencePageToGetBriefResultDesignEvidencePageTransport(v *highbay.DesignEvidencePage) *GetBriefResultDesignEvidencePageTransport {
+	res := &GetBriefResultDesignEvidencePageTransport{
+		NextCursor: v.NextCursor,
+	}
+	res.Items = make([]*GetBriefResultDesignEvidenceReferenceTransport, len(v.Items))
+	for i, val := range v.Items {
+		if val == nil {
+			res.Items[i] = nil
+			continue
+		}
+		res.Items[i] = encodeDesignEvidenceReferenceToGetBriefResultDesignEvidenceReferenceTransport(val)
+	}
+
+	return res
+}
+
 func encodeDesignEvidencePageToReadDesignDetailResultDesignEvidencePageTransport(v *highbay.DesignEvidencePage) *ReadDesignDetailResultDesignEvidencePageTransport {
 	res := &ReadDesignDetailResultDesignEvidencePageTransport{
 		NextCursor: v.NextCursor,
@@ -83563,6 +85093,21 @@ func encodeDesignEvidenceReferenceToGetArchitectureOverviewResultDesignEvidenceR
 		ExampleCount: v.ExampleCount,
 	}
 	kind := GetArchitectureOverviewResultDesignEvidenceKindTransport(v.Kind)
+	res.Kind = &kind
+
+	return res
+}
+
+func encodeDesignEvidenceReferenceToGetBriefResultDesignEvidenceReferenceTransport(v *highbay.DesignEvidenceReference) *GetBriefResultDesignEvidenceReferenceTransport {
+	res := &GetBriefResultDesignEvidenceReferenceTransport{
+		Reference:    &v.Reference,
+		Key:          v.Key,
+		Scope:        v.Scope,
+		Label:        v.Label,
+		Verification: v.Verification,
+		ExampleCount: v.ExampleCount,
+	}
+	kind := GetBriefResultDesignEvidenceKindTransport(v.Kind)
 	res.Kind = &kind
 
 	return res
@@ -86576,6 +88121,15 @@ func encodeDraftDecisionToRefreshDesignUpdateResultDraftDecisionTransport(v *hig
 	return res
 }
 
+func encodeDraftDecisionToRefreshDrawingReviewResultDraftDecisionTransport(v *highbay.DraftDecision) *RefreshDrawingReviewResultDraftDecisionTransport {
+	res := &RefreshDrawingReviewResultDraftDecisionTransport{
+		Key: &v.Key,
+	}
+	res.Assessment = encodeDecisionAssessmentToRefreshDrawingReviewResultDecisionAssessmentTransport(v.Assessment)
+
+	return res
+}
+
 func encodeDraftDecisionToRefreshStoryResultDraftDecisionTransport(v *highbay.DraftDecision) *RefreshStoryResultDraftDecisionTransport {
 	res := &RefreshStoryResultDraftDecisionTransport{
 		Key: &v.Key,
@@ -88098,6 +89652,18 @@ func encodeOpenDecisionToRefreshDesignUpdateResultOpenDecisionTransport2(v *high
 	return res
 }
 
+func encodeOpenDecisionToRefreshDrawingReviewResultOpenDecisionTransport(v *highbay.OpenDecision) *RefreshDrawingReviewResultOpenDecisionTransport {
+	res := &RefreshDrawingReviewResultOpenDecisionTransport{}
+
+	return res
+}
+
+func encodeOpenDecisionToRefreshDrawingReviewResultOpenDecisionTransport2(v *highbay.OpenDecision) *RefreshDrawingReviewResultOpenDecisionTransport {
+	res := &RefreshDrawingReviewResultOpenDecisionTransport{}
+
+	return res
+}
+
 func encodeOpenDecisionToRefreshStoryResultOpenDecisionTransport(v *highbay.OpenDecision) *RefreshStoryResultOpenDecisionTransport {
 	res := &RefreshStoryResultOpenDecisionTransport{}
 
@@ -88603,6 +90169,14 @@ func encodePendingBriefCorrectionToRecordBriefOutcomesResultPendingBriefCorrecti
 func encodePendingBriefCorrectionToRecordBriefOutcomesResultPendingBriefCorrectionTransport2(v *highbay.PendingBriefCorrection) *RecordBriefOutcomesResultPendingBriefCorrectionTransport {
 	res := &RecordBriefOutcomesResultPendingBriefCorrectionTransport{}
 	res.Subject = encodeBriefCorrectionSubjectToRecordBriefOutcomesResultBriefCorrectionSubjectTransport4(v.Subject)
+
+	return res
+}
+
+func encodePendingDrawingRefreshToListChangesResultPendingDrawingRefreshTransport(v *highbay.PendingDrawingRefresh) *ListChangesResultPendingDrawingRefreshTransport {
+	res := &ListChangesResultPendingDrawingRefreshTransport{}
+	commit := ListChangesResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }
@@ -90946,6 +92520,83 @@ func encodeRecordedCommitmentToRefreshDesignUpdateResultRecordedCommitmentTransp
 	return res
 }
 
+func encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport(v *highbay.RecordedCommitment) *RefreshDrawingReviewResultRecordedCommitmentTransport {
+	res := &RefreshDrawingReviewResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport2(v *highbay.RecordedCommitment) *RefreshDrawingReviewResultRecordedCommitmentTransport {
+	res := &RefreshDrawingReviewResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport2(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport3(v *highbay.RecordedCommitment) *RefreshDrawingReviewResultRecordedCommitmentTransport {
+	res := &RefreshDrawingReviewResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport3(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport4(v *highbay.RecordedCommitment) *RefreshDrawingReviewResultRecordedCommitmentTransport {
+	res := &RefreshDrawingReviewResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport5(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport5(v *highbay.RecordedCommitment) *RefreshDrawingReviewResultRecordedCommitmentTransport {
+	res := &RefreshDrawingReviewResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport6(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport6(v *highbay.RecordedCommitment) *RefreshDrawingReviewResultRecordedCommitmentTransport {
+	res := &RefreshDrawingReviewResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport7(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshDrawingReviewResultRecordedCommitmentTransport7(v *highbay.RecordedCommitment) *RefreshDrawingReviewResultRecordedCommitmentTransport {
+	res := &RefreshDrawingReviewResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshDrawingReviewResultChangeRevisionTransport8(v.Source)
+
+	return res
+}
+
 func encodeRecordedCommitmentToRefreshStoryResultRecordedCommitmentTransport(v *highbay.RecordedCommitment) *RefreshStoryResultRecordedCommitmentTransport {
 	res := &RefreshStoryResultRecordedCommitmentTransport{
 		Option:     &v.Option,
@@ -91054,6 +92705,18 @@ func encodeRecordedDecisionToRefreshDesignUpdateResultRecordedDecisionTransport(
 
 func encodeRecordedDecisionToRefreshDesignUpdateResultRecordedDecisionTransport2(v *highbay.RecordedDecision) *RefreshDesignUpdateResultRecordedDecisionTransport {
 	res := &RefreshDesignUpdateResultRecordedDecisionTransport{}
+
+	return res
+}
+
+func encodeRecordedDecisionToRefreshDrawingReviewResultRecordedDecisionTransport(v *highbay.RecordedDecision) *RefreshDrawingReviewResultRecordedDecisionTransport {
+	res := &RefreshDrawingReviewResultRecordedDecisionTransport{}
+
+	return res
+}
+
+func encodeRecordedDecisionToRefreshDrawingReviewResultRecordedDecisionTransport2(v *highbay.RecordedDecision) *RefreshDrawingReviewResultRecordedDecisionTransport {
+	res := &RefreshDrawingReviewResultRecordedDecisionTransport{}
 
 	return res
 }
@@ -92103,6 +93766,16 @@ func encodeRepairCheckToGetLegacyCleanupAssignmentResultRepairCheckTransport(v *
 	for i, val := range v.BuildFailedPackages {
 		res.BuildFailedPackages[i] = val
 	}
+
+	return res
+}
+
+func encodeRepairDrawingEvidenceToGetBriefResultRepairDrawingEvidenceTransport(v *highbay.RepairDrawingEvidence) *GetBriefResultRepairDrawingEvidenceTransport {
+	res := &GetBriefResultRepairDrawingEvidenceTransport{
+		DraftFolder: v.DraftFolder,
+	}
+	res.Proposal = encodeStudioSourceRevisionToGetBriefResultStudioSourceRevisionTransport(v.Proposal)
+	res.Gaps = encodeDesignEvidencePageToGetBriefResultDesignEvidencePageTransport(v.Gaps)
 
 	return res
 }
@@ -93793,6 +95466,18 @@ func encodeServicePlacementToGetStoryRefreshResultServicePlacementTransport(v *h
 
 func encodeServicePlacementToRefreshDesignUpdateResultServicePlacementTransport(v *highbay.ServicePlacement) *RefreshDesignUpdateResultServicePlacementTransport {
 	res := &RefreshDesignUpdateResultServicePlacementTransport{
+		ServiceKey:              &v.ServiceKey,
+		ImplementationDir:       &v.ImplementationDir,
+		CommandDir:              v.CommandDir,
+		Code:                    &v.Code,
+		AdoptedCommandFileCount: v.AdoptedCommandFileCount,
+	}
+
+	return res
+}
+
+func encodeServicePlacementToRefreshDrawingReviewResultServicePlacementTransport(v *highbay.ServicePlacement) *RefreshDrawingReviewResultServicePlacementTransport {
+	res := &RefreshDrawingReviewResultServicePlacementTransport{
 		ServiceKey:              &v.ServiceKey,
 		ImplementationDir:       &v.ImplementationDir,
 		CommandDir:              v.CommandDir,
@@ -97258,6 +98943,16 @@ func encodeStoryActorToRefreshDesignUpdateResultStoryActorTransport(v *highbay.S
 	return res
 }
 
+func encodeStoryActorToRefreshDrawingReviewResultStoryActorTransport(v *highbay.StoryActor) *RefreshDrawingReviewResultStoryActorTransport {
+	res := &RefreshDrawingReviewResultStoryActorTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+	}
+
+	return res
+}
+
 func encodeStoryActorToRefreshStoryResultStoryActorTransport(v *highbay.StoryActor) *RefreshStoryResultStoryActorTransport {
 	res := &RefreshStoryResultStoryActorTransport{
 		Key:         &v.Key,
@@ -97584,6 +99279,25 @@ func encodeStoryFlowToRefreshDesignUpdateResultStoryFlowTransport(v *highbay.Sto
 	return res
 }
 
+func encodeStoryFlowToRefreshDrawingReviewResultStoryFlowTransport(v *highbay.StoryFlow) *RefreshDrawingReviewResultStoryFlowTransport {
+	res := &RefreshDrawingReviewResultStoryFlowTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+		Complete:    &v.Complete,
+	}
+	res.Steps = make([]*RefreshDrawingReviewResultStoryStepTransport, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = encodeStoryStepToRefreshDrawingReviewResultStoryStepTransport(val)
+	}
+
+	return res
+}
+
 func encodeStoryFlowToRefreshStoryResultStoryFlowTransport(v *highbay.StoryFlow) *RefreshStoryResultStoryFlowTransport {
 	res := &RefreshStoryResultStoryFlowTransport{
 		Key:         &v.Key,
@@ -97856,6 +99570,18 @@ func encodeStoryStepToProposeChangeResultStoryStepTransport2(v *highbay.StorySte
 
 func encodeStoryStepToRefreshDesignUpdateResultStoryStepTransport(v *highbay.StoryStep) *RefreshDesignUpdateResultStoryStepTransport {
 	res := &RefreshDesignUpdateResultStoryStepTransport{
+		Key:         &v.Key,
+		ActorKey:    &v.ActorKey,
+		Summary:     &v.Summary,
+		Description: v.Description,
+		Kind:        &v.Kind,
+	}
+
+	return res
+}
+
+func encodeStoryStepToRefreshDrawingReviewResultStoryStepTransport(v *highbay.StoryStep) *RefreshDrawingReviewResultStoryStepTransport {
+	res := &RefreshDrawingReviewResultStoryStepTransport{
 		Key:         &v.Key,
 		ActorKey:    &v.ActorKey,
 		Summary:     &v.Summary,
@@ -98288,6 +100014,31 @@ func encodeStorySummaryToRefreshDesignUpdateResultStorySummaryTransport(v *highb
 	return res
 }
 
+func encodeStorySummaryToRefreshDrawingReviewResultStorySummaryTransport(v *highbay.StorySummary) *RefreshDrawingReviewResultStorySummaryTransport {
+	res := &RefreshDrawingReviewResultStorySummaryTransport{
+		Name:        &v.Name,
+		Description: v.Description,
+	}
+	res.Actors = make([]*RefreshDrawingReviewResultStoryActorTransport, len(v.Actors))
+	for i, val := range v.Actors {
+		if val == nil {
+			res.Actors[i] = nil
+			continue
+		}
+		res.Actors[i] = encodeStoryActorToRefreshDrawingReviewResultStoryActorTransport(val)
+	}
+	res.Flows = make([]*RefreshDrawingReviewResultStoryFlowTransport, len(v.Flows))
+	for i, val := range v.Flows {
+		if val == nil {
+			res.Flows[i] = nil
+			continue
+		}
+		res.Flows[i] = encodeStoryFlowToRefreshDrawingReviewResultStoryFlowTransport(val)
+	}
+
+	return res
+}
+
 func encodeStorySummaryToRefreshStoryResultStorySummaryTransport(v *highbay.StorySummary) *RefreshStoryResultStorySummaryTransport {
 	res := &RefreshStoryResultStorySummaryTransport{
 		Name:        &v.Name,
@@ -98556,6 +100307,23 @@ func encodeStudioDesignDiagnosticToRefreshDesignUpdateResultStudioDesignDiagnost
 	return res
 }
 
+func encodeStudioDesignDiagnosticToRefreshDrawingReviewResultStudioDesignDiagnosticTransport(v *highbay.StudioDesignDiagnostic) *RefreshDrawingReviewResultStudioDesignDiagnosticTransport {
+	res := &RefreshDrawingReviewResultStudioDesignDiagnosticTransport{
+		Code:       &v.Code,
+		File:       v.File,
+		Line:       v.Line,
+		FlowKey:    v.FlowKey,
+		TargetKey:  v.TargetKey,
+		CommandDir: v.CommandDir,
+		Message:    &v.Message,
+	}
+	if v.ClientPackage != nil {
+		res.ClientPackage = encodeClientPackageNamingToRefreshDrawingReviewResultClientPackageNamingTransport(v.ClientPackage)
+	}
+
+	return res
+}
+
 func encodeStudioDesignDiagnosticToRefreshStoryResultStudioDesignDiagnosticTransport(v *highbay.StudioDesignDiagnostic) *RefreshStoryResultStudioDesignDiagnosticTransport {
 	res := &RefreshStoryResultStudioDesignDiagnosticTransport{
 		Code:       &v.Code,
@@ -98568,6 +100336,15 @@ func encodeStudioDesignDiagnosticToRefreshStoryResultStudioDesignDiagnosticTrans
 	}
 	if v.ClientPackage != nil {
 		res.ClientPackage = encodeClientPackageNamingToRefreshStoryResultClientPackageNamingTransport(v.ClientPackage)
+	}
+
+	return res
+}
+
+func encodeStudioSourceRevisionToGetBriefResultStudioSourceRevisionTransport(v *highbay.StudioSourceRevision) *GetBriefResultStudioSourceRevisionTransport {
+	res := &GetBriefResultStudioSourceRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
 	}
 
 	return res

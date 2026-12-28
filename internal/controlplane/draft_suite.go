@@ -94,6 +94,14 @@ func (c *ControlPlane) prepareDraftSuite(
 			return files, err
 		}
 	}
+	return c.adoptedSuiteSeed(ctx, manifests, entryDir)
+}
+
+// adoptedSuiteSeed builds the initial eval module from the project's module
+// contract and the running Highbay version. Its caller owns checkout admission.
+func (c *ControlPlane) adoptedSuiteSeed(
+	ctx context.Context, manifests map[string]string, entryDir string,
+) (map[string]string, error) {
 	if err := requireProjectGenerationVersion(c.highbayVersion, "retry creating the draft"); err != nil {
 		trace.SpanFromContext(ctx).AddEvent("draft_initialization_refused",
 			trace.WithAttributes(attribute.String("highbay.draft.refusal_reason", highbayVersionUnavailable)))
@@ -206,16 +214,9 @@ func (c *ControlPlane) resolveDraftSuiteAt(
 	for name, content := range files {
 		suiteFiles[strings.TrimPrefix(name, scaffold.SuiteDir+"/")] = content
 	}
-	// A diagnostic that blocks Agreement can also stop test generation. Leave
-	// the flows out until the design can be agreed. The refresh after the fix
-	// resolves the module again.
-	var stories []designeval.StorySummary
-	if len(studioPersonDiagnostics(evaluated.Diagnostics, map[string]bool{}, unfinishedFlowKeysOf(evaluated))) == 0 {
-		stories = evaluated.Stories
-	}
 	resolved, err := c.evaluator.ResolveSuiteManifests(ctx, designeval.SystemSnapshot{
 		Authored: authored, Manifests: manifests, Source: source, Embedded: embedded, EntryDir: entryDir,
-	}, evaluated.DesignDeps, stories, suiteFiles)
+	}, evaluated.DesignDeps, suiteFlows(evaluated), suiteFiles)
 	if err != nil {
 		return preparedDesignCommit{}, err
 	}
@@ -230,4 +231,35 @@ func (c *ControlPlane) resolveDraftSuiteAt(
 		return preparedDesignCommit{}, err
 	}
 	return c.cards.prepareDesignTree(ctx, treeFiles, entryDir, embeddedDesignInputs{names: paths, source: embedded})
+}
+
+// suiteFlows returns the flows whose tests a new test module's command
+// imports. A diagnostic that blocks Agreement can also stop test generation,
+// so a design with one contributes no flows. The next check after the fix
+// resolves the module again.
+func suiteFlows(evaluated *designeval.SystemEvaluation) []designeval.StorySummary {
+	blocking := studioPersonDiagnostics(evaluated.Diagnostics, map[string]bool{}, unfinishedFlowKeysOf(evaluated))
+	if len(blocking) > 0 {
+		return nil
+	}
+	return evaluated.Stories
+}
+
+// draftSuiteVersionAdvice tells the Architect how the owner can raise the
+// project to the versions its new test module needs. It is empty unless
+// every difference is a released module the project selects at an older
+// version. Agreement does not show a version raised only in the draft, and
+// Build would write it over the project's go.mod.
+func draftSuiteVersionAdvice(err error) string {
+	updates := designeval.SuiteDependencyUpdates(err)
+	if len(updates) == 0 {
+		return ""
+	}
+	return "\nThe owner decides the project's dependency versions, so do not raise them only in the draft. " +
+		"Tell the owner which versions differ and that the new test module needs the project to select its versions. " +
+		"If they agree, they run this in the project folder, then commit go.mod and go.sum: GOWORK=off go get " +
+		strings.Join(updates, " ") +
+		"\nAfter the commit, call get_brief and follow its next_action. When the design can continue, call update_draft, " +
+		"set the versions it lists in the draft's go.mod, and add the lines of the project's go.sum that the draft's go.sum lacks. " +
+		"Then call refresh_story."
 }

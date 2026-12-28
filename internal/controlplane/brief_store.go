@@ -42,6 +42,8 @@ type (
 		// OriginalSubmission keeps browser replay stable after the owner explicitly
 		// starts a saved request or replaces an earlier scope.
 		OriginalSubmission *briefSubmissionScope `json:"original_submission,omitempty"`
+		// ArchitectureRepairFor names the feature that authorized this repair request.
+		ArchitectureRepairFor string `json:"architecture_repair_for,omitempty"`
 	}
 
 	// briefRepositoryScope persists the authorized commit and the optional
@@ -282,6 +284,13 @@ func (s *cardStore) readUnevaluatedBriefs(
 		}
 		if cardFailed {
 			result.cardBriefs[name] = brief
+			continue
+		}
+		authorized, err := s.authorizedArchitectureRepair(brief)
+		if err != nil {
+			return unevaluatedBriefs{}, err
+		}
+		if !authorized {
 			continue
 		}
 		result.pending = append(result.pending, brief)

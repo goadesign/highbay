@@ -29,6 +29,7 @@ import {
   proposalQuestions, type ProposalQuestionItem,
 } from "./decision-stepper";
 import { ProposalAgreement, ProposalDesignChecks, type ProposalAgreementProps } from "./proposal-agreement";
+import { architectureOnlyAgreementBlocker } from "./proposal-architecture";
 import { ProposalCarriedAnswers } from "./proposal-carried-answers";
 import { ProposalFlows, ProposalPreview, ProposalWalkLink } from "./proposal-preview";
 import { ProposalReviewRecovery, type ProposalReviewRecoveryProps } from "./proposal-review-recovery";
@@ -260,13 +261,18 @@ export function ProposalView({
   ));
   const blockers = snapshot.agreement?.blockers ?? [];
   const designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" ||
+    item.kind === "architecture_evidence" ||
     item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example");
   const onlyEvaluation = blockers.length > 0 &&
     blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
   // A queued edit or request holds Agreement without replacing the evaluated proposal.
   const onlyPendingUpdates = blockers.length === 1 && blockers[0].kind === "pending_design_updates";
+  // An active architecture choice or separate repair keeps the evaluated proposal
+  // and its diagram visible beside the review choices.
+  const onlyArchitectureReview = blockers.length > 0 && blockers.every(({ kind }) =>
+    kind === "architecture_choice" || kind === "architecture_repair" || kind === "skeptic_running");
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" ||
-    onlyEvaluation || onlyPendingUpdates || agreement.admission?.message !== undefined);
+    onlyEvaluation || onlyPendingUpdates || onlyArchitectureReview || agreement.admission?.message !== undefined);
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
   const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
@@ -738,13 +744,18 @@ export function ProposalView({
     );
   }
 
-  const agreementReassurance = agreement.reassurance ?? (!canAgree
+  const onlyArchChoice = architectureOnlyAgreementBlocker(blockers);
+  const canAgreeAfterConsent = canAgree || (onlyArchChoice !== undefined && !onlyArchChoice.skepticRunning);
+  const agreementReassurance = agreement.reassurance ?? (!canAgreeAfterConsent
     ? undefined
     : replacingBuild
       ? "Keeps your working copies and commits. Highbay carries forward what still applies and checks the updated build again."
       : "The build uses this proposal and its design doc. Nothing is deployed.");
+  const proposalAgreementProps: ProposalAgreementProps = agreement.architecture === undefined || feedback === undefined
+    ? agreement
+    : { ...agreement, architecture: { ...agreement.architecture, onRequestDesignChange: undefined } };
   const agreementBlock = <ProposalCarriedAnswers carries={revision.question_carries} decisions={snapshot.decisions}>
-    {(missingCarry) => <ProposalAgreement {...agreement} prominent={prominentAgreement}
+    {(missingCarry) => <ProposalAgreement {...proposalAgreementProps} prominent={prominentAgreement}
       blocker={missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." }
         : designChecks.length === 0 ? (evaluationRunning ? { message: checksLabel } : agreement.blocker)
         : { message: checksLabel, onOpenChecks: (event) => showDetail("checks", event.currentTarget) }}

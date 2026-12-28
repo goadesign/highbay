@@ -2,9 +2,11 @@
 package importguard
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Report every invalid location in service order, including a shared
@@ -42,4 +44,39 @@ func TestParseInventoryRefusesInvalidPackageOwnership(t *testing.T) {
 			assert.ErrorContains(t, err, tc.message)
 		})
 	}
+}
+
+// TestInventoryKeepsFlatEncoding protects the bytes generated before the
+// ownership and location types were split, including field order and absence.
+func TestInventoryKeepsFlatEncoding(t *testing.T) {
+	const expected = `{
+  "alerts": {
+    "composition": "project_without_command",
+    "implementation_dir": "app/alerts",
+    "service_package": "gen/alerts",
+    "generated": [],
+    "clients": []
+  },
+  "intake": {
+    "composition": "project",
+    "implementation_dir": "app/intake",
+    "command_dir": "cmd/intake",
+    "service_package": "gen/intake",
+    "generated": [
+      "gen/shared"
+    ],
+    "clients": [
+      "alerts",
+      "ledger"
+    ],
+    "external_clients": [
+      "ledger"
+    ]
+  }
+}`
+	inventory, err := ParseInventory([]byte(expected))
+	require.NoError(t, err)
+	encoded, err := json.MarshalIndent(inventory, "", "  ")
+	require.NoError(t, err)
+	assert.Equal(t, expected, string(encoded))
 }
