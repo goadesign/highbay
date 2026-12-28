@@ -21580,6 +21580,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
     fallback(undefined, invalid, { kind: "invalid_design_response" }, { message: recovery, details: invalid });
     assert.match(announced()[0], new RegExp(recovery));
     assert.ok(button("Retry") === undefined, "the workspace's Reload replaces the incompatible saved design's retry");
+    assert.ok(button("Ask the Architect") !== undefined, "the page keeps its other help action");
     assert.equal(details()?.textContent, invalid);
 
     // A refusal written for the person stays in view as the alert.

@@ -94,9 +94,9 @@ export function ProposalReadFallback({
           );
         })}
         {notice}
-        {onRetry === undefined || designReload !== undefined ? null : (
+        {onRetry === undefined ? null : (
           <div className="workspace-actions">
-            <Button variant="primary" onClick={onRetry}>Retry</Button>
+            {designReload === undefined ? <Button variant="primary" onClick={onRetry}>Retry</Button> : null}
             {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}
             {onAsk === undefined ? null : <Button variant="ghost" onClick={onAsk}>Ask the Architect</Button>}
           </div>
