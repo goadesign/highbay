@@ -9634,24 +9634,39 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     padding: 12px 16px;
     border-radius: 0;
   }
+  .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant=navigation])):has(> [data-icon=chevron]) {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
   .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant=navigation])) strong {
     color: var(--text);
     font-weight: 600;
     overflow-wrap: break-word;
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
   .workspace-rows span:not(.ui-badge) {
     color: var(--muted);
     font-size: 13px;
   }
-  .project-row-end {
-    display: inline-flex;
+  .workspace-rows span.project-row-body {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
+    justify-content: space-between;
+    gap: 4px 16px;
+    color: inherit;
+    font-size: inherit;
+    text-align: start;
+  }
+  .project-row-end {
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow-wrap: break-word;
   }
-  .project-row-end .icon {
+  .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant=navigation])) > [data-icon=chevron] {
     flex: none;
     width: 14px;
     height: 14px;
@@ -128064,13 +128079,12 @@ children: /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(WorkspaceLink, { address
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("span", { children: state })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("span", { className: "project-kept-open", children: "Open" })
-] }) : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
+] }) : state === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("strong", { children: change.summary }) : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)(import_jsx_runtime61.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("span", { className: "project-row-body", children: [
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("strong", { children: change.summary }),
-state === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime61.jsxs)("span", { className: "project-row-end", children: [
-state,
-" ",
+/* @__PURE__ */ (0, import_jsx_runtime61.jsx)("span", { className: "project-row-end", children: state })
+] }),
 /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Icon, { name: "chevron" })
-] })
 ] }) })
 }
 );
