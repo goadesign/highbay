@@ -259,7 +259,7 @@ function TestDependencyDetails({
       <div id={detailsID} className="build-dependency-help" hidden={!open}>
         {reason === undefined ? null : <pre className="adoption-output-pre" tabIndex={0}>{reason}</pre>}
         <p className="build-detail-note">
-          Highbay’s download keeps only <code>PATH</code>, <code>HOME</code>, and Go module settings (such as <code>GOPROXY</code> and <code>GOPRIVATE</code>), not <code>HTTPS_PROXY</code> or your SSH agent, and runs against staged manifests. Check those settings, <code>~/.netrc</code>, saved Go configuration (via <code>go env</code>), and the Go version on the machine running Highbay.
+          Highbay downloads what the test module in the Tester’s working copy lists. Its download keeps only <code>PATH</code>, <code>HOME</code>, and Go module settings (such as <code>GOPROXY</code> and <code>GOPRIVATE</code>), not <code>HTTPS_PROXY</code> or your SSH agent. Check those settings, <code>~/.netrc</code>, saved Go configuration (via <code>go env</code>), and the Go version on the machine running Highbay.
         </p>
         <p className="build-detail-note">
           Run in {projectPossessive} <code>{folder}</code> folder to see the download error. This may update <code>go.mod</code>. A download that succeeds in your shell doesn’t prove Highbay’s server environment succeeds.
