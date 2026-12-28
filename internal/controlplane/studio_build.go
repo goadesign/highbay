@@ -601,12 +601,10 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	}
 	// The generator needs the checksums of the project, the agreed design and
 	// any runtime dependencies kept from an earlier target.
-	sums := strings.TrimSpace(previousManifests["go.sum"] + "\n" + manifests["go.sum"] + "\n" + string(runtimeSum))
-	if sums != "" {
-		lines := strings.Split(sums, "\n")
-		lines = slices.DeleteFunc(lines, func(line string) bool { return line == "" })
-		slices.Sort(lines)
-		manifests["go.sum"] = strings.Join(slices.Compact(lines), "\n") + "\n"
+	if sum, present := studioBuildGoSum(previousManifests, manifests, runtimeSum); present {
+		manifests["go.sum"] = sum
+	} else {
+		delete(manifests, "go.sum")
 	}
 	localDesign := false
 	for _, dependency := range revision.designDeps {
@@ -698,6 +696,29 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		previous, authored, manifests, agreedAssets, entryDir, locations, number, generation,
 	)
 	return commit, affected, err
+}
+
+// studioBuildGoSum keeps the committed go.sum exactly as it was when the
+// agreed design and earlier runtime add no checksum lines. When they add
+// lines, the staged build receives their sorted union.
+func studioBuildGoSum(starting, agreed map[string]string, runtime []byte) (string, bool) {
+	base, present := starting["go.sum"]
+	checksums := make(map[string]struct{})
+	for line := range strings.SplitSeq(strings.TrimSpace(base), "\n") {
+		if line != "" {
+			checksums[line] = struct{}{}
+		}
+	}
+	startingCount := len(checksums)
+	for line := range strings.SplitSeq(strings.TrimSpace(agreed["go.sum"]+"\n"+string(runtime)), "\n") {
+		if line != "" {
+			checksums[line] = struct{}{}
+		}
+	}
+	if len(checksums) == startingCount {
+		return base, present
+	}
+	return strings.Join(slices.Sorted(maps.Keys(checksums)), "\n") + "\n", true
 }
 
 // usablePreviousBuildDesign lets Build use its source comparison when the
