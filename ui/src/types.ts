@@ -2226,7 +2226,7 @@ export interface TestPackageFailure {
 }
 
 export interface TestPreparationRecovery {
-  next: ({ "action": "prepare_again"; "attempt": number; "target_id": string } | { "action": "resume_first" } | { "action": "confirm_stopped"; "op_id": string } | { "action": "earlier_version" });
+  next: ({ "action": "prepare_again"; "attempt": number; "target_id": string } | { "action": "resume_first" } | { "action": "confirm_stopped"; "op_id": string });
   repair: ({ "kind": "none" } | { "command": string; "folder": string; "kind": "dependency_download" } | { "folder": string; "kind": "working_copy" });
 }
 
@@ -17748,21 +17748,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "op_id": {
                 "type": "string"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "action"
-            ],
-            "properties": {
-              "action": {
-                "type": "string",
-                "enum": [
-                  "earlier_version"
-                ]
               }
             },
             "additionalProperties": false

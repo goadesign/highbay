@@ -25753,15 +25753,6 @@ func marshalHighbayTestPreparationRecoveryToTestPreparationRecoveryResponseBody(
 			u := res.Next
 			u.SetConfirmStopped((*StoppedCommandsConfirmationResponseBody)(obj))
 			res.Next = u
-		case "earlier_version":
-			actual, _ := v.Next.AsEarlierVersion()
-			var obj *EarlierVersionFailureResponseBody
-			if actual != nil {
-				obj = marshalHighbayEarlierVersionFailureToEarlierVersionFailureResponseBody(actual)
-			}
-			u := res.Next
-			u.SetEarlierVersion((*EarlierVersionFailureResponseBody)(obj))
-			res.Next = u
 		}
 	}
 
@@ -25828,15 +25819,6 @@ func marshalHighbayStoppedCommandsConfirmationToStoppedCommandsConfirmationRespo
 	res := &StoppedCommandsConfirmationResponseBody{
 		OpID: v.OpID,
 	}
-
-	return res
-}
-
-// marshalHighbayEarlierVersionFailureToEarlierVersionFailureResponseBody
-// builds a value of type *EarlierVersionFailureResponseBody from a value of
-// type *highbay.EarlierVersionFailure.
-func marshalHighbayEarlierVersionFailureToEarlierVersionFailureResponseBody(v *highbay.EarlierVersionFailure) *EarlierVersionFailureResponseBody {
-	res := &EarlierVersionFailureResponseBody{}
 
 	return res
 }

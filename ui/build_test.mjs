@@ -19586,6 +19586,8 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   ], "a stopped check's label says who acts next, keeps why the check stopped, and owes work only to the Tester");
   assert.equal(stoppedCheck("user", 0).asksForReport, false,
     "a preparation that stopped before any report is built again, so the person asks for no report");
+  assert.equal(stoppedCheck("user", 0).report, 0);
+  assert.equal(stoppedCheck("highbay", 1).label, "Finishing the last check");
   const prepRecovery = { repair: { kind: "none" }, next: { action: "prepare_again", target_id: "tgt-1", attempt: 0 } };
   const prepStatus = buildTesterStatus({
     state: "started",
@@ -19604,7 +19606,8 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
       report: 0, read: false,
       tests: {
         state: "could_not_run", reason: "Highbay is preparing tests.", step: "Wait.",
-        next_actor: "highbay", checked_at: "2026-12-28T09:00:00Z", preparation: prepRecovery,
+        next_actor: "highbay", checked_at: "2026-12-28T09:00:00Z",
+        preparation: { repair: { kind: "none" }, next: { action: "confirm_stopped", op_id: "a".repeat(32) } },
       },
     },
   }, true).label, "Preparing tests", "report-0 highbay actor reads Preparing tests instead of Finishing the last check");
@@ -20179,7 +20182,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   const { JSDOM } = uiRequire("jsdom");
   const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
   const testerStatus = {
-    state: "could_not_run", label: "Last test check could not run", ready: false, active: false, attention: true,
+    state: "could_not_run", report: 1, label: "Last test check could not run", ready: false, active: false, attention: true,
     detail: "Highbay stopped this check before it finished.",
     step: "Ask the Tester to report again.",
   };
@@ -20189,6 +20192,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   }));
   const reopened = row(undefined);
   assert.match(reopened, /<strong>Last test check\.<\/strong> Highbay stopped this check before it finished\./);
+  assert.doesNotMatch(reopened, /Update guidance/, "a report check never links pre-v0.5.0 update guidance");
   assert.match(reopened, /class="build-detail-note">Ask the Tester to report again\.</,
     "after reopening, the row says who acts next");
   const withNotice = row(createElement("p", null, "Confirm commands stopped"));
@@ -20255,7 +20259,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   const depCmd = "GOTOOLCHAIN=local GOWORK=off GOFLAGS= go mod download";
   const depReason = "Highbay could not prepare the required tests: the test module's dependencies could not be downloaded where Highbay runs, and its go.mod and go.sum are those of the project's commit 100aa08b2c3d4e5f60718293a4b5c6d7e8f90123, so the cause is not in the test writer's changes";
   const depStatus = {
-    state: "could_not_run", label: "Needs you", ready: false, active: false, attention: true,
+    state: "could_not_run", report: 0, label: "Needs you", ready: false, active: false, attention: true,
     owesWork: false, asksForReport: false,
     detail: depReason,
     step: "Unused step when typed preparation recovery applies.",
@@ -20338,19 +20342,23 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   }));
   assert.doesNotMatch(confirmMarkup, />Prepare tests again</);
 
+  const legacyStatus = {
+    state: "could_not_run", report: 0, label: "Needs you", ready: false, active: false, attention: true,
+    owesWork: false, asksForReport: false,
+    detail: "The server stopped before the required tests could be prepared.",
+    step: "An earlier Highbay version saved this failure, so this version cannot prepare the tests again on this build. See highbay update for project state saved before v0.5.0.",
+  };
   const legacyMarkup = renderToStaticMarkup(createElement(SSRBuildDetailPane, {
     selectedRow: { kind: "tests", status: "attention", pulse: false }, targetID: "target", phase: "implementing",
-    testerStatus: {
-      ...depStatus,
-      detail: "The server stopped before the required tests could be prepared.",
-      step: "An earlier Highbay version saved this failure. This version cannot prepare the tests again on this build; see the highbay update reference for records saved before v0.5.0.",
-      preparation: { repair: { kind: "none" }, next: { action: "earlier_version" } },
-    },
+    testerStatus: legacyStatus, testerRole: stopped, workerActions,
     paused: false, offline: false, busy: false, hasRecovery: false,
   }));
+  assert.match(legacyMarkup, /The server stopped before the required tests could be prepared\./);
+  assert.doesNotMatch(legacyMarkup, /Last test check\./, "report-0 failure without recovery never shows Last test check.");
   assert.doesNotMatch(legacyMarkup, />Prepare tests again</);
+  assert.doesNotMatch(legacyMarkup, />Message</, "absent preparation infers no Message/Start for a stopped Tester");
   assert.doesNotMatch(legacyMarkup, /Set aside|reset/i, "an earlier version's failure never directs to Set aside or reset");
-  assert.match(legacyMarkup, /docs\/REFERENCE\.md#highbay-update/);
+  assert.match(legacyMarkup, /href="https:\/\/github\.com\/goadesign\/highbay\/blob\/main\/docs\/REFERENCE\.md#project-state-across-updates"[^>]*>Update guidance<\/a>/);
 
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
   const copied = [];

@@ -82113,9 +82113,10 @@ definitions:
         properties:
             next:
                 type: object
-                description: 'The owner''s next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation''s stop can be confirmed; confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run; or earlier_version when an earlier Highbay version saved this failure, so the tests cannot be prepared again on this build.'
+                description: 'The owner''s next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation''s stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.'
                 example:
-                    action: earlier_version
+                    action: confirm_stopped
+                    op_id: 11c94734a430980e5ccbe1c58a4ce870
                 anyOf:
                     - type: object
                       properties:
@@ -82159,14 +82160,6 @@ definitions:
                             pattern: ^[0-9a-f]{32}$
                       required:
                         - op_id
-                        - action
-                    - type: object
-                      properties:
-                        action:
-                            type: string
-                            enum:
-                                - earlier_version
-                      required:
                         - action
             repair:
                 type: object
@@ -82219,7 +82212,8 @@ definitions:
         description: How the owner gets the required tests prepared again on this build, derived on every read from the saved failure, the build's pause, and an earlier preparation whose commands may still run. The build, its branches and the Builder's work stay as they are.
         example:
             next:
-                action: earlier_version
+                action: confirm_stopped
+                op_id: 11c94734a430980e5ccbe1c58a4ce870
             repair:
                 kind: none
         required:

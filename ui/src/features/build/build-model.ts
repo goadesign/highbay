@@ -41,6 +41,9 @@ export type BuildRowStatus = "done" | "active" | "failed" | "attention" | "pendi
 // BuildTesterStatus summarizes the build's acceptance-test writer progress.
 export interface BuildTesterStatus {
   state: "assigned" | "reported" | "accepted" | "needs_changes" | "could_not_run";
+  // report is saved.test_writer.report from GetBuild: 0 before the Tester's
+  // first report (test preparation), >= 1 after a submitted report.
+  report: number;
   label: string;
   detail?: string;
   // step names who acts next on a stopped check, as GetBuild derives it.
@@ -48,8 +51,9 @@ export interface BuildTesterStatus {
   // note is the plain-English detail line for an assigned build when no
   // blocker, notice, or rendered worker report provides more specific evidence.
   note?: string;
-  // preparation carries the server's typed recovery contract when preparing
-  // required tests stopped before the Tester's first report.
+  // preparation carries the server's available recovery contract on a tracked
+  // pre-report failure; absent when no recovery is offered (for example, a
+  // failure saved before v0.5.0).
   preparation?: TestPreparationRecovery;
   ready: boolean;
   active: boolean;
@@ -319,20 +323,22 @@ export function buildTesterStatus(
   if (!usesTester || saved?.state !== "started") return undefined;
   const tests = saved.test_writer.tests;
   if (tests.state === "not_used") return undefined;
+  const report = saved.test_writer.report;
   switch (tests.state) {
     case "accepted":
       return {
-        state: "accepted", label: "Tests accepted", ready: true, active: false, attention: false,
+        state: "accepted", report, label: "Tests accepted", ready: true, active: false, attention: false,
         owesWork: false, asksForReport: false,
       };
     case "reported":
       return {
-        state: "reported", label: "Checking submitted tests", ready: false, active: true, attention: false,
+        state: "reported", report, label: "Checking submitted tests", ready: false, active: true, attention: false,
         owesWork: false, asksForReport: false,
       };
     case "needs_changes":
       return {
         state: "needs_changes",
+        report,
         label: tests.finding_count === 1 ? "1 finding to fix" : `${tests.finding_count} findings to fix`,
         ready: false,
         active: false,
@@ -346,21 +352,22 @@ export function buildTesterStatus(
       switch (actor) {
         case "user":
           return {
-            state: "could_not_run", label: "Needs you", detail: tests.reason, step: tests.step,
+            state: "could_not_run", report, label: "Needs you", detail: tests.reason, step: tests.step,
             preparation: tests.preparation,
             ready: false, active: false, attention: true, owesWork: false,
-            asksForReport: saved.test_writer.report > 0,
+            asksForReport: report > 0,
           };
         case "highbay":
           return {
             state: "could_not_run",
-            label: tests.preparation !== undefined ? "Preparing tests" : "Finishing the last check",
+            report,
+            label: report === 0 ? "Preparing tests" : "Finishing the last check",
             detail: tests.reason, step: tests.step, preparation: tests.preparation,
             ready: false, active: true, attention: false, owesWork: false, asksForReport: false,
           };
         case "test_writer":
           return {
-            state: "could_not_run", label: "Waiting for the Tester", detail: tests.reason,
+            state: "could_not_run", report, label: "Waiting for the Tester", detail: tests.reason,
             step: tests.step, preparation: tests.preparation,
             ready: false, active: false, attention: false, owesWork: true, asksForReport: false,
           };
@@ -374,12 +381,14 @@ export function buildTesterStatus(
       return saved.test_writer.read
         ? {
             state: "assigned",
+            report,
             label: "Waiting for the test report",
             note: "The Tester received the assignment. Highbay will check the tests when they’re submitted.",
             ready: false, active: false, attention: false, owesWork: true, asksForReport: false,
           }
         : {
             state: "assigned",
+            report,
             label: "Waiting for the Tester",
             note: "The Tester will prepare the tests when it picks up this assignment.",
             ready: false, active: false, attention: false, owesWork: true, asksForReport: false,

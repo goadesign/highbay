@@ -254,10 +254,10 @@ func (r testerCheckReading) recovery(current *buildFile) *genhighbay.TesterCheck
 // with or without asking the Tester to report again. A preparation that
 // failed before the first report has its own derivation (preparationNext).
 func (r testerCheckReading) next(build buildFile) testerNext {
-	tw := build.TestWriter
-	if tw.State == testsCouldNotRun && build.ReportNumber == 0 {
+	if build.preparationFailed() {
 		return r.preparationNext(build)
 	}
+	tw := build.TestWriter
 	switch {
 	case tw.State == testsReadyToResubmit:
 		return testerNext{actor: nextActorTestWriter, step: stepTesterAskedForReport}

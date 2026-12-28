@@ -211,8 +211,11 @@ func TestTheTesterReadsAPreparationFailureThroughItsTool(t *testing.T) {
 // TestAnEarlierVersionsPreparationFailureStaysReadable reads a failure an
 // earlier Highbay version saved before the first report, with its own step
 // and no repair. The build still loads and keeps its reason. get_build
-// offers no action and does not present the saved step as the current one,
-// and prepare_tests_again refuses with the step every view shows.
+// offers no recovery and does not present the saved step as the current
+// one. prepare_tests_again refuses the current failure with the step every
+// view shows, and a stale attempt as no longer current. A later save, here
+// the owner's pause, carries the failure forward beside the Builder's
+// progress saved since, and both stay readable.
 func TestAnEarlierVersionsPreparationFailureStaysReadable(t *testing.T) {
 	t.Parallel()
 	f := newPreparationFixture(t, Options{})
@@ -224,6 +227,8 @@ func TestAnEarlierVersionsPreparationFailureStaysReadable(t *testing.T) {
 	saved, found, err := f.cp.cards.loadOpenBuild()
 	if err == nil && found {
 		saved.TestWriter.Repair, saved.TestWriter.Step = "", savedStep
+		checkedAt, passed := time.Date(2026, time.December, 20, 10, 0, 0, 0, time.UTC), true
+		saved.Builder = builderAssignment{Read: true, LastCheckPassed: &passed, LastCheckAt: &checkedAt}
 		err = f.cp.cards.saveOpenBuild(saved)
 	}
 	f.cp.mu.Unlock()
@@ -235,15 +240,29 @@ func TestAnEarlierVersionsPreparationFailureStaysReadable(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, saved.TestWriter.Reason, failure.Reason, "the earlier failure keeps its evidence")
 	assert.Equal(t, stepEarlierVersionPreparation, failure.Step)
-	require.NotNil(t, failure.Preparation)
-	assert.Equal(t, genhighbay.TestPreparationNextKindEarlierVersion, failure.Preparation.Next.Kind())
-	assert.Equal(t, genhighbay.TestPreparationRepairKindNone, failure.Preparation.Repair.Kind())
-	err = f.cp.PrepareTestsAgain(f.user, &genhighbay.PrepareTestsAgainPayload{
-		TargetID: genhighbay.BuildTargetID(reportIdentityOf(saved).Target),
-	})
+	assert.Equal(t, nextActorUser, failure.NextActor)
+	assert.Nil(t, failure.Preparation, "no recovery is offered for it")
+	target := genhighbay.BuildTargetID(reportIdentityOf(saved).Target)
+	err = f.cp.PrepareTestsAgain(f.user, &genhighbay.PrepareTestsAgainPayload{TargetID: target})
 	assertRefused(t, err, "conflict")
 	assert.EqualError(t, err, "Nothing changed. "+stepEarlierVersionPreparation)
+	err = f.cp.PrepareTestsAgain(f.user, &genhighbay.PrepareTestsAgainPayload{TargetID: target, Attempt: 1})
+	assert.EqualError(t, err, "Nothing changed. This failure is no longer the build's current one.")
 	assert.Equal(t, savedStep, mustOpenBuildFile(t, f.cp).TestWriter.Step)
+
+	_, err = f.cp.PauseBuild(f.user, &genhighbay.PauseBuildPayload{TargetID: target})
+	require.NoError(t, err)
+	reloaded := mustOpenBuildFile(t, f.cp)
+	assert.True(t, reloaded.Paused)
+	assert.Equal(t, saved.TestWriter, reloaded.TestWriter, "the pause's save carries the failure forward")
+	assert.Equal(t, saved.Builder, reloaded.Builder)
+	build = mustStartedBuild(t, f.cp, f.user, "chg")
+	failure, ok = build.TestWriter.Tests.AsCouldNotRun()
+	require.True(t, ok)
+	assert.Equal(t, saved.TestWriter.Reason, failure.Reason)
+	assert.Nil(t, failure.Preparation)
+	require.NotNil(t, build.Builder.LastCheckPassed)
+	assert.True(t, build.Builder.Read && *build.Builder.LastCheckPassed, "the Builder's progress shows beside it")
 }
 
 // TestConfirmingAPreparationsStopPreparesAgain makes a preparation end

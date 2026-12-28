@@ -20945,9 +20945,11 @@ type TestsCouldNotRunResponseBody struct {
 	NextActor string `form:"next_actor" json:"next_actor" xml:"next_actor"`
 	// When Highbay stopped preparing or checking the tests.
 	CheckedAt string `form:"checked_at" json:"checked_at" xml:"checked_at"`
-	// Present exactly when Highbay could not prepare the required tests before the
-	// test writer's first report; absent when Highbay could not check a report.
-	// Highbay derives it together with step and next_actor.
+	// The recovery Highbay offers when it could not prepare the required tests
+	// before the test writer's first report, derived together with step and
+	// next_actor. Absent when Highbay could not check a report, and for a
+	// preparation failure saved before v0.5.0, which this version cannot prepare
+	// again; step says so.
 	Preparation *TestPreparationRecoveryResponseBody `form:"preparation,omitempty" json:"preparation,omitempty" xml:"preparation,omitempty"`
 }
 
@@ -20961,10 +20963,9 @@ type TestPreparationRecoveryResponseBody struct {
 	Repair TestPreparationRepairResponseBody `form:"repair" json:"repair" xml:"repair"`
 	// The owner's next action: prepare_again with prepare_tests_again;
 	// resume_first when the build is paused, before the tests can be prepared
-	// again or an earlier preparation's stop can be confirmed; confirm_stopped
+	// again or an earlier preparation's stop can be confirmed; or confirm_stopped
 	// with confirm_check_stopped when the commands of an earlier preparation may
-	// still run; or earlier_version when an earlier Highbay version saved this
-	// failure, so the tests cannot be prepared again on this build.
+	// still run.
 	Next TestPreparationNextResponseBody `form:"next" json:"next" xml:"next"`
 }
 
@@ -21009,11 +21010,6 @@ type PausedBuildResumeResponseBody struct {
 type StoppedCommandsConfirmationResponseBody struct {
 	// The operation ID for confirm_check_stopped.
 	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
-}
-
-// EarlierVersionFailureResponseBody is used to define fields on response body
-// types.
-type EarlierVersionFailureResponseBody struct {
 }
 
 // RequiredTestResponseBody is used to define fields on response body types.
@@ -41794,7 +41790,6 @@ type TestPreparationNextResponseBody struct {
 	prepareAgain   *TestPreparationRetryResponseBody
 	resumeFirst    *PausedBuildResumeResponseBody
 	confirmStopped *StoppedCommandsConfirmationResponseBody
-	earlierVersion *EarlierVersionFailureResponseBody
 }
 
 // TestPreparationNextResponseBodyKind records which TestPreparationNextResponseBody branch is selected.
@@ -41807,8 +41802,6 @@ const (
 	TestPreparationNextResponseBodyKindResumeFirst TestPreparationNextResponseBodyKind = "resume_first"
 	// TestPreparationNextResponseBodyKindConfirmStopped identifies the confirm_stopped branch.
 	TestPreparationNextResponseBodyKindConfirmStopped TestPreparationNextResponseBodyKind = "confirm_stopped"
-	// TestPreparationNextResponseBodyKindEarlierVersion identifies the earlier_version branch.
-	TestPreparationNextResponseBodyKindEarlierVersion TestPreparationNextResponseBodyKind = "earlier_version"
 )
 
 // Kind returns the selected branch.
@@ -41888,30 +41881,6 @@ func (u *TestPreparationNextResponseBody) SetConfirmStopped(v *StoppedCommandsCo
 	}
 }
 
-// NewTestPreparationNextResponseBodyEarlierVersion constructs TestPreparationNextResponseBody with the earlier_version branch set.
-func NewTestPreparationNextResponseBodyEarlierVersion(v *EarlierVersionFailureResponseBody) TestPreparationNextResponseBody {
-	return TestPreparationNextResponseBody{
-		kind:           TestPreparationNextResponseBodyKindEarlierVersion,
-		earlierVersion: v,
-	}
-}
-
-// AsEarlierVersion returns the value when the earlier_version branch is selected.
-func (u TestPreparationNextResponseBody) AsEarlierVersion() (_ *EarlierVersionFailureResponseBody, ok bool) {
-	if u.kind != TestPreparationNextResponseBodyKindEarlierVersion {
-		return
-	}
-	return u.earlierVersion, true
-}
-
-// SetEarlierVersion selects the earlier_version branch and stores v.
-func (u *TestPreparationNextResponseBody) SetEarlierVersion(v *EarlierVersionFailureResponseBody) {
-	*u = TestPreparationNextResponseBody{
-		kind:           TestPreparationNextResponseBodyKindEarlierVersion,
-		earlierVersion: v,
-	}
-}
-
 // Validate ensures exactly one valid branch is selected.
 func (u TestPreparationNextResponseBody) Validate() error {
 	_, err := u.Value()
@@ -41927,7 +41896,6 @@ func (u TestPreparationNextResponseBody) Value() (any, error) {
 			string(TestPreparationNextResponseBodyKindPrepareAgain),
 			string(TestPreparationNextResponseBodyKindResumeFirst),
 			string(TestPreparationNextResponseBodyKindConfirmStopped),
-			string(TestPreparationNextResponseBodyKindEarlierVersion),
 		})
 	case TestPreparationNextResponseBodyKindPrepareAgain:
 		if u.prepareAgain == nil {
@@ -41944,17 +41912,11 @@ func (u TestPreparationNextResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TestPreparationNextResponseBody")
 		}
 		return u.confirmStopped, nil
-	case TestPreparationNextResponseBodyKindEarlierVersion:
-		if u.earlierVersion == nil {
-			return nil, goa.MissingFieldError("value", "TestPreparationNextResponseBody")
-		}
-		return u.earlierVersion, nil
 	default:
 		return nil, goa.InvalidEnumValueError("action", u.kind, []any{
 			string(TestPreparationNextResponseBodyKindPrepareAgain),
 			string(TestPreparationNextResponseBodyKindResumeFirst),
 			string(TestPreparationNextResponseBodyKindConfirmStopped),
-			string(TestPreparationNextResponseBodyKindEarlierVersion),
 		})
 	}
 }
@@ -42032,12 +41994,6 @@ func (u *TestPreparationNextResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetConfirmStopped(v)
-	case string(TestPreparationNextResponseBodyKindEarlierVersion):
-		var v *EarlierVersionFailureResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetEarlierVersion(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("action", "TestPreparationNextResponseBody")
@@ -42046,7 +42002,6 @@ func (u *TestPreparationNextResponseBody) UnmarshalJSON(data []byte) error {
 			string(TestPreparationNextResponseBodyKindPrepareAgain),
 			string(TestPreparationNextResponseBodyKindResumeFirst),
 			string(TestPreparationNextResponseBodyKindConfirmStopped),
-			string(TestPreparationNextResponseBodyKindEarlierVersion),
 		})
 	}
 	return nil

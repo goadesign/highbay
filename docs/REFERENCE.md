@@ -242,6 +242,8 @@ agent's next Highbay call can fail with *`"program_id" is missing from
 body`*. Reconnect the agent's `highbay` MCP server, or restart the agent,
 once. Agents that Highbay started are not affected.
 
+#### Project state across updates
+
 Updating from v0.5.0 or later keeps the project's saved work: its changes,
 builds and working copies. Project state saved before v0.5.0, such as by
 v0.4.0, is not upgraded: use separate project state for this version, and
@@ -6023,7 +6025,8 @@ says what failed (the preparation's time limit, a download of the module's
 dependencies that fails outside the Tester's changes, the generator and its
 phase, or writing the generated folder into the copy; for any other cause,
 the reason points at the server's trace). The build's `tests.preparation`
-says what to fix and what to do next, decided by Highbay on each read:
+is the recovery Highbay offers: what to fix and what to do next, decided on
+each read:
 
 - `repair` is `none`, `dependency_download` (the test module's `folder` and a
   `command` that shows Go's error when run there; it uses the caller's own
@@ -6033,12 +6036,15 @@ says what to fix and what to do next, decided by Highbay on each read:
   space).
 - `next` is `prepare_again` (the owner calls
   [`prepare_tests_again`](#build-controls) with its `target_id` and
-  `attempt`), `resume_first` (the build is paused; resume it first),
+  `attempt`), `resume_first` (the build is paused; resume it first), or
   `confirm_stopped` (Highbay could not confirm that the preparation's Go
   commands stopped and kept their files: the owner checks that they ended,
   then [confirms](#confirm_check_stopped) with `op_id`, and Highbay prepares
-  the tests again), or `earlier_version` (a failure saved before v0.5.0; see
-  [`highbay update`](#highbay-update)).
+  the tests again).
+
+A failure saved before v0.5.0 keeps its reason and has no `preparation`: its
+`step` says this version cannot prepare the tests again, as
+[Project state across updates](#project-state-across-updates) explains.
 
 A server stop while the tests are being prepared saves no verdict: the
 Tester's next `get_test_writer_assignment` after the restart prepares them

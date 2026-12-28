@@ -3222,9 +3222,6 @@ type (
 		// Go module read by the earlier check.
 		ModulePath string
 	}
-	// EarlierVersionFailure is a nested type used by the generated JSON contract.
-	EarlierVersionFailure = struct {
-	}
 	// EarlyAgreementReview is a nested type used by the generated JSON contract.
 	EarlyAgreementReview = struct {
 		// Exact proposal revision the person accepted before its review finished.
@@ -4597,10 +4594,9 @@ type (
 		Repair TestPreparationRepair
 		// The owner's next action: prepare_again with prepare_tests_again;
 		// resume_first when the build is paused, before the tests can be prepared
-		// again or an earlier preparation's stop can be confirmed; confirm_stopped
+		// again or an earlier preparation's stop can be confirmed; or confirm_stopped
 		// with confirm_check_stopped when the commands of an earlier preparation may
-		// still run; or earlier_version when an earlier Highbay version saved this
-		// failure, so the tests cannot be prepared again on this build.
+		// still run.
 		Next TestPreparationNext
 	}
 	// TestPreparationRetry is a nested type used by the generated JSON contract.
@@ -4809,9 +4805,11 @@ type (
 		NextActor string
 		// When Highbay stopped preparing or checking the tests.
 		CheckedAt string
-		// Present exactly when Highbay could not prepare the required tests before the
-		// test writer's first report; absent when Highbay could not check a report.
-		// Highbay derives it together with step and next_actor.
+		// The recovery Highbay offers when it could not prepare the required tests
+		// before the test writer's first report, derived together with step and
+		// next_actor. Absent when Highbay could not check a report, and for a
+		// preparation failure saved before v0.5.0, which this version cannot prepare
+		// again; step says so.
 		Preparation *TestPreparationRecovery
 	}
 	// TestsNeedChanges is a nested type used by the generated JSON contract.

@@ -58,7 +58,7 @@ var TestsAccepted = Type("TestsAccepted", func() {
 // TestsCouldNotRun is the test writer's state when Highbay could not prepare
 // the required tests or could not check a report.
 var TestsCouldNotRun = Type("TestsCouldNotRun", func() {
-	Description("Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation is present for a preparation failure and carries the repair and action that step describes.")
+	Description("Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation, the recovery Highbay offers for a preparation failure, carries the repair and action that step describes.")
 	Attribute("reason", String, "Why Highbay could not prepare or check the tests.", func() {
 		MinLength(1)
 		MaxLength(1024)
@@ -71,7 +71,7 @@ var TestsCouldNotRun = Type("TestsCouldNotRun", func() {
 		Enum("user", "highbay", "test_writer")
 	})
 	Attribute("checked_at", String, "When Highbay stopped preparing or checking the tests.", func() { Format(FormatDateTime) })
-	Attribute("preparation", TestPreparationRecovery, "Present exactly when Highbay could not prepare the required tests before the test writer's first report; absent when Highbay could not check a report. Highbay derives it together with step and next_actor.")
+	Attribute("preparation", TestPreparationRecovery, "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.")
 	Required("reason", "step", "next_actor", "checked_at")
 })
 
@@ -87,14 +87,13 @@ var TestPreparationRecovery = Type("TestPreparationRecovery", func() {
 		Attribute("dependency_download", DependencyDownloadCheck)
 		Attribute("working_copy", WritableTestModuleRepair)
 	})
-	OneOf("next", "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run; or earlier_version when an earlier Highbay version saved this failure, so the tests cannot be prepared again on this build.", func() {
+	OneOf("next", "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.", func() {
 		TypeName("TestPreparationNext")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "action")
 		Attribute("prepare_again", TestPreparationRetry)
 		Attribute("resume_first", PausedBuildResume)
 		Attribute("confirm_stopped", StoppedCommandsConfirmation)
-		Attribute("earlier_version", EarlierVersionFailure)
 	})
 	Required("repair", "next")
 })
@@ -140,12 +139,6 @@ var StoppedCommandsConfirmation = Type("StoppedCommandsConfirmation", func() {
 	Description("Highbay could not confirm that the commands of an earlier preparation ended. The owner checks them and confirms with confirm_check_stopped; Highbay then gives the test writer its assignment again, and its next read prepares the tests. WorkspaceOverview.tester_check_recovery shows the same operation.")
 	Attribute("op_id", String, "The operation ID for confirm_check_stopped.", func() { Pattern("^[0-9a-f]{32}$") })
 	Required("op_id")
-})
-
-// EarlierVersionFailure is a preparation failure an earlier Highbay version
-// saved.
-var EarlierVersionFailure = Type("EarlierVersionFailure", func() {
-	Description("A Highbay version before v0.5.0 saved this failure. It stays readable with its reason, but this version cannot prepare the tests again on this build.")
 })
 
 // TestsNotYetAccepted is the builder's view of a build with no accepted tests.

@@ -30855,7 +30855,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation is present for a preparation failure and carries the repair and action that step describes.",
+		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation, the recovery Highbay offers for a preparation failure, carries the repair and action that step describes.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -30930,7 +30930,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation")},
 		JSONType:    "object",
-		Description: "Present exactly when Highbay could not prepare the required tests before the test writer's first report; absent when Highbay could not check a report. Highbay derives it together with step and next_actor.",
+		Description: "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -31093,7 +31093,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
 		JSONType:    "object",
-		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run; or earlier_version when an earlier Highbay version saved this failure, so the tests cannot be prepared again on this build.",
+		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -31122,7 +31122,6 @@ var getBuildResultFields = []tools.FieldMetadata{
 			"prepare_again",
 			"resume_first",
 			"confirm_stopped",
-			"earlier_version",
 		},
 	},
 	{
@@ -31236,25 +31235,6 @@ var getBuildResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
 				Value:         "confirm_stopped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
-		JSONType:    "object",
-		Description: "A Highbay version before v0.5.0 saved this failure. It stays readable with its reason, but this version cannot prepare the tests again on this build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("state")},
-				Value:         "could_not_run",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("test_writer"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
-				Value:         "earlier_version",
 			},
 		},
 	},
@@ -40140,7 +40120,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation is present for a preparation failure and carries the repair and action that step describes.",
+		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation, the recovery Highbay offers for a preparation failure, carries the repair and action that step describes.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -40215,7 +40195,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation")},
 		JSONType:    "object",
-		Description: "Present exactly when Highbay could not prepare the required tests before the test writer's first report; absent when Highbay could not check a report. Highbay derives it together with step and next_actor.",
+		Description: "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -40378,7 +40358,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
 		JSONType:    "object",
-		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run; or earlier_version when an earlier Highbay version saved this failure, so the tests cannot be prepared again on this build.",
+		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -40407,7 +40387,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 			"prepare_again",
 			"resume_first",
 			"confirm_stopped",
-			"earlier_version",
 		},
 	},
 	{
@@ -40521,25 +40500,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
 				Value:         "confirm_stopped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
-		JSONType:    "object",
-		Description: "A Highbay version before v0.5.0 saved this failure. It stays readable with its reason, but this version cannot prepare the tests again on this build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
-				Value:         "could_not_run",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
-				Value:         "earlier_version",
 			},
 		},
 	},
@@ -41539,7 +41499,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation is present for a preparation failure and carries the repair and action that step describes.",
+		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation, the recovery Highbay offers for a preparation failure, carries the repair and action that step describes.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -41614,7 +41574,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation")},
 		JSONType:    "object",
-		Description: "Present exactly when Highbay could not prepare the required tests before the test writer's first report; absent when Highbay could not check a report. Highbay derives it together with step and next_actor.",
+		Description: "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -41777,7 +41737,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
 		JSONType:    "object",
-		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run; or earlier_version when an earlier Highbay version saved this failure, so the tests cannot be prepared again on this build.",
+		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -41806,7 +41766,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 			"prepare_again",
 			"resume_first",
 			"confirm_stopped",
-			"earlier_version",
 		},
 	},
 	{
@@ -41920,25 +41879,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
 				Value:         "confirm_stopped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
-		JSONType:    "object",
-		Description: "A Highbay version before v0.5.0 saved this failure. It stays readable with its reason, but this version cannot prepare the tests again on this build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
-				Value:         "could_not_run",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
-				Value:         "earlier_version",
 			},
 		},
 	},
@@ -54130,7 +54070,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation is present for a preparation failure and carries the repair and action that step describes.",
+		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation, the recovery Highbay offers for a preparation failure, carries the repair and action that step describes.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -54205,7 +54145,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation")},
 		JSONType:    "object",
-		Description: "Present exactly when Highbay could not prepare the required tests before the test writer's first report; absent when Highbay could not check a report. Highbay derives it together with step and next_actor.",
+		Description: "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -54368,7 +54308,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
 		JSONType:    "object",
-		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run; or earlier_version when an earlier Highbay version saved this failure, so the tests cannot be prepared again on this build.",
+		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -54397,7 +54337,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 			"prepare_again",
 			"resume_first",
 			"confirm_stopped",
-			"earlier_version",
 		},
 	},
 	{
@@ -54511,25 +54450,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
 				Value:         "confirm_stopped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
-		JSONType:    "object",
-		Description: "A Highbay version before v0.5.0 saved this failure. It stays readable with its reason, but this version cannot prepare the tests again on this build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "assigned",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
-				Value:         "could_not_run",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
-				Value:         "earlier_version",
 			},
 		},
 	},
@@ -55529,7 +55449,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests")},
 		JSONType:    "object",
-		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation is present for a preparation failure and carries the repair and action that step describes.",
+		Description: "Highbay could not prepare the required tests before the test writer's first report, or could not check a reported set of tests, for a cause the test writer cannot fix. step says what happens next. preparation, the recovery Highbay offers for a preparation failure, carries the repair and action that step describes.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -55604,7 +55524,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation")},
 		JSONType:    "object",
-		Description: "Present exactly when Highbay could not prepare the required tests before the test writer's first report; absent when Highbay could not check a report. Highbay derives it together with step and next_actor.",
+		Description: "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -55767,7 +55687,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
 		JSONType:    "object",
-		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run; or earlier_version when an earlier Highbay version saved this failure, so the tests cannot be prepared again on this build.",
+		Description: "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -55796,7 +55716,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 			"prepare_again",
 			"resume_first",
 			"confirm_stopped",
-			"earlier_version",
 		},
 	},
 	{
@@ -55910,25 +55829,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
 				Value:         "confirm_stopped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next")},
-		JSONType:    "object",
-		Description: "A Highbay version before v0.5.0 saved this failure. It stays readable with its reason, but this version cannot prepare the tests again on this build.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "findings",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("state")},
-				Value:         "could_not_run",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("progress"), tools.FixedField("tests"), tools.FixedField("preparation"), tools.FixedField("next"), tools.FixedField("action")},
-				Value:         "earlier_version",
 			},
 		},
 	},
@@ -97198,7 +97098,7 @@ func validateGetBuildResultTestsCouldNotRunTransportJSONValue(path string, value
 		case "preparation":
 			if err := validateGetBuildResultTestPreparationRecoveryTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Present exactly when Highbay could not prepare the required tests before the test writer's first report; absent when Highbay could not check a report. Highbay derives it together with step and next_actor.",
+				typed[key], "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.",
 			); err != nil {
 				return err
 			}
@@ -97252,7 +97152,7 @@ func validateGetBuildResultTestPreparationRecoveryTransportJSONValue(path string
 		case "next":
 			if err := validateGetBuildResultTestPreparationRecoveryTransportNextJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run; or earlier_version when an earlier Highbay version saved this failure, so the tests cannot be prepared again on this build.",
+				typed[key], "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.",
 			); err != nil {
 				return err
 			}
@@ -97289,7 +97189,7 @@ func validateGetBuildResultTestPreparationRecoveryTransportNextJSONValue(path st
 	rawDiscriminator, discriminatorPresent := typed["action"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "action", false), rawDiscriminator, discriminatorPresent, []string{"prepare_again", "resume_first", "confirm_stopped", "earlier_version"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "action", false), rawDiscriminator, discriminatorPresent, []string{"prepare_again", "resume_first", "confirm_stopped"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -97304,10 +97204,8 @@ func validateGetBuildResultTestPreparationRecoveryTransportNextJSONValue(path st
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
 	case "confirm_stopped":
 		return validateGetBuildResultStoppedCommandsConfirmationTransportJSONValue(path, branch, "")
-	case "earlier_version":
-		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "action", false), discriminator, true, []string{"prepare_again", "resume_first", "confirm_stopped", "earlier_version"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "action", false), discriminator, true, []string{"prepare_again", "resume_first", "confirm_stopped"})
 	}
 }
 
@@ -107194,15 +107092,6 @@ func decodeTestPreparationRecoveryTransportToTestPreparationRecovery(v *toolhttp
 		u := res.Next
 		u.SetConfirmStopped((*StoppedCommandsConfirmation)(obj))
 		res.Next = u
-	case "earlier_version":
-		actual, _ := v.Next.AsEarlierVersion()
-		var obj *EarlierVersionFailure
-		if actual != nil {
-			obj = decodeEarlierVersionFailureTransportToEarlierVersionFailure(actual)
-		}
-		u := res.Next
-		u.SetEarlierVersion((*EarlierVersionFailure)(obj))
-		res.Next = u
 	}
 
 	return res
@@ -107244,11 +107133,6 @@ func decodeStoppedCommandsConfirmationTransportToStoppedCommandsConfirmation(v *
 	res := &StoppedCommandsConfirmation{
 		OpID: *v.OpID,
 	}
-
-	return res
-}
-func decodeEarlierVersionFailureTransportToEarlierVersionFailure(v *toolhttp.EarlierVersionFailureTransport) *EarlierVersionFailure {
-	res := &EarlierVersionFailure{}
 
 	return res
 }
@@ -108398,15 +108282,6 @@ func encodeTestPreparationRecoveryToTestPreparationRecoveryTransport(v *TestPrep
 		u := nextValue
 		u.SetConfirmStopped((*toolhttp.StoppedCommandsConfirmationTransport)(obj))
 		nextValue = u
-	case "earlier_version":
-		actual, _ := v.Next.AsEarlierVersion()
-		var obj *toolhttp.EarlierVersionFailureTransport
-		if actual != nil {
-			obj = encodeEarlierVersionFailureToEarlierVersionFailureTransport(actual)
-		}
-		u := nextValue
-		u.SetEarlierVersion((*toolhttp.EarlierVersionFailureTransport)(obj))
-		nextValue = u
 	}
 	res.Next = &nextValue
 
@@ -108450,11 +108325,6 @@ func encodeStoppedCommandsConfirmationToStoppedCommandsConfirmationTransport(v *
 	res := &toolhttp.StoppedCommandsConfirmationTransport{
 		OpID: &v.OpID,
 	}
-
-	return res
-}
-func encodeEarlierVersionFailureToEarlierVersionFailureTransport(v *EarlierVersionFailure) *toolhttp.EarlierVersionFailureTransport {
-	res := &toolhttp.EarlierVersionFailureTransport{}
 
 	return res
 }

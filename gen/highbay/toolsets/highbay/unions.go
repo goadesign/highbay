@@ -10731,7 +10731,6 @@ type TestPreparationNext struct {
 	prepareAgain   *TestPreparationRetry
 	resumeFirst    *PausedBuildResume
 	confirmStopped *StoppedCommandsConfirmation
-	earlierVersion *EarlierVersionFailure
 }
 
 // TestPreparationNextKind records which TestPreparationNext branch is selected.
@@ -10744,8 +10743,6 @@ const (
 	TestPreparationNextKindResumeFirst TestPreparationNextKind = "resume_first"
 	// TestPreparationNextKindConfirmStopped identifies the confirm_stopped branch.
 	TestPreparationNextKindConfirmStopped TestPreparationNextKind = "confirm_stopped"
-	// TestPreparationNextKindEarlierVersion identifies the earlier_version branch.
-	TestPreparationNextKindEarlierVersion TestPreparationNextKind = "earlier_version"
 )
 
 // Kind returns the selected branch.
@@ -10825,30 +10822,6 @@ func (u *TestPreparationNext) SetConfirmStopped(v *StoppedCommandsConfirmation) 
 	}
 }
 
-// NewTestPreparationNextEarlierVersion constructs TestPreparationNext with the earlier_version branch set.
-func NewTestPreparationNextEarlierVersion(v *EarlierVersionFailure) TestPreparationNext {
-	return TestPreparationNext{
-		kind:           TestPreparationNextKindEarlierVersion,
-		earlierVersion: v,
-	}
-}
-
-// AsEarlierVersion returns the value when the earlier_version branch is selected.
-func (u TestPreparationNext) AsEarlierVersion() (_ *EarlierVersionFailure, ok bool) {
-	if u.kind != TestPreparationNextKindEarlierVersion {
-		return
-	}
-	return u.earlierVersion, true
-}
-
-// SetEarlierVersion selects the earlier_version branch and stores v.
-func (u *TestPreparationNext) SetEarlierVersion(v *EarlierVersionFailure) {
-	*u = TestPreparationNext{
-		kind:           TestPreparationNextKindEarlierVersion,
-		earlierVersion: v,
-	}
-}
-
 // Validate ensures exactly one valid branch is selected.
 func (u TestPreparationNext) Validate() error {
 	_, err := u.Value()
@@ -10864,7 +10837,6 @@ func (u TestPreparationNext) Value() (any, error) {
 			string(TestPreparationNextKindPrepareAgain),
 			string(TestPreparationNextKindResumeFirst),
 			string(TestPreparationNextKindConfirmStopped),
-			string(TestPreparationNextKindEarlierVersion),
 		})
 	case TestPreparationNextKindPrepareAgain:
 		if u.prepareAgain == nil {
@@ -10881,17 +10853,11 @@ func (u TestPreparationNext) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TestPreparationNext")
 		}
 		return u.confirmStopped, nil
-	case TestPreparationNextKindEarlierVersion:
-		if u.earlierVersion == nil {
-			return nil, goa.MissingFieldError("value", "TestPreparationNext")
-		}
-		return u.earlierVersion, nil
 	default:
 		return nil, goa.InvalidEnumValueError("action", u.kind, []any{
 			string(TestPreparationNextKindPrepareAgain),
 			string(TestPreparationNextKindResumeFirst),
 			string(TestPreparationNextKindConfirmStopped),
-			string(TestPreparationNextKindEarlierVersion),
 		})
 	}
 }
@@ -10969,12 +10935,6 @@ func (u *TestPreparationNext) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetConfirmStopped(v)
-	case string(TestPreparationNextKindEarlierVersion):
-		var v *EarlierVersionFailure
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetEarlierVersion(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("action", "TestPreparationNext")
@@ -10983,7 +10943,6 @@ func (u *TestPreparationNext) UnmarshalJSON(data []byte) error {
 			string(TestPreparationNextKindPrepareAgain),
 			string(TestPreparationNextKindResumeFirst),
 			string(TestPreparationNextKindConfirmStopped),
-			string(TestPreparationNextKindEarlierVersion),
 		})
 	}
 	return nil

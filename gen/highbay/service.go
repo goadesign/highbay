@@ -4077,11 +4077,6 @@ type EarlierRequestAgreement struct {
 	AgreedRevision string
 }
 
-// A Highbay version before v0.5.0 saved this failure. It stays readable with
-// its reason, but this version cannot prepare the tests again on this build.
-type EarlierVersionFailure struct {
-}
-
 // Review evidence for an agreement made before the Skeptic finished. The
 // findings describe design risks and checks observed after agreement. The
 // verification result still describes the built candidate.
@@ -9330,10 +9325,9 @@ type TestPreparationRecovery struct {
 	Repair TestPreparationRepair
 	// The owner's next action: prepare_again with prepare_tests_again;
 	// resume_first when the build is paused, before the tests can be prepared
-	// again or an earlier preparation's stop can be confirmed; confirm_stopped
+	// again or an earlier preparation's stop can be confirmed; or confirm_stopped
 	// with confirm_check_stopped when the commands of an earlier preparation may
-	// still run; or earlier_version when an earlier Highbay version saved this
-	// failure, so the tests cannot be prepared again on this build.
+	// still run.
 	Next TestPreparationNext
 }
 
@@ -9681,8 +9675,9 @@ type TestsAssigned struct {
 
 // Highbay could not prepare the required tests before the test writer's first
 // report, or could not check a reported set of tests, for a cause the test
-// writer cannot fix. step says what happens next. preparation is present for a
-// preparation failure and carries the repair and action that step describes.
+// writer cannot fix. step says what happens next. preparation, the recovery
+// Highbay offers for a preparation failure, carries the repair and action that
+// step describes.
 type TestsCouldNotRun struct {
 	// Why Highbay could not prepare or check the tests.
 	Reason string
@@ -9697,9 +9692,11 @@ type TestsCouldNotRun struct {
 	NextActor string
 	// When Highbay stopped preparing or checking the tests.
 	CheckedAt string
-	// Present exactly when Highbay could not prepare the required tests before the
-	// test writer's first report; absent when Highbay could not check a report.
-	// Highbay derives it together with step and next_actor.
+	// The recovery Highbay offers when it could not prepare the required tests
+	// before the test writer's first report, derived together with step and
+	// next_actor. Absent when Highbay could not check a report, and for a
+	// preparation failure saved before v0.5.0, which this version cannot prepare
+	// again; step says so.
 	Preparation *TestPreparationRecovery
 }
 
@@ -20282,19 +20279,6 @@ func validatejsonEarlierRequestTransport(value *jsonEarlierRequestTransport) (er
 	if value.RequestRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
 	}
-	return err
-}
-
-// jsonEarlierVersionFailureTransport stores JSON fields until they have been validated.
-type jsonEarlierVersionFailureTransport struct {
-}
-
-// validatejsonEarlierVersionFailureTransport checks decoded JSON before it becomes a service value.
-func validatejsonEarlierVersionFailureTransport(value *jsonEarlierVersionFailureTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
 	return err
 }
 
@@ -33970,10 +33954,9 @@ type jsonTestPreparationRecoveryTransport struct {
 	Repair *jsonTestPreparationRepairTransport `json:"repair"`
 	// The owner's next action: prepare_again with prepare_tests_again;
 	// resume_first when the build is paused, before the tests can be prepared
-	// again or an earlier preparation's stop can be confirmed; confirm_stopped
+	// again or an earlier preparation's stop can be confirmed; or confirm_stopped
 	// with confirm_check_stopped when the commands of an earlier preparation may
-	// still run; or earlier_version when an earlier Highbay version saved this
-	// failure, so the tests cannot be prepared again on this build.
+	// still run.
 	Next *jsonTestPreparationNextTransport `json:"next"`
 }
 
@@ -35144,9 +35127,11 @@ type jsonTestsCouldNotRunTransport struct {
 	NextActor *string `json:"next_actor"`
 	// When Highbay stopped preparing or checking the tests.
 	CheckedAt *string `json:"checked_at"`
-	// Present exactly when Highbay could not prepare the required tests before the
-	// test writer's first report; absent when Highbay could not check a report.
-	// Highbay derives it together with step and next_actor.
+	// The recovery Highbay offers when it could not prepare the required tests
+	// before the test writer's first report, derived together with step and
+	// next_actor. Absent when Highbay could not check a report, and for a
+	// preparation failure saved before v0.5.0, which this version cannot prepare
+	// again; step says so.
 	Preparation *jsonTestPreparationRecoveryTransport `json:"preparation,omitempty"`
 }
 
@@ -66248,7 +66233,6 @@ type jsonTestPreparationNextTransport struct {
 	PrepareAgain   *jsonTestPreparationRetryTransport
 	ResumeFirst    *jsonPausedBuildResumeTransport
 	ConfirmStopped *jsonStoppedCommandsConfirmationTransport
-	EarlierVersion *jsonEarlierVersionFailureTransport
 }
 
 // jsonTestPreparationNextTransportKind identifies the selected branch of jsonTestPreparationNextTransport.
@@ -66258,7 +66242,6 @@ const (
 	jsonTestPreparationNextTransportKindPrepareAgain   jsonTestPreparationNextTransportKind = "prepare_again"
 	jsonTestPreparationNextTransportKindResumeFirst    jsonTestPreparationNextTransportKind = "resume_first"
 	jsonTestPreparationNextTransportKindConfirmStopped jsonTestPreparationNextTransportKind = "confirm_stopped"
-	jsonTestPreparationNextTransportKindEarlierVersion jsonTestPreparationNextTransportKind = "earlier_version"
 )
 
 // Kind returns the selected branch.
@@ -66323,25 +66306,6 @@ func (u *jsonTestPreparationNextTransport) SetConfirmStopped(value *jsonStoppedC
 	u.ConfirmStopped = value
 }
 
-// newjsonTestPreparationNextTransportEarlierVersion creates jsonTestPreparationNextTransport with its earlier_version branch selected.
-func newjsonTestPreparationNextTransportEarlierVersion(value *jsonEarlierVersionFailureTransport) jsonTestPreparationNextTransport {
-	return jsonTestPreparationNextTransport{kind: jsonTestPreparationNextTransportKindEarlierVersion, EarlierVersion: value}
-}
-
-// AsEarlierVersion returns the earlier_version branch when it is selected.
-func (u jsonTestPreparationNextTransport) AsEarlierVersion() (_ *jsonEarlierVersionFailureTransport, ok bool) {
-	if u.kind != jsonTestPreparationNextTransportKindEarlierVersion {
-		return
-	}
-	return u.EarlierVersion, true
-}
-
-// SetEarlierVersion selects the earlier_version branch.
-func (u *jsonTestPreparationNextTransport) SetEarlierVersion(value *jsonEarlierVersionFailureTransport) {
-	u.kind = jsonTestPreparationNextTransportKindEarlierVersion
-	u.EarlierVersion = value
-}
-
 // Validate checks that one complete branch is selected.
 func (u jsonTestPreparationNextTransport) Validate() error {
 	switch u.kind {
@@ -66360,15 +66324,10 @@ func (u jsonTestPreparationNextTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonTestPreparationNextTransport")
 		}
 		return nil
-	case jsonTestPreparationNextTransportKindEarlierVersion:
-		if u.EarlierVersion == nil {
-			return goa.MissingFieldError("value", "jsonTestPreparationNextTransport")
-		}
-		return nil
 	case "":
 		return goa.MissingFieldError("action", "jsonTestPreparationNextTransport")
 	default:
-		return goa.InvalidEnumValueError("action", u.kind, []any{string(jsonTestPreparationNextTransportKindPrepareAgain), string(jsonTestPreparationNextTransportKindResumeFirst), string(jsonTestPreparationNextTransportKindConfirmStopped), string(jsonTestPreparationNextTransportKindEarlierVersion)})
+		return goa.InvalidEnumValueError("action", u.kind, []any{string(jsonTestPreparationNextTransportKindPrepareAgain), string(jsonTestPreparationNextTransportKindResumeFirst), string(jsonTestPreparationNextTransportKindConfirmStopped)})
 	}
 }
 
@@ -66385,8 +66344,6 @@ func (u jsonTestPreparationNextTransport) MarshalJSON() ([]byte, error) {
 		value = u.ResumeFirst
 	case jsonTestPreparationNextTransportKindConfirmStopped:
 		value = u.ConfirmStopped
-	case jsonTestPreparationNextTransportKindEarlierVersion:
-		value = u.EarlierVersion
 	default:
 		return nil, fmt.Errorf("unexpected jsonTestPreparationNextTransport branch %q", u.kind)
 	}
@@ -66466,17 +66423,8 @@ func (u *jsonTestPreparationNextTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonTestPreparationNextTransportKindConfirmStopped
 		u.ConfirmStopped = value
-	case string(jsonTestPreparationNextTransportKindEarlierVersion):
-		var value *jsonEarlierVersionFailureTransport
-		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&value); err != nil {
-			return err
-		}
-		u.kind = jsonTestPreparationNextTransportKindEarlierVersion
-		u.EarlierVersion = value
 	default:
-		return goa.InvalidEnumValueError("action", raw.Type, []any{string(jsonTestPreparationNextTransportKindPrepareAgain), string(jsonTestPreparationNextTransportKindResumeFirst), string(jsonTestPreparationNextTransportKindConfirmStopped), string(jsonTestPreparationNextTransportKindEarlierVersion)})
+		return goa.InvalidEnumValueError("action", raw.Type, []any{string(jsonTestPreparationNextTransportKindPrepareAgain), string(jsonTestPreparationNextTransportKindResumeFirst), string(jsonTestPreparationNextTransportKindConfirmStopped)})
 	}
 	return u.Validate()
 }
@@ -85308,7 +85256,7 @@ func DecodeDependencyDownloadCheck(data []byte) (out *DependencyDownloadCheck, e
 	if err != nil {
 		return out, fmt.Errorf("decode DependencyDownloadCheck JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue25("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue23("", root, ""); err != nil {
 		return out, fmt.Errorf("decode DependencyDownloadCheck JSON: %w", err)
 	}
 	var body *jsonDependencyDownloadCheckTransport
@@ -90658,77 +90606,6 @@ func DecodeEarlierRequestAgreement(data []byte) (out *EarlierRequestAgreement, e
 		out = &EarlierRequestAgreement{
 			AgreedRevision: *body.AgreedRevision,
 		}
-	}
-	return out, nil
-}
-
-// EncodeEarlierVersionFailure turns a service value into JSON using the field names in the Goa design.
-func EncodeEarlierVersionFailure(in *EarlierVersionFailure) ([]byte, error) {
-	if err := checkEarlierVersionFailureValue(in); err != nil {
-		return nil, fmt.Errorf("encode EarlierVersionFailure JSON: %w", err)
-	}
-	var body *jsonEarlierVersionFailureTransport
-	{
-		body = &jsonEarlierVersionFailureTransport{}
-	}
-	if err := validatejsonEarlierVersionFailureTransport(body); err != nil {
-		return nil, fmt.Errorf("validate EarlierVersionFailure JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode EarlierVersionFailure JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateEarlierVersionFailureValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateEarlierVersionFailureValue(in *EarlierVersionFailure) error {
-	if err := checkEarlierVersionFailureValue(in); err != nil {
-		return fmt.Errorf("validate EarlierVersionFailure value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "EarlierVersionFailure")
-	}
-
-	var body *jsonEarlierVersionFailureTransport
-	{
-		body = &jsonEarlierVersionFailureTransport{}
-	}
-	if err := validatejsonEarlierVersionFailureTransport(body); err != nil {
-		return fmt.Errorf("validate EarlierVersionFailure value: %w", err)
-	}
-	return nil
-}
-
-// DecodeEarlierVersionFailure checks JSON field names from the Goa design and returns a service value.
-func DecodeEarlierVersionFailure(data []byte) (out *EarlierVersionFailure, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode EarlierVersionFailure JSON: %w", err)
-	}
-	if err := validateChangeBuildJSONValue21("", root, ""); err != nil {
-		return out, fmt.Errorf("decode EarlierVersionFailure JSON: %w", err)
-	}
-	var body *jsonEarlierVersionFailureTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode EarlierVersionFailure JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode EarlierVersionFailure JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode EarlierVersionFailure JSON after first value: %w", err)
-	}
-	if err := validatejsonEarlierVersionFailureTransport(body); err != nil {
-		return out, fmt.Errorf("validate EarlierVersionFailure JSON: %w", err)
-	}
-	{
-		out = &EarlierVersionFailure{}
 	}
 	return out, nil
 }
@@ -96796,7 +96673,7 @@ func DecodeMergedChange(data []byte) (out *MergedChange, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode MergedChange JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue27("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue26("", root, ""); err != nil {
 		return out, fmt.Errorf("decode MergedChange JSON: %w", err)
 	}
 	var body *jsonMergedChangeTransport
@@ -98209,7 +98086,7 @@ func DecodeNoRepairNeeded(data []byte) (out *NoRepairNeeded, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode NoRepairNeeded JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue23("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue22("", root, ""); err != nil {
 		return out, fmt.Errorf("decode NoRepairNeeded JSON: %w", err)
 	}
 	var body *jsonNoRepairNeededTransport
@@ -126490,7 +126367,7 @@ func DecodeTestCoverageStatement(data []byte) (out *TestCoverageStatement, err e
 	if err != nil {
 		return out, fmt.Errorf("decode TestCoverageStatement JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue29("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue28("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestCoverageStatement JSON: %w", err)
 	}
 	var body *jsonTestCoverageStatementTransport
@@ -126800,15 +126677,6 @@ func EncodeTestPreparationRecovery(in *TestPreparationRecovery) ([]byte, error) 
 			u := nextValue
 			u.SetConfirmStopped((*jsonStoppedCommandsConfirmationTransport)(obj))
 			nextValue = u
-		case "earlier_version":
-			actual, _ := in.Next.AsEarlierVersion()
-			var obj *jsonEarlierVersionFailureTransport
-			if actual != nil {
-				obj = encodeEarlierVersionFailureToEarlierVersionFailureTransport(actual)
-			}
-			u := nextValue
-			u.SetEarlierVersion((*jsonEarlierVersionFailureTransport)(obj))
-			nextValue = u
 		}
 		body.Next = &nextValue
 	}
@@ -126899,15 +126767,6 @@ func ValidateTestPreparationRecoveryValue(in *TestPreparationRecovery) error {
 			}
 			u := nextValue
 			u.SetConfirmStopped((*jsonStoppedCommandsConfirmationTransport)(obj))
-			nextValue = u
-		case "earlier_version":
-			actual, _ := in.Next.AsEarlierVersion()
-			var obj *jsonEarlierVersionFailureTransport
-			if actual != nil {
-				obj = encodeEarlierVersionFailureToEarlierVersionFailureTransport(actual)
-			}
-			u := nextValue
-			u.SetEarlierVersion((*jsonEarlierVersionFailureTransport)(obj))
 			nextValue = u
 		}
 		body.Next = &nextValue
@@ -127000,15 +126859,6 @@ func DecodeTestPreparationRecovery(data []byte) (out *TestPreparationRecovery, e
 			}
 			u := out.Next
 			u.SetConfirmStopped((*StoppedCommandsConfirmation)(obj))
-			out.Next = u
-		case "earlier_version":
-			actual, _ := body.Next.AsEarlierVersion()
-			var obj *EarlierVersionFailure
-			if actual != nil {
-				obj = decodeEarlierVersionFailureTransportToEarlierVersionFailure(actual)
-			}
-			u := out.Next
-			u.SetEarlierVersion((*EarlierVersionFailure)(obj))
 			out.Next = u
 		}
 	}
@@ -140399,7 +140249,7 @@ func DecodeWritableTestModuleRepair(data []byte) (out *WritableTestModuleRepair,
 	if err != nil {
 		return out, fmt.Errorf("decode WritableTestModuleRepair JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue26("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue25("", root, ""); err != nil {
 		return out, fmt.Errorf("decode WritableTestModuleRepair JSON: %w", err)
 	}
 	var body *jsonWritableTestModuleRepairTransport
@@ -143138,12 +142988,6 @@ func decodeEarlierRequestTransportToEarlierRequest(v *jsonEarlierRequestTranspor
 		u.SetUnavailable((*UnavailableEarlierRequest)(obj))
 		res.State = u
 	}
-
-	return res
-}
-
-func decodeEarlierVersionFailureTransportToEarlierVersionFailure(v *jsonEarlierVersionFailureTransport) *EarlierVersionFailure {
-	res := &EarlierVersionFailure{}
 
 	return res
 }
@@ -147357,15 +147201,6 @@ func decodeTestPreparationRecoveryTransportToTestPreparationRecovery(v *jsonTest
 		}
 		u := res.Next
 		u.SetConfirmStopped((*StoppedCommandsConfirmation)(obj))
-		res.Next = u
-	case "earlier_version":
-		actual, _ := v.Next.AsEarlierVersion()
-		var obj *EarlierVersionFailure
-		if actual != nil {
-			obj = decodeEarlierVersionFailureTransportToEarlierVersionFailure(actual)
-		}
-		u := res.Next
-		u.SetEarlierVersion((*EarlierVersionFailure)(obj))
 		res.Next = u
 	}
 
@@ -152924,12 +152759,6 @@ func encodeEarlierRequestToEarlierRequestTransport(v *EarlierRequest) *jsonEarli
 		stateValue = u
 	}
 	res.State = &stateValue
-
-	return res
-}
-
-func encodeEarlierVersionFailureToEarlierVersionFailureTransport(v *EarlierVersionFailure) *jsonEarlierVersionFailureTransport {
-	res := &jsonEarlierVersionFailureTransport{}
 
 	return res
 }
@@ -159249,15 +159078,6 @@ func encodeTestPreparationRecoveryToTestPreparationRecoveryTransport(v *TestPrep
 		}
 		u := nextValue
 		u.SetConfirmStopped((*jsonStoppedCommandsConfirmationTransport)(obj))
-		nextValue = u
-	case "earlier_version":
-		actual, _ := v.Next.AsEarlierVersion()
-		var obj *jsonEarlierVersionFailureTransport
-		if actual != nil {
-			obj = encodeEarlierVersionFailureToEarlierVersionFailureTransport(actual)
-		}
-		u := nextValue
-		u.SetEarlierVersion((*jsonEarlierVersionFailureTransport)(obj))
 		nextValue = u
 	}
 	res.Next = &nextValue
@@ -175120,7 +174940,7 @@ func validateChangeBuildJSONValue2(path string, value any, description string) e
 	case "started":
 		return validateChangeBuildJSONValue13(path, branch, "")
 	case "merged":
-		return validateChangeBuildJSONValue27(path, branch, "")
+		return validateChangeBuildJSONValue26(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -175175,7 +174995,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 				return err
 			}
 		case "coverage_statements":
-			if err := validateChangeBuildJSONValue28(
+			if err := validateChangeBuildJSONValue27(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The accepted report's writer statements; empty before acceptance or when none were stated. Highbay did not judge them.",
 			); err != nil {
@@ -175189,7 +175009,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 				return err
 			}
 		case "examples":
-			if err := validateChangeBuildJSONValue32(
+			if err := validateChangeBuildJSONValue31(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Examples saved when this build started; later revisions do not replace them.",
 			); err != nil {
@@ -175217,7 +175037,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 				return err
 			}
 		case "required_tests":
-			if err := validateChangeBuildJSONValue33(
+			if err := validateChangeBuildJSONValue32(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Tests required by this build's saved Story, in declaration order; unfinished flows require none. Empty when no finished flow requires a test.",
 			); err != nil {
@@ -175306,8 +175126,8 @@ func validateChangeBuildJSONValue24(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue28(path string, value any, description string) error {
+// validateChangeBuildJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue27(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -175320,7 +175140,7 @@ func validateChangeBuildJSONValue28(path string, value any, description string) 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue29(
+		if err := validateChangeBuildJSONValue28(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -175330,8 +175150,8 @@ func validateChangeBuildJSONValue28(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue29(path string, value any, description string) error {
+// validateChangeBuildJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue28(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -175351,7 +175171,7 @@ func validateChangeBuildJSONValue29(path string, value any, description string) 
 	for _, key := range keys {
 		switch key {
 		case "example_ids":
-			if err := validateChangeBuildJSONValue30(
+			if err := validateChangeBuildJSONValue29(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Candidate Example IDs for this scenario from the matching required test's example_ids; empty when this statement names only answers.",
 			); err != nil {
@@ -175365,7 +175185,7 @@ func validateChangeBuildJSONValue29(path string, value any, description string) 
 				return err
 			}
 		case "question_ids":
-			if err := validateChangeBuildJSONValue31(
+			if err := validateChangeBuildJSONValue30(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids; empty when this statement names only examples.",
 			); err != nil {
@@ -175385,6 +175205,30 @@ func validateChangeBuildJSONValue29(path string, value any, description string) 
 				"question_ids",
 				"scenario",
 			})
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue29(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -175428,7 +175272,7 @@ func validateChangeBuildJSONValue31(path string, value any, description string) 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
+		if err := validateAcceptanceExampleJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -175440,30 +175284,6 @@ func validateChangeBuildJSONValue31(path string, value any, description string) 
 
 // validateChangeBuildJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateChangeBuildJSONValue32(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateChangeBuildJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue33(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -175942,7 +175762,7 @@ func validateChangeBuildJSONValue15(path string, value any, description string) 
 		case "preparation":
 			if err := validateChangeBuildJSONValue16(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Present exactly when Highbay could not prepare the required tests before the test writer's first report; absent when Highbay could not check a report. Highbay derives it together with step and next_actor.",
+				typed[key], "The recovery Highbay offers when it could not prepare the required tests before the test writer's first report, derived together with step and next_actor. Absent when Highbay could not check a report, and for a preparation failure saved before v0.5.0, which this version cannot prepare again; step says so.",
 			); err != nil {
 				return err
 			}
@@ -175996,12 +175816,12 @@ func validateChangeBuildJSONValue16(path string, value any, description string) 
 		case "next":
 			if err := validateChangeBuildJSONValue17(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run; or earlier_version when an earlier Highbay version saved this failure, so the tests cannot be prepared again on this build.",
+				typed[key], "The owner's next action: prepare_again with prepare_tests_again; resume_first when the build is paused, before the tests can be prepared again or an earlier preparation's stop can be confirmed; or confirm_stopped with confirm_check_stopped when the commands of an earlier preparation may still run.",
 			); err != nil {
 				return err
 			}
 		case "repair":
-			if err := validateChangeBuildJSONValue22(
+			if err := validateChangeBuildJSONValue21(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "What the project needs before the tests are prepared again: none; dependency_download when Go could not download the test module's dependencies where Highbay runs; or working_copy when the test module in the Tester's working copy could not be written. step says the same in words.",
 			); err != nil {
@@ -176047,8 +175867,6 @@ func validateChangeBuildJSONValue17(path string, value any, description string) 
 		return validateChangeBuildJSONValue19(path, branch, "")
 	case "confirm_stopped":
 		return validateChangeBuildJSONValue20(path, branch, "")
-	case "earlier_version":
-		return validateChangeBuildJSONValue21(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -176174,18 +175992,26 @@ func validateChangeBuildJSONValue21(path string, value any, description string) 
 	if !ok {
 		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
 	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
+	discriminator, ok := typed["kind"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
 	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		default:
-			return unknownJSONFieldError(path, key, []string{})
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
 		}
 	}
-	return nil
+	switch discriminator {
+	case "none":
+		return validateChangeBuildJSONValue22(path, branch, "")
+	case "dependency_download":
+		return validateChangeBuildJSONValue23(path, branch, "")
+	case "working_copy":
+		return validateChangeBuildJSONValue25(path, branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
 }
 
 // validateChangeBuildJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
@@ -176201,41 +176027,6 @@ func validateChangeBuildJSONValue22(path string, value any, description string) 
 	if !ok {
 		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
 	}
-	discriminator, ok := typed["kind"].(string)
-	if !ok {
-		return fmt.Errorf("%s: missing or invalid union discriminator", field)
-	}
-	branch := make(map[string]any, len(typed)-1)
-	for key, item := range typed {
-		if key != "kind" {
-			branch[key] = item
-		}
-	}
-	switch discriminator {
-	case "none":
-		return validateChangeBuildJSONValue23(path, branch, "")
-	case "dependency_download":
-		return validateChangeBuildJSONValue25(path, branch, "")
-	case "working_copy":
-		return validateChangeBuildJSONValue26(path, branch, "")
-	default:
-		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
-	}
-}
-
-// validateChangeBuildJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue23(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
 	keys := make([]string, 0, len(typed))
 	for key := range typed {
 		keys = append(keys, key)
@@ -176250,8 +176041,8 @@ func validateChangeBuildJSONValue23(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue25(path string, value any, description string) error {
+// validateChangeBuildJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue23(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -176294,8 +176085,8 @@ func validateChangeBuildJSONValue25(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue26(path string, value any, description string) error {
+// validateChangeBuildJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue25(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -176330,8 +176121,8 @@ func validateChangeBuildJSONValue26(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue27(path string, value any, description string) error {
+// validateChangeBuildJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue26(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -176525,7 +176316,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "last_merge":
-			if err := validateChangeBuildJSONValue27(
+			if err := validateChangeBuildJSONValue26(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
 			); err != nil {
@@ -180615,7 +180406,7 @@ func validateChangeListJSONValue3(path string, value any, description string) er
 				return err
 			}
 		case "last_merge":
-			if err := validateChangeBuildJSONValue27(
+			if err := validateChangeBuildJSONValue26(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The latest landing Highbay recorded for this change, if one exists. It may name an earlier request_revision. get_build reports the open build's own result.",
 			); err != nil {
@@ -190194,7 +189985,7 @@ func validateRecordedRunStoryJSONValue4(path string, value any, description stri
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue29(
+		if err := validateChangeBuildJSONValue28(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -202083,7 +201874,7 @@ func validateTestWriterAssignedJSONValue4(path string, value any, description st
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue29(
+		if err := validateChangeBuildJSONValue28(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -206248,7 +206039,7 @@ func validateWorkspaceOverviewJSONValue10(path string, value any, description st
 		if item == nil {
 			continue
 		}
-		if err := validateChangeBuildJSONValue27(
+		if err := validateChangeBuildJSONValue26(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -214243,14 +214034,6 @@ func checkChangeBuildTestPreparationRecoveryValue(in *TestPreparationRecovery, a
 				return generatedJSONChildPath("", "next", false) + suffix, err
 			}
 		}
-		if branch1, ok := in.Next.AsEarlierVersion(); ok {
-			_ = branch1
-			if branch1 != nil {
-			}
-			if suffix, err := checkChangeBuildEarlierVersionFailureValue(branch1, active); err != nil {
-				return generatedJSONChildPath("", "next", false) + suffix, err
-			}
-		}
 	}
 	return "", nil
 }
@@ -214356,21 +214139,6 @@ func checkChangeBuildStoppedCommandsConfirmationValue(in *StoppedCommandsConfirm
 		if !utf8.ValidString(string(in.OpID)) {
 			return generatedJSONChildPath("", "op_id", false), fmt.Errorf("invalid UTF-8")
 		}
-	}
-	return "", nil
-}
-
-// checkChangeBuildEarlierVersionFailureValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkChangeBuildEarlierVersionFailureValue(in *EarlierVersionFailure, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
 	}
 	return "", nil
 }
@@ -219264,18 +219032,6 @@ func checkEarlierRequestAgreementValue(in *EarlierRequestAgreement) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkEarlierRequestEarlierRequestAgreementValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
-// checkEarlierVersionFailureValue checks text and cycles before conversion.
-func checkEarlierVersionFailureValue(in *EarlierVersionFailure) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkChangeBuildEarlierVersionFailureValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

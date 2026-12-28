@@ -429,7 +429,10 @@ func validateOpenBuild(saved buildFile) error {
 		valid = len(tw.Findings) == 0 && tw.Commit == "" && boundedText(tw.Reason, maxCheckReason)
 		if saved.ReportNumber == 0 {
 			// A preparation failure: this version saves its typed repair and
-			// no step; one saved before v0.5.0 has a step and no repair.
+			// no step; one saved before v0.5.0 has a step and no repair,
+			// which later saves carry forward. It stays accepted while any
+			// project state Highbay supports can hold one
+			// (testerCheckReading.preparationNext).
 			valid = valid && (tw.Step == "" && validPreparationRepair(tw.Repair) ||
 				boundedText(tw.Step, maxCheckStep) && tw.Repair == "")
 		} else {

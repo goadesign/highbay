@@ -1,6 +1,7 @@
-// Renders the Build Acceptance tests detail panel, including stopped
-// pre-report test preparation strictly from TestPreparationRecovery without
-// labeling a never-run check "Last test check." or parsing English step prose.
+// Renders the Build Acceptance tests detail panel, using TestPreparationRecovery
+// when recovery is available and saved.test_writer.report (never preparation
+// presence or English step prose) to distinguish never-run checks from
+// "Last test check." and link update guidance for pre-v0.5.0 failures.
 import React, { useId, useRef, useState } from "react";
 import type {
   BuildWorkerBlocker, TeamRoleState, TestPreparationRecovery, WorkspaceAgentActivity,
@@ -16,7 +17,7 @@ import {
 } from "../../ui";
 
 const highbayUpdateGuideURL =
-  "https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#highbay-update";
+  "https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#project-state-across-updates";
 
 // BuildPrepareTestsAction binds the Acceptance tests row's Prepare tests again
 // button to the active target and failed preparation attempt.
@@ -68,6 +69,11 @@ export function BuildTestsDetail({
   const blockerText = testerBlocker !== undefined && !(hasRecovery && isStartableBlocker(testerBlocker))
     ? describeWorkerBlocker(testerBlocker, serviceTitles)
     : undefined;
+  // In the no-recovery branch below, a report-0 could_not_run is a failure
+  // saved before v0.5.0; pair its step with the compatibility section without
+  // parsing step prose (testerRecovery suppresses the step when a notice holds
+  // the row).
+  const showUpdateGuidance = testerStatus.state === "could_not_run" && testerStatus.report === 0;
 
   return <>
     <div className="build-detail-head">
@@ -110,13 +116,22 @@ export function BuildTestsDetail({
     </> : <>
       {testerStatus.detail === undefined ? null : (
         <p className="build-detail-note build-detail-technical">
-          {testerStatus.state === "could_not_run" ? <><strong>Last test check.</strong>{" "}</> : null}
+          {testerStatus.state === "could_not_run" && testerStatus.report > 0 ? <><strong>Last test check.</strong>{" "}</> : null}
           {testerStatus.detail}
         </p>
       )}
       {/* A notice in this row already holds the next step and its controls. */}
       {testerStatus.step === undefined || testerRecovery !== undefined ? null : (
-        <p className="build-detail-note">{testerStatus.step}</p>
+        <p className="build-detail-note">
+          {testerStatus.step}
+          {showUpdateGuidance ? <>
+            {" "}
+            <a className="adoption-policies" href={highbayUpdateGuideURL}
+              target="_blank" rel="noopener noreferrer">
+              Update guidance
+            </a>
+          </> : null}
+        </p>
       )}
       {testerStatus.note === undefined || hasWorkerReport || testerRecovery !== undefined ? null : (
         <p className="build-detail-note">{testerStatus.note}</p>
@@ -206,17 +221,6 @@ function TestPreparationSection({
       return <>
         {repairSummary}
         {hasNotice || step === undefined ? null : <p className="build-detail-note">{step}</p>}
-      </>;
-    case "earlier_version":
-      return <>
-        {repairSummary}
-        <p className="build-detail-note">
-          {step ?? "An earlier Highbay version saved this failure, so this version cannot prepare the tests again on this build."}{" "}
-          <a className="adoption-policies" href={highbayUpdateGuideURL}
-            target="_blank" rel="noopener noreferrer">
-            Update guidance
-          </a>
-        </p>
       </>;
     default: {
       const exhaustive: never = next;

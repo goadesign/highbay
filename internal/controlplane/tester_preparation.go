@@ -70,10 +70,9 @@ const (
 	stepTesterPreparationFinishing = "Highbay is still preparing the required tests."
 	// stepEarlierVersionPreparation applies to a preparation failure saved
 	// before v0.5.0, whose saved step this version does not offer: the
-	// reason stays readable and the update reference says how to use such
-	// project state.
-	stepEarlierVersionPreparation = "An earlier Highbay version saved this failure, so this version offers no way " +
-		"to prepare the tests again for it. The highbay update reference explains project state saved before v0.5.0."
+	// reason stays readable and highbay update explains such project state.
+	stepEarlierVersionPreparation = "An earlier Highbay version saved this failure, so this version cannot " +
+		"prepare the tests again on this build. See highbay update for project state saved before v0.5.0."
 )
 
 // PrepareTestsAgain gives the Tester its assignment again, unread, as the
@@ -118,12 +117,12 @@ func (c *ControlPlane) PrepareTestsAgain(ctx context.Context, p *genhighbay.Prep
 	if current == nil || !c.usableBuild(*current) || found && buildDropped(provenance, *current) {
 		return stale
 	}
-	next := c.readTesterStep(ctx, *current, state.TesterCheck).next(*current)
-	if next.preparation == nil || string(p.TargetID) != reportIdentityOf(*current).Target ||
+	if !current.preparationFailed() || string(p.TargetID) != reportIdentityOf(*current).Target ||
 		p.Attempt != current.TestWriter.Attempt {
 		return stale
 	}
-	if _, ok := next.preparation.Next.AsPrepareAgain(); !ok {
+	next := c.readTesterStep(ctx, *current, state.TesterCheck).next(*current)
+	if next.preparation == nil || next.preparation.Next.Kind() != genhighbay.TestPreparationNextKindPrepareAgain {
 		return genhighbay.MakeConflict(errors.New("Nothing changed. " + next.step))
 	}
 	current.reissuePreparation()
@@ -213,6 +212,13 @@ func (op *testerCheckOperation) preparation() bool {
 	return op.Report.Report == 0
 }
 
+// preparationFailed reports whether the build's current Tester verdict is a
+// failure to prepare the required tests before the first report, the one
+// failure prepare_tests_again can retry.
+func (build buildFile) preparationFailed() bool {
+	return build.TestWriter.State == testsCouldNotRun && build.ReportNumber == 0
+}
+
 // preparesCurrent reports whether op prepared build's current assignment:
 // the same build, target and attempt, before any report, with that
 // assignment or its failure still current. Only then can confirming op give
@@ -235,18 +241,18 @@ func (build *buildFile) reissuePreparation() {
 // report (could_not_run at report 0). It derives the user's step, who takes
 // it and the typed next action together, so get_build, the Tester's result
 // and prepare_tests_again's admission agree. A failure saved before v0.5.0
-// has a saved step and no repair: it stays readable with its reason, and no
-// action is offered for it.
+// has a saved step and no repair: it stays readable with its reason, and
+// Highbay offers no recovery for it, so it has no preparation. No version
+// from v0.5.0 on records a new failure of that shape, but every later save
+// of the build carries an existing one forward, beside the work saved since.
+// Delete this read with stepEarlierVersionPreparation and the step-only
+// preparation failure that validateOpenBuild accepts only once no project
+// state Highbay supports can still hold one; deleting them earlier would
+// refuse that whole build record.
 func (r testerCheckReading) preparationNext(build buildFile) testerNext {
 	tw := build.TestWriter
 	if tw.Repair == "" {
-		return testerNext{
-			actor: nextActorUser, step: stepEarlierVersionPreparation,
-			preparation: &genhighbay.TestPreparationRecovery{
-				Repair: genhighbay.NewTestPreparationRepairNone(&genhighbay.NoRepairNeeded{}),
-				Next:   genhighbay.NewTestPreparationNextEarlierVersion(&genhighbay.EarlierVersionFailure{}),
-			},
-		}
+		return testerNext{actor: nextActorUser, step: stepEarlierVersionPreparation}
 	}
 	repair, repairStep := preparationRepairOf(tw.Repair)
 	next := func(actor, step string, action genhighbay.TestPreparationNext) testerNext {

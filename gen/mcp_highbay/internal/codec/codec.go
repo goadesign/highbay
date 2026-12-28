@@ -18300,19 +18300,6 @@ func ValidateGetBuildResultDetachedWorkingCopyTransport(value *GetBuildResultDet
 	return err
 }
 
-// GetBuildResultEarlierVersionFailureTransport stores JSON fields until they have been validated.
-type GetBuildResultEarlierVersionFailureTransport struct {
-}
-
-// ValidateGetBuildResultEarlierVersionFailureTransport checks decoded JSON before it becomes a service value.
-func ValidateGetBuildResultEarlierVersionFailureTransport(value *GetBuildResultEarlierVersionFailureTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
 // GetBuildResultEarlyAgreementReviewTransport stores JSON fields until they have been validated.
 type GetBuildResultEarlyAgreementReviewTransport struct {
 	// Exact proposal revision the person accepted before its review finished.
@@ -19795,10 +19782,9 @@ type GetBuildResultTestPreparationRecoveryTransport struct {
 	Repair *GetBuildResultTestPreparationRepairTransport `json:"repair"`
 	// The owner's next action: prepare_again with prepare_tests_again;
 	// resume_first when the build is paused, before the tests can be prepared
-	// again or an earlier preparation's stop can be confirmed; confirm_stopped
+	// again or an earlier preparation's stop can be confirmed; or confirm_stopped
 	// with confirm_check_stopped when the commands of an earlier preparation may
-	// still run; or earlier_version when an earlier Highbay version saved this
-	// failure, so the tests cannot be prepared again on this build.
+	// still run.
 	Next *GetBuildResultTestPreparationNextTransport `json:"next"`
 }
 
@@ -20032,9 +20018,11 @@ type GetBuildResultTestsCouldNotRunTransport struct {
 	NextActor *string `json:"next_actor"`
 	// When Highbay stopped preparing or checking the tests.
 	CheckedAt *string `json:"checked_at"`
-	// Present exactly when Highbay could not prepare the required tests before the
-	// test writer's first report; absent when Highbay could not check a report.
-	// Highbay derives it together with step and next_actor.
+	// The recovery Highbay offers when it could not prepare the required tests
+	// before the test writer's first report, derived together with step and
+	// next_actor. Absent when Highbay could not check a report, and for a
+	// preparation failure saved before v0.5.0, which this version cannot prepare
+	// again; step says so.
 	Preparation *GetBuildResultTestPreparationRecoveryTransport `json:"preparation,omitempty"`
 }
 
@@ -26803,19 +26791,6 @@ func ValidateGetTestWriterAssignmentResultDependencyDownloadCheckTransport(value
 	return err
 }
 
-// GetTestWriterAssignmentResultEarlierVersionFailureTransport stores JSON fields until they have been validated.
-type GetTestWriterAssignmentResultEarlierVersionFailureTransport struct {
-}
-
-// ValidateGetTestWriterAssignmentResultEarlierVersionFailureTransport checks decoded JSON before it becomes a service value.
-func ValidateGetTestWriterAssignmentResultEarlierVersionFailureTransport(value *GetTestWriterAssignmentResultEarlierVersionFailureTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
 // GetTestWriterAssignmentResultNoRepairNeededTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultNoRepairNeededTransport struct {
 }
@@ -27254,10 +27229,9 @@ type GetTestWriterAssignmentResultTestPreparationRecoveryTransport struct {
 	Repair *GetTestWriterAssignmentResultTestPreparationRepairTransport `json:"repair"`
 	// The owner's next action: prepare_again with prepare_tests_again;
 	// resume_first when the build is paused, before the tests can be prepared
-	// again or an earlier preparation's stop can be confirmed; confirm_stopped
+	// again or an earlier preparation's stop can be confirmed; or confirm_stopped
 	// with confirm_check_stopped when the commands of an earlier preparation may
-	// still run; or earlier_version when an earlier Highbay version saved this
-	// failure, so the tests cannot be prepared again on this build.
+	// still run.
 	Next *GetTestWriterAssignmentResultTestPreparationNextTransport `json:"next"`
 }
 
@@ -27960,9 +27934,11 @@ type GetTestWriterAssignmentResultTestsCouldNotRunTransport struct {
 	NextActor *string `json:"next_actor"`
 	// When Highbay stopped preparing or checking the tests.
 	CheckedAt *string `json:"checked_at"`
-	// Present exactly when Highbay could not prepare the required tests before the
-	// test writer's first report; absent when Highbay could not check a report.
-	// Highbay derives it together with step and next_actor.
+	// The recovery Highbay offers when it could not prepare the required tests
+	// before the test writer's first report, derived together with step and
+	// next_actor. Absent when Highbay could not check a report, and for a
+	// preparation failure saved before v0.5.0, which this version cannot prepare
+	// again; step says so.
 	Preparation *GetTestWriterAssignmentResultTestPreparationRecoveryTransport `json:"preparation,omitempty"`
 }
 
@@ -38201,19 +38177,6 @@ func ValidateReportTestsFinishedResultDependencyDownloadCheckTransport(value *Re
 	return err
 }
 
-// ReportTestsFinishedResultEarlierVersionFailureTransport stores JSON fields until they have been validated.
-type ReportTestsFinishedResultEarlierVersionFailureTransport struct {
-}
-
-// ValidateReportTestsFinishedResultEarlierVersionFailureTransport checks decoded JSON before it becomes a service value.
-func ValidateReportTestsFinishedResultEarlierVersionFailureTransport(value *ReportTestsFinishedResultEarlierVersionFailureTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
 // ReportTestsFinishedResultNoRepairNeededTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedResultNoRepairNeededTransport struct {
 }
@@ -38652,10 +38615,9 @@ type ReportTestsFinishedResultTestPreparationRecoveryTransport struct {
 	Repair *ReportTestsFinishedResultTestPreparationRepairTransport `json:"repair"`
 	// The owner's next action: prepare_again with prepare_tests_again;
 	// resume_first when the build is paused, before the tests can be prepared
-	// again or an earlier preparation's stop can be confirmed; confirm_stopped
+	// again or an earlier preparation's stop can be confirmed; or confirm_stopped
 	// with confirm_check_stopped when the commands of an earlier preparation may
-	// still run; or earlier_version when an earlier Highbay version saved this
-	// failure, so the tests cannot be prepared again on this build.
+	// still run.
 	Next *ReportTestsFinishedResultTestPreparationNextTransport `json:"next"`
 }
 
@@ -39358,9 +39320,11 @@ type ReportTestsFinishedResultTestsCouldNotRunTransport struct {
 	NextActor *string `json:"next_actor"`
 	// When Highbay stopped preparing or checking the tests.
 	CheckedAt *string `json:"checked_at"`
-	// Present exactly when Highbay could not prepare the required tests before the
-	// test writer's first report; absent when Highbay could not check a report.
-	// Highbay derives it together with step and next_actor.
+	// The recovery Highbay offers when it could not prepare the required tests
+	// before the test writer's first report, derived together with step and
+	// next_actor. Absent when Highbay could not check a report, and for a
+	// preparation failure saved before v0.5.0, which this version cannot prepare
+	// again; step says so.
 	Preparation *ReportTestsFinishedResultTestPreparationRecoveryTransport `json:"preparation,omitempty"`
 }
 
@@ -57728,7 +57692,6 @@ type GetBuildResultTestPreparationNextTransport struct {
 	PrepareAgain   *GetBuildResultTestPreparationRetryTransport
 	ResumeFirst    *GetBuildResultPausedBuildResumeTransport
 	ConfirmStopped *GetBuildResultStoppedCommandsConfirmationTransport
-	EarlierVersion *GetBuildResultEarlierVersionFailureTransport
 }
 
 // GetBuildResultTestPreparationNextTransportKind identifies the selected branch of GetBuildResultTestPreparationNextTransport.
@@ -57738,7 +57701,6 @@ const (
 	GetBuildResultTestPreparationNextTransportKindPrepareAgain   GetBuildResultTestPreparationNextTransportKind = "prepare_again"
 	GetBuildResultTestPreparationNextTransportKindResumeFirst    GetBuildResultTestPreparationNextTransportKind = "resume_first"
 	GetBuildResultTestPreparationNextTransportKindConfirmStopped GetBuildResultTestPreparationNextTransportKind = "confirm_stopped"
-	GetBuildResultTestPreparationNextTransportKindEarlierVersion GetBuildResultTestPreparationNextTransportKind = "earlier_version"
 )
 
 // Kind returns the selected branch.
@@ -57803,25 +57765,6 @@ func (u *GetBuildResultTestPreparationNextTransport) SetConfirmStopped(value *Ge
 	u.ConfirmStopped = value
 }
 
-// NewGetBuildResultTestPreparationNextTransportEarlierVersion creates GetBuildResultTestPreparationNextTransport with its earlier_version branch selected.
-func NewGetBuildResultTestPreparationNextTransportEarlierVersion(value *GetBuildResultEarlierVersionFailureTransport) GetBuildResultTestPreparationNextTransport {
-	return GetBuildResultTestPreparationNextTransport{kind: GetBuildResultTestPreparationNextTransportKindEarlierVersion, EarlierVersion: value}
-}
-
-// AsEarlierVersion returns the earlier_version branch when it is selected.
-func (u GetBuildResultTestPreparationNextTransport) AsEarlierVersion() (_ *GetBuildResultEarlierVersionFailureTransport, ok bool) {
-	if u.kind != GetBuildResultTestPreparationNextTransportKindEarlierVersion {
-		return
-	}
-	return u.EarlierVersion, true
-}
-
-// SetEarlierVersion selects the earlier_version branch.
-func (u *GetBuildResultTestPreparationNextTransport) SetEarlierVersion(value *GetBuildResultEarlierVersionFailureTransport) {
-	u.kind = GetBuildResultTestPreparationNextTransportKindEarlierVersion
-	u.EarlierVersion = value
-}
-
 // Validate checks that one complete branch is selected.
 func (u GetBuildResultTestPreparationNextTransport) Validate() error {
 	switch u.kind {
@@ -57840,15 +57783,10 @@ func (u GetBuildResultTestPreparationNextTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetBuildResultTestPreparationNextTransport")
 		}
 		return nil
-	case GetBuildResultTestPreparationNextTransportKindEarlierVersion:
-		if u.EarlierVersion == nil {
-			return goa.MissingFieldError("value", "GetBuildResultTestPreparationNextTransport")
-		}
-		return nil
 	case "":
 		return goa.MissingFieldError("action", "GetBuildResultTestPreparationNextTransport")
 	default:
-		return goa.InvalidEnumValueError("action", u.kind, []any{string(GetBuildResultTestPreparationNextTransportKindPrepareAgain), string(GetBuildResultTestPreparationNextTransportKindResumeFirst), string(GetBuildResultTestPreparationNextTransportKindConfirmStopped), string(GetBuildResultTestPreparationNextTransportKindEarlierVersion)})
+		return goa.InvalidEnumValueError("action", u.kind, []any{string(GetBuildResultTestPreparationNextTransportKindPrepareAgain), string(GetBuildResultTestPreparationNextTransportKindResumeFirst), string(GetBuildResultTestPreparationNextTransportKindConfirmStopped)})
 	}
 }
 
@@ -57865,8 +57803,6 @@ func (u GetBuildResultTestPreparationNextTransport) MarshalJSON() ([]byte, error
 		value = u.ResumeFirst
 	case GetBuildResultTestPreparationNextTransportKindConfirmStopped:
 		value = u.ConfirmStopped
-	case GetBuildResultTestPreparationNextTransportKindEarlierVersion:
-		value = u.EarlierVersion
 	default:
 		return nil, fmt.Errorf("unexpected GetBuildResultTestPreparationNextTransport branch %q", u.kind)
 	}
@@ -61224,7 +61160,6 @@ type GetTestWriterAssignmentResultTestPreparationNextTransport struct {
 	PrepareAgain   *GetTestWriterAssignmentResultTestPreparationRetryTransport
 	ResumeFirst    *GetTestWriterAssignmentResultPausedBuildResumeTransport
 	ConfirmStopped *GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport
-	EarlierVersion *GetTestWriterAssignmentResultEarlierVersionFailureTransport
 }
 
 // GetTestWriterAssignmentResultTestPreparationNextTransportKind identifies the selected branch of GetTestWriterAssignmentResultTestPreparationNextTransport.
@@ -61234,7 +61169,6 @@ const (
 	GetTestWriterAssignmentResultTestPreparationNextTransportKindPrepareAgain   GetTestWriterAssignmentResultTestPreparationNextTransportKind = "prepare_again"
 	GetTestWriterAssignmentResultTestPreparationNextTransportKindResumeFirst    GetTestWriterAssignmentResultTestPreparationNextTransportKind = "resume_first"
 	GetTestWriterAssignmentResultTestPreparationNextTransportKindConfirmStopped GetTestWriterAssignmentResultTestPreparationNextTransportKind = "confirm_stopped"
-	GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion GetTestWriterAssignmentResultTestPreparationNextTransportKind = "earlier_version"
 )
 
 // Kind returns the selected branch.
@@ -61299,25 +61233,6 @@ func (u *GetTestWriterAssignmentResultTestPreparationNextTransport) SetConfirmSt
 	u.ConfirmStopped = value
 }
 
-// NewGetTestWriterAssignmentResultTestPreparationNextTransportEarlierVersion creates GetTestWriterAssignmentResultTestPreparationNextTransport with its earlier_version branch selected.
-func NewGetTestWriterAssignmentResultTestPreparationNextTransportEarlierVersion(value *GetTestWriterAssignmentResultEarlierVersionFailureTransport) GetTestWriterAssignmentResultTestPreparationNextTransport {
-	return GetTestWriterAssignmentResultTestPreparationNextTransport{kind: GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion, EarlierVersion: value}
-}
-
-// AsEarlierVersion returns the earlier_version branch when it is selected.
-func (u GetTestWriterAssignmentResultTestPreparationNextTransport) AsEarlierVersion() (_ *GetTestWriterAssignmentResultEarlierVersionFailureTransport, ok bool) {
-	if u.kind != GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion {
-		return
-	}
-	return u.EarlierVersion, true
-}
-
-// SetEarlierVersion selects the earlier_version branch.
-func (u *GetTestWriterAssignmentResultTestPreparationNextTransport) SetEarlierVersion(value *GetTestWriterAssignmentResultEarlierVersionFailureTransport) {
-	u.kind = GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion
-	u.EarlierVersion = value
-}
-
 // Validate checks that one complete branch is selected.
 func (u GetTestWriterAssignmentResultTestPreparationNextTransport) Validate() error {
 	switch u.kind {
@@ -61336,15 +61251,10 @@ func (u GetTestWriterAssignmentResultTestPreparationNextTransport) Validate() er
 			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestPreparationNextTransport")
 		}
 		return nil
-	case GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion:
-		if u.EarlierVersion == nil {
-			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestPreparationNextTransport")
-		}
-		return nil
 	case "":
 		return goa.MissingFieldError("action", "GetTestWriterAssignmentResultTestPreparationNextTransport")
 	default:
-		return goa.InvalidEnumValueError("action", u.kind, []any{string(GetTestWriterAssignmentResultTestPreparationNextTransportKindPrepareAgain), string(GetTestWriterAssignmentResultTestPreparationNextTransportKindResumeFirst), string(GetTestWriterAssignmentResultTestPreparationNextTransportKindConfirmStopped), string(GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion)})
+		return goa.InvalidEnumValueError("action", u.kind, []any{string(GetTestWriterAssignmentResultTestPreparationNextTransportKindPrepareAgain), string(GetTestWriterAssignmentResultTestPreparationNextTransportKindResumeFirst), string(GetTestWriterAssignmentResultTestPreparationNextTransportKindConfirmStopped)})
 	}
 }
 
@@ -61361,8 +61271,6 @@ func (u GetTestWriterAssignmentResultTestPreparationNextTransport) MarshalJSON()
 		value = u.ResumeFirst
 	case GetTestWriterAssignmentResultTestPreparationNextTransportKindConfirmStopped:
 		value = u.ConfirmStopped
-	case GetTestWriterAssignmentResultTestPreparationNextTransportKindEarlierVersion:
-		value = u.EarlierVersion
 	default:
 		return nil, fmt.Errorf("unexpected GetTestWriterAssignmentResultTestPreparationNextTransport branch %q", u.kind)
 	}
@@ -66543,7 +66451,6 @@ type ReportTestsFinishedResultTestPreparationNextTransport struct {
 	PrepareAgain   *ReportTestsFinishedResultTestPreparationRetryTransport
 	ResumeFirst    *ReportTestsFinishedResultPausedBuildResumeTransport
 	ConfirmStopped *ReportTestsFinishedResultStoppedCommandsConfirmationTransport
-	EarlierVersion *ReportTestsFinishedResultEarlierVersionFailureTransport
 }
 
 // ReportTestsFinishedResultTestPreparationNextTransportKind identifies the selected branch of ReportTestsFinishedResultTestPreparationNextTransport.
@@ -66553,7 +66460,6 @@ const (
 	ReportTestsFinishedResultTestPreparationNextTransportKindPrepareAgain   ReportTestsFinishedResultTestPreparationNextTransportKind = "prepare_again"
 	ReportTestsFinishedResultTestPreparationNextTransportKindResumeFirst    ReportTestsFinishedResultTestPreparationNextTransportKind = "resume_first"
 	ReportTestsFinishedResultTestPreparationNextTransportKindConfirmStopped ReportTestsFinishedResultTestPreparationNextTransportKind = "confirm_stopped"
-	ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion ReportTestsFinishedResultTestPreparationNextTransportKind = "earlier_version"
 )
 
 // Kind returns the selected branch.
@@ -66618,25 +66524,6 @@ func (u *ReportTestsFinishedResultTestPreparationNextTransport) SetConfirmStoppe
 	u.ConfirmStopped = value
 }
 
-// NewReportTestsFinishedResultTestPreparationNextTransportEarlierVersion creates ReportTestsFinishedResultTestPreparationNextTransport with its earlier_version branch selected.
-func NewReportTestsFinishedResultTestPreparationNextTransportEarlierVersion(value *ReportTestsFinishedResultEarlierVersionFailureTransport) ReportTestsFinishedResultTestPreparationNextTransport {
-	return ReportTestsFinishedResultTestPreparationNextTransport{kind: ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion, EarlierVersion: value}
-}
-
-// AsEarlierVersion returns the earlier_version branch when it is selected.
-func (u ReportTestsFinishedResultTestPreparationNextTransport) AsEarlierVersion() (_ *ReportTestsFinishedResultEarlierVersionFailureTransport, ok bool) {
-	if u.kind != ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion {
-		return
-	}
-	return u.EarlierVersion, true
-}
-
-// SetEarlierVersion selects the earlier_version branch.
-func (u *ReportTestsFinishedResultTestPreparationNextTransport) SetEarlierVersion(value *ReportTestsFinishedResultEarlierVersionFailureTransport) {
-	u.kind = ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion
-	u.EarlierVersion = value
-}
-
 // Validate checks that one complete branch is selected.
 func (u ReportTestsFinishedResultTestPreparationNextTransport) Validate() error {
 	switch u.kind {
@@ -66655,15 +66542,10 @@ func (u ReportTestsFinishedResultTestPreparationNextTransport) Validate() error 
 			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestPreparationNextTransport")
 		}
 		return nil
-	case ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion:
-		if u.EarlierVersion == nil {
-			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestPreparationNextTransport")
-		}
-		return nil
 	case "":
 		return goa.MissingFieldError("action", "ReportTestsFinishedResultTestPreparationNextTransport")
 	default:
-		return goa.InvalidEnumValueError("action", u.kind, []any{string(ReportTestsFinishedResultTestPreparationNextTransportKindPrepareAgain), string(ReportTestsFinishedResultTestPreparationNextTransportKindResumeFirst), string(ReportTestsFinishedResultTestPreparationNextTransportKindConfirmStopped), string(ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion)})
+		return goa.InvalidEnumValueError("action", u.kind, []any{string(ReportTestsFinishedResultTestPreparationNextTransportKindPrepareAgain), string(ReportTestsFinishedResultTestPreparationNextTransportKindResumeFirst), string(ReportTestsFinishedResultTestPreparationNextTransportKindConfirmStopped)})
 	}
 }
 
@@ -66680,8 +66562,6 @@ func (u ReportTestsFinishedResultTestPreparationNextTransport) MarshalJSON() ([]
 		value = u.ResumeFirst
 	case ReportTestsFinishedResultTestPreparationNextTransportKindConfirmStopped:
 		value = u.ConfirmStopped
-	case ReportTestsFinishedResultTestPreparationNextTransportKindEarlierVersion:
-		value = u.EarlierVersion
 	default:
 		return nil, fmt.Errorf("unexpected ReportTestsFinishedResultTestPreparationNextTransport branch %q", u.kind)
 	}
@@ -87158,36 +87038,6 @@ func encodeEarlierRepositoryCheckToGetBriefResultEarlierRepositoryCheckTransport
 	return res
 }
 
-func encodeEarlierVersionFailureToGetBuildResultEarlierVersionFailureTransport(v *highbay.EarlierVersionFailure) *GetBuildResultEarlierVersionFailureTransport {
-	res := &GetBuildResultEarlierVersionFailureTransport{}
-
-	return res
-}
-
-func encodeEarlierVersionFailureToGetTestWriterAssignmentResultEarlierVersionFailureTransport(v *highbay.EarlierVersionFailure) *GetTestWriterAssignmentResultEarlierVersionFailureTransport {
-	res := &GetTestWriterAssignmentResultEarlierVersionFailureTransport{}
-
-	return res
-}
-
-func encodeEarlierVersionFailureToGetTestWriterAssignmentResultEarlierVersionFailureTransport2(v *highbay.EarlierVersionFailure) *GetTestWriterAssignmentResultEarlierVersionFailureTransport {
-	res := &GetTestWriterAssignmentResultEarlierVersionFailureTransport{}
-
-	return res
-}
-
-func encodeEarlierVersionFailureToReportTestsFinishedResultEarlierVersionFailureTransport(v *highbay.EarlierVersionFailure) *ReportTestsFinishedResultEarlierVersionFailureTransport {
-	res := &ReportTestsFinishedResultEarlierVersionFailureTransport{}
-
-	return res
-}
-
-func encodeEarlierVersionFailureToReportTestsFinishedResultEarlierVersionFailureTransport2(v *highbay.EarlierVersionFailure) *ReportTestsFinishedResultEarlierVersionFailureTransport {
-	res := &ReportTestsFinishedResultEarlierVersionFailureTransport{}
-
-	return res
-}
-
 func encodeEarlyAgreementReviewToApproveMergeResultEarlyAgreementReviewTransport(v *highbay.EarlyAgreementReview) *ApproveMergeResultEarlyAgreementReviewTransport {
 	res := &ApproveMergeResultEarlyAgreementReviewTransport{
 		ProposalRevision: &v.ProposalRevision,
@@ -98957,15 +98807,6 @@ func encodeTestPreparationRecoveryToGetBuildResultTestPreparationRecoveryTranspo
 		u := nextValue
 		u.SetConfirmStopped((*GetBuildResultStoppedCommandsConfirmationTransport)(obj))
 		nextValue = u
-	case "earlier_version":
-		actual, _ := v.Next.AsEarlierVersion()
-		var obj *GetBuildResultEarlierVersionFailureTransport
-		if actual != nil {
-			obj = encodeEarlierVersionFailureToGetBuildResultEarlierVersionFailureTransport(actual)
-		}
-		u := nextValue
-		u.SetEarlierVersion((*GetBuildResultEarlierVersionFailureTransport)(obj))
-		nextValue = u
 	}
 	res.Next = &nextValue
 
@@ -99033,15 +98874,6 @@ func encodeTestPreparationRecoveryToGetTestWriterAssignmentResultTestPreparation
 		}
 		u := nextValue
 		u.SetConfirmStopped((*GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport)(obj))
-		nextValue = u
-	case "earlier_version":
-		actual, _ := v.Next.AsEarlierVersion()
-		var obj *GetTestWriterAssignmentResultEarlierVersionFailureTransport
-		if actual != nil {
-			obj = encodeEarlierVersionFailureToGetTestWriterAssignmentResultEarlierVersionFailureTransport(actual)
-		}
-		u := nextValue
-		u.SetEarlierVersion((*GetTestWriterAssignmentResultEarlierVersionFailureTransport)(obj))
 		nextValue = u
 	}
 	res.Next = &nextValue
@@ -99111,15 +98943,6 @@ func encodeTestPreparationRecoveryToGetTestWriterAssignmentResultTestPreparation
 		u := nextValue
 		u.SetConfirmStopped((*GetTestWriterAssignmentResultStoppedCommandsConfirmationTransport)(obj))
 		nextValue = u
-	case "earlier_version":
-		actual, _ := v.Next.AsEarlierVersion()
-		var obj *GetTestWriterAssignmentResultEarlierVersionFailureTransport
-		if actual != nil {
-			obj = encodeEarlierVersionFailureToGetTestWriterAssignmentResultEarlierVersionFailureTransport2(actual)
-		}
-		u := nextValue
-		u.SetEarlierVersion((*GetTestWriterAssignmentResultEarlierVersionFailureTransport)(obj))
-		nextValue = u
 	}
 	res.Next = &nextValue
 
@@ -99188,15 +99011,6 @@ func encodeTestPreparationRecoveryToReportTestsFinishedResultTestPreparationReco
 		u := nextValue
 		u.SetConfirmStopped((*ReportTestsFinishedResultStoppedCommandsConfirmationTransport)(obj))
 		nextValue = u
-	case "earlier_version":
-		actual, _ := v.Next.AsEarlierVersion()
-		var obj *ReportTestsFinishedResultEarlierVersionFailureTransport
-		if actual != nil {
-			obj = encodeEarlierVersionFailureToReportTestsFinishedResultEarlierVersionFailureTransport(actual)
-		}
-		u := nextValue
-		u.SetEarlierVersion((*ReportTestsFinishedResultEarlierVersionFailureTransport)(obj))
-		nextValue = u
 	}
 	res.Next = &nextValue
 
@@ -99264,15 +99078,6 @@ func encodeTestPreparationRecoveryToReportTestsFinishedResultTestPreparationReco
 		}
 		u := nextValue
 		u.SetConfirmStopped((*ReportTestsFinishedResultStoppedCommandsConfirmationTransport)(obj))
-		nextValue = u
-	case "earlier_version":
-		actual, _ := v.Next.AsEarlierVersion()
-		var obj *ReportTestsFinishedResultEarlierVersionFailureTransport
-		if actual != nil {
-			obj = encodeEarlierVersionFailureToReportTestsFinishedResultEarlierVersionFailureTransport2(actual)
-		}
-		u := nextValue
-		u.SetEarlierVersion((*ReportTestsFinishedResultEarlierVersionFailureTransport)(obj))
 		nextValue = u
 	}
 	res.Next = &nextValue
