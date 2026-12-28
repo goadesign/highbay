@@ -493,12 +493,9 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	assert.Equal(t, base, productionBuildGit(t, repo, "rev-parse", "HEAD"))
 	const spec = "docs/design/alpha.md"
 	const model = "diagram/model/model.go"
-	proposedModel := strings.Replace(files[model], "Views(func() {", `Views(func() {
-		SystemContextView(Sys, "context", "System context", func() { AddAll() })`, 1)
-	require.NotEqual(t, files[model], proposedModel)
 	writeWorkspaceFiles(t, draft.DraftFolder, map[string]string{
 		spec:  files[spec] + "\nThe dashboard reports accepted pings.\n",
-		model: proposedModel,
+		model: studioModelWithContext(t, files[model]),
 	})
 
 	refresh, err := cp.RefreshStory(guide)
@@ -530,6 +527,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 	require.NotNil(t, studio.ProposalArchitecture)
 	assert.EqualValues(t, "missing", studio.ProposalArchitecture.Original.SystemContext)
 	assert.EqualValues(t, "present", studio.ProposalArchitecture.Original.Services)
+	assert.EqualValues(t, "present", studio.ProposalArchitecture.Proposed.SystemContext)
 	assert.Equal(t, []string{"context"}, studio.ProposalArchitecture.SystemContextViewKeys)
 	assert.Equal(t, []string{"containers"}, studio.ProposalArchitecture.ServicesViewKeys)
 	checked, known := studio.ProposalArchitecture.InheritedImports.AsChecked()
@@ -563,6 +561,7 @@ func TestAdoptionSeedsTestModuleBeforeFirstBuild(t *testing.T) {
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/changes/confirm", strings.NewReader(body))
 		request.Header.Set("Authorization", "Bearer user")
 		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)
 		return response

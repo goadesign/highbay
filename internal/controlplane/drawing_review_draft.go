@@ -42,27 +42,6 @@ func (c *ControlPlane) RefreshDrawingReview(
 	return c.refreshStory(ctx, drawingReviewRefreshTarget(p.ChangeID))
 }
 
-// drawingReviewRefreshStates makes a running or failed evaluation visible to
-// Work's version polling even when the review proposal itself did not change.
-func (c *ControlPlane) drawingReviewRefreshStates(owner string) map[string]string {
-	dir, device, inode := c.currentWorkspaceTarget()
-	c.storyRefreshMu.Lock()
-	defer c.storyRefreshMu.Unlock()
-	var states map[string]string
-	for key, op := range c.storyRefreshes {
-		target, scoped := key.source.(drawingReviewRefreshTarget)
-		if !scoped || key.owner != owner || key.workspaceDir != dir ||
-			key.workspaceDev != device || key.workspaceIno != inode {
-			continue
-		}
-		if states == nil {
-			states = make(map[string]string)
-		}
-		states[string(target)] = op.state
-	}
-	return states
-}
-
 // drawingReviewDraftFor reauthorizes the owner, the current feature holding
 // the repair, the named checkout and the absence of a landing. Its editable
 // source is separate from the committed baseline. The caller holds c.mu.

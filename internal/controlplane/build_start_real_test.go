@@ -120,6 +120,32 @@ func TestStartBuildPreSaveInspectRefusals(t *testing.T) {
 func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 	t.Parallel()
 	type afterReadKey struct{}
+	const model = "diagram/model/model.go"
+	const story = "design/stories/flows.go"
+	projectDesign := studioTwoServiceFiles()
+	projectDesign[model] = studioModelWithContext(t, projectDesign[model])
+	draftDesign := maps.Clone(projectDesign)
+	draftDesign[story] = strings.Replace(projectDesign[story], "Alpha recorded item", "Alpha reports the saved ping", 1)
+	goMod, goSum := studioManifests(t)
+	commitProjectDesign := func(t *testing.T, repo string) {
+		t.Helper()
+		writeWorkspaceFiles(t, repo, projectDesign)
+		productionBuildGit(t, repo, "add", "--", "design", "diagram", "docs", "services")
+		productionBuildGit(t, repo, "commit", "-m", "Commit the existing project design")
+	}
+	// Evaluate the same authored draft and resolve its service locations once.
+	// Each case still opens its own checkout and reads its own committed baseline.
+	seedRepo, _, seed := newStudioBuildHarness(t)
+	commitProjectDesign(t, seedRepo)
+	seedCommit := productionBuildGit(t, seedRepo, "rev-parse", "HEAD")
+	evaluated, plan, err := seed.evaluateSystemPackagePlanAt(t.Context(), seedRepo, "", seedCommit, "",
+		designeval.SystemSnapshot{Authored: draftDesign, Manifests: map[string]string{"go.mod": goMod, "go.sum": goSum}},
+	)
+	require.NoError(t, err)
+	require.NoError(t, seed.resolveProposalServices(t.Context(), seedRepo, "", seedCommit, "design", evaluated))
+	require.Equal(t, designeval.OutcomeSucceeded, evaluated.Outcome)
+	require.Nil(t, plan.Failure)
+	draftDesign["go.sum"] = goSum
 	// savePassed saves passing first-use checks for target, with scan as the
 	// service-import outcome and findings as the imports it found.
 	savePassed := func(
@@ -223,24 +249,34 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 			repo, team, cp := newStudioBuildHarness(t, func(opts *Options) {
 				opts.ObserveWorkspace = func(ctx context.Context, dir string) (WorkspaceObservation, error) {
 					view, err := ObserveLocalWorkspace(ctx, dir)
-					view.Inspection.Class = repoclass.ClassGoaGoldenPath
 					if after, ok := ctx.Value(afterReadKey{}).(func()); ok && err == nil {
 						after()
 					}
 					return view, err
 				}
 			})
+			commitProjectDesign(t, repo)
 			user := asCaller(studioOwner, CallerUser)
+			guide := asCaller(studioOwner, CallerGuide)
 			_, c0, err := cp.inspectAdoption(user)
 			require.NoError(t, err)
+			require.Equal(t, repoclass.ClassGoaGoldenPath, c0.Class)
 			savePassed(t, cp, c0, importsChecked, nil)
 			brief, err := cp.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
 				Progress: "start", SubmissionKey: "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d", Commit: c0.Commit,
-				Brief: "Add an alpha report.", Attachments: []*genhighbay.TeamMessageAttachment{},
+				Brief: "Describe the saved Alpha ping in the example.", Attachments: []*genhighbay.TeamMessageAttachment{},
 			})
 			require.NoError(t, err)
 			cp.work.wait(checkWork)
-			card := confirmTwoServiceBuild(t, cp, repo, brief.ChangeID)
+			opened, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: brief.ChangeID})
+			require.NoError(t, err)
+			key, op := prepareStudioDraftFixture(t, cp, brief.ChangeID, string(c0.Commit),
+				draftDesign, goMod, evaluated.DesignDeps, evaluated)
+			op.entryDir = "design"
+			op.packagePlan = plan
+			card := confirmStudioDraftFixture(t, cp, key, op, genhighbay.ProposeChangePayload{
+				ChangeID: brief.ChangeID, OutcomesRevision: opened.Revision, Analysis: studioCP1Analysis(),
+			})
 			// The project moves to C1 after the agreement.
 			productionBuildGit(t, repo, "commit", "--allow-empty", "-m", "Next commit")
 			_, c1, err := cp.inspectAdoption(user)

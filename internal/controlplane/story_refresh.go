@@ -99,6 +99,9 @@ type (
 		// reading_draft without making an operation active. It is empty when
 		// neither is in progress.
 		Step genhighbay.DesignCheckStep `json:"step,omitempty"`
+		// DrawingReviews lets the page notice each separate drawing review's
+		// evaluation state before its proposal changes.
+		DrawingReviews map[string]string `json:"drawing_reviews,omitempty"`
 	}
 
 	// storyRefreshOp holds the in-memory state of one Story refresh operation.
@@ -395,7 +398,8 @@ func (c *ControlPlane) GetStoryRefresh(ctx context.Context) (*genhighbay.StoryRe
 // storyEvaluation returns what the change list's version covers of owner's
 // current Story evaluation for the bound workspace, together with whether the
 // operation matches the current draft provenance read alongside the list. It
-// reads the same slot GetStoryRefresh reads, without starting anything.
+// reads the ordinary draft and its separate drawing reviews together,
+// without starting anything.
 func (c *ControlPlane) storyEvaluation(
 	owner string, provenance madeFromRecord, madeFromFound bool,
 ) (storyEvaluationVersion, bool) {
@@ -403,21 +407,30 @@ func (c *ControlPlane) storyEvaluation(
 	key := storyRefreshKey{owner: owner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
 	c.storyRefreshMu.Lock()
 	defer c.storyRefreshMu.Unlock()
+	version := storyEvaluationVersion{State: storyRefreshStateNone}
+	for candidate, review := range c.storyRefreshes {
+		target, scoped := candidate.source.(drawingReviewRefreshTarget)
+		if !scoped || candidate.owner != owner || candidate.workspaceDir != wsDir ||
+			candidate.workspaceDev != wsDev || candidate.workspaceIno != wsIno {
+			continue
+		}
+		if version.DrawingReviews == nil {
+			version.DrawingReviews = make(map[string]string)
+		}
+		version.DrawingReviews[string(target)] = review.state
+	}
 	reading := c.storyRefreshAdmissions[key] > 0
 	op := c.storyRefreshes[key]
 	if op == nil {
-		version := storyEvaluationVersion{State: storyRefreshStateNone}
 		if reading {
 			version.Step = designCheckReadingDraft
 		}
 		return version, false
 	}
-	version := storyEvaluationVersion{
-		OpID:           op.id,
-		State:          op.state,
-		EvalOutcome:    op.evalOutcome,
-		SnapshotDigest: op.snapshotDigest,
-	}
+	version.OpID = op.id
+	version.State = op.state
+	version.EvalOutcome = op.evalOutcome
+	version.SnapshotDigest = op.snapshotDigest
 	switch {
 	case op.state == storyRefreshStateRunning:
 		version.Step = op.step

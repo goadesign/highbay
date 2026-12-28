@@ -517,6 +517,15 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	drawingState, _ := cp.proposalOpState(withRepair, cp.team.Owner, started.ChangeID, wsDir, wsDev, wsIno)
 	assert.Equal(t, storyRefreshStateFailed, ordinaryState)
 	assert.Equal(t, storyRefreshStateRunning, drawingState)
+	beforeRefreshResult, err := cp.ListChanges(user)
+	require.NoError(t, err)
+	cp.storyRefreshMu.Lock()
+	cp.storyRefreshes[repairKey].state = storyRefreshStateFailed
+	cp.storyRefreshMu.Unlock()
+	afterRefreshResult, err := cp.ListChanges(user)
+	require.NoError(t, err)
+	assert.NotEqual(t, beforeRefreshResult.Version, afterRefreshResult.Version,
+		"the owner's page sees a drawing refresh finish even before it changes a proposal")
 	cp.storyRefreshMu.Lock()
 	delete(cp.storyRefreshes, ordinaryKey)
 	delete(cp.storyRefreshes, repairKey)

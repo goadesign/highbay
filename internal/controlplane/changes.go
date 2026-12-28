@@ -418,12 +418,10 @@ func (c *ControlPlane) readProjectChanges(
 	// target. The Change Card's last merge stays the one Highbay recorded.
 	placed := projectBuild.withObservedMerge(heldMerge)
 	landed := placed.hasLanding()
-	// init_project holds the workspace for as long as it prepares the
-	// starter, which takes minutes. The two reads below look at the
-	// workspace and would wait for it, so the list would stop answering
-	// just when the page shows the initialization's progress. No project
-	// exists to approve or to evaluate a Story for until it ends. initGate,
-	// held above, makes this look at the phase and those reads one step.
+	// init_project holds the workspace while it prepares the starter.
+	// Keep workspace reads, including design refresh state, in the
+	// non-initializing path so the page can still poll for progress.
+	// initGate keeps initialization from starting during those reads.
 	initializing := c.initPhase.Load()
 	approvalAvailable := false
 	var adoption string
@@ -708,7 +706,6 @@ func (c *ControlPlane) readProjectChanges(
 		Team               *genhighbay.TeamSnapshot                `json:"team"`
 		PersonQuestions    []*genhighbay.PersonQuestionRequest     `json:"person_questions,omitempty"`
 		StoryEvaluation    storyEvaluationVersion                  `json:"story_evaluation"`
-		DrawingReviews     map[string]string                       `json:"drawing_reviews,omitempty"`
 		LiveTarget         liveTargetVersion                       `json:"live_target"`
 		Initializing       *string                                 `json:"initializing,omitempty"`
 		DraftState         *string                                 `json:"draft_state,omitempty"`
@@ -722,7 +719,7 @@ func (c *ControlPlane) readProjectChanges(
 		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
 		Activity           []*genhighbay.WorkspaceActivity         `json:"activity,omitempty"`
-	}{ViewsPageScriptSHA256, adoption, testRepair, migration, state.testerRecovery, state.copyUpdates, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, baselineLayoutVer, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.drawingReviewRefreshStates(owner), c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+	}{ViewsPageScriptSHA256, adoption, testRepair, migration, state.testerRecovery, state.copyUpdates, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, baselineLayoutVer, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, targetWire, agreements, requiredFixes, checkable, unreadableNames, unknown, state.activity})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
