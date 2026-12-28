@@ -2,7 +2,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Outcome } from "../../transport";
 import type { IgnoredCollisionPage, Operations } from "../../types";
-import { Button, FileReviewPager, FileReviewRows, LinkButton, useFocusOnRemoval } from "../../ui";
+import { Button, FileReviewPager, FileReviewRows, LinkButton, useFocusOnRemoval, type ActionAvailability } from "../../ui";
 import type { WorkspaceRequest } from "../../workspace-route";
 
 interface PathPosition {
@@ -26,7 +26,9 @@ interface IgnoredCollisionPathsProps {
   observation: string;
   operation: "update" | "branch switch";
   request: WorkspaceRequest;
-  busy: boolean;
+  // availability separates transient reconnects (keep focus, ignore clicks) and
+  // lasting session unavailability from an active working-copy recheck.
+  availability: ActionAvailability;
   paused: boolean;
   checking: boolean;
   returnFocusTo: React.RefObject<HTMLElement | null>;
@@ -43,9 +45,10 @@ export function IgnoredCollisionPaths(props: IgnoredCollisionPathsProps) {
     ref={recoverFocus}><IgnoredPathDisclosure {...props} /></div>;
 }
 
-// IgnoredPathDisclosure reopens the first live page after each owner recheck.
+// IgnoredPathDisclosure reopens the first live page after each owner recheck
+// and returns focus to the top range or retry link after trailing page turns.
 function IgnoredPathDisclosure({
-  targetID, reviewID, savedCount, observation, operation, request, busy, paused, checking,
+  targetID, reviewID, savedCount, observation, operation, request, availability, paused, checking,
 }: IgnoredCollisionPathsProps) {
   const disclosureID = useId();
   const [expanded, setExpanded] = useState(false);
@@ -119,10 +122,11 @@ function IgnoredPathDisclosure({
     previous: displayedPosition,
   } : undefined;
   const multiPage = previous !== undefined || nextPosition !== undefined;
-  const pagerBusy = busy || fetching;
+  const pagerBusy = checking || fetching;
 
   return <>
-    <LinkButton variant="text" aria-controls={disclosureID} aria-expanded={expanded} disabled={busy}
+    <LinkButton variant="text" aria-controls={disclosureID} aria-expanded={expanded}
+      availability={availability} aria-disabled={checking || undefined}
       onClick={() => {
         if (!expanded) {
           returnToTop.current = false;
@@ -149,19 +153,20 @@ function IgnoredPathDisclosure({
           offset={displayedPosition.offset} shown={current.result.paths.length} total={current.result.total} unit="path"
           navigation={{
             busy: pagerBusy,
+            availability,
             onPrevious: previous === undefined ? undefined : () => turnPage(previous, false),
             onNext: nextPosition === undefined ? undefined : () => turnPage(nextPosition, false),
           }} /> : null}
         {current.result.paths.length === 0 ? null : <FileReviewRows label="Ignored paths"
-          files={current.result.paths.map((path) => ({ key: path, name: path }))} disabled={busy} />}
+          files={current.result.paths.map((path) => ({ key: path, name: path }))} />}
         {nextPosition === undefined ? null : <div className="build-copy-paths-tail">
-          <Button variant="secondary" aria-disabled={pagerBusy || undefined}
-            onClick={pagerBusy ? undefined : () => turnPage(nextPosition, true)}>Next paths</Button>
+          <Button variant="secondary" availability={availability} aria-disabled={pagerBusy || undefined}
+            onClick={() => turnPage(nextPosition, true)}>Next paths</Button>
         </div>}
       </> : <>
         <p role="status">{fetching ? "Loading current ignored paths…" : current.message}</p>
-        <LinkButton ref={retry} variant="text" aria-disabled={pagerBusy || undefined}
-          onClick={pagerBusy ? undefined : () => {
+        <LinkButton ref={retry} variant="text" availability={availability} aria-disabled={pagerBusy || undefined}
+          onClick={() => {
             returnToTop.current = false;
             returnOrigin.current = null;
             select({ observation, position: { offset: 0 } });

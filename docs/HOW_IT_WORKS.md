@@ -672,8 +672,9 @@ committed design only after you start a request or a migration on the current
 commit. Before that, **Goa source** and **Design doc** show the committed
 files, and the other views say what starts the check. When the model has a
 System context diagram, the **System** page in **Design doc** adds the first
-one unless the document already includes it. To show a Landscape in the
-document, use a Markdown image with its Model view key, such as
+one unless the document already includes it. The image path
+`diagrams/system-context.svg` refers to that System context diagram. To show a
+Landscape in the document, use a Markdown image with its Model view key, such as
 `![Order region](diagrams/order-region.svg)`.
 
 In **Design doc**, **Repository docs** lists the Markdown committed at the

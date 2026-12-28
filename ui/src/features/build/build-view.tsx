@@ -148,13 +148,16 @@ interface BuildViewProps {
   recovery?: BuildRecovery;
   controls?: BuildRunControls;
   availability: WorkspaceActionAvailability;
+  // actionAvailability governs read-only workspace actions such as opening
+  // working-copy files or ignored paths, independent of pending Build mutations.
+  actionAvailability: WorkspaceActionAvailability;
 }
 
 // BuildTestFindings presents the problems Highbay found in the build's submitted tests.
-export function BuildTestFindings({ findings, error, busy, onRetry, onMessageTester }: {
+export function BuildTestFindings({ findings, error, availability, onRetry, onMessageTester }: {
   findings: readonly string[];
   error?: string;
-  busy: boolean;
+  availability: WorkspaceActionAvailability;
   onRetry: () => void;
   onMessageTester?: () => void;
 }) {
@@ -162,11 +165,11 @@ export function BuildTestFindings({ findings, error, busy, onRetry, onMessageTes
     <h3>Test check findings</h3>
     {error === undefined ? <ul>{findings.map((finding, index) => <li key={index}>{renderMessageMarkdown(finding, { softBreak: "space" })}</li>)}</ul> : <>
       <p role="alert">{error}</p>
-      <Button variant="secondary" disabled={busy} onClick={onRetry}>Retry reading test findings</Button>
+      <Button variant="secondary" availability={availability} onClick={onRetry}>Retry reading test findings</Button>
     </>}
     {onMessageTester === undefined ? null : (
       <div className="workspace-actions">
-        <Button variant="secondary" disabled={busy} onClick={onMessageTester}>Message Tester</Button>
+        <Button variant="secondary" availability={availability} onClick={onMessageTester}>Message Tester</Button>
       </div>
     )}
   </section>;
@@ -381,7 +384,7 @@ export function BuildView({
   offline = false, workerActions, activityFocusHandle, onActivityFocused,
   serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
   onVerifyNow, onApproveStartup, onMessageTester, copyReviews, files, onReviewFiles, verdict, addWaiting, agreedDesign,
-  testFeedback, notice, checkNotice, testerRecovery, onRetryRead, recovery, controls, availability,
+  testFeedback, notice, checkNotice, testerRecovery, onRetryRead, recovery, controls, availability, actionAvailability,
 }: BuildViewProps) {
   const busy = availability !== "available";
   // manualSelection is the row the person chose; focusPinned is the row
@@ -826,7 +829,7 @@ export function BuildView({
             return <BuildCopyReview key={review.id} review={review} targetID={copyReviews.targetID} request={copyReviews.request}
               workerName={selectedCopy ? undefined : roleName} workerRole={tester ? "Tester" : "Builder"}
               checkFor={copyReviews.requests.length > 1 ? roleName : undefined}
-              paused={paused} busy={busy || offline} offline={offline} checking={copyReviews.checking === review.id}
+              paused={paused} availability={availability} readAvailability={actionAvailability} checking={copyReviews.checking === review.id}
               unconfirmed={copyReviews.unconfirmed?.reviewID === review.id ? copyReviews.unconfirmed.message : undefined}
               onCheck={() => copyReviews.recheck(review.id)}
               onOpenPath={serviceKey === undefined || onReviewFiles === undefined || !canOpenPath ? undefined

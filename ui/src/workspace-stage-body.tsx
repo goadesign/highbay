@@ -33,11 +33,10 @@ import { WalkView } from "./features/walk/walk-view";
 import type { CorrectionRow } from "./domain/corrections";
 import { WorkspaceProposalFeedback } from "./workspace-proposal-feedback";
 import { InspectView } from "./features/inspect/inspect-view";
-import { TechnicalDetails } from "./ui/technical-details";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
-  AgentDiscoveryNotice, Button, DesignMarkdown, ExternalBranchRecoveryLink, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
+  AgentDiscoveryNotice, Button, DesignMarkdown, ExternalBranchRecoveryLink, LaunchChoicesBox, TechnicalDetails, WorkspaceLink, WorkspaceStage,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";

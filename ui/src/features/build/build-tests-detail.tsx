@@ -32,10 +32,11 @@ type CopyFeedback = { kind: "copied" | "failed" } |
   { kind: "manual"; value: string; opener: HTMLButtonElement };
 
 // BuildTestsDetail renders the Acceptance tests stage detail panel and keeps
-// keyboard focus on its heading if Prepare tests again unmounts after retry.
+// keyboard focus on its heading (or the surviving detail panel heading if this
+// row unmounts on the same build) when Prepare tests again leaves the page.
 export function BuildTestsDetail({
   projectName, statusMark, rowDescription, testerStatus, prepareTests, testerRecovery, testerRole,
-  testerActivity, testerBlocker, hasWorkerReport = false, hasRecovery, paused, offline, busy, availability,
+  testerActivity, testerBlocker, hasWorkerReport = false, hasRecovery, paused, availability,
   checkedStatusNote, serviceTitles, testFeedback, onFocusAgent, onMessageTester, workerControls,
 }: {
   projectName?: string;
@@ -50,8 +51,6 @@ export function BuildTestsDetail({
   hasWorkerReport?: boolean;
   hasRecovery: boolean;
   paused: boolean;
-  offline: boolean;
-  busy: boolean;
   availability: WorkspaceActionAvailability;
   checkedStatusNote?: string;
   serviceTitles?: ReadonlyMap<string, string>;
@@ -62,7 +61,7 @@ export function BuildTestsDetail({
   selectedRow?: BuildStageListItem;
 }) {
   const testsHeading = useRef<HTMLHeadingElement>(null);
-  const recoverTestsFocus = useFocusOnRemoval(testsHeading);
+  const recoverTestsFocus = useFocusOnRemoval(testsHeading, "#build-stage-detail h2");
   const role = testerRole;
   // As for a Builder, a waiting Tester says why in its terminal row.
   const wait = testerStatus.ready ? undefined : workerWait(testerBlocker);
@@ -146,7 +145,7 @@ export function BuildTestsDetail({
       {onMessageTester === undefined || testerStatus.ready ||
         !testerTakesMessage(role, testerStatus, paused, testerRecovery !== undefined) ? null : (
         <div className="workspace-actions">
-          <Button variant="secondary" disabled={offline || busy} onClick={() => onMessageTester(role)}>Message</Button>
+          <Button variant="secondary" availability={availability} onClick={() => onMessageTester(role)}>Message</Button>
         </div>
       )}
       {wait === undefined ? null : <p className="build-detail-note">{describeWorkerWait(wait, false, serviceTitles)}</p>}

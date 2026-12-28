@@ -4,7 +4,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild } from "./features/build/build-view";
-import { formatVersion } from "./features/project/update-view";
+import { workspaceReload } from "./features/project/update-view";
 import { unsentProposalAnswers } from "./features/proposal/proposal-answer-drafts";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
@@ -601,8 +601,6 @@ function openWorkspace(
     const reloadInBar = sessionStatus === "active" && sessionState.buildChanged && workspace !== null && session !== null;
     const shownSubjectError = address.kind === "project-design" ? currentDesign.state.error : subjectError;
     const designReload = designReloadNotice(shownSubjectError, reloadInBar);
-    const updated = sessionState.updateProgress?.kind === "ready"
-      ? `Highbay ${formatVersion(sessionState.updateProgress.version)} is running. ` : "";
     // Render notices with the workspace so a single pass updates Reload,
     // the replacement banner and the reconnect strip.
     const noticesPortal = createPortal(<WorkspaceNotices
@@ -767,13 +765,9 @@ function openWorkspace(
     });
 
     viewRoot.render(
-      <WorkspaceReloadContext.Provider value={reloadInBar ? {
-        run: drafts.offerReload,
-        message: designReload !== undefined ? updated + (address.kind === "project-design"
-          ? "Reload this page to open Current design." : "Reload this page to open this design.")
-          : showReconnectBanner ? (updated || "Highbay was updated. ") + "Reload this page to continue."
-          : updated + "Reload this page before sending changes.",
-      } : undefined}>
+      <WorkspaceReloadContext.Provider value={reloadInBar ? workspaceReload(
+        sessionState.updateProgress, showReconnectBanner, designReload && address.kind, drafts.offerReload,
+      ) : undefined}>
         {noticesPortal}
         <WorkspaceBar
           project={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
