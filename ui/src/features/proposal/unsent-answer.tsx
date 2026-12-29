@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button, ProjectChannelAudience, WorkspaceLink, WorkspaceWriteButton } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { clearProposalAnswer, proposalAnswerDiscardChanged, proposalAnswerDiscardFailure,
@@ -8,11 +8,15 @@ type EarlierDraftDelivery =
   | { kind: "sent" }
   | { kind: "failed" }
   | { kind: "delivery_unknown"; message: string };
-type EarlierDraftState = "idle" | "sending" | "send_failed" | "discard_failed" | "changed" | "sent" | "discarded" |
+type EarlierDraftState = "idle" | "sending" | "send_failed" | "discard_failed" | "changed" | "sent" |
   Extract<EarlierDraftDelivery, { kind: "delivery_unknown" }>;
+// EarlierDraftResult is what happened to the saved text the reader acted on.
+type EarlierDraftResult = { stored: string | undefined; state: EarlierDraftState };
 
 // UnsentAnswer lets the reader recover a draft that does not belong in a current editor.
-export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabled, onNavigate, onSend }: {
+// It stays mounted while its draft is saved, also when another editor replaces the text.
+// onSettled rereads the saved drafts, which removes the card once its draft is gone.
+export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabled, onNavigate, onSend, onSettled }: {
   draft: ProposalAnswerDraft;
   removed: boolean;
   currentRevision: string;
@@ -20,52 +24,69 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
   disabled: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
   onSend: (draft: ProposalAnswerDraft) => Promise<EarlierDraftDelivery>;
+  onSettled: () => void;
 }) {
   const questionID = useId();
   const audienceID = useId();
   const card = useRef<HTMLElement>(null);
   const earlierLink = useRef<HTMLAnchorElement>(null);
-  const [state, setState] = useState<EarlierDraftState>("idle");
-  if (state === "discarded") return null;
+  const [result, setResult] = useState<EarlierDraftResult>({ stored: draft.stored, state: "idle" });
+  const latest = useRef(result);
+  useEffect(() => { latest.current = result; }, [result]);
+  // A result describes only the text it was about. The notice that a newer
+  // draft was kept stays until the reader acts on that draft.
+  if (result.stored !== draft.stored) {
+    setResult({ stored: draft.stored, state: result.state === "changed" ? "changed" : "idle" });
+  }
+  const { state } = result;
+  const setState = (next: EarlierDraftState) => setResult({ stored: draft.stored, state: next });
   const sent = state === "sent";
-  const replaced = state === "changed";
   const problem = state === "discard_failed" ? proposalAnswerDiscardFailure
       : state === "send_failed" ? "Highbay could not send the message. Try again."
         : typeof state === "object" ? state.message : undefined;
   const discard = () => {
-    const result = clearProposalAnswer(draft);
-    if (sent) {
-      if (result !== "blocked") setState("discarded");
-    } else {
-      if (result === "changed") (earlierLink.current ?? card.current)?.focus({ preventScroll: true });
-      setState(result === "blocked" ? "discard_failed" : result === "changed" ? "changed" : "discarded");
+    const outcome = clearProposalAnswer(draft);
+    if (outcome === "blocked") {
+      if (!sent) setState("discard_failed");
+      return;
     }
+    // Move off Discard, so pressing it again cannot remove the newer draft.
+    if (outcome === "changed" && !sent) {
+      (earlierLink.current ?? card.current)?.focus({ preventScroll: true });
+      setState("changed");
+    }
+    onSettled();
   };
   async function send() {
     if (disabled || state === "sending" || sent) return;
-    setState("sending");
+    const attempt: EarlierDraftResult = { stored: draft.stored, state: "sending" };
+    latest.current = attempt;
+    setResult(attempt);
     const delivery = await onSend(draft);
-    if (delivery.kind === "sent") {
-      setState(clearProposalAnswer(draft) === "blocked" ? "sent" : "discarded");
-    } else setState(delivery.kind === "delivery_unknown" ? delivery : "send_failed");
+    // The draft changed while the message was on its way, so this answer is
+    // not about the draft shown now, even if its text is the same again.
+    if (latest.current !== attempt) return;
+    if (delivery.kind !== "sent") setState(delivery.kind === "delivery_unknown" ? delivery : "send_failed");
+    else if (clearProposalAnswer(draft) === "blocked") setState("sent");
+    else onSettled();
   }
   return (
     <section ref={card} tabIndex={-1} className="proposal-section unsent-answer" aria-label="Saved answer draft">
       <p className="overview-status">{removed ? "The Architect removed this question." : "You drafted this answer on an earlier proposal."}</p>
       {draft.question === undefined ? null : <strong id={questionID}>{draft.question}</strong>}
-      {replaced ? null : <UnsentAnswerQuote words={draft.words} describedBy={draft.question === undefined ? undefined : questionID} />}
+      <UnsentAnswerQuote words={draft.words} describedBy={draft.question === undefined ? undefined : questionID} />
       {sent ? <p role="status">Sent to the Architect. This browser couldn’t clear the draft, so it may reappear when you reopen this proposal.</p>
-        : replaced ? null : <ProjectChannelAudience id={audienceID} notify="Architect and anyone you @mention" />}
+        : <ProjectChannelAudience id={audienceID} notify="Architect and anyone you @mention" />}
       <div className="workspace-actions">
         {draft.revision === currentRevision ? null : <WorkspaceLink ref={earlierLink} variant="quiet"
           address={{ kind: "change", id: changeID, proposal: { revision: draft.revision, saved: true } }}
           onNavigate={onNavigate}>Read the earlier proposal</WorkspaceLink>}
-        {sent || replaced ? null : <WorkspaceWriteButton variant="secondary" disabled={disabled || state === "sending"} aria-describedby={audienceID} onClick={() => void send()}>
+        {sent ? null : <WorkspaceWriteButton variant="secondary" disabled={disabled || state === "sending"} aria-describedby={audienceID} onClick={() => void send()}>
           {state === "sending" ? "Sending…" : "Send as a new message"}
         </WorkspaceWriteButton>}
-        {replaced ? null : <Button variant="ghost" disabled={state === "sending"} onClick={discard}>Discard draft</Button>}
+        <Button variant="ghost" disabled={state === "sending"} onClick={discard}>Discard draft</Button>
       </div>
-      {replaced ? <p className="overview-status" role="status">{proposalAnswerDiscardChanged}</p> : null}
+      {state === "changed" ? <p className="overview-status" role="status">{proposalAnswerDiscardChanged}</p> : null}
       {problem === undefined ? null : <p className="workspace-error" role="alert">{problem}</p>}
     </section>
   );

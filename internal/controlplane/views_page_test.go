@@ -713,18 +713,30 @@ if (!input.keep) {
   expect(changed.doc.activeElement === staleDiscard && changed.text(draftCard + " .unsent-answer-words") === words,
     "the reader was no longer showing the original draft at Discard");
   changed.win.localStorage.setItem(key, replacement);
-  staleDiscard.click();
-  expect(changed.win.localStorage.getItem(key) === replacement, "discard removed or changed the replacement bytes");
-  await until(() => {
+  const redraw = (tab) => {
+    for (const hidden of [true, false]) {
+      Object.defineProperty(tab.doc, "hidden", { configurable: true, value: hidden });
+      Object.defineProperty(tab.doc, "visibilityState", { configurable: true, value: hidden ? "hidden" : "visible" });
+      tab.doc.dispatchEvent(new tab.win.Event("visibilitychange"));
+    }
+  };
+  const keptNewerDraft = () => {
     const status = originalArticle.querySelector('[role="status"]');
-    return status?.isConnected && status.textContent === "The newer draft is still saved." &&
-      !status.closest('[hidden], [aria-hidden="true"]') && changed.win.getComputedStyle(status).display !== "none";
-  }, "the original article did not show that the newer draft was kept while refresh was held");
-  const earlierProposal = changed.$(draftCard + " a");
-  expect(earlierProposal?.textContent === "Read the earlier proposal" && changed.doc.activeElement === earlierProposal,
-    "discard did not return focus to the earlier proposal link");
-  expect(!changed.$(draftCard + " .unsent-answer-words") && !changed.$(draftCard + ' [role="alert"]') &&
-    !sendDraft(changed) && !answerButton(changed, "Discard draft"), "discard left the old words or actions available");
+    const earlierProposal = originalArticle.querySelector("a");
+    return originalArticle.isConnected && status?.textContent === "The newer draft is still saved." &&
+      !status.closest('[hidden], [aria-hidden="true"]') && changed.win.getComputedStyle(status).display !== "none" &&
+      changed.text(draftCard + " .unsent-answer-words") === replacementWords && !changed.$(draftCard + ' [role="alert"]') &&
+      sendDraft(changed)?.disabled === false && answerButton(changed, "Discard draft")?.disabled === false &&
+      earlierProposal?.textContent === "Read the earlier proposal" && changed.doc.activeElement === earlierProposal;
+  };
+  // The page can redraw in the same moment as the click, and again later.
+  staleDiscard.click();
+  redraw(changed);
+  expect(changed.win.localStorage.getItem(key) === replacement, "discard removed or changed the replacement bytes");
+  await until(keptNewerDraft, "the refused Discard did not show the kept draft, its notice and the earlier proposal link");
+  redraw(changed);
+  await new Promise((resolve) => changed.win.requestAnimationFrame(() => changed.win.requestAnimationFrame(resolve)));
+  expect(keptNewerDraft(), "a redraw lost the kept draft, its notice or the reader's focus");
   const sentDraft = (tab) => tab.sent("POST", postPath).length > 0 || tab.sent("POST", path).length > 0;
   expect(changed.win.localStorage.getItem(key) === replacement && !sentDraft(changed),
     "discard changed the newer draft or posted it");
@@ -736,9 +748,8 @@ if (!input.keep) {
     await control(origin, "act", { key: "revise-again" });
     await control(origin, "release", { key: "GET /change-updates" });
     latestTitle = "Make delivery updates clearer";
-    await until(() => changed.text("main h1") === latestTitle && current.text("main h1") === latestTitle &&
-      changed.text(draftCard + " .unsent-answer-words") === replacementWords,
-      "refreshing the proposal did not show the newer draft");
+    await until(() => changed.text("main h1") === latestTitle && current.text("main h1") === latestTitle && keptNewerDraft(),
+      "refreshing the proposal lost the newer draft, its notice or the reader's focus");
     expect(changed.win.localStorage.getItem(key) === replacement && !sentDraft(changed),
       "refreshing changed the replacement bytes or posted the draft");
   }
@@ -764,6 +775,22 @@ if (!input.keep) {
   const accepted = sending.sent("POST", postPath);
   expect(accepted.length === 1 && accepted[0].body.text === replacementWords && sending.win.localStorage.getItem(key) === latest,
     "delivery changed the newer draft, changed the sent words, or posted twice");
+  // The draft changes and returns to the same words while they are being sent.
+  await control(origin, "hold", { key: postKey });
+  sendDraft(sending).click();
+  await control(origin, "wait-held", { key: postKey });
+  for (const [saved, shown] of [[replacement, replacementWords], [latest, latestWords]]) {
+    sending.win.localStorage.setItem(key, saved);
+    redraw(sending);
+    await until(() => sending.text(draftCard + " .unsent-answer-words") === shown && sendDraft(sending)?.disabled === false,
+      "a draft saved during delivery did not become the one to act on");
+  }
+  await control(origin, "release", { key: postKey });
+  await until(() => sending.sent("POST", postPath).filter(({ status }) => status === 201).length === 2,
+    "the second message was not accepted");
+  await new Promise((resolve) => sending.win.requestAnimationFrame(() => sending.win.requestAnimationFrame(resolve)));
+  expect(sending.win.localStorage.getItem(key) === latest && sending.text(draftCard + " .unsent-answer-words") === latestWords &&
+    sendDraft(sending)?.disabled === false, "a late answer settled a draft saved after the message was sent");
   sending.close();
 
   const restoreAfterDiscard = denyRemoval(current);
