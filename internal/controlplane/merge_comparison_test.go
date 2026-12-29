@@ -27,7 +27,7 @@ func TestPrepareMergeComparisonMatchesNativeMerge(t *testing.T) {
 	base := productionBuildGit(t, f.repo, "rev-parse", "HEAD")
 	f.payload.ExpectedHeadCommit = base
 	_, err := f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
-		ChangeID:       &f.payload.ChangeID,
+		ChangeID:       f.payload.ChangeID,
 		ViewKey:        "containers",
 		ViewLayoutJSON: `{"orders":{"x":80,"y":120}}`,
 	})

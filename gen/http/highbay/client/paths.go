@@ -779,9 +779,9 @@ func SaveDiagramLayoutHighbayPath() string {
 	return "/studio/layout"
 }
 
-// WriteBaselineLayoutHighbayPath returns the URL path to the highbay service write_baseline_layout HTTP endpoint.
-func WriteBaselineLayoutHighbayPath() string {
-	return "/studio/layout/write"
+// SaveCurrentDesignLayoutHighbayPath returns the URL path to the highbay service save_current_design_layout HTTP endpoint.
+func SaveCurrentDesignLayoutHighbayPath() string {
+	return "/studio/layout/current"
 }
 
 // SubmitDesignChangeRequestHighbayPath returns the URL path to the highbay service submit_design_change_request HTTP endpoint.

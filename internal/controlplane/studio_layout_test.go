@@ -1,11 +1,12 @@
-// This file tests System Studio repository_head C4 layout overlays,
-// WriteBaselineLayout worktree safety, per-card diagram/layout.json Git merge
-// commits.
+// This file tests saved diagram arrangements: SaveCurrentDesignLayout writing
+// the project's diagram/layout.json, and the layout a change merges.
 package controlplane
 
 import (
+	"context"
 	"encoding/json"
 	jsonv2 "encoding/json/v2"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -24,10 +25,10 @@ import (
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
-// TestStudioRepositoryHeadAndBaselineLayoutWrite exercises GetStudioSnapshot on
-// a committed 4-layer incidents_v2 repository, baseline_layout.json overlay,
-// dirty_worktree refusal on tracked edits, and clean WriteBaselineLayout write.
-func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
+// TestStudioRepositoryHeadAndLayoutSave exercises GetStudioSnapshot on a
+// committed 4-layer incidents_v2 repository, saves an arrangement of its
+// diagrams, and proposes a change based on the project that has them.
+func TestStudioRepositoryHeadAndLayoutSave(t *testing.T) {
 	t.Parallel()
 
 	repoDir := copyIncidentsRepo(t)
@@ -53,89 +54,37 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	assert.Len(t, *snap.HeadCommit, 40)
 	assert.NotEmpty(t, snap.Flows)
 	assert.NotEmpty(t, snap.Decisions)
-	assert.False(t, snap.BaselineLayoutDirty)
+	require.NotNil(t, snap.LayoutDigest)
 	beforeLayout, err := cp.GetWorkspace(userCtx)
 	require.NoError(t, err)
 	require.NotNil(t, beforeLayout.CurrentDesignSource)
 	assert.EqualValues(t, *snap.HeadCommit, beforeLayout.CurrentDesignSource.Commit)
 	assert.Equal(t, snap.HeadVerified, beforeLayout.CurrentDesignSource.Verified)
 
-	// Save a repository_head C4 layout to baseline_layout.json.
-	savedSnap, err := cp.SaveDiagramLayout(userCtx, &genhighbay.SaveDiagramLayoutPayload{
+	// The saved arrangement is in the project folder, the next snapshot shows
+	// it, and the workspace tells the page to read that snapshot.
+	saved, err := cp.SaveCurrentDesignLayout(userCtx, &genhighbay.SaveCurrentDesignLayoutPayload{
+		HeadCommit:     genhighbay.RepositoryCommit(*snap.HeadCommit),
+		LayoutDigest:   *snap.LayoutDigest,
 		ViewKey:        "containers",
 		ViewLayoutJSON: `{"intake":{"x":140,"y":280},"correlator":{"x":560,"y":280}}`,
 	})
 	require.NoError(t, err)
-	assert.True(t, savedSnap.BaselineLayoutDirty)
-	assert.Contains(t, savedSnap.LayoutJSON, `"intake"`)
-
-	// Tracked working-tree edits refuse WriteBaselineLayout with dirty_worktree.
-	readmePath := filepath.Join(repoDir, "go.mod")
-	origGoMod, err := os.ReadFile(readmePath)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(readmePath, append(origGoMod, []byte("\n// local edit\n")...), 0o600))
-
-	_, err = cp.WriteBaselineLayout(userCtx)
-	var dirtyErr *goa.ServiceError
-	require.ErrorAs(t, err, &dirtyErr)
-	assert.Equal(t, "dirty_worktree", dirtyErr.GoaErrorName())
-	assert.Contains(t, dirtyErr.Error(), "before writing diagram/layout.json:")
-
-	// Restoring the tracked file while an in-progress Git merge exists still
-	// refuses WriteBaselineLayout with dirty_worktree rather than an undeclared error.
-	require.NoError(t, os.WriteFile(readmePath, origGoMod, 0o600))
-	mergeHeadPath := strings.TrimSpace(productionBuildGit(t, repoDir, "rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD"))
-	require.NoError(t, os.WriteFile(mergeHeadPath, []byte(*snap.HeadCommit+"\n"), 0o600))
-	_, err = cp.WriteBaselineLayout(userCtx)
-	var inProgressErr *goa.ServiceError
-	require.ErrorAs(t, err, &inProgressErr)
-	assert.Equal(t, "dirty_worktree", inProgressErr.GoaErrorName())
-	assert.Contains(t, inProgressErr.Error(), "before writing diagram/layout.json.")
-	require.NoError(t, os.Remove(mergeHeadPath))
-
-	// With tracked files clean and no Git operation active, WriteBaselineLayout writes diagram/layout.json.
-	written, err := cp.WriteBaselineLayout(userCtx)
-	require.NoError(t, err)
-	assert.Equal(t, "diagram/layout.json", written.Path)
-	assert.False(t, written.BaselineLayoutDirty)
 	withLayout, err := cp.GetWorkspace(userCtx)
 	require.NoError(t, err)
 	require.NotNil(t, withLayout.CurrentDesignSource)
 	assert.Equal(t, beforeLayout.CurrentDesignSource.Commit, withLayout.CurrentDesignSource.Commit)
 	assert.NotEqual(t, beforeLayout.CurrentDesignSource.LayoutVersion, withLayout.CurrentDesignSource.LayoutVersion)
 	assert.NotEqual(t, beforeLayout.Version, withLayout.Version)
-
 	diskRaw, err := os.ReadFile(filepath.Join(repoDir, "diagram", "layout.json"))
 	require.NoError(t, err)
-	assert.JSONEq(t, savedSnap.LayoutJSON, string(diskRaw))
-
-	afterWrite, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{})
+	afterSave, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{})
 	require.NoError(t, err)
-	assert.False(t, afterWrite.BaselineLayoutDirty)
-
-	// Commit diagram/layout.json at HEAD, then write a second baseline layout
-	// touching only "intake" inside "containers": verify per-elementKey merge
-	// preserves "correlator" AND GetStudioSnapshot immediately reads the working
-	// tree file rather than snapping back to HEAD's older coordinates.
-	productionBuildGit(t, repoDir, "add", "diagram/layout.json")
-	productionBuildGit(t, repoDir, "commit", "-m", "Commit baseline diagram layout")
-
-	_, err = cp.SaveDiagramLayout(userCtx, &genhighbay.SaveDiagramLayoutPayload{
-		ViewKey:        "containers",
-		ViewLayoutJSON: `{"intake":{"x":310,"y":420}}`,
-	})
-	require.NoError(t, err)
-	written2, err := cp.WriteBaselineLayout(userCtx)
-	require.NoError(t, err)
-	assert.False(t, written2.BaselineLayoutDirty)
-
-	afterSecondWrite, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{})
-	require.NoError(t, err)
-	assert.Contains(t, afterSecondWrite.LayoutJSON, "310", "GetStudioSnapshot must not snap back to stale HEAD diagram/layout.json")
-	assert.Contains(t, afterSecondWrite.LayoutJSON, "560", "per-elementKey merge must preserve untouched elements in the same C4 view")
+	assert.JSONEq(t, string(diskRaw), afterSave.LayoutJSON)
+	assert.Equal(t, saved.ViewLayoutDigest, afterSave.ViewLayoutDigests["containers"])
 
 	productionBuildGit(t, repoDir, "add", "diagram/layout.json")
-	productionBuildGit(t, repoDir, "commit", "-m", "Commit updated baseline diagram layout")
+	productionBuildGit(t, repoDir, "commit", "-m", "Commit diagram layout")
 	headSHA := productionBuildGit(t, repoDir, "rev-parse", "HEAD")
 
 	// An initial Day-2 proposal based on the committed project can change only
@@ -286,183 +235,353 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	assert.Equal(t, "chg-repair-broken-head", repairCard.ChangeID)
 }
 
-// TestWriteBaselineLayoutConcurrentAndUntrackedSafety verifies that
-// WriteBaselineLayout never overwrites untracked files, files created after the
-// Git clean check, or tracked files modified in-place or replaced via rename
-// after the Git clean check (including edits to the same C4 view).
-func TestWriteBaselineLayoutConcurrentAndUntrackedSafety(t *testing.T) {
-	repoDir := filepath.Join(t.TempDir(), "repo")
-	require.NoError(t, os.MkdirAll(repoDir, 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(repoDir, "go.mod"), []byte("module example.com/layoutcheck\n\ngo 1.24\n"), 0o600))
-	productionBuildGit(t, repoDir, "init", "-b", "main")
-	productionBuildGit(t, repoDir, "add", "go.mod")
-	productionBuildGit(t, repoDir, "commit", "-m", "Initial module")
+// layoutSaveFixture is a committed project whose diagram arrangements a user saves.
+type layoutSaveFixture struct {
+	// cp serves the project in repo.
+	cp *ControlPlane
+	// ctx carries the project's user.
+	ctx context.Context
+	// repo is the project folder and Git repository.
+	repo string
+	// file is repo's diagram/layout.json.
+	file string
+}
 
+const (
+	// layoutCommitted is the arrangement the fixture's repository commits.
+	layoutCommitted = `{"components":{"api":{"x":1,"y":2}},"containers":{"intake":{"x":10,"y":20},"store":{"x":30,"y":40}}}`
+	// layoutElsewhere is another program's arrangement of the same diagram.
+	layoutElsewhere = `{"containers":{"intake":{"x":555,"y":555}}}`
+)
+
+// newLayoutSaveFixture commits a Go module, with layout as its
+// diagram/layout.json unless layout is empty.
+func newLayoutSaveFixture(t *testing.T, layout string) *layoutSaveFixture {
+	t.Helper()
+	repo := filepath.Join(t.TempDir(), "repo")
+	f := &layoutSaveFixture{repo: repo, file: filepath.Join(repo, "diagram", "layout.json")}
+	require.NoError(t, os.MkdirAll(filepath.Dir(f.file), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/layoutcheck\n\ngo 1.24\n"), 0o600))
+	productionBuildGit(t, repo, "init", "-b", "main")
+	productionBuildGit(t, repo, "add", "go.mod")
+	if layout != "" {
+		require.NoError(t, os.WriteFile(f.file, []byte(layout), 0o600))
+		productionBuildGit(t, repo, "add", "diagram/layout.json")
+	}
+	productionBuildGit(t, repo, "commit", "-m", "Initial module")
 	cp, err := newControlPlaneFixture(Options{
 		CardsDir:     filepath.Join(t.TempDir(), "cards"),
-		WorkspaceDir: repoDir,
+		WorkspaceDir: repo,
 		Team:         &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
 	})
 	require.NoError(t, err)
-	t.Cleanup(func() {
-		testBeforePublishBaselineLayout = nil
-		testBeforeExchangeBaselineLayout = nil
-		testBeforeRollbackExchange = nil
-		require.NoError(t, cp.Close())
-	})
-	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	t.Cleanup(func() { require.NoError(t, cp.Close()) })
+	f.cp = cp
+	f.ctx = WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	return f
+}
 
-	_, err = cp.SaveDiagramLayout(userCtx, &genhighbay.SaveDiagramLayoutPayload{
+// shown returns the save of one moved element on the diagram a page draws now.
+func (f *layoutSaveFixture) shown(t *testing.T) *genhighbay.SaveCurrentDesignLayoutPayload {
+	t.Helper()
+	dir, dev, ino := f.cp.currentWorkspaceTarget()
+	repo, prefix, commit, err := currentProjectCommit(f.ctx, dir)
+	require.NoError(t, err)
+	_, digest, err := readProjectDiagramLayout(f.ctx, dir, dev, ino, repo, prefix, commit)
+	require.NoError(t, err)
+	return &genhighbay.SaveCurrentDesignLayoutPayload{
+		HeadCommit:     genhighbay.RepositoryCommit(commit),
+		LayoutDigest:   digest,
 		ViewKey:        "containers",
 		ViewLayoutJSON: `{"intake":{"x":120,"y":240}}`,
+	}
+}
+
+// read returns the project's layout file, or "" when there is none.
+func (f *layoutSaveFixture) read(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile(f.file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	require.NoError(t, err)
+	return string(raw)
+}
+
+// TestSaveCurrentDesignLayout covers the project states a user can save an
+// arrangement in. Each save keeps every arrangement it was not given.
+func TestSaveCurrentDesignLayout(t *testing.T) {
+	t.Parallel()
+	const merged = `{"components":{"api":{"x":1,"y":2}},"containers":{"intake":{"x":120,"y":240},"store":{"x":30,"y":40}}}`
+	cases := []struct {
+		name      string
+		committed string
+		arrange   func(*testing.T, *layoutSaveFixture)
+		want      string
+	}{
+		{name: "the commit has no layout", want: `{"containers":{"intake":{"x":120,"y":240}}}`},
+		{name: "the commit has a layout", committed: layoutCommitted, want: merged},
+		{
+			name:      "the person edited the layout file and other tracked files",
+			committed: layoutCommitted,
+			arrange: func(t *testing.T, f *layoutSaveFixture) {
+				require.NoError(t, os.WriteFile(f.file, []byte(`{"deploy":{"node":{"x":5,"y":6}}}`), 0o600))
+				require.NoError(t, os.WriteFile(filepath.Join(f.repo, "go.mod"), []byte("module example.com/edited\n"), 0o600))
+			},
+			want: `{"containers":{"intake":{"x":120,"y":240}},"deploy":{"node":{"x":5,"y":6}}}`,
+		},
+		{
+			name: "an uncommitted layout already exists",
+			arrange: func(t *testing.T, f *layoutSaveFixture) {
+				require.NoError(t, os.WriteFile(f.file, []byte(layoutCommitted), 0o600))
+			},
+			want: merged,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newLayoutSaveFixture(t, tc.committed)
+			if tc.arrange != nil {
+				tc.arrange(t, f)
+			}
+			head := productionBuildGit(t, f.repo, "rev-parse", "HEAD")
+
+			first := f.shown(t)
+			saved, err := f.cp.SaveCurrentDesignLayout(f.ctx, first)
+			require.NoError(t, err)
+			assert.JSONEq(t, tc.want, f.read(t))
+			layout, err := decodeStrictRawObject([]byte(f.read(t)))
+			require.NoError(t, err)
+			digests, err := viewLayoutDigests(layout)
+			require.NoError(t, err)
+			assert.Equal(t, digests["containers"], saved.ViewLayoutDigest)
+
+			// Moving an element again needs no commit in between, and the page
+			// has to draw the saved file first.
+			_, err = f.cp.SaveCurrentDesignLayout(f.ctx, first)
+			assertServiceError(t, err, "conflict")
+			assert.JSONEq(t, tc.want, f.read(t))
+			second := f.shown(t)
+			second.ViewLayoutJSON = `{"intake":{"x":7,"y":8}}`
+			_, err = f.cp.SaveCurrentDesignLayout(f.ctx, second)
+			require.NoError(t, err)
+			assert.JSONEq(t, strings.Replace(tc.want, `{"x":120,"y":240}`, `{"x":7,"y":8}`, 1), f.read(t))
+			assert.Equal(t, head, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
+			entries, err := os.ReadDir(filepath.Dir(f.file))
+			require.NoError(t, err)
+			assert.Len(t, entries, 1)
+		})
+	}
+}
+
+// TestSaveCurrentDesignLayoutRefuses covers the project states in which a save
+// would lose someone's work or could not be committed. Nothing is written.
+func TestSaveCurrentDesignLayoutRefuses(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name      string
+		committed string
+		// before prepares the project the page draws.
+		before func(*testing.T, *layoutSaveFixture)
+		// after changes the project once the page has drawn it.
+		after func(*testing.T, *layoutSaveFixture)
+		// edit changes the request.
+		edit    func(*genhighbay.SaveCurrentDesignLayoutPayload)
+		want    string
+		message string
+	}{
+		{
+			name:      "the project moved to a commit with the same layout",
+			committed: layoutCommitted,
+			after: func(t *testing.T, f *layoutSaveFixture) {
+				productionBuildGit(t, f.repo, "commit", "--allow-empty", "-m", "Next commit")
+			},
+			want: "conflict", message: "moved to another commit",
+		},
+		{
+			name:      "the layout file changed",
+			committed: layoutCommitted,
+			after: func(t *testing.T, f *layoutSaveFixture) {
+				require.NoError(t, os.WriteFile(f.file, []byte(layoutElsewhere), 0o600))
+			},
+			want: "conflict", message: "changed after this diagram was drawn",
+		},
+		{
+			name: "a layout file appeared",
+			after: func(t *testing.T, f *layoutSaveFixture) {
+				require.NoError(t, os.WriteFile(f.file, []byte(layoutElsewhere), 0o600))
+			},
+			want: "conflict", message: "changed after this diagram was drawn",
+		},
+		{
+			name:      "the layout file is deleted",
+			committed: layoutCommitted,
+			before: func(t *testing.T, f *layoutSaveFixture) {
+				require.NoError(t, os.Remove(f.file))
+			},
+			want: "unprocessable", message: "Restore the file",
+		},
+		{
+			name: "a staged layout file is deleted",
+			before: func(t *testing.T, f *layoutSaveFixture) {
+				require.NoError(t, os.WriteFile(f.file, []byte(layoutElsewhere), 0o600))
+				productionBuildGit(t, f.repo, "add", "diagram/layout.json")
+				require.NoError(t, os.Remove(f.file))
+			},
+			want: "unprocessable", message: "Restore the file",
+		},
+		{
+			name: "Git ignores the layout file",
+			before: func(t *testing.T, f *layoutSaveFixture) {
+				require.NoError(t, os.WriteFile(filepath.Join(f.repo, ".gitignore"), []byte("diagram/\n"), 0o600))
+			},
+			want: "unprocessable", message: "Git ignores diagram/layout.json",
+		},
+		{
+			name:      "the layout file became a link",
+			committed: layoutCommitted,
+			after: func(t *testing.T, f *layoutSaveFixture) {
+				moved := filepath.Join(f.repo, "moved.json")
+				require.NoError(t, os.Rename(f.file, moved))
+				require.NoError(t, os.Symlink(moved, f.file))
+			},
+			want: "unprocessable", message: "layout.json",
+		},
+		{
+			name:      "a merge waits to be finished",
+			committed: layoutCommitted,
+			before: func(t *testing.T, f *layoutSaveFixture) {
+				productionBuildGit(t, f.repo, "switch", "-c", "side")
+				productionBuildGit(t, f.repo, "commit", "--allow-empty", "-m", "Side commit")
+				productionBuildGit(t, f.repo, "switch", "main")
+				productionBuildGit(t, f.repo, "merge", "--no-ff", "--no-commit", "side")
+			},
+			want: "working_copy_busy", message: "Finish or abort the Git operation",
+		},
+		{
+			name:      "Highbay is changing the project folder",
+			committed: layoutCommitted,
+			before: func(t *testing.T, f *layoutSaveFixture) {
+				f.cp.workingCopyTurn <- struct{}{}
+				t.Cleanup(func() { <-f.cp.workingCopyTurn })
+			},
+			want: "working_copy_busy", message: "Highbay is updating the project folder",
+		},
+		{
+			name:      "the arrangement is not a layout",
+			committed: layoutCommitted,
+			edit: func(p *genhighbay.SaveCurrentDesignLayoutPayload) {
+				p.ViewLayoutJSON = `{"intake":"left"}`
+			},
+			want: "unprocessable", message: "invalid view_layout_json",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newLayoutSaveFixture(t, tc.committed)
+			if tc.before != nil {
+				tc.before(t, f)
+			}
+			payload := f.shown(t)
+			if tc.after != nil {
+				tc.after(t, f)
+			}
+			if tc.edit != nil {
+				tc.edit(payload)
+			}
+			before := f.read(t)
+			status := productionBuildGit(t, f.repo, "status", "--porcelain")
+
+			_, err := f.cp.SaveCurrentDesignLayout(f.ctx, payload)
+			assertServiceError(t, err, tc.want)
+			assert.ErrorContains(t, err, tc.message)
+			assert.Equal(t, before, f.read(t))
+			assert.Equal(t, status, productionBuildGit(t, f.repo, "status", "--porcelain"))
+		})
+	}
+}
+
+// TestSaveCurrentDesignLayoutConcurrentChanges changes the project between a
+// save's checks and its write. The other change stays, and the save reports
+// where it kept a second one. It sets package hooks, so it is not parallel.
+func TestSaveCurrentDesignLayoutConcurrentChanges(t *testing.T) {
+	t.Cleanup(func() {
+		testBeforePublishDiagramLayout = nil
+		testBeforeExchangeDiagramLayout = nil
+		testBeforeRollbackExchange = nil
 	})
-	require.NoError(t, err)
-
-	layoutFile := filepath.Join(repoDir, "diagram", "layout.json")
-	require.NoError(t, os.MkdirAll(filepath.Dir(layoutFile), 0o700))
-
-	// 1. Untracked diagram/layout.json is refused at preflight without overwriting.
-	untracked := "{\n  \"containers\": {\n    \"intake\": {\"x\": 999, \"y\": 999}\n  }\n}\n"
-	require.NoError(t, os.WriteFile(layoutFile, []byte(untracked), 0o600))
-	_, err = cp.WriteBaselineLayout(userCtx)
-	var svcErr *goa.ServiceError
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
-	raw, err := os.ReadFile(layoutFile)
-	require.NoError(t, err)
-	assert.Equal(t, untracked, string(raw))
-
-	// 2. File created after preflight check is caught atomically by renameat.NoReplace.
-	require.NoError(t, os.Remove(layoutFile))
-	raceCreated := "{\n  \"containers\": {\n    \"intake\": {\"x\": 777, \"y\": 777}\n  }\n}\n"
-	testBeforePublishBaselineLayout = func() {
-		assert.NoError(t, os.WriteFile(layoutFile, []byte(raceCreated), 0o600))
+	edit := func(t *testing.T, f *layoutSaveFixture) {
+		assert.NoError(t, os.WriteFile(f.file, []byte(layoutElsewhere), 0o600))
 	}
-	_, err = cp.WriteBaselineLayout(userCtx)
-	testBeforePublishBaselineLayout = nil
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
-	raw, err = os.ReadFile(layoutFile)
-	require.NoError(t, err)
-	assert.Equal(t, raceCreated, string(raw))
-
-	// Commit a clean tracked diagram/layout.json for cases 3 and 4.
-	trackedClean := "{\n  \"containers\": {\n    \"intake\": {\"x\": 10, \"y\": 20}\n  }\n}\n"
-	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
-	productionBuildGit(t, repoDir, "add", "diagram/layout.json")
-	productionBuildGit(t, repoDir, "commit", "-m", "Track initial diagram layout")
-
-	// 3. Second editor modifies the same "containers" view in place after Git check.
-	inPlaceEdit := "{\n  \"containers\": {\n    \"intake\": {\"x\": 555, \"y\": 555}\n  }\n}\n"
-	testBeforePublishBaselineLayout = func() {
-		assert.NoError(t, os.WriteFile(layoutFile, []byte(inPlaceEdit), 0o600))
-	}
-	_, err = cp.WriteBaselineLayout(userCtx)
-	testBeforePublishBaselineLayout = nil
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
-	raw, err = os.ReadFile(layoutFile)
-	require.NoError(t, err)
-	assert.Equal(t, inPlaceEdit, string(raw))
-
-	// 4. Restore clean tracked bytes, then replace via atomic temp+rename after Git check.
-	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
-	replacedEdit := "{\n  \"containers\": {\n    \"intake\": {\"x\": 444, \"y\": 444}\n  }\n}\n"
-	testBeforePublishBaselineLayout = func() {
-		tmp := layoutFile + ".editor-tmp"
-		if assert.NoError(t, os.WriteFile(tmp, []byte(replacedEdit), 0o600)) {
-			assert.NoError(t, os.Rename(tmp, layoutFile))
+	replace := func(t *testing.T, f *layoutSaveFixture) {
+		next := filepath.Join(f.repo, "next.json")
+		if assert.NoError(t, os.WriteFile(next, []byte(layoutElsewhere), 0o600)) {
+			assert.NoError(t, os.Rename(next, f.file))
 		}
 	}
-	_, err = cp.WriteBaselineLayout(userCtx)
-	testBeforePublishBaselineLayout = nil
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
-	raw, err = os.ReadFile(layoutFile)
-	require.NoError(t, err)
-	assert.Equal(t, replacedEdit, string(raw))
-
-	// 5. Concurrent modification (both in-place and atomic rename) AFTER the
-	// directory-FD pre-check and immediately before swap is caught via
-	// renameat.Exchange without losing the concurrent edit or leaving temp files.
-	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
-	postCheckInPlace := "{\n  \"containers\": {\n    \"intake\": {\"x\": 666, \"y\": 666}\n  }\n}\n"
-	testBeforeExchangeBaselineLayout = func() {
-		assert.NoError(t, os.WriteFile(layoutFile, []byte(postCheckInPlace), 0o600))
+	cases := []struct {
+		name      string
+		committed string
+		hook      *func()
+		change    func(*testing.T, *layoutSaveFixture)
+		want      string
+		message   string
+	}{
+		{"a layout file appears", "", &testBeforePublishDiagramLayout, edit, layoutElsewhere, "changed after this diagram was drawn"},
+		{"the file is edited before the last check", layoutCommitted, &testBeforePublishDiagramLayout, edit, layoutElsewhere, "changed after this diagram was drawn"},
+		{"the file is replaced before the last check", layoutCommitted, &testBeforePublishDiagramLayout, replace, layoutElsewhere, "changed after this diagram was drawn"},
+		{"the file is edited after the last check", layoutCommitted, &testBeforeExchangeDiagramLayout, edit, layoutElsewhere, "changed after this diagram was drawn"},
+		{"the file is replaced after the last check", layoutCommitted, &testBeforeExchangeDiagramLayout, replace, layoutElsewhere, "changed after this diagram was drawn"},
+		{
+			"the project moves to a commit with the same layout", layoutCommitted, &testBeforePublishDiagramLayout,
+			func(t *testing.T, f *layoutSaveFixture) {
+				productionBuildGit(t, f.repo, "commit", "--allow-empty", "-m", "Next commit")
+			},
+			layoutCommitted, "moved to another commit",
+		},
 	}
-	_, err = cp.WriteBaselineLayout(userCtx)
-	testBeforeExchangeBaselineLayout = nil
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
-	raw, err = os.ReadFile(layoutFile)
-	require.NoError(t, err)
-	assert.Equal(t, postCheckInPlace, string(raw))
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newLayoutSaveFixture(t, tc.committed)
+			payload := f.shown(t)
+			*tc.hook = func() { tc.change(t, f) }
+			_, err := f.cp.SaveCurrentDesignLayout(f.ctx, payload)
+			*tc.hook = nil
+			assertServiceError(t, err, "conflict")
+			assert.ErrorContains(t, err, tc.message)
+			assert.Equal(t, tc.want, f.read(t))
+			entries, err := os.ReadDir(filepath.Dir(f.file))
+			require.NoError(t, err)
+			assert.Len(t, entries, 1)
+		})
+	}
 
-	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
-	postCheckReplaced := "{\n  \"containers\": {\n    \"intake\": {\"x\": 888, \"y\": 888}\n  }\n}\n"
-	testBeforeExchangeBaselineLayout = func() {
-		tmp := layoutFile + ".postcheck-tmp"
-		if assert.NoError(t, os.WriteFile(tmp, []byte(postCheckReplaced), 0o600)) {
-			assert.NoError(t, os.Rename(tmp, layoutFile))
+	// A second edit lands while the first one is being put back. The first
+	// returns to layout.json and the second stays in the file the error names.
+	t.Run("the file is edited again during recovery", func(t *testing.T) {
+		const again = `{"containers":{"intake":{"x":602,"y":602}}}`
+		f := newLayoutSaveFixture(t, layoutCommitted)
+		payload := f.shown(t)
+		testBeforeExchangeDiagramLayout = func() { edit(t, f) }
+		testBeforeRollbackExchange = func() {
+			next := filepath.Join(f.repo, "next.json")
+			if assert.NoError(t, os.WriteFile(next, []byte(again), 0o600)) {
+				assert.NoError(t, os.Rename(next, f.file))
+			}
 		}
-	}
-	_, err = cp.WriteBaselineLayout(userCtx)
-	testBeforeExchangeBaselineLayout = nil
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
-	raw, err = os.ReadFile(layoutFile)
-	require.NoError(t, err)
-	assert.Equal(t, postCheckReplaced, string(raw))
-	dirEntries, err := os.ReadDir(filepath.Dir(layoutFile))
-	require.NoError(t, err)
-	assert.Len(t, dirEntries, 1)
-
-	// 6. Multi-write race across initial swap and rollback swap: U1 lands before
-	// initial Exchange and U2 lands immediately before rollback Exchange. Single
-	// restoration places U1 at diagram/layout.json, preserves U2 at a named
-	// diagram/layout.json.conflict-* path without unlinking any editor bytes,
-	// and surfaces that preserved path in dirty_worktree.
-	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
-	raceU1 := "{\n  \"containers\": {\n    \"intake\": {\"x\": 601, \"y\": 601}\n  }\n}\n"
-	raceU2 := "{\n  \"containers\": {\n    \"intake\": {\"x\": 602, \"y\": 602}\n  }\n}\n"
-	testBeforeExchangeBaselineLayout = func() {
-		assert.NoError(t, os.WriteFile(layoutFile, []byte(raceU1), 0o600))
-	}
-	testBeforeRollbackExchange = func() {
-		tmp := layoutFile + ".u2-tmp"
-		if assert.NoError(t, os.WriteFile(tmp, []byte(raceU2), 0o600)) {
-			assert.NoError(t, os.Rename(tmp, layoutFile))
-		}
-	}
-	_, err = cp.WriteBaselineLayout(userCtx)
-	testBeforeExchangeBaselineLayout = nil
-	testBeforeRollbackExchange = nil
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "dirty_worktree", svcErr.GoaErrorName())
-	assert.Contains(t, svcErr.Error(), "diagram/layout.json.conflict-")
-	raw, err = os.ReadFile(layoutFile)
-	require.NoError(t, err)
-	assert.Equal(t, raceU1, string(raw))
-	dirEntries, err = os.ReadDir(filepath.Dir(layoutFile))
-	require.NoError(t, err)
-	var preservedName string
-	for _, entry := range dirEntries {
-		if strings.HasPrefix(entry.Name(), "layout.json.conflict-") {
-			preservedName = entry.Name()
-		}
-	}
-	require.NotEmpty(t, preservedName)
-	assert.Contains(t, svcErr.Error(), "diagram/"+preservedName)
-	preservedRaw, err := os.ReadFile(filepath.Join(filepath.Dir(layoutFile), preservedName))
-	require.NoError(t, err)
-	assert.Equal(t, raceU2, string(preservedRaw))
-	require.NoError(t, os.Remove(filepath.Join(filepath.Dir(layoutFile), preservedName)))
-
-	// 7. Restoring clean committed content allows WriteBaselineLayout to publish cleanly.
-	require.NoError(t, os.WriteFile(layoutFile, []byte(trackedClean), 0o600))
-	written, err := cp.WriteBaselineLayout(userCtx)
-	require.NoError(t, err)
-	assert.False(t, written.BaselineLayoutDirty)
+		_, err := f.cp.SaveCurrentDesignLayout(f.ctx, payload)
+		assertServiceError(t, err, "conflict")
+		assert.Equal(t, layoutElsewhere, f.read(t))
+		kept, globErr := filepath.Glob(f.file + ".conflict-*")
+		require.NoError(t, globErr)
+		require.Len(t, kept, 1)
+		assert.ErrorContains(t, err, "diagram/"+filepath.Base(kept[0]))
+		raw, readErr := os.ReadFile(kept[0])
+		require.NoError(t, readErr)
+		assert.Equal(t, again, string(raw))
+	})
 }
 
 // TestRollbackExchangedLayoutFileInterleavings verifies post-swap rollback
@@ -890,60 +1009,6 @@ func TestMergeDiagramViewLayouts(t *testing.T) {
 	}
 }
 
-// TestSaveDiagramLayoutPreservesAutoRoutePoints verifies end-to-end persistence
-// of ModelViewer route points carrying optional auto/label flags through
-// SaveDiagramLayout and WriteBaselineLayout, and verifies invalid layout
-// payloads still fail with unprocessable.
-func TestSaveDiagramLayoutPreservesAutoRoutePoints(t *testing.T) {
-	t.Parallel()
-
-	repoDir := filepath.Join(t.TempDir(), "repo")
-	require.NoError(t, os.MkdirAll(repoDir, 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(repoDir, "go.mod"), []byte("module example.com/layoutauto\n\ngo 1.24\n"), 0o600))
-	productionBuildGit(t, repoDir, "init", "-b", "main")
-	productionBuildGit(t, repoDir, "add", "go.mod")
-	productionBuildGit(t, repoDir, "commit", "-m", "Initial module")
-
-	cp, err := newControlPlaneFixture(Options{
-		CardsDir:     filepath.Join(t.TempDir(), "cards"),
-		WorkspaceDir: repoDir,
-		Team:         &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
-	})
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		require.NoError(t, cp.Close())
-	})
-	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
-
-	viewLayout := `{"concierge":{"x":100,"y":200},"e-concierge_home":[{"x":120,"y":240,"auto":true},{"x":180,"y":260,"label":true,"auto":false}]}`
-	saved, err := cp.SaveDiagramLayout(userCtx, &genhighbay.SaveDiagramLayoutPayload{
-		ViewKey:        "services",
-		ViewLayoutJSON: viewLayout,
-	})
-	require.NoError(t, err)
-	assert.True(t, saved.BaselineLayoutDirty)
-	assert.JSONEq(t, `{"services":`+viewLayout+`}`, saved.LayoutJSON)
-
-	written, err := cp.WriteBaselineLayout(userCtx)
-	require.NoError(t, err)
-	assert.Equal(t, diagramLayoutPath, written.Path)
-	assert.False(t, written.BaselineLayoutDirty)
-
-	diskRaw, err := os.ReadFile(filepath.Join(repoDir, "diagram", "layout.json"))
-	require.NoError(t, err)
-	assert.JSONEq(t, `{"services":`+viewLayout+`}`, string(diskRaw))
-
-	// Invalid route fields remain rejected at the SaveDiagramLayout boundary.
-	_, err = cp.SaveDiagramLayout(userCtx, &genhighbay.SaveDiagramLayoutPayload{
-		ViewKey:        "services",
-		ViewLayoutJSON: `{"e-concierge_home":[{"x":120,"y":240,"unknown":true}]}`,
-	})
-	var svcErr *goa.ServiceError
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
-	assert.Contains(t, svcErr.Error(), `invalid view_layout_json for view "services"`)
-}
-
 // TestMergeChangeSynthesizesDiagramLayoutCommit verifies that per-card C4
 // diagramLayouts merge key-by-key into diagram/layout.json during MergeChange
 // (preserving unrelated committed views) and roll back cleanly when an
@@ -966,7 +1031,7 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 
 		// Save a "containers" layout on the Change Card.
 		_, err := f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
-			ChangeID:       &f.payload.ChangeID,
+			ChangeID:       f.payload.ChangeID,
 			ViewKey:        "containers",
 			ViewLayoutJSON: `{"intake":{"x":200,"y":300},"commander":{"x":680,"y":300}}`,
 		})
@@ -992,7 +1057,7 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 	t.Run("rolls back when the required design record signature fails", func(t *testing.T) {
 		f := newMergeFixture(t, "evaluator", "")
 		_, err := f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
-			ChangeID:       &f.payload.ChangeID,
+			ChangeID:       f.payload.ChangeID,
 			ViewKey:        "containers",
 			ViewLayoutJSON: `{"intake":{"x":200,"y":300}}`,
 		})
@@ -1016,7 +1081,7 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 		origHead := productionBuildGit(t, f.repo, "rev-parse", "HEAD")
 
 		_, err := f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
-			ChangeID:       &f.payload.ChangeID,
+			ChangeID:       f.payload.ChangeID,
 			ViewKey:        "containers",
 			ViewLayoutJSON: `{"intake":{"x":200,"y":300}}`,
 		})
@@ -1039,7 +1104,7 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 }
 
 // copyIncidentsRepo creates a committed incidents design with the pinned
-// module versions so the baseline layout test reads the live evaluated model.
+// module versions so the layout test reads the live evaluated model.
 func copyIncidentsRepo(t *testing.T) string {
 	t.Helper()
 	source := filepath.Join("..", "designeval", "testdata", "incidents_v2")

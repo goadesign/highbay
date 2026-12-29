@@ -154,13 +154,13 @@ function openWorkspace(
     draftScope,
     request,
     refresh,
+    refreshDesign: () => refresh().then(async (updated) => { await currentDesign.settled(); return updated; }),
     render,
     canAct: canSendChanges,
     readError: () => readError?.message ?? null,
     announceStatus: (text) => { status.textContent = text; },
     agents,
     getMergedDesign: () => currentDesign.state.snapshot,
-    setMergedDesign: (next) => { currentDesign.state.snapshot = next; },
   });
   const documentDrafts = keepDocumentDrafts({
     draftScope,
@@ -192,7 +192,7 @@ function openWorkspace(
     reload: sessionCtrl.reloadPage, render,
   });
   function unsaved(): boolean {
-    return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 ||
+    return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 || companion.hasTabOnlyDiagramDraft() ||
       hasUnsentProposalDraft(draftScope, address, answerDraft) || drafts.proposalTextAtRisk().length > 0 || documentDrafts.unsent().length > 0;
   }
 
@@ -964,7 +964,7 @@ function openWorkspace(
       void follow();
     },
     asksBeforeLeaving: () => !sessionCtrl.state.confirmedReload && unsaved(),
-    followHistory: onPopState,
+    followHistory: onPopState, storageChanged: companion.diagramLayoutStorageChanged,
   });
 
   return {
@@ -981,6 +981,7 @@ function openWorkspace(
       refreshRequest?.controller.abort();
       refreshRequest = null;
       currentDesign.reset();
+      companion.clearLayoutSession();
       placement.resetSession();
       buildAdmission = undefined;
       agreementAction = undefined;

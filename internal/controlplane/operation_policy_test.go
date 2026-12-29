@@ -500,7 +500,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"get_skeptic_assignment":         {CallerSkeptic},
 		"record_dissent_response":        {CallerGuide},
 		"save_diagram_layout":            {CallerUser},
-		"write_baseline_layout":          {CallerUser},
+		"save_current_design_layout":     {CallerUser},
 
 		"get_revision_repository_document":   {CallerUser},
 		"list_proposal_import_files":         {CallerUser},

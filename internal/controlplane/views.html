@@ -94537,7 +94537,13 @@ FittedDiagram,
 {
 ...props
 },
-JSON.stringify([props.snapshot.request_revision, props.viewKey, props.presentation, props.arrangement?.editing])
+JSON.stringify([
+props.snapshot.request_revision,
+props.snapshot.head_commit,
+props.viewKey,
+props.presentation,
+props.arrangement?.editing
+])
 );
 }
 function FittedDiagram({
@@ -96770,8 +96776,8 @@ return { path: "/studio/diagram/export", body: JSON.stringify(request) };
 function encodeSaveDiagramLayout(request) {
 return { path: "/studio/layout", body: JSON.stringify(request) };
 }
-function encodeWriteBaselineLayout(_request) {
-return { path: "/studio/layout/write", body: void 0 };
+function encodeSaveCurrentDesignLayout(request) {
+return { path: "/studio/layout/current", body: JSON.stringify(request) };
 }
 function encodeSubmitDesignUpdate(request) {
 let { change_id: _change_id, ...payload } = request;
@@ -97152,7 +97158,7 @@ return isServerError(value);
 function decodeSaveDiagramLayoutFailure(_status, value) {
 return isServerError(value);
 }
-function decodeWriteBaselineLayoutFailure(_status, value) {
+function decodeSaveCurrentDesignLayoutFailure(_status, value) {
 return isServerError(value);
 }
 function decodeSubmitDesignUpdateFailure(_status, value) {
@@ -97326,7 +97332,7 @@ list_proposal_import_files: { method: "GET", success: 200, encode: encodeListPro
 get_proposal_import_file: { method: "GET", success: 200, encode: encodeGetProposalImportFile, decode: isProposalImportFile, decodeFailure: decodeGetProposalImportFileFailure },
 export_agreed_design_view: { method: "POST", success: 200, encode: encodeExportAgreedDesignView, decode: isExportAgreedDesignViewResponseBody, decodeFailure: decodeExportAgreedDesignViewFailure },
 save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
-write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
+save_current_design_layout: { method: "POST", success: 200, encode: encodeSaveCurrentDesignLayout, decode: isSaveCurrentDesignLayoutResult, decodeFailure: decodeSaveCurrentDesignLayoutFailure },
 submit_design_update: { method: "POST", success: 202, encode: encodeSubmitDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeSubmitDesignUpdateFailure },
 submit_design_change_request: { method: "POST", success: 202, encode: encodeSubmitDesignChangeRequest, decode: isDesignUpdate, decodeFailure: decodeSubmitDesignChangeRequestFailure },
 open_design_document: { method: "POST", success: 200, encode: encodeOpenDesignDocument, decode: isEditableDesignDocument, decodeFailure: decodeOpenDesignDocumentFailure },
@@ -106347,9 +106353,46 @@ additionalProperties: !1
 },
 additionalProperties: !1
 },
+SaveCurrentDesignLayoutPayload: {
+type: "object",
+required: [
+"head_commit",
+"layout_digest",
+"view_key",
+"view_layout_json"
+],
+properties: {
+head_commit: {
+type: "string"
+},
+layout_digest: {
+type: "string"
+},
+view_key: {
+type: "string"
+},
+view_layout_json: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+SaveCurrentDesignLayoutResult: {
+type: "object",
+required: [
+"view_layout_digest"
+],
+properties: {
+view_layout_digest: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
 SaveDiagramLayoutPayload: {
 type: "object",
 required: [
+"change_id",
 "view_key",
 "view_layout_json"
 ],
@@ -106369,13 +106412,9 @@ additionalProperties: !1
 SaveDiagramLayoutResult: {
 type: "object",
 required: [
-"layout_json",
-"baseline_layout_dirty"
+"layout_json"
 ],
 properties: {
-baseline_layout_dirty: {
-type: "boolean"
-},
 layout_json: {
 type: "string"
 }
@@ -109768,7 +109807,6 @@ required: [
 "landscape_views",
 "services_views",
 "layout_json",
-"baseline_layout_dirty",
 "areas",
 "flows",
 "proposal_flow_keys",
@@ -109811,9 +109849,6 @@ type: "array",
 items: {
 $ref: "#/$defs/EarlierRequest"
 }
-},
-baseline_layout_dirty: {
-type: "boolean"
 },
 change_id: {
 type: "string"
@@ -109888,6 +109923,9 @@ type: "array",
 items: {
 $ref: "#/$defs/StudioModelView"
 }
+},
+layout_digest: {
+type: "string"
 },
 layout_json: {
 type: "string"
@@ -109998,6 +110036,12 @@ trace_ticks: {
 type: "array",
 items: {
 $ref: "#/$defs/TraceTick"
+}
+},
+view_layout_digests: {
+type: "object",
+additionalProperties: {
+type: "string"
 }
 }
 },
@@ -115035,22 +115079,6 @@ type: "string"
 }
 },
 additionalProperties: !1
-},
-WriteBaselineLayoutResult: {
-type: "object",
-required: [
-"path",
-"baseline_layout_dirty"
-],
-properties: {
-baseline_layout_dirty: {
-type: "boolean"
-},
-path: {
-type: "string"
-}
-},
-additionalProperties: !1
 }
 }, dateTimeSchema = external_exports.string().datetime({ offset: !0 }).regex(
 /T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/
@@ -115234,6 +115262,9 @@ return matchesSchema(value, { $ref: "#/$defs/RestoreMissingWorkingCopyResponseBo
 function isRoleAgentModel(value) {
 return matchesSchema(value, { $ref: "#/$defs/RoleAgentModel" });
 }
+function isSaveCurrentDesignLayoutResult(value) {
+return matchesSchema(value, { $ref: "#/$defs/SaveCurrentDesignLayoutResult" });
+}
 function isSaveDiagramLayoutResult(value) {
 return matchesSchema(value, { $ref: "#/$defs/SaveDiagramLayoutResult" });
 }
@@ -115308,9 +115339,6 @@ return matchesSchema(value, { $ref: "#/$defs/WorkingCopyUpdateReview" });
 }
 function isWorkspaceOverview(value) {
 return matchesSchema(value, { $ref: "#/$defs/WorkspaceOverview" });
-}
-function isWriteBaselineLayoutResult(value) {
-return matchesSchema(value, { $ref: "#/$defs/WriteBaselineLayoutResult" });
 }
 
 function changedPageBuild(page, op) {
@@ -133375,6 +133403,86 @@ function settlesByRead(action) {
 return action.operation in unconfirmedResults;
 }
 
+var DRAFT_STORAGE_NAME = "diagram-layout-v2:";
+function isRecord2(value) {
+return value !== null && typeof value == "object" && !Array.isArray(value);
+}
+function diagramLayoutStoragePrefix(scope) {
+return draftKey(scope, DRAFT_STORAGE_NAME);
+}
+function diagramLayoutStorageKey(scope, commit, viewKey) {
+return diagramLayoutStoragePrefix(scope) + JSON.stringify([commit, viewKey]);
+}
+function parseViewLayout(raw) {
+if (raw === "") return null;
+try {
+let parsed = JSON.parse(raw);
+return isRecord2(parsed) ? parsed : null;
+} catch {
+return null;
+}
+}
+function savedViewLayout(layoutJSON, viewKey) {
+let layouts = parseViewLayout(layoutJSON);
+if (layouts === null) return {};
+let view = layouts[viewKey];
+return isRecord2(view) ? view : {};
+}
+function parseDiagramLayoutDraft(raw) {
+if (raw === null || raw === "") return null;
+try {
+let parsed = JSON.parse(raw);
+return !isRecord2(parsed) || typeof parsed.baseDigest != "string" || typeof parsed.layout != "string" || parseViewLayout(parsed.layout) === null ? null : { baseDigest: parsed.baseDigest, layout: parsed.layout };
+} catch {
+return null;
+}
+}
+function serializeDiagramLayoutDraft(draft) {
+return JSON.stringify({ baseDigest: draft.baseDigest, layout: draft.layout });
+}
+function sameLayoutValue(left, right) {
+if (typeof left == "number" && typeof right == "number")
+return left === right;
+if (left === right) return !0;
+if (Array.isArray(left) && Array.isArray(right))
+return left.length === right.length && left.every((item, index2) => sameLayoutValue(item, right[index2]));
+if (isRecord2(left) && isRecord2(right)) {
+let leftKeys = Object.keys(left), rightKeys = Object.keys(right);
+return leftKeys.length !== rightKeys.length ? !1 : leftKeys.every(
+(key) => Object.prototype.hasOwnProperty.call(right, key) && sameLayoutValue(left[key], right[key])
+);
+}
+return !1;
+}
+function savedViewContainsDraft(savedLayoutJSON, viewKey, draftLayoutJSON) {
+let draft = parseViewLayout(draftLayoutJSON);
+if (draft === null) return !1;
+let saved = savedViewLayout(savedLayoutJSON, viewKey);
+for (let [key, value] of Object.entries(draft)) {
+if (!Object.prototype.hasOwnProperty.call(saved, key) || !sameLayoutValue(saved[key], value))
+return !1;
+if (key.startsWith("e-") && key.endsWith("-deleted") && value === !0) {
+let edgeKey = key.slice(0, -8);
+if (!Object.prototype.hasOwnProperty.call(draft, edgeKey) && Array.isArray(saved[edgeKey]))
+return !1;
+} else if (key.startsWith("e-") && !key.endsWith("-deleted") && Array.isArray(value)) {
+let deletedKey = "".concat(key, "-deleted");
+if (!Object.prototype.hasOwnProperty.call(draft, deletedKey) && typeof saved[deletedKey] == "boolean")
+return !1;
+}
+}
+return !0;
+}
+function classifyDiagramLayoutDraft(params) {
+let { savedLayoutJSON, viewKey, savedViewDigest, draft } = params;
+return draft === null ? { kind: "none" } : savedViewContainsDraft(savedLayoutJSON, viewKey, draft.layout) ? { kind: "matched" } : draft.baseDigest === savedViewDigest ? { kind: "current", draft } : { kind: "conflict", draft };
+}
+function overlayViewLayout(savedLayoutJSON, viewKey, draftLayoutJSON) {
+if (draftLayoutJSON === null) return savedLayoutJSON === "" ? "{}" : savedLayoutJSON;
+let layouts = parseViewLayout(savedLayoutJSON) ?? {}, current = parseViewLayout(draftLayoutJSON);
+return current === null ? savedLayoutJSON === "" ? "{}" : savedLayoutJSON : JSON.stringify({ ...layouts, [viewKey]: current });
+}
+
 function modelDraftMatchesPayload(draft, payload) {
 return draft === null ? !1 : draft.kind === "gateway" ? "gateway_addr" in payload && payload.gateway_addr !== void 0 && draft.address.trim() === payload.gateway_addr : !("gateway_addr" in payload && payload.gateway_addr !== void 0) && "provider" in payload && draft.provider === payload.provider && "model_name" in payload && draft.model.trim() === (payload.model_name ?? "");
 }
@@ -133396,17 +133504,23 @@ openDesignUpdates: null,
 designUpdatePending: !1,
 designUpdateError: null,
 editablePath: null,
-savingLayout: !1,
+layoutSave: null,
 layoutError: null,
+// layoutConflict is the last save the server refused because the commit or
+// the layout file had changed. layoutDigest is the file it was sent for.
+layoutConflict: null,
 supportOpen: !1,
 supportRefreshing: !1,
 supportRefreshed: !1,
 supportError: null,
 traces: [],
 referenceOpen: !1
-};
+}, memoryLayoutDrafts = /* @__PURE__ */ new Map(), tabOnlyLayoutKeys = /* @__PURE__ */ new Set();
+function clearLayoutSession() {
+state.layoutSave = null, state.layoutError = null, state.layoutConflict = null;
+}
 function resetSession(returnToUpdate) {
-state.editablePath = null, state.trialCommit = void 0, state.trialLive = void 0, state.trialModel = void 0, state.trialReadError = void 0, state.trialActionError = void 0, state.trialNotice = void 0, state.trialDraftCommit = void 0, state.trialDraft = { serviceKey: "", words: "", modelDraft: null }, returnToUpdate !== void 0 && (state.openDesignUpdates = returnToUpdate);
+state.editablePath = null, clearLayoutSession(), state.trialCommit = void 0, state.trialLive = void 0, state.trialModel = void 0, state.trialReadError = void 0, state.trialActionError = void 0, state.trialNotice = void 0, state.trialDraftCommit = void 0, state.trialDraft = { serviceKey: "", words: "", modelDraft: null }, returnToUpdate !== void 0 && (state.openDesignUpdates = returnToUpdate);
 }
 function trialDraftFor(candidateCommit) {
 return state.trialDraftCommit !== candidateCommit ? { serviceKey: "", words: "", modelDraft: null } : state.trialDraft;
@@ -133557,41 +133671,96 @@ if (state.editablePath !== opening) return;
 let copied = outcome.ok && opener.isConnected && window.location.href === source && await writeClipboardText(outcome.result.editable_path);
 state.editablePath === opening && (!opener.isConnected || window.location.href !== source ? state.editablePath = null : outcome.ok ? copied ? (state.editablePath = null, host.announceStatus("Editable path copied.")) : canFocusCopyRecovery(opener, previousFocus) ? state.editablePath = { ...opening, path: outcome.result.editable_path } : state.editablePath = { ...opening, error: "Couldn't copy the file path. Choose Copy path to try again." } : state.editablePath = { ...opening, error: outcome.message }, host.render());
 }
-function diagramLayoutKey(viewKey) {
-return draftKey(host.draftScope, "diagram-layout:") + JSON.stringify([host.getMergedDesign()?.head_commit, viewKey]);
+function readStoredLayoutDraft(key) {
+if (tabOnlyLayoutKeys.has(key)) return memoryLayoutDrafts.get(key) ?? null;
+let stored = storedValue(key);
+return stored === null ? null : parseDiagramLayoutDraft(stored);
 }
-function diagramLayoutDraft(viewKey) {
-let stored = storedValue(diagramLayoutKey(viewKey));
-if (stored === null) return null;
-try {
-let layout = JSON.parse(stored);
-return layout !== null && typeof layout == "object" && !Array.isArray(layout) ? stored : null;
-} catch {
-return null;
+function writeStoredLayoutDraft(key, draft) {
+let persisted = saveStoredValue(key, serializeDiagramLayoutDraft(draft));
+return persisted ? (memoryLayoutDrafts.delete(key), tabOnlyLayoutKeys.delete(key)) : (memoryLayoutDrafts.set(key, draft), tabOnlyLayoutKeys.add(key)), persisted;
 }
+function deleteStoredLayoutDraft(key) {
+memoryLayoutDrafts.delete(key), tabOnlyLayoutKeys.delete(key), saveStoredValue(key, null);
 }
-function changeDiagramLayout(viewKey, layout) {
-saveStoredValue(diagramLayoutKey(viewKey), layout), state.layoutError = null, host.render();
+function diagramLayoutStorageChanged(key) {
+let prefix = diagramLayoutStoragePrefix(host.draftScope);
+key !== null && !key.startsWith(prefix) || (key === null ? (memoryLayoutDrafts.clear(), tabOnlyLayoutKeys.clear()) : (memoryLayoutDrafts.delete(key), tabOnlyLayoutKeys.delete(key)), host.render());
 }
-async function saveDiagramLayout(viewKey) {
-let before = host.getMergedDesign();
-if (state.savingLayout || !host.canAct() || before?.subject_kind !== "repository_head") return;
-let key = diagramLayoutKey(viewKey), layout = diagramLayoutDraft(viewKey);
-if (state.savingLayout = !0, state.layoutError = null, host.render(), layout !== null) {
-let staged = await host.request("save_diagram_layout", { view_key: viewKey, view_layout_json: layout });
-if (!staged.ok) {
-state.layoutError = staged.message, state.savingLayout = !1, host.render();
+function diagramLayoutDraft(commit, viewKey) {
+return readStoredLayoutDraft(diagramLayoutStorageKey(host.draftScope, commit, viewKey));
+}
+function diagramLayoutTabOnly(commit, viewKey) {
+return tabOnlyLayoutKeys.has(diagramLayoutStorageKey(host.draftScope, commit, viewKey));
+}
+function hasTabOnlyDiagramDraft() {
+return tabOnlyLayoutKeys.size > 0;
+}
+function changeDiagramLayout(commit, baseDigest, viewKey, layout) {
+let key = diagramLayoutStorageKey(host.draftScope, commit, viewKey), existing = readStoredLayoutDraft(key);
+writeStoredLayoutDraft(key, {
+baseDigest: existing !== null ? existing.baseDigest : baseDigest,
+layout
+}), state.layoutError?.commit === commit && state.layoutError.viewKey === viewKey && (state.layoutError = null), state.layoutConflict = null, host.render();
+}
+function discardDiagramLayoutDraft(commit, viewKey, statusMessage) {
+deleteStoredLayoutDraft(diagramLayoutStorageKey(host.draftScope, commit, viewKey)), state.layoutError?.commit === commit && state.layoutError.viewKey === viewKey && (state.layoutError = null), state.layoutConflict?.commit === commit && state.layoutConflict.viewKey === viewKey && (state.layoutConflict = null), statusMessage !== void 0 && host.announceStatus(statusMessage), host.render();
+}
+async function saveDiagramLayout(commit, layoutDigest, viewKey) {
+if (state.layoutSave !== null || !host.canAct()) return;
+let key = diagramLayoutStorageKey(host.draftScope, commit, viewKey), draft = readStoredLayoutDraft(key);
+if (draft === null) return;
+let active = { commit, viewKey };
+state.layoutSave = active, state.layoutError = null, state.layoutConflict = null, host.render();
+let saved = await host.request("save_current_design_layout", {
+head_commit: commit,
+layout_digest: layoutDigest,
+view_key: viewKey,
+view_layout_json: draft.layout
+});
+if (saved.ok) {
+let latest = readStoredLayoutDraft(key);
+latest !== null && writeStoredLayoutDraft(key, { baseDigest: saved.result.view_layout_digest, layout: latest.layout });
+let currentCommit2 = host.getMergedDesign()?.head_commit;
+state.layoutSave === active && (currentCommit2 === void 0 || currentCommit2 === commit) && (host.announceStatus("Saved diagram/layout.json."), await host.refreshDesign()), readStoredLayoutDraft(key)?.layout === draft.layout && deleteStoredLayoutDraft(key), state.layoutSave === active && (state.layoutSave = null, host.render());
 return;
 }
-storedValue(key) === layout && saveStoredValue(key, null), host.getMergedDesign() === before && host.setMergedDesign({
-...before,
-layout_json: staged.result.layout_json,
-baseline_layout_dirty: staged.result.baseline_layout_dirty
-});
+if (state.layoutSave !== active) return;
+if (saved.kind === "session" || saved.kind === "aborted") {
+state.layoutSave = null, host.render();
+return;
 }
-let written = await host.request("write_baseline_layout", {});
-state.savingLayout = !1, written.ok ? (host.announceStatus("Saved " + written.result.path + "."), await host.refresh()) : (state.layoutError = written.message, host.render());
+if (saved.body?.name === "conflict") {
+let conflict = { commit, viewKey, layoutDigest, message: saved.message };
+state.layoutConflict = conflict;
+let refreshed = await host.refreshDesign();
+state.layoutSave === active && (state.layoutSave = null);
+let currentCommit2 = host.getMergedDesign()?.head_commit;
+!refreshed && state.layoutConflict === conflict && (currentCommit2 === void 0 || currentCommit2 === commit) && (state.layoutError = { commit, viewKey, message: saved.message }), host.render();
+return;
 }
+state.layoutSave = null;
+let currentCommit = host.getMergedDesign()?.head_commit;
+(currentCommit === void 0 || currentCommit === commit) && (state.layoutError = { commit, viewKey, message: saved.message }), host.render();
+}
+function diagramLayoutError(commit, layoutDigest, viewKey, inConflict = !1) {
+return state.layoutError?.commit === commit && state.layoutError.viewKey === viewKey ? state.layoutError.message : !inConflict && state.layoutConflict?.commit === commit && state.layoutConflict.viewKey === viewKey && state.layoutConflict.layoutDigest !== layoutDigest ? state.layoutConflict.message : null;
+}
+function diagramLayoutConflictNotice(commit) {
+return state.layoutConflict === null || state.layoutConflict.commit === commit ? null : "Checkout changed before saving. Your arrangement for ".concat(state.layoutConflict.commit.slice(0, 7), " is kept locally.");
+}
+let diagramLayoutEditor = {
+draft: diagramLayoutDraft,
+tabOnly: diagramLayoutTabOnly,
+onChange: changeDiagramLayout,
+onSave: (commit, layoutDigest, viewKey) => {
+saveDiagramLayout(commit, layoutDigest, viewKey);
+},
+onDiscard: discardDiagramLayoutDraft,
+saving: () => state.layoutSave,
+error: diagramLayoutError,
+notice: diagramLayoutConflictNotice
+};
 function openSupport() {
 state.supportOpen = !0, readSupport(!1);
 }
@@ -133607,6 +133776,7 @@ recent.ok && (state.traces = recent.result.spans), state.supportError = recent.o
 return {
 state,
 resetSession,
+clearLayoutSession,
 trialDraftFor,
 setTrialDraft,
 refreshLiveTrial,
@@ -133621,16 +133791,20 @@ toggleDesignUpdates,
 changeDesignUpdate,
 requestDesignAction,
 copyEditablePath,
+diagramLayoutStorageChanged,
 diagramLayoutDraft,
+hasTabOnlyDiagramDraft,
 changeDiagramLayout,
+discardDiagramLayoutDraft,
 saveDiagramLayout,
+diagramLayoutEditor,
 openSupport,
 readSupport
 };
 }
 
 function createCurrentDesignReader(request, render) {
-let state = { snapshot: null, error: null }, read = null, source;
+let state = { snapshot: null, error: null }, read = null, source, loading = Promise.resolve();
 function stopRead() {
 read?.abort(), read = null;
 }
@@ -133648,15 +133822,20 @@ if (read !== null && source?.commit === next?.commit && source?.layout_version =
 source = next, state.snapshot !== null && next !== void 0 && state.snapshot.head_verified !== next.verified && (state.snapshot = { ...state.snapshot, head_verified: next.verified });
 return;
 }
-reset(), source = next;
+let shown2 = next !== void 0 && source?.commit === next.commit ? state.snapshot : null;
+reset(), source = next, shown2 !== null && next !== void 0 && (state.snapshot = { ...shown2, head_verified: next.verified });
 let controller = new AbortController();
-read = controller, load(controller);
+read = controller, loading = load(controller);
+}
+async function settled() {
+for (let awaited = null; awaited !== loading; )
+awaited = loading, await awaited;
 }
 async function load(controller) {
 let result = await request("get_studio_snapshot", {}, controller.signal);
-controller.signal.aborted || (result.ok ? source !== void 0 && result.result.head_commit !== source.commit ? state.error = { message: "The checked-out commit changed while the design was opening." } : state.snapshot = source === void 0 ? result.result : { ...result.result, head_verified: source.verified } : state.error = designReadFailure(result), render());
+controller.signal.aborted || (result.ok ? source !== void 0 && result.result.head_commit !== source.commit ? (state.snapshot = null, state.error = { message: "The checked-out commit changed while the design was opening." }) : state.snapshot = source === void 0 ? result.result : { ...result.result, head_verified: source.verified } : (state.snapshot = null, state.error = designReadFailure(result)), render());
 }
-return { state, observe, reset, retry, selectionChanged };
+return { state, observe, reset, retry, selectionChanged, settled };
 }
 
 function createWorkspaceDraftRecovery(host) {
@@ -141112,6 +141291,8 @@ document.hidden ? host.hidden() : host.shown();
 host.asksBeforeLeaving() && event.preventDefault();
 }), window.addEventListener("popstate", () => {
 browserLink() === null && host.followHistory();
+}), window.addEventListener("storage", (event) => {
+host.storageChanged?.(event.key);
 });
 }
 function readBrowserSessionLink() {
@@ -144645,13 +144826,13 @@ design = JSON.parse(json2);
 } catch {
 return { existingKeys, relationships, viewElementKeys };
 }
-if (!isRecord2(design) || !isRecord2(design.model))
+if (!isRecord3(design) || !isRecord3(design.model))
 return { existingKeys, relationships, viewElementKeys };
 let rawRels = [], collect = (item, isSystem = !1) => {
 let id = typeof item.id == "string" ? item.id : void 0, key = typeof item.key == "string" && item.key !== "" ? item.key : id;
 if (key !== void 0 && existingKeys.add(key), id !== void 0 && key !== void 0 && idToKey.set(id, key), isSystem && systemKey === void 0 && key !== void 0 && ((typeof item.tags == "string" ? item.tags.split(",").map((s16) => s16.trim()) : []).includes("External") || (systemKey = key)), Array.isArray(item.relationships))
 for (let edge of item.relationships) {
-if (!isRecord2(edge)) continue;
+if (!isRecord3(edge)) continue;
 let edgeID = typeof edge.id == "string" ? edge.id : void 0, edgeKey = typeof edge.key == "string" && edge.key !== "" ? edge.key : edgeID, sourceId = typeof edge.sourceId == "string" ? edge.sourceId : id, destId = typeof edge.destinationId == "string" ? edge.destinationId : void 0;
 edgeKey !== void 0 && existingKeys.add(edgeKey), edgeID !== void 0 && edgeKey !== void 0 && idToKey.set(edgeID, edgeKey), edgeKey !== void 0 && sourceId !== void 0 && destId !== void 0 && rawRels.push({
 key: edgeKey,
@@ -144662,13 +144843,13 @@ description: typeof edge.description == "string" ? edge.description : void 0
 }
 };
 if (Array.isArray(design.model.people))
-for (let person of design.model.people) isRecord2(person) && collect(person);
+for (let person of design.model.people) isRecord3(person) && collect(person);
 if (Array.isArray(design.model.softwareSystems)) {
 for (let system of design.model.softwareSystems)
-if (isRecord2(system) && (collect(system, !0), Array.isArray(system.containers))) {
+if (isRecord3(system) && (collect(system, !0), Array.isArray(system.containers))) {
 for (let container of system.containers)
-if (isRecord2(container) && (collect(container), Array.isArray(container.components)))
-for (let component of container.components) isRecord2(component) && collect(component);
+if (isRecord3(container) && (collect(container), Array.isArray(container.components)))
+for (let component of container.components) isRecord3(component) && collect(component);
 }
 }
 for (let rel of rawRels)
@@ -144678,15 +144859,15 @@ sourceKey: idToKey.get(rel.sourceId) ?? rel.sourceId,
 destinationKey: idToKey.get(rel.destId) ?? rel.destId,
 description: rel.description
 });
-if (isRecord2(design.views)) {
+if (isRecord3(design.views)) {
 for (let list2 of Object.values(design.views))
 if (Array.isArray(list2))
 for (let view of list2) {
-if (!isRecord2(view) || typeof view.key != "string") continue;
+if (!isRecord3(view) || typeof view.key != "string") continue;
 let keys = /* @__PURE__ */ new Set();
 if (Array.isArray(view.elements))
 for (let ref of view.elements)
-isRecord2(ref) && typeof ref.id == "string" && keys.add(idToKey.get(ref.id) ?? ref.id);
+isRecord3(ref) && typeof ref.id == "string" && keys.add(idToKey.get(ref.id) ?? ref.id);
 viewElementKeys.set(view.key, keys);
 }
 }
@@ -144734,7 +144915,7 @@ function humanizeIdentifier(key) {
 let trimmed = key.replace(/^(?:svc|service|stream|store|ext|pool|agent)[-_]+/i, "");
 return (trimmed !== "" ? trimmed : key).replace(/[-_]+/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
-function isRecord2(value) {
+function isRecord3(value) {
 return value !== null && typeof value == "object" && !Array.isArray(value);
 }
 
@@ -146957,16 +147138,29 @@ reviewOpen
 ] });
 }
 function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, exportAgreed, embedded = !1, reviewOpen = !1 }) {
-let [editing, setEditing] = (0, import_react91.useState)(!1), [focusSelectionToken, setFocusSelectionToken] = (0, import_react91.useState)(0), findServiceRef = (0, import_react91.useRef)(null), suppressFindCloseFocusRef = (0, import_react91.useRef)(!1), returnFocusToFindRef = (0, import_react91.useRef)(!1), listedViews = architectureViews(snapshot, embedded), architectureEmpty = position.viewKey === void 0 && (embedded ? listedViews.length === 0 : !tabHasContent(snapshot, "architecture")), branchView = !embedded && position.viewKey !== void 0 ? snapshot.flows.flatMap(
+let [editing, setEditing] = (0, import_react91.useState)(!1), [previewingConflict, setPreviewingConflict] = (0, import_react91.useState)(!1), [focusSelectionToken, setFocusSelectionToken] = (0, import_react91.useState)(0), findServiceRef = (0, import_react91.useRef)(null), suppressFindCloseFocusRef = (0, import_react91.useRef)(!1), returnFocusToFindRef = (0, import_react91.useRef)(!1), listedViews = architectureViews(snapshot, embedded), architectureEmpty = position.viewKey === void 0 && (embedded ? listedViews.length === 0 : !tabHasContent(snapshot, "architecture")), branchView = !embedded && position.viewKey !== void 0 ? snapshot.flows.flatMap(
 (flow) => flow.branches.filter((branch) => branch.diagram_view_key === position.viewKey).map((branch) => {
 let label = formatBranchLabel(branch.label);
 return { view_key: branch.diagram_view_key, title: flow.title + " \xB7 " + label, scope: label, authored: !1 };
 })
-)[0] : void 0, views = [...listedViews, ...branchView?.view_key === void 0 ? [] : [{ ...branchView, view_key: branchView.view_key }]], hasViewPicker = views.length > 1, view = position.viewKey === void 0 ? views[0] : views.find((item) => item.view_key === position.viewKey);
+)[0] : void 0, views = [...listedViews, ...branchView?.view_key === void 0 ? [] : [{ ...branchView, view_key: branchView.view_key }]], hasViewPicker = views.length > 1, view = position.viewKey === void 0 ? views[0] : views.find((item) => item.view_key === position.viewKey), headCommit = snapshot.head_commit, layoutDigest = snapshot.layout_digest, savedViewDigest = view === void 0 ? "" : snapshot.view_layout_digests?.[view.view_key] ?? "", editor = view?.authored && snapshot.subject_kind === "repository_head" && headCommit !== void 0 && layoutDigest !== void 0 ? layout : void 0, rawDraft = editor === void 0 || view === void 0 || headCommit === void 0 ? null : editor.draft(headCommit, view.view_key), activeSave = editor?.saving() ?? null, isSaving = activeSave !== null && activeSave.commit === headCommit && activeSave.viewKey === view?.view_key, draftState = view === void 0 ? { kind: "none" } : isSaving && rawDraft !== null ? { kind: previewingConflict ? "conflict" : "current", draft: rawDraft } : classifyDiagramLayoutDraft({
+savedLayoutJSON: snapshot.layout_json,
+viewKey: view.view_key,
+savedViewDigest,
+draft: rawDraft
+}), isTabOnly = editor !== void 0 && view !== void 0 && headCommit !== void 0 && (draftState.kind === "current" || draftState.kind === "conflict") && editor.tabOnly(headCommit, view.view_key), layoutError = editor === void 0 || view === void 0 || headCommit === void 0 || layoutDigest === void 0 ? null : editor.error(headCommit, layoutDigest, view.view_key, draftState.kind === "conflict"), layoutNotice = editor === void 0 || headCommit === void 0 || layoutError !== null ? null : editor.notice(headCommit);
 (0, import_react91.useEffect)(() => {
-setEditing(!1);
-}, [snapshot.head_commit, view?.view_key]);
-let key = position.selection, draft = view === void 0 ? null : layout?.draft(view.view_key) ?? null, editor = view?.authored && snapshot.subject_kind === "repository_head" ? layout : void 0, selectableServices = snapshot.service_contracts.filter((item) => item.container_key !== void 0), highlightedFlow = position.flowKey === void 0 ? void 0 : snapshot.flows.find((flow) => flow.key === position.flowKey), highlightedFlowPath = highlightedFlow === void 0 ? void 0 : designPath(highlightedFlow, snapshot.trace_ticks), candidateHighlighted = highlighted ?? (highlightedFlow === void 0 || highlightedFlowPath === void 0 ? void 0 : highlightedPath(highlightedFlow, highlightedFlowPath.ticks)), effectiveHighlighted = candidateHighlighted !== void 0 && candidateHighlighted.size > 0 ? candidateHighlighted : void 0;
+setEditing(!1), setPreviewingConflict(!1);
+}, [headCommit, view?.view_key]), (0, import_react91.useEffect)(() => {
+setPreviewingConflict(!1), draftState.kind === "conflict" && setEditing(!1);
+}, [layoutDigest, draftState.kind]), (0, import_react91.useEffect)(() => {
+draftState.kind === "matched" && editor !== void 0 && headCommit !== void 0 && view !== void 0 && editor.onDiscard(headCommit, view.view_key, "The saved layout already matches your arrangement.");
+}, [draftState.kind, editor, headCommit, view?.view_key]);
+let key = position.selection, drawnLayout = view === void 0 ? "{}" : overlayViewLayout(
+snapshot.layout_json,
+view.view_key,
+draftState.kind === "current" || draftState.kind === "conflict" && previewingConflict ? draftState.draft.layout : null
+), selectableServices = snapshot.service_contracts.filter((item) => item.container_key !== void 0), highlightedFlow = position.flowKey === void 0 ? void 0 : snapshot.flows.find((flow) => flow.key === position.flowKey), highlightedFlowPath = highlightedFlow === void 0 ? void 0 : designPath(highlightedFlow, snapshot.trace_ticks), candidateHighlighted = highlighted ?? (highlightedFlow === void 0 || highlightedFlowPath === void 0 ? void 0 : highlightedPath(highlightedFlow, highlightedFlowPath.ticks)), effectiveHighlighted = candidateHighlighted !== void 0 && candidateHighlighted.size > 0 ? candidateHighlighted : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)(import_jsx_runtime121.Fragment, { children: [
 embedded || !hasViewPicker && editor === void 0 && selectableServices.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)("div", { className: "arch-toolbar", children: [
 hasViewPicker ? /* @__PURE__ */ (0, import_jsx_runtime121.jsx)(
@@ -147002,10 +147196,43 @@ onNavigate(address({ kind: "architecture", viewKey: targetView, selection: nextS
 }
 }
 ),
-view === void 0 || editor === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)("div", { className: "workspace-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime121.jsx)(Button, { variant: "secondary", disabled: editor.saving, "aria-pressed": editing, onClick: () => setEditing(!editing), children: editing ? "Finish arranging" : "Arrange layout" }),
-draft === null && !snapshot.baseline_layout_dirty ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)(WorkspaceWriteButton, { variant: "primary", disabled: editor.saving, onClick: () => editor.onSave(view.view_key), children: editor.saving ? "Saving\u2026" : "Save layout" }),
-editor.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("p", { role: "alert", children: editor.error })
+view === void 0 || editor === void 0 || headCommit === void 0 || layoutDigest === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)("div", { className: "workspace-actions", children: [
+draftState.kind === "conflict" ? /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)(import_jsx_runtime121.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime121.jsx)("p", { role: "status", children: previewingConflict ? "Previewing your unsaved arrangement. Saving replaces the saved layout." : "The saved layout changed since you started arranging. Showing the saved layout." }),
+/* @__PURE__ */ (0, import_jsx_runtime121.jsx)(Button, { variant: "secondary", disabled: isSaving, onClick: () => setPreviewingConflict(!previewingConflict), children: previewingConflict ? "Show saved layout" : "Preview my arrangement" }),
+previewingConflict ? /* @__PURE__ */ (0, import_jsx_runtime121.jsx)(
+WorkspaceWriteButton,
+{
+variant: "primary",
+disabled: activeSave !== null,
+onClick: () => editor.onSave(headCommit, layoutDigest, view.view_key),
+children: isSaving ? "Saving\u2026" : "Save my arrangement"
+}
+) : null,
+/* @__PURE__ */ (0, import_jsx_runtime121.jsx)(
+Button,
+{
+variant: "ghost",
+disabled: isSaving,
+onClick: () => editor.onDiscard(headCommit, view.view_key),
+children: "Use saved layout"
+}
+)
+] }) : /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)(import_jsx_runtime121.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime121.jsx)(Button, { variant: "secondary", disabled: isSaving, "aria-pressed": editing, onClick: () => setEditing(!editing), children: editing ? "Finish arranging" : "Arrange layout" }),
+draftState.kind !== "current" ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)(
+WorkspaceWriteButton,
+{
+variant: "primary",
+disabled: activeSave !== null,
+onClick: () => editor.onSave(headCommit, layoutDigest, view.view_key),
+children: isSaving ? "Saving\u2026" : "Save layout"
+}
+)
+] }),
+isTabOnly ? /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("p", { role: "status", children: "This arrangement is only kept in this tab because browser storage is unavailable. Save layout before reloading or closing this tab." }) : null,
+layoutError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("p", { role: "alert", children: layoutError }),
+layoutNotice === null ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("p", { role: "status", children: layoutNotice })
 ] })
 ] }),
 highlightedFlow === void 0 || effectiveHighlighted === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)("div", { className: "arch-flow-banner", role: "status", children: [
@@ -147038,9 +147265,11 @@ address,
 onNavigate,
 exportAgreed,
 arrangement: {
-saved: layoutToDraw(snapshot.layout_json, view.view_key, draft),
+saved: drawnLayout,
 editing,
-onChange: editing && !editor?.saving ? editor?.onChange : void 0
+onChange: editing && editor !== void 0 && headCommit !== void 0 ? (changedViewKey, value) => {
+changedViewKey === view.view_key && editor.onChange(headCommit, savedViewDigest, changedViewKey, value);
+} : void 0
 },
 diffMarks: diagramChanges(snapshot),
 highlightedKeys: effectiveHighlighted,
@@ -147058,11 +147287,6 @@ overlayOpen: reviewOpen
 }
 )
 ] });
-}
-function layoutToDraw(saved, viewKey, draft) {
-if (draft === null) return saved === "" ? "{}" : saved;
-let layouts = JSON.parse(saved === "" ? "{}" : saved), current = JSON.parse(draft);
-return JSON.stringify({ ...isRecord3(layouts) ? layouts : {}, [viewKey]: current });
 }
 function DesignChanges({ changes, embedded, base, address, onNavigate }) {
 return /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)("section", { className: "record-column", "aria-label": "Before and after", children: [
@@ -147119,9 +147343,6 @@ return /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)("dl", { className: "chang
 ] });
 let text = after ?? before;
 return text === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("div", { className: "change-card-body", children: render(text) });
-}
-function isRecord3(value) {
-return value !== null && typeof value == "object" && !Array.isArray(value);
 }
 
 var import_jsx_runtime122 = __toESM(require_jsx_runtime(), 1);
@@ -152219,13 +152440,7 @@ subject: void 0,
 onNavigate,
 designNotices: designNotice,
 onResolveLanding: onReplaceNavigate,
-layout: disabled || mergedDesign.stale ? void 0 : {
-draft: companion.diagramLayoutDraft,
-onChange: companion.changeDiagramLayout,
-onSave: (viewKey) => void companion.saveDiagramLayout(viewKey),
-saving: companionState.savingLayout,
-error: companionState.layoutError
-}
+layout: disabled || mergedDesign.stale ? void 0 : companion.diagramLayoutEditor
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)(CurrentDesignReadState, { error: subjectError, reload: designReload, disabled, onRefresh });
 }
@@ -152850,6 +153065,7 @@ agents
 draftScope,
 request,
 refresh,
+refreshDesign: () => refresh().then(async (updated) => (await currentDesign.settled(), updated)),
 render,
 canAct: canSendChanges,
 readError: () => readError?.message ?? null,
@@ -152857,10 +153073,7 @@ announceStatus: (text) => {
 status.textContent = text;
 },
 agents,
-getMergedDesign: () => currentDesign.state.snapshot,
-setMergedDesign: (next) => {
-currentDesign.state.snapshot = next;
-}
+getMergedDesign: () => currentDesign.state.snapshot
 }), documentDrafts = keepDocumentDrafts({
 draftScope,
 submit: (input2) => request("submit_design_update", input2),
@@ -152897,7 +153110,7 @@ reload: sessionCtrl.reloadPage,
 render
 });
 function unsaved() {
-return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 || hasUnsentProposalDraft(draftScope, address, answerDraft) || drafts.proposalTextAtRisk().length > 0 || documentDrafts.unsent().length > 0;
+return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 || companion.hasTabOnlyDiagramDraft() || hasUnsentProposalDraft(draftScope, address, answerDraft) || drafts.proposalTextAtRisk().length > 0 || documentDrafts.unsent().length > 0;
 }
 let { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
 getAddress: () => address,
@@ -153500,7 +153713,8 @@ shown: () => {
 render(), sessionCtrl.probe(), readOnReturn = !0, follow();
 },
 asksBeforeLeaving: () => !sessionCtrl.state.confirmedReload && unsaved(),
-followHistory: onPopState
+followHistory: onPopState,
+storageChanged: companion.diagramLayoutStorageChanged
 }), {
 render,
 refresh,
@@ -153512,7 +153726,7 @@ followRequest?.abort();
 },
 pauseDocumentSaves: documentDrafts.pause,
 onSessionChanged: () => {
-workspace !== null ? reconnect(readError) : reconnecting = !1, readError?.workspaceReplaced && (readError = null), followRequest?.abort(), refreshRequest?.controller.abort(), refreshRequest = null, currentDesign.reset(), placement.resetSession(), buildAdmission = void 0, agreementAction = void 0, verdictRead = null, mergeNotice = void 0, proposalArrival = void 0, adoption.resetSession(), agents.resetSession(), render();
+workspace !== null ? reconnect(readError) : reconnecting = !1, readError?.workspaceReplaced && (readError = null), followRequest?.abort(), refreshRequest?.controller.abort(), refreshRequest = null, currentDesign.reset(), companion.clearLayoutSession(), placement.resetSession(), buildAdmission = void 0, agreementAction = void 0, verdictRead = null, mergeNotice = void 0, proposalArrival = void 0, adoption.resetSession(), agents.resetSession(), render();
 },
 onInitialRefreshSucceeded: brief.recoverDraft
 };

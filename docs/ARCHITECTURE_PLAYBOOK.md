@@ -1385,8 +1385,10 @@ interface. The merged design reads the evaluated repository commit.
 The workspace build checks the vendored Model viewer against the version
 in `go.mod` and includes it in the page's hashed script. An arrangement on
 the merged project reaches `diagram/layout.json` only when the person saves
-it. The control plane refuses the write while the worktree is dirty and
-retains the staged arrangement. See [diagram layout operations](REFERENCE.md#save_diagram_layout).
+it. The browser keeps the arrangement until then. The control plane writes the
+file only while the project is on the commit, and the file has the content,
+that the arranged diagram was drawn from. See
+[`save_current_design_layout`](REFERENCE.md#save_current_design_layout).
 
 <a id="the-test-writers-working-copy-and-the-report-checker"></a>
 

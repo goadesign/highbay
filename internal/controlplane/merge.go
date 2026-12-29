@@ -747,14 +747,8 @@ func checkMergeAddedPath(ctx context.Context, root *os.Root, path string) error 
 				return err
 			}
 		} else {
-			// check-ignore takes pathnames but rejects Git's global literal
-			// pathspec flag. Prefix ./ so a filename cannot start with magic.
-			_, err := runMergeGit(ctx, root.Name(), "/dev/null", "", "check-ignore", "--quiet", "--", "./"+prefix)
-			var exit *exec.ExitError
-			if errors.As(err, &exit) && exit.ExitCode() == 1 {
-				return nil
-			}
-			if err != nil {
+			ignored, err := gitIgnoresPath(ctx, root.Name(), prefix)
+			if err != nil || !ignored {
 				return err
 			}
 		}
@@ -763,54 +757,58 @@ func checkMergeAddedPath(ctx context.Context, root *os.Root, path string) error 
 	return nil
 }
 
+// gitIgnoresPath reports whether Git ignores the untracked path, relative to
+// repo. A tracked path is never ignored. check-ignore takes pathnames but
+// rejects Git's global literal pathspec flag, so the ./ prefix keeps a filename
+// from starting with pathspec magic.
+func gitIgnoresPath(ctx context.Context, repo, path string) (bool, error) {
+	_, err := runMergeGit(ctx, repo, os.DevNull, "", "check-ignore", "--quiet", "--", "./"+path)
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // checkMergeWorktree names modified and staged tracked paths and leaves an
 // existing Git operation alone even when it has not written tracked changes.
 func checkMergeWorktree(ctx context.Context, repo string) error {
-	return checkCleanGitWorktree(
-		ctx,
-		repo,
-		"Commit or stash these tracked changes before merging:\n",
-		genhighbay.MakeWorkingCopyBusy(errors.New("Finish or abort the Git operation already in progress before merging.")),
-	)
-}
-
-// checkBaselineLayoutWorktree verifies that tracked working-tree paths are
-// clean and no Git merge, rebase, cherry-pick, or revert is in progress before
-// writing diagram/layout.json, mapping both conflicts to dirty_worktree.
-func checkBaselineLayoutWorktree(ctx context.Context, repo string) error {
-	return checkCleanGitWorktree(
-		ctx,
-		repo,
-		"Commit or stash these tracked changes before writing diagram/layout.json:\n",
-		genhighbay.MakeDirtyWorktree(errors.New("Finish or abort the Git operation already in progress before writing diagram/layout.json.")),
-	)
-}
-
-// checkCleanGitWorktree checks tracked working-tree cleanliness and active Git
-// sequencer state, returning dirtyPrompt wrapped in dirty_worktree when tracked
-// edits exist and inProgressErr when an operation such as merge or rebase is active.
-func checkCleanGitWorktree(ctx context.Context, repo, dirtyPrompt string, inProgressErr error) error {
 	status, err := runMergeGit(ctx, repo, os.DevNull, "", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=untracked")
 	if err != nil {
 		return err
 	}
 	if len(status) != 0 {
-		return genhighbay.MakeDirtyWorktree(fmt.Errorf("%s%s", dirtyPrompt, strings.TrimRight(status, "\n")))
+		return genhighbay.MakeDirtyWorktree(fmt.Errorf(
+			"Commit or stash these tracked changes before merging:\n%s", strings.TrimRight(status, "\n")))
 	}
+	active, err := gitOperationActive(ctx, repo)
+	if err != nil {
+		return err
+	}
+	if active {
+		return genhighbay.MakeWorkingCopyBusy(errors.New("Finish or abort the Git operation already in progress before merging."))
+	}
+	return nil
+}
+
+// gitOperationActive reports whether a merge, cherry-pick, revert or rebase in
+// repo waits to be finished or aborted. Either can discard or be blocked by an
+// uncommitted change.
+func gitOperationActive(ctx context.Context, repo string) (bool, error) {
 	paths, err := runGitRead(ctx, repo, "rev-parse", "--path-format=absolute",
 		"--git-path", "MERGE_HEAD", "--git-path", "CHERRY_PICK_HEAD", "--git-path", "REVERT_HEAD",
 		"--git-path", "sequencer", "--git-path", "rebase-merge", "--git-path", "rebase-apply")
 	if err != nil {
-		return err
+		return false, err
 	}
 	for _, path := range strings.Split(strings.TrimSuffix(string(paths), "\n"), "\n") {
 		if _, err := os.Lstat(path); err == nil {
-			return inProgressErr
+			return true, nil
 		} else if !errors.Is(err, os.ErrNotExist) {
-			return err
+			return false, err
 		}
 	}
-	return nil
+	return false, nil
 }
 
 // rollbackMerge restores the original branch tip and tracked files, and

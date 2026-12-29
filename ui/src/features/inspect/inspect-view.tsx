@@ -6,6 +6,9 @@ import {
   type DesignCheckRow,
 } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
+import {
+  classifyDiagramLayoutDraft, overlayViewLayout, type DiagramLayoutDraftState, type DiagramLayoutEditor,
+} from "../../domain/diagram-layout-draft";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import {
@@ -28,7 +31,7 @@ interface InspectViewProps {
   position: DesignPosition | undefined;
   subject: { title: string; changeID: string; revision: string; saved?: true; latestRevision?: string } | undefined;
   openDecisionKeys?: ReadonlySet<string>;
-  layout?: LayoutEditor;
+  layout?: DiagramLayoutEditor;
   onNavigate: (address: WorkspaceAddress) => void;
   // onResolveLanding replaces the address when the Current design landing
   // resolves to its first tab with content; only the project host passes it.
@@ -48,14 +51,6 @@ interface InspectViewProps {
   exportAgreed?: AgreedDiagramExport;
   reviewOpen?: boolean;
   activeTabRef?: React.Ref<HTMLAnchorElement>;
-}
-
-interface LayoutEditor {
-  draft: (viewKey: string) => string | null;
-  onChange: (viewKey: string, value: string) => void;
-  onSave: (viewKey: string) => void;
-  saving: boolean;
-  error: string | null;
 }
 
 
@@ -265,12 +260,13 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   highlighted?: ReadonlySet<string>;
-  layout?: LayoutEditor;
+  layout?: DiagramLayoutEditor;
   exportAgreed?: AgreedDiagramExport;
   embedded?: boolean;
   reviewOpen?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  const [previewingConflict, setPreviewingConflict] = useState(false);
   const [focusSelectionToken, setFocusSelectionToken] = useState(0);
   const findServiceRef = useRef<HTMLButtonElement | null>(null);
   const suppressFindCloseFocusRef = useRef(false);
@@ -294,15 +290,54 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
     [{ ...branchView, view_key: branchView.view_key }])];
   const hasViewPicker = views.length > 1;
   const view = position.viewKey === undefined ? views[0] : views.find((item) => item.view_key === position.viewKey);
+  const headCommit = snapshot.head_commit;
+  const layoutDigest = snapshot.layout_digest;
+  const savedViewDigest = view === undefined ? "" : snapshot.view_layout_digests?.[view.view_key] ?? "";
+  const editor = view?.authored && snapshot.subject_kind === "repository_head" &&
+    headCommit !== undefined && layoutDigest !== undefined ? layout : undefined;
+  const rawDraft = editor === undefined || view === undefined || headCommit === undefined
+    ? null : editor.draft(headCommit, view.view_key);
+  const activeSave = editor?.saving() ?? null;
+  const isSaving = activeSave !== null && activeSave.commit === headCommit && activeSave.viewKey === view?.view_key;
+  // While a save runs, the file can already hold the arrangement that this page
+  // has not read yet. The diagram and its controls stay as the person left them.
+  const draftState: DiagramLayoutDraftState = view === undefined ? { kind: "none" }
+    : isSaving && rawDraft !== null ? { kind: previewingConflict ? "conflict" : "current", draft: rawDraft }
+    : classifyDiagramLayoutDraft({
+      savedLayoutJSON: snapshot.layout_json,
+      viewKey: view.view_key,
+      savedViewDigest,
+      draft: rawDraft,
+    });
+  const isTabOnly = editor !== undefined && view !== undefined && headCommit !== undefined &&
+    (draftState.kind === "current" || draftState.kind === "conflict") &&
+    editor.tabOnly(headCommit, view.view_key);
+  const layoutError = editor === undefined || view === undefined || headCommit === undefined || layoutDigest === undefined
+    ? null : editor.error(headCommit, layoutDigest, view.view_key, draftState.kind === "conflict");
+  const layoutNotice = editor === undefined || headCommit === undefined || layoutError !== null
+    ? null : editor.notice(headCommit);
   // Unsaved moves belong to one diagram of one commit, so arranging ends when
-  // either changes. Naming the diagram already on screen, as selecting one of
-  // its parts does, keeps it on.
+  // either changes or when an external edit creates a conflict on this view.
   useEffect(() => {
     setEditing(false);
-  }, [snapshot.head_commit, view?.view_key]);
+    setPreviewingConflict(false);
+  }, [headCommit, view?.view_key]);
+  useEffect(() => {
+    setPreviewingConflict(false);
+    if (draftState.kind === "conflict") setEditing(false);
+  }, [layoutDigest, draftState.kind]);
+  useEffect(() => {
+    if (draftState.kind === "matched" && editor !== undefined && headCommit !== undefined && view !== undefined) {
+      editor.onDiscard(headCommit, view.view_key, "The saved layout already matches your arrangement.");
+    }
+  }, [draftState.kind, editor, headCommit, view?.view_key]);
   const key = position.selection;
-  const draft = view === undefined ? null : layout?.draft(view.view_key) ?? null;
-  const editor = view?.authored && snapshot.subject_kind === "repository_head" ? layout : undefined;
+  const drawnLayout = view === undefined ? "{}" : overlayViewLayout(
+    snapshot.layout_json,
+    view.view_key,
+    draftState.kind === "current" || (draftState.kind === "conflict" && previewingConflict)
+      ? draftState.draft.layout : null,
+  );
   const selectableServices = snapshot.service_contracts.filter((item) => item.container_key !== undefined);
   const highlightedFlow = position.flowKey === undefined
     ? undefined
@@ -367,17 +402,49 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
               }}
             />
           )}
-          {view === undefined || editor === undefined ? null : (
+          {view === undefined || editor === undefined || headCommit === undefined || layoutDigest === undefined ? null : (
             <div className="workspace-actions">
-              <Button variant="secondary" disabled={editor.saving} aria-pressed={editing} onClick={() => setEditing(!editing)}>
-                {editing ? "Finish arranging" : "Arrange layout"}
-              </Button>
-              {draft === null && !snapshot.baseline_layout_dirty ? null : (
-                <WorkspaceWriteButton variant="primary" disabled={editor.saving} onClick={() => editor.onSave(view.view_key)}>
-                  {editor.saving ? "Saving…" : "Save layout"}
-                </WorkspaceWriteButton>
+              {draftState.kind === "conflict" ? (
+                <>
+                  <p role="status">
+                    {previewingConflict
+                      ? "Previewing your unsaved arrangement. Saving replaces the saved layout."
+                      : "The saved layout changed since you started arranging. Showing the saved layout."}
+                  </p>
+                  <Button variant="secondary" disabled={isSaving} onClick={() => setPreviewingConflict(!previewingConflict)}>
+                    {previewingConflict ? "Show saved layout" : "Preview my arrangement"}
+                  </Button>
+                  {!previewingConflict ? null : (
+                    <WorkspaceWriteButton variant="primary" disabled={activeSave !== null}
+                      onClick={() => editor.onSave(headCommit, layoutDigest, view.view_key)}>
+                      {isSaving ? "Saving…" : "Save my arrangement"}
+                    </WorkspaceWriteButton>
+                  )}
+                  <Button variant="ghost" disabled={isSaving}
+                    onClick={() => editor.onDiscard(headCommit, view.view_key)}>
+                    Use saved layout
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="secondary" disabled={isSaving} aria-pressed={editing} onClick={() => setEditing(!editing)}>
+                    {editing ? "Finish arranging" : "Arrange layout"}
+                  </Button>
+                  {draftState.kind !== "current" ? null : (
+                    <WorkspaceWriteButton variant="primary" disabled={activeSave !== null}
+                      onClick={() => editor.onSave(headCommit, layoutDigest, view.view_key)}>
+                      {isSaving ? "Saving…" : "Save layout"}
+                    </WorkspaceWriteButton>
+                  )}
+                </>
               )}
-              {editor.error === null ? null : <p role="alert">{editor.error}</p>}
+              {!isTabOnly ? null : (
+                <p role="status">
+                  This arrangement is only kept in this tab because browser storage is unavailable. Save layout before reloading or closing this tab.
+                </p>
+              )}
+              {layoutError === null ? null : <p role="alert">{layoutError}</p>}
+              {layoutNotice === null ? null : <p role="status">{layoutNotice}</p>}
             </div>
           )}
         </div>
@@ -427,9 +494,15 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
           onNavigate={onNavigate}
           exportAgreed={exportAgreed}
           arrangement={{
-            saved: layoutToDraw(snapshot.layout_json, view.view_key, draft),
+            saved: drawnLayout,
             editing,
-            onChange: editing && !editor?.saving ? editor?.onChange : undefined,
+            onChange: editing && editor !== undefined && headCommit !== undefined
+              ? (changedViewKey, value) => {
+                  if (changedViewKey === view.view_key) {
+                    editor.onChange(headCommit, savedViewDigest, changedViewKey, value);
+                  }
+                }
+              : undefined,
           }}
           diffMarks={diagramChanges(snapshot)}
           highlightedKeys={effectiveHighlighted}
@@ -454,14 +527,6 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
       )}
     </>
   );
-}
-
-// layoutToDraw overlays an unfinished arrangement on the server's saved views.
-function layoutToDraw(saved: string, viewKey: string, draft: string | null): string {
-  if (draft === null) return saved === "" ? "{}" : saved;
-  const layouts: unknown = JSON.parse(saved === "" ? "{}" : saved);
-  const current: unknown = JSON.parse(draft);
-  return JSON.stringify({ ...(isRecord(layouts) ? layouts : {}), [viewKey]: current });
 }
 
 // DesignChanges renders DDD's centered Before-and-after diff cards (inspect--before-after.html).
@@ -534,8 +599,4 @@ function DesignChangeText({ before, after, plainText = false }: {
   const text = after ?? before;
   return text === undefined ? null
     : <div className="change-card-body">{render(text)}</div>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }

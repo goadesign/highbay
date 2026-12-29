@@ -104,7 +104,10 @@ const READABLE_LABEL_SIZE = 12;
 // DesignDiagram fits the named scope on entry and keeps its chosen form as
 // the person pans, zooms, maximizes, or selects a part of the design.
 export function DesignDiagram(props: DesignDiagramProps) {
-  return <FittedDiagram key={JSON.stringify([props.snapshot.request_revision, props.viewKey, props.presentation, props.arrangement?.editing])}
+  return <FittedDiagram key={JSON.stringify([
+    props.snapshot.request_revision, props.snapshot.head_commit, props.viewKey,
+    props.presentation, props.arrangement?.editing,
+  ])}
     {...props} />;
 }
 

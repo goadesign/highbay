@@ -173,7 +173,7 @@ type Server struct {
 	SubmitDesignReview              http.Handler
 	RecordDissentResponse           http.Handler
 	SaveDiagramLayout               http.Handler
-	WriteBaselineLayout             http.Handler
+	SaveCurrentDesignLayout         http.Handler
 	SubmitDesignChangeRequest       http.Handler
 	SubmitDesignUpdate              http.Handler
 	OpenDesignDocument              http.Handler
@@ -371,7 +371,7 @@ func New(
 			{"SubmitDesignReview", "POST", "/changes/{change_id}/design-review"},
 			{"RecordDissentResponse", "POST", "/changes/{change_id}/design-review/{finding_id}/response"},
 			{"SaveDiagramLayout", "POST", "/studio/layout"},
-			{"WriteBaselineLayout", "POST", "/studio/layout/write"},
+			{"SaveCurrentDesignLayout", "POST", "/studio/layout/current"},
 			{"SubmitDesignChangeRequest", "POST", "/changes/{change_id}/design-change-requests"},
 			{"SubmitDesignUpdate", "POST", "/changes/{change_id}/design-updates"},
 			{"OpenDesignDocument", "POST", "/changes/{change_id}/design-document/open"},
@@ -536,7 +536,7 @@ func New(
 		SubmitDesignReview:              NewSubmitDesignReviewHandler(e.SubmitDesignReview, mux, decoder, encoder, errhandler, formatter),
 		RecordDissentResponse:           NewRecordDissentResponseHandler(e.RecordDissentResponse, mux, decoder, encoder, errhandler, formatter),
 		SaveDiagramLayout:               NewSaveDiagramLayoutHandler(e.SaveDiagramLayout, mux, decoder, encoder, errhandler, formatter),
-		WriteBaselineLayout:             NewWriteBaselineLayoutHandler(e.WriteBaselineLayout, mux, decoder, encoder, errhandler, formatter),
+		SaveCurrentDesignLayout:         NewSaveCurrentDesignLayoutHandler(e.SaveCurrentDesignLayout, mux, decoder, encoder, errhandler, formatter),
 		SubmitDesignChangeRequest:       NewSubmitDesignChangeRequestHandler(e.SubmitDesignChangeRequest, mux, decoder, encoder, errhandler, formatter),
 		SubmitDesignUpdate:              NewSubmitDesignUpdateHandler(e.SubmitDesignUpdate, mux, decoder, encoder, errhandler, formatter),
 		OpenDesignDocument:              NewOpenDesignDocumentHandler(e.OpenDesignDocument, mux, decoder, encoder, errhandler, formatter),
@@ -708,7 +708,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.SubmitDesignReview = m(s.SubmitDesignReview)
 	s.RecordDissentResponse = m(s.RecordDissentResponse)
 	s.SaveDiagramLayout = m(s.SaveDiagramLayout)
-	s.WriteBaselineLayout = m(s.WriteBaselineLayout)
+	s.SaveCurrentDesignLayout = m(s.SaveCurrentDesignLayout)
 	s.SubmitDesignChangeRequest = m(s.SubmitDesignChangeRequest)
 	s.SubmitDesignUpdate = m(s.SubmitDesignUpdate)
 	s.OpenDesignDocument = m(s.OpenDesignDocument)
@@ -879,7 +879,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountSubmitDesignReviewHandler(mux, h.SubmitDesignReview)
 	MountRecordDissentResponseHandler(mux, h.RecordDissentResponse)
 	MountSaveDiagramLayoutHandler(mux, h.SaveDiagramLayout)
-	MountWriteBaselineLayoutHandler(mux, h.WriteBaselineLayout)
+	MountSaveCurrentDesignLayoutHandler(mux, h.SaveCurrentDesignLayout)
 	MountSubmitDesignChangeRequestHandler(mux, h.SubmitDesignChangeRequest)
 	MountSubmitDesignUpdateHandler(mux, h.SubmitDesignUpdate)
 	MountOpenDesignDocumentHandler(mux, h.OpenDesignDocument)
@@ -8947,21 +8947,22 @@ func NewSaveDiagramLayoutHandler(
 	})
 }
 
-// MountWriteBaselineLayoutHandler configures the mux to serve the "highbay"
-// service "write_baseline_layout" endpoint.
-func MountWriteBaselineLayoutHandler(mux goahttp.Muxer, h http.Handler) {
+// MountSaveCurrentDesignLayoutHandler configures the mux to serve the
+// "highbay" service "save_current_design_layout" endpoint.
+func MountSaveCurrentDesignLayoutHandler(mux goahttp.Muxer, h http.Handler) {
 	f, ok := h.(http.HandlerFunc)
 	if !ok {
 		f = func(w http.ResponseWriter, r *http.Request) {
 			h.ServeHTTP(w, r)
 		}
 	}
-	mux.Handle("POST", "/studio/layout/write", f)
+	mux.Handle("POST", "/studio/layout/current", f)
 }
 
-// NewWriteBaselineLayoutHandler creates a HTTP handler which loads the HTTP
-// request and calls the "highbay" service "write_baseline_layout" endpoint.
-func NewWriteBaselineLayoutHandler(
+// NewSaveCurrentDesignLayoutHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "save_current_design_layout"
+// endpoint.
+func NewSaveCurrentDesignLayoutHandler(
 	endpoint goa.Endpoint,
 	mux goahttp.Muxer,
 	decoder func(*http.Request) goahttp.Decoder,
@@ -8970,15 +8971,22 @@ func NewWriteBaselineLayoutHandler(
 	formatter func(ctx context.Context, err error) goahttp.Statuser,
 ) http.Handler {
 	var (
-		encodeResponse = EncodeWriteBaselineLayoutResponse(encoder)
-		encodeError    = EncodeWriteBaselineLayoutError(encoder, formatter)
+		decodeRequest  = DecodeSaveCurrentDesignLayoutRequest(mux, decoder)
+		encodeResponse = EncodeSaveCurrentDesignLayoutResponse(encoder)
+		encodeError    = EncodeSaveCurrentDesignLayoutError(encoder, formatter)
 	)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "write_baseline_layout")
+		ctx = context.WithValue(ctx, goa.MethodKey, "save_current_design_layout")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		var err error
-		res, err := endpoint(ctx, nil)
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)

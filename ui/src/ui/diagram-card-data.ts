@@ -13,7 +13,7 @@ export type DiagramSnapshot = Pick<
   "model_json" | "service_contracts" | "subject_kind" | "change_id" | "request_revision"
 > & Partial<Pick<
   StudioSnapshot,
-  "flows" | "pulse_streams" | "pulse_pools" | "design_docs" | "areas" | "changes" | "trace_ticks"
+  "head_commit" | "flows" | "pulse_streams" | "pulse_pools" | "design_docs" | "areas" | "changes" | "trace_ticks"
 >>;
 
 export interface SelectionRelation {

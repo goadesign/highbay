@@ -368,13 +368,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onNavigate={onNavigate}
         designNotices={designNotice}
         onResolveLanding={onReplaceNavigate}
-        layout={disabled || mergedDesign.stale ? undefined : {
-          draft: companion.diagramLayoutDraft,
-          onChange: companion.changeDiagramLayout,
-          onSave: (viewKey) => void companion.saveDiagramLayout(viewKey),
-          saving: companionState.savingLayout,
-          error: companionState.layoutError,
-        }}
+        layout={disabled || mergedDesign.stale ? undefined : companion.diagramLayoutEditor}
       />
     ) : <CurrentDesignReadState error={subjectError} reload={designReload} disabled={disabled} onRefresh={onRefresh} />;
   }

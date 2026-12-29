@@ -62,7 +62,7 @@ func TestMergeReviewOwnerReadsExactOffer(t *testing.T) {
 	requireMergeRefusal(t, err, "unprocessable", "Select a file")
 
 	_, err = f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
-		ChangeID: &f.payload.ChangeID, ViewKey: "containers", ViewLayoutJSON: `{"orders":{"x":80,"y":120}}`,
+		ChangeID: f.payload.ChangeID, ViewKey: "containers", ViewLayoutJSON: `{"orders":{"x":80,"y":120}}`,
 	})
 	require.NoError(t, err)
 	_, err = f.cp.GetMergeReviewFile(f.ctx, read)
@@ -155,7 +155,7 @@ func TestApproveAndMergeUsesTheReviewedTree(t *testing.T) {
 	first, err := f.cp.PrepareMergeReview(f.ctx, p)
 	require.NoError(t, err)
 	_, err = f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
-		ChangeID: &f.payload.ChangeID, ViewKey: "containers", ViewLayoutJSON: `{"orders":{"x":80,"y":120}}`,
+		ChangeID: f.payload.ChangeID, ViewKey: "containers", ViewLayoutJSON: `{"orders":{"x":80,"y":120}}`,
 	})
 	require.NoError(t, err)
 	action := &genhighbay.ApproveAndMergePayload{ChangeID: f.payload.ChangeID, RunID: p.RunID, ReviewID: first.ID}

@@ -17469,21 +17469,51 @@ func EncodeSaveDiagramLayoutError(encoder func(context.Context, http.ResponseWri
 	}
 }
 
-// EncodeWriteBaselineLayoutResponse returns an encoder for responses returned
-// by the highbay write_baseline_layout endpoint.
-func EncodeWriteBaselineLayoutResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+// EncodeSaveCurrentDesignLayoutResponse returns an encoder for responses
+// returned by the highbay save_current_design_layout endpoint.
+func EncodeSaveCurrentDesignLayoutResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.WriteBaselineLayoutResult)
+		res, _ := v.(*highbay.SaveCurrentDesignLayoutResult)
 		enc := encoder(ctx, w)
-		body := NewWriteBaselineLayoutResponseBody(res)
+		body := NewSaveCurrentDesignLayoutResponseBody(res)
 		w.WriteHeader(http.StatusOK)
 		return enc.Encode(body)
 	}
 }
 
-// EncodeWriteBaselineLayoutError returns an encoder for errors returned by the
-// write_baseline_layout highbay endpoint.
-func EncodeWriteBaselineLayoutError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+// DecodeSaveCurrentDesignLayoutRequest returns a decoder for requests sent to
+// the highbay save_current_design_layout endpoint.
+func DecodeSaveCurrentDesignLayoutRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.SaveCurrentDesignLayoutPayload, error) {
+	return func(r *http.Request) (*highbay.SaveCurrentDesignLayoutPayload, error) {
+		var payload *highbay.SaveCurrentDesignLayoutPayload
+		var (
+			body SaveCurrentDesignLayoutRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateSaveCurrentDesignLayoutRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewSaveCurrentDesignLayoutPayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeSaveCurrentDesignLayoutError returns an encoder for errors returned by
+// the save_current_design_layout highbay endpoint.
+func EncodeSaveCurrentDesignLayoutError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
 	encodeError := goahttp.ErrorEncoder(encoder, formatter)
 	return func(ctx context.Context, w http.ResponseWriter, v error) error {
 		var en goa.GoaErrorNamer
@@ -17491,7 +17521,7 @@ func EncodeWriteBaselineLayoutError(encoder func(context.Context, http.ResponseW
 			return encodeError(ctx, w, v)
 		}
 		switch en.GoaErrorName() {
-		case "dirty_worktree":
+		case "conflict":
 			var res *goa.ServiceError
 			errors.As(v, &res)
 			enc := encoder(ctx, w)
@@ -17499,7 +17529,20 @@ func EncodeWriteBaselineLayoutError(encoder func(context.Context, http.ResponseW
 			if formatter != nil {
 				body = formatter(ctx, res)
 			} else {
-				body = NewWriteBaselineLayoutDirtyWorktreeResponseBody(res)
+				body = NewSaveCurrentDesignLayoutConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "working_copy_busy":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSaveCurrentDesignLayoutWorkingCopyBusyResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
@@ -17512,7 +17555,7 @@ func EncodeWriteBaselineLayoutError(encoder func(context.Context, http.ResponseW
 			if formatter != nil {
 				body = formatter(ctx, res)
 			} else {
-				body = NewWriteBaselineLayoutUnprocessableResponseBody(res)
+				body = NewSaveCurrentDesignLayoutUnprocessableResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusUnprocessableEntity)
@@ -17525,7 +17568,7 @@ func EncodeWriteBaselineLayoutError(encoder func(context.Context, http.ResponseW
 			if formatter != nil {
 				body = formatter(ctx, res)
 			} else {
-				body = NewWriteBaselineLayoutForbiddenResponseBody(res)
+				body = NewSaveCurrentDesignLayoutForbiddenResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)

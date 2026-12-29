@@ -804,8 +804,22 @@ type RecordDissentResponseRequestBody struct {
 // SaveDiagramLayoutRequestBody is the type of the "highbay" service
 // "save_diagram_layout" endpoint HTTP request body.
 type SaveDiagramLayoutRequestBody struct {
-	// Optional Change Card ID; omit when modifying layout on repository HEAD.
+	// Change Card that keeps the arrangement.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// C4 view key.
+	ViewKey *string `form:"view_key,omitempty" json:"view_key,omitempty" xml:"view_key,omitempty"`
+	// JSON-serialized ViewLayout object for view_key (element coordinates, edge
+	// bend points, and deleted flags) as reported by ModelViewer onSaveLayout.
+	ViewLayoutJSON *string `form:"view_layout_json,omitempty" json:"view_layout_json,omitempty" xml:"view_layout_json,omitempty"`
+}
+
+// SaveCurrentDesignLayoutRequestBody is the type of the "highbay" service
+// "save_current_design_layout" endpoint HTTP request body.
+type SaveCurrentDesignLayoutRequestBody struct {
+	// head_commit of the snapshot the user arranged.
+	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
+	// layout_digest of the same snapshot.
+	LayoutDigest *string `form:"layout_digest,omitempty" json:"layout_digest,omitempty" xml:"layout_digest,omitempty"`
 	// C4 view key.
 	ViewKey *string `form:"view_key,omitempty" json:"view_key,omitempty" xml:"view_key,omitempty"`
 	// JSON-serialized ViewLayout object for view_key (element coordinates, edge
@@ -4230,9 +4244,15 @@ type GetStudioSnapshotResponseBody struct {
 	ProposalViewKey *string `form:"proposal_view_key,omitempty" json:"proposal_view_key,omitempty" xml:"proposal_view_key,omitempty"`
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON string `form:"layout_json" json:"layout_json" xml:"layout_json"`
-	// True when viewing repository_head with unsaved drags in baseline_layout.json
-	// ready to write to diagram/layout.json.
-	BaselineLayoutDirty bool `form:"baseline_layout_dirty" json:"baseline_layout_dirty" xml:"baseline_layout_dirty"`
+	// SHA-256 digest of the exact project diagram/layout.json bytes in
+	// layout_json, or of their absence. save_current_design_layout accepts an
+	// arrangement of these diagrams only while the file still matches it. Present
+	// with head_commit when subject_kind is repository_head.
+	LayoutDigest *string `form:"layout_digest,omitempty" json:"layout_digest,omitempty" xml:"layout_digest,omitempty"`
+	// Digest of each saved arrangement in layout_json, by view key. A view that is
+	// not listed has no saved arrangement. Present with layout_digest when at
+	// least one view has one.
+	ViewLayoutDigests map[string]string `form:"view_layout_digests,omitempty" json:"view_layout_digests,omitempty" xml:"view_layout_digests,omitempty"`
 	// Declared domain Areas.
 	Areas []*StudioAreaResponseBody `form:"areas" json:"areas" xml:"areas"`
 	// Declared causal Flows.
@@ -4412,18 +4432,14 @@ type RecordDissentResponseResponseBody struct {
 type SaveDiagramLayoutResponseBody struct {
 	// Serialized layout map keyed by viewKey -> elementKey.
 	LayoutJSON string `form:"layout_json" json:"layout_json" xml:"layout_json"`
-	// True when baseline_layout.json holds unwritten repository HEAD layout
-	// changes.
-	BaselineLayoutDirty bool `form:"baseline_layout_dirty" json:"baseline_layout_dirty" xml:"baseline_layout_dirty"`
 }
 
-// WriteBaselineLayoutResponseBody is the type of the "highbay" service
-// "write_baseline_layout" endpoint HTTP response body.
-type WriteBaselineLayoutResponseBody struct {
-	// Written repository-relative file path (diagram/layout.json).
-	Path string `form:"path" json:"path" xml:"path"`
-	// False once written cleanly.
-	BaselineLayoutDirty bool `form:"baseline_layout_dirty" json:"baseline_layout_dirty" xml:"baseline_layout_dirty"`
+// SaveCurrentDesignLayoutResponseBody is the type of the "highbay" service
+// "save_current_design_layout" endpoint HTTP response body.
+type SaveCurrentDesignLayoutResponseBody struct {
+	// Digest of the arrangement the file now has for view_key, as in
+	// view_layout_digests of a snapshot that shows it.
+	ViewLayoutDigest string `form:"view_layout_digest" json:"view_layout_digest" xml:"view_layout_digest"`
 }
 
 // SubmitDesignChangeRequestResponseBody is the type of the "highbay" service
@@ -16898,10 +16914,10 @@ type SaveDiagramLayoutForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// WriteBaselineLayoutDirtyWorktreeResponseBody is the type of the "highbay"
-// service "write_baseline_layout" endpoint HTTP response body for the
-// "dirty_worktree" error.
-type WriteBaselineLayoutDirtyWorktreeResponseBody struct {
+// SaveCurrentDesignLayoutConflictResponseBody is the type of the "highbay"
+// service "save_current_design_layout" endpoint HTTP response body for the
+// "conflict" error.
+type SaveCurrentDesignLayoutConflictResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -16917,10 +16933,10 @@ type WriteBaselineLayoutDirtyWorktreeResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// WriteBaselineLayoutUnprocessableResponseBody is the type of the "highbay"
-// service "write_baseline_layout" endpoint HTTP response body for the
-// "unprocessable" error.
-type WriteBaselineLayoutUnprocessableResponseBody struct {
+// SaveCurrentDesignLayoutWorkingCopyBusyResponseBody is the type of the
+// "highbay" service "save_current_design_layout" endpoint HTTP response body
+// for the "working_copy_busy" error.
+type SaveCurrentDesignLayoutWorkingCopyBusyResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -16936,10 +16952,29 @@ type WriteBaselineLayoutUnprocessableResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// WriteBaselineLayoutForbiddenResponseBody is the type of the "highbay"
-// service "write_baseline_layout" endpoint HTTP response body for the
+// SaveCurrentDesignLayoutUnprocessableResponseBody is the type of the
+// "highbay" service "save_current_design_layout" endpoint HTTP response body
+// for the "unprocessable" error.
+type SaveCurrentDesignLayoutUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SaveCurrentDesignLayoutForbiddenResponseBody is the type of the "highbay"
+// service "save_current_design_layout" endpoint HTTP response body for the
 // "forbidden" error.
-type WriteBaselineLayoutForbiddenResponseBody struct {
+type SaveCurrentDesignLayoutForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -19959,7 +19994,9 @@ type BuildTargetResponseBody struct {
 type CurrentDesignSourceResponseBody struct {
 	// Commit that supplies the project's authored design and documents.
 	Commit string `form:"commit" json:"commit" xml:"commit"`
-	// Version of the project's working-tree diagram layout and any saved overlay.
+	// Changes when the project's diagram/layout.json may have changed. It tells
+	// the page to read Current design again and does not identify the file's
+	// content.
 	LayoutVersion string `form:"layout_version" json:"layout_version" xml:"layout_version"`
 	// Whether passing verification or a saved approval covers the design commit.
 	Verified bool `form:"verified" json:"verified" xml:"verified"`
@@ -52649,20 +52686,20 @@ func NewGetProposalImportFileResponseBody(res *highbay.ProposalImportFile) *GetP
 // result of the "get_studio_snapshot" endpoint of the "highbay" service.
 func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSnapshotResponseBody {
 	body := &GetStudioSnapshotResponseBody{
-		SubjectKind:         res.SubjectKind,
-		ChangeID:            res.ChangeID,
-		RequestRevision:     res.RequestRevision,
-		HeadCommit:          res.HeadCommit,
-		HeadVerified:        res.HeadVerified,
-		RefreshState:        res.RefreshState,
-		Stale:               res.Stale,
-		ModelJSON:           res.ModelJSON,
-		ProposalViewKey:     res.ProposalViewKey,
-		LayoutJSON:          res.LayoutJSON,
-		BaselineLayoutDirty: res.BaselineLayoutDirty,
-		SkepticStatus:       res.SkepticStatus,
-		ComparedWith:        res.ComparedWith,
-		BaseCommit:          res.BaseCommit,
+		SubjectKind:     res.SubjectKind,
+		ChangeID:        res.ChangeID,
+		RequestRevision: res.RequestRevision,
+		HeadCommit:      res.HeadCommit,
+		HeadVerified:    res.HeadVerified,
+		RefreshState:    res.RefreshState,
+		Stale:           res.Stale,
+		ModelJSON:       res.ModelJSON,
+		ProposalViewKey: res.ProposalViewKey,
+		LayoutJSON:      res.LayoutJSON,
+		LayoutDigest:    res.LayoutDigest,
+		SkepticStatus:   res.SkepticStatus,
+		ComparedWith:    res.ComparedWith,
+		BaseCommit:      res.BaseCommit,
 	}
 	if res.RepositoryDocumentCommit != nil {
 		repositoryDocumentCommit := string(*res.RepositoryDocumentCommit)
@@ -52745,6 +52782,14 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		}
 	} else {
 		body.ServicesViews = []*StudioModelViewResponseBody{}
+	}
+	if res.ViewLayoutDigests != nil {
+		body.ViewLayoutDigests = make(map[string]string, len(res.ViewLayoutDigests))
+		for key, val := range res.ViewLayoutDigests {
+			tk := key
+			tv := val
+			body.ViewLayoutDigests[tk] = tv
+		}
 	}
 	if res.Areas != nil {
 		body.Areas = make([]*StudioAreaResponseBody, len(res.Areas))
@@ -53356,18 +53401,17 @@ func NewRecordDissentResponseResponseBody(res *highbay.SkepticFinding) *RecordDi
 // result of the "save_diagram_layout" endpoint of the "highbay" service.
 func NewSaveDiagramLayoutResponseBody(res *highbay.SaveDiagramLayoutResult) *SaveDiagramLayoutResponseBody {
 	body := &SaveDiagramLayoutResponseBody{
-		LayoutJSON:          res.LayoutJSON,
-		BaselineLayoutDirty: res.BaselineLayoutDirty,
+		LayoutJSON: res.LayoutJSON,
 	}
 	return body
 }
 
-// NewWriteBaselineLayoutResponseBody builds the HTTP response body from the
-// result of the "write_baseline_layout" endpoint of the "highbay" service.
-func NewWriteBaselineLayoutResponseBody(res *highbay.WriteBaselineLayoutResult) *WriteBaselineLayoutResponseBody {
-	body := &WriteBaselineLayoutResponseBody{
-		Path:                res.Path,
-		BaselineLayoutDirty: res.BaselineLayoutDirty,
+// NewSaveCurrentDesignLayoutResponseBody builds the HTTP response body from
+// the result of the "save_current_design_layout" endpoint of the "highbay"
+// service.
+func NewSaveCurrentDesignLayoutResponseBody(res *highbay.SaveCurrentDesignLayoutResult) *SaveCurrentDesignLayoutResponseBody {
+	body := &SaveCurrentDesignLayoutResponseBody{
+		ViewLayoutDigest: res.ViewLayoutDigest,
 	}
 	return body
 }
@@ -64128,11 +64172,11 @@ func NewSaveDiagramLayoutForbiddenResponseBody(res *goa.ServiceError) *SaveDiagr
 	return body
 }
 
-// NewWriteBaselineLayoutDirtyWorktreeResponseBody builds the HTTP response
-// body from the result of the "write_baseline_layout" endpoint of the
+// NewSaveCurrentDesignLayoutConflictResponseBody builds the HTTP response body
+// from the result of the "save_current_design_layout" endpoint of the
 // "highbay" service.
-func NewWriteBaselineLayoutDirtyWorktreeResponseBody(res *goa.ServiceError) *WriteBaselineLayoutDirtyWorktreeResponseBody {
-	body := &WriteBaselineLayoutDirtyWorktreeResponseBody{
+func NewSaveCurrentDesignLayoutConflictResponseBody(res *goa.ServiceError) *SaveCurrentDesignLayoutConflictResponseBody {
+	body := &SaveCurrentDesignLayoutConflictResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -64143,11 +64187,11 @@ func NewWriteBaselineLayoutDirtyWorktreeResponseBody(res *goa.ServiceError) *Wri
 	return body
 }
 
-// NewWriteBaselineLayoutUnprocessableResponseBody builds the HTTP response
-// body from the result of the "write_baseline_layout" endpoint of the
-// "highbay" service.
-func NewWriteBaselineLayoutUnprocessableResponseBody(res *goa.ServiceError) *WriteBaselineLayoutUnprocessableResponseBody {
-	body := &WriteBaselineLayoutUnprocessableResponseBody{
+// NewSaveCurrentDesignLayoutWorkingCopyBusyResponseBody builds the HTTP
+// response body from the result of the "save_current_design_layout" endpoint
+// of the "highbay" service.
+func NewSaveCurrentDesignLayoutWorkingCopyBusyResponseBody(res *goa.ServiceError) *SaveCurrentDesignLayoutWorkingCopyBusyResponseBody {
+	body := &SaveCurrentDesignLayoutWorkingCopyBusyResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -64158,11 +64202,26 @@ func NewWriteBaselineLayoutUnprocessableResponseBody(res *goa.ServiceError) *Wri
 	return body
 }
 
-// NewWriteBaselineLayoutForbiddenResponseBody builds the HTTP response body
-// from the result of the "write_baseline_layout" endpoint of the "highbay"
-// service.
-func NewWriteBaselineLayoutForbiddenResponseBody(res *goa.ServiceError) *WriteBaselineLayoutForbiddenResponseBody {
-	body := &WriteBaselineLayoutForbiddenResponseBody{
+// NewSaveCurrentDesignLayoutUnprocessableResponseBody builds the HTTP response
+// body from the result of the "save_current_design_layout" endpoint of the
+// "highbay" service.
+func NewSaveCurrentDesignLayoutUnprocessableResponseBody(res *goa.ServiceError) *SaveCurrentDesignLayoutUnprocessableResponseBody {
+	body := &SaveCurrentDesignLayoutUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSaveCurrentDesignLayoutForbiddenResponseBody builds the HTTP response
+// body from the result of the "save_current_design_layout" endpoint of the
+// "highbay" service.
+func NewSaveCurrentDesignLayoutForbiddenResponseBody(res *goa.ServiceError) *SaveCurrentDesignLayoutForbiddenResponseBody {
+	body := &SaveCurrentDesignLayoutForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -66577,7 +66636,20 @@ func NewRecordDissentResponsePayload(body *RecordDissentResponseRequestBody, cha
 // endpoint payload.
 func NewSaveDiagramLayoutPayload(body *SaveDiagramLayoutRequestBody) *highbay.SaveDiagramLayoutPayload {
 	v := &highbay.SaveDiagramLayoutPayload{
-		ChangeID:       body.ChangeID,
+		ChangeID:       *body.ChangeID,
+		ViewKey:        *body.ViewKey,
+		ViewLayoutJSON: *body.ViewLayoutJSON,
+	}
+
+	return v
+}
+
+// NewSaveCurrentDesignLayoutPayload builds a highbay service
+// save_current_design_layout endpoint payload.
+func NewSaveCurrentDesignLayoutPayload(body *SaveCurrentDesignLayoutRequestBody) *highbay.SaveCurrentDesignLayoutPayload {
+	v := &highbay.SaveCurrentDesignLayoutPayload{
+		HeadCommit:     highbay.RepositoryCommit(*body.HeadCommit),
+		LayoutDigest:   *body.LayoutDigest,
 		ViewKey:        *body.ViewKey,
 		ViewLayoutJSON: *body.ViewLayoutJSON,
 	}
@@ -68415,11 +68487,56 @@ func ValidateRecordDissentResponseRequestBody(body *RecordDissentResponseRequest
 // ValidateSaveDiagramLayoutRequestBody runs the validations defined on
 // SaveDiagramLayoutRequestBody
 func ValidateSaveDiagramLayoutRequestBody(body *SaveDiagramLayoutRequestBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
 	if body.ViewKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("view_key", "body"))
 	}
 	if body.ViewLayoutJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("view_layout_json", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.ViewKey != nil {
+		if utf8.RuneCountInString(*body.ViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_key", *body.ViewKey, utf8.RuneCountInString(*body.ViewKey), 1, true))
+		}
+	}
+	if body.ViewLayoutJSON != nil {
+		if utf8.RuneCountInString(*body.ViewLayoutJSON) < 2 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_layout_json", *body.ViewLayoutJSON, utf8.RuneCountInString(*body.ViewLayoutJSON), 2, true))
+		}
+		if utf8.RuneCountInString(*body.ViewLayoutJSON) > 1048576 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_layout_json", *body.ViewLayoutJSON, utf8.RuneCountInString(*body.ViewLayoutJSON), 1048576, false))
+		}
+	}
+	return
+}
+
+// ValidateSaveCurrentDesignLayoutRequestBody runs the validations defined on
+// SaveCurrentDesignLayoutRequestBody
+func ValidateSaveCurrentDesignLayoutRequestBody(body *SaveCurrentDesignLayoutRequestBody) (err error) {
+	if body.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if body.LayoutDigest == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("layout_digest", "body"))
+	}
+	if body.ViewKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("view_key", "body"))
+	}
+	if body.ViewLayoutJSON == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("view_layout_json", "body"))
+	}
+	if body.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.LayoutDigest != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.layout_digest", *body.LayoutDigest, "^[0-9a-f]{64}$"))
 	}
 	if body.ViewKey != nil {
 		if utf8.RuneCountInString(*body.ViewKey) < 1 {

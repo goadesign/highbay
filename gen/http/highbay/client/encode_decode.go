@@ -23620,17 +23620,17 @@ func DecodeSaveDiagramLayoutResponse(decoder func(*http.Response) goahttp.Decode
 	}
 }
 
-// BuildWriteBaselineLayoutRequest instantiates a HTTP request object with
-// method and path set to call the "highbay" service "write_baseline_layout"
-// endpoint
-func (c *Client) BuildWriteBaselineLayoutRequest(ctx context.Context, v any) (*http.Request, error) {
-	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: WriteBaselineLayoutHighbayPath()}
+// BuildSaveCurrentDesignLayoutRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "save_current_design_layout" endpoint
+func (c *Client) BuildSaveCurrentDesignLayoutRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SaveCurrentDesignLayoutHighbayPath()}
 	if prefix := path.Join("/", c.BasePath); prefix != "/" {
 		u.Path = prefix + u.Path
 	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
-		return nil, goahttp.ErrInvalidURL("highbay", "write_baseline_layout", u.String(), err)
+		return nil, goahttp.ErrInvalidURL("highbay", "save_current_design_layout", u.String(), err)
 	}
 	if ctx != nil {
 		req = req.WithContext(ctx)
@@ -23639,22 +23639,39 @@ func (c *Client) BuildWriteBaselineLayoutRequest(ctx context.Context, v any) (*h
 	return req, nil
 }
 
-// DecodeWriteBaselineLayoutResponse returns a decoder for responses returned
-// by the highbay write_baseline_layout endpoint. restoreBody controls whether
-// the response body should be restored after having been read.
-// DecodeWriteBaselineLayoutResponse may return the following errors:
-//   - "dirty_worktree" (type *goa.ServiceError): http.StatusConflict
+// EncodeSaveCurrentDesignLayoutRequest returns an encoder for requests sent to
+// the highbay save_current_design_layout server.
+func EncodeSaveCurrentDesignLayoutRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.SaveCurrentDesignLayoutPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "save_current_design_layout", "*highbay.SaveCurrentDesignLayoutPayload", v)
+		}
+		body := NewSaveCurrentDesignLayoutRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "save_current_design_layout", err)
+		}
+		return nil
+	}
+}
+
+// DecodeSaveCurrentDesignLayoutResponse returns a decoder for responses
+// returned by the highbay save_current_design_layout endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeSaveCurrentDesignLayoutResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "working_copy_busy" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
-func DecodeWriteBaselineLayoutResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+func DecodeSaveCurrentDesignLayoutResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
 			b, readErr := io.ReadAll(responseBody)
 			closeErr := responseBody.Close()
 			if err := errors.Join(readErr, closeErr); err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "write_baseline_layout", err)
+				return nil, goahttp.ErrDecodingError("highbay", "save_current_design_layout", err)
 			}
 			resp.Body = io.NopCloser(bytes.NewBuffer(b))
 			defer func() {
@@ -23663,74 +23680,98 @@ func DecodeWriteBaselineLayoutResponse(decoder func(*http.Response) goahttp.Deco
 		} else {
 			defer func() {
 				if err := responseBody.Close(); err != nil {
-					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "write_baseline_layout", err))
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "save_current_design_layout", err))
 				}
 			}()
 		}
 		switch resp.StatusCode {
 		case http.StatusOK:
 			var (
-				body WriteBaselineLayoutResponseBody
+				body SaveCurrentDesignLayoutResponseBody
 				err  error
 			)
 			err = decoder(resp).Decode(&body)
 			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "write_baseline_layout", err)
+				return nil, goahttp.ErrDecodingError("highbay", "save_current_design_layout", err)
 			}
-			err = ValidateWriteBaselineLayoutResponseBody(&body)
+			err = ValidateSaveCurrentDesignLayoutResponseBody(&body)
 			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "write_baseline_layout", err)
+				return nil, goahttp.ErrValidationError("highbay", "save_current_design_layout", err)
 			}
-			res := NewWriteBaselineLayoutResultOK(&body)
+			res := NewSaveCurrentDesignLayoutResultOK(&body)
 			return res, nil
 		case http.StatusConflict:
-			var (
-				body WriteBaselineLayoutDirtyWorktreeResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "write_baseline_layout", err)
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "conflict":
+				var (
+					body SaveCurrentDesignLayoutConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "save_current_design_layout", err)
+				}
+				err = ValidateSaveCurrentDesignLayoutConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "save_current_design_layout", err)
+				}
+				return nil, NewSaveCurrentDesignLayoutConflict(&body)
+			case "working_copy_busy":
+				var (
+					body SaveCurrentDesignLayoutWorkingCopyBusyResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "save_current_design_layout", err)
+				}
+				err = ValidateSaveCurrentDesignLayoutWorkingCopyBusyResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "save_current_design_layout", err)
+				}
+				return nil, NewSaveCurrentDesignLayoutWorkingCopyBusy(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "save_current_design_layout", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "save_current_design_layout", resp.StatusCode, string(body))
 			}
-			err = ValidateWriteBaselineLayoutDirtyWorktreeResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "write_baseline_layout", err)
-			}
-			return nil, NewWriteBaselineLayoutDirtyWorktree(&body)
 		case http.StatusUnprocessableEntity:
 			var (
-				body WriteBaselineLayoutUnprocessableResponseBody
+				body SaveCurrentDesignLayoutUnprocessableResponseBody
 				err  error
 			)
 			err = decoder(resp).Decode(&body)
 			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "write_baseline_layout", err)
+				return nil, goahttp.ErrDecodingError("highbay", "save_current_design_layout", err)
 			}
-			err = ValidateWriteBaselineLayoutUnprocessableResponseBody(&body)
+			err = ValidateSaveCurrentDesignLayoutUnprocessableResponseBody(&body)
 			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "write_baseline_layout", err)
+				return nil, goahttp.ErrValidationError("highbay", "save_current_design_layout", err)
 			}
-			return nil, NewWriteBaselineLayoutUnprocessable(&body)
+			return nil, NewSaveCurrentDesignLayoutUnprocessable(&body)
 		case http.StatusForbidden:
 			var (
-				body WriteBaselineLayoutForbiddenResponseBody
+				body SaveCurrentDesignLayoutForbiddenResponseBody
 				err  error
 			)
 			err = decoder(resp).Decode(&body)
 			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "write_baseline_layout", err)
+				return nil, goahttp.ErrDecodingError("highbay", "save_current_design_layout", err)
 			}
-			err = ValidateWriteBaselineLayoutForbiddenResponseBody(&body)
+			err = ValidateSaveCurrentDesignLayoutForbiddenResponseBody(&body)
 			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "write_baseline_layout", err)
+				return nil, goahttp.ErrValidationError("highbay", "save_current_design_layout", err)
 			}
-			return nil, NewWriteBaselineLayoutForbidden(&body)
+			return nil, NewSaveCurrentDesignLayoutForbidden(&body)
 		default:
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "write_baseline_layout", err)
+				return nil, goahttp.ErrDecodingError("highbay", "save_current_design_layout", err)
 			}
-			return nil, goahttp.ErrInvalidResponse("highbay", "write_baseline_layout", resp.StatusCode, string(body))
+			return nil, goahttp.ErrInvalidResponse("highbay", "save_current_design_layout", resp.StatusCode, string(body))
 		}
 	}
 }

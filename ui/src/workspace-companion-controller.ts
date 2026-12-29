@@ -6,6 +6,10 @@ import type {
 import type { LiveTrialDraft, TrialModelDraft } from "./features/verdict/live-trial-panel";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { briefCorrectionSubject, correctionDraftKey } from "./domain/corrections";
+import {
+  diagramLayoutStorageKey, diagramLayoutStoragePrefix, parseDiagramLayoutDraft,
+  serializeDiagramLayoutDraft, type DiagramLayoutDraft, type DiagramLayoutEditor, type DiagramLayoutSave,
+} from "./domain/diagram-layout-draft";
 import { designChangeSubject, proposalQuestionDraftKey, rememberProposalQuestion, type ProposalFeedbackSubject } from "./domain/proposal-feedback";
 import { workspaceURL, type DesignPosition } from "./domain/journey";
 import type { DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
@@ -16,13 +20,14 @@ export interface CompanionControllerHost {
   draftScope: string;
   request: WorkspaceRequest;
   refresh: () => Promise<boolean>;
+  // refreshDesign also waits until the page has read Current design again.
+  refreshDesign: () => Promise<boolean>;
   render: () => void;
   canAct: () => boolean;
   readError: () => string | null;
   announceStatus: (text: string) => void;
   agents: Pick<AgentsController, "openChannel" | "rememberAcceptedMessage">;
   getMergedDesign: () => StudioSnapshot | null;
-  setMergedDesign: (next: StudioSnapshot) => void;
 }
 
 function modelDraftMatchesPayload(
@@ -56,8 +61,11 @@ export function createCompanionController(host: CompanionControllerHost) {
     designUpdatePending: false,
     designUpdateError: null as string | null,
     editablePath: null as { changeID: string; file: string; opener: HTMLButtonElement; path?: string; error?: string } | null,
-    savingLayout: false,
-    layoutError: null as string | null,
+    layoutSave: null as DiagramLayoutSave | null,
+    layoutError: null as { commit: string; viewKey: string; message: string } | null,
+    // layoutConflict is the last save the server refused because the commit or
+    // the layout file had changed. layoutDigest is the file it was sent for.
+    layoutConflict: null as { commit: string; viewKey: string; layoutDigest: string; message: string } | null,
     supportOpen: false,
     supportRefreshing: false,
     supportRefreshed: false,
@@ -66,8 +74,20 @@ export function createCompanionController(host: CompanionControllerHost) {
     referenceOpen: false,
   };
 
+  // memoryLayoutDrafts and tabOnlyLayoutKeys preserve drafts inside this tab
+  // when browser localStorage is blocked or full, without hiding that state.
+  const memoryLayoutDrafts = new Map<string, DiagramLayoutDraft>();
+  const tabOnlyLayoutKeys = new Set<string>();
+
+  function clearLayoutSession() {
+    state.layoutSave = null;
+    state.layoutError = null;
+    state.layoutConflict = null;
+  }
+
   function resetSession(returnToUpdate?: { changeID: string; updateID: string }) {
     state.editablePath = null;
+    clearLayoutSession();
     state.trialCommit = undefined;
     state.trialLive = undefined;
     state.trialModel = undefined;
@@ -402,62 +422,173 @@ export function createCompanionController(host: CompanionControllerHost) {
     host.render();
   }
 
-  function diagramLayoutKey(viewKey: string): string {
-    return draftKey(host.draftScope, "diagram-layout:") + JSON.stringify([host.getMergedDesign()?.head_commit, viewKey]);
+  function readStoredLayoutDraft(key: string): DiagramLayoutDraft | null {
+    if (tabOnlyLayoutKeys.has(key)) return memoryLayoutDrafts.get(key) ?? null;
+    const stored = storedValue(key);
+    return stored === null ? null : parseDiagramLayoutDraft(stored);
   }
 
-  function diagramLayoutDraft(viewKey: string): string | null {
-    const stored = storedValue(diagramLayoutKey(viewKey));
-    if (stored === null) return null;
-    try {
-      const layout: unknown = JSON.parse(stored);
-      return layout !== null && typeof layout === "object" && !Array.isArray(layout) ? stored : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function changeDiagramLayout(viewKey: string, layout: string) {
-    saveStoredValue(diagramLayoutKey(viewKey), layout);
-    state.layoutError = null;
-    host.render();
-  }
-
-  async function saveDiagramLayout(viewKey: string) {
-    const before = host.getMergedDesign();
-    if (state.savingLayout || !host.canAct() || before?.subject_kind !== "repository_head") return;
-    const key = diagramLayoutKey(viewKey);
-    const layout = diagramLayoutDraft(viewKey);
-    state.savingLayout = true;
-    state.layoutError = null;
-    host.render();
-    if (layout !== null) {
-      const staged = await host.request("save_diagram_layout", { view_key: viewKey, view_layout_json: layout });
-      if (!staged.ok) {
-        state.layoutError = staged.message;
-        state.savingLayout = false;
-        host.render();
-        return;
-      }
-      if (storedValue(key) === layout) saveStoredValue(key, null);
-      if (host.getMergedDesign() === before) {
-        host.setMergedDesign({
-          ...before,
-          layout_json: staged.result.layout_json,
-          baseline_layout_dirty: staged.result.baseline_layout_dirty,
-        });
-      }
-    }
-    const written = await host.request("write_baseline_layout", {});
-    state.savingLayout = false;
-    if (written.ok) {
-      host.announceStatus("Saved " + written.result.path + ".");
-      await host.refresh();
+  function writeStoredLayoutDraft(key: string, draft: DiagramLayoutDraft): boolean {
+    const persisted = saveStoredValue(key, serializeDiagramLayoutDraft(draft));
+    if (persisted) {
+      memoryLayoutDrafts.delete(key);
+      tabOnlyLayoutKeys.delete(key);
     } else {
-      state.layoutError = written.message;
-      host.render();
+      memoryLayoutDrafts.set(key, draft);
+      tabOnlyLayoutKeys.add(key);
     }
+    return persisted;
   }
+
+  function deleteStoredLayoutDraft(key: string) {
+    memoryLayoutDrafts.delete(key);
+    tabOnlyLayoutKeys.delete(key);
+    saveStoredValue(key, null);
+  }
+
+  function diagramLayoutStorageChanged(key: string | null) {
+    const prefix = diagramLayoutStoragePrefix(host.draftScope);
+    if (key !== null && !key.startsWith(prefix)) return;
+    if (key === null) {
+      memoryLayoutDrafts.clear();
+      tabOnlyLayoutKeys.clear();
+    } else {
+      memoryLayoutDrafts.delete(key);
+      tabOnlyLayoutKeys.delete(key);
+    }
+    host.render();
+  }
+
+  function diagramLayoutDraft(commit: string, viewKey: string): DiagramLayoutDraft | null {
+    return readStoredLayoutDraft(diagramLayoutStorageKey(host.draftScope, commit, viewKey));
+  }
+
+  function diagramLayoutTabOnly(commit: string, viewKey: string): boolean {
+    return tabOnlyLayoutKeys.has(diagramLayoutStorageKey(host.draftScope, commit, viewKey));
+  }
+
+  function hasTabOnlyDiagramDraft(): boolean {
+    return tabOnlyLayoutKeys.size > 0;
+  }
+
+  function changeDiagramLayout(commit: string, baseDigest: string, viewKey: string, layout: string) {
+    const key = diagramLayoutStorageKey(host.draftScope, commit, viewKey);
+    const existing = readStoredLayoutDraft(key);
+    // Establish the diagram's base digest once when a draft starts; later
+    // moves keep that original base so external edits to the same view are detected.
+    writeStoredLayoutDraft(key, {
+      baseDigest: existing !== null ? existing.baseDigest : baseDigest,
+      layout,
+    });
+    if (state.layoutError?.commit === commit && state.layoutError.viewKey === viewKey) {
+      state.layoutError = null;
+    }
+    state.layoutConflict = null;
+    host.render();
+  }
+
+  function discardDiagramLayoutDraft(commit: string, viewKey: string, statusMessage?: string) {
+    deleteStoredLayoutDraft(diagramLayoutStorageKey(host.draftScope, commit, viewKey));
+    if (state.layoutError?.commit === commit && state.layoutError.viewKey === viewKey) {
+      state.layoutError = null;
+    }
+    if (state.layoutConflict?.commit === commit && state.layoutConflict.viewKey === viewKey) {
+      state.layoutConflict = null;
+    }
+    if (statusMessage !== undefined) host.announceStatus(statusMessage);
+    host.render();
+  }
+
+  async function saveDiagramLayout(commit: string, layoutDigest: string, viewKey: string) {
+    if (state.layoutSave !== null || !host.canAct()) return;
+    const key = diagramLayoutStorageKey(host.draftScope, commit, viewKey);
+    const draft = readStoredLayoutDraft(key);
+    if (draft === null) return;
+    const active = { commit, viewKey };
+    state.layoutSave = active;
+    state.layoutError = null;
+    state.layoutConflict = null;
+    host.render();
+    const saved = await host.request("save_current_design_layout", {
+      head_commit: commit,
+      layout_digest: layoutDigest,
+      view_key: viewKey,
+      view_layout_json: draft.layout,
+    });
+    if (saved.ok) {
+      // The draft now starts from the saved arrangement, also for a move made
+      // during the save or while the page reads the design again.
+      const latest = readStoredLayoutDraft(key);
+      if (latest !== null) {
+        writeStoredLayoutDraft(key, { baseDigest: saved.result.view_layout_digest, layout: latest.layout });
+      }
+      const currentCommit = host.getMergedDesign()?.head_commit;
+      if (state.layoutSave === active && (currentCommit === undefined || currentCommit === commit)) {
+        host.announceStatus("Saved diagram/layout.json.");
+        await host.refreshDesign();
+      }
+      if (readStoredLayoutDraft(key)?.layout === draft.layout) deleteStoredLayoutDraft(key);
+      if (state.layoutSave === active) {
+        state.layoutSave = null;
+        host.render();
+      }
+      return;
+    }
+    if (state.layoutSave !== active) return;
+    if (saved.kind === "session" || saved.kind === "aborted") {
+      state.layoutSave = null;
+      host.render();
+      return;
+    }
+    if (saved.body?.name === "conflict") {
+      const conflict = { commit, viewKey, layoutDigest, message: saved.message };
+      state.layoutConflict = conflict;
+      const refreshed = await host.refreshDesign();
+      if (state.layoutSave === active) state.layoutSave = null;
+      const currentCommit = host.getMergedDesign()?.head_commit;
+      if (!refreshed && state.layoutConflict === conflict &&
+        (currentCommit === undefined || currentCommit === commit)) {
+        state.layoutError = { commit, viewKey, message: saved.message };
+      }
+      host.render();
+      return;
+    }
+    state.layoutSave = null;
+    const currentCommit = host.getMergedDesign()?.head_commit;
+    if (currentCommit === undefined || currentCommit === commit) {
+      state.layoutError = { commit, viewKey, message: saved.message };
+    }
+    host.render();
+  }
+
+  function diagramLayoutError(
+    commit: string, layoutDigest: string, viewKey: string, inConflict = false,
+  ): string | null {
+    if (state.layoutError?.commit === commit && state.layoutError.viewKey === viewKey) {
+      return state.layoutError.message;
+    }
+    if (!inConflict && state.layoutConflict?.commit === commit && state.layoutConflict.viewKey === viewKey &&
+      state.layoutConflict.layoutDigest !== layoutDigest) {
+      return state.layoutConflict.message;
+    }
+    return null;
+  }
+
+  function diagramLayoutConflictNotice(commit: string): string | null {
+    if (state.layoutConflict === null || state.layoutConflict.commit === commit) return null;
+    return `Checkout changed before saving. Your arrangement for ${state.layoutConflict.commit.slice(0, 7)} is kept locally.`;
+  }
+
+  const diagramLayoutEditor: DiagramLayoutEditor = {
+    draft: diagramLayoutDraft,
+    tabOnly: diagramLayoutTabOnly,
+    onChange: changeDiagramLayout,
+    onSave: (commit, layoutDigest, viewKey) => { void saveDiagramLayout(commit, layoutDigest, viewKey); },
+    onDiscard: discardDiagramLayoutDraft,
+    saving: () => state.layoutSave,
+    error: diagramLayoutError,
+    notice: diagramLayoutConflictNotice,
+  };
 
   function openSupport() {
     state.supportOpen = true;
@@ -484,6 +615,7 @@ export function createCompanionController(host: CompanionControllerHost) {
   return {
     state,
     resetSession,
+    clearLayoutSession,
     trialDraftFor,
     setTrialDraft,
     refreshLiveTrial,
@@ -498,9 +630,13 @@ export function createCompanionController(host: CompanionControllerHost) {
     changeDesignUpdate,
     requestDesignAction,
     copyEditablePath,
+    diagramLayoutStorageChanged,
     diagramLayoutDraft,
+    hasTabOnlyDiagramDraft,
     changeDiagramLayout,
+    discardDiagramLayoutDraft,
     saveDiagramLayout,
+    diagramLayoutEditor,
     openSupport,
     readSupport,
   };

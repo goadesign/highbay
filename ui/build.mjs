@@ -121,7 +121,7 @@ const PAGE_OPERATIONS = [
   "highbay#get_proposal_import_file",
   "highbay#export_agreed_design_view",
   "highbay#save_diagram_layout",
-  "highbay#write_baseline_layout",
+  "highbay#save_current_design_layout",
   "highbay#submit_design_update",
   "highbay#submit_design_change_request",
   "highbay#open_design_document",

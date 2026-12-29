@@ -3632,7 +3632,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, toggleChannel: noop, toggleTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflict: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
     onNavigate: noop,
     onRefresh: noop,
     onRender: noop,
@@ -7841,7 +7841,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: () => {}, openTerminal: () => {}, toggleChannel: () => {}, toggleTerminal: () => {}, replyToMessage: () => {}, askArchitect: () => {}, refreshOptions: () => {} },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: undefined, changeDiagramLayout: () => {}, saveDiagramLayout: () => {} },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflict: null }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: () => null, changeDiagramLayout: () => {}, discardDiagramLayoutDraft: () => {}, saveDiagramLayout: () => {} },
     onNavigate: () => {},
     onRefresh: () => {},
     onRender: () => {},
@@ -8120,7 +8120,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: () => {}, openTerminal: () => {}, toggleChannel: () => {}, toggleTerminal: () => {}, replyToMessage: () => {}, askArchitect: () => {}, refreshOptions: () => {} },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: undefined, changeDiagramLayout: () => {}, saveDiagramLayout: () => {} },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflict: null }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: () => null, changeDiagramLayout: () => {}, discardDiagramLayoutDraft: () => {}, saveDiagramLayout: () => {} },
     onNavigate: () => {},
     onRefresh: () => {},
     onRender: () => {},
@@ -8397,7 +8397,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   };
   const minimalDesignSnapshot = {
     subject_kind: "proposal", head_commit: startCommit, repository_document_commit: startCommit, head_verified: false, stale: false, refresh_state: "succeeded",
-    areas: [], baseline_layout_dirty: false, layout_json: "", model_json: "", trace_ticks: [],
+    areas: [], layout_json: "", model_json: "", trace_ticks: [],
     flows: [], proposal_flow_keys: [], services_views: [], system_context_views: [], landscape_views: [],
     service_contracts: [], pulse_streams: [], pulse_pools: [], decisions: [],
     decision_answers: [], decision_removals: [],
@@ -14052,7 +14052,6 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     stale: false,
     refresh_state: "succeeded",
     layout_json: "{}",
-    baseline_layout_dirty: false,
     system_context_views: [], landscape_views: [],
     services_views: [],
     proposal_flow_keys: [],
@@ -14651,7 +14650,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflict: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
     onNavigate: noop,
     onRefresh: noop,
     onRender: noop,
@@ -15911,8 +15910,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         sendingDesignNote: false,
         editablePath: null,
         designUpdatePending: false,
-        savingLayout: false,
+        layoutSave: null,
         layoutError: null,
+        layoutConflict: null,
       },
       trialDraftFor: () => ({ serviceKey: "", words: "", modelDraft: null }),
       setTrialDraft: () => {},
@@ -18525,7 +18525,6 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     compared_with: "none",
     refresh_state: "succeeded",
     stale: false,
-    baseline_layout_dirty: false,
     head_verified: false,
     model_json: "",
     layout_json: "",
@@ -18806,7 +18805,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, toggleChannel: noop, toggleTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflict: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
     onNavigate: noop,
     onRefresh: noop,
     onRender: noop,
@@ -26346,7 +26345,6 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     stale: false,
     refresh_state: "succeeded",
     head_verified: true,
-    baseline_layout_dirty: false,
     layout_json: "{}",
     model_json: modelJson,
     proposal_flow_keys: [],
@@ -30448,7 +30446,6 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       refresh_state: "failed",
       stale: false,
       compared_with: "none",
-      baseline_layout_dirty: false,
       diagnostics: [{ code: "compile_error", file: "design/orders.go", line: 12, message: "design/orders.go:12: unknown identifier OrderState" }],
       areas: [],
       stories: [],
@@ -30982,6 +30979,49 @@ test("Current design keeps one read through workspace updates and retries failur
   assert.equal(reader.state.snapshot, null);
 });
 
+test("Current design stays open while a new layout of the same commit is read", async () => {
+  const { createCurrentDesignReader } = bundleForTest("src/workspace-current-design.ts");
+  const calls = [];
+  const reader = createCurrentDesignReader(() => new Promise((resolve) => { calls.push(resolve); }), () => {});
+  const answer = (layout) => ({ ok: true, result: { head_commit: "first", layout_json: layout } });
+  const source = { commit: "first", layout_version: "1", verified: false };
+  reader.observe(source);
+  calls[0](answer("old"));
+  await reader.settled();
+  assert.equal(reader.state.snapshot.layout_json, "old");
+
+  // A person can still arrange the diagram on screen while the layout is read.
+  reader.observe({ ...source, layout_version: "2", verified: true });
+  assert.equal(reader.state.snapshot?.layout_json, "old", "a saved layout must not close the diagram");
+  assert.equal(reader.state.snapshot.head_verified, true);
+  let settled = false;
+  const waited = reader.settled().then(() => { settled = true; });
+  // A newer layout replaces that read: settled waits for the newest one.
+  reader.observe({ ...source, layout_version: "3" });
+  calls[1](answer("skipped"));
+  await nextTurn();
+  assert.equal(settled, false, "settled must wait for the read that replaced the first");
+  assert.equal(reader.state.snapshot.layout_json, "old");
+  calls[2](answer("new"));
+  await waited;
+  assert.equal(reader.state.snapshot.layout_json, "new");
+
+  // A read that fails closes the diagram: Retry is then the way back to it.
+  reader.observe({ ...source, layout_version: "4" });
+  calls[3]({ ok: false, kind: "server", status: 503, message: "The evaluation timed out." });
+  await reader.settled();
+  assert.equal(reader.state.snapshot, null);
+  assert.equal(reader.state.error.message, "The evaluation timed out.");
+
+  // Another commit is another design.
+  reader.retry();
+  reader.observe(source);
+  calls[4](answer("old"));
+  await reader.settled();
+  reader.observe({ ...source, commit: "second" });
+  assert.equal(reader.state.snapshot, null);
+});
+
 test("current design landing carries no tab and round-trips through the URL", () => {
   const { workspaceURL, addressFromURL } = bundleForTest("src/domain/journey.ts");
   // The bundle runs in a vm realm, so normalize through JSON before comparing.
@@ -31059,7 +31099,7 @@ test("Architecture distinguishes authored diagrams with the same display name", 
 
 // renderInspectComponent mounts one inspect component in jsdom and returns
 // its text and root element; callers unmount through the returned cleanup.
-async function renderInspectComponent(entry, exportName, props) {
+async function renderInspectComponent(entry, exportName, props, options = {}) {
   const uiRequireLocal = createRequire(path.join(dirname, "package.json"));
   const React = uiRequireLocal("react");
   const { createRoot } = uiRequireLocal("react-dom/client");
@@ -31077,9 +31117,20 @@ async function renderInspectComponent(entry, exportName, props) {
     require(name) {
       if (name === "@goadesign/model-viewer") {
         // Clicking the stand-in selects its one box, as a person does in the drawing.
-        return { ModelViewer: React.forwardRef(({ onSelect }, _ref) => React.createElement("div", {
-          className: "mdl-viewer", onClick: () => onSelect?.("orders-container"),
-        })) };
+        return {
+          ModelViewer: React.forwardRef((viewerProps, _ref) => {
+            React.useEffect(() => {
+              options.onModelViewerMount?.(viewerProps);
+            }, []);
+            options.onModelViewerProps?.(viewerProps);
+            return React.createElement("div", {
+              className: "mdl-viewer",
+              "data-view-key": viewerProps.viewKey ?? "",
+              "data-layout": viewerProps.layoutJson ?? "",
+              onClick: () => viewerProps.onSelect?.("orders-container"),
+            });
+          }),
+        };
       }
       return uiRequireLocal(name);
     },
@@ -31309,7 +31360,7 @@ test("empty architecture tab shows one line and the services list", async () => 
 test("arranging continues while the same diagram of the same commit is open", async () => {
   const { act } = createRequire(path.join(dirname, "package.json"))("react");
   const snapshot = {
-    subject_kind: "repository_head", head_commit: "first", baseline_layout_dirty: false, layout_json: "{}", model_json: "{}",
+    subject_kind: "repository_head", head_commit: "first", layout_digest: "a".repeat(64), layout_json: "{}", model_json: "{}",
     flows: [], services_views: [{ view_key: "services" }], system_context_views: [{ view_key: "context" }],
     landscape_views: [], proposal_view_key: undefined, service_contracts: [], pulse_streams: [], pulse_pools: [],
     changes: [], compared_with: "none", design_docs: { files: [], source_files: {}, markdown_files: {} },
@@ -31329,7 +31380,10 @@ test("arranging continues while the same diagram of the same commit is open", as
     const props = (position, head) => ({
       snapshot: { ...snapshot, head_commit: head }, request: {}, onRefresh: () => {}, position, subject: undefined,
       onNavigate: ({ design }) => { opened = design; },
-      layout: { draft: () => null, onChange: () => {}, onSave: () => {}, saving: false, error: null },
+      layout: {
+        draft: () => null, tabOnly: () => false, onChange: () => {}, onSave: () => {}, onDiscard: () => {},
+        saving: () => false, error: () => null, notice: () => null,
+      },
     });
     const { rootElement, cleanup, rerender } = await renderInspectComponent(
       "src/features/inspect/inspect-view.tsx", "InspectView", props(from, snapshot.head_commit),
@@ -31347,6 +31401,487 @@ test("arranging continues while the same diagram of the same commit is open", as
       assert.equal(button().textContent, arranging ? "Finish arranging" : "Arrange layout", name);
     } finally { await cleanup(); }
   }
+});
+
+test("current design diagram layout drafts stay commit-scoped, atomic, and conflict-safe", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  const commitA = "a".repeat(40);
+  const commitB = "b".repeat(40);
+  const fileD1 = "1".repeat(64);
+  const fileD2 = "2".repeat(64);
+  const fileD3 = "3".repeat(64);
+  const viewD1 = "4".repeat(64);
+  const viewD2 = "5".repeat(64);
+  const viewD3 = "6".repeat(64);
+
+  // 1. Domain draft classification, key-order/edge-delete containment, and legacy key isolation.
+  const draftDomain = bundleForTest("src/domain/diagram-layout-draft.ts");
+  assert.equal(
+    draftDomain.diagramLayoutStorageKey("proj", commitA, "services"),
+    "highbay.proj.diagram-layout-v2:" + JSON.stringify([commitA, "services"]),
+  );
+  assert.equal(draftDomain.parseDiagramLayoutDraft('{"intake":{"x":10,"y":20}}'), null,
+    "legacy plain ViewLayout drafts without baseDigest are ignored");
+  assert.equal(draftDomain.savedViewContainsDraft(
+    JSON.stringify({ services: { intake: { y: 20, x: 0 }, "e-1-deleted": true } }),
+    "services",
+    JSON.stringify({ intake: { x: -0, y: 20 }, "e-1-deleted": true }),
+  ), true, "matches regardless of key order or -0");
+  assert.equal(draftDomain.savedViewContainsDraft(
+    JSON.stringify({ services: { "e-1": [{ x: 1, y: 2 }], "e-1-deleted": true } }),
+    "services",
+    JSON.stringify({ "e-1-deleted": true }),
+  ), false, "deleting an edge requires the saved view to have cleared e-<key>");
+  assert.equal(draftDomain.savedViewContainsDraft(
+    JSON.stringify({ services: { "e-1": [{ x: 1, y: 2 }], "e-1-deleted": true } }),
+    "services",
+    JSON.stringify({ "e-1": [{ x: 1, y: 2 }] }),
+  ), false, "routing an edge requires the saved view to have cleared e-<key>-deleted");
+  assert.equal(draftDomain.classifyDiagramLayoutDraft({
+    savedLayoutJSON: JSON.stringify({ services: { intake: { x: 10, y: 20 } } }),
+    viewKey: "services",
+    savedViewDigest: viewD2,
+    draft: { baseDigest: viewD1, layout: JSON.stringify({ intake: { x: 10, y: 20 } }) },
+  }).kind, "matched");
+  assert.equal(draftDomain.classifyDiagramLayoutDraft({
+    savedLayoutJSON: JSON.stringify({ services: { intake: { x: 99, y: 20 } } }),
+    viewKey: "services",
+    savedViewDigest: viewD2,
+    draft: { baseDigest: viewD1, layout: JSON.stringify({ intake: { x: 10, y: 20 } }) },
+  }).kind, "conflict");
+  assert.equal(draftDomain.classifyDiagramLayoutDraft({
+    savedLayoutJSON: JSON.stringify({ services: { intake: { x: 99, y: 20 } } }),
+    viewKey: "services",
+    savedViewDigest: viewD1,
+    draft: { baseDigest: viewD1, layout: JSON.stringify({ intake: { x: 10, y: 20 } }) },
+  }).kind, "current");
+
+  // 2. End-to-end controller + InspectView wiring: normal save, commit switch,
+  //    stale viewer callback, another-view save, conflict preview + working_copy_busy,
+  //    matched auto-discard, move during save, cross-tab storage, blocked storage,
+  //    legacy key isolation, and reconnect preserving trialDraft.
+  const legacyKey = "highbay.proj.diagram-layout:" + JSON.stringify([commitA, "services"]);
+  const legacyVal = '{"legacy":{"x":1,"y":2}}';
+  const storage = new Map([[legacyKey, legacyVal]]);
+  let storageBlocked = false;
+  const storageRuntime = {
+    window: {
+      localStorage: {
+        get length() { return storage.size; },
+        key: (index) => [...storage.keys()][index] ?? null,
+        getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+        setItem: (k, v) => {
+          if (storageBlocked) throw new Error("QuotaExceededError");
+          storage.set(k, String(v));
+        },
+        removeItem: (k) => { storage.delete(k); },
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    },
+  };
+  const { createCompanionController } = bundleChannelModule(
+    "src/workspace-companion-controller.ts", storage, storageRuntime,
+  );
+  const requests = [];
+  const statuses = [];
+  let renderCount = 0;
+  let dirtyRender = false;
+  let nextResponse = async () => ({ ok: true, result: { view_layout_digest: viewD2 } });
+  let onRefreshImpl = async () => true;
+  const baseSnapshot = {
+    subject_kind: "repository_head",
+    head_commit: commitA,
+    layout_digest: fileD1,
+    view_layout_digests: { services: viewD1 },
+    layout_json: JSON.stringify({ services: { intake: { x: 10, y: 20 } }, context: { app: { x: 5, y: 5 } } }),
+    model_json: "{}",
+    flows: [],
+    services_views: [{ view_key: "services" }],
+    system_context_views: [{ view_key: "context" }],
+    landscape_views: [],
+    proposal_view_key: undefined,
+    service_contracts: [],
+    pulse_streams: [],
+    pulse_pools: [],
+    changes: [],
+    compared_with: "none",
+    design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined,
+    diagnostics: [],
+    refresh_state: "succeeded",
+    stale: false,
+    embedded_design_changes: undefined,
+    trace_ticks: [],
+  };
+  let currentSnapshot = baseSnapshot;
+  let controller;
+  let rerenderView = null;
+  let mountCount = 0;
+  let latestViewerProps = null;
+  let viewPosition = { kind: "architecture", viewKey: "services" };
+  const viewProps = () => ({
+    snapshot: currentSnapshot,
+    request: {},
+    onRefresh: () => {},
+    position: viewPosition,
+    subject: undefined,
+    onNavigate: () => {},
+    layout: controller.diagramLayoutEditor,
+  });
+  controller = createCompanionController({
+    draftScope: "proj",
+    request: async (op, payload) => {
+      requests.push({ op, payload });
+      return nextResponse(op, payload);
+    },
+    refresh: async () => onRefreshImpl(),
+    refreshDesign: async () => onRefreshImpl(),
+    render: () => {
+      renderCount++;
+      dirtyRender = true;
+    },
+    canAct: () => true,
+    readError: () => null,
+    announceStatus: (text) => statuses.push(text),
+    agents: { openChannel() {}, rememberAcceptedMessage() {} },
+    getMergedDesign: () => currentSnapshot,
+  });
+
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView", viewProps(),
+    {
+      onModelViewerMount: () => { mountCount++; },
+      onModelViewerProps: (vp) => { latestViewerProps = vp; },
+    },
+  );
+  rerenderView = rerender;
+  const syncView = async () => {
+    dirtyRender = false;
+    await rerender(viewProps());
+    if (dirtyRender) {
+      dirtyRender = false;
+      await rerender(viewProps());
+    }
+  };
+  const buttonNamed = (label) => [...rootElement.querySelectorAll("button")].find((b) => b.textContent.trim() === label);
+  try {
+    assert.equal(mountCount, 1);
+    // Start arranging, drag on commit A, then save atomically.
+    await act(async () => buttonNamed("Arrange layout").click());
+    const viewerCallbackA = latestViewerProps.onSaveLayout;
+    const moveA1Obj = { intake: { x: 310, y: 420 } };
+    const moveA1 = JSON.stringify(moveA1Obj);
+    await act(async () => viewerCallbackA("services", moveA1Obj));
+    await syncView();
+    assert.equal(buttonNamed("Save layout") !== undefined, true, "Save layout appears after moving on commit A");
+    assert.equal(storage.get(legacyKey), legacyVal, "legacy diagram-layout: key stays untouched");
+
+    onRefreshImpl = async () => {
+      currentSnapshot = {
+        ...baseSnapshot,
+        layout_digest: fileD2,
+        view_layout_digests: { services: viewD2 },
+        layout_json: JSON.stringify({ services: moveA1Obj, context: { app: { x: 5, y: 5 } } }),
+      };
+      return true;
+    };
+    await act(async () => {
+      buttonNamed("Save layout").click();
+      await Promise.resolve();
+    });
+    await syncView();
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].op, "save_current_design_layout");
+    assert.deepEqual(JSON.parse(JSON.stringify(requests[0].payload)), {
+      head_commit: commitA, layout_digest: fileD1, view_key: "services", view_layout_json: moveA1,
+    });
+    assert.equal(controller.diagramLayoutDraft(commitA, "services"), null, "saved draft cleared on 200 OK");
+    assert.equal(statuses.at(-1), "Saved diagram/layout.json.");
+    // layout_digest changed on the same commit: FittedDiagram stays mounted (preserves zoom/pan).
+    assert.equal(mountCount, 2, "mount count only incremented when Arrange toggled, not on layout_digest change");
+
+    // Another view saved in the same file (fileD2 -> fileD3, services digest stays viewD2): no conflict!
+    const moveA2Obj = { intake: { x: 350, y: 460 } };
+    const moveA2 = JSON.stringify(moveA2Obj);
+    await act(async () => latestViewerProps.onSaveLayout("services", moveA2Obj));
+    await syncView();
+    currentSnapshot = {
+      ...currentSnapshot,
+      layout_digest: fileD3,
+      view_layout_digests: { services: viewD2, context: viewD3 },
+      layout_json: JSON.stringify({ services: moveA1Obj, context: { app: { x: 80, y: 90 } } }),
+    };
+    await syncView();
+    assert.equal(buttonNamed("Save layout") !== undefined, true, "editing another diagram does not trigger conflict");
+    assert.equal(buttonNamed("Preview my arrangement") === undefined, true);
+
+    // Commit switch A -> B on save conflict keeps A's draft under A, shows B notice,
+    // hides Save on B, remounts FittedDiagram, and isolates stale A callback from B.
+    const staleCallbackFromA = latestViewerProps.onSaveLayout;
+    const mountsBeforeSwitch = mountCount;
+    const snapshotOfA = currentSnapshot;
+    nextResponse = async () => ({
+      ok: false, kind: "server", status: 409,
+      body: { name: "conflict" }, message: "Checkout changed to commit B.",
+    });
+    onRefreshImpl = async () => {
+      currentSnapshot = {
+        ...baseSnapshot,
+        head_commit: commitB,
+        layout_digest: fileD1,
+        view_layout_digests: { services: viewD1 },
+        layout_json: JSON.stringify({ services: { correlator: { x: 950, y: 900 } } }),
+      };
+      return true;
+    };
+    await act(async () => {
+      buttonNamed("Save layout").click();
+      await Promise.resolve();
+    });
+    await syncView();
+    assert.ok(mountCount > mountsBeforeSwitch, "head_commit change mounts a fresh viewer");
+    assert.equal(buttonNamed("Save layout") === undefined, true, "commit B must never offer Save for commit A's draft");
+    assert.match(rootElement.textContent, new RegExp(`Checkout changed before saving\\. Your arrangement for ${commitA.slice(0, 7)} is kept locally\\.`));
+    assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, moveA2);
+    // With A and its layout back as they were, Save works again, so the earlier
+    // refusal is no longer shown.
+    const snapshotOfB = currentSnapshot;
+    currentSnapshot = snapshotOfA;
+    await syncView();
+    assert.equal(buttonNamed("Save layout") !== undefined, true);
+    assert.equal(rootElement.querySelector('[role="alert"]')?.textContent, undefined);
+    currentSnapshot = snapshotOfB;
+    await syncView();
+    // Delayed viewer callback captured on A files under A, never B.
+    const lateMoveAObj = { intake: { x: 390, y: 490 } };
+    const lateMoveA = JSON.stringify(lateMoveAObj);
+    await act(async () => staleCallbackFromA("services", lateMoveAObj));
+    await syncView();
+    assert.equal(controller.diagramLayoutDraft(commitB, "services"), null, "delayed A callback never writes to B");
+    assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, lateMoveA);
+
+    // Returning to commit A while not arranging mounts one fresh viewer and restores A's draft;
+    // non-conflict error on A does not bleed onto B.
+    const mountsOnB = mountCount;
+    currentSnapshot = {
+      ...baseSnapshot,
+      head_commit: commitA,
+      layout_digest: fileD3,
+      view_layout_digests: { services: viewD2 },
+      layout_json: JSON.stringify({ services: moveA1Obj }),
+    };
+    await syncView();
+    assert.equal(mountCount, mountsOnB + 1, "head_commit change mounts one fresh viewer when not arranging");
+    assert.equal(buttonNamed("Save layout") !== undefined, true, "returning to A restores Save layout");
+    nextResponse = async () => ({
+      ok: false, kind: "server", status: 409,
+      body: { name: "working_copy_busy" }, message: "Finish the merge in progress before saving.",
+    });
+    await act(async () => {
+      buttonNamed("Save layout").click();
+      await Promise.resolve();
+    });
+    await syncView();
+    assert.equal(rootElement.querySelector('[role="alert"]')?.textContent, "Finish the merge in progress before saving.");
+    currentSnapshot = { ...currentSnapshot, head_commit: commitB, layout_digest: fileD1, view_layout_digests: { services: viewD1 } };
+    await syncView();
+    assert.equal(rootElement.querySelector('[role="alert"]')?.textContent, undefined, "A's error never bleeds onto B");
+
+    // Genuine conflict on THIS diagram: exits Arrange, shows saved layout by default,
+    // toggles preview + Save my arrangement, surfaces working_copy_busy even in conflict mode,
+    // resets preview when layout_digest changes again, and discards cleanly with Use saved layout.
+    currentSnapshot = {
+      ...baseSnapshot,
+      head_commit: commitA,
+      layout_digest: fileD3,
+      view_layout_digests: { services: viewD2 },
+      layout_json: JSON.stringify({ services: moveA1Obj }),
+    };
+    await syncView();
+    await act(async () => buttonNamed("Arrange layout").click());
+    assert.equal(buttonNamed("Finish arranging") !== undefined, true);
+    const savedConflictLayout = JSON.stringify({ services: { intake: { x: 777, y: 888 } } });
+    currentSnapshot = {
+      ...currentSnapshot,
+      layout_digest: fileD1,
+      view_layout_digests: { services: viewD3 },
+      layout_json: savedConflictLayout,
+    };
+    await syncView();
+    assert.equal(buttonNamed("Finish arranging") === undefined, true, "conflict exits Arrange mode");
+    assert.equal(buttonNamed("Save layout") === undefined, true, "normal Save layout hidden on conflict");
+    assert.equal(buttonNamed("Save my arrangement") === undefined, true, "overwrite hidden until user previews");
+    assert.equal(latestViewerProps.layoutJson, savedConflictLayout, "conflict shows saved layout by default");
+    assert.match(rootElement.textContent, /The saved layout changed since you started arranging\. Showing the saved layout\./);
+    await act(async () => buttonNamed("Preview my arrangement").click());
+    assert.equal(JSON.parse(latestViewerProps.layoutJson).services.intake.x, 390, "preview overlays local draft");
+    assert.equal(buttonNamed("Save my arrangement") !== undefined, true);
+    // working_copy_busy while clicking Save my arrangement must still display,
+    // and the preview stays open during and after the refused save.
+    let refuseSave;
+    nextResponse = () => new Promise((resolve) => { refuseSave = resolve; });
+    await act(async () => { buttonNamed("Save my arrangement").click(); });
+    await syncView();
+    assert.equal(buttonNamed("Saving…")?.disabled, true);
+    assert.equal(buttonNamed("Show saved layout") !== undefined, true, "saving keeps the preview open");
+    refuseSave({
+      ok: false, kind: "server", status: 409,
+      body: { name: "working_copy_busy" }, message: "Rebase in progress.",
+    });
+    await act(async () => { await Promise.resolve(); });
+    await syncView();
+    assert.equal(rootElement.querySelector('[role="alert"]')?.textContent, "Rebase in progress.");
+    assert.equal(buttonNamed("Show saved layout") !== undefined, true, "a refused save keeps the preview open");
+    // Another external layout_digest change resets preview back to the newest saved layout.
+    currentSnapshot = { ...currentSnapshot, layout_digest: fileD2 };
+    await syncView();
+    assert.equal(buttonNamed("Preview my arrangement") !== undefined, true, "new layout_digest resets preview");
+    const reqsBeforeDiscard = requests.length;
+    await act(async () => buttonNamed("Use saved layout").click());
+    await syncView();
+    assert.equal(requests.length, reqsBeforeDiscard, "Use saved layout writes nothing");
+    assert.equal(controller.diagramLayoutDraft(commitA, "services"), null);
+
+    // Lost write response / already-saved matching layout clears draft and announces status.
+    const matchedMove = JSON.stringify({ intake: { x: 600, y: 700 } });
+    controller.changeDiagramLayout(commitA, viewD1, "services", matchedMove);
+    currentSnapshot = {
+      ...baseSnapshot,
+      head_commit: commitA,
+      layout_digest: fileD3,
+      view_layout_digests: { services: viewD3 },
+      layout_json: JSON.stringify({ services: { intake: { y: 700, x: 600 } } }),
+    };
+    await syncView();
+    assert.equal(controller.diagramLayoutDraft(commitA, "services"), null, "matched draft auto-discarded");
+    assert.equal(statuses.at(-1), "The saved layout already matches your arrangement.");
+
+    // Move during in-flight save through the live ModelViewer callback (while
+    // Arrange stays active and Save is in flight) preserves the newer move,
+    // never drops onSaveLayout, never flashes a false conflict during refresh,
+    // keeps Arrange active, and advances baseDigest to server's view_layout_digest.
+    await act(async () => buttonNamed("Arrange layout").click());
+    await syncView();
+    const moveInFlight1Obj = { intake: { x: 111, y: 222 } };
+    const moveInFlight2Obj = { intake: { x: 333, y: 444 } };
+    const moveInFlight1 = JSON.stringify(moveInFlight1Obj);
+    const moveInFlight2 = JSON.stringify(moveInFlight2Obj);
+    await act(async () => latestViewerProps.onSaveLayout("services", moveInFlight1Obj));
+    await syncView();
+    let resolveInFlight;
+    let resolveRefresh;
+    nextResponse = () => new Promise((resolve) => { resolveInFlight = resolve; });
+    onRefreshImpl = () => new Promise((resolve) => { resolveRefresh = resolve; });
+    await act(async () => { buttonNamed("Save layout").click(); });
+    await syncView();
+    assert.equal(buttonNamed("Saving…")?.disabled, true, "Save button disables while saving");
+    assert.equal(typeof latestViewerProps.onSaveLayout, "function",
+      "ModelViewer must keep onSaveLayout active while saving so moves during Save are never dropped");
+    await act(async () => latestViewerProps.onSaveLayout("services", moveInFlight2Obj));
+    await syncView();
+    resolveInFlight({ ok: true, result: { view_layout_digest: viewD2 } });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    await syncView();
+    assert.equal(buttonNamed("Preview my arrangement") === undefined, true,
+      "advancing baseDigest before refresh completes must not flash a false conflict");
+    assert.equal(buttonNamed("Saving…")?.disabled, true, "Saving… stays until the page has read the saved layout");
+    assert.equal(buttonNamed("Finish arranging") !== undefined, true,
+      "Arrange mode must stay active while follow-up refresh finishes");
+    assert.equal(JSON.parse(latestViewerProps.layoutJson).services.intake.x, 333,
+      "newer move stays visible during follow-up refresh without snapping back");
+    currentSnapshot = {
+      ...baseSnapshot,
+      head_commit: commitA,
+      layout_digest: fileD2,
+      view_layout_digests: { services: viewD2 },
+      layout_json: JSON.stringify({ services: moveInFlight1Obj }),
+    };
+    resolveRefresh(true);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    await syncView();
+    assert.deepEqual(JSON.parse(JSON.stringify(controller.diagramLayoutDraft(commitA, "services"))), {
+      baseDigest: viewD2, layout: moveInFlight2,
+    }, "newer move during save keeps its layout and advances baseDigest");
+    assert.equal(buttonNamed("Save layout")?.disabled, false, "follow-up Save layout re-enables for the newer move");
+    assert.equal(buttonNamed("Finish arranging") !== undefined, true, "Arrange mode stays active after save completes");
+    assert.equal(statuses.at(-1), "Saved diagram/layout.json.");
+    onRefreshImpl = async () => true;
+
+    // One save runs at a time, so the diagram of another view waits for it.
+    controller.changeDiagramLayout(commitA, "", "context", JSON.stringify({ app: { x: 7, y: 8 } }));
+    await act(async () => { buttonNamed("Save layout").click(); });
+    viewPosition = { kind: "architecture", viewKey: "context" };
+    await syncView();
+    assert.equal(buttonNamed("Save layout")?.disabled, true, "another diagram cannot be saved during a save");
+    resolveInFlight({ ok: false, kind: "server", status: 422, message: "Not saved." });
+    await act(async () => { await Promise.resolve(); });
+    await syncView();
+    assert.equal(buttonNamed("Save layout")?.disabled, false);
+    assert.equal(rootElement.querySelector('[role="alert"]')?.textContent, undefined, "an error stays with the diagram it is about");
+    controller.discardDiagramLayoutDraft(commitA, "context");
+    viewPosition = { kind: "architecture", viewKey: "services" };
+    await syncView();
+
+    // Blocked localStorage (including quota failing after an earlier persisted move)
+    // falls back to per-tab memory, surfaces warning, sets unsaved flag, and saves the latest move.
+    controller.discardDiagramLayoutDraft(commitA, "services");
+    const earlierPersisted = JSON.stringify({ intake: { x: 44, y: 44 } });
+    controller.changeDiagramLayout(commitA, viewD2, "services", earlierPersisted);
+    storageBlocked = true;
+    const tabMove = JSON.stringify({ intake: { x: 55, y: 66 } });
+    currentSnapshot = {
+      ...baseSnapshot, head_commit: commitA, layout_digest: fileD2, view_layout_digests: { services: viewD2 },
+    };
+    controller.changeDiagramLayout(commitA, viewD2, "services", tabMove);
+    await syncView();
+    assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, tabMove, "in-memory fallback wins over stale storage");
+    assert.equal(controller.hasTabOnlyDiagramDraft(), true);
+    assert.match(rootElement.textContent, /only kept in this tab because browser storage is unavailable/);
+    nextResponse = async () => ({ ok: true, result: { view_layout_digest: viewD3 } });
+    await act(async () => {
+      buttonNamed("Save layout").click();
+      await Promise.resolve();
+    });
+    await syncView();
+    assert.equal(requests.at(-1).payload.view_layout_json, tabMove);
+    assert.equal(controller.hasTabOnlyDiagramDraft(), false, "successful save clears tab-only state");
+    storageBlocked = false;
+
+    // Cross-tab storage event wired via listenForPageEvents triggers re-render for versioned layout keys.
+    const listeners = new Map();
+    const { listenForPageEvents } = bundleChannelModule("src/workspace-page-events.ts", new Map(), {
+      window: {
+        location: { href: "http://localhost/views", hash: "", pathname: "/views", search: "" },
+        history: { replaceState() {} },
+        addEventListener: (name, fn) => listeners.set(name, fn),
+        removeEventListener: () => {},
+      },
+      document: { visibilityState: "visible", addEventListener() {}, getElementById: () => null },
+    });
+    listenForPageEvents({
+      openFreshSession: () => {},
+      onVisible: () => {},
+      asksBeforeLeaving: () => false,
+      followHistory: () => {},
+      storageChanged: controller.diagramLayoutStorageChanged,
+    });
+    const rendersBefore = renderCount;
+    listeners.get("storage")({ key: "unrelated-key" });
+    assert.equal(renderCount, rendersBefore);
+    listeners.get("storage")({ key: draftDomain.diagramLayoutStorageKey("proj", commitA, "services") });
+    assert.equal(renderCount, rendersBefore + 1);
+
+    // Reconnect clears in-flight layout session state without wiping trialDraft or localStorage drafts.
+    controller.setTrialDraft(commitA, { words: "Keep my live trial input" });
+    controller.changeDiagramLayout(commitA, viewD2, "services", tabMove);
+    controller.state.layoutError = { commit: commitA, viewKey: "services", message: "transient" };
+    controller.clearLayoutSession();
+    assert.equal(controller.state.layoutError, null);
+    assert.equal(controller.state.trialDraft.words, "Keep my live trial input", "clearLayoutSession preserves trialDraft");
+    assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, tabMove, "clearLayoutSession keeps browser draft");
+    assert.equal(storage.get(legacyKey), legacyVal, "legacy diagram-layout: key never overwritten");
+  } finally { await cleanup(); }
 });
 
 test("contracts empty line follows whether the design was checked", async () => {
