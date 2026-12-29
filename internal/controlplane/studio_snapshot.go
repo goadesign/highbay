@@ -527,17 +527,13 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		c.mu.RUnlock()
 		return nil, err
 	}
-	showProgramFiles := true
-	var programs map[string]proposalProgramGrant
-	if isLatest && subjectKind == "proposal" && workflow != nil && workflow.Services != nil &&
-		len(workflow.Services.AdoptedPrograms) != 0 {
-		programs, err = c.revisionProgramGrants(record.owner, targetRev, workflow.Services)
+	reviewsPrograms := isLatest && subjectKind == "proposal"
+	var programs agreementPrograms
+	if reviewsPrograms {
+		programs, err = c.bindAgreementPrograms(record.owner, targetRev, workflow)
 		if err != nil {
-			if !expectedRequestRefusal(err) {
-				c.mu.RUnlock()
-				return nil, err
-			}
-			showProgramFiles = false
+			c.mu.RUnlock()
+			return nil, err
 		}
 	}
 	targetRev.evaluation.workflow = workflow
@@ -558,13 +554,9 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	if err != nil {
 		return nil, err
 	}
-	if len(programs) != 0 {
-		if err := checkProgramHistories(ctx, programs, targetRev.madeFrom.projectCommit()); err != nil {
-			if !expectedRequestRefusal(err) {
-				return nil, err
-			}
-			showProgramFiles = false
-		}
+	programs, err = c.checkAgreementPrograms(ctx, programs, targetRev)
+	if err != nil {
+		return nil, err
 	}
 	if err := c.cards.readRevisionDetail(&targetRev); err != nil {
 		return nil, err
@@ -656,9 +648,9 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			res.DefectsToRecheck = nonNilSlice(openDefectIDs(res.SkepticFindings))
 		}
 	}
-	if !showProgramFiles {
+	if reviewsPrograms {
 		res.NewServiceCode = slices.DeleteFunc(res.NewServiceCode, func(placement *genhighbay.ServicePlacement) bool {
-			return placement.AdoptedCommandFileCount != nil
+			return placement.AdoptedCommandFileCount != nil && !programs.shows(placement.ServiceKey)
 		})
 	}
 	// Every card view (proposal, confirmed, or historical) shows the same
@@ -684,7 +676,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			serviceChanges,
 			res.RefreshState,
 			res.Diagnostics,
-			cmp.Or(architectureBlocker, record.designUpdateAgreementBlocker(), record.agreedObligationBlocker()),
+			cmp.Or(architectureBlocker, record.designUpdateAgreementBlocker(), record.agreedObligationBlocker(), programs.blocker()),
 		)
 	}
 	populateStudioSnapshotChanges(res, targetRev, baseline.comparedWith, baseline.projectCommit, baseline.evaluation, baselineAuthored)

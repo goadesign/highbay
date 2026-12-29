@@ -669,6 +669,11 @@ func (c *ControlPlane) checkLaterProposalCommit(
 	if err != nil {
 		return err
 	}
+	if module == "" {
+		return genhighbay.MakeUnprocessable(fmt.Errorf(
+			"this request started in the Go module %s, and the project's current commit has no readable go.mod there. Ask the owner to restore that module", target.Module,
+		))
+	}
 	if module != target.Module {
 		return genhighbay.MakeUnprocessable(fmt.Errorf(
 			"this request started in the Go module %s, and the project's current commit declares %s. Ask the owner to restore that module", target.Module, module,

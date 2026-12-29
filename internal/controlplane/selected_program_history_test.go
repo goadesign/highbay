@@ -177,13 +177,34 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		page, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
 		require.NoError(t, err)
 		assert.Empty(t, page.NewServiceCode, "the proposal offers no files it would refuse to open")
+		require.NotEmpty(t, page.Agreement.Blockers)
+		assert.Equal(t, "existing_program", page.Agreement.Blockers[0].Kind)
+		agree := func() (*genhighbay.ChangeCard, error) {
+			return confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
+				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+				Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true,
+			})
+		}
+		_, err = agree()
+		assertRefusalSays(t, err, "unprocessable", page.Agreement.Blockers[0].Message)
+
+		// Returning to the first branch does not restore a choice that moved away.
 		land()
+		productionBuildGit(t, repo, "switch", branch)
 		begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Describe the ping text."})
 		require.NoError(t, err)
 		_, err = cp.UpdateDraft(guide)
 		require.NoError(t, err)
 		_, err = propose(begun.ChangeID, mustRefreshStory(t, cp, guide))
 		assertRefusalSays(t, err, "unprocessable", "unrelated project history")
+
+		// The Architect's revision on the new branch makes the program reviewable again.
+		productionBuildGit(t, repo, "switch", "unrelated")
+		card, err = revise()
+		require.NoError(t, err)
+		view(card, other, mainSource)
+		_, err = agree()
+		require.NoError(t, err)
 		return
 	}
 	if step == "restart" {
@@ -331,6 +352,12 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 	compared := addedProgramHistory{reviewed: reviewedProgramCommit(revision), commit: moved}
 	require.NoError(t, compared.check(revision, moved))
 	assertRefusalSays(t, compared.check(revision, other), "conflict", "changed while Highbay checked")
+	assertRefusalSays(t, addedProgramHistory{}.check(revision, moved), "conflict", "changed while Highbay checked")
+
+	// Git failing is not a refusal of the program, so the owner can retry.
+	stopped, stop := context.WithCancel(t.Context())
+	stop()
+	assertServiceError(t, checkBuildProgramHistory(stopped, repo, revision, other, ""), "unavailable")
 }
 
 // reviseSelectedProgram revises card with the design refresh evaluated.

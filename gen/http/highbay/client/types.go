@@ -112929,8 +112929,8 @@ func ValidateStudioAgreementBlockerResponseBody(body *StudioAgreementBlockerResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "architecture_evidence" || *body.Kind == "architecture_choice" || *body.Kind == "architecture_repair" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "architecture_evidence" || *body.Kind == "architecture_choice" || *body.Kind == "architecture_repair" || *body.Kind == "existing_program" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "existing_program", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if body.Message != nil {
@@ -112951,8 +112951,8 @@ func validateStudioAgreementBlockerResponseBody(body *StudioAgreementBlockerResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "architecture_evidence" || *body.Kind == "architecture_choice" || *body.Kind == "architecture_repair" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "architecture_evidence" || *body.Kind == "architecture_choice" || *body.Kind == "architecture_repair" || *body.Kind == "existing_program" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "existing_program", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if body.Message != nil {

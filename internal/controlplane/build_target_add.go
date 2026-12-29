@@ -161,7 +161,9 @@ func (c *ControlPlane) acceptAddedAgreements(
 // readAddedProgramHistory compares the commit where the owner reviewed the
 // agreement's programs with the open build's own commit. That build keeps its
 // commit, so changing the checkout does not make the addition possible.
-// Acceptance reports a failed read only after its own checks pass.
+// Acceptance reports a failed Git read only after its own checks pass. When
+// this read of the card or build fails, nothing was compared: acceptance reads
+// them again, reports its own failure, or asks the owner to repeat the action.
 func (c *ControlPlane) readAddedProgramHistory(
 	ctx context.Context, workspace string, principal Principal, agreement buildAgreement,
 ) addedProgramHistory {
@@ -169,8 +171,8 @@ func (c *ControlPlane) readAddedProgramHistory(
 	saved, found, buildErr := c.cards.loadOpenBuild()
 	record, cardErr := c.buildableCard(principal, agreement.ChangeID, agreement.RequestRevision)
 	c.mu.RUnlock()
-	if err := errors.Join(buildErr, cardErr); err != nil {
-		return addedProgramHistory{refusal: err}
+	if buildErr != nil || cardErr != nil {
+		return addedProgramHistory{}
 	}
 	base := saved.newestAcceptedTarget()
 	revision := record.revisionInForce()
@@ -183,7 +185,7 @@ func (c *ControlPlane) readAddedProgramHistory(
 	defer cancel()
 	repo, _, err := resolveStarterRepo(ctx, workspace)
 	if err != nil {
-		history.refusal = err
+		history.refusal = genhighbay.MakeUnavailable(err)
 		return history
 	}
 	history.refusal = checkBuildProgramHistory(ctx, repo, revision, base.ProjectCommit,

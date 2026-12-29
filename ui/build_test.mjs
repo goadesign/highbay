@@ -14145,6 +14145,18 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.ok(failedHtml.includes("check the latest draft"), failedHtml);
   assert.ok(failedHtml.includes("View design checks"), failedHtml);
   assert.equal(failedHtml.includes("compile error in design/refunds.go"), false);
+  // Agree is held by an existing program the owner can no longer review, so
+  // the page gives the server's reason and next step beside it.
+  const programMessage = "This proposal changes an existing program, but the request that chose it now starts on an unrelated branch.";
+  const programHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+    ...proposalBaseProps,
+    snapshot: {
+      ...proposalSnapshot,
+      agreement: { state: "blocked", blockers: [{ kind: "existing_program", message: programMessage }] },
+    },
+    questionsToAnswer: new Set(),
+  }));
+  assert.ok(programHtml.includes(programMessage), programHtml);
   // One table walks none → running → failed → succeeded and renders BOTH
   // readers of the same snapshot — the Agreement evaluation blocker and
   // the Contracts empty line — so the evaluation-kind split and #528's

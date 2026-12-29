@@ -271,6 +271,8 @@ export function ProposalView({
   // and its diagram visible beside the review choices.
   const onlyArchitectureReview = blockers.length > 0 && blockers.every(({ kind }) =>
     kind === "architecture_choice" || kind === "architecture_repair" || kind === "skeptic_running");
+  // An existing program the owner can no longer review holds Agree and says how to continue.
+  const programBlocker = blockers.find(({ kind }) => kind === "existing_program");
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" ||
     onlyEvaluation || onlyPendingUpdates || onlyArchitectureReview || agreement.admission?.message !== undefined);
   // A running check is quiet progress, not a blocker item: it never joins the
@@ -757,7 +759,8 @@ export function ProposalView({
   const agreementBlock = <ProposalCarriedAnswers carries={revision.question_carries} decisions={snapshot.decisions}>
     {(missingCarry) => <ProposalAgreement {...proposalAgreementProps} prominent={prominentAgreement}
       blocker={missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." }
-        : designChecks.length === 0 ? (evaluationRunning ? { message: checksLabel } : agreement.blocker)
+        : designChecks.length === 0 ? (evaluationRunning ? { message: checksLabel }
+          : agreement.blocker ?? (programBlocker === undefined ? undefined : { message: programBlocker.message }))
         : { message: checksLabel, onOpenChecks: (event) => showDetail("checks", event.currentTarget) }}
       reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (

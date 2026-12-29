@@ -586,6 +586,20 @@ func (c *ControlPlane) proposalRequest(
 	if opState == storyRefreshStateRunning || opState == storyRefreshStateFailed {
 		return request, nil
 	}
+	c.mu.RLock()
+	programs, err := c.bindAgreementPrograms(record.owner, revision, workflow)
+	c.mu.RUnlock()
+	if err != nil {
+		return request, err
+	}
+	programs, err = c.checkAgreementPrograms(ctx, programs, revision)
+	if err != nil {
+		return request, err
+	}
+	if blocker := programs.blocker(); blocker != nil {
+		request.architectureChoice = blocker.Message
+		return request, nil
+	}
 	if workflow != nil {
 		refreshState, diagnostics := effectiveWorkflowRefreshState(workflow, revision.designCommit != "", "", nil)
 		revision.evaluation.workflow = workflow

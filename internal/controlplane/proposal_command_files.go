@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 
@@ -16,10 +17,12 @@ import (
 )
 
 // proposalCommandScope identifies the exact committed module and project command.
-// The owner granted the command at the granted commit.
+// start and proposed are the commits where its request started and, for an
+// earlier request, was proposed.
 type proposalCommandScope struct {
 	commit   string
-	granted  string
+	start    string
+	proposed string
 	request  changeRevision
 	program  designeval.AdoptedProgram
 	location importguard.ServiceLocation
@@ -200,12 +203,15 @@ func (c *ControlPlane) currentProposalCommand(
 	if err != nil {
 		return proposalCommandScope{}, changedCommandScope(err)
 	}
-	grant := grants[serviceKey]
+	grant, granted := grants[serviceKey]
+	if !granted {
+		return proposalCommandScope{}, genhighbay.MakeConflict(errors.New("this program's change has already merged; read it in the project"))
+	}
 	if grant.request.ChangeID == changeID {
 		grant.request.RequestRevision = revision
 	}
 	return proposalCommandScope{
-		commit: selected.revision.madeFrom.projectCommit(), granted: grant.commit, request: grant.request, program: program,
+		commit: selected.revision.madeFrom.projectCommit(), start: grant.start, proposed: grant.proposed, request: grant.request, program: program,
 		location: grant.location, target: grant.target,
 	}, nil
 }
@@ -219,9 +225,11 @@ func changedCommandScope(err error) error {
 	return err
 }
 
-// revisionProgramGrants binds a saved proposal's programs for the review view
-// and for file reads. The caller holds the card read lock, and checks the
-// grants' histories after releasing it.
+// revisionProgramGrants binds a saved proposal's programs for the review view,
+// for Agree and for file reads. It leaves out a program whose earlier request
+// has merged since, because the project already contains that change. The
+// caller holds the card read lock, and checks the grants' histories after
+// releasing it.
 func (c *ControlPlane) revisionProgramGrants(
 	owner string, revision storedRevision, services *designeval.ServiceInputs,
 ) (map[string]proposalProgramGrant, error) {
@@ -240,7 +248,18 @@ func (c *ControlPlane) revisionProgramGrants(
 		commit: revision.madeFrom.projectCommit(), locations: services.Locations,
 		newCode: services.NewServiceCode, programs: services.AdoptedPrograms,
 	}
-	return c.bindProposalPrograms(brief, revision.card.BasedOn, plan)
+	earlier, err := c.earlierProposalPrograms(brief.Owner, revision.card.BasedOn)
+	if err != nil {
+		return nil, err
+	}
+	plan.programs, plan.newCode = maps.Clone(plan.programs), slices.Clone(plan.newCode)
+	for key, grant := range earlier.merged {
+		if grant.location == plan.locations[key] && grant.modulePrefix == plan.programs[key].ModulePrefix {
+			delete(plan.programs, key)
+			plan.newCode = slices.DeleteFunc(plan.newCode, func(service string) bool { return service == key })
+		}
+	}
+	return c.bindProposalPrograms(brief, earlier.pending, plan)
 }
 
 // proposalCommandRepository refuses a program granted on an unrelated history
@@ -249,8 +268,12 @@ func (c *ControlPlane) revisionProgramGrants(
 func (c *ControlPlane) proposalCommandRepository(
 	ctx context.Context, scope proposalCommandScope,
 ) (repo, prefix string, generated []string, err error) {
-	if err := changedCommandScope(checkProgramHistory(ctx, scope.target, scope.granted, scope.commit)); err != nil {
-		return "", "", nil, err
+	related, err := c.programOnOneHistory(ctx, scope.target, scope.start, scope.proposed, scope.commit)
+	if err == nil && !related {
+		err = unrelatedProgramHistory()
+	}
+	if err != nil {
+		return "", "", nil, changedCommandScope(err)
 	}
 	var target *adoptionTarget
 	if scope.target.Directory != "" {

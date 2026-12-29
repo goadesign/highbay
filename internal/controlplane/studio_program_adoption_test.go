@@ -180,14 +180,62 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 		assert.Equal(t, &program.FileCount, placement.AdoptedCommandFileCount)
 	}
 
-	require.NoError(t, cp.cards.saveProjectBuilds(projectBuilds{
-		SetAside: []buildAgreement{{ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision}},
-	}))
+	// The page, the workspace and Agree must agree on whether a program can
+	// be reviewed. Merging the earlier request settles its program.
+	review := func() (programs []string, blocker string) {
+		t.Helper()
+		page, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &later.ChangeID})
+		require.NoError(t, err)
+		for _, placement := range page.NewServiceCode {
+			programs = append(programs, placement.ServiceKey)
+		}
+		for _, item := range page.Agreement.Blockers {
+			if item.Kind == "existing_program" {
+				blocker = item.Message
+			}
+		}
+		return programs, blocker
+	}
+	agree := func() error {
+		_, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+			ChangeID: later.ChangeID, RequestRevision: later.RequestRevision,
+			Answers: map[string]string{}, Examples: later.Examples,
+		})
+		return err
+	}
+	reference := buildAgreement{ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision}
+	require.NoError(t, cp.cards.saveProjectBuilds(projectBuilds{SetAside: []buildAgreement{reference}}))
 	_, err = cp.GetProposalCommandFile(user, file)
 	assertServiceError(t, err, "conflict")
-	snapshot, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &later.ChangeID})
+	programs, blocker := review()
+	assert.Empty(t, programs)
+	assert.Contains(t, blocker, "the request that chose it no longer allows that")
+	before := loadChange(t, cp, later.ChangeID)
+	assertRefusalSays(t, agree(), "unprocessable", blocker)
+	assert.Equal(t, before, loadChange(t, cp, later.ChangeID), "a refused Agree saves nothing")
+	request, err := cp.proposalRequest(t.Context(), nil, before, nil)
 	require.NoError(t, err)
-	assert.Empty(t, snapshot.NewServiceCode)
+	assert.Equal(t, blocker, request.architectureChoice, "the workspace gives the same reason")
+	assert.Empty(t, request.agreementState)
+
+	require.NoError(t, cp.RestoreSetAsideChange(user, &genhighbay.BuildAgreement{
+		ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision,
+	}))
+	programs, blocker = review()
+	assert.Equal(t, []string{"alpha", "beta"}, programs)
+	assert.Empty(t, blocker)
+
+	saveLandingFixture(t, cp, commit, reference)
+	programs, blocker = review()
+	assert.Equal(t, []string{"beta"}, programs, "the merged program needs no review")
+	assert.Empty(t, blocker)
+	_, err = cp.GetProposalCommandFile(user, file)
+	assertRefusalSays(t, err, "conflict", "already merged")
+
+	// Agree compares the choice it checked before taking the lock with the saved one.
+	checked := agreementPrograms{grants: map[string]proposalProgramGrant{"alpha": {start: string(commit)}}}
+	require.NoError(t, checked.admit(checked))
+	assertRefusalSays(t, agreementPrograms{}.admit(checked), "conflict", "changed while Highbay checked it")
 }
 
 // TestProposalProgramsReviewLaterCommit checks that later requests review the
@@ -244,6 +292,29 @@ func TestProposalProgramsReviewLaterCommit(t *testing.T) {
 	})
 	t.Run("keep both selections of the same service", func(t *testing.T) {
 		require.NoError(t, bindDraftPrograms(cp, brief, []*genhighbay.ChangeRevision{firstRef, laterRef}, snapshot))
+	})
+	t.Run("every commit of a permission is on one line", func(t *testing.T) {
+		first, later := string(originalCommit), string(laterCommit)
+		other := productionBuildGit(t, repo, "commit-tree", first+"^{tree}", "-p", first, "-m", "Diverge")
+		for _, tc := range []struct {
+			name, start, proposed, used string
+			want                        bool
+		}{
+			{"the project moved on", first, first, later, true},
+			{"the owner started again later", later, first, later, true},
+			{"the Start is on another branch", other, first, later, false},
+			{"the earlier proposal is on another branch", first, other, later, false},
+			{"the draft is on another branch", later, first, other, false},
+		} {
+			related, err := cp.programOnOneHistory(t.Context(), adoptionTarget{}, tc.start, tc.proposed, tc.used)
+			require.NoError(t, err, tc.name)
+			assert.Equal(t, tc.want, related, tc.name)
+		}
+		_, target, err := cp.inspectAdoption(t.Context())
+		require.NoError(t, err)
+		target.Inode++
+		_, err = cp.programOnOneHistory(t.Context(), target, first, "", later)
+		assertServiceError(t, err, "not_found")
 	})
 	t.Run("a selecting request keeps its Start commit during setup", func(t *testing.T) {
 		selecting := briefRecord{Owner: team.Owner, Delivery: queuedRepositoryDelivery(originalCommit, selection)}

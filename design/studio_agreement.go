@@ -16,6 +16,7 @@ var StudioAgreementBlocker = Type("StudioAgreementBlocker", func() {
 			"architecture_evidence",
 			"architecture_choice",
 			"architecture_repair",
+			"existing_program",
 			"diagnostic",
 			"missing_specification",
 			"missing_flow_or_example",
