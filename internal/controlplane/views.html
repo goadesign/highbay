@@ -133506,6 +133506,8 @@ designUpdateError: null,
 editablePath: null,
 layoutSave: null,
 layoutError: null,
+// layoutCommits lists the commits Current design has shown, the newest last.
+layoutCommits: [],
 // layoutConflict is the last save the server refused because the commit or
 // the layout file had changed. layoutDigest is the file it was sent for.
 layoutConflict: null,
@@ -133517,7 +133519,7 @@ traces: [],
 referenceOpen: !1
 }, memoryLayoutDrafts = /* @__PURE__ */ new Map(), tabOnlyLayoutKeys = /* @__PURE__ */ new Set();
 function clearLayoutSession() {
-state.layoutSave = null, state.layoutError = null, state.layoutConflict = null;
+state.layoutSave = null, state.layoutError = null, state.layoutConflict = null, state.layoutCommits = [];
 }
 function resetSession(returnToUpdate) {
 state.editablePath = null, clearLayoutSession(), state.trialCommit = void 0, state.trialLive = void 0, state.trialModel = void 0, state.trialReadError = void 0, state.trialActionError = void 0, state.trialNotice = void 0, state.trialDraftCommit = void 0, state.trialDraft = { serviceKey: "", words: "", modelDraft: null }, returnToUpdate !== void 0 && (state.openDesignUpdates = returnToUpdate);
@@ -133677,8 +133679,7 @@ let stored = storedValue(key);
 return stored === null ? null : parseDiagramLayoutDraft(stored);
 }
 function writeStoredLayoutDraft(key, draft) {
-let persisted = saveStoredValue(key, serializeDiagramLayoutDraft(draft));
-return persisted ? (memoryLayoutDrafts.delete(key), tabOnlyLayoutKeys.delete(key)) : (memoryLayoutDrafts.set(key, draft), tabOnlyLayoutKeys.add(key)), persisted;
+saveStoredValue(key, serializeDiagramLayoutDraft(draft)) ? (memoryLayoutDrafts.delete(key), tabOnlyLayoutKeys.delete(key)) : (memoryLayoutDrafts.set(key, draft), tabOnlyLayoutKeys.add(key));
 }
 function deleteStoredLayoutDraft(key) {
 memoryLayoutDrafts.delete(key), tabOnlyLayoutKeys.delete(key), saveStoredValue(key, null);
@@ -133692,6 +133693,9 @@ return readStoredLayoutDraft(diagramLayoutStorageKey(host.draftScope, commit, vi
 }
 function diagramLayoutTabOnly(commit, viewKey) {
 return tabOnlyLayoutKeys.has(diagramLayoutStorageKey(host.draftScope, commit, viewKey));
+}
+function followCommit(commit) {
+commit === void 0 || commit === state.layoutCommits.at(-1) || (state.layoutCommits = [...state.layoutCommits.filter((shown2) => shown2 !== commit), commit], state.layoutError = null, state.layoutConflict = null);
 }
 function hasTabOnlyDiagramDraft() {
 return tabOnlyLayoutKeys.size > 0;
@@ -133720,12 +133724,10 @@ view_layout_json: draft.layout
 });
 if (saved.ok) {
 let latest = readStoredLayoutDraft(key);
-latest !== null && writeStoredLayoutDraft(key, { baseDigest: saved.result.view_layout_digest, layout: latest.layout });
-let currentCommit2 = host.getMergedDesign()?.head_commit;
-state.layoutSave === active && (currentCommit2 === void 0 || currentCommit2 === commit) && (host.announceStatus("Saved diagram/layout.json."), await host.refreshDesign()), readStoredLayoutDraft(key)?.layout === draft.layout && deleteStoredLayoutDraft(key), state.layoutSave === active && (state.layoutSave = null, host.render());
+latest !== null && writeStoredLayoutDraft(key, { baseDigest: saved.result.view_layout_digest, layout: latest.layout }), state.layoutSave === active && (host.announceStatus("Saved diagram/layout.json."), await host.refreshDesign()), readStoredLayoutDraft(key)?.layout === draft.layout && deleteStoredLayoutDraft(key), state.layoutSave === active && (state.layoutSave = null, host.render());
 return;
 }
-if (state.layoutSave !== active) return;
+if (state.layoutSave === active) {
 if (saved.kind === "session" || saved.kind === "aborted") {
 state.layoutSave = null, host.render();
 return;
@@ -133734,20 +133736,20 @@ if (saved.body?.name === "conflict") {
 let conflict = { commit, viewKey, layoutDigest, message: saved.message };
 state.layoutConflict = conflict;
 let refreshed = await host.refreshDesign();
-state.layoutSave === active && (state.layoutSave = null);
-let currentCommit2 = host.getMergedDesign()?.head_commit;
-!refreshed && state.layoutConflict === conflict && (currentCommit2 === void 0 || currentCommit2 === commit) && (state.layoutError = { commit, viewKey, message: saved.message }), host.render();
+state.layoutSave === active && (state.layoutSave = null), !refreshed && state.layoutConflict === conflict && (state.layoutError = { commit, viewKey, message: saved.message }), host.render();
 return;
 }
-state.layoutSave = null;
-let currentCommit = host.getMergedDesign()?.head_commit;
-(currentCommit === void 0 || currentCommit === commit) && (state.layoutError = { commit, viewKey, message: saved.message }), host.render();
+state.layoutSave = null, state.layoutError = { commit, viewKey, message: saved.message }, host.render();
+}
 }
 function diagramLayoutError(commit, layoutDigest, viewKey, inConflict = !1) {
 return state.layoutError?.commit === commit && state.layoutError.viewKey === viewKey ? state.layoutError.message : !inConflict && state.layoutConflict?.commit === commit && state.layoutConflict.viewKey === viewKey && state.layoutConflict.layoutDigest !== layoutDigest ? state.layoutConflict.message : null;
 }
-function diagramLayoutConflictNotice(commit) {
-return state.layoutConflict === null || state.layoutConflict.commit === commit ? null : "Checkout changed before saving. Your arrangement for ".concat(state.layoutConflict.commit.slice(0, 7), " is kept locally.");
+function diagramLayoutElsewhere(commit, viewKey) {
+let left = state.layoutCommits.filter((shown2) => shown2 !== commit && diagramLayoutDraft(shown2, viewKey) !== null).at(-1);
+if (left === void 0) return null;
+let kept = diagramLayoutTabOnly(left, viewKey) ? "Your changes are kept only in this tab, until you reload or close it." : "Your changes are kept in this browser.";
+return "The project moved to another commit. Check out ".concat(left.slice(0, 7), " to continue arranging. ").concat(kept);
 }
 let diagramLayoutEditor = {
 draft: diagramLayoutDraft,
@@ -133759,7 +133761,7 @@ saveDiagramLayout(commit, layoutDigest, viewKey);
 onDiscard: discardDiagramLayoutDraft,
 saving: () => state.layoutSave,
 error: diagramLayoutError,
-notice: diagramLayoutConflictNotice
+notice: diagramLayoutElsewhere
 };
 function openSupport() {
 state.supportOpen = !0, readSupport(!1);
@@ -133792,6 +133794,7 @@ changeDesignUpdate,
 requestDesignAction,
 copyEditablePath,
 diagramLayoutStorageChanged,
+followCommit,
 diagramLayoutDraft,
 hasTabOnlyDiagramDraft,
 changeDiagramLayout,
@@ -147148,7 +147151,7 @@ savedLayoutJSON: snapshot.layout_json,
 viewKey: view.view_key,
 savedViewDigest,
 draft: rawDraft
-}), isTabOnly = editor !== void 0 && view !== void 0 && headCommit !== void 0 && (draftState.kind === "current" || draftState.kind === "conflict") && editor.tabOnly(headCommit, view.view_key), layoutError = editor === void 0 || view === void 0 || headCommit === void 0 || layoutDigest === void 0 ? null : editor.error(headCommit, layoutDigest, view.view_key, draftState.kind === "conflict"), layoutNotice = editor === void 0 || headCommit === void 0 || layoutError !== null ? null : editor.notice(headCommit);
+}), isTabOnly = editor !== void 0 && view !== void 0 && headCommit !== void 0 && (draftState.kind === "current" || draftState.kind === "conflict") && editor.tabOnly(headCommit, view.view_key), layoutError = editor === void 0 || view === void 0 || headCommit === void 0 || layoutDigest === void 0 ? null : editor.error(headCommit, layoutDigest, view.view_key, draftState.kind === "conflict"), layoutNotice = editor === void 0 || view === void 0 || headCommit === void 0 || layoutError !== null ? null : editor.notice(headCommit, view.view_key);
 (0, import_react91.useEffect)(() => {
 setEditing(!1), setPreviewingConflict(!1);
 }, [headCommit, view?.view_key]), (0, import_react91.useEffect)(() => {
@@ -147231,7 +147234,7 @@ children: isSaving ? "Saving\u2026" : "Save layout"
 )
 ] }),
 isTabOnly ? /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("p", { role: "status", children: "This arrangement is only kept in this tab because browser storage is unavailable. Save layout before reloading or closing this tab." }) : null,
-layoutError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("p", { role: "alert", children: layoutError }),
+layoutError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("p", { role: "alert", className: "workspace-error", children: layoutError }),
 layoutNotice === null ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsx)("p", { role: "status", children: layoutNotice })
 ] })
 ] }),
@@ -153072,8 +153075,7 @@ readError: () => readError?.message ?? null,
 announceStatus: (text) => {
 status.textContent = text;
 },
-agents,
-getMergedDesign: () => currentDesign.state.snapshot
+agents
 }), documentDrafts = keepDocumentDrafts({
 draftScope,
 submit: (input2) => request("submit_design_update", input2),
@@ -153175,7 +153177,7 @@ if (controller.signal.aborted) return !1;
 if (!overview.ok)
 return overview.kind !== "session" && reconnect({ message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" }), render(), !1;
 let latest = overview.result;
-noteServerAnswer(), sessionCtrl.observeWorkspace(latest.version), setAsides.observe(latest), current.kind === "project-design" && (currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render()));
+noteServerAnswer(), sessionCtrl.observeWorkspace(latest.version), setAsides.observe(latest), current.kind === "project-design" && (companion.followCommit(latest.current_design_source?.commit), currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render()));
 let activity = latest.conversation_activity;
 if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal, activity, current)) return !1;
 let openBuild = latest.open_build, showsBuild = showsOpenBuild(current, openBuild);

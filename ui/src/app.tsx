@@ -160,7 +160,6 @@ function openWorkspace(
     readError: () => readError?.message ?? null,
     announceStatus: (text) => { status.textContent = text; },
     agents,
-    getMergedDesign: () => currentDesign.state.snapshot,
   });
   const documentDrafts = keepDocumentDrafts({
     draftScope,
@@ -287,6 +286,7 @@ function openWorkspace(
     // Every read can confirm a Set aside whose reply was lost.
     setAsides.observe(latest);
     if (current.kind === "project-design") {
+      companion.followCommit(latest.current_design_source?.commit);
       currentDesign.observe(latest.current_design_source);
       if (workspace === null) { workspace = latest; render(); }
     }

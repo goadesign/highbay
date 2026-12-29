@@ -314,8 +314,8 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
     editor.tabOnly(headCommit, view.view_key);
   const layoutError = editor === undefined || view === undefined || headCommit === undefined || layoutDigest === undefined
     ? null : editor.error(headCommit, layoutDigest, view.view_key, draftState.kind === "conflict");
-  const layoutNotice = editor === undefined || headCommit === undefined || layoutError !== null
-    ? null : editor.notice(headCommit);
+  const layoutNotice = editor === undefined || view === undefined || headCommit === undefined || layoutError !== null
+    ? null : editor.notice(headCommit, view.view_key);
   // Unsaved moves belong to one diagram of one commit, so arranging ends when
   // either changes or when an external edit creates a conflict on this view.
   useEffect(() => {
@@ -443,7 +443,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
                   This arrangement is only kept in this tab because browser storage is unavailable. Save layout before reloading or closing this tab.
                 </p>
               )}
-              {layoutError === null ? null : <p role="alert">{layoutError}</p>}
+              {layoutError === null ? null : <p role="alert" className="workspace-error">{layoutError}</p>}
               {layoutNotice === null ? null : <p role="status">{layoutNotice}</p>}
             </div>
           )}

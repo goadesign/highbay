@@ -420,7 +420,7 @@ func TestSaveCurrentDesignLayoutRefuses(t *testing.T) {
 			before: func(t *testing.T, f *layoutSaveFixture) {
 				require.NoError(t, os.Remove(f.file))
 			},
-			want: "unprocessable", message: "Restore the file",
+			want: "unprocessable", message: "The layout was not saved: diagram/layout.json is deleted",
 		},
 		{
 			name: "a staged layout file is deleted",
@@ -429,14 +429,14 @@ func TestSaveCurrentDesignLayoutRefuses(t *testing.T) {
 				productionBuildGit(t, f.repo, "add", "diagram/layout.json")
 				require.NoError(t, os.Remove(f.file))
 			},
-			want: "unprocessable", message: "Restore the file",
+			want: "unprocessable", message: "The layout was not saved: diagram/layout.json is deleted",
 		},
 		{
 			name: "Git ignores the layout file",
 			before: func(t *testing.T, f *layoutSaveFixture) {
 				require.NoError(t, os.WriteFile(filepath.Join(f.repo, ".gitignore"), []byte("diagram/\n"), 0o600))
 			},
-			want: "unprocessable", message: "Git ignores diagram/layout.json",
+			want: "unprocessable", message: "The layout was not saved: Git ignores diagram/layout.json",
 		},
 		{
 			name:      "the layout file became a link",
@@ -457,7 +457,7 @@ func TestSaveCurrentDesignLayoutRefuses(t *testing.T) {
 				productionBuildGit(t, f.repo, "switch", "main")
 				productionBuildGit(t, f.repo, "merge", "--no-ff", "--no-commit", "side")
 			},
-			want: "working_copy_busy", message: "Finish or abort the Git operation",
+			want: "working_copy_busy", message: "The layout was not saved: a merge, rebase or other Git operation is in progress",
 		},
 		{
 			name:      "Highbay is changing the project folder",
@@ -466,7 +466,7 @@ func TestSaveCurrentDesignLayoutRefuses(t *testing.T) {
 				f.cp.workingCopyTurn <- struct{}{}
 				t.Cleanup(func() { <-f.cp.workingCopyTurn })
 			},
-			want: "working_copy_busy", message: "Highbay is updating the project folder",
+			want: "working_copy_busy", message: "The layout was not saved: Highbay is updating the project folder",
 		},
 		{
 			name:      "the arrangement is not a layout",

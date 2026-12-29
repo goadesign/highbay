@@ -23,6 +23,8 @@ export interface DiagramLayoutSave {
 // One save runs at a time: saving returns it, also while another diagram is
 // open. error takes the digest of the layout file on screen, so that a refused
 // save is explained only while the file differs from the one it was sent for.
+// notice says where an unsaved arrangement of the diagram is when the project
+// has moved away from its commit.
 export interface DiagramLayoutEditor {
   draft: (commit: string, viewKey: string) => DiagramLayoutDraft | null;
   tabOnly: (commit: string, viewKey: string) => boolean;
@@ -31,7 +33,7 @@ export interface DiagramLayoutEditor {
   onDiscard: (commit: string, viewKey: string, statusMessage?: string) => void;
   saving: () => DiagramLayoutSave | null;
   error: (commit: string, layoutDigest: string, viewKey: string, inConflict?: boolean) => string | null;
-  notice: (commit: string) => string | null;
+  notice: (commit: string, viewKey: string) => string | null;
 }
 
 // DiagramLayoutDraftState classifies a stored draft against the latest

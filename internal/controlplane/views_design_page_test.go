@@ -852,7 +852,7 @@ const save = async (tab) => await until(() => tab.$$("main button").find((entry)
   "the diagram's pending arrangement was unavailable");
 expect(page.sent("POST", "/studio/layout/current").length === 0, "opening architecture wrote the layout");
 (await save(page)).click();
-await until(() => page.text('[role="alert"]').includes("Finish or abort the Git operation already in progress"), "the working_copy_busy refusal was not shown");
+await until(() => page.text('[role="alert"]').includes("The layout was not saved: a merge, rebase or other Git operation is in progress"), "the working_copy_busy refusal was not shown");
 expect(page.sent("POST", "/studio/layout/current").length === 1, "the first save did not call save_current_design_layout");
 expect(page.win.localStorage.getItem(key) === draft, "the refusal did not keep the browser draft");
 const reopened = await openPage(origin, { search, storage: page.win.localStorage });

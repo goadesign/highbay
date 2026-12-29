@@ -29053,8 +29053,6 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     readError: () => null,
     announceStatus: () => {},
     openChannel: () => {},
-    getMergedDesign: () => null,
-    setMergedDesign: () => {},
   });
   companion.setTrialDraft("c".repeat(40), { words: "Try refund flow", modelDraft: { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" } });
   const ac = new AbortController();
@@ -29089,8 +29087,6 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     readError: () => null,
     announceStatus: () => {},
     openChannel: () => {},
-    getMergedDesign: () => null,
-    setMergedDesign: () => {},
   });
   const commit = "c".repeat(40);
   inflightCompanion.setTrialDraft(commit, {
@@ -31536,7 +31532,11 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
       return nextResponse(op, payload);
     },
     refresh: async () => onRefreshImpl(),
-    refreshDesign: async () => onRefreshImpl(),
+    refreshDesign: async () => {
+      const updated = await onRefreshImpl();
+      controller.followCommit(currentSnapshot.head_commit);
+      return updated;
+    },
     render: () => {
       renderCount++;
       dirtyRender = true;
@@ -31545,8 +31545,8 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     readError: () => null,
     announceStatus: (text) => statuses.push(text),
     agents: { openChannel() {}, rememberAcceptedMessage() {} },
-    getMergedDesign: () => currentSnapshot,
   });
+  controller.followCommit(commitA);
 
   const { rootElement, cleanup, rerender } = await renderInspectComponent(
     "src/features/inspect/inspect-view.tsx", "InspectView", viewProps(),
@@ -31557,6 +31557,7 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
   );
   rerenderView = rerender;
   const syncView = async () => {
+    controller.followCommit(currentSnapshot.head_commit);
     dirtyRender = false;
     await rerender(viewProps());
     if (dirtyRender) {
@@ -31616,6 +31617,40 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     assert.equal(buttonNamed("Save layout") !== undefined, true, "editing another diagram does not trigger conflict");
     assert.equal(buttonNamed("Preview my arrangement") === undefined, true);
 
+    // Moving to another commit without a save says where the arrangement is, on
+    // its own diagram only, and only while that arrangement is there.
+    const elsewhere = `The project moved to another commit. Check out ${commitA.slice(0, 7)} to continue arranging. `;
+    const notices = () => [...rootElement.querySelectorAll('.arch-toolbar [role="status"]')].map((entry) => entry.textContent);
+    const shownOfA = currentSnapshot;
+    const shownOfB = { ...baseSnapshot, head_commit: commitB };
+    assert.deepEqual(notices(), []);
+    currentSnapshot = shownOfB;
+    await syncView();
+    assert.deepEqual(notices(), [elsewhere + "Your changes are kept in this browser."]);
+    viewPosition = { kind: "architecture", viewKey: "context" };
+    await syncView();
+    assert.deepEqual(notices(), []);
+    viewPosition = { kind: "architecture", viewKey: "services" };
+    currentSnapshot = { ...shownOfB, head_commit: "c".repeat(40) };
+    await syncView();
+    assert.deepEqual(notices(), [elsewhere + "Your changes are kept in this browser."], "a further move still names the arrangement's commit");
+    const draftKeyOfA = draftDomain.diagramLayoutStorageKey("proj", commitA, "services");
+    const draftOfA = storage.get(draftKeyOfA);
+    storage.delete(draftKeyOfA);
+    await syncView();
+    assert.deepEqual(notices(), []);
+    storageBlocked = true;
+    controller.changeDiagramLayout(commitA, viewD2, "services", moveA2);
+    await syncView();
+    assert.deepEqual(notices(), [elsewhere + "Your changes are kept only in this tab, until you reload or close it."]);
+    storageBlocked = false;
+    controller.discardDiagramLayoutDraft(commitA, "services");
+    storage.set(draftKeyOfA, draftOfA);
+    currentSnapshot = shownOfA;
+    await syncView();
+    assert.deepEqual(notices(), []);
+    await act(async () => buttonNamed("Arrange layout").click());
+
     // Commit switch A -> B on save conflict keeps A's draft under A, shows B notice,
     // hides Save on B, remounts FittedDiagram, and isolates stale A callback from B.
     const staleCallbackFromA = latestViewerProps.onSaveLayout;
@@ -31642,15 +31677,17 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     await syncView();
     assert.ok(mountCount > mountsBeforeSwitch, "head_commit change mounts a fresh viewer");
     assert.equal(buttonNamed("Save layout") === undefined, true, "commit B must never offer Save for commit A's draft");
-    assert.match(rootElement.textContent, new RegExp(`Checkout changed before saving\\. Your arrangement for ${commitA.slice(0, 7)} is kept locally\\.`));
+    assert.deepEqual(notices(), [elsewhere + "Your changes are kept in this browser."]);
     assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, moveA2);
-    // With A and its layout back as they were, Save works again, so the earlier
-    // refusal is no longer shown.
+    // Back on A, Save works again, so the earlier refusal is no longer shown,
+    // also when another diagram of the layout file has changed meanwhile.
     const snapshotOfB = currentSnapshot;
-    currentSnapshot = snapshotOfA;
-    await syncView();
-    assert.equal(buttonNamed("Save layout") !== undefined, true);
-    assert.equal(rootElement.querySelector('[role="alert"]')?.textContent, undefined);
+    for (const returned of [snapshotOfA, { ...snapshotOfA, layout_digest: "f".repeat(64) }]) {
+      currentSnapshot = returned;
+      await syncView();
+      assert.equal(buttonNamed("Save layout") !== undefined, true);
+      assert.equal(rootElement.querySelector('[role="alert"]')?.textContent, undefined);
+    }
     currentSnapshot = snapshotOfB;
     await syncView();
     // Delayed viewer callback captured on A files under A, never B.
@@ -31684,9 +31721,29 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     });
     await syncView();
     assert.equal(rootElement.querySelector('[role="alert"]')?.textContent, "Finish the merge in progress before saving.");
+    const refusedOnA = currentSnapshot;
     currentSnapshot = { ...currentSnapshot, head_commit: commitB, layout_digest: fileD1, view_layout_digests: { services: viewD1 } };
     await syncView();
     assert.equal(rootElement.querySelector('[role="alert"]')?.textContent, undefined, "A's error never bleeds onto B");
+    currentSnapshot = refusedOnA;
+    await syncView();
+    assert.equal(rootElement.querySelector('[role="alert"]')?.textContent, undefined, "an old error does not return with A");
+    // The same refusal, answered only after the project moved to B.
+    let refuseLate;
+    nextResponse = () => new Promise((resolve) => { refuseLate = resolve; });
+    await act(async () => { buttonNamed("Save layout").click(); });
+    currentSnapshot = { ...currentSnapshot, head_commit: commitB, layout_digest: fileD1, view_layout_digests: { services: viewD1 } };
+    await syncView();
+    refuseLate({
+      ok: false, kind: "server", status: 409,
+      body: { name: "working_copy_busy" }, message: "Finish the merge in progress before saving.",
+    });
+    await act(async () => { await Promise.resolve(); });
+    await syncView();
+    currentSnapshot = refusedOnA;
+    await syncView();
+    assert.equal(rootElement.querySelector('[role="alert"]')?.textContent, undefined, "a late error does not wait for A");
+    assert.equal(buttonNamed("Save layout")?.disabled, false);
 
     // Genuine conflict on THIS diagram: exits Arrange, shows saved layout by default,
     // toggles preview + Save my arrangement, surfaces working_copy_busy even in conflict mode,

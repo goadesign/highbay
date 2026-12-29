@@ -197,7 +197,7 @@ func (c *ControlPlane) SaveCurrentDesignLayout(
 	case c.workingCopyTurn <- struct{}{}:
 	default:
 		return nil, genhighbay.MakeWorkingCopyBusy(errors.New(
-			"Highbay is updating the project folder. Save the layout again when it finishes."))
+			"The layout was not saved: Highbay is updating the project folder. Save it again when that finishes."))
 	}
 	defer func() { <-c.workingCopyTurn }()
 
@@ -216,7 +216,7 @@ func (c *ControlPlane) SaveCurrentDesignLayout(
 	}
 	if active {
 		return nil, genhighbay.MakeWorkingCopyBusy(errors.New(
-			"Finish or abort the Git operation already in progress before saving the layout."))
+			"The layout was not saved: a merge, rebase or other Git operation is in progress. Finish or abort it, then save again."))
 	}
 
 	_, project, err := openModuleRootWithIdentity(c.activeWorkspaceDir, c.boundWorkspaceDev, c.boundWorkspaceIno)
@@ -333,7 +333,7 @@ func checkLayoutPathInGit(ctx context.Context, repo, commit, path string, exists
 		}
 		if committed || len(staged) != 0 {
 			return genhighbay.MakeUnprocessable(errors.New(
-				"diagram/layout.json is deleted in the project folder, but Git still has it. Restore the file before saving the layout."))
+				"The layout was not saved: diagram/layout.json is deleted in the project folder, but Git still has it. Restore the file, then save again."))
 		}
 	}
 	ignored, err := gitIgnoresPath(ctx, repo, path)
@@ -342,7 +342,7 @@ func checkLayoutPathInGit(ctx context.Context, repo, commit, path string, exists
 	}
 	if ignored {
 		return genhighbay.MakeUnprocessable(errors.New(
-			"Git ignores diagram/layout.json, so a saved layout could not be committed. Remove it from .gitignore before saving the layout."))
+			"The layout was not saved: Git ignores diagram/layout.json, so it could not be committed. Remove it from .gitignore, then save again."))
 	}
 	return nil
 }
