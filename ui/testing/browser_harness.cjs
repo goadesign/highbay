@@ -11311,14 +11311,23 @@ async function runMigrationScenario(dt, input, facts) {
   if (!restored.ok) throw new Error("Could not return to the migration fixture's branch: " + await restored.text());
   await navigate(tab, input.origin + "/views");
   await checkMigrationRerunCommit(tab, input, originalCommit);
-  await checkMigrationRestartWithImports(tab, input, featureID, originalCommit);
-
-  const migrationAssignment = await evaluate(tab,
-    `fetch('/workspace/overview', { headers: { Authorization: ${JSON.stringify(tab.session)} } })
-      .then(async response => {
-        if (!response.ok) throw new Error('Reading the restarted migration failed: ' + response.status);
-        return (await response.json()).migration;
-      })`);
+  const migrationAssignment = await checkMigrationRestartWithImports(tab, input, featureID, originalCommit);
+  // Restart can finish while dependencies are still being checked. The
+  // Architect waits for this exact migration to be ready, so wait for the
+  // same readiness here before framing it.
+  const ready = await until(tab, `(${migrationOverview}).then((state) =>
+    state.adoption?.next_action === 'send_request' &&
+    state.adoption.baseline?.state === 'passed' &&
+    state.adoption.baseline.commit === ${JSON.stringify(migrationAssignment.starting_commit)} &&
+    state.migration?.starting_commit === ${JSON.stringify(migrationAssignment.starting_commit)} &&
+    state.migration?.migration_change_id === ${JSON.stringify(migrationAssignment.migration_change_id)} && state)`);
+  if (ready.timed_out) {
+    const state = await evaluate(tab, migrationOverview);
+    throw new Error("The restarted migration did not become ready for its Architect: " + JSON.stringify({
+      next: state.adoption?.next_action, baseline: state.adoption?.baseline?.state,
+      dependency: state.adoption?.dependency_check?.state, migration: state.migration?.state,
+    }));
+  }
   // Frame the exact migration and commit through the Architect's HTTP entry point.
   const migResp = await fetch(input.origin + "/__test/architect-begin-migration", {
     method: "POST",
@@ -11590,6 +11599,7 @@ async function checkMigrationRestartWithImports(tab, input, featureID, originalC
     throw new Error("Ordinary restart sent a service-boundary decision");
   }
   await navigate(tab, input.origin + "/views");
+  return saved;
 }
 
 // Measure the same stage anchor at desktop and phone size before each transition.
