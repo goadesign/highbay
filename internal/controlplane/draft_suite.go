@@ -245,21 +245,31 @@ func suiteFlows(evaluated *designeval.SystemEvaluation) []designeval.StorySummar
 	return evaluated.Stories
 }
 
-// draftSuiteVersionAdvice tells the Architect how the owner can raise the
-// project to the versions its new test module needs. It is empty unless
-// every difference is a released module the project selects at an older
-// version. Agreement does not show a version raised only in the draft, and
-// Build would write it over the project's go.mod.
-func draftSuiteVersionAdvice(err error) string {
+// draftSuiteVersionAdvice says how the owner can raise the project to the
+// versions its new test module needs, and what the Architect does before and
+// after that for source. It is empty unless every difference is a released
+// module the project selects at an older version. Agreement does not show a
+// version raised only in the draft, and Build would write it over the
+// project's go.mod. An assigned folder keeps its proposal's versions, so its
+// request is withdrawn before the work continues in the ordinary draft.
+func draftSuiteVersionAdvice(err error, source assignedStoryTarget) string {
 	updates := designeval.SuiteDependencyUpdates(err)
 	if len(updates) == 0 {
 		return ""
 	}
-	return "\nThe owner decides the project's dependency versions, so do not raise them only in the draft. " +
-		"Tell the owner which versions differ and that the new test module needs the project to select its versions. " +
-		"If they agree, they run this in the project folder, then commit go.mod and go.sum: GOWORK=off go get " +
-		strings.Join(updates, " ") +
-		"\nAfter the commit, call get_brief and follow its next_action. When the design can continue, call update_draft, " +
-		"set the versions it lists in the draft's go.mod, and add the lines of the project's go.sum that the draft's go.sum lacks. " +
-		"Then call refresh_story."
+	report := "so the Architect does not raise them only in the draft. " +
+		"It tells the owner which versions differ and that the new test module needs the project to select its versions. " +
+		"If they agree, they run"
+	finish := "Then it calls refresh_story."
+	if _, assigned := source.(designUpdateRefreshTarget); assigned {
+		report = "and this assigned folder keeps the versions of its proposal, so the Architect does not raise them here. " +
+			"It calls report_design_update_attention with cannot_apply and a reason that names the versions that differ. " +
+			"If the owner agrees to the new versions, they withdraw this request, then run"
+		finish = "Then it calls refresh_story and revise_change. The owner can send the request again on that proposal."
+	}
+	return "\nThe owner decides the project's dependency versions, " + report +
+		" this in the project folder and commit go.mod and go.sum: GOWORK=off go get " + strings.Join(updates, " ") +
+		"\nAfter the commit, the Architect calls get_brief and follows its next_action. When the design can continue, it calls update_draft, " +
+		"sets the versions it lists in the draft's go.mod, and adds the lines of the project's go.sum that the draft's go.sum lacks. " +
+		finish
 }
