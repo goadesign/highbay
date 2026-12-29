@@ -4321,8 +4321,12 @@ the test module must select the same version of each module the design loads.
 If they differ, the refresh fails and the `diagnostic` lists both versions of
 each one. An existing `eval/` is not changed.
 
+Each finished flow needs its own test name. If two flow keys give the same
+name, such as `a-b` and `a_b`, the refresh fails and the `diagnostic` names
+both flows, so the Architect can change one key.
+
 The owner decides the project's versions. When every difference is a released
-module that the project selects at an older version, the Architect's result
+module that the project selects at an older version, the `diagnostic`
 gives the `go get` command for the owner to run in the project folder. After
 the owner commits `go.mod` and `go.sum`, the saved request continues on the new
 commit, once its project checks pass and the owner starts it there if
@@ -4330,6 +4334,11 @@ commit, once its project checks pass and the owner starts it there if
 [`update_draft`](#update_draft), sets the versions it lists in the draft's
 `go.mod`, adds the project's new `go.sum` lines to the draft and refreshes
 again.
+
+A folder assigned by [`take_design_update`](#take_design_update) keeps the
+versions of its proposal. If the versions differ there, the Architect reports
+`cannot_apply`. The owner withdraws the request before updating the project,
+then can send it again on the revised proposal.
 
 A separate drawing review adds the same test module during Build setup when
 its starting commit has none. A drawing review cannot change dependency

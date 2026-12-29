@@ -128,6 +128,45 @@ func TestGenerationDiagnosticSummaryOnlyShowsKnownRemedies(t *testing.T) {
 	assert.NotContains(t, summary, sensitive)
 }
 
+// TestEvaluationDiagnosticNamesConflictingFlows checks that only the design
+// author's details name the flows, and that an unrecognized error stays out.
+func TestEvaluationDiagnosticNamesConflictingFlows(t *testing.T) {
+	_, _, err := StoryScenarios([]StorySummary{{Name: "Refunds", Flows: []StoryFlow{
+		{Key: "a-b", Complete: true}, {Key: "a_b", Complete: true},
+	}}})
+	require.Error(t, err)
+	_, remedy, details := EvaluationDiagnostic(fmt.Errorf("fixture-private-context: %w", err))
+	assert.Empty(t, remedy)
+	assert.Equal(t, "\nThe story flow \"a-b\" in story \"Refunds\" and flow \"a_b\" in story \"Refunds\" "+
+		"both map to scenario \"a_b\". Change the flow's key or example IDs in the design.", details)
+	assert.NotContains(t, GenerationDiagnosticSummary(err), "a-b")
+
+	_, remedy, details = EvaluationDiagnostic(errors.New("fixture-private-context"))
+	assert.Empty(t, remedy+details)
+}
+
+// TestSuiteDependencyUpdatesOnlyRaisesReleasedVersions checks that one
+// difference the owner cannot fix with go get withholds the whole command.
+func TestSuiteDependencyUpdatesOnlyRaisesReleasedVersions(t *testing.T) {
+	raised := suiteDependencyDifference{dependency: "example.com/a", agreed: "v1.0.0#h1:a", suite: "v1.1.0#h1:b"}
+	for _, tc := range []struct {
+		name  string
+		other suiteDependencyDifference
+		want  []string
+	}{
+		{"two older versions", suiteDependencyDifference{dependency: "example.com/b", agreed: "v1.0.0#h1:a", suite: "v1.2.0#h1:b"},
+			[]string{"example.com/a@v1.1.0", "example.com/b@v1.2.0"}},
+		{"the project is newer", suiteDependencyDifference{dependency: "example.com/b", agreed: "v1.3.0#h1:a", suite: "v1.2.0#h1:b"}, nil},
+		{"same version, other contents", suiteDependencyDifference{dependency: "example.com/b", agreed: "v1.2.0#h1:a", suite: "v1.2.0#h1:b"}, nil},
+		{"the test module does not load it", suiteDependencyDifference{dependency: "example.com/b", agreed: "v1.2.0#h1:a"}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := fmt.Errorf("resolve: %w", &suiteDependencyError{differences: []suiteDependencyDifference{raised, tc.other}})
+			assert.Equal(t, tc.want, SuiteDependencyUpdates(err))
+		})
+	}
+}
+
 // TestGenerationDiagnosticMapsExactEscapedPaths covers raw and Go %q spellings
 // before less-specific parent paths can alter their escaped representation.
 func TestGenerationDiagnosticMapsExactEscapedPaths(t *testing.T) {
