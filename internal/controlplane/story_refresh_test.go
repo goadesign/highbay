@@ -295,7 +295,7 @@ func TestStoryRefreshDoesNotSuggestRegenerationForUnreadableCommit(t *testing.T)
 	_, err := cp.readCommittedServicePackages(t.Context(), repo, "", commit, "design", &designeval.SystemEvaluation{})
 	require.Error(t, err)
 
-	diagnostic, _ := storyRefreshDiagnostic(err, "resolving service locations", time.Minute, false)
+	diagnostic, _ := storyRefreshDiagnostic(err, "resolving service locations", time.Minute, false, nil)
 	assert.Equal(t, studioRefreshError, diagnostic.Code)
 	assert.Contains(t, diagnostic.Message, "Git could not read the project commit.")
 	assert.Contains(t, diagnostic.Message, "available in the local repository")
@@ -311,7 +311,7 @@ func TestStoryRefreshNamesGoCommandsThatMayStillRun(t *testing.T) {
 	t.Parallel()
 	stuck := fmt.Errorf("list packages: %w", &procgroup.StopError{PGID: 4242, Err: errors.New("the group did not empty")})
 
-	diagnostic, _ := storyRefreshDiagnostic(stuck, "resolving service locations", time.Minute, true)
+	diagnostic, _ := storyRefreshDiagnostic(stuck, "resolving service locations", time.Minute, true, nil)
 
 	assert.Equal(t, "Story refresh timed out after 1m0s while resolving service locations. "+
 		"Highbay could not confirm that the refresh's Go commands stopped, so it kept their files. "+

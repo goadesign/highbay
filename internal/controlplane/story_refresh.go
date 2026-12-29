@@ -562,14 +562,14 @@ func (c *ControlPlane) runStoryRefresh(
 		op.stories = nil
 		switch {
 		case timedOut && imports.diagnostic != "":
-			op.diagnostic, _ = storyRefreshDiagnostic(err, action, timeout, true)
+			op.diagnostic, _ = storyRefreshDiagnostic(err, action, timeout, true, key.source)
 		case imports.diagnostic != "":
 			op.diagnostic = &genhighbay.StudioDesignDiagnostic{
 				Code: studioRefreshError, Message: imports.diagnostic + " " + storyRefreshRecovery(key.source),
 			}
 			op.callerDetails = imports.details
 		case err != nil:
-			op.diagnostic, op.callerDetails = storyRefreshDiagnostic(err, action, timeout, timedOut)
+			op.diagnostic, op.callerDetails = storyRefreshDiagnostic(err, action, timeout, timedOut, key.source)
 			if sourceFailure != nil && !timedOut {
 				op.callerDetails += " " + storyRefreshRecovery(key.source)
 			}
@@ -937,9 +937,10 @@ func (c *ControlPlane) readStoryRefreshResult(
 }
 
 // storyRefreshDiagnostic gives Studio and Agreement the failure and a safe
-// remedy. The refresh tool also receives the evaluator's additional detail.
+// remedy. Every reader of the refresh status also receives the evaluator's
+// additional detail, with next steps for source.
 func storyRefreshDiagnostic(
-	err error, action string, timeout time.Duration, timedOut bool,
+	err error, action string, timeout time.Duration, timedOut bool, source assignedStoryTarget,
 ) (*genhighbay.StudioDesignDiagnostic, string) {
 	message := "Story refresh failed"
 	var remedy, details string
@@ -949,7 +950,7 @@ func storyRefreshDiagnostic(
 		action, remedy, details = designeval.EvaluationDiagnostic(err)
 	case storyRefreshResolvingTests:
 		_, remedy, details = designeval.EvaluationDiagnostic(err)
-		details += draftSuiteVersionAdvice(err)
+		details += draftSuiteVersionAdvice(err, source)
 	}
 	var sourceFailure *proposalSourceError
 	if errors.As(err, &sourceFailure) {
