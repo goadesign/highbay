@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"go/scanner"
+	"go/version"
 	"io/fs"
 	"maps"
 	"os"
@@ -715,12 +716,42 @@ func compareDraftModules(
 				return err
 			}
 		}
+		if problem := committedToolchainProblem(before, after, d); problem != "" {
+			addDraftCorrection(result, correctInProject, "go.mod", problem)
+			return nil
+		}
 		problems = append(problems, committedModuleProblems(before, after, d)...)
 	}
 	if len(problems) > 0 {
 		addDraftCorrection(result, correctInDraft, "go.mod", strings.Join(problems, " "))
 	}
 	return nil
+}
+
+// committedToolchainProblem returns the choice the project's owner must make
+// when the project commits a toolchain line that Go deletes from the draft's
+// go.mod although deleting it changes which toolchain Go selects. The design
+// check loads go.mod read-only, so it fails while the line is there. The draft
+// can't settle this: it would lose the owner's setting or fail the check.
+func committedToolchainProblem(before, after, draft *modfile.File) string {
+	name := toolchainName(after)
+	if name == toolchainName(before) || draft.Go == nil {
+		return ""
+	}
+	repeatsLanguage := name == "go"+draft.Go.Version && version.Lang(name) == name
+	if name != "default" && !repeatsLanguage {
+		return ""
+	}
+	effect := ""
+	if name == "default" {
+		effect = ", and neither keeps the project's rule that go.mod never switches toolchains"
+	}
+	return fmt.Sprintf(
+		"The project committed toolchain %s, which the design check can't load with go %s because Go requires "+
+			"deleting that line. Ask the user to choose: delete the line, or name a toolchain newer than go %s. Either "+
+			"choice can change which toolchain Go selects%s. The user then commits go.mod. Don't choose for them.",
+		name, draft.Go.Version, draft.Go.Version, effect,
+	)
 }
 
 // committedModuleProblems names each go.mod setting the project changed
@@ -750,10 +781,17 @@ func committedModuleProblems(before, after, draft *modfile.File) []string {
 			keep("toolchain " + current)
 		}
 	}
+	// A version range can be retracted more than once, with different reasons.
 	directives := func(file *modfile.File) map[string]string {
-		texts := make(map[string]string)
+		lines := make(map[string][]string)
 		for _, directive := range moduleDirectives(file) {
-			texts[directive.key] = directive.text
+			if !slices.Contains(lines[directive.key], directive.text) {
+				lines[directive.key] = append(lines[directive.key], directive.text)
+			}
+		}
+		texts := make(map[string]string, len(lines))
+		for key, repeated := range lines {
+			texts[key] = strings.Join(repeated, ", then ")
 		}
 		return texts
 	}

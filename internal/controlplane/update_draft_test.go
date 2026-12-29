@@ -98,7 +98,7 @@ func TestUpdateDraftKeepsProjectModuleChanges(t *testing.T) {
 	directives := strings.NewReplacer(
 		removed, added,
 		"go 1.27.2", "go 1.27.3",
-		"toolchain go1.27.2", "toolchain default",
+		"toolchain go1.27.2", "toolchain go1.28.0-corp",
 		"godebug asynctimerchan=0", "godebug asynctimerchan=1",
 		"godebug panicnil=1\n", "",
 		"godebug panicnil=0\n", "",
@@ -141,7 +141,7 @@ func TestUpdateDraftKeepsProjectModuleChanges(t *testing.T) {
 	assert.Equal(t, "go.mod", blocked.ToCorrect[0].Path)
 	assert.Equal(t, "draft_folder", blocked.ToCorrect[0].Folder)
 	for _, required := range []string{
-		added, removed, "go 1.27.3", "toolchain default", "godebug asynctimerchan=1",
+		added, removed, "go 1.27.3", "toolchain go1.28.0-corp", "godebug asynctimerchan=1",
 		"retract [v1.0.0, v1.1.0]", "retract v1.0.0", "tool example.com/newtool",
 		"tool example.com/oldtool", "ignore ./current", "ignore ./old",
 		"godebug panicnil=1", "remove the godebug panicnil=0 line",
@@ -172,6 +172,55 @@ func TestUpdateDraftKeepsProjectModuleChanges(t *testing.T) {
 	assert.Equal(t, guideMod, string(bytesAfter), "UpdateDraft leaves manifest edits in the draft")
 }
 
+// TestUpdateDraftLeavesUnloadableToolchainToOwner sends the project's owner the
+// choice when Go can't load the committed toolchain line in the design check.
+// Neither repeating the call nor copying the line into the draft skips it.
+func TestUpdateDraftLeavesUnloadableToolchainToOwner(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct{ goVersion, toolchain string }{
+		"default":                {"1.27.3", "default"},
+		"without a patch number": {"1.27", "go1.27"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			module := "module example.com/shop\n\ngo " + test.goVersion + "\n"
+			line := "\ntoolchain " + test.toolchain + "\n"
+			repo := realTempDir(t)
+			files := validWorkspaceStub("package design\n")
+			files["go.mod"] = module
+			writeWorkspaceFiles(t, repo, files)
+			productionBuildGit(t, repo, "init", "--initial-branch=main")
+			productionBuildGit(t, repo, "add", "--", "go.mod", "go.sum", "design")
+			productionBuildGit(t, repo, "commit", "-m", "Save the module")
+			cp := newControlPlane(t, Options{WorkspaceDir: repo})
+			guide := asCaller(cp.team.Owner, CallerGuide)
+			start, err := cp.UpdateDraft(guide)
+			require.NoError(t, err)
+			require.Empty(t, start.ToCorrect)
+			commit := func(text string) {
+				writeWorkspaceFiles(t, repo, map[string]string{"go.mod": text})
+				productionBuildGit(t, repo, "commit", "-m", "Choose a toolchain", "--", "go.mod")
+			}
+
+			commit(module + line)
+			for _, draft := range []string{module, module + line} {
+				writeWorkspaceFiles(t, start.DraftFolder, map[string]string{"go.mod": draft})
+				blocked, err := cp.UpdateDraft(guide)
+				require.NoError(t, err)
+				require.Len(t, blocked.ToCorrect, 1)
+				assert.Equal(t, "project_folder", blocked.ToCorrect[0].Folder)
+				assert.Contains(t, blocked.ToCorrect[0].Problem, "toolchain "+test.toolchain+", which the design check can't load")
+			}
+
+			commit(module)
+			writeWorkspaceFiles(t, start.DraftFolder, map[string]string{"go.mod": module})
+			resolved, err := cp.UpdateDraft(guide)
+			require.NoError(t, err)
+			assert.Empty(t, resolved.ToCorrect)
+		})
+	}
+}
+
 // TestCommittedModuleProblemsForGoVersions covers the go and toolchain lines,
 // which the go command can raise or delete while the guide adds a dependency.
 func TestCommittedModuleProblemsForGoVersions(t *testing.T) {
@@ -197,9 +246,14 @@ func TestCommittedModuleProblemsForGoVersions(t *testing.T) {
 			"go 1.27.3", "go 1.27.3\ntoolchain go1.27.3-corp", "go 1.27.3",
 			[]string{"Keep the project's toolchain go1.27.3-corp line in go.mod."},
 		},
-		"default toolchain": {
-			"go 1.27.3", "go 1.27.3\ntoolchain default", "go 1.27.3",
-			[]string{"Keep the project's toolchain default line in go.mod."},
+		"older custom toolchain": {
+			"go 1.27.3", "go 1.27.3\ntoolchain go1.27.2-corp", "go 1.27.3",
+			[]string{"Keep the project's toolchain go1.27.2-corp line in go.mod."},
+		},
+		"one of two reasons changed": {
+			"retract v1.2.0 // Lost data.\nretract v1.2.0 // Slow.", "retract v1.2.0 // Wrong data.\nretract v1.2.0 // Slow.",
+			"retract v1.2.0 // Lost data.\nretract v1.2.0 // Slow.",
+			[]string{`Keep the project's retract v1.2.0 with reason "Wrong data.", then retract v1.2.0 with reason "Slow." line in go.mod.`},
 		},
 		"project removed the default toolchain": {
 			"go 1.27.3\ntoolchain default", "go 1.27.3", "go 1.27.3\ntoolchain default",

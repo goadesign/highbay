@@ -136,6 +136,14 @@ func verifyPreservedGoModRequirements(prevGoMod []byte, nextGoMod string) error 
 			))
 		}
 	}
+	if name := toolchainName(prevFile); overridesCustomToolchain(prevFile, nextFile) {
+		return genhighbay.MakeUnprocessable(fmt.Errorf(
+			"update_dependencies on a Studio slice copy cannot raise the go version to %s, because Go would stop using "+
+				"the project's custom toolchain %s. Use dependency versions that work with that toolchain. Only the "+
+				"user can choose a newer one, for a later build after this one closes",
+			nextFile.Go.Version, name,
+		))
+	}
 	if !keepsToolchainChoice(prevFile, nextFile) {
 		return genhighbay.MakeUnprocessable(fmt.Errorf(
 			"update_dependencies on a Studio slice copy cannot change the toolchain directive from %q to %q",
@@ -222,11 +230,29 @@ func toolchainName(file *modfile.File) string {
 	return file.Toolchain.Name
 }
 
-// keepsToolchainChoice reports whether next selects the same Go toolchain as
-// previous. When the go command adds a dependency, it deletes a toolchain line
-// that is older than the go line or repeats it. The go line then selects the
-// same toolchain, so a missing line of that kind keeps the choice. Any other
-// missing line, such as "default", would change it.
+// isCustomToolchain reports whether name is a Go version with a suffix, such
+// as go1.27.3-corp. Go never selects that build from the go line alone.
+func isCustomToolchain(name string) bool {
+	return version.IsValid(name) && strings.Contains(name, "-")
+}
+
+// overridesCustomToolchain reports whether next raises the go version above a
+// custom toolchain that previous could select. Go then uses a standard
+// toolchain, even when next still holds the custom toolchain line.
+func overridesCustomToolchain(previous, next *modfile.File) bool {
+	name := toolchainName(previous)
+	return isCustomToolchain(name) && next.Go != nil &&
+		(previous.Go == nil || compareGoVersions(name, previous.Go.Version) >= 0) &&
+		compareGoVersions(name, next.Go.Version) < 0
+}
+
+// keepsToolchainChoice reports whether next holds previous's toolchain line, or
+// lacks one that has no effect in next. When the go command adds a dependency,
+// it deletes a line that is older than the go line or repeats it. For a
+// standard name with a patch or prerelease number, Go then selects the same
+// toolchain from the go line. Every other name must stay: "default" and custom
+// names state a choice the go line can't, and Go looks for go1.27 under that
+// name on a toolchain line but as go1.27.0 on a go line.
 func keepsToolchainChoice(previous, next *modfile.File) bool {
 	name := toolchainName(previous)
 	if toolchainName(next) == name {
@@ -235,8 +261,10 @@ func keepsToolchainChoice(previous, next *modfile.File) bool {
 	if next.Toolchain != nil || next.Go == nil {
 		return false
 	}
-	return name == "go"+next.Go.Version ||
-		version.IsValid(name) && compareGoVersions(name, next.Go.Version) < 0
+	if !version.IsValid(name) || isCustomToolchain(name) || version.Lang(name) == name {
+		return false
+	}
+	return name == "go"+next.Go.Version || compareGoVersions(name, next.Go.Version) < 0
 }
 
 // moduleDirectives reads the settings that must survive dependency work: the

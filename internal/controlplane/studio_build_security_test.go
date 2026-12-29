@@ -441,6 +441,8 @@ func TestPreservedGoModKeepsOwnerSettings(t *testing.T) {
 	t.Parallel()
 	const base = "// Deprecated: Use the new store.\nmodule example.com/shop\n\ngo 1.27.0\n\ntoolchain go1.27.2\n\n" +
 		"exclude example.com/lib v1.0.0\n\nretract v1.5.0 // Wrong totals.\n"
+	custom := strings.Replace(base, "go1.27.2", "go1.27.2-corp", 1)
+	unusedCustom := strings.Replace(base, "go1.27.2", "go1.26.0-corp", 1)
 	for name, test := range map[string]struct{ base, old, new, refusal string }{
 		"notice removed": {base, "// Deprecated: Use the new store.\n", "", `change or remove module notice "Deprecated: Use the new store."`},
 		"reason changed": {base, "Wrong totals.", "Withdrawn.", `retract v1.5.0 with reason "Wrong totals."`},
@@ -452,6 +454,19 @@ func TestPreservedGoModKeepsOwnerSettings(t *testing.T) {
 		"toolchain replaced":                   {base, "toolchain go1.27.2", "toolchain go1.27.3", `from "go1.27.2" to "go1.27.3"`},
 		"default toolchain removed":            {strings.Replace(base, "go1.27.2", "default", 1), "toolchain default\n", "", `from "default" to ""`},
 		"toolchain covered by a newer version": {base, "go 1.27.0\n\ntoolchain go1.27.2\n", "go 1.27.3\n", ""},
+		"language toolchain removed": {
+			strings.Replace(base, "go 1.27.0\n\ntoolchain go1.27.2", "go 1.27\n\ntoolchain go1.27", 1),
+			"toolchain go1.27\n", "", `from "go1.27" to ""`,
+		},
+		"custom toolchain overridden and removed": {
+			custom, "go 1.27.0\n\ntoolchain go1.27.2-corp\n", "go 1.27.3\n", "stop using the project's custom toolchain go1.27.2-corp",
+		},
+		"custom toolchain overridden and kept": {
+			custom, "go 1.27.0", "go 1.27.3", "stop using the project's custom toolchain go1.27.2-corp",
+		},
+		"custom toolchain still used":       {custom, "go 1.27.0", "go 1.27.2", ""},
+		"unused custom toolchain removed":   {unusedCustom, "toolchain go1.26.0-corp\n", "", `from "go1.26.0-corp" to ""`},
+		"unused custom toolchain unchanged": {unusedCustom, "go 1.27.0", "go 1.27.3", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.Contains(t, test.base, test.old)

@@ -4468,7 +4468,15 @@ current in the recorded history, changes nothing. Otherwise, unless a
     may omit a redundant `toolchain` line, as described for
     [`update_dependencies`](#update_dependencies). The proposal's `go.mod`
     comparison shows both. Other comments are not checked and appear only in
-    that comparison.
+    that comparison;
+  - the project committed `toolchain default`, or a `toolchain` line that
+    repeats a `go` version without a patch number, such as `toolchain go1.27`
+    with `go 1.27`. The design check can't load that `go.mod`, because Go
+    requires deleting the line, which can change the toolchain Go selects. The
+    entry's `folder` is `project_folder`: the user chooses whether to delete the
+    line or name a newer toolchain, then commits `go.mod`. Either choice can
+    change which toolchain Go selects. In particular, `toolchain default` keeps
+    `go.mod` from switching toolchains, and neither choice keeps that rule.
 
 The Architect fixes entries whose `folder` is `draft_folder` inside the result's
 `draft_folder`. For an entry whose `folder` is `project_folder`, it tells the
@@ -5059,13 +5067,20 @@ requirement (another service may use it); an added, changed or duplicate
 (`update_dependencies may add runtime libraries only and cannot alter design/framework module versions (DesignDeps changed). Ask the Architect to revise the Change Card if design dependencies must change`);
 or a change to generated contract files.
 
-Only a redundant `toolchain` line may disappear: one older than the resulting
-`go` version, or naming exactly that version. For example, with Go 1.27.3,
+Only a redundant `toolchain` line may disappear: a standard, complete version
+such as `go1.27.2` that is older than the resulting `go` version, or names
+exactly that version. For example, with Go 1.27.3,
 `go list -mod=mod` deletes `toolchain go1.27.2` from a module on `go 1.27.3`
 when it adds a dependency. Go selects the same toolchain either way, so Highbay
 accepts the deletion. Highbay refuses any other missing or changed line,
-including `toolchain default` and a custom name such as `go1.27.3-corp`,
-because Go could then select a different toolchain.
+including `toolchain default`, a custom name such as `go1.27.3-corp`, and a
+version without a patch number such as `go1.27`.
+
+Highbay also refuses to raise the `go` version above a custom toolchain the
+project uses, even if the line stays, because Go would then select a standard
+toolchain. For example, `go 1.27.3` overrides `toolchain go1.27.2-corp`. The
+Builder must use dependency versions that work with that toolchain. Only the
+user can choose a newer one, for a later build after this one closes.
 
 #### `read_check_output`
 
