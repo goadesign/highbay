@@ -846,7 +846,7 @@ var _ = Service("highbay", func() {
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "request_revision names neither the card's revision nor a waiting proposal's, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.")
 		Error("unprocessable", ErrorResult, "The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.")
-		Error("unavailable", ErrorResult, "Highbay could not read the saved dependency comparison for this proposal. No agreement was saved. Retry on the same proposal.")
+		Error("unavailable", ErrorResult, "Highbay temporarily could not read the saved dependency comparison. No agreement was saved. The current proposal shows how to retry the comparison.")
 		Tool("confirm_intent", "Confirm or refine Checkpoint 1 ambiguity answers and example checks for the card's current request_revision, or adopt a waiting proposed revision by naming its request_revision with answers to its questions. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide, which records it with revise_change; the user then confirms the resulting revision.")
 		HTTP(func() {
 			POST("/changes/confirm")

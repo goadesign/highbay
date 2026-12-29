@@ -20,7 +20,8 @@ var ComparedDependencies = Type("ComparedDependencies", func() {
 var UnavailableDependencyComparison = Type("UnavailableDependencyComparison", func() {
 	Description("The project owner cannot agree to the dependency change because Highbay could not establish the comparison for this proposal.")
 	Attribute("reason", String, "What the owner needs to do to obtain a fresh comparison.", func() { MinLength(1) })
-	Required("reason")
+	Attribute("can_retry", Boolean, "Whether rereading this exact proposal can recover the comparison. The reason names any project source the owner must restore first.")
+	Required("reason", "can_retry")
 })
 
 // proposalDependencyFileMethod reads one file named by the current proposal.

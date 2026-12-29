@@ -36158,7 +36158,8 @@ func unmarshalComparedDependenciesResponseBodyToHighbayComparedDependencies(v *C
 // of type *UnavailableDependencyComparisonResponseBody.
 func unmarshalUnavailableDependencyComparisonResponseBodyToHighbayUnavailableDependencyComparison(v *UnavailableDependencyComparisonResponseBody) *highbay.UnavailableDependencyComparison {
 	res := &highbay.UnavailableDependencyComparison{
-		Reason: *v.Reason,
+		Reason:   *v.Reason,
+		CanRetry: *v.CanRetry,
 	}
 
 	return res

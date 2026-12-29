@@ -850,11 +850,14 @@ verification suite, that suite supplies its scenarios. See
 
 **Pause** stops the workers Highbay started and keeps their work. If a worker
 is still running in your own terminal, Highbay shows it so you can stop it
-there. **Resume** continues from the saved work. If a newer project commit
-removed a dependency an earlier Builder target added, Build stays paused
-and names the changed file. Commit the required dependency before resuming
-this build. If setup stopped halfway, **Retry build setup** retries the
-same accepted target.
+there. **Resume build** continues from the saved work. If a newer project
+commit conflicts with the Build's dependencies, Build stays paused and
+names the project commit it can use. Save any uncommitted project edits
+before checking out a local branch at that commit, then select **Resume
+build** to continue with the same working copies. Later commits stay on
+their branch.
+If setup stopped halfway, **Retry build setup** retries the same accepted
+target.
 
 If Highbay can't prepare the Tester's required tests, Build says what failed
 and what to fix first, such as downloading the test module's dependencies on

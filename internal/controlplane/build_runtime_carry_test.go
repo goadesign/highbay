@@ -39,16 +39,18 @@ func TestRuntimeDependencyHistoryReadsOnlyTheNewProjectHistory(t *testing.T) {
 
 	for _, example := range []struct {
 		file         string
-		requirements map[string]struct{}
+		requirements map[string]string
 		checksums    string
+		dependency   string
 	}{
-		{file: mod, requirements: map[string]struct{}{module: {}}},
-		{file: sum, checksums: checksum},
+		{file: mod, requirements: map[string]string{module: "v1.0.0"}, dependency: "requirement for " + module + " v1.0.0"},
+		{file: sum, checksums: checksum, dependency: "checksum for " + module + " v1.0.0"},
 	} {
 		err := checkRuntimeDependencyHistory(
 			t.Context(), repo, prefix, previous, selected, nil, example.requirements, example.checksums,
 		)
 		assertRefusalSays(t, err, "conflict", example.file+" at project commit "+selected)
+		assert.ErrorContains(t, err, example.dependency)
 	}
 
 	shallow := realTempDir(t)

@@ -23031,6 +23031,9 @@ type ComparedDependenciesResponseBody struct {
 type UnavailableDependencyComparisonResponseBody struct {
 	// What the owner needs to do to obtain a fresh comparison.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
+	// Whether rereading this exact proposal can recover the comparison. The reason
+	// names any project source the owner must restore first.
+	CanRetry bool `form:"can_retry" json:"can_retry" xml:"can_retry"`
 }
 
 // ProposalArchitectureResponseBody is used to define fields on response body

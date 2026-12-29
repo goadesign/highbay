@@ -27,7 +27,7 @@ import { ProposalReadFallback, ProposalVersionNotice } from "./features/proposal
 import { ProposalView } from "./features/proposal/proposal-view";
 import { ProposalReviewRecoveryLink, currentReviewRecovery, reviewRecoveryTerminal } from "./features/proposal/proposal-review-recovery";
 import { SavedProposalOverview } from "./features/proposal/proposal-preview";
-import { agreementUnfinishedFlows, pendingReviewText, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
+import { agreementUnfinishedFlows, pendingReviewText, ProposalActionMessage, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
 import { WalkView } from "./features/walk/walk-view";
 import type { CorrectionRow } from "./domain/corrections";
@@ -56,7 +56,7 @@ import type { BuildAgreement, ChangeRevision, Operations, RoleAgentModel, Studio
 import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
-import type { BuildErrorNotice, designBuildRecovery } from "./workspace-build-admission";
+import type { BuildErrorNotice, designBuildRecovery, ProposalActionNotice } from "./workspace-build-admission";
 import { pressNoticeText, type BuildPressNotice } from "./workspace-build-unconfirmed";
 import type { CompanionController } from "./workspace-companion-controller";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
@@ -124,7 +124,7 @@ export interface WorkspaceStageBodyProps {
   changeTitle?: string;
   subjectError: SubjectReadError | null;
   designReload?: ReturnType<typeof designReloadNotice>;
-  proposalError: string | null;
+  proposalError: ProposalActionNotice | null;
   proposalPending: boolean;
   questionDraft: StoredProposalAnswer;
   observeInlineDrafts: (read: ReadInlineAnswerDrafts) => () => void;
@@ -871,7 +871,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onNavigate={(nextAddress, comparisonRevision) => onNavigate(nextAddress, selected, { comparisonRevision })}
         onOpenChannel={askAboutPendingAnswer}
         availability={proposalAvailability}
-        error={designReload?.message ?? subjectNotice?.message ?? proposalError}
+        error={designReload?.message ?? subjectNotice?.message ?? (proposalError === null ? null : (
+          <ProposalActionMessage notice={proposalError} onNavigate={onNavigate} />
+        ))}
         errorDetails={designReload?.details ?? subjectNotice?.details}
         draft={questionDraft} observeInlineDrafts={observeInlineDrafts}
         activeNote={companionState.designNote}

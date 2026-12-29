@@ -79,7 +79,7 @@ interface ProposalViewProps {
   boundary?: React.ReactNode;
   privateSources?: React.ReactNode;
   availability: WorkspaceActionAvailability;
-  error: string | null;
+  error: React.ReactNode;
   // errorDetails is a server's own output for error, behind Technical details.
   errorDetails?: string;
   draft: StoredProposalAnswer;
@@ -665,8 +665,11 @@ export function ProposalView({
       );
     }
     if (kind === "checks") {
+      const changes = snapshot.dependency_changes;
       return <ProposalDesignChecks key={kind} blockers={designCheckBlockers} snapshot={snapshot} documentEdits={documentEdits}
-        address={designAddress} onNavigate={onNavigate} returnTo={returnTo} returnFocusTo={opener} onClose={closeDetail} />;
+        address={designAddress} onNavigate={onNavigate}
+        onRetryDependencies={changes?.kind === "unavailable" && changes.can_retry ? agreement.onRefreshProposal : undefined}
+        returnTo={returnTo} returnFocusTo={opener} onClose={closeDetail} />;
     }
     return null;
   };

@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -84,10 +85,16 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 		// A refused dependency check leaves the paused target available.
 		if err := c.checkBuildRuntimeDependencies(ctx, repo, prefix, commit, saved, revision); err != nil {
 			var refusal *goa.ServiceError
-			if errors.As(err, &refusal) && refusal.Name == "design_changed_outside" {
-				err = genhighbay.MakeConflict(errors.New(refusal.Message))
+			if !errors.As(err, &refusal) || refusal.Name != "design_changed_outside" && refusal.Name != "conflict" {
+				return buildTarget{}, false, err
 			}
-			return buildTarget{}, false, err
+			reason := refusal.Message
+			if refusal.Name == "design_changed_outside" {
+				reason = fmt.Sprintf("Highbay couldn’t verify go.mod at project commit %s for this paused Build.", commit)
+			}
+			return buildTarget{}, false, genhighbay.MakeConflict(fmt.Errorf(
+				"%s %s", reason, buildResumeOnPinnedProject(target.ProjectCommit),
+			))
 		}
 	}
 
@@ -125,6 +132,13 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 		return buildTarget{}, false, genhighbay.MakeUnavailable(err)
 	}
 	return target, saved.canPreparePendingSetup(), nil
+}
+
+// buildResumeOnPinnedProject tells the owner which commit to check out when
+// dependency changes prevent a paused Build from resuming on a newer commit.
+func buildResumeOnPinnedProject(commit string) string {
+	return "To keep this Build and its working copies, save any uncommitted project edits before you " +
+		"check out a local branch at commit " + commit + ". Then select Resume build. Later commits stay on their branch."
 }
 
 // projectCheckout returns a local branch name or an empty name on a detached

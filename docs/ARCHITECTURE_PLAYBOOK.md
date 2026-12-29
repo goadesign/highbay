@@ -899,8 +899,10 @@ The Architect uses the saved revision identifier returned by `propose_change`
 or `revise_change` to open `get_studio_snapshot`. The Architect and Skeptic
 read the scoped findings through the overview and `read_design_detail`.
 The [Agreement gate](../internal/controlplane/studio_agreement.go) supplies
-the browser's blockers and the overview's `agreement_state`.
-`confirm_intent` applies the same gate. Each blocker has a kind:
+the browser's blockers and the overview's `agreement_state`. Work checks
+that the proposal saved a dependency comparison. The proposal page reads
+the exact comparison from Git, and `confirm_intent` reads it before saving
+Agreement. Each blocker has a kind:
 
 | Blocker | Agreement waits until |
 | --- | --- |

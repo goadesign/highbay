@@ -672,11 +672,10 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			review, err := c.readProposalDependencyChanges(ctx, wsDir, targetRev)
 			if err != nil {
 				recordProposalComparisonError(ctx, err, "read proposal dependency comparison")
-				dependencyBlocker = dependencyComparisonBlocker(targetRev, err)
+				failure := dependencyComparisonFailure(targetRev, err)
+				dependencyBlocker = dependencyComparisonBlocker(failure)
 				if principal.Kind == CallerUser {
-					res.DependencyChanges = genhighbay.NewDependencyChangesUnavailable(
-						&genhighbay.UnavailableDependencyComparison{Reason: dependencyBlocker.Message},
-					)
+					res.DependencyChanges = genhighbay.NewDependencyChangesUnavailable(failure)
 				}
 			} else if principal.Kind == CallerUser {
 				files := make([]genhighbay.DependencyFile, 0, len(review.Files))

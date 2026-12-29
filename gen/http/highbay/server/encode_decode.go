@@ -29261,7 +29261,8 @@ func marshalHighbayComparedDependenciesToComparedDependenciesResponseBody(v *hig
 // value of type *highbay.UnavailableDependencyComparison.
 func marshalHighbayUnavailableDependencyComparisonToUnavailableDependencyComparisonResponseBody(v *highbay.UnavailableDependencyComparison) *UnavailableDependencyComparisonResponseBody {
 	res := &UnavailableDependencyComparisonResponseBody{
-		Reason: v.Reason,
+		Reason:   v.Reason,
+		CanRetry: v.CanRetry,
 	}
 
 	return res

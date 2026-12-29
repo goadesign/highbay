@@ -1659,7 +1659,7 @@ test("a build opens only when the workspace can show all exact agreements", asyn
   const comparisonFailure = await confirmBuildAgreements(
     async (op, payload) => {
       if (op === "get_change") {
-        return { ok: true, result: { ...earlier, status: "needs_confirmation" } };
+        return { ok: true, result: { ...earlier, summary: "Earlier work", status: "needs_confirmation" } };
       }
       assert.equal(op, "confirm_intent");
       assert.equal(payload.change_id, earlier.change_id, "the later Agreement is never sent after the failed read");
@@ -1667,7 +1667,9 @@ test("a build opens only when the workspace can show all exact agreements", asyn
     },
     currentConfirm, [], [earlier], () => true,
   );
-  assert.deepEqual(structuredClone(comparisonFailure), { message: comparisonMessage });
+  assert.deepEqual(structuredClone(comparisonFailure), {
+    message: comparisonMessage, earlier: { ...earlier, title: "Earlier work" },
+  });
 
   const reloadAdmission = admissionNotice(request, reloadFailure);
   assert.equal(reloadAdmission.retry, false, "outdated-tab add_to_build refusal does not offer disabled Retry build now");
@@ -37517,7 +37519,7 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
     `export { ProposalView } from "./src/features/proposal/proposal-view.tsx";`,
     `export { ROUTES } from "./src/types.ts";`,
   ];
-  const reason = "Highbay couldn’t verify the dependency comparison. Ask the Architect to update the draft on the current project commit and propose a revision of this request.";
+  const reason = "Highbay couldn’t read the dependency comparison. Try again to review this proposal.";
   const detail = (before, after, patch) => ({
     before: { content: { type: "text", value: before } },
     after: { content: { type: "text", value: after } },
@@ -37626,7 +37628,7 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
       nextReply = { ok: false, kind: "server", status: 503, message: reason,
         body: { id: "e2", name: "unavailable", message: reason, temporary: true, timeout: false, fault: false } };
       await React.act(async () => { btn("go.sum").click(); });
-      assert.match(document.querySelector(".dp [role=alert]")?.textContent ?? "", /couldn’t verify/);
+      assert.match(document.querySelector(".dp [role=alert]")?.textContent ?? "", /couldn’t read/);
       await React.act(async () => { btn("Try again").click(); });
       assert.equal(document.querySelector(".dp [role=alert]") === null, true, "503 alert clears after recovery");
 
@@ -37648,10 +37650,24 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
       assert.equal(reads.length, beforeReload + 1, "GET dependency review stays readable under reload");
 
       for (const blocker of [{ message: reason }, undefined]) {
-        await render({ state: "blocked", blocker, dependencyChanges: { kind: "unavailable", reason } });
-        assert.equal((document.body.textContent.match(/Highbay couldn’t verify the dependency comparison/g) || []).length, 1);
+        const beforeRefresh = refreshes;
+        await render({ state: "blocked", blocker, dependencyChanges: { kind: "unavailable", can_retry: true, reason } });
+        assert.equal((document.body.textContent.match(/Highbay couldn’t read the dependency comparison/g) || []).length, 1);
         assert.equal(btn("Agree and build").disabled, true);
+        const retry = btn("Try again");
+        assert.ok(retry, "a retryable dependency comparison offers Try again beside the reason");
+        await React.act(async () => { retry.click(); });
+        assert.equal(refreshes, beforeRefresh + 1);
+        await render({ dependencyChanges: { kind: "compared", files: ["go.mod"] } });
+        assert.equal(btn("Try again"), undefined);
+        assert.equal(btn("Agree and build").disabled, false);
       }
+      await render({ state: "blocked", dependencyChanges: {
+        kind: "unavailable", can_retry: false,
+        reason: "Highbay couldn’t verify the saved dependency comparison. Ask the Architect to update the draft and publish a new proposal.",
+      } });
+      assert.equal(btn("Try again"), undefined, "an unavailable saved comparison requires a new proposal");
+      assert.equal(btn("Agree and build").disabled, true);
     } finally {
       await cleanup();
     }
@@ -37660,6 +37676,7 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
   await t.test("ProposalView keeps Walk reachable when dependency and edit holds overlap", async () => {
     const { React, document, root, findButton, cleanup, ProposalView } = drawingReviewTestPage(extra, compiledCode);
     const btn = (label) => findButton(label, document);
+    let refreshes = 0;
     const flow = { key: "create-refund", title: "Create refund", summary: "Refund a charge", complete: true,
       steps: [], branches: [], examples: [{ key: "happy", title: "Happy path", outcome: "Refunded", complete: true }] };
     const renderView = async (blockers, diagnostics = []) => {
@@ -37672,7 +37689,7 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
         pulse_pools: [], pulse_streams: [], service_contracts: [], services_views: [], system_context_views: [],
         skeptic_findings: [], skeptic_status: "reviewed", trace_ticks: [], changes: [],
         design_docs: { files: [], has_modular_index: false, service_docs: {}, decision_docs: {}, refs: [], markdown_files: {}, source_files: {} },
-        dependency_changes: { kind: "unavailable", reason }, agreement: { state: "blocked", blockers },
+        dependency_changes: { kind: "unavailable", can_retry: true, reason }, agreement: { state: "blocked", blockers },
       };
       await React.act(async () => root.render(React.createElement(ProposalView, {
         draftScope: "a".repeat(64), changeID: "chg-deps", snapshot, walkFlows: [flow], availability: "available",
@@ -37686,6 +37703,7 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
           launchUnavailable: false, launchChoices: null, buildEffect: "start_build", includes: [], newServiceCode: [],
           coverage: { flows: [flow], affectedFlowKeys: new Set(["create-refund"]), changeID: "chg-deps", revision: "rev-1" },
           waiting: drawingReviewWaiting, holdFirst: false, request: async () => { throw new Error("unexpected"); }, onNavigate() {}, onAgree() {},
+          onRefreshProposal: () => { refreshes += 1; },
         },
         overviewAddress: { kind: "change", id: "chg-deps", proposal: { revision: "rev-1" } },
         walkAddress: (walk) => ({ kind: "change", id: "chg-deps", proposal: { revision: "rev-1", walk } }),
@@ -37698,7 +37716,7 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
       await renderView([{ kind: "dependencies_unavailable", message: reason }]);
       assert.equal(btn("Agree and build")?.disabled, true);
       assert.match(document.body.textContent, /Walk the design/);
-      assert.equal((document.body.textContent.match(/Highbay couldn’t verify the dependency comparison/g) || []).length, 1);
+      assert.equal((document.body.textContent.match(/Highbay couldn’t read the dependency comparison/g) || []).length, 1);
 
       const currentCase = document.querySelector('section[aria-label="Cases to check"] .walk-case-card');
       assert.ok(currentCase);
@@ -37716,7 +37734,9 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
       );
       await React.act(async () => { btn("View design checks").click(); });
       assert.match(document.querySelector(".dp")?.textContent ?? "", /design overview document is missing/i);
-      assert.match(document.querySelector(".dp")?.textContent ?? "", /Highbay couldn’t verify the dependency comparison/);
+      assert.match(document.querySelector(".dp")?.textContent ?? "", /Highbay couldn’t read the dependency comparison/);
+      await React.act(async () => { btn("Try again").click(); });
+      assert.equal(refreshes, 1);
     } finally {
       await cleanup();
     }

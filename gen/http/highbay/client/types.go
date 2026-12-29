@@ -23031,6 +23031,9 @@ type ComparedDependenciesResponseBody struct {
 type UnavailableDependencyComparisonResponseBody struct {
 	// What the owner needs to do to obtain a fresh comparison.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	// Whether rereading this exact proposal can recover the comparison. The reason
+	// names any project source the owner must restore first.
+	CanRetry *bool `form:"can_retry,omitempty" json:"can_retry,omitempty" xml:"can_retry,omitempty"`
 }
 
 // ProposalArchitectureResponseBody is used to define fields on response body
@@ -113591,6 +113594,9 @@ func ValidateUnavailableDependencyComparisonResponseBody(body *UnavailableDepend
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
+	if body.CanRetry == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("can_retry", "body"))
+	}
 	if body.Reason != nil {
 		if utf8.RuneCountInString(*body.Reason) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
@@ -113605,6 +113611,9 @@ func ValidateUnavailableDependencyComparisonResponseBody(body *UnavailableDepend
 func validateUnavailableDependencyComparisonResponseBody(body *UnavailableDependencyComparisonResponseBody, path string) (err error) {
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.CanRetry == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("can_retry", path))
 	}
 	if body.Reason != nil {
 		if utf8.RuneCountInString(*body.Reason) < 1 {

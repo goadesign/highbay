@@ -82,7 +82,12 @@ export function ProposalDependencyReview({
   if (changes === undefined) return null;
   if (changes.kind === "unavailable") {
     return hideUnavailableNote ? null : (
-      <p className="proposal-agreement-note" role="status">{changes.reason}</p>
+      <div className="proposal-agreement-note proposal-agreement-reason">
+        <span role="status">{changes.reason}</span>
+        {!changes.can_retry || onRefreshProposal === undefined ? null : (
+          <LinkButton variant="text" onClick={onRefreshProposal}>Try again</LinkButton>
+        )}
+      </div>
     );
   }
   if (files.length === 0 || currentFile === undefined) return null;

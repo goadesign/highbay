@@ -5670,7 +5670,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'unavailable: Highbay could not read the saved dependency comparison for this proposal. No agreement was saved. Retry on the same proposal.'
+                    description: 'unavailable: Highbay temporarily could not read the saved dependency comparison. No agreement was saved. The current proposal shows how to retry the comparison.'
                     schema:
                         $ref: '#/definitions/HighbayConfirmIntentUnavailableResponseBody'
                     examples:
@@ -76491,6 +76491,7 @@ definitions:
                 type: object
                 description: For the project owner, the dependency comparison on the selected proposal or the reason it is unavailable. Absent outside a saved Studio proposal.
                 example:
+                    can_retry: false
                     kind: unavailable
                     reason: tz
                 anyOf:
@@ -76518,6 +76519,10 @@ definitions:
                         - kind
                     - type: object
                       properties:
+                        can_retry:
+                            type: boolean
+                            description: Whether rereading this exact proposal can recover the comparison. The reason names any project source the owner must restore first.
+                            example: false
                         kind:
                             type: string
                             enum:
@@ -76529,6 +76534,7 @@ definitions:
                             minLength: 1
                       required:
                         - reason
+                        - can_retry
                         - kind
             dependency_floor_block:
                 $ref: '#/definitions/DependencyFloorBlock'
@@ -79902,6 +79908,7 @@ definitions:
                 - Ullam eaque nemo.
                 - Provident corrupti reiciendis aut possimus possimus deserunt.
             dependency_changes:
+                can_retry: false
                 kind: unavailable
                 reason: tz
             dependency_floor_block:

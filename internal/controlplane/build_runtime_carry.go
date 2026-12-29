@@ -6,8 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -217,11 +219,11 @@ func (c *ControlPlane) checkMovedProjectRuntimeDependencies(
 		additions.checksums = newChecksumLines(spawnedFrom["go.sum"]+"\n"+approved, additions.checksums)
 	}
 	requestedChecksums := newChecksumLines(project["go.sum"]+"\n"+approvedSum, additions.checksums)
-	requestedRequirements := make(map[string]struct{})
+	requestedRequirements := make(map[string]string)
 	for _, requirement := range additions.requirements {
 		mod := requirement.Mod
 		if currentVersions[mod.Path] != mod.Version {
-			requestedRequirements[mod.Path] = struct{}{}
+			requestedRequirements[mod.Path] = mod.Version
 		}
 	}
 	if err := checkRuntimeDependencyHistory(
@@ -237,7 +239,7 @@ func (c *ControlPlane) checkMovedProjectRuntimeDependencies(
 // runtime additions would overwrite the newly selected project manifests.
 func checkRuntimeDependencyHistory(
 	ctx context.Context, repo, prefix, before, after string,
-	previous map[string]string, requirements map[string]struct{}, checksums string,
+	previous, requirements map[string]string, checksums string,
 ) error {
 	files := make([]genhighbay.DependencyFile, 0, 2)
 	paths := make([]string, 0, 2)
@@ -259,6 +261,7 @@ func checkRuntimeDependencyHistory(
 	if err != nil {
 		return err
 	}
+	modules := slices.Sorted(maps.Keys(requirements))
 	for _, commit := range commits {
 		manifests, err := readDependencyManifests(ctx, repo, prefix, commit, files)
 		if err != nil {
@@ -269,14 +272,21 @@ func checkRuntimeDependencyHistory(
 			if err != nil {
 				return fmt.Errorf("read go.mod at %s: %w", commit, err)
 			}
-			for module := range requirements {
+			for _, module := range modules {
 				if versions[module] != previous[module] {
-					return runtimeDependencyConflict(path.Join(prefix, "go.mod"), after)
+					return runtimeDependencyConflict(path.Join(prefix, "go.mod"), after,
+						"the requirement for "+module+" "+requirements[module])
 				}
 			}
 		}
-		if checksums != "" && newChecksumLines(manifests["go.sum"], checksums) != checksums {
-			return runtimeDependencyConflict(path.Join(prefix, "go.sum"), after)
+		if checksums != "" {
+			missing := newChecksumLines(manifests["go.sum"], checksums)
+			if missing != checksums {
+				line, _, _ := strings.Cut(newChecksumLines(missing, checksums), "\n")
+				fields := strings.Fields(line)
+				return runtimeDependencyConflict(path.Join(prefix, "go.sum"), after,
+					"the checksum for "+strings.Join(fields[:min(2, len(fields))], " "))
+			}
 		}
 	}
 	return nil
@@ -312,13 +322,12 @@ func checkRuntimeHistoryCompleteness(ctx context.Context, repo, before, after st
 	return nil
 }
 
-// runtimeDependencyConflict tells the owner how to keep the paused Build or
-// renew the Agreement when a project edit conflicts with an earlier Builder.
-func runtimeDependencyConflict(file, commit string) error {
+// runtimeDependencyConflict tells the owner which earlier Builder dependency
+// conflicts with the project's history at the selected commit.
+func runtimeDependencyConflict(file, commit, dependency string) error {
 	return genhighbay.MakeConflict(fmt.Errorf(
-		"%s at project commit %s changed a dependency an earlier Build target added. "+
-			"Commit the required dependency in the project before resuming this Build",
-		file, commit,
+		"%s at project commit %s changed %s, which this Build needs.",
+		file, commit, dependency,
 	))
 }
 

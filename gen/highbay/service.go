@@ -10224,6 +10224,9 @@ type UnavailableBuildWorker struct {
 type UnavailableDependencyComparison struct {
 	// What the owner needs to do to obtain a fresh comparison.
 	Reason string
+	// Whether rereading this exact proposal can recover the comparison. The reason
+	// names any project source the owner must restore first.
+	CanRetry bool
 }
 
 // The caller cannot read the earlier request, and nothing more is said about
@@ -36923,6 +36926,9 @@ func validatejsonUnavailableBuildWorkerTransport(value *jsonUnavailableBuildWork
 type jsonUnavailableDependencyComparisonTransport struct {
 	// What the owner needs to do to obtain a fresh comparison.
 	Reason *string `json:"reason"`
+	// Whether rereading this exact proposal can recover the comparison. The reason
+	// names any project source the owner must restore first.
+	CanRetry *bool `json:"can_retry"`
 }
 
 // validatejsonUnavailableDependencyComparisonTransport checks decoded JSON before it becomes a service value.
@@ -36932,6 +36938,9 @@ func validatejsonUnavailableDependencyComparisonTransport(value *jsonUnavailable
 	}
 	if value.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.CanRetry == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("can_retry", "body"))
 	}
 	if value.Reason != nil {
 		if utf8.RuneCountInString(*value.Reason) < 1 {
@@ -136743,7 +136752,8 @@ func EncodeUnavailableDependencyComparison(in *UnavailableDependencyComparison) 
 	var body *jsonUnavailableDependencyComparisonTransport
 	{
 		body = &jsonUnavailableDependencyComparisonTransport{
-			Reason: &in.Reason,
+			Reason:   &in.Reason,
+			CanRetry: &in.CanRetry,
 		}
 	}
 	if err := validatejsonUnavailableDependencyComparisonTransport(body); err != nil {
@@ -136774,7 +136784,8 @@ func ValidateUnavailableDependencyComparisonValue(in *UnavailableDependencyCompa
 	var body *jsonUnavailableDependencyComparisonTransport
 	{
 		body = &jsonUnavailableDependencyComparisonTransport{
-			Reason: &in.Reason,
+			Reason:   &in.Reason,
+			CanRetry: &in.CanRetry,
 		}
 	}
 	if err := validatejsonUnavailableDependencyComparisonTransport(body); err != nil {
@@ -136809,7 +136820,8 @@ func DecodeUnavailableDependencyComparison(data []byte) (out *UnavailableDepende
 	}
 	{
 		out = &UnavailableDependencyComparison{
-			Reason: *body.Reason,
+			Reason:   *body.Reason,
+			CanRetry: *body.CanRetry,
 		}
 	}
 	return out, nil
@@ -154321,7 +154333,8 @@ func decodeUnavailableBuildWorkerTransportToUnavailableBuildWorker(v *jsonUnavai
 
 func decodeUnavailableDependencyComparisonTransportToUnavailableDependencyComparison(v *jsonUnavailableDependencyComparisonTransport) *UnavailableDependencyComparison {
 	res := &UnavailableDependencyComparison{
-		Reason: *v.Reason,
+		Reason:   *v.Reason,
+		CanRetry: *v.CanRetry,
 	}
 
 	return res
@@ -166889,7 +166902,8 @@ func encodeUnavailableBuildWorkerToUnavailableBuildWorkerTransport(v *Unavailabl
 
 func encodeUnavailableDependencyComparisonToUnavailableDependencyComparisonTransport(v *UnavailableDependencyComparison) *jsonUnavailableDependencyComparisonTransport {
 	res := &jsonUnavailableDependencyComparisonTransport{
-		Reason: &v.Reason,
+		Reason:   &v.Reason,
+		CanRetry: &v.CanRetry,
 	}
 
 	return res
@@ -207704,6 +207718,13 @@ func validateStudioSnapshotJSONValue3(path string, value any, description string
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "can_retry":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether rereading this exact proposal can recover the comparison. The reason names any project source the owner must restore first.",
+			); err != nil {
+				return err
+			}
 		case "reason":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -207713,6 +207734,7 @@ func validateStudioSnapshotJSONValue3(path string, value any, description string
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"can_retry",
 				"reason",
 			})
 		}

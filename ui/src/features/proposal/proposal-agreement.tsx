@@ -16,6 +16,7 @@ import type {
   ServicePlacement, StudioAgreementBlocker, StudioAgreementReadiness, StudioFlow, StudioSnapshot, TeamRoleState,
 } from "../../types";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
+import type { ProposalActionNotice } from "../../workspace-build-admission";
 import { ProgramAdoptionReview } from "./program-adoption-review";
 import { ProposalDependencyReview, type ProposalDependencyChanges } from "./proposal-dependency-review";
 import {
@@ -24,6 +25,23 @@ import {
 } from "./proposal-architecture";
 
 export type { AgreementArchitecture };
+
+// ProposalActionMessage gives the person a direct route to the earlier
+// proposal that stopped an Agreement, from either Proposal or Walk.
+export function ProposalActionMessage({ notice, onNavigate }: {
+  notice: ProposalActionNotice;
+  onNavigate: (address: WorkspaceAddress) => void;
+}) {
+  const earlier = notice.earlier;
+  return <>
+    {notice.message}
+    {earlier === undefined ? null : <>{" "}
+      <WorkspaceLink variant="accent" address={{
+        kind: "change", id: earlier.change_id, proposal: { revision: earlier.request_revision },
+      }} onNavigate={onNavigate}>Open {earlier.title}</WorkspaceLink>
+    </>}
+  </>;
+}
 
 // AgreementFilesPane names the single side file-review pane currently open
 // beside Agreement so opening another review replaces it cleanly.
@@ -86,7 +104,7 @@ export interface ProposalAgreementProps {
   request: WorkspaceRequest;
   // waiting holds, in design order, the earlier requests Agree waits for.
   waiting: Omit<EarlierRequestStates, "included">;
-  // onRefreshProposal reopens the current proposal after a stale dependency read.
+  // onRefreshProposal rereads the current proposal and its dependency comparison.
   onRefreshProposal?: () => void;
   holdFirst: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -150,6 +168,9 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       : onlyArchChoice !== undefined && !keepArchitecture ? { message: onlyArchChoice.choiceBlocker.message }
         : undefined
   );
+  const dependencyBlocksAgreement = dependencyUnavailable !== undefined &&
+    effectiveBlocker?.message === dependencyUnavailable.message;
+  const retryDependencies = dependencyChanges?.kind === "unavailable" && dependencyChanges.can_retry ? onRefreshProposal : undefined;
   const unlockedByArchConsent = onlyArchChoice !== undefined && keepArchitecture && effectiveBlocker === undefined;
   const effectiveState = unlockedByArchConsent
     ? onlyArchChoice.skepticRunning ? "skeptic_running" : "ready"
@@ -347,10 +368,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
         revision={revision}
         changes={dependencyChanges}
         active={filesPane?.kind === "dependencies" && filesPane.changeID === changeID && filesPane.revision === revision}
-        hideUnavailableNote={effectiveBlocker !== undefined && (
-          effectiveBlocker.message === (dependencyChanges?.kind === "unavailable" ? dependencyChanges.reason : undefined) ||
-          effectiveBlocker.onOpenChecks !== undefined
-        )}
+        hideUnavailableNote={dependencyBlocksAgreement || effectiveBlocker?.onOpenChecks !== undefined}
         onOpen={() => setFilesPane({ kind: "dependencies", changeID, revision })}
         onClose={() => setFilesPane((current) => current?.kind === "dependencies" && current.changeID === changeID &&
           current.revision === revision ? undefined : current)}
@@ -366,6 +384,9 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       ) : (
         <div id={blockerID} className="proposal-agreement-note proposal-agreement-reason">
           <span>{effectiveBlocker.message}</span>
+          {!dependencyBlocksAgreement || retryDependencies === undefined ? null : (
+            <LinkButton variant="text" onClick={retryDependencies}>Try again</LinkButton>
+          )}
           {effectiveBlocker.onOpenChecks === undefined ? null : (
             <LinkButton variant="text" aria-haspopup="dialog" onClick={effectiveBlocker.onOpenChecks}>View design checks</LinkButton>
           )}
@@ -418,18 +439,20 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
 
 // ProposalDesignChecks shows the checks behind Agreement and returns focus to the opening control.
 export function ProposalDesignChecks({
-  blockers, snapshot, documentEdits, address, onNavigate, returnTo, returnFocusTo, onClose,
+  blockers, snapshot, documentEdits, address, onNavigate, onRetryDependencies, returnTo, returnFocusTo, onClose,
 }: {
   blockers: readonly StudioAgreementBlocker[];
   snapshot: StudioSnapshot;
   documentEdits?: DocumentEdits;
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
+  onRetryDependencies?: () => void;
   returnTo: string;
   returnFocusTo?: HTMLElement;
   onClose: () => void;
 }) {
-  const checks = designCheckLines(blockers, snapshot);
+  const dependency = blockers.find(({ kind }) => kind === "dependencies_unavailable");
+  const checks = designCheckLines(blockers.filter(({ kind }) => kind !== "dependencies_unavailable"), snapshot);
   return (
     <DetailPane place="rail" title="Design checks" returnTo={returnTo} returnFocusTo={returnFocusTo} onClose={onClose}>
       {blockers.length === 0 ? <p className="dp-lead">The design checks have passed.</p> : (
@@ -443,6 +466,14 @@ export function ProposalDesignChecks({
               )}</p>
             </article>
           ))}
+          {dependency === undefined ? null : (
+            <article className="dp-entry">
+              <p>{dependency.message}</p>
+              {onRetryDependencies === undefined ? null : (
+                <LinkButton variant="text" onClick={onRetryDependencies}>Try again</LinkButton>
+              )}
+            </article>
+          )}
         </>
       )}
     </DetailPane>

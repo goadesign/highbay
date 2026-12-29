@@ -53,7 +53,7 @@ const (
 	// dependencyComparisonNeedsRefresh explains how to replace an unsaved or invalid comparison.
 	dependencyComparisonNeedsRefresh = "Highbay couldn’t verify the saved dependency comparison. Ask the Architect to update the draft and publish a new proposal."
 	// dependencyComparisonNeedsProjectSource explains how to recover the original comparison.
-	dependencyComparisonNeedsProjectSource = "Highbay couldn’t read the dependency comparison. Restore project commit %s and its dependency files, then reopen the proposal."
+	dependencyComparisonNeedsProjectSource = "Highbay couldn’t read the dependency comparison. Restore project commit %s and its dependency files, then select Try again."
 	// dependencyComparisonRetry asks the owner to reread the same evidence after a transient error.
 	dependencyComparisonRetry = "Highbay couldn’t read the dependency comparison. Try again to review this proposal."
 )
@@ -78,18 +78,27 @@ func (revision storedRevision) needsDependencyComparison() bool {
 	return revision.reviewsDependencies() && (revision.madeFrom == nil || revision.dependencyReview == nil)
 }
 
-// dependencyComparisonBlocker names the same recovery in the proposal,
-// Workspace readiness and Confirmation.
-func dependencyComparisonBlocker(revision storedRevision, err error) *genhighbay.StudioAgreementBlocker {
-	message := dependencyComparisonRetry
+// dependencyComparisonFailure tells each reader whether the owner can retry
+// the same proposal after following the reason or needs a fresh proposal.
+func dependencyComparisonFailure(revision storedRevision, err error) *genhighbay.UnavailableDependencyComparison {
 	switch {
 	case errors.Is(err, errProposalProjectSource):
-		message = fmt.Sprintf(dependencyComparisonNeedsProjectSource, revision.madeFrom.projectCommit())
+		return &genhighbay.UnavailableDependencyComparison{
+			Reason:   fmt.Sprintf(dependencyComparisonNeedsProjectSource, revision.madeFrom.projectCommit()),
+			CanRetry: true,
+		}
 	case missingProposalComparison(err):
-		message = dependencyComparisonNeedsRefresh
+		return &genhighbay.UnavailableDependencyComparison{Reason: dependencyComparisonNeedsRefresh}
+	default:
+		return &genhighbay.UnavailableDependencyComparison{Reason: dependencyComparisonRetry, CanRetry: true}
 	}
+}
+
+// dependencyComparisonBlocker gives Agreement the same reason as the file
+// comparison. Work uses it when a proposal has no saved comparison to review.
+func dependencyComparisonBlocker(failure *genhighbay.UnavailableDependencyComparison) *genhighbay.StudioAgreementBlocker {
 	return &genhighbay.StudioAgreementBlocker{
-		Kind: "dependencies_unavailable", Message: message,
+		Kind: "dependencies_unavailable", Message: failure.Reason,
 	}
 }
 
@@ -154,11 +163,11 @@ func (c *ControlPlane) GetProposalDependencyFile(
 	names := []genhighbay.DependencyFile{p.File}
 	project, err := readDependencyBasis(ctx, workspace, revision.madeFrom, names)
 	if err != nil {
-		return nil, genhighbay.MakeUnavailable(errors.New(dependencyComparisonBlocker(revision, err).Message))
+		return nil, genhighbay.MakeUnavailable(errors.New(dependencyComparisonFailure(revision, err).Reason))
 	}
 	proposed, err := readDependencyManifests(ctx, filepath.Join(c.cards.dir, designRepoName), "", revision.designCommit, names)
 	if err != nil {
-		return nil, genhighbay.MakeUnavailable(errors.New(dependencyComparisonBlocker(revision, err).Message))
+		return nil, genhighbay.MakeUnavailable(errors.New(dependencyComparisonFailure(revision, err).Reason))
 	}
 	if _, present := proposed["go.mod"]; p.File == "go.mod" && !present {
 		return nil, genhighbay.MakeUnavailable(errors.New(dependencyComparisonNeedsRefresh))
@@ -249,7 +258,7 @@ func (check agreementDependencyCheck) admit(
 		))
 	}
 	if check.err != nil {
-		reason := errors.New(dependencyComparisonBlocker(current, check.err).Message)
+		reason := errors.New(dependencyComparisonFailure(current, check.err).Reason)
 		if missingProposalComparison(check.err) {
 			return nil, false, genhighbay.MakeUnprocessable(reason)
 		}

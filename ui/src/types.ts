@@ -2103,7 +2103,7 @@ export interface StudioSnapshot {
   decision_removals: DecisionRemoval[];
   decisions: RevisionDecision[];
   defects_to_recheck: string[];
-  dependency_changes?: ({ "files": ("go.mod" | "go.sum")[]; "kind": "compared" } | { "kind": "unavailable"; "reason": string });
+  dependency_changes?: ({ "files": ("go.mod" | "go.sum")[]; "kind": "compared" } | { "can_retry": boolean; "kind": "unavailable"; "reason": string });
   dependency_floor_block?: DependencyFloorBlock;
   design_docs: StudioDesignDocs;
   diagnostics: StudioDesignDiagnostic[];
@@ -17390,9 +17390,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "type": "object",
             "required": [
               "reason",
+              "can_retry",
               "kind"
             ],
             "properties": {
+              "can_retry": {
+                "type": "boolean"
+              },
               "kind": {
                 "type": "string",
                 "enum": [

@@ -175,10 +175,21 @@ func (c *ControlPlane) acceptAddedAgreements(
 	if repair == nil && comparison.dependencyRefusal != nil {
 		var refusal *goa.ServiceError
 		if errors.As(comparison.dependencyRefusal, &refusal) && refusal.Name == "design_changed_outside" {
-			return buildFile{}, genhighbay.MakeDesignChangedOutside(errors.New(
-				"This agreement cannot use go.mod from the open build's project commit. Open Build to review its current requests. " +
-					"To include this agreement, use a build based on the project commit you reviewed.",
-			))
+			if comparison.dependencyBase == "" {
+				next := "After the current setup finishes, try adding this agreement again."
+				if saved.TargetSetup.State == "stopped" {
+					next = "In Build, select Retry build setup. After setup finishes, try adding this agreement again."
+				}
+				return buildFile{}, genhighbay.MakeConflict(errors.New(
+					"This agreement does not match go.mod at the Build’s project commit. " + next,
+				))
+			}
+			reason := "This agreement cannot use go.mod from the open Build’s project commit. " +
+				"After the open Build closes, start a Build from the project commit this agreement reviewed."
+			if saved.Paused {
+				reason += " " + buildResumeOnPinnedProject(base.ProjectCommit)
+			}
+			return buildFile{}, genhighbay.MakeDesignChangedOutside(errors.New(reason))
 		}
 		return buildFile{}, comparison.dependencyRefusal
 	}
@@ -219,7 +230,7 @@ func (c *ControlPlane) readAddedAgreementComparison(
 		projectCommit:  base.ProjectCommit,
 		dependencyBase: saved.publishedDependencyBase(),
 	}
-	if comparison.source.reviewedProgram == "" && comparison.dependencyBase == "" {
+	if comparison.source.reviewedProgram == "" && revision.madeFrom == nil {
 		return comparison
 	}
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
@@ -231,8 +242,18 @@ func (c *ControlPlane) readAddedAgreementComparison(
 	}
 	comparison.programRefusal = checkBuildProgramHistory(ctx, repo, revision, base.ProjectCommit,
 		"The open build cannot include it. After that build is merged or dropped, start one from a branch that contains that commit.")
-	if comparison.programRefusal == nil && comparison.dependencyBase != "" && revision.madeFrom != nil {
-		comparison.dependencyRefusal = c.checkBuildRuntimeDependencies(ctx, repo, prefix, base.ProjectCommit, saved, revision)
+	if comparison.programRefusal == nil && revision.madeFrom != nil {
+		// Setup may still change the previous Build's dependencies. Admit
+		// only an agreement that already accepts the pinned project go.mod
+		// when no published base can prove an exact staged match.
+		if comparison.dependencyBase == "" {
+			comparison.dependencyRefusal = c.cards.checkAgreedBuildGoMod(
+				ctx, repo, prefix, base.ProjectCommit, revision.designCommit,
+				revision.madeFrom, revision.dependencyReview,
+			)
+		} else {
+			comparison.dependencyRefusal = c.checkBuildRuntimeDependencies(ctx, repo, prefix, base.ProjectCommit, saved, revision)
+		}
 	}
 	return comparison
 }

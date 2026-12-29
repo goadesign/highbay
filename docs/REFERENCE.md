@@ -3507,7 +3507,10 @@ an eligible prefix of agreements to a build. Agreements left outside the
 current target stay visible in the project workspace.
 
 When a dependency comparison cannot be read temporarily, confirmation
-returns `unavailable` (HTTP 503). The owner can retry on the same proposal.
+returns `unavailable` (HTTP 503). Select **Try again** on the proposal to
+reread it. If the error names a missing project commit, restore that commit
+first. When a later Agreement stops at an earlier proposal, the notice links
+to that exact earlier proposal.
 
 <a id="agreement-gate"></a>
 
@@ -3717,7 +3720,7 @@ source files, and step-through data.
 | `decision_answers` | The user's answers to Decisions on this revision (see [`answer_decisions`](#answer_decisions)). |
 | `skeptic_status`, `skeptic_findings` | The Skeptic's review of this revision; always `did_not_run` and empty for `repository_head`. |
 | `agreement` | Present only for a `proposal`: `state` (`ready`, `skeptic_running` or `blocked`) and the `blockers` of the [agreement gate](#agreement-gate), in the order `confirm_intent` checks them. |
-| `dependency_changes` | For the project owner reading the current proposal, `compared` names the root Go manifests changed by the proposal. An empty list means the comparison found no changes. `unavailable` gives the recovery for a comparison Highbay could not verify. |
+| `dependency_changes` | For the project owner reading the current proposal, `compared` names the root Go manifests changed by the proposal. An empty list means the comparison found no changes. `unavailable` gives the recovery for a comparison Highbay could not verify. Its `can_retry` field says whether the owner can retry on the same proposal after any restoration the reason names. |
 | `based_on`, `agreed_predecessors` | The earlier requests this design was made on, at the exact revisions Highbay recorded with it, in design order. `agreed_predecessors` lists the leading ones whose current agreement keeps the commitments of the recorded revision. It stops at the first earlier request without such an agreement. |
 | `trace_ticks` | The step-through moments of each flow, branch and example: the steps that fire together, with the container, relationships, contract and example value each one uses. |
 | `service_contracts` | Per service: transports, Areas, owned state, methods, agents and agent tools, Pulse events and jobs, the client packages it uses, and its `docs/design/<svc>.md`. |
@@ -6343,11 +6346,13 @@ order:
   and nothing after a fault or a lost or unreadable reply.
 - A declared refusal shows the server's message and opens nothing.
 
-If an earlier target or dependency update stopped during setup, adding or
-setting aside an agreement saves the new selection and keeps the stopped step
-and its reason on the latest target. Resuming a paused build or restarting
-Highbay leaves that work stopped. After addressing the reason, use
-`finish_build_setup` with the latest accepted target ID.
+During setup, Add can accept an Agreement that uses the pinned project's
+`go.mod`. If the Agreement needs the staged dependency comparison, Add
+asks the owner to try again after setup finishes and leaves the target
+unchanged. If setup stopped, **Retry build setup** runs the preparation
+again. Adding a compatible Agreement or setting one aside keeps the stopped
+step and its reason on the latest target. Resuming a paused Build or restarting
+Highbay leaves that setup stopped.
 
 Setup stops if the working copy's folder is missing and Git still has its
 registration. That registration may contain staged work or still belong to

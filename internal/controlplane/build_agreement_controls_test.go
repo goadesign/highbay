@@ -553,6 +553,29 @@ func TestBuildMembershipKeepsStoppedPredecessor(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, saved.TargetSetup.Reason, stopped.Reason)
 
+	// Setup may still publish the preceding target's dependencies. An
+	// unrelated go.mod cannot enter this queue on that assumption.
+	repo := cp.currentWorkspaceDir()
+	branch := productionBuildGit(t, repo, "branch", "--show-current")
+	productionBuildGit(t, repo, "switch", "-c", "changed-go-mod")
+	mod, err := os.ReadFile(filepath.Join(repo, "go.mod"))
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod": string(mod) + "\nexclude example.com/unused v1.2.3\n",
+	})
+	productionBuildGit(t, repo, "commit", "-m", "Exclude an incompatible version", "--", "go.mod")
+	incompatible := orderedAgreementFixture(t, cp, "d-incompatible", a, b, c)
+	beforeRefusal := mustOpenBuildFile(t, cp)
+	_, err = cp.AddToBuild(owner, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{incompatible.reference()},
+		Base: genhighbay.NewActiveBuildStateCurrentTarget(&genhighbay.ActiveBuildStateBranchCurrentTarget{
+			TargetID: added.Target.ID,
+		}),
+	})
+	assertRefusalSays(t, err, "conflict", "Retry build setup")
+	assert.Equal(t, beforeRefusal, mustOpenBuildFile(t, cp))
+	productionBuildGit(t, repo, "switch", branch)
+
 	effect, err := cp.SetAsideChange(owner, &genhighbay.SetAsideChangePayload{
 		Agreement: c.reference(),
 		From: genhighbay.NewAgreementPlacementCurrentTarget(&genhighbay.AgreementPlacementBranchCurrentTarget{

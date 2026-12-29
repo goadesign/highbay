@@ -203,6 +203,7 @@ func TestAgreementRecoversAfterDependencyReadFailure(t *testing.T) {
 		require.NoError(t, err)
 		missing, unavailable := page.DependencyChanges.AsUnavailable()
 		require.True(t, unavailable)
+		assert.True(t, missing.CanRetry)
 		assert.Contains(t, missing.Reason, "Restore project commit "+reviewed)
 		_, err = cp.ConfirmIntent(owner, confirmation)
 		assertRefusalSays(t, err, "unprocessable", missing.Reason)
@@ -266,6 +267,47 @@ func TestAgreementRecoversAfterDependencyReadFailure(t *testing.T) {
 		after := loadMetadataRecord(t, cp, card.ChangeID)
 		assert.Equal(t, agreement.RequestRevision, after.agreedRevision())
 		assert.Equal(t, next.card.ProposedRevision.RequestRevision, after.latest().card.RequestRevision)
+	})
+
+	t.Run("the saved design needs a fresh proposal", func(t *testing.T) {
+		stored := loadMetadataRecord(t, cp, card.ChangeID).latest()
+		designRepo := filepath.Join(cp.cards.dir, designRepoName)
+		blob := productionBuildGit(t, designRepo, "rev-parse", stored.designCommit+":go.mod")
+		object := filepath.Join(designRepo, "objects", blob[:2], blob[2:])
+		parked := object + ".parked"
+		require.NoError(t, os.Rename(object, parked))
+		t.Cleanup(func() { assert.NoError(t, os.Rename(parked, object)) })
+
+		blocked, err := cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
+		require.NoError(t, err)
+		unavailable, ok := blocked.DependencyChanges.AsUnavailable()
+		require.True(t, ok)
+		assert.False(t, unavailable.CanRetry)
+		assert.Equal(t, dependencyComparisonNeedsRefresh, unavailable.Reason)
+		repeated, err := cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
+		require.NoError(t, err)
+		stillUnavailable, ok := repeated.DependencyChanges.AsUnavailable()
+		require.True(t, ok)
+		assert.Equal(t, unavailable, stillUnavailable)
+
+		files["go.mod"] += "\nexclude example.com/legacy v1.0.0\n"
+		writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), files)
+		refreshed := mustRefreshStory(t, cp, guide)
+		analysis := studioCP1RevisionAnalysis(agreement.Examples)
+		analysis.Summary = "Review the dependency on a fresh design"
+		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: card.ChangeID, RequestRevision: stored.card.RequestRevision, Prompt: card.Prompt,
+			RevisionNote: analysis.Summary, StoryRefreshOpID: refreshed.OpID, Analysis: analysis,
+		})
+		require.NoError(t, err)
+		require.NotNil(t, revised.ProposedRevision)
+		available, err := cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{
+			ChangeID: &card.ChangeID, RequestRevision: &revised.ProposedRevision.RequestRevision,
+		})
+		require.NoError(t, err)
+		compared, ok := available.DependencyChanges.AsCompared()
+		require.True(t, ok)
+		assert.Equal(t, []genhighbay.DependencyFile{"go.mod"}, compared.Files)
 	})
 }
 
