@@ -149,7 +149,7 @@ func RepairsAuthoredDrawings(
 			From: proposedModel.nodes[edge.SourceID].key, To: proposedModel.nodes[edge.DestinationID].key,
 		}, nil
 	}
-	return drawn && sameArchitecture(before, after), nil, nil
+	return drawn && sameArchitecture(before, after, originalModel, proposedModel), nil, nil
 }
 
 // CoversSystemContext reports whether the authored context drawings show
@@ -218,7 +218,19 @@ func readAuthoredDrawings(
 func (model architectureModel) removeRepeatedArrows(
 	proposed *mdl.Model, previous *AuthoredArchitecture,
 ) *mdl.Relationship {
-	lists := modelRelationshipLists(proposed)
+	var lists []*[]*mdl.Relationship
+	for _, person := range proposed.People {
+		lists = append(lists, &person.Relationships)
+	}
+	for _, system := range proposed.Systems {
+		lists = append(lists, &system.Relationships)
+		for _, container := range system.Containers {
+			lists = append(lists, &container.Relationships)
+			for _, component := range container.Components {
+				lists = append(lists, &component.Relationships)
+			}
+		}
+	}
 	copies := model.impliedArrows()
 	summaries := model.missingContextPairs(previous)
 
@@ -334,44 +346,19 @@ func impliedArrowOf(edge *mdl.Relationship) impliedArrow {
 	}
 }
 
-// modelRelationshipLists returns every relationship slice owned by the modeled
-// people, systems, containers, and components so repair normalization and
-// comparison visit the same elements.
-func modelRelationshipLists(model *mdl.Model) []*[]*mdl.Relationship {
-	if model == nil {
-		return nil
-	}
-	var lists []*[]*mdl.Relationship
-	for _, person := range model.People {
-		lists = append(lists, &person.Relationships)
-	}
-	for _, system := range model.Systems {
-		lists = append(lists, &system.Relationships)
-		for _, container := range system.Containers {
-			lists = append(lists, &container.Relationships)
-			for _, component := range container.Components {
-				lists = append(lists, &component.Relationships)
-			}
-		}
-	}
-	return lists
-}
-
 // sameArchitecture compares the two temporary decodings without their
 // drawings or derived ImpliedBy provenance. Model v1.17.5 records ImpliedBy on
 // edges created by AddImpliedRelationships, whereas supported older Model
-// versions omit it; clearing only ImpliedBy lets a drawing-only repair
-// evaluated under a newer Model match an older baseline while keeping every
-// authored element, relationship, ID, key, transport, call, property, and
-// deployment fact exact.
-func sameArchitecture(before, after *mdl.Design) bool {
+// versions omit it; clearing only ImpliedBy on the indexed relationships lets
+// a drawing-only repair evaluated under a newer Model match an older baseline
+// while keeping every authored element, relationship, ID, key, transport,
+// call, property, and deployment fact exact.
+func sameArchitecture(before, after *mdl.Design, original, proposed architectureModel) bool {
 	before.Views, after.Views = nil, nil
 	before.LayoutSpacingOverrides, after.LayoutSpacingOverrides = nil, nil
-	for _, model := range []*mdl.Model{before.Model, after.Model} {
-		for _, edges := range modelRelationshipLists(model) {
-			for _, edge := range *edges {
-				edge.ImpliedBy = nil
-			}
+	for _, edges := range [2]map[string]*mdl.Relationship{original.relationships, proposed.relationships} {
+		for _, edge := range edges {
+			edge.ImpliedBy = nil
 		}
 	}
 	return reflect.DeepEqual(before, after)
