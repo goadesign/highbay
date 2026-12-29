@@ -294,6 +294,20 @@ func (c *ControlPlane) ReviseChange(
 			return nil, err
 		}
 	}
+	if p.StoryRefreshOpID != nil {
+		c.mu.RLock()
+		work, err := c.cards.classifyArchitectureBrief(brief, record)
+		c.mu.RUnlock()
+		if err != nil {
+			return nil, err
+		}
+		snapshot.permission, err = c.readProposalPermission(
+			ctx, brief, work, revised.BasedOn, snapshot, adoptsSelectedProgram(brief, snapshot.systemEval),
+		)
+		if err != nil {
+			return nil, err
+		}
+	}
 	saved, err := c.saveRevision(ctx, span, principal, p, next, snapshot, prepared, preparedBaseline, updateResult)
 	if err != nil {
 		return nil, err
@@ -514,7 +528,7 @@ func (c *ControlPlane) saveRevision(
 		next.card.BasedOn = revisionReferences(changeRevisions(latest.card.BasedOn))
 	} else {
 		authored, _ := splitAuthoredAndManifests(snapshot.files, snapshot.entryDir)
-		if err := c.checkRevisedProposalBrief(principal.ID, p.ChangeID, next.card.BasedOn, snapshot, authored); err != nil {
+		if err := c.checkRevisedProposalBrief(work, principal.ID, p.ChangeID, next.card.BasedOn, snapshot, authored); err != nil {
 			return storedChangeCard{}, err
 		}
 		if err := c.architectureTargetStillApplies(

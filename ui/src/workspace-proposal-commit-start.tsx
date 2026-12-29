@@ -3,7 +3,7 @@
 import React from "react";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/adoption-panel";
 import {
-  adoptionReadinessBadge, currentServiceImports, firstUseBuildAdmitted, needsServiceChoice,
+  adoptionReadinessBadge, currentServiceImports, firstUseBuildAdmitted, includedStrategyEffect, needsAdoptionStrategy, needsServiceChoice,
   repositorySetupHeading, shortCommit, type AdoptionService,
 } from "./domain/adoption";
 import { designStartNotice } from "./domain/start-notice";
@@ -124,6 +124,15 @@ export function WorkspaceProposalCommitStart({
   const resolvedService = !showServiceChoice ? undefined
     : packages.length === 0 ? { type: "new_service" as const, value: {} }
     : serviceStillAvailable ? chosenService : undefined;
+  // The page says what Start adds before the press, unless the person already
+  // chose it.
+  const strategy = needsAdoptionStrategy(workspaceAdoption) ? "adopt_with_request" : undefined;
+  const strategyEffect = strategy === undefined || brief.delivery?.strategy === strategy ? undefined
+    : includedStrategyEffect(workspaceAdoption.repository.class);
+  // The general heading already names the current commit.
+  const headingNamesCurrent = !differentCommit && review === undefined && !["retry_design_dependencies",
+    "retry_service_imports", "send_request"].includes(workspaceAdoption.next_action);
+  const currentName = headingNamesCurrent ? "this commit" : <>commit <code title={currentCommit}>{currentShort}</code></>;
   const notice = designStartNotice(workspaceAdoption, { carded: true });
   const checksAlreadyPassed = review === undefined && workspaceAdoption.next_action === "send_request";
   const actionLabel = workspaceAdoption.next_action === "retry_design_dependencies"
@@ -163,11 +172,12 @@ export function WorkspaceProposalCommitStart({
             </>
           ) : (
             <>
-              Checking commit <code title={currentCommit}>{currentShort}</code> lets the Architect use it for pending work while keeping this {preservedSubject} unchanged.
+              Checking {currentName} lets the Architect use it for pending work while keeping this {preservedSubject} unchanged.
             </>
           )}
         </p>
       )}
+      {strategyEffect === undefined ? null : <p>{strategyEffect}</p>}
       {!showServiceChoice && brief.delivery?.service !== undefined ? (
         <p>The current checkout has a serving entry point, so the earlier service choice no longer applies.</p>
       ) : null}
@@ -179,6 +189,7 @@ export function WorkspaceProposalCommitStart({
           mainPackages={packages}
           value={chosenService}
           disabled={disabled || start === "starting"}
+          omitHeading={packages.length > 0}
           requireSelection={needServiceChoice}
           embedded
           onChange={(service) => onChangeSavedService(changeID, service)}
@@ -213,7 +224,7 @@ export function WorkspaceProposalCommitStart({
             busyLabel={actionBusyLabel}
             onClick={() => {
               if (!needServiceChoice) {
-                onStartSavedBrief(changeID, currentCommit, resolvedService, undefined, "start");
+                onStartSavedBrief(changeID, currentCommit, resolvedService, strategy, "start");
               }
             }}
           >

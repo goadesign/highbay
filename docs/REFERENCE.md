@@ -2412,8 +2412,8 @@ work, use the commit. It leaves the proposal or agreement unchanged and asks
 the Architect for no new draft. When the checks pass, the Architect hears
 from Highbay only when it was told to wait on the request, or when the change
 has a Design update or Skeptic finding waiting for it. Such a request cannot
-choose `migrate_first`; that returns
-`conflict` (`409`) naming
+choose `migrate_first`; that returns `conflict` (`409`). When a check found
+imports to review, the message names
 [**Fix imports first**](HOW_IT_WORKS.md#existing-go-and-goa-repositories) in
 Discover, which starts the same migration without a request when every
 finding is in a file a designed service owns.
@@ -3327,6 +3327,14 @@ recorded on another commit, reopen `get_brief` to read the current direction
 and what to do next. If addressing a correction changes the design, edit the
 draft and refresh the Story before submitting the proposal.
 
+A request keeps the project commit saved when the owner started it. During
+setup, the draft must use that commit. After the project's first merge, an
+ordinary request can also be proposed from the current commit, if that commit
+contains the saved one in the same folder and Go module. For example, a
+request started before another change merged is proposed after
+[`update_draft`](#update_draft) and `refresh_story` on the merged commit. A plan,
+a migration and a separate drawing review always use their saved commit.
+
 When the evaluated design is a system's, Highbay compares it with the design
 at the project commit the draft started from. If that design cannot be
 evaluated, Highbay uses the changed authored files to scope specification
@@ -3341,7 +3349,7 @@ until a later revision completes the draft (see
 | Invalid request (`400`) | `outcomes_revision` is missing or negative. |
 | `conflict` (`409`) | `change_id` already has a card, the brief's `revision` differs from `outcomes_revision`, a correction is open, or the saved direction was not recorded on the request's current commit (`record_brief_outcomes` required first). |
 | `drafted_before_drop` (`409`) | The user dropped a build after `story_refresh_op_id` was evaluated; call `refresh_story` to remake and evaluate the draft from the project folder, then propose again. |
-| `unprocessable` (`422`) | `change_id` is blank; the analysis breaks a rule that spans fields (message starting `invalid analysis:`, such as a question that repeats an option or names a `draft_option` that is not one of its `options`); `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation (the message names `refresh_story`); or the project folder holds a `go.mod` and `story_refresh_op_id` is omitted. |
+| `unprocessable` (`422`) | `change_id` is blank; the analysis breaks a rule that spans fields (message starting `invalid analysis:`, such as a question that repeats an option or names a `draft_option` that is not one of its `options`); `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation (the message names `refresh_story`); the project folder holds a `go.mod` and `story_refresh_op_id` is omitted; the draft uses a commit this request cannot be proposed from; or it adopts an existing program that was selected on an unrelated history. |
 
 Highbay cannot judge whether an analysis is complete or right; the user does
 that when confirming.
@@ -3514,6 +3522,7 @@ for a proposal in `agreement.state`. The state is `ready`,
 | `architecture_evidence` | The first proposal on an authorized Goa commit omits a required system, service, or connection from its authored drawings, or the comparison could not finish. | `Ask the Architect to show …`, `Ask the Architect to check …`, or `Highbay could not finish checking …` |
 | `architecture_choice` | The proposal supplies the required views and its comparison found a gap in the original architecture or newly restricted imports in committed source. The owner must explicitly accept that evidence. | `Choose whether to include the architecture …` or `Review …` |
 | `architecture_repair` | A drawing review holds the original proposal while the owner reviews the drawings or the Architect refreshes the feature on the newly authorized checkout. The active review links the other change. | `This feature is waiting …`, `The Architect needs to refresh …`, or `The checkout changed …` |
+| `existing_program` | The proposal changes an existing program, but the request that chose it was set aside, revised, or started again on an unrelated branch. The proposal does not show that program's files until this is resolved. `target_key` is the change ID of the request that chose the program, when Highbay can name it. | `To change …`, `This request was started again on an unrelated branch. …`, `The request that chose …`, `This proposal changes …` or `Highbay could not check the existing program …` |
 | `decision` | A Decision on a finished flow has no answer, or its answer is not settled: `draft`, `pending_architect`, `options_updated`, or `superseded`. An answer is settled when it is `confirmed`, or `superseded` by another Decision whose answer is settled; an answer superseded by an unrelated edit (`intervening_edit`) is not. | `decision "<key>" (<prompt>) has no recorded answer; choose an option before confirming Agreement`, or a message naming the answer's state, such as `decision "<key>" options changed since your answer was recorded; reconfirm your choice before confirming Agreement` |
 | `review_note` | A `needs_decision` review note whose target did not change since the review has no settled Decision addressing it. | `Skeptic finding "<id>" (<title>) requires a decision before Agreement. Ask the Architect to link a Decision, then answer it.` |
 | `evaluation_failed` | The design evaluation failed. | `system design evaluation failed: …` |
@@ -6228,6 +6237,15 @@ target, its setup outcome and whether work is paused. A stale request returns
 `target_changed` (409) with the current target when one exists. The owner can
 review it without confirming the agreement again. Unreconciled designs return
 `unprocessable` (422).
+
+An agreement that changes an existing program can be built only on the project
+history where the owner reviewed that program. If the project was switched to
+an unrelated branch, starting a build returns `conflict` (409), even when the
+files match, and saves nothing. [`resume_build`](#set_build_paused) does the
+same for a paused build. After switching back to a branch that contains the
+reviewed commit, repeat the action. An open build keeps the commit it started
+from, so an agreement reviewed on another history waits until that build is
+merged or dropped.
 
 During first use, a new build starts only from a commit whose first-use
 checks pass when the build is saved. Otherwise the call returns

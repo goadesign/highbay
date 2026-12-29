@@ -71280,7 +71280,7 @@ definitions:
             kind:
                 type: string
                 description: Blocker category.
-                example: decision
+                example: existing_program
                 enum:
                     - pending_design_updates
                     - evaluation_not_run
@@ -71289,6 +71289,7 @@ definitions:
                     - architecture_evidence
                     - architecture_choice
                     - architecture_repair
+                    - existing_program
                     - diagnostic
                     - missing_specification
                     - missing_flow_or_example
@@ -71303,11 +71304,11 @@ definitions:
                 minLength: 1
             target_key:
                 type: string
-                description: Design update ID, linked drawing review ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.
+                description: Design update ID, linked drawing review ID, change ID of the request that chose an existing program, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.
                 example: Eum recusandae cum magnam.
         description: One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.
         example:
-            kind: decision
+            kind: existing_program
             message: h
             target_key: Eum recusandae cum magnam.
         required:
@@ -71323,16 +71324,16 @@ definitions:
                     $ref: '#/definitions/StudioAgreementBlocker'
                 description: The conditions the owner and team must resolve before Agreement, in the order Highbay reports them. The pending review appears alone or alongside an architecture choice the owner can make in the same confirmation.
                 example:
-                    - kind: decision
+                    - kind: existing_program
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: decision
+                    - kind: existing_program
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: decision
+                    - kind: existing_program
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: decision
+                    - kind: existing_program
                       message: h
                       target_key: Eum recusandae cum magnam.
             review_id:
@@ -71351,16 +71352,16 @@ definitions:
         description: Agreement readiness for a proposed Studio revision. State is ready when the list is empty, skeptic_running when only the independent review remains, and blocked when any other condition remains.
         example:
             blockers:
-                - kind: decision
+                - kind: existing_program
                   message: h
                   target_key: Eum recusandae cum magnam.
-                - kind: decision
+                - kind: existing_program
                   message: h
                   target_key: Eum recusandae cum magnam.
-                - kind: decision
+                - kind: existing_program
                   message: h
                   target_key: Eum recusandae cum magnam.
-                - kind: decision
+                - kind: existing_program
                   message: h
                   target_key: Eum recusandae cum magnam.
             review_id: review_zzfyiqx5rzacotkkrchx27jrqz
@@ -79120,16 +79121,16 @@ definitions:
                   request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
             agreement:
                 blockers:
-                    - kind: decision
+                    - kind: existing_program
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: decision
+                    - kind: existing_program
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: decision
+                    - kind: existing_program
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: decision
+                    - kind: existing_program
                       message: h
                       target_key: Eum recusandae cum magnam.
                 review_id: review_zzfyiqx5rzacotkkrchx27jrqz

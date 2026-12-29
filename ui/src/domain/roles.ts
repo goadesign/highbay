@@ -494,6 +494,14 @@ export function firstTurnWithoutTools(name: string): string {
   return `The ${name} finished its first turn without using Highbay’s tools.`;
 }
 
+// onlyReviewHolds reports that nothing the team still owes holds Agree: an
+// active architecture choice, a separate repair, an existing program or the
+// Skeptic's review keeps the evaluated proposal and its diagram in view.
+export function onlyReviewHolds(blockers: readonly StudioAgreementBlocker[]): boolean {
+  return blockers.length > 0 && blockers.every(({ kind }) => kind === "architecture_choice" ||
+    kind === "architecture_repair" || kind === "existing_program" || kind === "skeptic_running");
+}
+
 // agreementBlockerPersonText writes the person's sentence for an Agreement
 // blocker. The server's message is the Architect's fact (it names the tool to
 // run and carries compiler output); for the three evaluation states the

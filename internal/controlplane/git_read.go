@@ -157,6 +157,19 @@ func commitExists(ctx context.Context, repoRoot, commit string) (bool, error) {
 	return false, err
 }
 
+// savedCommitInHistory reports whether tip contains commit. Both come from
+// saved records, so repoRoot may no longer hold them. A missing commit is not
+// contained.
+func savedCommitInHistory(ctx context.Context, repoRoot, commit, tip string) (bool, error) {
+	for _, saved := range []string{commit, tip} {
+		exists, err := commitExists(ctx, repoRoot, saved)
+		if err != nil || !exists {
+			return false, err
+		}
+	}
+	return buildCommitInHistory(ctx, repoRoot, commit, tip)
+}
+
 // mergeBaseCommit returns a best common ancestor of a and b in repoRoot.
 // git merge-base exits 1, printing nothing, only when the commits share no
 // common ancestor; any other failure is an error.

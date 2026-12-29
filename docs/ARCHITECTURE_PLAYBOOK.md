@@ -76,10 +76,12 @@ that main package in `commandPackage` and a free implementation directory in
 `implementationPackage`. Story refresh verifies the command's active Go files
 declare `func main` and checks placement at the draft's project commit.
 To save a proposal or refreshed revision, the request must place that command
-on one service at the saved commit. A later proposal can add a service while
-keeping active earlier selections on their original services. Highbay checks
-each earlier request's saved choice against the exact revision included in
-the later proposal.
+on one service. During setup it uses the commit saved with the request. After
+the project's first merge it can use the current commit, if that commit
+contains the saved one in the same folder and Go module. A later proposal can
+add a service while keeping active earlier selections on their original
+services. Highbay checks each earlier request's saved choice against the exact
+revision included in the later proposal.
 
 The proposal records a file count for each adopted command. The owner can
 page through those files and open each one at the inspected commit using the
@@ -905,6 +907,7 @@ the browser's blockers and the overview's `agreement_state`.
 | `decision` | Every Decision on a finished flow has an authorized choice, and every proposed removal of a previously accepted choice has been resolved |
 | `review_note` | Every current review note that needs a decision is dismissed with a reason, or is addressed by a Decision whose answer is confirmed |
 | `evaluation_failed`, `evaluation_not_run` | The draft's evaluation has run and the design compiles |
+| `existing_program` | The request that chose the existing program still allows this proposal to change it, on one project history |
 | `diagnostic`, `missing_specification` | No blocking diagnostic remains. A required specification finding appears as `missing_specification`. For a `client_package_name` diagnostic, the browser uses wording for the person. |
 | `missing_flow_or_example` | The design has a service and a finished flow. A change to an existing design affects a service, finished flow, or flow example, and each affected service has the [required flow or example coverage](REFERENCE.md#confirm_intent). |
 | `defect` | The Architect repairs the open defect and the Skeptic passes its recheck on the proposed design. |

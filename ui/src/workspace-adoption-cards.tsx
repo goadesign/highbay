@@ -12,7 +12,7 @@ import {
   adoptionLeadsProjectHome, adoptionReadinessBadge, canStartRepositoryBrief, checkoutSetupStep,
   currentServiceImports, dependencyCheckFailure, firstRequestStrategyRepository,
   hasMissedPlanNotice, hasServiceCheck,
-  isUnblockedNewWorkspace, isUnsupportedRepository, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers,
+  isUnblockedNewWorkspace, isUnsupportedRepository, includedStrategyEffect, needsAdoptionStrategy, needsServiceChoice, repositoryBlockers,
   requestWaitsOnCheck,
   resolveServiceSelection, resolveStrategySelection, serviceCheckStep, shortCommit, stoppableCheck,
   type AdoptionService, type AdoptionStrategy, type OpenRequestCheck, type SavedBriefProgress,
@@ -539,7 +539,7 @@ export interface WorkspaceBriefStageProps {
 // WorkspaceBriefStage renders a saved request with its repository readiness,
 // baseline repair, migrate-first cleanup, and saved start-parameter controls.
 export function WorkspaceBriefStage({
-  brief, draftScope, guideWork, designAddress, workspaceAdoption, activity, testRepair, migration, team, roleAttention, adoption,
+  brief: savedBrief, draftScope, guideWork, designAddress, workspaceAdoption: checkoutAdoption, activity, testRepair, migration, team, roleAttention, adoption,
   actionAvailability, requestActions,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   onChangeSavedService, onChangeSavedStrategy,
@@ -547,6 +547,12 @@ export function WorkspaceBriefStage({
   onCorrect, onDraftNote, onCancelNote,
   onSendNote, onOpenModels, onOpenTerminal, onNavigate, onRefresh, request,
 }: WorkspaceBriefStageProps): React.ReactElement {
+  // A request with a design is started again on the design's own page, which
+  // shows the checkout's checks and what the new commit changes. This page then
+  // keeps only the saved request and the link to that design.
+  const startsOnDesign = savedBrief.state === "proposal" && designAddress !== undefined && savedBrief.actions.start;
+  const brief = startsOnDesign ? { ...savedBrief, actions: { ...savedBrief.actions, start: false } } : savedBrief;
+  const workspaceAdoption = startsOnDesign ? undefined : checkoutAdoption;
   const disabled = actionAvailability !== "available";
   const changeID = brief.change_id;
   const action = requestActions.get(changeID);
@@ -581,7 +587,9 @@ export function WorkspaceBriefStage({
     (brief.delivery?.commit === currentCommit || migrationForBrief !== undefined)) ? brief.delivery : undefined;
   const strategyRepository = scopeRecheck === undefined && savedScope === undefined && !postMigrationReady && !migrationRestart && canStartSaved &&
     needsAdoptionStrategy(checkAdoption) ? checkAdoption?.repository : undefined;
-  const chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy;
+  // A request whose design was sent back can start here, but keeps no choice to migrate first.
+  const chosenSavedStrategy = brief.state === "proposal" ? "adopt_with_request"
+    : savedStrategyChoices[changeID] ?? brief.delivery?.strategy;
   const resolvedSavedStrategy = scopeRecheck !== undefined ? undefined
     : strategyRepository !== undefined ? resolveStrategySelection(chosenSavedStrategy)
     : migrationForBrief === undefined ? savedScope?.strategy : undefined;
@@ -722,7 +730,9 @@ export function WorkspaceBriefStage({
       importExceptionCount={review?.findings.total}
       startChoiceRequired={needNewService}
       savedStartSummary={canSummarizeOptions && !needNewService ? [strategySummary, serviceSummary].filter(Boolean).join(" · ") : undefined}
-      savedStrategySelector={strategyRepository === undefined ? undefined : (
+      savedStrategySelector={strategyRepository === undefined ? undefined : brief.state === "proposal" ? (
+        <p>{includedStrategyEffect(strategyRepository.class)}</p>
+      ) : (
         <StrategyChoiceSection
           repository={strategyRepository}
           value={chosenSavedStrategy}
