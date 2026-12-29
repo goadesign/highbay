@@ -384,21 +384,22 @@ type Service interface {
 	// it. Otherwise an outside change is taken when the draft did not change that
 	// file, merged with git merge-file when both changed it, and listed to correct
 	// when both changed the same lines or one side removed what the other changed.
-	// A draft file Go cannot parse, and a module the project's go.mod requires at
-	// another version or with another replace directive than the draft's, are
-	// listed to correct; Highbay does not merge go.mod. Each listed file names the
-	// folder that holds it: the guide corrects a file of its draft, while a design
-	// file or go.mod of the project folder that cannot be parsed is the user's to
-	// correct there and the guide never edits it. When the relevant proposal,
-	// draft or project changes during preparation, call update_draft again.
-	// Highbay resumes any file write it recorded before the interruption. Highbay
-	// records an interrupted update so a later call can finish it without merging
-	// its result again; if the guide changed the file in between, the file is
-	// listed to correct. An uncommitted revert to an older version may bring
-	// nothing; when a build reports design_changed_outside for an uncommitted
-	// design change, the user commits the change in the project folder, then asks
-	// the guide to call update_draft, refresh_story and revise_change. Otherwise
-	// call refresh_story after this update. Takes no input.
+	// Highbay lists draft files Go cannot parse and committed module settings the
+	// draft needs to carry forward. Highbay leaves go.mod edits to the file's
+	// owner. Each listed file names its folder. The Architect corrects draft
+	// files, and the project owner corrects project files. When a committed
+	// toolchain setting prevents the design check from loading, the project owner
+	// chooses and commits the correction before the Architect retries. When the
+	// relevant proposal, draft or project changes during preparation, call
+	// update_draft again. Highbay resumes any file write it recorded before the
+	// interruption. Highbay records an interrupted update so a later call can
+	// finish it without merging its result again; if the guide changed the file in
+	// between, the file is listed to correct. An uncommitted revert to an older
+	// version may bring nothing; when a build reports design_changed_outside for
+	// an uncommitted design change, the user commits the change in the project
+	// folder, then asks the guide to call update_draft, refresh_story and
+	// revise_change. Otherwise call refresh_story after this update. Takes no
+	// input.
 	UpdateDraft(context.Context) (res *DraftUpdateResult, err error)
 	// Read the project's registered agent roles and current herdr-core terminal,
 	// Chorus liveness, and unread-assignment facts. Reading creates nothing and
@@ -4062,15 +4063,13 @@ type DraftCorrection struct {
 	// at the result's draft_folder; project_folder is the user's project folder,
 	// which holds the draft.
 	Folder string
-	// What to correct. In the draft: conflict markers where the draft and the
-	// project folder changed the same lines; a file removed on one side and
-	// changed on the other; a draft file Go cannot parse, with its line; a file
-	// whose project change Highbay took without merging, or was writing when it
-	// stopped, to check that it holds the intended edits once; or a module the
-	// project's go.mod requires at another version than the draft's, or that the
-	// draft's lacks, including differing replace directives and a differing module
-	// path. In the project folder: a design file or go.mod there that cannot be
-	// parsed, with its line, or a go.mod that declares no module.
+	// The condition to resolve and the next action. A draft correction can
+	// identify a merge conflict, a removal that overlaps another edit, a Go parse
+	// error and its line, an interrupted or unmerged write to check, or a module
+	// setting that differs from the project. A project correction can identify a
+	// Go parse error and its line, a missing module declaration, or a committed
+	// toolchain setting the design check cannot load. The project owner chooses
+	// and commits the toolchain correction.
 	Problem string
 }
 
@@ -20514,15 +20513,13 @@ type jsonDraftCorrectionTransport struct {
 	// at the result's draft_folder; project_folder is the user's project folder,
 	// which holds the draft.
 	Folder *string `json:"folder"`
-	// What to correct. In the draft: conflict markers where the draft and the
-	// project folder changed the same lines; a file removed on one side and
-	// changed on the other; a draft file Go cannot parse, with its line; a file
-	// whose project change Highbay took without merging, or was writing when it
-	// stopped, to check that it holds the intended edits once; or a module the
-	// project's go.mod requires at another version than the draft's, or that the
-	// draft's lacks, including differing replace directives and a differing module
-	// path. In the project folder: a design file or go.mod there that cannot be
-	// parsed, with its line, or a go.mod that declares no module.
+	// The condition to resolve and the next action. A draft correction can
+	// identify a merge conflict, a removal that overlaps another edit, a Go parse
+	// error and its line, an interrupted or unmerged write to check, or a module
+	// setting that differs from the project. A project correction can identify a
+	// Go parse error and its line, a missing module declaration, or a committed
+	// toolchain setting the design check cannot load. The project owner chooses
+	// and commits the toolchain correction.
 	Problem *string `json:"problem"`
 }
 
@@ -192136,7 +192133,7 @@ func validateDraftCorrectionJSONValue(path string, value any, description string
 		case "problem":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What to correct. In the draft: conflict markers where the draft and the project folder changed the same lines; a file removed on one side and changed on the other; a draft file Go cannot parse, with its line; a file whose project change Highbay took without merging, or was writing when it stopped, to check that it holds the intended edits once; or a module the project's go.mod requires at another version than the draft's, or that the draft's lacks, including differing replace directives and a differing module path. In the project folder: a design file or go.mod there that cannot be parsed, with its line, or a go.mod that declares no module.",
+				typed[key], "The condition to resolve and the next action. A draft correction can identify a merge conflict, a removal that overlaps another edit, a Go parse error and its line, an interrupted or unmerged write to check, or a module setting that differs from the project. A project correction can identify a Go parse error and its line, a missing module declaration, or a committed toolchain setting the design check cannot load. The project owner chooses and commits the toolchain correction.",
 			); err != nil {
 				return err
 			}

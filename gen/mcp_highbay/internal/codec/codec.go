@@ -46645,15 +46645,13 @@ type UpdateDraftResultDraftCorrectionTransport struct {
 	// at the result's draft_folder; project_folder is the user's project folder,
 	// which holds the draft.
 	Folder *string `json:"folder"`
-	// What to correct. In the draft: conflict markers where the draft and the
-	// project folder changed the same lines; a file removed on one side and
-	// changed on the other; a draft file Go cannot parse, with its line; a file
-	// whose project change Highbay took without merging, or was writing when it
-	// stopped, to check that it holds the intended edits once; or a module the
-	// project's go.mod requires at another version than the draft's, or that the
-	// draft's lacks, including differing replace directives and a differing module
-	// path. In the project folder: a design file or go.mod there that cannot be
-	// parsed, with its line, or a go.mod that declares no module.
+	// The condition to resolve and the next action. A draft correction can
+	// identify a merge conflict, a removal that overlaps another edit, a Go parse
+	// error and its line, an interrupted or unmerged write to check, or a module
+	// setting that differs from the project. A project correction can identify a
+	// Go parse error and its line, a missing module declaration, or a committed
+	// toolchain setting the design check cannot load. The project owner chooses
+	// and commits the toolchain correction.
 	Problem *string `json:"problem"`
 }
 
