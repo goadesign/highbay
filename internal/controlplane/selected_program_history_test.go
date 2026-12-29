@@ -188,8 +188,8 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		_, err = agree()
 		assertRefusalSays(t, err, "unprocessable", "at commit "+commit[:7]+", but its request now starts from commit "+other[:7])
 		assert.Equal(t, &card.ChangeID, page.Agreement.Blockers[0].TargetKey)
-		// Only setup offers the check that returns to the proposal's branch.
-		const goBack = "switch the project back to this proposal's branch"
+		// Only setup lets the owner start the request again from the proposal's history.
+		const goBack = "start it again from a branch that contains this proposal's commit"
 		assert.Contains(t, page.Agreement.Blockers[0].Message, goBack)
 
 		// Returning to the first branch does not restore a choice that moved away.

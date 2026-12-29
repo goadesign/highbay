@@ -228,7 +228,7 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 	request, err := cp.proposalRequest(t.Context(), nil, before, nil)
 	require.NoError(t, err)
 	assert.Equal(t, refusal, request.architectureChoice, "the workspace gives the same reason")
-	assert.Empty(t, request.agreementState)
+	assert.Equal(t, "blocked", request.agreementState)
 
 	// Only an exact set-aside agreement is offered for Resume. A design made
 	// from another revision, or from no known request, gets no such advice.
@@ -248,6 +248,20 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 	revised := explain(&genhighbay.ChangeRevision{ChangeID: earlier.ChangeID, RequestRevision: strings.Repeat("0", 64)})
 	assert.Equal(t, earlier.ChangeID, revised.request)
 	assert.Contains(t, revised.refusal, "was revised after this design")
+	assert.Contains(t, revised.pageRefusal, "was revised after this design")
+	// Needs you lists the program only for a step the owner can take now.
+	blocked := func(kinds ...string) *genhighbay.StudioAgreementReadiness {
+		readiness := &genhighbay.StudioAgreementReadiness{State: "blocked"}
+		for _, kind := range append(kinds, "existing_program") {
+			readiness.Blockers = append(readiness.Blockers, &genhighbay.StudioAgreementBlocker{Kind: kind})
+		}
+		return readiness
+	}
+	setAside := agreementPrograms{refusal: refusal, ownerActs: true}
+	assert.Equal(t, refusal, setAside.ownerStep(blocked()))
+	assert.Equal(t, refusal, setAside.ownerStep(blocked("architecture_choice")))
+	assert.Empty(t, setAside.ownerStep(blocked("diagnostic")), "the Architect repairs the design first")
+	assert.Empty(t, revised.ownerStep(blocked()), "a revised request leaves the owner no step")
 	assert.Equal(t, agreementPrograms{
 		refusal: "This proposal changes an existing program that no current request chose.",
 	}, explain())
@@ -256,7 +270,7 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 		request: changeRevision{ChangeID: earlier.ChangeID}, start: strings.Repeat("b", 40), location: alpha,
 	}, saved)
 	require.NoError(t, err)
-	assert.Contains(t, inherited.refusal, "the request that chose it now starts from commit bbbbbbb on an unrelated branch.")
+	assert.Contains(t, inherited.refusal, "the request that chose it, “"+earlier.Summary+"”, now starts from commit bbbbbbb on an unrelated branch.")
 	assert.Empty(t, inherited.pageRefusal)
 
 	require.NoError(t, cp.RestoreSetAsideChange(user, &genhighbay.BuildAgreement{

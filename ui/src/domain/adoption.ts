@@ -322,6 +322,14 @@ export function firstRequestStrategyRepository(adoption: WorkspaceAdoption | und
   return adoption.repository;
 }
 
+// includedStrategyEffect says what starting a request that already has a design
+// adds to it. Such a request can only bring the module along, never migrate first.
+export function includedStrategyEffect(repositoryClass: RepositoryInspection["class"]): string {
+  return repositoryClass === "go"
+    ? "This request will also include a Goa design for the existing project. You review both together."
+    : "This request will also include the project layout changes it needs. You review them together.";
+}
+
 // resolveStrategySelection returns the explicit strategy sent to the server,
 // defaulting to adopt_with_request when no choice has been saved yet.
 export function resolveStrategySelection(choice: AdoptionStrategy | undefined): AdoptionStrategy {

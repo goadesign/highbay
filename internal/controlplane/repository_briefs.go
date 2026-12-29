@@ -273,7 +273,11 @@ func (c *ControlPlane) setFirstUseScope(
 			// The migration may change the code the proposal or agreement
 			// was made on. Discover starts the same migration without a
 			// request once its blockers, refused above, are clear.
-			return briefRecord{}, false, genhighbay.MakeConflict(errors.New(cardKeepsImports))
+			refusal := cardKeepsDesign
+			if importCheck != nil {
+				refusal = cardKeepsImports
+			}
+			return briefRecord{}, false, genhighbay.MakeConflict(errors.New(refusal))
 		}
 		adoption := reading.adoption
 		if !c.briefActions(brief, reading, nil).Start {

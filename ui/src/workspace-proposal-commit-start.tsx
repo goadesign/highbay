@@ -3,7 +3,7 @@
 import React from "react";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/adoption-panel";
 import {
-  adoptionReadinessBadge, currentServiceImports, firstUseBuildAdmitted, needsAdoptionStrategy, needsServiceChoice,
+  adoptionReadinessBadge, currentServiceImports, firstUseBuildAdmitted, includedStrategyEffect, needsAdoptionStrategy, needsServiceChoice,
   repositorySetupHeading, shortCommit, type AdoptionService,
 } from "./domain/adoption";
 import { designStartNotice } from "./domain/start-notice";
@@ -124,26 +124,15 @@ export function WorkspaceProposalCommitStart({
   const resolvedService = !showServiceChoice ? undefined
     : packages.length === 0 ? { type: "new_service" as const, value: {} }
     : serviceStillAvailable ? chosenService : undefined;
-  // This page repeats only a saved choice to design with the request. Any
-  // other choice for a module outside the Golden Path belongs to Discover.
-  const needsStrategy = needsAdoptionStrategy(workspaceAdoption);
-  const strategy = needsStrategy && brief.delivery?.strategy === "adopt_with_request" ? "adopt_with_request" : undefined;
-  if (needsStrategy && strategy === undefined) {
-    return (
-      <div className="brief-delivery">
-        <strong>{heading}</strong>
-        <p>
-          Before the Architect can use commit <code title={currentCommit}>{currentShort}</code>, choose in Discover where Highbay should start. This {preservedSubject} stays unchanged.
-        </p>
-        <div className="workspace-actions">
-          <WorkspaceLink variant={leadAction ? "primary" : "accent"} address={{ kind: "change", id: changeID, discover: true }}
-            onNavigate={onNavigate}>
-            Choose in Discover
-          </WorkspaceLink>
-        </div>
-      </div>
-    );
-  }
+  // The page says what Start adds before the press, unless the person already
+  // chose it.
+  const strategy = needsAdoptionStrategy(workspaceAdoption) ? "adopt_with_request" : undefined;
+  const strategyEffect = strategy === undefined || brief.delivery?.strategy === strategy ? undefined
+    : includedStrategyEffect(workspaceAdoption.repository.class);
+  // The general heading already names the current commit.
+  const headingNamesCurrent = !differentCommit && review === undefined && !["retry_design_dependencies",
+    "retry_service_imports", "send_request"].includes(workspaceAdoption.next_action);
+  const currentName = headingNamesCurrent ? "this commit" : <>commit <code title={currentCommit}>{currentShort}</code></>;
   const notice = designStartNotice(workspaceAdoption, { carded: true });
   const checksAlreadyPassed = review === undefined && workspaceAdoption.next_action === "send_request";
   const actionLabel = workspaceAdoption.next_action === "retry_design_dependencies"
@@ -183,11 +172,12 @@ export function WorkspaceProposalCommitStart({
             </>
           ) : (
             <>
-              Checking commit <code title={currentCommit}>{currentShort}</code> lets the Architect use it for pending work while keeping this {preservedSubject} unchanged.
+              Checking {currentName} lets the Architect use it for pending work while keeping this {preservedSubject} unchanged.
             </>
           )}
         </p>
       )}
+      {strategyEffect === undefined ? null : <p>{strategyEffect}</p>}
       {!showServiceChoice && brief.delivery?.service !== undefined ? (
         <p>The current checkout has a serving entry point, so the earlier service choice no longer applies.</p>
       ) : null}

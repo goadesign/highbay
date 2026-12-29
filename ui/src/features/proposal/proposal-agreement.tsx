@@ -28,8 +28,8 @@ export type { AgreementArchitecture };
 // agreement: start a new build, add to the open build, or save agreement alone.
 export type AgreementBuildEffect = "start_build" | "update_build" | "agree_only";
 
-// ProgramRequest is the earlier request that chose an existing program this
-// proposal changes. resume is present only while the exact agreement this
+// ProgramRequest is the earlier request that chose the existing program holding
+// Agree, when this workspace lists it. resume is present only while the exact agreement this
 // proposal builds on is set aside.
 export interface ProgramRequest {
   title: string;
@@ -61,9 +61,6 @@ export interface ProposalAgreementProps {
     onAskArchitect?: () => void;
   };
   blocker?: { message: string; onOpenChecks?: React.MouseEventHandler<HTMLButtonElement>; programRequest?: ProgramRequest };
-  // programRequest is the earlier request that chose the existing program
-  // holding Agree, when this workspace lists it.
-  programRequest?: ProgramRequest;
   architecture?: AgreementArchitecture;
   launchUnavailable: boolean;
   launchChoices: React.ReactNode;
@@ -81,8 +78,6 @@ export interface ProposalAgreementProps {
   request: WorkspaceRequest;
   // waiting holds, in design order, the earlier requests Agree waits for.
   waiting: Omit<EarlierRequestStates, "included">;
-  // onRequestUpdate drafts the change request this design needs for Agree.
-  onRequestUpdate?: () => void;
   holdFirst: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
   onAgree: (waivedReviewID?: string, keepArchitecture?: boolean) => void;
@@ -118,7 +113,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const {
     state, reviewID, reviewStatus, reviewDelivery, prominent, availability, pending, admission, blocker, architecture,
     launchUnavailable, launchChoices, buildEffect, includes, coverage, newServiceCode, waiting,
-    holdFirst, onNavigate, onAgree, onHold, onRequestUpdate, walkAction, moreActions, reassurance, request,
+    holdFirst, onNavigate, onAgree, onHold, walkAction, moreActions, reassurance, request,
   } = props;
   const { flows, changeID, revision, saved, walk } = coverage;
   // Explicit architecture consent stays strictly in memory for the exact
@@ -189,7 +184,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
         {title ?? <code>{changeID}</code>}
       </WorkspaceLink>)}
     </div>}
-    <EarlierRequestBlockers waiting={waiting} ids={earlierIDs} onNavigate={onNavigate} onRequestUpdate={onRequestUpdate} />
+    <EarlierRequestBlockers waiting={waiting} ids={earlierIDs} onNavigate={onNavigate} />
   </>;
   const unfinishedFlows = agreementUnfinishedFlows({ ...props, state: effectiveState, blocker: effectiveBlocker });
   const qualifiers = flowTitleQualifiers(flows, (flow) => flow.key);

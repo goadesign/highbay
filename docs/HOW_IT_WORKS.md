@@ -462,8 +462,8 @@ remove the question or ask the Architect to restore your earlier choice.
 
 **Agree and build** also agrees each earlier proposal the design builds on,
 in order, when they are all ready. Otherwise the agreement lists what it waits
-for. When an earlier request changed after this design,
-**Request this update** asks the Architect to build on its current version.
+for. When an earlier request changed after this design, the agreement says so
+and links to that request's current version.
 When a request you already agreed to follows one you have not, **Agree first**
 names the request to agree to on its own. This proposal's agreement then
 includes both. **Already agreed** opens the agreement you made, even when a

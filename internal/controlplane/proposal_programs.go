@@ -71,6 +71,9 @@ type agreementPrograms struct {
 	// request is the change whose request chose the program that refusal
 	// describes. It is empty when Highbay cannot name one.
 	request string
+	// ownerActs reports that the owner can now take the step refusal gives, so
+	// the proposal belongs in Needs you.
+	ownerActs bool
 }
 
 // proposalPermission is what the project's Git history allowed one proposal to
@@ -323,14 +326,21 @@ func (c *ControlPlane) withdrawnAgreementProgram(
 		) {
 			return agreementPrograms{
 				request:     ref.ChangeID,
+				ownerActs:   true,
 				refusal:     fmt.Sprintf("To change the existing program %s, resume “%s”, which you set aside.", command, record.card.Summary),
 				pageRefusal: fmt.Sprintf("To change %s, resume the request you set aside.", command),
 			}, nil
 		}
-		return agreementPrograms{request: ref.ChangeID, refusal: fmt.Sprintf(
-			"This proposal changes the existing program %s as “%s” chose it, but that request was revised after this design.",
-			command, record.latest().card.Summary,
-		)}, nil
+		return agreementPrograms{
+			request: ref.ChangeID,
+			refusal: fmt.Sprintf(
+				"This proposal changes the existing program %s as “%s” chose it, but that request was revised after this design.",
+				command, record.latest().card.Summary,
+			),
+			pageRefusal: fmt.Sprintf(
+				"This proposal changes %s, but the request that chose it was revised after this design.", command,
+			),
+		}, nil
 	}
 	return agreementPrograms{refusal: "This proposal changes an existing program that no current request chose."}, nil
 }
@@ -359,36 +369,39 @@ func (c *ControlPlane) checkAgreementPrograms(
 }
 
 // unrelatedAgreementProgram explains a program whose request started again on
-// an unrelated branch. During setup, the page of that request's own proposal
-// offers a check of the current commit, so the owner can go back to the
-// proposal's branch. The caller must not hold the card lock.
+// an unrelated branch. During setup, the owner can start that request again
+// from any branch that contains the proposal's commit. The page shows the
+// message until then, including after the owner switches branches, so it never
+// says to switch. The caller must not hold the card lock.
 func (c *ControlPlane) unrelatedAgreementProgram(
 	ctx context.Context, grant proposalProgramGrant, revision storedRevision,
 ) (agreementPrograms, error) {
-	command, used := grant.location.Command, revision.madeFrom.projectCommit()[:7]
-	programs := agreementPrograms{request: grant.request.ChangeID}
-	if programs.request != revision.card.ChangeID {
-		programs.refusal = fmt.Sprintf(
-			"This proposal changes the existing program %s at commit %s, but the request that chose it now starts from commit %s on an unrelated branch.",
-			command, used, grant.start[:7],
-		)
-		return programs, nil
-	}
-	programs.refusal = fmt.Sprintf(
-		"This proposal changes the existing program %s at commit %s, but its request now starts from commit %s on an unrelated branch.",
-		command, used, grant.start[:7],
-	)
 	c.mu.RLock()
-	established, err := c.firstUseEnded(ctx)
+	chooser, found, err := c.cards.loadWorkflow(grant.request.ChangeID)
+	established, setupErr := c.firstUseEnded(ctx)
 	c.mu.RUnlock()
-	if err != nil {
+	if err := errors.Join(err, setupErr); err != nil {
 		return agreementPrograms{}, err
 	}
+	if !found {
+		return agreementPrograms{}, fmt.Errorf("read the request %s that chose an existing program", grant.request.ChangeID)
+	}
+	command, used := grant.location.Command, revision.madeFrom.projectCommit()[:7]
+	programs := agreementPrograms{request: grant.request.ChangeID, ownerActs: !established}
+	source, page := "its request", "This request was started again on an unrelated branch."
+	next := fmt.Sprintf("To change %s, start it again from a branch that contains this proposal's commit.", command)
+	if programs.request != revision.card.ChangeID {
+		source = fmt.Sprintf("the request that chose it, “%s”,", chooser.latest().card.Summary)
+		page = fmt.Sprintf("The request that chose %s was started again on an unrelated branch.", command)
+		next = "Open it, then start it again from a branch that contains this proposal's commit."
+	}
+	programs.refusal = fmt.Sprintf(
+		"This proposal changes the existing program %s at commit %s, but %s now starts from commit %s on an unrelated branch.",
+		command, used, source, grant.start[:7],
+	)
 	if !established {
-		programs.refusal += " Switch the project back to the proposal's branch, then check its commit on the proposal page."
-		programs.pageRefusal = fmt.Sprintf(
-			"This request now starts on an unrelated branch. To change %s, switch the project back to this proposal's branch, then check its commit here.", command,
-		)
+		programs.refusal += fmt.Sprintf(" Start that request again from a branch that contains commit %s.", used)
+		programs.pageRefusal = page + " " + next
 	}
 	return programs, nil
 }
@@ -405,6 +418,18 @@ func (programs agreementPrograms) blocker() *genhighbay.StudioAgreementBlocker {
 		blocker.TargetKey = &programs.request
 	}
 	return blocker
+}
+
+// ownerStep is the step the workspace asks the owner for, or empty. It stays
+// empty while the team still owes the proposal a repair or a check, because
+// the proposal page shows that work first.
+func (programs agreementPrograms) ownerStep(readiness *genhighbay.StudioAgreementReadiness) string {
+	if !programs.ownerActs || slices.ContainsFunc(readiness.Blockers, func(blocker *genhighbay.StudioAgreementBlocker) bool {
+		return blocker.Kind != "existing_program" && blocker.Kind != "architecture_choice"
+	}) {
+		return ""
+	}
+	return programs.refusal
 }
 
 // shows reports whether the owner can review the existing program of service.

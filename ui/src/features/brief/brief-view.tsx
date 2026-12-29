@@ -440,7 +440,7 @@ export function BriefView({
       ? "Your request is saved."
       : direction !== undefined ? "The Architect reported the scope and outcomes."
         : brief.architect_read_at !== undefined ? "The Architect read this request."
-        : sent ? "Sent to the Architect. It hasn’t been opened yet."
+        : sent ? hasDesign ? `This request uses commit ${shortCommit(delivery.commit)}. Starting there doesn’t change its design.` : "Sent to the Architect. It hasn’t been opened yet."
           : importReview !== undefined ? "Your request is saved."
           : canStartSaved ? `Saved. Choose ${startSavedLabel} to continue.`
             : adoptionLeads ? "Saved. Waiting for the repository checks."

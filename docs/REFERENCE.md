@@ -2412,8 +2412,8 @@ work, use the commit. It leaves the proposal or agreement unchanged and asks
 the Architect for no new draft. When the checks pass, the Architect hears
 from Highbay only when it was told to wait on the request, or when the change
 has a Design update or Skeptic finding waiting for it. Such a request cannot
-choose `migrate_first`; that returns
-`conflict` (`409`) naming
+choose `migrate_first`; that returns `conflict` (`409`). When a check found
+imports to review, the message names
 [**Fix imports first**](HOW_IT_WORKS.md#existing-go-and-goa-repositories) in
 Discover, which starts the same migration without a request when every
 finding is in a file a designed service owns.
@@ -3522,7 +3522,7 @@ for a proposal in `agreement.state`. The state is `ready`,
 | `architecture_evidence` | The first proposal on an authorized Goa commit omits a required system, service, or connection from its authored drawings, or the comparison could not finish. | `Ask the Architect to show …`, `Ask the Architect to check …`, or `Highbay could not finish checking …` |
 | `architecture_choice` | The proposal supplies the required views and its comparison found a gap in the original architecture or newly restricted imports in committed source. The owner must explicitly accept that evidence. | `Choose whether to include the architecture …` or `Review …` |
 | `architecture_repair` | A drawing review holds the original proposal while the owner reviews the drawings or the Architect refreshes the feature on the newly authorized checkout. The active review links the other change. | `This feature is waiting …`, `The Architect needs to refresh …`, or `The checkout changed …` |
-| `existing_program` | The proposal changes an existing program, but the request that chose it was set aside, revised, or started again on an unrelated branch. The proposal does not show that program's files until this is resolved. `target_key` is the change ID of the request that chose the program, when Highbay can name it. | `To change …`, `This request now starts on an unrelated branch. …`, `This proposal changes …` or `Highbay could not check the existing program …` |
+| `existing_program` | The proposal changes an existing program, but the request that chose it was set aside, revised, or started again on an unrelated branch. The proposal does not show that program's files until this is resolved. `target_key` is the change ID of the request that chose the program, when Highbay can name it. | `To change …`, `This request was started again on an unrelated branch. …`, `The request that chose …`, `This proposal changes …` or `Highbay could not check the existing program …` |
 | `decision` | A Decision on a finished flow has no answer, or its answer is not settled: `draft`, `pending_architect`, `options_updated`, or `superseded`. An answer is settled when it is `confirmed`, or `superseded` by another Decision whose answer is settled; an answer superseded by an unrelated edit (`intervening_edit`) is not. | `decision "<key>" (<prompt>) has no recorded answer; choose an option before confirming Agreement`, or a message naming the answer's state, such as `decision "<key>" options changed since your answer was recorded; reconfirm your choice before confirming Agreement` |
 | `review_note` | A `needs_decision` review note whose target did not change since the review has no settled Decision addressing it. | `Skeptic finding "<id>" (<title>) requires a decision before Agreement. Ask the Architect to link a Decision, then answer it.` |
 | `evaluation_failed` | The design evaluation failed. | `system design evaluation failed: …` |
