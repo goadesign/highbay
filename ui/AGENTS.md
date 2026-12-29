@@ -158,7 +158,10 @@ happening, whether they need to do anything, and what they can do if they want t
     design update notice beside Undo and links to changed content. Use links
     for destinations and disclosures for expandable content.
 11. **Same kind, same place, same look** across Discover, Design, Build, and
-    Validate for status, decisions, and agent activity.
+    Validate for status, decisions, and agent activity. Sibling views of the
+    same subject (such as Overview, Walk the design, and Needs you) share one
+    blocker and readiness presenter so blockers, ordering, and recovery actions
+    stay consistent across screens.
 12. **The person's words, no internal plumbing.** No revision hashes, IDs, raw
     handles, or internal state names. Every displayed string comes from
     Highbay's fixed wording, a value Highbay holds, or text a named agent writes
@@ -343,6 +346,11 @@ Run the build to enforce these boundaries and regenerate the embedded page.
 In tests that inspect live DOM nodes, assert a boolean comparison for node
 identity or exact absence (`null` or `undefined`). Give the assertion a message
 that names the expected behavior so failure output contains no live DOM tree.
+When a simulated controller call or hand-swapped snapshot could hide a wiring
+or lifecycle defect, test the flow through the rendered component's live
+callback and real state reader—covering the user action, the actual saved or
+observed state, and recovery on return (for example, switching to another
+commit and back clears a transient error instead of replaying it on return).
 
 For a journey change, check the rendered widescreen, desktop, and phone layouts
 in both themes. Inspect each final screen at reading size before hovering.
@@ -359,7 +367,12 @@ unexpected error notices, and verify that rendered contents fit inside their
 containers and viewport at reading size—even when the page itself does not
 scroll sideways—while allowing intended scrollable regions.
 
-For a recovery instruction, compare the requested values with the starting
-state, then follow the instruction through to the next usable action on the
-same saved work. For example, branch and commit advice must prompt a change
-the user can make from their current checkout.
+For a recovery instruction or rendered recovery action in an alert, tray, or
+banner, compare the requested values with the starting state, then follow the
+instruction through to the next usable action on the same saved work. For
+example, branch and commit advice must prompt a change the user can make from
+their current checkout, and a recovery link must not steer the person into a
+disabled control or guaranteed refusal. Add one focused proof per distinct
+recovery behavior across sibling views by extending its owning test, without
+adding redundant per-link journey tests or dropping tests of legitimate
+refusals.

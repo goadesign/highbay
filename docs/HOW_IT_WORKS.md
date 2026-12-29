@@ -755,6 +755,8 @@ channel, or **Discard draft** to remove the draft. The post quotes the question
 and links to the proposal you answered. Highbay notifies the Architect and
 anyone you mention in your answer, then opens the confirmed post in Project
 channel.
+If you saved a newer version of the draft in another tab, **Discard draft** keeps
+it and shows its words, so you can send or discard that version.
 If the browser cannot clear the draft after a confirmed send, the page shows
 the result and offers **Discard draft** again. Check Project channel before
 sending again if delivery was unconfirmed or the draft reappears after reopening.

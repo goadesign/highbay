@@ -1,6 +1,6 @@
 // The Design studio keeps every proposal tab, inline decision stepper, live
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
-import React, { useCallback, useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
 import {
   Button, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceReloadContext, WorkspaceStage,
@@ -222,6 +222,8 @@ export function ProposalView({
     };
   const { key: editingAnswer, later: laterAnswer, previous } = openEdit ?? {};
   const queueAnswerFocus = useAnswerEditorFocus(editingAnswer, receiptUpdate?.update_id);
+  // The browser holds the drafts, so a card that settles one asks for a new read.
+  const [, rereadDrafts] = useReducer((reads: number) => reads + 1, 0);
   const { carried, unplaced } = proposalAnswerDrafts(draftScope, changeID, revision.request_revision, showEarlierDrafts, questions);
   const stagedQuestion = questions.find((item) => {
     const key = answerStorage(item.key);
@@ -686,9 +688,9 @@ export function ProposalView({
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
     <EarlierCorrectionDrafts key={changeID} scope={draftScope} changeID={changeID} current={version} />
-    {unplaced.map(({ draft, removed }) => <UnsentAnswer key={JSON.stringify([draft.key, draft.stored])} draft={draft}
+    {unplaced.map(({ draft, removed }) => <UnsentAnswer key={draft.key} draft={draft}
       removed={removed} currentRevision={revision.request_revision} changeID={changeID}
-      disabled={disabled} onNavigate={onNavigate} onSend={onSendUnsentAnswer} />)}
+      disabled={disabled} onNavigate={onNavigate} onSend={onSendUnsentAnswer} onSettled={rereadDrafts} />)}
     {openCurrent === undefined && readAgreed === undefined && focusedReview === undefined ? null : (
       <div className="workspace-actions">
         {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}
