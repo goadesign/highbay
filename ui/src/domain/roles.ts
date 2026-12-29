@@ -495,11 +495,13 @@ export function firstTurnWithoutTools(name: string): string {
 }
 
 // onlyReviewHolds reports that nothing the team still owes holds Agree: an
-// active architecture choice, a separate repair, an existing program or the
-// Skeptic's review keeps the evaluated proposal and its diagram in view.
+// active architecture choice, a separate repair, an existing program, an
+// unreadable dependency comparison or the Skeptic's review keeps the evaluated
+// proposal and its diagram in view.
 export function onlyReviewHolds(blockers: readonly StudioAgreementBlocker[]): boolean {
   return blockers.length > 0 && blockers.every(({ kind }) => kind === "architecture_choice" ||
-    kind === "architecture_repair" || kind === "existing_program" || kind === "skeptic_running");
+    kind === "architecture_repair" || kind === "existing_program" ||
+    kind === "dependencies_unavailable" || kind === "skeptic_running");
 }
 
 // agreementBlockerPersonText writes the person's sentence for an Agreement

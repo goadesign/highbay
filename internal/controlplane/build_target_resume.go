@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	goa "goa.design/goa/v3/pkg"
 )
 
 // ResumeBuild opens the paused target to workers again. If the project has
@@ -63,7 +64,7 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 	if err != nil {
 		return buildTarget{}, false, genhighbay.MakeUnavailable(err)
 	}
-	repo, _, err := resolveStarterRepo(ctx, workspace)
+	repo, prefix, err := resolveStarterRepo(ctx, workspace)
 	if err != nil {
 		return buildTarget{}, false, genhighbay.MakeUnavailable(err)
 	}
@@ -80,13 +81,27 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 			"Switch the project to a branch that contains that commit, then resume the build."); err != nil {
 			return buildTarget{}, false, err
 		}
+		// A refused dependency check leaves the paused target available.
+		if err := c.checkBuildRuntimeDependencies(ctx, repo, prefix, commit, saved, revision); err != nil {
+			var refusal *goa.ServiceError
+			if errors.As(err, &refusal) && refusal.Name == "design_changed_outside" {
+				err = genhighbay.MakeConflict(errors.New(refusal.Message))
+			}
+			return buildTarget{}, false, err
+		}
 	}
 
+	observedBase := saved.CurrentBaseCommit()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	saved, _, err = c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
 		return buildTarget{}, false, err
+	}
+	if moved && observedBase != saved.CurrentBaseCommit() {
+		return buildTarget{}, false, genhighbay.MakeConflict(errors.New(
+			"The Build's dependency base changed while Highbay checked this commit. Reopen the Build, then resume.",
+		))
 	}
 	if err := checkProjectCheckout(ctx, repo, branch, commit); err != nil {
 		return buildTarget{}, false, err

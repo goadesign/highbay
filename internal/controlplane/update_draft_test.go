@@ -83,6 +83,68 @@ func TestUpdateDraftKeepsImportedProjectPackagesReadOnly(t *testing.T) {
 	assert.NoDirExists(t, filepath.Join(result.DraftFolder, "internal", "limits"))
 }
 
+// TestUpdateDraftKeepsProjectModuleChanges requires the committed exclusion
+// edits before advancing the draft basis, while keeping independent draft requirements.
+func TestUpdateDraftKeepsProjectModuleChanges(t *testing.T) {
+	t.Parallel()
+	const originalMod = "module example.com/shop\n\ngo 1.27.3\n\nrequire (\n" +
+		"\texample.com/alpha v1.0.0\n)\n" +
+		"\nexclude example.com/old v1.0.0\n"
+	const added = "exclude example.com/current v1.0.0"
+	const removed = "exclude example.com/old v1.0.0"
+	repo := realTempDir(t)
+	files := validWorkspaceStub("package design\n")
+	files["go.mod"] = originalMod
+	writeWorkspaceFiles(t, repo, files)
+	productionBuildGit(t, repo, "init", "--initial-branch=main")
+	productionBuildGit(t, repo, "add", "--", "go.mod", "go.sum", "design")
+	productionBuildGit(t, repo, "commit", "-m", "Save the original module")
+	before := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	cp := newControlPlane(t, Options{WorkspaceDir: repo})
+	guide := asCaller(cp.team.Owner, CallerGuide)
+	start, err := cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	require.Empty(t, start.ToCorrect)
+
+	projectMod := strings.Replace(originalMod, "alpha v1.0.0", "alpha v1.1.0", 1)
+	guideMod := strings.Replace(projectMod, "alpha v1.1.0\n", "alpha v1.1.0\n\texample.com/beta v1.1.0\n", 1)
+	projectMod = strings.Replace(projectMod, removed, added, 1)
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": projectMod})
+	productionBuildGit(t, repo, "commit", "-m", "Update the project requirement and exclusion", "--", "go.mod")
+	current := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	// A live edit puts the old exclusion back. The committed exclusion
+	// change still needs to reach the draft before its basis can advance.
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": strings.Replace(projectMod, added, removed, 1)})
+	writeWorkspaceFiles(t, start.DraftFolder, map[string]string{"go.mod": guideMod})
+
+	blocked, err := cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	require.Len(t, blocked.ToCorrect, 1)
+	assert.Equal(t, "go.mod", blocked.ToCorrect[0].Path)
+	assert.Equal(t, "draft_folder", blocked.ToCorrect[0].Folder)
+	assert.Contains(t, blocked.ToCorrect[0].Problem, added)
+	assert.Contains(t, blocked.ToCorrect[0].Problem, removed)
+	saved, _, err := cp.cards.loadMadeFrom()
+	require.NoError(t, err)
+	assert.Equal(t, before, saved.snapshot().projectCommit())
+	draftPath := filepath.Join(start.DraftFolder, "go.mod")
+	bytesBefore, err := os.ReadFile(draftPath)
+	require.NoError(t, err)
+	assert.Equal(t, guideMod, string(bytesBefore))
+
+	guideMod = strings.Replace(guideMod, removed, added, 1)
+	writeWorkspaceFiles(t, start.DraftFolder, map[string]string{"go.mod": guideMod})
+	updated, err := cp.UpdateDraft(guide)
+	require.NoError(t, err)
+	require.Empty(t, updated.ToCorrect, "an adjacent draft requirement can coexist with the project change")
+	saved, _, err = cp.cards.loadMadeFrom()
+	require.NoError(t, err)
+	assert.Equal(t, current, saved.snapshot().projectCommit())
+	bytesAfter, err := os.ReadFile(draftPath)
+	require.NoError(t, err)
+	assert.Equal(t, guideMod, string(bytesAfter), "UpdateDraft leaves manifest edits in the draft")
+}
+
 // TestUpdateDraftRule5Recovery replays all fourteen corrected-rule cases with
 // canonical Go files, real Git history, actual pending writes and UpdateDraft.
 func TestUpdateDraftRule5Recovery(t *testing.T) {

@@ -562,6 +562,7 @@ func EncodeConfirmIntentRequest(encoder func(*http.Request) goahttp.Encoder) fun
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeConfirmIntentResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -642,6 +643,20 @@ func DecodeConfirmIntentResponse(decoder func(*http.Response) goahttp.Decoder, r
 				return nil, goahttp.ErrValidationError("highbay", "confirm_intent", err)
 			}
 			return nil, NewConfirmIntentUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ConfirmIntentUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "confirm_intent", err)
+			}
+			err = ValidateConfirmIntentUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "confirm_intent", err)
+			}
+			return nil, NewConfirmIntentUnavailable(&body)
 		case http.StatusForbidden:
 			var (
 				body ConfirmIntentForbiddenResponseBody
@@ -21220,6 +21235,166 @@ func DecodeGetProposalCommandFileResponse(decoder func(*http.Response) goahttp.D
 	}
 }
 
+// BuildGetProposalDependencyFileRequest instantiates a HTTP request object
+// with method and path set to call the "highbay" service
+// "get_proposal_dependency_file" endpoint
+func (c *Client) BuildGetProposalDependencyFileRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		changeID        string
+		requestRevision string
+	)
+	{
+		p, ok := v.(*highbay.GetProposalDependencyFilePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "get_proposal_dependency_file", "*highbay.GetProposalDependencyFilePayload", v)
+		}
+		changeID = p.ChangeID
+		requestRevision = p.RequestRevision
+	}
+
+	rawPath := fmt.Sprintf("/changes/%v/revisions/%v/dependency-file", url.PathEscape(fmt.Sprint(changeID)), url.PathEscape(fmt.Sprint(requestRevision)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetProposalDependencyFileHighbayPath(changeID, requestRevision), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_proposal_dependency_file", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetProposalDependencyFileRequest returns an encoder for requests sent
+// to the highbay get_proposal_dependency_file server.
+func EncodeGetProposalDependencyFileRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetProposalDependencyFilePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_proposal_dependency_file", "*highbay.GetProposalDependencyFilePayload", v)
+		}
+		values := req.URL.Query()
+		values.Add("file", string(p.File))
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetProposalDependencyFileResponse returns a decoder for responses
+// returned by the highbay get_proposal_dependency_file endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeGetProposalDependencyFileResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - error: internal error
+func DecodeGetProposalDependencyFileResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_dependency_file", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_proposal_dependency_file", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetProposalDependencyFileResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_dependency_file", err)
+			}
+			err = ValidateGetProposalDependencyFileResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_dependency_file", err)
+			}
+			res := NewGetProposalDependencyFileFileChangeDetailOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GetProposalDependencyFileNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_dependency_file", err)
+			}
+			err = ValidateGetProposalDependencyFileNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_dependency_file", err)
+			}
+			return nil, NewGetProposalDependencyFileNotFound(&body)
+		case http.StatusForbidden:
+			var (
+				body GetProposalDependencyFileForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_dependency_file", err)
+			}
+			err = ValidateGetProposalDependencyFileForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_dependency_file", err)
+			}
+			return nil, NewGetProposalDependencyFileForbidden(&body)
+		case http.StatusConflict:
+			var (
+				body GetProposalDependencyFileConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_dependency_file", err)
+			}
+			err = ValidateGetProposalDependencyFileConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_dependency_file", err)
+			}
+			return nil, NewGetProposalDependencyFileConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetProposalDependencyFileUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_dependency_file", err)
+			}
+			err = ValidateGetProposalDependencyFileUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_proposal_dependency_file", err)
+			}
+			return nil, NewGetProposalDependencyFileUnavailable(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_proposal_dependency_file", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_proposal_dependency_file", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildStartArchitectureRepairRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service
 // "start_architecture_repair" endpoint
@@ -35960,6 +36135,30 @@ func unmarshalStudioAgreementBlockerResponseBodyToHighbayStudioAgreementBlocker(
 		Kind:      *v.Kind,
 		TargetKey: v.TargetKey,
 		Message:   *v.Message,
+	}
+
+	return res
+}
+
+// unmarshalComparedDependenciesResponseBodyToHighbayComparedDependencies
+// builds a value of type *highbay.ComparedDependencies from a value of type
+// *ComparedDependenciesResponseBody.
+func unmarshalComparedDependenciesResponseBodyToHighbayComparedDependencies(v *ComparedDependenciesResponseBody) *highbay.ComparedDependencies {
+	res := &highbay.ComparedDependencies{}
+	res.Files = make([]highbay.DependencyFile, len(v.Files))
+	for i, val := range v.Files {
+		res.Files[i] = highbay.DependencyFile(val)
+	}
+
+	return res
+}
+
+// unmarshalUnavailableDependencyComparisonResponseBodyToHighbayUnavailableDependencyComparison
+// builds a value of type *highbay.UnavailableDependencyComparison from a value
+// of type *UnavailableDependencyComparisonResponseBody.
+func unmarshalUnavailableDependencyComparisonResponseBodyToHighbayUnavailableDependencyComparison(v *UnavailableDependencyComparisonResponseBody) *highbay.UnavailableDependencyComparison {
+	res := &highbay.UnavailableDependencyComparison{
+		Reason: *v.Reason,
 	}
 
 	return res

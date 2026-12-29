@@ -697,6 +697,15 @@ or **Design doc** to read more about the design. Back returns to the link you
 opened and its place on the same revision. On the last flow of the current
 proposal, use the Agreement controls to decide what to build.
 
+When a proposal changes `go.mod` or adds checksums to `go.sum`, open the
+dependency comparison beside Agreement. It shows the versions in the project
+commit the Architect worked from and the changes the proposal asks you to
+accept. When Highbay cannot read that commit or its dependency files, restore
+them in the project checkout, then reopen the same proposal. If you commit
+a different `go.mod` after the proposal, Highbay may ask the Architect to
+update the same request and propose a revision before you can build from
+that commit.
+
 If Highbay marks the review **Review incomplete**, open the proposal
 from **Needs you** or **Work**. **Overview** shows how to connect the
 current Skeptic or offers **Retry review** for that revision. While the
@@ -840,8 +849,11 @@ verification suite, that suite supplies its scenarios. See
 
 **Pause** stops the workers Highbay started and keeps their work. If a worker
 is still running in your own terminal, Highbay shows it so you can stop it
-there. **Resume** continues from the saved work. If setup stopped halfway,
-**Retry build setup** retries the same accepted target.
+there. **Resume** continues from the saved work. If a newer project commit
+removed a dependency an earlier Builder target added, Build stays paused
+and names the changed file. Commit the required dependency before resuming
+this build. If setup stopped halfway, **Retry build setup** retries the
+same accepted target.
 
 If Highbay can't prepare the Tester's required tests, Build says what failed
 and what to fix first, such as downloading the test module's dependencies on

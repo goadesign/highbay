@@ -15,6 +15,8 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -394,6 +396,122 @@ func TestAddToBuildRefusesNonReadySelection(t *testing.T) {
 			assertNoBuildSaved(t, cp, tc.agreement.ChangeID)
 		})
 	}
+}
+
+// TestAddToBuildChecksTheGroupManifest keeps the paused build available when
+// the group's final agreement cannot use its project commit.
+func TestAddToBuildChecksTheGroupManifest(t *testing.T) {
+	t.Parallel()
+	opts := Options{
+		CardsDir: t.TempDir(), WorkspaceDir: t.TempDir(),
+		Verification: &VerificationConfig{RunsDir: t.TempDir()},
+	}
+	cp := newBuildControlPlane(t, opts)
+	owner := asCaller("alice@example.com", CallerUser)
+	repo := cp.currentWorkspaceDir()
+	mod, err := os.ReadFile(filepath.Join(repo, "go.mod"))
+	require.NoError(t, err)
+	beforeMod := string(mod) + "\n// Project module before the build.\n"
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": beforeMod})
+	productionBuildGit(t, repo, "commit", "-m", "Record the project's build dependencies", "--", "go.mod")
+
+	a := orderedAgreementFixture(t, cp, "a-refunds")
+	record := loadMetadataRecord(t, cp, a.ChangeID)
+	saved := numberedTargetFixture(t, cp, record.card, 1)
+	saved.Paused = true
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+	service := saved.Slices[0].ServiceKey
+	copy, err := testwriter.MakeCopy(t.Context(), repo, testwriter.BuilderSlotRole(0),
+		testwriter.SliceBranch(saved.Number, service), saved.CurrentBaseCommit())
+	require.NoError(t, err)
+	const workInProgress = "Work in progress\n"
+	writeWorkspaceFiles(t, copy.Project(), map[string]string{"notes.txt": workInProgress})
+	files := &genhighbay.ListBuildWorkingCopyFilesPayload{
+		TargetID: genhighbay.BuildTargetID(saved.Targets[0].ID), ServiceKey: service,
+	}
+	listing, err := cp.ListBuildWorkingCopyFiles(owner, files)
+	require.NoError(t, err)
+	require.Len(t, listing.Files, 1)
+	buildBefore := readBuildFile(t, cp, a.ChangeID)
+
+	// The first selected agreement replaces the build's existing request on
+	// the same source. Only the final agreement needs the newer go.mod.
+	prior := record.revisionInForce()
+	replacement := *record.card
+	replacement.Prompt += " Include online orders."
+	replacement.RequestRevision, err = computeCanonicalRevision(&replacement, record.owner, record.designCommit)
+	require.NoError(t, err)
+	record.card = &replacement
+	record.rememberDesign(prior)
+	saveMetadataRecord(t, cp, record)
+	first := buildAgreement{ChangeID: a.ChangeID, RequestRevision: replacement.RequestRevision}
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": string(mod) + "\n// New project dependencies.\n"})
+	productionBuildGit(t, repo, "commit", "-m", "Update project dependencies", "--", "go.mod")
+	final := orderedAgreementFixture(t, cp, "b-receipts", first)
+	selection := &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{first.reference(), final.reference()},
+		Base: genhighbay.NewActiveBuildStateCurrentTarget(&genhighbay.ActiveBuildStateBranchCurrentTarget{
+			TargetID: files.TargetID,
+		}),
+	}
+
+	// A missing Git blob is a retryable read failure, even when the saved
+	// commit names it. Restore it before retrying the same request.
+	blob := productionBuildGit(t, repo, "rev-parse", saved.Targets[0].ProjectCommit+":go.mod")
+	object := filepath.Join(repo, ".git", "objects", blob[:2], blob[2:])
+	require.NoError(t, os.Rename(object, object+".held"))
+	_, readErr := cp.AddToBuild(owner, selection)
+	require.NoError(t, os.Rename(object+".held", object))
+	require.Error(t, readErr)
+	assertRefused(t, readErr, "unavailable")
+	assert.Equal(t, buildBefore, readBuildFile(t, cp, a.ChangeID))
+
+	_, err = cp.AddToBuild(owner, selection)
+	require.Error(t, err)
+	assertRefusalSays(t, err, "design_changed_outside", "go.mod")
+	require.NoError(t, cp.Close())
+	cp = newBuildControlPlane(t, opts)
+	view, err := cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	require.NotNil(t, view.OpenBuild)
+	progress := view.OpenBuild.TargetProgress
+	require.NotNil(t, progress)
+	assert.Equal(t, files.TargetID, progress.Target.ID)
+	assert.True(t, progress.Paused)
+	assert.Equal(t, []*genhighbay.BuildAgreement{a.reference()}, progress.Target.Agreements)
+	assert.Equal(t, selection.Agreements, view.ReadyAgreements)
+	assert.Equal(t, buildBefore, readBuildFile(t, cp, a.ChangeID))
+	reopened, err := cp.GetBuildWorkingCopyFile(owner, &genhighbay.GetBuildWorkingCopyFilePayload{
+		TargetID: files.TargetID, ServiceKey: service, Revision: listing.Revision, File: gitPathKey("notes.txt"),
+	})
+	require.NoError(t, err)
+	text, ok := reopened.Current.Content.AsText()
+	require.True(t, ok)
+	assert.Equal(t, workInProgress, string(text))
+
+	// A later agreement that explicitly approves the exact go.mod already
+	// in the paused build can enter it, even when reviewed on another commit.
+	record = loadMetadataRecord(t, cp, final.ChangeID)
+	agreed := readDesignFixture(t, cp, record.designCommit)
+	agreed["go.mod"] = beforeMod
+	record.designCommit = saveDesignFixture(t, cp, agreed)
+	record.architecture.DesignDigest = designeval.SnapshotDigest(agreed)
+	record.dependencyReview, err = compareProposalDependencies(t.Context(), repo, record.madeFrom, agreed)
+	require.NoError(t, err)
+	record.card.RequestRevision, err = computeCanonicalRevisionWithEvidence(
+		record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil, record.dependencyReview, nil,
+	)
+	require.NoError(t, err)
+	saveMetadataRecord(t, cp, record)
+	compatible := buildAgreement{ChangeID: final.ChangeID, RequestRevision: record.card.RequestRevision}
+	selection.Agreements[1] = compatible.reference()
+	cp.workingCopyTurn <- struct{}{}
+	defer func() { <-cp.workingCopyTurn }()
+	added, err := cp.AddToBuild(owner, selection)
+	require.NoError(t, err)
+	assert.True(t, added.Paused)
+	assert.Equal(t, selection.Agreements, added.Target.Agreements)
+	assert.NotEqual(t, files.TargetID, added.Target.ID)
 }
 
 // TestBuildMembershipKeepsStoppedPredecessor checks the owner's latest target

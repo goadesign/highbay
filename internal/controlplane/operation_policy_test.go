@@ -507,6 +507,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"get_proposal_import_file":           {CallerUser},
 		"list_proposal_command_files":        {CallerUser},
 		"get_proposal_command_file":          {CallerUser},
+		"get_proposal_dependency_file":       {CallerUser},
 		"start_architecture_repair":          {CallerUser},
 		"abandon_architecture_repair":        {CallerUser},
 		"continue_after_architecture_repair": {CallerUser},

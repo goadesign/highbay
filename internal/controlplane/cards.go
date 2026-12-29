@@ -168,6 +168,8 @@ type (
 		// DesignDeps maps each loaded design module to "<version_or_replace>#<sum>",
 		// included in request_revision when non-empty.
 		DesignDeps map[string]string `json:"design_deps,omitempty"`
+		// DependencyReview binds the exact changed file versions to RequestRevision.
+		DependencyReview *savedDependencyReview `json:"dependency_review,omitempty"`
 		// Stories holds the evaluated domain Stories adopted for this card
 		// revision in declaration order.
 		Stories []designeval.StorySummary `json:"stories"`
@@ -254,6 +256,8 @@ type (
 		DesignCommit string `json:"design_commit,omitempty"`
 		// DesignDeps maps each loaded design module to "<version_or_replace>#<sum>".
 		DesignDeps map[string]string `json:"design_deps,omitempty"`
+		// DependencyReview binds the exact changed file versions to RequestRevision.
+		DependencyReview *savedDependencyReview `json:"dependency_review,omitempty"`
 		// Stories holds the proposal's evaluated domain Stories.
 		Stories []designeval.StorySummary `json:"stories"`
 		// Architecture is the evaluated topology, absent together with DesignCommit
@@ -515,6 +519,7 @@ func decodeRevision(
 	label, owner string,
 	saved *savedCard,
 	designCommit string,
+	dependencyReview *savedDependencyReview,
 	designDeps map[string]string,
 	savedStories []designeval.StorySummary,
 	skepticStatus string,
@@ -559,8 +564,8 @@ func decodeRevision(
 	if err := validateDesignPredecessors(saved.ChangeID, saved.BasedOn); err != nil {
 		return nil, nil, fmt.Errorf("change card %q has invalid earlier agreements: %w", label, err)
 	}
-	rev, err := computeRevisionWithArchitecture(
-		card, owner, designCommit, designDeps, stories, decisionAnswers, architecture,
+	rev, err := computeCanonicalRevisionWithEvidence(
+		card, owner, designCommit, designDeps, stories, decisionAnswers, dependencyReview, architecture,
 	)
 	if err != nil {
 		return nil, nil, err
@@ -612,6 +617,7 @@ func (s *cardStore) saveAt(record storedChangeCard, savedAt time.Time) error {
 		Owner:                   record.owner,
 		DesignCommit:            record.designCommit,
 		DesignDeps:              maps.Clone(record.designDeps),
+		DependencyReview:        record.dependencyReview,
 		Stories:                 persistedStories(record.card, record.stories),
 		Architecture:            record.architecture,
 		ArchitectureDigest:      record.architectureDigest,
@@ -704,6 +710,7 @@ func revisionFileOf(r storedRevision) *proposedFile {
 		Card:                 savedCardOf(r.card),
 		DesignCommit:         r.designCommit,
 		DesignDeps:           r.designDeps,
+		DependencyReview:     r.dependencyReview,
 		Stories:              persistedStories(r.card, r.stories),
 		Architecture:         r.architecture,
 		ArchitectureDigest:   r.architectureDigest,

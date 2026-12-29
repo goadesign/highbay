@@ -1655,6 +1655,20 @@ test("a build opens only when the workspace can show all exact agreements", asyn
   assert.deepEqual(structuredClone(partialReload), { message: "Highbay saved your agreement on earlier requests." },
     "partial-save reload keeps the truthful earlier-save note without repeating Reload");
 
+  const comparisonMessage = "Highbay couldn’t read the dependency comparison. Try again to review this proposal.";
+  const comparisonFailure = await confirmBuildAgreements(
+    async (op, payload) => {
+      if (op === "get_change") {
+        return { ok: true, result: { ...earlier, status: "needs_confirmation" } };
+      }
+      assert.equal(op, "confirm_intent");
+      assert.equal(payload.change_id, earlier.change_id, "the later Agreement is never sent after the failed read");
+      return { ok: false, kind: "server", status: 503, message: comparisonMessage, body: { name: "unavailable" } };
+    },
+    currentConfirm, [], [earlier], () => true,
+  );
+  assert.deepEqual(structuredClone(comparisonFailure), { message: comparisonMessage });
+
   const reloadAdmission = admissionNotice(request, reloadFailure);
   assert.equal(reloadAdmission.retry, false, "outdated-tab add_to_build refusal does not offer disabled Retry build now");
   assert.doesNotMatch(reloadAdmission.message, /Reload this page/,
@@ -35324,7 +35338,7 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
 
 // drawingReviewTestPage mounts the same Agreement and reload context used by
 // the proposal. Each test gets fresh DOM and React state.
-function drawingReviewTestPage() {
+function drawingReviewTestPage(extraExports = [], compiledCode = null) {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
@@ -35332,6 +35346,7 @@ function drawingReviewTestPage() {
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
   const { window } = dom;
   const { document } = window;
+  window.HTMLElement.prototype.scrollIntoView ??= () => {};
   const runtime = {
     window,
     document,
@@ -35343,17 +35358,21 @@ function drawingReviewTestPage() {
     Event: window.Event,
     MouseEvent: window.MouseEvent,
     KeyboardEvent: window.KeyboardEvent,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: (callback) => setTimeout(callback, 0),
+    cancelAnimationFrame: clearTimeout,
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, runtime);
 
-  const built = buildSync({
+  const code = compiledCode ?? buildSync({
     stdin: {
       contents: [
         `export { ProposalAgreement } from "./src/features/proposal/proposal-agreement.tsx";`,
         `export { agreementArchitectureForProposal } from "./src/features/proposal/proposal-architecture.tsx";`,
         `export { WorkspaceReloadContext } from "./src/ui/workspace-recovery.tsx";`,
+        ...extraExports,
       ].join("\n"),
       resolveDir: dirname,
       loader: "tsx",
@@ -35363,9 +35382,9 @@ function drawingReviewTestPage() {
     platform: "node",
     write: false,
     external: ["react", "react/jsx-runtime", "react-dom", "@xterm/*", "../model-viewer/model-viewer.js"],
-  });
+  }).outputFiles[0].text;
   const mod = { exports: {} };
-  vm.runInNewContext(built.outputFiles[0].text, {
+  vm.runInNewContext(code, {
     module: mod, exports: mod.exports, URLSearchParams, console,
     require: (id) => id.startsWith("@xterm/") || id.includes("model-viewer") ? {} : uiRequire(id),
     ...runtime,
@@ -35387,7 +35406,7 @@ function drawingReviewTestPage() {
     }
   };
   return {
-    React, window, document, host, root, findButton, cleanup, ...mod.exports,
+    React, window, document, host, root, findButton, cleanup, code, ...mod.exports,
     dialog: () => document.querySelector("dialog[open]"),
   };
 }
@@ -37491,4 +37510,205 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
     dom.window.close();
     Object.assign(globalThis, previous);
   }
+});
+
+test("proposal dependency review covers quiet unchanged state, shared side pane, error recovery, and unavailable blockers", async (t) => {
+  const extra = [
+    `export { ProposalView } from "./src/features/proposal/proposal-view.tsx";`,
+    `export { ROUTES } from "./src/types.ts";`,
+  ];
+  const reason = "Highbay couldn’t verify the dependency comparison. Ask the Architect to update the draft on the current project commit and propose a revision of this request.";
+  const detail = (before, after, patch) => ({
+    before: { content: { type: "text", value: before } },
+    after: { content: { type: "text", value: after } },
+    patch: { content: { type: "patch", value: patch } },
+  });
+  const goModDetail = detail(
+    "module example.com/billing\n\ngo 1.25\n",
+    "module example.com/billing\n\ngo 1.25\n\nrequire example.com/ledger v1.2.0\n",
+    "@@ -1,3 +1,5 @@\n module example.com/billing\n \n go 1.25\n+\n+require example.com/ledger v1.2.0\n",
+  );
+  const goSumDetail = detail(
+    "example.com/base v1.0.0 h1:base=\n",
+    "example.com/base v1.0.0 h1:base=\nexample.com/ledger v1.2.0 h1:ledger=\n",
+    "@@ -1 +1,2 @@\n example.com/base v1.0.0 h1:base=\n+example.com/ledger v1.2.0 h1:ledger=\n",
+  );
+  let compiledCode = null;
+
+  await t.test("ProposalAgreement quietness, shared side pane, focus return, reload, and failure recovery", async () => {
+    const page = drawingReviewTestPage(extra, compiledCode);
+    compiledCode = page.code;
+    const { React, document, root, findButton, cleanup, ProposalAgreement, WorkspaceReloadContext, ROUTES } = page;
+    assert.equal(ROUTES.get_proposal_dependency_file.decode(goModDetail), true);
+    assert.equal(ROUTES.get_proposal_dependency_file.decode(goSumDetail), true);
+    const reads = [];
+    let refreshes = 0;
+    let nextReply = null;
+    let held = null;
+    const request = async (op, payload, signal) => {
+      if (op === "list_proposal_command_files") {
+        reads.push(`${op}:${payload.service_key}`);
+        return { ok: true, result: { commit: "c".repeat(40), paths: ["cmd/api/main.go"] } };
+      }
+      if (op === "get_proposal_dependency_file") {
+        reads.push(`${op}:${payload.request_revision}:${payload.file}`);
+        if (held === "hold") return new Promise((resolve) => { held = { signal, resolve }; });
+        if (nextReply !== null) { const reply = nextReply; nextReply = null; return reply; }
+        return { ok: true, result: payload.file === "go.sum" ? goSumDetail : goModDetail };
+      }
+      throw new Error(`unexpected op ${op}`);
+    };
+    const btn = (label) => findButton(label, document);
+    const render = async (overrides = {}, reload = false) => {
+      const el = React.createElement(ProposalAgreement, {
+        state: "ready", prominent: true, availability: "available", launchUnavailable: false, launchChoices: null,
+        buildEffect: "start_build", includes: [], holdFirst: false, newServiceCode: [], waiting: drawingReviewWaiting,
+        onNavigate() {}, onAgree() {}, onRefreshProposal: () => { refreshes += 1; }, request,
+        coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-deps", revision: "rev-1" },
+        ...overrides,
+      });
+      await React.act(async () => root.render(
+        reload ? React.createElement(WorkspaceReloadContext.Provider, { value: { needed: true, reload() {} } }, el) : el,
+      ));
+    };
+    try {
+      for (const dependencyChanges of [undefined, { kind: "compared", files: [] }]) {
+        await render({ dependencyChanges });
+        assert.equal(btn("Review go.mod changes") === undefined, true, "unchanged proposal omits go.mod link");
+        assert.equal(btn("Review go.sum changes") === undefined, true, "unchanged proposal omits go.sum link");
+        assert.equal(btn("Review go.mod and go.sum changes") === undefined, true, "unchanged proposal omits combined link");
+        assert.equal(reads.length, 0);
+      }
+      for (const [files, label] of [[["go.mod"], "Review go.mod changes"], [["go.sum"], "Review go.sum changes"]]) {
+        await render({ dependencyChanges: { kind: "compared", files } });
+        assert.equal(btn(label) !== undefined, true, `renders exact label: ${label}`);
+        assert.equal(reads.length, 0);
+      }
+      await render({
+        dependencyChanges: { kind: "compared", files: ["go.mod", "go.sum"] },
+        newServiceCode: [{ service_key: "api", title: "API", implementation_dir: "services/api", command_dir: "cmd/api", code: "new", adopted_command_file_count: 1 }],
+      });
+      const opener = btn("Review go.mod and go.sum changes");
+      assert.equal(opener !== undefined, true, "renders combined dependency link");
+      await React.act(async () => { opener.click(); });
+      assert.equal(document.querySelectorAll(".dp").length, 1);
+      assert.equal(document.querySelector(".dp h2")?.textContent, "go.mod");
+      assert.match(document.querySelector(".dp")?.textContent ?? "", /require example\.com\/ledger v1\.2\.0/);
+      assert.equal(btn("Diff") !== undefined && btn("Before") !== undefined && btn("After") !== undefined, true, "renders FileReviewVersions tabs");
+
+      await React.act(async () => { btn("go.sum").click(); });
+      assert.equal(document.querySelector(".dp h2")?.textContent, "go.sum");
+      assert.match(document.querySelector(".dp")?.textContent ?? "", /h1:ledger=/);
+
+      held = "hold";
+      await React.act(async () => { btn("go.mod").click(); });
+      await React.act(async () => { btn("Browse 1 existing file").click(); });
+      assert.equal(held?.signal.aborted, true, "replacing side pane aborts pending dependency read");
+      assert.equal(document.querySelectorAll(".dp").length, 1);
+      assert.equal(document.querySelector(".dp h2")?.textContent, "Existing files in cmd/api");
+      held = null;
+
+      await React.act(async () => { opener.click(); });
+      await React.act(async () => { document.querySelector(".dp-close").click(); });
+      assert.equal(document.querySelectorAll(".dp").length, 0);
+      assert.equal(document.activeElement === opener, true, "Close returns focus to opener");
+
+      nextReply = { ok: false, kind: "server", status: 409, message: "the proposal changed; reopen it before reading dependency changes",
+        body: { id: "e1", name: "conflict", message: "the proposal changed", temporary: false, timeout: false, fault: false } };
+      await React.act(async () => { opener.click(); });
+      assert.match(document.querySelector(".dp [role=alert]")?.textContent ?? "", /the proposal changed/);
+      assert.equal(btn("Try again") === undefined, true, "409 conflict omits Try again");
+      const reopen = btn("Reopen current proposal");
+      assert.equal(reopen !== undefined, true, "409 conflict offers Reopen current proposal");
+      await React.act(async () => { reopen.click(); });
+      assert.equal(refreshes, 1);
+
+      nextReply = { ok: false, kind: "server", status: 503, message: reason,
+        body: { id: "e2", name: "unavailable", message: reason, temporary: true, timeout: false, fault: false } };
+      await React.act(async () => { btn("go.sum").click(); });
+      assert.match(document.querySelector(".dp [role=alert]")?.textContent ?? "", /couldn’t verify/);
+      await React.act(async () => { btn("Try again").click(); });
+      assert.equal(document.querySelector(".dp [role=alert]") === null, true, "503 alert clears after recovery");
+
+      nextReply = { ok: false, kind: "server", status: 403, message: "only the project owner can read this proposal comparison",
+        body: { id: "e3", name: "forbidden", message: "forbidden", temporary: false, timeout: false, fault: false } };
+      await React.act(async () => { btn("go.mod").click(); });
+      assert.match(document.querySelector(".dp [role=alert]")?.textContent ?? "", /project owner/);
+      assert.equal(btn("Try again") === undefined, true, "403 forbidden omits Try again");
+      assert.equal(btn("Reopen current proposal") === undefined, true, "403 forbidden omits Reopen current proposal");
+
+      await render({ dependencyChanges: { kind: "compared", files: ["go.mod", "go.sum"] },
+        coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-deps", revision: "rev-2" } });
+      assert.equal(document.querySelectorAll(".dp").length, 0, "revision change closes stale pane");
+
+      const beforeReload = reads.length;
+      await render({ dependencyChanges: { kind: "compared", files: ["go.mod"] } }, true);
+      assert.equal(btn("Agree and build").disabled, true);
+      await React.act(async () => { btn("Review go.mod changes").click(); });
+      assert.equal(reads.length, beforeReload + 1, "GET dependency review stays readable under reload");
+
+      for (const blocker of [{ message: reason }, undefined]) {
+        await render({ state: "blocked", blocker, dependencyChanges: { kind: "unavailable", reason } });
+        assert.equal((document.body.textContent.match(/Highbay couldn’t verify the dependency comparison/g) || []).length, 1);
+        assert.equal(btn("Agree and build").disabled, true);
+      }
+    } finally {
+      await cleanup();
+    }
+  });
+
+  await t.test("ProposalView keeps Walk reachable for sole dependencies_unavailable and joins Design checks alongside diagnostics", async () => {
+    const { React, document, root, findButton, cleanup, ProposalView } = drawingReviewTestPage(extra, compiledCode);
+    const btn = (label) => findButton(label, document);
+    const flow = { key: "create-refund", title: "Create refund", summary: "Refund a charge", complete: true,
+      steps: [], branches: [], examples: [{ key: "happy", title: "Happy path", outcome: "Refunded", complete: true }] };
+    const renderView = async (blockers, diagnostics = []) => {
+      const snapshot = {
+        subject_kind: "proposal", change_id: "chg-deps", request_revision: "rev-1",
+        refresh_state: diagnostics.length > 0 ? "succeeded_with_diagnostics" : "succeeded",
+        stale: false, baseline_layout_dirty: false, compared_with: "none", head_verified: true, layout_json: "{}", model_json: "{}",
+        areas: [], flows: [flow], proposal_flow_keys: ["create-refund"], decisions: [], decision_answers: [], decision_removals: [],
+        diagnostics, based_on: [], agreed_predecessors: [], defects_to_recheck: [], landscape_views: [], new_service_code: [],
+        pulse_pools: [], pulse_streams: [], service_contracts: [], services_views: [], system_context_views: [],
+        skeptic_findings: [], skeptic_status: "reviewed", trace_ticks: [], changes: [],
+        design_docs: { files: [], has_modular_index: false, service_docs: {}, decision_docs: {}, refs: [], markdown_files: {}, source_files: {} },
+        dependency_changes: { kind: "unavailable", reason }, agreement: { state: "blocked", blockers },
+      };
+      await React.act(async () => root.render(React.createElement(ProposalView, {
+        draftScope: "a".repeat(64), changeID: "chg-deps", snapshot, walkFlows: [flow], availability: "available",
+        draft: { choice: "", words: "" }, activeNote: null, designUpdates: [], questionsToAnswer: new Set(), deferred: false,
+        revision: { change_id: "chg-deps", status: "needs_confirmation", prompt: "Add refund ledger", summary: "Add refund ledger",
+          request_revision: "rev-1", based_on: [], question_carries: [], earlier_answer_reviews: [], earlier_example_reviews: [],
+          earlier_preserved_reviews: [], examples: [], preserved_behaviors: [], ambiguities: [], skeptic_status: "reviewed", skeptic_findings: [] },
+        original: React.createElement("p", null, "Add refund ledger"), prominentAgreement: true, writes: "available", feedback: null,
+        agreement: {
+          state: "blocked", availability: "available", dependencyChanges: snapshot.dependency_changes,
+          launchUnavailable: false, launchChoices: null, buildEffect: "start_build", includes: [], newServiceCode: [],
+          coverage: { flows: [flow], affectedFlowKeys: new Set(["create-refund"]), changeID: "chg-deps", revision: "rev-1" },
+          waiting: drawingReviewWaiting, holdFirst: false, request: async () => { throw new Error("unexpected"); }, onNavigate() {}, onAgree() {},
+        },
+        overviewAddress: { kind: "change", id: "chg-deps", proposal: { revision: "rev-1" } },
+        walkAddress: (walk) => ({ kind: "change", id: "chg-deps", proposal: { revision: "rev-1", walk } }),
+        designAddress: (position) => ({ kind: "change", id: "chg-deps", proposal: { revision: "rev-1", design: position } }),
+        onDecision() {}, onNavigate() {}, onToggleReview() {}, onRefresh() {}, onSubmitAnswer: async () => ({ ok: true }),
+        onClearAnswers() {}, onDecline() {}, onDefer() {}, onResume() {}, onRequestCorrection: async () => ({ ok: true }),
+      })));
+    };
+    try {
+      await renderView([{ kind: "dependencies_unavailable", message: reason }]);
+      assert.equal(btn("Agree and build")?.disabled, true);
+      assert.match(document.body.textContent, /Walk the design/);
+      assert.equal((document.body.textContent.match(/Highbay couldn’t verify the dependency comparison/g) || []).length, 1);
+
+      await renderView(
+        [{ kind: "missing_specification", target_key: "index", message: "Missing overview" }, { kind: "dependencies_unavailable", message: reason }],
+        [{ code: "missing_service_doc", target_key: "index", message: "missing overview" }],
+      );
+      await React.act(async () => { btn("View design checks").click(); });
+      assert.match(document.querySelector(".dp")?.textContent ?? "", /design overview document is missing/i);
+      assert.match(document.querySelector(".dp")?.textContent ?? "", /Highbay couldn’t verify the dependency comparison/);
+    } finally {
+      await cleanup();
+    }
+  });
 });

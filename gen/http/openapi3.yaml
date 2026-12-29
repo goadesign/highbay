@@ -10858,6 +10858,119 @@ paths:
                                 name: unavailable
                                 temporary: false
                                 timeout: false
+    /changes/{change_id}/revisions/{request_revision}/dependency-file:
+        get:
+            tags:
+                - highbay
+            summary: get_proposal_dependency_file highbay
+            description: Read the exact project and proposed versions and patch for one changed root Go module manifest in the owner's current proposal.
+            operationId: highbay#get_proposal_dependency_file
+            parameters:
+                - name: file
+                  in: query
+                  description: One of the dependency files listed on the proposal.
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: One of the dependency files listed on the proposal.
+                    example: go.sum
+                    enum:
+                        - go.mod
+                        - go.sum
+                  example: go.sum
+                - name: change_id
+                  in: path
+                  description: The owner's Change Card identifier.
+                  required: true
+                  schema:
+                    type: string
+                    description: The owner's Change Card identifier.
+                    example: 9p
+                    minLength: 1
+                  example: 9p
+                - name: request_revision
+                  in: path
+                  description: Exact saved proposal revision showing the changed file.
+                  required: true
+                  schema:
+                    type: string
+                    description: Exact saved proposal revision showing the changed file.
+                    example: "8"
+                    minLength: 1
+                  example: "8"
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FileChangeDetail'
+                            example:
+                                after:
+                                    content:
+                                        type: omitted
+                                        value: non_text
+                                before:
+                                    content:
+                                        type: omitted
+                                        value: non_text
+                                patch:
+                                    content:
+                                        type: metadata_only
+                                        value: {}
+                "403":
+                    description: 'forbidden: Only the project owner can read this comparison.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The change does not exist or the manifest has no proposed change.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The current proposal changed. Reopen it before reading this file.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: The saved dependency comparison could not be read.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
+                                temporary: false
+                                timeout: false
     /changes/{change_id}/studio/proposal-imports/file:
         get:
             tags:
@@ -16135,6 +16248,19 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'unavailable: Highbay could not read the saved dependency comparison for this proposal. No agreement was saved. Retry on the same proposal.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unavailable
                                 temporary: false
                                 timeout: false
     /changes/decline:
@@ -22639,16 +22765,16 @@ paths:
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 agreement:
                                     blockers:
-                                        - kind: existing_program
+                                        - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
-                                        - kind: existing_program
+                                        - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
-                                        - kind: existing_program
+                                        - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
-                                        - kind: existing_program
+                                        - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
                                     review_id: review_zzfyiqx5rzacotkkrchx27jrqz
@@ -23061,6 +23187,9 @@ paths:
                                 defects_to_recheck:
                                     - Ullam eaque nemo.
                                     - Provident corrupti reiciendis aut possimus possimus deserunt.
+                                dependency_changes:
+                                    kind: unavailable
+                                    reason: tz
                                 dependency_floor_block:
                                     modules:
                                         - floor: cs1
@@ -66007,7 +66136,7 @@ components:
                 kind:
                     type: string
                     description: Blocker category.
-                    example: existing_program
+                    example: defect
                     enum:
                         - pending_design_updates
                         - evaluation_not_run
@@ -66018,6 +66147,7 @@ components:
                         - architecture_repair
                         - existing_program
                         - diagnostic
+                        - dependencies_unavailable
                         - missing_specification
                         - missing_flow_or_example
                         - decision
@@ -66035,7 +66165,7 @@ components:
                     example: Eum recusandae cum magnam.
             description: One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.
             example:
-                kind: existing_program
+                kind: defect
                 message: h
                 target_key: Eum recusandae cum magnam.
             required:
@@ -66050,16 +66180,16 @@ components:
                         $ref: '#/components/schemas/StudioAgreementBlocker'
                     description: The conditions the owner and team must resolve before Agreement, in the order Highbay reports them. The pending review appears alone or alongside an architecture choice the owner can make in the same confirmation.
                     example:
-                        - kind: existing_program
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: existing_program
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: existing_program
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: existing_program
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
                 review_id:
@@ -66078,16 +66208,16 @@ components:
             description: Agreement readiness for a proposed Studio revision. State is ready when the list is empty, skeptic_running when only the independent review remains, and blocked when any other condition remains.
             example:
                 blockers:
-                    - kind: existing_program
+                    - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: existing_program
+                    - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: existing_program
+                    - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: existing_program
+                    - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
                 review_id: review_zzfyiqx5rzacotkkrchx27jrqz
@@ -70863,6 +70993,56 @@ components:
                     example:
                         - Ullam eaque nemo.
                         - Provident corrupti reiciendis aut possimus possimus deserunt.
+                dependency_changes:
+                    type: object
+                    description: For the project owner, the dependency comparison on the selected proposal or the reason it is unavailable. Absent outside a saved Studio proposal.
+                    example:
+                        kind: unavailable
+                        reason: tz
+                    anyOf:
+                        - type: object
+                          properties:
+                            files:
+                                type: array
+                                items:
+                                    type: string
+                                    description: A root Go module manifest whose proposed change the owner can open before Agreement.
+                                    example: go.sum
+                                    enum:
+                                        - go.mod
+                                        - go.sum
+                                description: Changed files in go.mod then go.sum order. An empty list means the comparison found no change.
+                                example:
+                                    - go.sum
+                                    - go.sum
+                                maxItems: 2
+                            kind:
+                                type: string
+                                enum:
+                                    - compared
+                          example:
+                            files:
+                                - go.sum
+                                - go.sum
+                          required:
+                            - files
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - unavailable
+                            reason:
+                                type: string
+                                description: What the owner needs to do to obtain a fresh comparison.
+                                example: t
+                                minLength: 1
+                          example:
+                            reason: t
+                          required:
+                            - reason
+                            - kind
                 dependency_floor_block:
                     $ref: '#/components/schemas/DependencyFloorBlock'
                 design_docs:
@@ -73812,16 +73992,16 @@ components:
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                 agreement:
                     blockers:
-                        - kind: existing_program
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: existing_program
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: existing_program
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: existing_program
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
                     review_id: review_zzfyiqx5rzacotkkrchx27jrqz
@@ -74234,6 +74414,9 @@ components:
                 defects_to_recheck:
                     - Ullam eaque nemo.
                     - Provident corrupti reiciendis aut possimus possimus deserunt.
+                dependency_changes:
+                    kind: unavailable
+                    reason: tz
                 dependency_floor_block:
                     modules:
                         - floor: cs1

@@ -448,7 +448,10 @@ func newProposalArchitectureFixture(t *testing.T, allowedPackages ...string) pro
 	}
 	cp := newControlPlane(t, Options{WorkspaceDir: repo})
 	owner := cp.team.Owner
-	card := saveDraftSourceCardFixture(t, cp, proposalFixtureChange, map[string]string{"docs/design/index.md": "# Orders\n"})
+	card := saveDraftSourceCardFixture(t, cp, proposalFixtureChange, map[string]string{
+		"docs/design/index.md": "# Orders\n",
+		"go.mod":               manifest,
+	})
 	record := loadMetadataRecord(t, cp, card.ChangeID)
 	record.baselineCommit = commit
 	record.madeFrom.Start.ProjectCommit = commit
@@ -508,8 +511,8 @@ func newProposalArchitectureFixture(t *testing.T, allowedPackages ...string) pro
 		require.NoError(t, err)
 		record.architectureReview = review
 		identity := review.revisionIdentity(commit)
-		revision, err := computeRevisionWithArchitecture(
-			record.card, owner, record.designCommit, record.designDeps, record.stories, nil, identity,
+		revision, err := computeCanonicalRevisionWithEvidence(
+			record.card, owner, record.designCommit, record.designDeps, record.stories, nil, nil, identity,
 		)
 		require.NoError(t, err)
 		card := *record.card

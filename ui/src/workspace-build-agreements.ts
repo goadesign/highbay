@@ -65,7 +65,8 @@ export function existingProgramBlocker(
 ): ProposalAgreementProps["blocker"] {
   const blockers = snapshot.agreement?.blockers ?? [];
   const blocker = blockers.find(({ kind }) => kind === "existing_program");
-  if (blocker === undefined || !onlyReviewHolds(blockers)) return undefined;
+  if (blocker === undefined || !onlyReviewHolds(blockers) ||
+    blockers.some(({ kind }) => kind === "dependencies_unavailable")) return undefined;
   const source = snapshot.based_on.find((item) => item.change_id === blocker.target_key);
   if (source?.state.kind === "agreed") {
     const { id, title, address } = agreementRow({ change_id: source.change_id, request_revision: source.state.agreed_revision });

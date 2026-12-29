@@ -1004,6 +1004,9 @@ type Service interface {
 	// current proposal's inspected commit. Only the project owner can read the
 	// file.
 	GetProposalCommandFile(context.Context, *GetProposalCommandFilePayload) (res *CheckedFileSource, err error)
+	// Read the exact project and proposed versions and patch for one changed root
+	// Go module manifest in the owner's current proposal.
+	GetProposalDependencyFile(context.Context, *GetProposalDependencyFilePayload) (res *FileChangeDetail, err error)
 	// Start the separate drawing review offered for the committed architecture.
 	// The original proposal waits for the drawing review and keeps the saved
 	// request and its evidence. Repeating the chosen offer returns the same linked
@@ -1143,7 +1146,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [167]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "refresh_drawing_review", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "prepare_tests_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "start_architecture_repair", "abandon_architecture_repair", "continue_after_architecture_repair", "list_proposal_import_files", "get_proposal_import_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [168]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "refresh_drawing_review", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "prepare_tests_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_proposal_dependency_file", "start_architecture_repair", "abandon_architecture_repair", "continue_after_architecture_repair", "list_proposal_import_files", "get_proposal_import_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -3118,6 +3121,14 @@ type CommittedFileChange struct {
 type ComparedCommits struct {
 }
 
+// The manifest comparison for this exact proposal revision. Open any listed
+// file to see the project version and the proposed change.
+type ComparedDependencies struct {
+	// Changed files in go.mod then go.sum order. An empty list means the
+	// comparison found no change.
+	Files []DependencyFile
+}
+
 // ConfigureModelPayload is the payload type of the highbay service
 // configure_model method.
 type ConfigureModelPayload struct {
@@ -3464,6 +3475,10 @@ type DependencyDownloadCheck struct {
 	// The optional local diagnostic to run in folder. It holds no setting values.
 	Command string
 }
+
+// A root Go module manifest whose proposed change the owner can open before
+// Agreement.
+type DependencyFile string
 
 // Go selected dependencies below the minimum versions Highbay needs to
 // evaluate this project's design.
@@ -4523,6 +4538,17 @@ type GetProposalCommandFilePayload struct {
 	ServiceKey string
 	// A module-relative path in this service's command file list.
 	Path string
+}
+
+// GetProposalDependencyFilePayload is the payload type of the highbay service
+// get_proposal_dependency_file method.
+type GetProposalDependencyFilePayload struct {
+	// The owner's Change Card identifier.
+	ChangeID string
+	// Exact saved proposal revision showing the changed file.
+	RequestRevision string
+	// One of the dependency files listed on the proposal.
+	File DependencyFile
 }
 
 // GetProposalImportFilePayload is the payload type of the highbay service
@@ -9088,6 +9114,9 @@ type StudioSnapshot struct {
 	// Server-evaluated Agreement gate readiness, present if and only if
 	// subject_kind is proposal.
 	Agreement *StudioAgreementReadiness
+	// For the project owner, the dependency comparison on the selected proposal or
+	// the reason it is unavailable. Absent outside a saved Studio proposal.
+	DependencyChanges DependencyChanges
 	// The reviewed architecture evidence for a proposal adopting a committed
 	// project.
 	ProposalArchitecture *ProposalArchitecture
@@ -10188,6 +10217,13 @@ type TraceTick struct {
 
 // An assigned worker has no session available to open or restart.
 type UnavailableBuildWorker struct {
+}
+
+// The project owner cannot agree to the dependency change because Highbay
+// could not establish the comparison for this proposal.
+type UnavailableDependencyComparison struct {
+	// What the owner needs to do to obtain a fresh comparison.
+	Reason string
 }
 
 // The caller cannot read the earlier request, and nothing more is said about
@@ -11482,6 +11518,11 @@ func MakeDraftedBeforeDrop(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "drafted_before_drop", false, false, false)
 }
 
+// MakeUnavailable builds a goa.ServiceError from an error.
+func MakeUnavailable(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "unavailable", false, false, false)
+}
+
 // MakeNoLiveTarget builds a goa.ServiceError from an error.
 func MakeNoLiveTarget(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "no_live_target", false, false, false)
@@ -11565,11 +11606,6 @@ func MakeBuildBranchMismatch(err error) *goa.ServiceError {
 // MakeDesignChangedOutside builds a goa.ServiceError from an error.
 func MakeDesignChangedOutside(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "design_changed_outside", false, false, false)
-}
-
-// MakeUnavailable builds a goa.ServiceError from an error.
-func MakeUnavailable(err error) *goa.ServiceError {
-	return goa.NewServiceError(err, "unavailable", false, false, false)
 }
 
 // MakeWorkingCopyBusy builds a goa.ServiceError from an error.
@@ -17622,6 +17658,32 @@ func validatejsonComparedCommitsTransport(value *jsonComparedCommitsTransport) (
 	return err
 }
 
+// jsonComparedDependenciesTransport stores JSON fields until they have been validated.
+type jsonComparedDependenciesTransport struct {
+	// Changed files in go.mod then go.sum order. An empty list means the
+	// comparison found no change.
+	Files []jsonDependencyFileTransport `json:"files"`
+}
+
+// validatejsonComparedDependenciesTransport checks decoded JSON before it becomes a service value.
+func validatejsonComparedDependenciesTransport(value *jsonComparedDependenciesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if len(value.Files) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", value.Files, len(value.Files), 2, false))
+	}
+	for _, e := range value.Files {
+		if !(string(e) == "go.mod" || string(e) == "go.sum") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.files[*]", string(e), []any{"go.mod", "go.sum"}))
+		}
+	}
+	return err
+}
+
 // jsonConfigureModelPayloadTransport stores JSON fields until they have been validated.
 type jsonConfigureModelPayloadTransport struct {
 	// Direct model provider name when configuring a direct provider; must be
@@ -18517,6 +18579,17 @@ func validatejsonDependencyDownloadCheckTransport(value *jsonDependencyDownloadC
 		if utf8.RuneCountInString(*value.Command) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.command", *value.Command, utf8.RuneCountInString(*value.Command), 1, true))
 		}
+	}
+	return err
+}
+
+// jsonDependencyFileTransport stores JSON fields until they have been validated.
+type jsonDependencyFileTransport string
+
+// validatejsonDependencyFileTransport checks decoded JSON before it becomes a service value.
+func validatejsonDependencyFileTransport(value jsonDependencyFileTransport) (err error) {
+	if !(string(value) == "go.mod" || string(value) == "go.sum") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"go.mod", "go.sum"}))
 	}
 	return err
 }
@@ -31255,8 +31328,8 @@ func validatejsonStudioAgreementBlockerTransport(value *jsonStudioAgreementBlock
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Kind != nil {
-		if !(*value.Kind == "pending_design_updates" || *value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_running" || *value.Kind == "evaluation_failed" || *value.Kind == "architecture_evidence" || *value.Kind == "architecture_choice" || *value.Kind == "architecture_repair" || *value.Kind == "existing_program" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "defect" || *value.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "existing_program", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*value.Kind == "pending_design_updates" || *value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_running" || *value.Kind == "evaluation_failed" || *value.Kind == "architecture_evidence" || *value.Kind == "architecture_choice" || *value.Kind == "architecture_repair" || *value.Kind == "existing_program" || *value.Kind == "diagnostic" || *value.Kind == "dependencies_unavailable" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "defect" || *value.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "existing_program", "diagnostic", "dependencies_unavailable", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if value.Message != nil {
@@ -33289,6 +33362,9 @@ type jsonStudioSnapshotTransport struct {
 	// Server-evaluated Agreement gate readiness, present if and only if
 	// subject_kind is proposal.
 	Agreement *jsonStudioAgreementReadinessTransport `json:"agreement,omitempty"`
+	// For the project owner, the dependency comparison on the selected proposal or
+	// the reason it is unavailable. Absent outside a saved Studio proposal.
+	DependencyChanges *jsonDependencyChangesTransport `json:"dependency_changes,omitempty"`
 	// The reviewed architecture evidence for a proposal adopting a committed
 	// project.
 	ProposalArchitecture *jsonProposalArchitectureTransport `json:"proposal_architecture,omitempty"`
@@ -33543,6 +33619,30 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 		if err2 := validatejsonStudioAgreementReadinessTransport(value.Agreement); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if value.DependencyChanges != nil {
+
+		if err2 := value.DependencyChanges.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.DependencyChanges.Kind()) {
+			case "compared":
+				actual, _ := value.DependencyChanges.AsCompared()
+				if actual != nil {
+					if err2 := validatejsonComparedDependenciesTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unavailable":
+				actual, _ := value.DependencyChanges.AsUnavailable()
+				if actual != nil {
+					if err2 := validatejsonUnavailableDependencyComparisonTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	if value.ProposalArchitecture != nil {
 		if err2 := validatejsonProposalArchitectureTransport(value.ProposalArchitecture); err2 != nil {
@@ -36816,6 +36916,28 @@ func validatejsonUnavailableBuildWorkerTransport(value *jsonUnavailableBuildWork
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// jsonUnavailableDependencyComparisonTransport stores JSON fields until they have been validated.
+type jsonUnavailableDependencyComparisonTransport struct {
+	// What the owner needs to do to obtain a fresh comparison.
+	Reason *string `json:"reason"`
+}
+
+// validatejsonUnavailableDependencyComparisonTransport checks decoded JSON before it becomes a service value.
+func validatejsonUnavailableDependencyComparisonTransport(value *jsonUnavailableDependencyComparisonTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
 	return err
 }
 
@@ -46522,6 +46644,22 @@ func validateFilePatchOriginal(value *FilePatch) (err error) {
 	return err
 }
 
+// validateComparedDependenciesOriginal checks the original typed value before JSON conversion.
+func validateComparedDependenciesOriginal(value *ComparedDependencies) (err error) {
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "value"))
+	}
+	if len(value.Files) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.files", value.Files, len(value.Files), 2, false))
+	}
+	for _, e := range value.Files {
+		if !(string(e) == "go.mod" || string(e) == "go.sum") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.files[*]", string(e), []any{"go.mod", "go.sum"}))
+		}
+	}
+	return err
+}
+
 // validateConfigureModelPayloadOriginal checks the original typed value before JSON conversion.
 func validateConfigureModelPayloadOriginal(value *ConfigureModelPayload) (err error) {
 	if value.Provider != nil {
@@ -46857,6 +46995,14 @@ func validateDeclineRevisionPayloadOriginal(value *DeclineRevisionPayload) (err 
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.request_revision", value.RequestRevision, "^[0-9a-f]{64}$"))
+	return err
+}
+
+// validateDependencyFileOriginal checks the original typed value before JSON conversion.
+func validateDependencyFileOriginal(value DependencyFile) (err error) {
+	if !(string(value) == "go.mod" || string(value) == "go.sum") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"go.mod", "go.sum"}))
+	}
 	return err
 }
 
@@ -50064,8 +50210,8 @@ func validateStudioDesignDiagnosticOriginal(value *StudioDesignDiagnostic) (err 
 
 // validateStudioAgreementBlockerOriginal checks the original typed value before JSON conversion.
 func validateStudioAgreementBlockerOriginal(value *StudioAgreementBlocker) (err error) {
-	if !(value.Kind == "pending_design_updates" || value.Kind == "evaluation_not_run" || value.Kind == "evaluation_running" || value.Kind == "evaluation_failed" || value.Kind == "architecture_evidence" || value.Kind == "architecture_choice" || value.Kind == "architecture_repair" || value.Kind == "existing_program" || value.Kind == "diagnostic" || value.Kind == "missing_specification" || value.Kind == "missing_flow_or_example" || value.Kind == "decision" || value.Kind == "review_note" || value.Kind == "defect" || value.Kind == "skeptic_running") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "existing_program", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+	if !(value.Kind == "pending_design_updates" || value.Kind == "evaluation_not_run" || value.Kind == "evaluation_running" || value.Kind == "evaluation_failed" || value.Kind == "architecture_evidence" || value.Kind == "architecture_choice" || value.Kind == "architecture_repair" || value.Kind == "existing_program" || value.Kind == "diagnostic" || value.Kind == "dependencies_unavailable" || value.Kind == "missing_specification" || value.Kind == "missing_flow_or_example" || value.Kind == "decision" || value.Kind == "review_note" || value.Kind == "defect" || value.Kind == "skeptic_running") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "existing_program", "diagnostic", "dependencies_unavailable", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 	}
 	if utf8.RuneCountInString(value.Message) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.message", value.Message, utf8.RuneCountInString(value.Message), 1, true))
@@ -51066,6 +51212,30 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+
+	if value.DependencyChanges.Kind() != "" {
+		if err2 := value.DependencyChanges.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.DependencyChanges.Kind()) {
+			case "compared":
+				actual, _ := value.DependencyChanges.AsCompared()
+				if actual != nil {
+					if err2 := validateComparedDependenciesOriginal(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unavailable":
+				actual, _ := value.DependencyChanges.AsUnavailable()
+				if actual != nil {
+					if err2 := validateUnavailableDependencyComparisonOriginal(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+	}
+
 	if value.ProposalArchitecture != nil {
 		if err2 := validateProposalArchitectureOriginal(value.ProposalArchitecture); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -51128,6 +51298,14 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 		if err2 := validateEmbeddedDesignChangesOriginal(value.EmbeddedDesignChanges); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return err
+}
+
+// validateUnavailableDependencyComparisonOriginal checks the original typed value before JSON conversion.
+func validateUnavailableDependencyComparisonOriginal(value *UnavailableDependencyComparison) (err error) {
+	if utf8.RuneCountInString(value.Reason) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reason", value.Reason, utf8.RuneCountInString(value.Reason), 1, true))
 	}
 	return err
 }
@@ -58527,6 +58705,171 @@ func (u *jsonDecisionStandingTransport) UnmarshalJSON(data []byte) error {
 		u.DecideInPredecessor = value
 	default:
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonDecisionStandingTransportKindOpen), string(jsonDecisionStandingTransportKindRecordedHere), string(jsonDecisionStandingTransportKindRecordedInProposal), string(jsonDecisionStandingTransportKindSettledInPredecessor), string(jsonDecisionStandingTransportKindChangedCommitment), string(jsonDecisionStandingTransportKindDecideInPredecessor)})
+	}
+	return u.Validate()
+}
+
+// jsonDependencyChangesTransport stores exactly one selected Goa OneOf branch.
+type jsonDependencyChangesTransport struct {
+	kind        jsonDependencyChangesTransportKind
+	Compared    *jsonComparedDependenciesTransport
+	Unavailable *jsonUnavailableDependencyComparisonTransport
+}
+
+// jsonDependencyChangesTransportKind identifies the selected branch of jsonDependencyChangesTransport.
+type jsonDependencyChangesTransportKind string
+
+const (
+	jsonDependencyChangesTransportKindCompared    jsonDependencyChangesTransportKind = "compared"
+	jsonDependencyChangesTransportKindUnavailable jsonDependencyChangesTransportKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u jsonDependencyChangesTransport) Kind() jsonDependencyChangesTransportKind {
+	return u.kind
+}
+
+// newjsonDependencyChangesTransportCompared creates jsonDependencyChangesTransport with its compared branch selected.
+func newjsonDependencyChangesTransportCompared(value *jsonComparedDependenciesTransport) jsonDependencyChangesTransport {
+	return jsonDependencyChangesTransport{kind: jsonDependencyChangesTransportKindCompared, Compared: value}
+}
+
+// AsCompared returns the compared branch when it is selected.
+func (u jsonDependencyChangesTransport) AsCompared() (_ *jsonComparedDependenciesTransport, ok bool) {
+	if u.kind != jsonDependencyChangesTransportKindCompared {
+		return
+	}
+	return u.Compared, true
+}
+
+// SetCompared selects the compared branch.
+func (u *jsonDependencyChangesTransport) SetCompared(value *jsonComparedDependenciesTransport) {
+	u.kind = jsonDependencyChangesTransportKindCompared
+	u.Compared = value
+}
+
+// newjsonDependencyChangesTransportUnavailable creates jsonDependencyChangesTransport with its unavailable branch selected.
+func newjsonDependencyChangesTransportUnavailable(value *jsonUnavailableDependencyComparisonTransport) jsonDependencyChangesTransport {
+	return jsonDependencyChangesTransport{kind: jsonDependencyChangesTransportKindUnavailable, Unavailable: value}
+}
+
+// AsUnavailable returns the unavailable branch when it is selected.
+func (u jsonDependencyChangesTransport) AsUnavailable() (_ *jsonUnavailableDependencyComparisonTransport, ok bool) {
+	if u.kind != jsonDependencyChangesTransportKindUnavailable {
+		return
+	}
+	return u.Unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch.
+func (u *jsonDependencyChangesTransport) SetUnavailable(value *jsonUnavailableDependencyComparisonTransport) {
+	u.kind = jsonDependencyChangesTransportKindUnavailable
+	u.Unavailable = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonDependencyChangesTransport) Validate() error {
+	switch u.kind {
+	case jsonDependencyChangesTransportKindCompared:
+		if u.Compared == nil {
+			return goa.MissingFieldError("value", "jsonDependencyChangesTransport")
+		}
+		return nil
+	case jsonDependencyChangesTransportKindUnavailable:
+		if u.Unavailable == nil {
+			return goa.MissingFieldError("value", "jsonDependencyChangesTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "jsonDependencyChangesTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(jsonDependencyChangesTransportKindCompared), string(jsonDependencyChangesTransportKindUnavailable)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonDependencyChangesTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonDependencyChangesTransportKindCompared:
+		value = u.Compared
+	case jsonDependencyChangesTransportKindUnavailable:
+		value = u.Unavailable
+	default:
+		return nil, fmt.Errorf("unexpected jsonDependencyChangesTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("jsonDependencyChangesTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonDependencyChangesTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "jsonDependencyChangesTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(jsonDependencyChangesTransportKindCompared):
+		var value *jsonComparedDependenciesTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDependencyChangesTransportKindCompared
+		u.Compared = value
+	case string(jsonDependencyChangesTransportKindUnavailable):
+		var value *jsonUnavailableDependencyComparisonTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonDependencyChangesTransportKindUnavailable
+		u.Unavailable = value
+	default:
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonDependencyChangesTransportKindCompared), string(jsonDependencyChangesTransportKindUnavailable)})
 	}
 	return u.Validate()
 }
@@ -86439,6 +86782,95 @@ func DecodeComparedCommits(data []byte) (out *ComparedCommits, err error) {
 	return out, nil
 }
 
+// EncodeComparedDependencies turns a service value into JSON using the field names in the Goa design.
+func EncodeComparedDependencies(in *ComparedDependencies) ([]byte, error) {
+	if err := checkComparedDependenciesValue(in); err != nil {
+		return nil, fmt.Errorf("encode ComparedDependencies JSON: %w", err)
+	}
+	if err := validateComparedDependenciesOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ComparedDependencies value: %w", err)
+	}
+	var body *jsonComparedDependenciesTransport
+	{
+		body = &jsonComparedDependenciesTransport{}
+		body.Files = make([]jsonDependencyFileTransport, len(in.Files))
+		for i, val := range in.Files {
+			body.Files[i] = jsonDependencyFileTransport(val)
+		}
+	}
+	if err := validatejsonComparedDependenciesTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ComparedDependencies JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ComparedDependencies JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateComparedDependenciesValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateComparedDependenciesValue(in *ComparedDependencies) error {
+	if err := checkComparedDependenciesValue(in); err != nil {
+		return fmt.Errorf("validate ComparedDependencies value: %w", err)
+	}
+	if err := validateComparedDependenciesOriginal(in); err != nil {
+		return fmt.Errorf("validate ComparedDependencies value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ComparedDependencies")
+	}
+
+	var body *jsonComparedDependenciesTransport
+	{
+		body = &jsonComparedDependenciesTransport{}
+		body.Files = make([]jsonDependencyFileTransport, len(in.Files))
+		for i, val := range in.Files {
+			body.Files[i] = jsonDependencyFileTransport(val)
+		}
+	}
+	if err := validatejsonComparedDependenciesTransport(body); err != nil {
+		return fmt.Errorf("validate ComparedDependencies value: %w", err)
+	}
+	return nil
+}
+
+// DecodeComparedDependencies checks JSON field names from the Goa design and returns a service value.
+func DecodeComparedDependencies(data []byte) (out *ComparedDependencies, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ComparedDependencies JSON: %w", err)
+	}
+	if err := validateComparedDependenciesJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ComparedDependencies JSON: %w", err)
+	}
+	var body *jsonComparedDependenciesTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ComparedDependencies JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ComparedDependencies JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ComparedDependencies JSON after first value: %w", err)
+	}
+	if err := validatejsonComparedDependenciesTransport(body); err != nil {
+		return out, fmt.Errorf("validate ComparedDependencies JSON: %w", err)
+	}
+	{
+		out = &ComparedDependencies{}
+		out.Files = make([]DependencyFile, len(body.Files))
+		for i, val := range body.Files {
+			out.Files[i] = DependencyFile(val)
+		}
+	}
+	return out, nil
+}
+
 // EncodeConfigureModelPayload turns a service value into JSON using the field names in the Goa design.
 func EncodeConfigureModelPayload(in *ConfigureModelPayload) ([]byte, error) {
 	if err := checkConfigureModelPayloadValue(in); err != nil {
@@ -88562,6 +88994,79 @@ func DecodeDependencyDownloadCheck(data []byte) (out *DependencyDownloadCheck, e
 			Folder:  *body.Folder,
 			Command: *body.Command,
 		}
+	}
+	return out, nil
+}
+
+// EncodeDependencyFile turns a service value into JSON using the field names in the Goa design.
+func EncodeDependencyFile(in DependencyFile) ([]byte, error) {
+	if err := checkDependencyFileValue(in); err != nil {
+		return nil, fmt.Errorf("encode DependencyFile JSON: %w", err)
+	}
+	if err := validateDependencyFileOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate DependencyFile value: %w", err)
+	}
+	var body jsonDependencyFileTransport
+	{
+		body = jsonDependencyFileTransport(in)
+	}
+	if err := validatejsonDependencyFileTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DependencyFile JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DependencyFile JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDependencyFileValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDependencyFileValue(in DependencyFile) error {
+	if err := checkDependencyFileValue(in); err != nil {
+		return fmt.Errorf("validate DependencyFile value: %w", err)
+	}
+	if err := validateDependencyFileOriginal(in); err != nil {
+		return fmt.Errorf("validate DependencyFile value: %w", err)
+	}
+
+	var body jsonDependencyFileTransport
+	{
+		body = jsonDependencyFileTransport(in)
+	}
+	if err := validatejsonDependencyFileTransport(body); err != nil {
+		return fmt.Errorf("validate DependencyFile value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDependencyFile checks JSON field names from the Goa design and returns a service value.
+func DecodeDependencyFile(data []byte) (out DependencyFile, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DependencyFile JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DependencyFile JSON: %w", err)
+	}
+	var body jsonDependencyFileTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DependencyFile JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DependencyFile JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DependencyFile JSON after first value: %w", err)
+	}
+	if err := validatejsonDependencyFileTransport(body); err != nil {
+		return out, fmt.Errorf("validate DependencyFile JSON: %w", err)
+	}
+	{
+		out = DependencyFile(body)
 	}
 	return out, nil
 }
@@ -127757,6 +128262,30 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 		if in.Agreement != nil {
 			body.Agreement = encodeStudioAgreementReadinessToStudioAgreementReadinessTransport(in.Agreement)
 		}
+		if in.DependencyChanges.Kind() != "" {
+			var dependencyChangesValue jsonDependencyChangesTransport
+			switch string(in.DependencyChanges.Kind()) {
+			case "compared":
+				actual, _ := in.DependencyChanges.AsCompared()
+				var obj *jsonComparedDependenciesTransport
+				if actual != nil {
+					obj = encodeComparedDependenciesToComparedDependenciesTransport(actual)
+				}
+				u := dependencyChangesValue
+				u.SetCompared((*jsonComparedDependenciesTransport)(obj))
+				dependencyChangesValue = u
+			case "unavailable":
+				actual, _ := in.DependencyChanges.AsUnavailable()
+				var obj *jsonUnavailableDependencyComparisonTransport
+				if actual != nil {
+					obj = encodeUnavailableDependencyComparisonToUnavailableDependencyComparisonTransport(actual)
+				}
+				u := dependencyChangesValue
+				u.SetUnavailable((*jsonUnavailableDependencyComparisonTransport)(obj))
+				dependencyChangesValue = u
+			}
+			body.DependencyChanges = &dependencyChangesValue
+		}
 		if in.ProposalArchitecture != nil {
 			body.ProposalArchitecture = encodeProposalArchitectureToProposalArchitectureTransport(in.ProposalArchitecture)
 		}
@@ -127975,6 +128504,30 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 		}
 		if in.Agreement != nil {
 			body.Agreement = encodeStudioAgreementReadinessToStudioAgreementReadinessTransport(in.Agreement)
+		}
+		if in.DependencyChanges.Kind() != "" {
+			var dependencyChangesValue jsonDependencyChangesTransport
+			switch string(in.DependencyChanges.Kind()) {
+			case "compared":
+				actual, _ := in.DependencyChanges.AsCompared()
+				var obj *jsonComparedDependenciesTransport
+				if actual != nil {
+					obj = encodeComparedDependenciesToComparedDependenciesTransport(actual)
+				}
+				u := dependencyChangesValue
+				u.SetCompared((*jsonComparedDependenciesTransport)(obj))
+				dependencyChangesValue = u
+			case "unavailable":
+				actual, _ := in.DependencyChanges.AsUnavailable()
+				var obj *jsonUnavailableDependencyComparisonTransport
+				if actual != nil {
+					obj = encodeUnavailableDependencyComparisonToUnavailableDependencyComparisonTransport(actual)
+				}
+				u := dependencyChangesValue
+				u.SetUnavailable((*jsonUnavailableDependencyComparisonTransport)(obj))
+				dependencyChangesValue = u
+			}
+			body.DependencyChanges = &dependencyChangesValue
 		}
 		if in.ProposalArchitecture != nil {
 			body.ProposalArchitecture = encodeProposalArchitectureToProposalArchitectureTransport(in.ProposalArchitecture)
@@ -128198,6 +128751,28 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 		}
 		if body.Agreement != nil {
 			out.Agreement = decodeStudioAgreementReadinessTransportToStudioAgreementReadiness(body.Agreement)
+		}
+		if body.DependencyChanges != nil {
+			switch string(body.DependencyChanges.Kind()) {
+			case "compared":
+				actual, _ := body.DependencyChanges.AsCompared()
+				var obj *ComparedDependencies
+				if actual != nil {
+					obj = decodeComparedDependenciesTransportToComparedDependencies(actual)
+				}
+				u := out.DependencyChanges
+				u.SetCompared((*ComparedDependencies)(obj))
+				out.DependencyChanges = u
+			case "unavailable":
+				actual, _ := body.DependencyChanges.AsUnavailable()
+				var obj *UnavailableDependencyComparison
+				if actual != nil {
+					obj = decodeUnavailableDependencyComparisonTransportToUnavailableDependencyComparison(actual)
+				}
+				u := out.DependencyChanges
+				u.SetUnavailable((*UnavailableDependencyComparison)(obj))
+				out.DependencyChanges = u
+			}
 		}
 		if body.ProposalArchitecture != nil {
 			out.ProposalArchitecture = decodeProposalArchitectureTransportToProposalArchitecture(body.ProposalArchitecture)
@@ -135933,7 +136508,7 @@ func DecodeTraceStepCue(data []byte) (out *TraceStepCue, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceStepCue JSON: %w", err)
 	}
-	if err := validateStudioSnapshotJSONValue17("", root, ""); err != nil {
+	if err := validateStudioSnapshotJSONValue19("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceStepCue JSON: %w", err)
 	}
 	var body *jsonTraceStepCueTransport
@@ -136049,7 +136624,7 @@ func DecodeTraceTick(data []byte) (out *TraceTick, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceTick JSON: %w", err)
 	}
-	if err := validateStudioSnapshotJSONValue15("", root, ""); err != nil {
+	if err := validateStudioSnapshotJSONValue17("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceTick JSON: %w", err)
 	}
 	var body *jsonTraceTickTransport
@@ -136153,6 +136728,89 @@ func DecodeUnavailableBuildWorker(data []byte) (out *UnavailableBuildWorker, err
 	}
 	{
 		out = &UnavailableBuildWorker{}
+	}
+	return out, nil
+}
+
+// EncodeUnavailableDependencyComparison turns a service value into JSON using the field names in the Goa design.
+func EncodeUnavailableDependencyComparison(in *UnavailableDependencyComparison) ([]byte, error) {
+	if err := checkUnavailableDependencyComparisonValue(in); err != nil {
+		return nil, fmt.Errorf("encode UnavailableDependencyComparison JSON: %w", err)
+	}
+	if err := validateUnavailableDependencyComparisonOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate UnavailableDependencyComparison value: %w", err)
+	}
+	var body *jsonUnavailableDependencyComparisonTransport
+	{
+		body = &jsonUnavailableDependencyComparisonTransport{
+			Reason: &in.Reason,
+		}
+	}
+	if err := validatejsonUnavailableDependencyComparisonTransport(body); err != nil {
+		return nil, fmt.Errorf("validate UnavailableDependencyComparison JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode UnavailableDependencyComparison JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateUnavailableDependencyComparisonValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateUnavailableDependencyComparisonValue(in *UnavailableDependencyComparison) error {
+	if err := checkUnavailableDependencyComparisonValue(in); err != nil {
+		return fmt.Errorf("validate UnavailableDependencyComparison value: %w", err)
+	}
+	if err := validateUnavailableDependencyComparisonOriginal(in); err != nil {
+		return fmt.Errorf("validate UnavailableDependencyComparison value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "UnavailableDependencyComparison")
+	}
+
+	var body *jsonUnavailableDependencyComparisonTransport
+	{
+		body = &jsonUnavailableDependencyComparisonTransport{
+			Reason: &in.Reason,
+		}
+	}
+	if err := validatejsonUnavailableDependencyComparisonTransport(body); err != nil {
+		return fmt.Errorf("validate UnavailableDependencyComparison value: %w", err)
+	}
+	return nil
+}
+
+// DecodeUnavailableDependencyComparison checks JSON field names from the Goa design and returns a service value.
+func DecodeUnavailableDependencyComparison(data []byte) (out *UnavailableDependencyComparison, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode UnavailableDependencyComparison JSON: %w", err)
+	}
+	if err := validateStudioSnapshotJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode UnavailableDependencyComparison JSON: %w", err)
+	}
+	var body *jsonUnavailableDependencyComparisonTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode UnavailableDependencyComparison JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode UnavailableDependencyComparison JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode UnavailableDependencyComparison JSON after first value: %w", err)
+	}
+	if err := validatejsonUnavailableDependencyComparisonTransport(body); err != nil {
+		return out, fmt.Errorf("validate UnavailableDependencyComparison JSON: %w", err)
+	}
+	{
+		out = &UnavailableDependencyComparison{
+			Reason: *body.Reason,
+		}
 	}
 	return out, nil
 }
@@ -147599,6 +148257,16 @@ func decodeComparedCommitsTransportToComparedCommits(v *jsonComparedCommitsTrans
 	return res
 }
 
+func decodeComparedDependenciesTransportToComparedDependencies(v *jsonComparedDependenciesTransport) *ComparedDependencies {
+	res := &ComparedDependencies{}
+	res.Files = make([]DependencyFile, len(v.Files))
+	for i, val := range v.Files {
+		res.Files[i] = DependencyFile(val)
+	}
+
+	return res
+}
+
 func decodeConfirmedAnswerTransportToConfirmedAnswer(v *jsonConfirmedAnswerTransport) *ConfirmedAnswer {
 	res := &ConfirmedAnswer{
 		ID:       *v.ID,
@@ -153651,6 +154319,14 @@ func decodeUnavailableBuildWorkerTransportToUnavailableBuildWorker(v *jsonUnavai
 	return res
 }
 
+func decodeUnavailableDependencyComparisonTransportToUnavailableDependencyComparison(v *jsonUnavailableDependencyComparisonTransport) *UnavailableDependencyComparison {
+	res := &UnavailableDependencyComparison{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+
 func decodeUnavailableEarlierRequestTransportToUnavailableEarlierRequest(v *jsonUnavailableEarlierRequestTransport) *UnavailableEarlierRequest {
 	res := &UnavailableEarlierRequest{}
 
@@ -157588,6 +158264,16 @@ func encodeCommittedFileChangeToCommittedFileChangeTransport(v *CommittedFileCha
 
 func encodeComparedCommitsToComparedCommitsTransport(v *ComparedCommits) *jsonComparedCommitsTransport {
 	res := &jsonComparedCommitsTransport{}
+
+	return res
+}
+
+func encodeComparedDependenciesToComparedDependenciesTransport(v *ComparedDependencies) *jsonComparedDependenciesTransport {
+	res := &jsonComparedDependenciesTransport{}
+	res.Files = make([]jsonDependencyFileTransport, len(v.Files))
+	for i, val := range v.Files {
+		res.Files[i] = jsonDependencyFileTransport(val)
+	}
 
 	return res
 }
@@ -166197,6 +166883,14 @@ func encodeTraceTickToTraceTickTransport(v *TraceTick) *jsonTraceTickTransport {
 
 func encodeUnavailableBuildWorkerToUnavailableBuildWorkerTransport(v *UnavailableBuildWorker) *jsonUnavailableBuildWorkerTransport {
 	res := &jsonUnavailableBuildWorkerTransport{}
+
+	return res
+}
+
+func encodeUnavailableDependencyComparisonToUnavailableDependencyComparisonTransport(v *UnavailableDependencyComparison) *jsonUnavailableDependencyComparisonTransport {
+	res := &jsonUnavailableDependencyComparisonTransport{
+		Reason: &v.Reason,
+	}
 
 	return res
 }
@@ -188850,6 +189544,66 @@ func validateCommittedFileChangeJSONValue7(path string, value any, description s
 	return nil
 }
 
+// validateComparedDependenciesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateComparedDependenciesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "files":
+			if err := validateComparedDependenciesJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Changed files in go.mod then go.sum order. An empty list means the comparison found no change.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"files",
+			})
+		}
+	}
+	return nil
+}
+
+// validateComparedDependenciesJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateComparedDependenciesJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateConfigureModelPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateConfigureModelPayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -206361,7 +207115,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "based_on":
-			if err := validateStudioSnapshotJSONValue19(
+			if err := validateStudioSnapshotJSONValue21(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.",
 			); err != nil {
@@ -206382,7 +207136,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "changes":
-			if err := validateStudioSnapshotJSONValue20(
+			if err := validateStudioSnapshotJSONValue22(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
 			); err != nil {
@@ -206396,30 +207150,37 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "decision_answers":
-			if err := validateStudioSnapshotJSONValue21(
+			if err := validateStudioSnapshotJSONValue23(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Revision-bound Decision answer records.",
 			); err != nil {
 				return err
 			}
 		case "decision_removals":
-			if err := validateStudioSnapshotJSONValue22(
+			if err := validateStudioSnapshotJSONValue24(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Previously accepted choices whose removal still needs a response.",
 			); err != nil {
 				return err
 			}
 		case "decisions":
-			if err := validateStudioSnapshotJSONValue23(
+			if err := validateStudioSnapshotJSONValue25(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All Decisions across Flows and which options this revision implements.",
 			); err != nil {
 				return err
 			}
 		case "defects_to_recheck":
-			if err := validateStudioSnapshotJSONValue24(
+			if err := validateStudioSnapshotJSONValue26(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.",
+			); err != nil {
+				return err
+			}
+		case "dependency_changes":
+			if err := validateStudioSnapshotJSONValue27(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "For the project owner, the dependency comparison on the selected proposal or the reason it is unavailable. Absent outside a saved Studio proposal.",
 			); err != nil {
 				return err
 			}
@@ -206438,7 +207199,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "diagnostics":
-			if err := validateStudioSnapshotJSONValue25(
+			if err := validateStudioSnapshotJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Structured system design evaluation diagnostics.",
 			); err != nil {
@@ -206452,7 +207213,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "flows":
-			if err := validateStudioSnapshotJSONValue3(
+			if err := validateStudioSnapshotJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared causal Flows.",
 			); err != nil {
@@ -206473,7 +207234,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "landscape_views":
-			if err := validateStudioSnapshotJSONValue4(
+			if err := validateStudioSnapshotJSONValue6(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Authored Landscape views that show a software system with a service container, in model order. Empty when no Landscape view shows such a system.",
 			); err != nil {
@@ -206494,7 +207255,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "new_service_code":
-			if err := validateStudioSnapshotJSONValue5(
+			if err := validateStudioSnapshotJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Locations the proposed design reserves for the Builder to write new service code. Empty when the proposal reserves none or the snapshot describes the current or agreed design.",
 			); err != nil {
@@ -206508,7 +207269,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "proposal_flow_keys":
-			if err := validateStudioSnapshotJSONValue6(
+			if err := validateStudioSnapshotJSONValue8(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Flows still present in the proposal that changed relative to its base, in Flow order. All Flows on an initial proposal and empty for repository_head.",
 			); err != nil {
@@ -206522,14 +207283,14 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "pulse_pools":
-			if err := validateStudioSnapshotJSONValue7(
+			if err := validateStudioSnapshotJSONValue9(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse worker pools.",
 			); err != nil {
 				return err
 			}
 		case "pulse_streams":
-			if err := validateStudioSnapshotJSONValue8(
+			if err := validateStudioSnapshotJSONValue10(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse event streams.",
 			); err != nil {
@@ -206571,21 +207332,21 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "service_contracts":
-			if err := validateStudioSnapshotJSONValue9(
+			if err := validateStudioSnapshotJSONValue11(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Per-service Contract Sheet summaries.",
 			); err != nil {
 				return err
 			}
 		case "services_views":
-			if err := validateStudioSnapshotJSONValue10(
+			if err := validateStudioSnapshotJSONValue12(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Authored Services views in model order. Empty when there is no Services view.",
 			); err != nil {
 				return err
 			}
 		case "skeptic_findings":
-			if err := validateStudioSnapshotJSONValue11(
+			if err := validateStudioSnapshotJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Server-owned Skeptic findings.",
 			); err != nil {
@@ -206613,14 +207374,14 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "system_context_views":
-			if err := validateStudioSnapshotJSONValue12(
+			if err := validateStudioSnapshotJSONValue15(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Authored System context views in model order. Empty when there is no System context view.",
 			); err != nil {
 				return err
 			}
 		case "trace_ticks":
-			if err := validateStudioSnapshotJSONValue14(
+			if err := validateStudioSnapshotJSONValue16(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Compiled Step-through TraceTicks across Flows, Branches, and Examples.",
 			); err != nil {
@@ -206641,6 +207402,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				"decision_removals",
 				"decisions",
 				"defects_to_recheck",
+				"dependency_changes",
 				"dependency_floor_block",
 				"design_docs",
 				"diagnostics",
@@ -206730,60 +207492,6 @@ func validateStudioSnapshotJSONValue13(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue19(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateEarlierRequestJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateStudioSnapshotJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue20(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateChangeCardJSONValue52(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateStudioSnapshotJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotJSONValue21(path string, value any, description string) error {
 	field := path
@@ -206801,7 +207509,7 @@ func validateStudioSnapshotJSONValue21(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateDecisionAnswerReceiptJSONValue3(
+		if err := validateEarlierRequestJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -206828,7 +207536,7 @@ func validateStudioSnapshotJSONValue22(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateDecisionRemovalJSONValue(
+		if err := validateChangeCardJSONValue52(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -206855,7 +207563,7 @@ func validateStudioSnapshotJSONValue23(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateRevisionDecisionJSONValue(
+		if err := validateDecisionAnswerReceiptJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -206879,7 +207587,10 @@ func validateStudioSnapshotJSONValue24(path string, value any, description strin
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
+		if item == nil {
+			continue
+		}
+		if err := validateDecisionRemovalJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -206906,7 +207617,7 @@ func validateStudioSnapshotJSONValue25(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateStoryRefreshJSONValue5(
+		if err := validateRevisionDecisionJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -206916,8 +207627,8 @@ func validateStudioSnapshotJSONValue25(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue3(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue26(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -206930,14 +207641,80 @@ func validateStudioSnapshotJSONValue3(path string, value any, description string
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioFlowJSONValue(
+		if err := validateAcceptanceExampleJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue27(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	discriminator, ok := typed["kind"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "compared":
+		return validateComparedDependenciesJSONValue(path, branch, "")
+	case "unavailable":
+		return validateStudioSnapshotJSONValue3(path, branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateStudioSnapshotJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the owner needs to do to obtain a fresh comparison.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+			})
 		}
 	}
 	return nil
@@ -206960,7 +207737,7 @@ func validateStudioSnapshotJSONValue4(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStudioModelViewJSONValue(
+		if err := validateStoryRefreshJSONValue5(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -206987,7 +207764,7 @@ func validateStudioSnapshotJSONValue5(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateServicePlacementJSONValue(
+		if err := validateStudioFlowJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207011,7 +207788,10 @@ func validateStudioSnapshotJSONValue6(path string, value any, description string
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
+		if item == nil {
+			continue
+		}
+		if err := validateStudioModelViewJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207038,7 +207818,7 @@ func validateStudioSnapshotJSONValue7(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStudioPulsePoolJSONValue(
+		if err := validateServicePlacementJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207062,10 +207842,7 @@ func validateStudioSnapshotJSONValue8(path string, value any, description string
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioPulseStreamJSONValue(
+		if err := validateAcceptanceExampleJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207092,7 +207869,7 @@ func validateStudioSnapshotJSONValue9(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStudioServiceContractJSONValue(
+		if err := validateStudioPulsePoolJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207119,7 +207896,7 @@ func validateStudioSnapshotJSONValue10(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateStudioModelViewJSONValue(
+		if err := validateStudioPulseStreamJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207146,7 +207923,7 @@ func validateStudioSnapshotJSONValue11(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateAgreementIndependentReviewJSONValue3(
+		if err := validateStudioServiceContractJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207200,7 +207977,7 @@ func validateStudioSnapshotJSONValue14(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateStudioSnapshotJSONValue15(
+		if err := validateAgreementIndependentReviewJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207217,62 +207994,21 @@ func validateStudioSnapshotJSONValue15(path string, value any, description strin
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
 	}
-	typed, ok := value.(map[string]any)
+	typed, ok := value.([]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "branch_label":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Selected authored Branch label; omitted for the trunk path.",
-			); err != nil {
-				return err
-			}
-		case "example_key":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Selected Example key (empty when stepping without an Example).",
-			); err != nil {
-				return err
-			}
-		case "flow_key":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Flow key.",
-			); err != nil {
-				return err
-			}
-		case "steps":
-			if err := validateStudioSnapshotJSONValue16(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Steps firing concurrently at this rank.",
-			); err != nil {
-				return err
-			}
-		case "tick_index":
-			if err := validateAgentPolicyJSONValue3(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Zero-based topological rank index.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"branch_label",
-				"example_key",
-				"flow_key",
-				"steps",
-				"tick_index",
-			})
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioModelViewJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -207325,6 +208061,101 @@ func validateStudioSnapshotJSONValue17(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "branch_label":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Selected authored Branch label; omitted for the trunk path.",
+			); err != nil {
+				return err
+			}
+		case "example_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Selected Example key (empty when stepping without an Example).",
+			); err != nil {
+				return err
+			}
+		case "flow_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Flow key.",
+			); err != nil {
+				return err
+			}
+		case "steps":
+			if err := validateStudioSnapshotJSONValue18(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Steps firing concurrently at this rank.",
+			); err != nil {
+				return err
+			}
+		case "tick_index":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Zero-based topological rank index.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"branch_label",
+				"example_key",
+				"flow_key",
+				"steps",
+				"tick_index",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue18(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateStudioSnapshotJSONValue19(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue19(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
 		case "area_key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -207333,7 +208164,7 @@ func validateStudioSnapshotJSONValue17(path string, value any, description strin
 				return err
 			}
 		case "c4_edge_keys":
-			if err := validateStudioSnapshotJSONValue18(
+			if err := validateStudioSnapshotJSONValue20(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All C4 relationship keys traversed by this step.",
 			); err != nil {
@@ -207389,8 +208220,8 @@ func validateStudioSnapshotJSONValue17(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue18(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue20(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -225046,6 +225877,48 @@ func checkComparedCommitsValue(in *ComparedCommits) error {
 	return nil
 }
 
+// checkComparedDependenciesValue checks text and cycles before conversion.
+func checkComparedDependenciesValue(in *ComparedDependencies) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkComparedDependenciesComparedDependenciesValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkComparedDependenciesComparedDependenciesValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkComparedDependenciesComparedDependenciesValue(in *ComparedDependencies, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		for index1, item1 := range in.Files {
+			_ = index1
+			_ = item1
+			if suffix, err := checkComparedDependenciesDependencyFileValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "files", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkComparedDependenciesDependencyFileValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkComparedDependenciesDependencyFileValue(in DependencyFile, active map[any]bool) (string, error) {
+	if !utf8.ValidString(string(in)) {
+		return "", fmt.Errorf("invalid UTF-8")
+	}
+	return "", nil
+}
+
 // checkConfigureModelPayloadValue checks text and cycles before conversion.
 func checkConfigureModelPayloadValue(in *ConfigureModelPayload) error {
 	if in == nil {
@@ -225884,6 +226757,15 @@ func checkDependencyDownloadCheckValue(in *DependencyDownloadCheck) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkChangeBuildDependencyDownloadCheckValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkDependencyFileValue checks text and cycles before conversion.
+func checkDependencyFileValue(in DependencyFile) error {
+	active := make(map[any]bool)
+	if suffix, err := checkComparedDependenciesDependencyFileValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -237027,6 +237909,22 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, active map[any]b
 		if suffix, err := checkStudioAgreementReadinessStudioAgreementReadinessValue(in.Agreement, active); err != nil {
 			return generatedJSONChildPath("", "agreement", false) + suffix, err
 		}
+		if branch1, ok := in.DependencyChanges.AsCompared(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkComparedDependenciesComparedDependenciesValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "dependency_changes", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.DependencyChanges.AsUnavailable(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if suffix, err := checkStudioSnapshotUnavailableDependencyComparisonValue(branch1, active); err != nil {
+				return generatedJSONChildPath("", "dependency_changes", false) + suffix, err
+			}
+		}
 		if suffix, err := checkProposalArchitectureProposalArchitectureValue(in.ProposalArchitecture, active); err != nil {
 			return generatedJSONChildPath("", "proposal_architecture", false) + suffix, err
 		}
@@ -237085,6 +237983,24 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, active map[any]b
 		}
 		if suffix, err := checkEmbeddedDesignChangesEmbeddedDesignChangesValue(in.EmbeddedDesignChanges, active); err != nil {
 			return generatedJSONChildPath("", "embedded_design_changes", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
+// checkStudioSnapshotUnavailableDependencyComparisonValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkStudioSnapshotUnavailableDependencyComparisonValue(in *UnavailableDependencyComparison, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Reason)) {
+			return generatedJSONChildPath("", "reason", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
 	return "", nil
@@ -239267,6 +240183,18 @@ func checkUnavailableBuildWorkerValue(in *UnavailableBuildWorker) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkBuildTargetProgressUnavailableBuildWorkerValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkUnavailableDependencyComparisonValue checks text and cycles before conversion.
+func checkUnavailableDependencyComparisonValue(in *UnavailableDependencyComparison) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkStudioSnapshotUnavailableDependencyComparisonValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

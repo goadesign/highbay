@@ -183,11 +183,13 @@ func computeAgreementFromWorkflow(
 	base storedRevision, workflow *evaluationWorkflow, assessment revisionDecisionAssessment,
 	baseline studioBaseline, serviceChanges []designeval.ServiceChange, refreshState string,
 	allDiagnostics []*genhighbay.StudioDesignDiagnostic,
-	updateBlocker *genhighbay.StudioAgreementBlocker,
+	additionalBlockers ...*genhighbay.StudioAgreementBlocker,
 ) *genhighbay.StudioAgreementReadiness {
 	blockers := []*genhighbay.StudioAgreementBlocker{}
-	if updateBlocker != nil {
-		blockers = append(blockers, updateBlocker)
+	for _, blocker := range additionalBlockers {
+		if blocker != nil {
+			blockers = append(blockers, blocker)
+		}
 	}
 	if baseline.repairBlocker != nil {
 		blockers = append(blockers, baseline.repairBlocker)

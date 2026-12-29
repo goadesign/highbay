@@ -698,6 +698,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           ? "The Architect needs to update the design before you can agree. You can also withdraw this request in History."
           : "Available when the Architect finishes your design update." }
         : currentDesign ? existingProgramBlocker(design.snapshot, earlierStates, setAsideAgreements, agreementRow, agreementAvailability) : undefined,
+      dependencyChanges: currentDesign ? design.snapshot.dependency_changes : undefined,
       architecture: agreementArchitectureForProposal({
         currentDesign, saved: shownVersion.saved, snapshot: design.snapshot, visit,
         designAddress: (position) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: position } }),
@@ -722,7 +723,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       includes,
       coverage: { flows: design.snapshot.flows, affectedFlowKeys: walkFlowKeys, changeID, ...shownVersion, walk },
       waiting,
-      request, onNavigate,
+      request, onNavigate, onRefreshProposal: () => void onRefresh(),
       holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
       onAgree: (waivedReviewID, keepArchitecture) => onAgreeProposal({
         ...confirmation, ...(keepArchitecture ? { keep_architecture: {} } : {}),

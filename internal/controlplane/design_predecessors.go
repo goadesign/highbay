@@ -350,7 +350,7 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 		return storedRevision{}, false, fmt.Errorf("read earlier architecture review: %w", err)
 	}
 	card, stories, err := decodeRevision(
-		record.card.ChangeID, record.owner, file.Card, file.DesignCommit, file.DesignDeps,
+		record.card.ChangeID, record.owner, file.Card, file.DesignCommit, file.DependencyReview, file.DesignDeps,
 		file.Stories, file.SkepticStatus, file.SkepticFindings, file.DecisionAnswers,
 		file.ArchitectureReview.revisionIdentity(file.BaselineCommit),
 	)
@@ -359,7 +359,8 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 	}
 	return storedRevision{
 		card: card, stories: stories, designCommit: file.DesignCommit, designDeps: file.DesignDeps,
-		architecture: file.Architecture, architectureDigest: file.ArchitectureDigest,
+		dependencyReview: file.DependencyReview,
+		architecture:     file.Architecture, architectureDigest: file.ArchitectureDigest,
 		madeFrom: file.MadeFrom, systemEval: file.SystemEval,
 		evaluation:     evaluationBinding{ref: file.Evaluation},
 		baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit, baselineEval: file.BaselineEval,

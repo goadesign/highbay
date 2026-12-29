@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|refresh-drawing-review|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|get-working-copy-update|get-working-copy-update-file|restore-missing-working-copy|resolve-working-copy-update|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|prepare-tests-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|start-architecture-repair|abandon-architecture-repair|continue-after-architecture-repair|list-proposal-import-files|get-proposal-import-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|retry-design-review|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|refresh-drawing-review|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|get-working-copy-update|get-working-copy-update-file|restore-missing-working-copy|resolve-working-copy-update|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|prepare-tests-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-proposal-dependency-file|start-architecture-repair|abandon-architecture-repair|continue-after-architecture-repair|list-proposal-import-files|get-proposal-import-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|retry-design-review|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -585,6 +585,11 @@ func ParseEndpoint(
 		highbayGetProposalCommandFileServiceKeyFlag      = new(cliStringFlag)
 		highbayGetProposalCommandFilePathFlag            = new(cliStringFlag)
 
+		highbayGetProposalDependencyFileFlags               = flag.NewFlagSet("get-proposal-dependency-file", flag.ExitOnError)
+		highbayGetProposalDependencyFileChangeIDFlag        = new(cliStringFlag)
+		highbayGetProposalDependencyFileRequestRevisionFlag = new(cliStringFlag)
+		highbayGetProposalDependencyFileFileFlag            = new(cliStringFlag)
+
 		highbayStartArchitectureRepairFlags        = flag.NewFlagSet("start-architecture-repair", flag.ExitOnError)
 		highbayStartArchitectureRepairBodyFlag     = new(cliStringFlag)
 		highbayStartArchitectureRepairChangeIDFlag = new(cliStringFlag)
@@ -896,6 +901,9 @@ func ParseEndpoint(
 	highbayGetProposalCommandFileFlags.Var(highbayGetProposalCommandFileRequestRevisionFlag, "request-revision", "Exact saved proposal revision before Agreement.")
 	highbayGetProposalCommandFileFlags.Var(highbayGetProposalCommandFileServiceKeyFlag, "service-key", "")
 	highbayGetProposalCommandFileFlags.Var(highbayGetProposalCommandFilePathFlag, "path", "")
+	highbayGetProposalDependencyFileFlags.Var(highbayGetProposalDependencyFileChangeIDFlag, "change-id", "The owner's Change Card identifier.")
+	highbayGetProposalDependencyFileFlags.Var(highbayGetProposalDependencyFileRequestRevisionFlag, "request-revision", "Exact saved proposal revision showing the changed file.")
+	highbayGetProposalDependencyFileFlags.Var(highbayGetProposalDependencyFileFileFlag, "file", "")
 	highbayStartArchitectureRepairFlags.Var(highbayStartArchitectureRepairBodyFlag, "body", "")
 	highbayStartArchitectureRepairFlags.Var(highbayStartArchitectureRepairChangeIDFlag, "change-id", "The Change Card whose proposal the owner is reviewing.")
 	highbayAbandonArchitectureRepairFlags.Var(highbayAbandonArchitectureRepairBodyFlag, "body", "")
@@ -1101,6 +1109,7 @@ func ParseEndpoint(
 	highbayGetRevisionRepositoryDocumentFlags.Usage = highbayGetRevisionRepositoryDocumentUsage
 	highbayListProposalCommandFilesFlags.Usage = highbayListProposalCommandFilesUsage
 	highbayGetProposalCommandFileFlags.Usage = highbayGetProposalCommandFileUsage
+	highbayGetProposalDependencyFileFlags.Usage = highbayGetProposalDependencyFileUsage
 	highbayStartArchitectureRepairFlags.Usage = highbayStartArchitectureRepairUsage
 	highbayAbandonArchitectureRepairFlags.Usage = highbayAbandonArchitectureRepairUsage
 	highbayContinueAfterArchitectureRepairFlags.Usage = highbayContinueAfterArchitectureRepairUsage
@@ -1616,6 +1625,9 @@ func ParseEndpoint(
 
 			case "get-proposal-command-file":
 				epf = highbayGetProposalCommandFileFlags
+
+			case "get-proposal-dependency-file":
+				epf = highbayGetProposalDependencyFileFlags
 
 			case "start-architecture-repair":
 				epf = highbayStartArchitectureRepairFlags
@@ -2142,6 +2154,9 @@ func ParseEndpoint(
 			case "get-proposal-command-file":
 				endpoint = c.GetProposalCommandFile()
 				data, err = highbayc.BuildGetProposalCommandFilePayload(highbayGetProposalCommandFileChangeIDFlag.value, highbayGetProposalCommandFileRequestRevisionFlag.value, highbayGetProposalCommandFileServiceKeyFlag.value, highbayGetProposalCommandFilePathFlag.value)
+			case "get-proposal-dependency-file":
+				endpoint = c.GetProposalDependencyFile()
+				data, err = highbayc.BuildGetProposalDependencyFilePayload(highbayGetProposalDependencyFileChangeIDFlag.value, highbayGetProposalDependencyFileRequestRevisionFlag.value, highbayGetProposalDependencyFileFileFlag.value)
 			case "start-architecture-repair":
 				endpoint = c.StartArchitectureRepair()
 				data, err = highbayc.BuildStartArchitectureRepairPayload(highbayStartArchitectureRepairBodyFlag.value, highbayStartArchitectureRepairChangeIDFlag.value)
@@ -2573,6 +2588,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-revision-repository-document: Read one regular Markdown reference from an owned design revision's saved repository baseline. The browser sends the baseline commit it saw so Highbay can refuse a read if the saved baseline changed.`)
 	fmt.Fprintln(os.Stderr, `    list-proposal-command-files: List the committed files in the existing command the selected service adopts in the current proposal. Only the project owner can read the list.`)
 	fmt.Fprintln(os.Stderr, `    get-proposal-command-file: Read one regular file from the selected service's adopted command at the current proposal's inspected commit. Only the project owner can read the file.`)
+	fmt.Fprintln(os.Stderr, `    get-proposal-dependency-file: Read the exact project and proposed versions and patch for one changed root Go module manifest in the owner's current proposal.`)
 	fmt.Fprintln(os.Stderr, `    start-architecture-repair: Start the separate drawing review offered for the committed architecture. The original proposal waits for the drawing review and keeps the saved request and its evidence. Repeating the chosen offer returns the same linked review while the proposal still waits for it.`)
 	fmt.Fprintln(os.Stderr, `    abandon-architecture-repair: Stop an unlanded drawing review and return the original proposal to its architecture choice. Set the drawing review aside in an open Build before abandoning it.`)
 	fmt.Fprintln(os.Stderr, `    continue-after-architecture-repair: Authorize a fresh proposal for the same feature when the separate drawing review has landed or been abandoned. Highbay checks the exact branch, commit and version the owner saw. The Architect must refresh the proposal there before the owner can agree.`)
@@ -5244,6 +5260,28 @@ func highbayGetProposalCommandFileUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-proposal-command-file --change-id \"cej\" --request-revision \"yu\" --service-key \"rg\" --path \"ztr\"")
+}
+
+func highbayGetProposalDependencyFileUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-proposal-dependency-file", os.Args[0])
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -request-revision STRING")
+	fmt.Fprint(os.Stderr, " -file STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read the exact project and proposed versions and patch for one changed root Go module manifest in the owner's current proposal.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: The owner's Change Card identifier.`)
+	fmt.Fprintln(os.Stderr, `    -request-revision STRING: Exact saved proposal revision showing the changed file.`)
+	fmt.Fprintln(os.Stderr, `    -file STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-proposal-dependency-file --change-id \"9p\" --request-revision \"8\" --file \"go.sum\"")
 }
 
 func highbayStartArchitectureRepairUsage() {

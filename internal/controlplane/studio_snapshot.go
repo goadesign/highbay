@@ -667,6 +667,27 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		res.RefreshState = storyRefreshStateSucceeded
 	}
 	if subjectKind == "proposal" && !historical {
+		var dependencyBlocker *genhighbay.StudioAgreementBlocker
+		if isLatest && targetRev.reviewsDependencies() {
+			review, err := c.readProposalDependencyChanges(ctx, wsDir, targetRev)
+			if err != nil {
+				recordProposalComparisonError(ctx, err, "read proposal dependency comparison")
+				dependencyBlocker = dependencyComparisonBlocker(targetRev, err)
+				if principal.Kind == CallerUser {
+					res.DependencyChanges = genhighbay.NewDependencyChangesUnavailable(
+						&genhighbay.UnavailableDependencyComparison{Reason: dependencyBlocker.Message},
+					)
+				}
+			} else if principal.Kind == CallerUser {
+				files := make([]genhighbay.DependencyFile, 0, len(review.Files))
+				for _, file := range review.Files {
+					files = append(files, file.Name)
+				}
+				res.DependencyChanges = genhighbay.NewDependencyChangesCompared(
+					&genhighbay.ComparedDependencies{Files: files},
+				)
+			}
+		}
 		res.ProposalArchitecture = proposalArchitecture
 		res.Agreement = computeAgreementFromWorkflow(
 			targetRev,
@@ -677,6 +698,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			res.RefreshState,
 			res.Diagnostics,
 			cmp.Or(architectureBlocker, record.designUpdateAgreementBlocker(), record.agreedObligationBlocker(), programs.blocker()),
+			dependencyBlocker,
 		)
 	}
 	populateStudioSnapshotChanges(res, targetRev, baseline.comparedWith, baseline.projectCommit, baseline.evaluation, baselineAuthored)

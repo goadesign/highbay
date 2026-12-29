@@ -237,10 +237,21 @@ func (c *ControlPlane) ReviseChange(
 	}
 	baselineCommit := latest.baselineCommit
 	baselineDesign, baselineEval := latest.baselineDesignCommit, latest.baselineEval
+	dependencyReview := latest.dependencyReview
 	if baselineCommit == "" && baselineEval != nil && latest.madeFrom != nil {
 		baselineCommit = latest.madeFrom.projectCommit()
 	}
 	if p.StoryRefreshOpID != nil {
+		dependencyReview = nil
+		if snapshot.systemEval != nil && snapshot.madeFrom != nil {
+			_, manifests := splitAuthoredAndManifests(snapshot.files, snapshot.entryDir)
+			dependencyReview, err = compareProposalDependencies(
+				ctx, c.currentWorkspaceDir(), snapshot.madeFrom, manifests,
+			)
+			if err != nil {
+				return nil, genhighbay.MakeUnprocessable(err)
+			}
+		}
 		target, err := c.proposalArchitectureTarget(ctx, brief, snapshot, latest.architectureReview)
 		if err != nil {
 			return nil, err
@@ -281,6 +292,7 @@ func (c *ControlPlane) ReviseChange(
 		card:                 revised,
 		designCommit:         latest.designCommit,
 		designDeps:           snapshot.designDeps,
+		dependencyReview:     dependencyReview,
 		stories:              snapshot.stories,
 		architecture:         snapshot.architecture,
 		systemEval:           snapshot.systemEval,
@@ -358,6 +370,7 @@ func (r storedChangeCard) revisionInForce() storedRevision {
 		card:                 r.card,
 		designCommit:         r.designCommit,
 		designDeps:           r.designDeps,
+		dependencyReview:     r.dependencyReview,
 		stories:              r.stories,
 		architecture:         r.architecture,
 		architectureDigest:   r.architectureDigest,
@@ -519,6 +532,7 @@ func (c *ControlPlane) saveRevision(
 		// omission preserves the complete latest group read under this lock.
 		latest := current.latest()
 		next.designCommit, next.designDeps, next.stories = latest.designCommit, latest.designDeps, latest.stories
+		next.dependencyReview = latest.dependencyReview
 		next.architecture, next.systemEval, next.madeFrom = latest.architecture, latest.systemEval, latest.madeFrom
 		next.architectureDigest, next.evaluation = latest.architectureDigest, latest.evaluation
 		next.baselineCommit, next.baselineDesignCommit, next.baselineEval = latest.baselineCommit, latest.baselineDesignCommit, latest.baselineEval
@@ -589,8 +603,8 @@ func (c *ControlPlane) saveRevision(
 			}
 		}
 	}
-	rev, err := computeRevisionWithArchitecture(
-		next.card, principal.ID, next.designCommit, next.designDeps, next.stories, nil,
+	rev, err := computeCanonicalRevisionWithEvidence(
+		next.card, principal.ID, next.designCommit, next.designDeps, next.stories, nil, next.dependencyReview,
 		next.architectureReview.revisionIdentity(next.baselineCommit),
 	)
 	if err != nil {
@@ -681,6 +695,7 @@ func (c *ControlPlane) saveRevision(
 		store:                c.cards,
 		designCommit:         next.designCommit,
 		designDeps:           next.designDeps,
+		dependencyReview:     next.dependencyReview,
 		stories:              next.stories,
 		architecture:         next.architecture,
 		architectureDigest:   next.architectureDigest,

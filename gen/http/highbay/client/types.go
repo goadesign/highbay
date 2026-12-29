@@ -4141,6 +4141,17 @@ type GetProposalCommandFileResponseBody struct {
 	Content *CheckedFileTextResponseBody `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
 }
 
+// GetProposalDependencyFileResponseBody is the type of the "highbay" service
+// "get_proposal_dependency_file" endpoint HTTP response body.
+type GetProposalDependencyFileResponseBody struct {
+	// The file in the earlier version.
+	Before *FileTextResponseBody `form:"before,omitempty" json:"before,omitempty" xml:"before,omitempty"`
+	// The file in the later version.
+	After *FileTextResponseBody `form:"after,omitempty" json:"after,omitempty" xml:"after,omitempty"`
+	// The changes from the earlier version to the later one.
+	Patch *FilePatchResponseBody `form:"patch,omitempty" json:"patch,omitempty" xml:"patch,omitempty"`
+}
+
 // StartArchitectureRepairResponseBody is the type of the "highbay" service
 // "start_architecture_repair" endpoint HTTP response body.
 type StartArchitectureRepairResponseBody struct {
@@ -4261,6 +4272,9 @@ type GetStudioSnapshotResponseBody struct {
 	// Server-evaluated Agreement gate readiness, present if and only if
 	// subject_kind is proposal.
 	Agreement *StudioAgreementReadinessResponseBody `form:"agreement,omitempty" json:"agreement,omitempty" xml:"agreement,omitempty"`
+	// For the project owner, the dependency comparison on the selected proposal or
+	// the reason it is unavailable. Absent outside a saved Studio proposal.
+	DependencyChanges *DependencyChangesResponseBody `form:"dependency_changes,omitempty" json:"dependency_changes,omitempty" xml:"dependency_changes,omitempty"`
 	// The reviewed architecture evidence for a proposal adopting a committed
 	// project.
 	ProposalArchitecture *ProposalArchitectureResponseBody `form:"proposal_architecture,omitempty" json:"proposal_architecture,omitempty" xml:"proposal_architecture,omitempty"`
@@ -4832,6 +4846,24 @@ type ConfirmIntentConflictResponseBody struct {
 // ConfirmIntentUnprocessableResponseBody is the type of the "highbay" service
 // "confirm_intent" endpoint HTTP response body for the "unprocessable" error.
 type ConfirmIntentUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ConfirmIntentUnavailableResponseBody is the type of the "highbay" service
+// "confirm_intent" endpoint HTTP response body for the "unavailable" error.
+type ConfirmIntentUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -15647,6 +15679,82 @@ type GetProposalCommandFileForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// GetProposalDependencyFileNotFoundResponseBody is the type of the "highbay"
+// service "get_proposal_dependency_file" endpoint HTTP response body for the
+// "not_found" error.
+type GetProposalDependencyFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetProposalDependencyFileForbiddenResponseBody is the type of the "highbay"
+// service "get_proposal_dependency_file" endpoint HTTP response body for the
+// "forbidden" error.
+type GetProposalDependencyFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetProposalDependencyFileConflictResponseBody is the type of the "highbay"
+// service "get_proposal_dependency_file" endpoint HTTP response body for the
+// "conflict" error.
+type GetProposalDependencyFileConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetProposalDependencyFileUnavailableResponseBody is the type of the
+// "highbay" service "get_proposal_dependency_file" endpoint HTTP response body
+// for the "unavailable" error.
+type GetProposalDependencyFileUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // StartArchitectureRepairNotFoundResponseBody is the type of the "highbay"
 // service "start_architecture_repair" endpoint HTTP response body for the
 // "not_found" error.
@@ -22908,6 +23016,21 @@ type StudioAgreementBlockerResponseBody struct {
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Plain-English explanation of what needs attention before Agreement.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ComparedDependenciesResponseBody is used to define fields on response body
+// types.
+type ComparedDependenciesResponseBody struct {
+	// Changed files in go.mod then go.sum order. An empty list means the
+	// comparison found no change.
+	Files []string `form:"files,omitempty" json:"files,omitempty" xml:"files,omitempty"`
+}
+
+// UnavailableDependencyComparisonResponseBody is used to define fields on
+// response body types.
+type UnavailableDependencyComparisonResponseBody struct {
+	// What the owner needs to do to obtain a fresh comparison.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // ProposalArchitectureResponseBody is used to define fields on response body
@@ -31126,6 +31249,188 @@ func (u *DecisionStandingResponseBody) UnmarshalJSON(data []byte) error {
 			string(DecisionStandingResponseBodyKindSettledInPredecessor),
 			string(DecisionStandingResponseBodyKindChangedCommitment),
 			string(DecisionStandingResponseBodyKindDecideInPredecessor),
+		})
+	}
+	return nil
+}
+
+// DependencyChangesResponseBody holds exactly one of its branch values.
+type DependencyChangesResponseBody struct {
+	kind        DependencyChangesResponseBodyKind
+	compared    *ComparedDependenciesResponseBody
+	unavailable *UnavailableDependencyComparisonResponseBody
+}
+
+// DependencyChangesResponseBodyKind records which DependencyChangesResponseBody branch is selected.
+type DependencyChangesResponseBodyKind string
+
+const (
+	// DependencyChangesResponseBodyKindCompared identifies the compared branch.
+	DependencyChangesResponseBodyKindCompared DependencyChangesResponseBodyKind = "compared"
+	// DependencyChangesResponseBodyKindUnavailable identifies the unavailable branch.
+	DependencyChangesResponseBodyKindUnavailable DependencyChangesResponseBodyKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u DependencyChangesResponseBody) Kind() DependencyChangesResponseBodyKind {
+	return u.kind
+}
+
+// NewDependencyChangesResponseBodyCompared constructs DependencyChangesResponseBody with the compared branch set.
+func NewDependencyChangesResponseBodyCompared(v *ComparedDependenciesResponseBody) DependencyChangesResponseBody {
+	return DependencyChangesResponseBody{
+		kind:     DependencyChangesResponseBodyKindCompared,
+		compared: v,
+	}
+}
+
+// AsCompared returns the value when the compared branch is selected.
+func (u DependencyChangesResponseBody) AsCompared() (_ *ComparedDependenciesResponseBody, ok bool) {
+	if u.kind != DependencyChangesResponseBodyKindCompared {
+		return
+	}
+	return u.compared, true
+}
+
+// SetCompared selects the compared branch and stores v.
+func (u *DependencyChangesResponseBody) SetCompared(v *ComparedDependenciesResponseBody) {
+	*u = DependencyChangesResponseBody{
+		kind:     DependencyChangesResponseBodyKindCompared,
+		compared: v,
+	}
+}
+
+// NewDependencyChangesResponseBodyUnavailable constructs DependencyChangesResponseBody with the unavailable branch set.
+func NewDependencyChangesResponseBodyUnavailable(v *UnavailableDependencyComparisonResponseBody) DependencyChangesResponseBody {
+	return DependencyChangesResponseBody{
+		kind:        DependencyChangesResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u DependencyChangesResponseBody) AsUnavailable() (_ *UnavailableDependencyComparisonResponseBody, ok bool) {
+	if u.kind != DependencyChangesResponseBodyKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *DependencyChangesResponseBody) SetUnavailable(v *UnavailableDependencyComparisonResponseBody) {
+	*u = DependencyChangesResponseBody{
+		kind:        DependencyChangesResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DependencyChangesResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DependencyChangesResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DependencyChangesResponseBodyKindCompared),
+			string(DependencyChangesResponseBodyKindUnavailable),
+		})
+	case DependencyChangesResponseBodyKindCompared:
+		if u.compared == nil {
+			return nil, goa.MissingFieldError("value", "DependencyChangesResponseBody")
+		}
+		return u.compared, nil
+	case DependencyChangesResponseBodyKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "DependencyChangesResponseBody")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DependencyChangesResponseBodyKindCompared),
+			string(DependencyChangesResponseBodyKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DependencyChangesResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DependencyChangesResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DependencyChangesResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DependencyChangesResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DependencyChangesResponseBodyKindCompared):
+		var v *ComparedDependenciesResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCompared(v)
+	case string(DependencyChangesResponseBodyKindUnavailable):
+		var v *UnavailableDependencyComparisonResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DependencyChangesResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DependencyChangesResponseBodyKindCompared),
+			string(DependencyChangesResponseBodyKindUnavailable),
 		})
 	}
 	return nil
@@ -49139,6 +49444,21 @@ func NewConfirmIntentUnprocessable(body *ConfirmIntentUnprocessableResponseBody)
 	return v
 }
 
+// NewConfirmIntentUnavailable builds a highbay service confirm_intent endpoint
+// unavailable error.
+func NewConfirmIntentUnavailable(body *ConfirmIntentUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewConfirmIntentForbidden builds a highbay service confirm_intent endpoint
 // forbidden error.
 func NewConfirmIntentForbidden(body *ConfirmIntentForbiddenResponseBody) *goa.ServiceError {
@@ -62168,6 +62488,77 @@ func NewGetProposalCommandFileForbidden(body *GetProposalCommandFileForbiddenRes
 	return v
 }
 
+// NewGetProposalDependencyFileFileChangeDetailOK builds a "highbay" service
+// "get_proposal_dependency_file" endpoint result from a HTTP "OK" response.
+func NewGetProposalDependencyFileFileChangeDetailOK(body *GetProposalDependencyFileResponseBody) *highbay.FileChangeDetail {
+	v := &highbay.FileChangeDetail{}
+	v.Before = unmarshalFileTextResponseBodyToHighbayFileText(body.Before)
+	v.After = unmarshalFileTextResponseBodyToHighbayFileText(body.After)
+	v.Patch = unmarshalFilePatchResponseBodyToHighbayFilePatch(body.Patch)
+
+	return v
+}
+
+// NewGetProposalDependencyFileNotFound builds a highbay service
+// get_proposal_dependency_file endpoint not_found error.
+func NewGetProposalDependencyFileNotFound(body *GetProposalDependencyFileNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetProposalDependencyFileForbidden builds a highbay service
+// get_proposal_dependency_file endpoint forbidden error.
+func NewGetProposalDependencyFileForbidden(body *GetProposalDependencyFileForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetProposalDependencyFileConflict builds a highbay service
+// get_proposal_dependency_file endpoint conflict error.
+func NewGetProposalDependencyFileConflict(body *GetProposalDependencyFileConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewGetProposalDependencyFileUnavailable builds a highbay service
+// get_proposal_dependency_file endpoint unavailable error.
+func NewGetProposalDependencyFileUnavailable(body *GetProposalDependencyFileUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewStartArchitectureRepairArchitectureRepairChangeAccepted builds a
 // "highbay" service "start_architecture_repair" endpoint result from a HTTP
 // "Accepted" response.
@@ -62747,6 +63138,28 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 	}
 	if body.Agreement != nil {
 		v.Agreement = unmarshalStudioAgreementReadinessResponseBodyToHighbayStudioAgreementReadiness(body.Agreement)
+	}
+	if body.DependencyChanges != nil {
+		switch string(body.DependencyChanges.Kind()) {
+		case "compared":
+			actual, _ := body.DependencyChanges.AsCompared()
+			var obj *highbay.ComparedDependencies
+			if actual != nil {
+				obj = unmarshalComparedDependenciesResponseBodyToHighbayComparedDependencies(actual)
+			}
+			u := v.DependencyChanges
+			u.SetCompared((*highbay.ComparedDependencies)(obj))
+			v.DependencyChanges = u
+		case "unavailable":
+			actual, _ := body.DependencyChanges.AsUnavailable()
+			var obj *highbay.UnavailableDependencyComparison
+			if actual != nil {
+				obj = unmarshalUnavailableDependencyComparisonResponseBodyToHighbayUnavailableDependencyComparison(actual)
+			}
+			u := v.DependencyChanges
+			u.SetUnavailable((*highbay.UnavailableDependencyComparison)(obj))
+			v.DependencyChanges = u
+		}
 	}
 	if body.ProposalArchitecture != nil {
 		v.ProposalArchitecture = unmarshalProposalArchitectureResponseBodyToHighbayProposalArchitecture(body.ProposalArchitecture)
@@ -71956,6 +72369,36 @@ func ValidateGetProposalCommandFileResponseBody(body *GetProposalCommandFileResp
 	return
 }
 
+// ValidateGetProposalDependencyFileResponseBody runs the validations defined
+// on GetProposalDependencyFileResponseBody
+func ValidateGetProposalDependencyFileResponseBody(body *GetProposalDependencyFileResponseBody) (err error) {
+	if body.Before == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("before", "body"))
+	}
+	if body.After == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("after", "body"))
+	}
+	if body.Patch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("patch", "body"))
+	}
+	if body.Before != nil {
+		if err2 := validateFileTextResponseBody(body.Before, "body.before"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.After != nil {
+		if err2 := validateFileTextResponseBody(body.After, "body.after"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Patch != nil {
+		if err2 := validateFilePatchResponseBody(body.Patch, "body.patch"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateStartArchitectureRepairResponseBody runs the validations defined on
 // StartArchitectureRepairResponseBody
 func ValidateStartArchitectureRepairResponseBody(body *StartArchitectureRepairResponseBody) (err error) {
@@ -72271,6 +72714,30 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 		if err2 := validateStudioAgreementReadinessResponseBody(body.Agreement, "body.agreement"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	if body.DependencyChanges != nil {
+
+		if err2 := body.DependencyChanges.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.DependencyChanges.Kind()) {
+			case "compared":
+				actual, _ := body.DependencyChanges.AsCompared()
+				if actual != nil {
+					if err2 := validateComparedDependenciesResponseBody(actual, "body.dependency_changes.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "unavailable":
+				actual, _ := body.DependencyChanges.AsUnavailable()
+				if actual != nil {
+					if err2 := validateUnavailableDependencyComparisonResponseBody(actual, "body.dependency_changes.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	if body.ProposalArchitecture != nil {
 		if err2 := validateProposalArchitectureResponseBody(body.ProposalArchitecture, "body.proposal_architecture"); err2 != nil {
@@ -74057,6 +74524,30 @@ func ValidateConfirmIntentConflictResponseBody(body *ConfirmIntentConflictRespon
 // ValidateConfirmIntentUnprocessableResponseBody runs the validations defined
 // on ConfirmIntentUnprocessableResponseBody
 func ValidateConfirmIntentUnprocessableResponseBody(body *ConfirmIntentUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateConfirmIntentUnavailableResponseBody runs the validations defined on
+// ConfirmIntentUnavailableResponseBody
+func ValidateConfirmIntentUnavailableResponseBody(body *ConfirmIntentUnavailableResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -88006,6 +88497,102 @@ func ValidateGetProposalCommandFileUnavailableResponseBody(body *GetProposalComm
 // ValidateGetProposalCommandFileForbiddenResponseBody runs the validations
 // defined on GetProposalCommandFileForbiddenResponseBody
 func ValidateGetProposalCommandFileForbiddenResponseBody(body *GetProposalCommandFileForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalDependencyFileNotFoundResponseBody runs the validations
+// defined on GetProposalDependencyFileNotFoundResponseBody
+func ValidateGetProposalDependencyFileNotFoundResponseBody(body *GetProposalDependencyFileNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalDependencyFileForbiddenResponseBody runs the validations
+// defined on GetProposalDependencyFileForbiddenResponseBody
+func ValidateGetProposalDependencyFileForbiddenResponseBody(body *GetProposalDependencyFileForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalDependencyFileConflictResponseBody runs the validations
+// defined on GetProposalDependencyFileConflictResponseBody
+func ValidateGetProposalDependencyFileConflictResponseBody(body *GetProposalDependencyFileConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetProposalDependencyFileUnavailableResponseBody runs the
+// validations defined on GetProposalDependencyFileUnavailableResponseBody
+func ValidateGetProposalDependencyFileUnavailableResponseBody(body *GetProposalDependencyFileUnavailableResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -112930,8 +113517,8 @@ func ValidateStudioAgreementBlockerResponseBody(body *StudioAgreementBlockerResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "architecture_evidence" || *body.Kind == "architecture_choice" || *body.Kind == "architecture_repair" || *body.Kind == "existing_program" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "existing_program", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "architecture_evidence" || *body.Kind == "architecture_choice" || *body.Kind == "architecture_repair" || *body.Kind == "existing_program" || *body.Kind == "diagnostic" || *body.Kind == "dependencies_unavailable" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "existing_program", "diagnostic", "dependencies_unavailable", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if body.Message != nil {
@@ -112952,13 +113539,76 @@ func validateStudioAgreementBlockerResponseBody(body *StudioAgreementBlockerResp
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "architecture_evidence" || *body.Kind == "architecture_choice" || *body.Kind == "architecture_repair" || *body.Kind == "existing_program" || *body.Kind == "diagnostic" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "existing_program", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*body.Kind == "pending_design_updates" || *body.Kind == "evaluation_not_run" || *body.Kind == "evaluation_running" || *body.Kind == "evaluation_failed" || *body.Kind == "architecture_evidence" || *body.Kind == "architecture_choice" || *body.Kind == "architecture_repair" || *body.Kind == "existing_program" || *body.Kind == "diagnostic" || *body.Kind == "dependencies_unavailable" || *body.Kind == "missing_specification" || *body.Kind == "missing_flow_or_example" || *body.Kind == "decision" || *body.Kind == "review_note" || *body.Kind == "defect" || *body.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "existing_program", "diagnostic", "dependencies_unavailable", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if body.Message != nil {
 		if utf8.RuneCountInString(*body.Message) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateComparedDependenciesResponseBody runs the validations defined on
+// ComparedDependencies
+func ValidateComparedDependenciesResponseBody(body *ComparedDependenciesResponseBody) (err error) {
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if len(body.Files) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.files", body.Files, len(body.Files), 2, false))
+	}
+	for _, e := range body.Files {
+		if !(e == "go.mod" || e == "go.sum") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.files[*]", e, []any{"go.mod", "go.sum"}))
+		}
+	}
+	return
+}
+
+// validateComparedDependenciesResponseBody checks ComparedDependencies and
+// reports errors using the path supplied by its caller
+func validateComparedDependenciesResponseBody(body *ComparedDependenciesResponseBody, path string) (err error) {
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", path))
+	}
+	if len(body.Files) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".files", body.Files, len(body.Files), 2, false))
+	}
+	for _, e := range body.Files {
+		if !(e == "go.mod" || e == "go.sum") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".files[*]", e, []any{"go.mod", "go.sum"}))
+		}
+	}
+	return
+}
+
+// ValidateUnavailableDependencyComparisonResponseBody runs the validations
+// defined on UnavailableDependencyComparison
+func ValidateUnavailableDependencyComparisonResponseBody(body *UnavailableDependencyComparisonResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+	}
+	return
+}
+
+// validateUnavailableDependencyComparisonResponseBody checks
+// UnavailableDependencyComparison and reports errors using the path supplied
+// by its caller
+func validateUnavailableDependencyComparisonResponseBody(body *UnavailableDependencyComparisonResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
 		}
 	}
 	return

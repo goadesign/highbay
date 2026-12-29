@@ -317,8 +317,8 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 		}},
 	})
 	require.NoError(t, err)
-	revision, err := computeRevisionWithArchitecture(
-		record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil,
+	revision, err := computeCanonicalRevisionWithEvidence(
+		record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil, nil,
 		record.architectureReview.revisionIdentity(record.baselineCommit),
 	)
 	require.NoError(t, err)
@@ -1106,8 +1106,8 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	// The card saved by a successful revision supplies a new proposal ID.
 	// The old authorization remains recorded but no longer owns a task.
 	resumed.card.Summary = "Report orders using the reviewed drawings"
-	resumed.card.RequestRevision, err = computeRevisionWithArchitecture(
-		resumed.card, resumed.owner, resumed.designCommit, resumed.designDeps, resumed.stories, nil,
+	resumed.card.RequestRevision, err = computeCanonicalRevisionWithEvidence(
+		resumed.card, resumed.owner, resumed.designCommit, resumed.designDeps, resumed.stories, nil, nil,
 		resumed.architectureReview.revisionIdentity(resumed.baselineCommit),
 	)
 	require.NoError(t, err)

@@ -263,6 +263,10 @@ export function ProposalView({
   const designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" ||
     item.kind === "architecture_evidence" ||
     item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example");
+  const designCheckBlockers = designChecks.length === 0 ? [] : [
+    ...designChecks,
+    ...blockers.filter((item) => item.kind === "dependencies_unavailable"),
+  ];
   const onlyEvaluation = blockers.length > 0 &&
     blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
   // A queued edit or request holds Agreement without replacing the evaluated proposal.
@@ -659,7 +663,7 @@ export function ProposalView({
       );
     }
     if (kind === "checks") {
-      return <ProposalDesignChecks key={kind} blockers={designChecks} snapshot={snapshot} documentEdits={documentEdits}
+      return <ProposalDesignChecks key={kind} blockers={designCheckBlockers} snapshot={snapshot} documentEdits={documentEdits}
         address={designAddress} onNavigate={onNavigate} returnTo={returnTo} returnFocusTo={opener} onClose={closeDetail} />;
     }
     return null;

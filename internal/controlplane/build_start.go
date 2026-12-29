@@ -197,6 +197,9 @@ func (c *ControlPlane) startNumberedBuild(
 		"Switch the project to a branch that contains that commit, then start the build again."); err != nil {
 		return nil, err
 	}
+	if err := c.cards.checkAgreedBuildGoMod(work, repo, prefix, base, record.designCommit, checkedHistory, record.dependencyReview); err != nil {
+		return nil, recordBuildError(span, err, "check the agreed go.mod")
+	}
 	last := 0
 	if openFound {
 		last = open.Number

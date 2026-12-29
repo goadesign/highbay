@@ -249,7 +249,7 @@ func (c *ControlPlane) planDraftUpdates(
 	projectModule := project["go.mod"]
 	if approved != nil {
 		project = history.design
-		projectModule, err = readStartedDraftManifest(approved, "go.mod")
+		projectModule, err = readGitManifest(approved, "go.mod")
 		if err != nil {
 			return nil, nil, genhighbay.MakeUnprocessable(err)
 		}
@@ -304,7 +304,27 @@ func (c *ControlPlane) planDraftUpdates(
 			result.Merged = append(result.Merged, file)
 		}
 	}
-	compareDraftModules(projectModule, draft["go.mod"], result)
+	// Check committed exclusions before recording the newer basis. In an
+	// established project the live go.mod may differ from the pinned commit.
+	var previousMod, currentMod string
+	if basis := list.snapshot().projectCommit(); head != "" && head != basis {
+		before, err := readCommittedGoMod(ctx, history.repo, history.prefix, basis)
+		if err != nil {
+			return nil, nil, genhighbay.MakeUnprocessable(err)
+		}
+		previousMod = before.text
+		currentMod = projectModule
+		if approved == nil {
+			after, err := readCommittedGoMod(ctx, history.repo, history.prefix, head)
+			if err != nil {
+				return nil, nil, genhighbay.MakeUnprocessable(err)
+			}
+			currentMod = after.text
+		}
+	}
+	if err := compareDraftModules(projectModule, draft["go.mod"], previousMod, currentMod, result); err != nil {
+		return nil, nil, genhighbay.MakeUnprocessable(err)
+	}
 	return updates, project, nil
 }
 
@@ -638,27 +658,29 @@ func addDraftCorrection(result *genhighbay.DraftUpdateResult, folder, file, prob
 	result.ToCorrect = append(result.ToCorrect, &genhighbay.DraftCorrection{Path: file, Folder: folder, Problem: problem})
 }
 
-// compareDraftModules names exact requirement/replacement differences. Highbay
-// never merges or rewrites go.mod: the draft's is the guide's to correct, and
-// a project go.mod that cannot be parsed or declares no module is the user's.
-func compareDraftModules(project, draft string, result *genhighbay.DraftUpdateResult) {
+// compareDraftModules reports requirements, replacements and new project
+// exclusions the guide needs to reconcile before recording a newer basis.
+// Highbay leaves both manifests in their owners' folders.
+func compareDraftModules(
+	project, draft, previous, current string, result *genhighbay.DraftUpdateResult,
+) error {
 	p, err := modfile.Parse("project go.mod", []byte(project), nil)
 	if err != nil {
 		addDraftCorrection(result, correctInProject, "go.mod", err.Error())
-		return
+		return nil
 	}
 	if p.Module == nil {
 		addDraftCorrection(result, correctInProject, "go.mod", "The project's go.mod declares no module.")
-		return
+		return nil
 	}
 	d, err := modfile.Parse("draft go.mod", []byte(draft), nil)
 	if err != nil {
 		addDraftCorrection(result, correctInDraft, "go.mod", err.Error())
-		return
+		return nil
 	}
 	if d.Module == nil || p.Module.Mod.Path != d.Module.Mod.Path {
 		addDraftCorrection(result, correctInDraft, "go.mod", "The project and draft must declare the same module.")
-		return
+		return nil
 	}
 	required := map[string]string{}
 	for _, r := range d.Require {
@@ -680,7 +702,42 @@ func compareDraftModules(project, draft string, result *genhighbay.DraftUpdateRe
 	if !maps.Equal(replaces(p), replaces(d)) {
 		problems = append(problems, "The project and draft go.mod have differing replace directives; correct the draft's replacements.")
 	}
+	if previous != current {
+		before, err := modfile.Parse("previous project go.mod", []byte(previous), nil)
+		if err != nil {
+			return err
+		}
+		after := p
+		if current != project {
+			after, err = modfile.Parse("committed project go.mod", []byte(current), nil)
+			if err != nil {
+				return err
+			}
+		}
+		oldExcludes, newExcludes, draftExcludes := moduleExclusions(before), moduleExclusions(after), moduleExclusions(d)
+		for _, directive := range slices.Sorted(maps.Keys(newExcludes)) {
+			if !oldExcludes[directive] && !draftExcludes[directive] {
+				problems = append(problems, "Keep the project's added "+directive+" directive.")
+			}
+		}
+		for _, directive := range slices.Sorted(maps.Keys(oldExcludes)) {
+			if !newExcludes[directive] && draftExcludes[directive] {
+				problems = append(problems, "Keep the project's removal of the "+directive+" directive.")
+			}
+		}
+	}
 	if len(problems) > 0 {
 		addDraftCorrection(result, correctInDraft, "go.mod", strings.Join(problems, " "))
 	}
+	return nil
+}
+
+// moduleExclusions identifies each version Go excludes. The text is also
+// the directive the guide needs to add or remove in the draft.
+func moduleExclusions(file *modfile.File) map[string]bool {
+	exclusions := make(map[string]bool, len(file.Exclude))
+	for _, entry := range file.Exclude {
+		exclusions["exclude "+entry.Mod.Path+" "+entry.Mod.Version] = true
+	}
+	return exclusions
 }

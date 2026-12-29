@@ -180,6 +180,8 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 		findings []importguard.SourceFinding
 		// unreadableHistory gives the fresh Build no evidence of a landing.
 		unreadableHistory bool
+		// beforeCommit changes the project tree after Agreement.
+		beforeCommit func(t *testing.T, repo string)
 		// afterRead changes the project once the start has read its checks.
 		afterRead func(t *testing.T, repo string)
 		// beforeSave changes the project after the start read its base,
@@ -227,6 +229,18 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 			},
 			refusal: "unprocessable", message: firstUseBuildChecksOnTheChange,
 			step: "retry_design_dependencies", page: "start",
+		},
+		{
+			name: "project module changed after Agreement", scan: importsChecked,
+			beforeCommit: func(t *testing.T, repo string) {
+				mod, err := os.ReadFile(filepath.Join(repo, "go.mod"))
+				require.NoError(t, err)
+				writeWorkspaceFiles(t, repo, map[string]string{
+					"go.mod": string(mod) + "\nexclude example.com/unused v1.0.0\n",
+				})
+				productionBuildGit(t, repo, "add", "--", "go.mod")
+			},
+			refusal: "design_changed_outside", message: "go.mod",
 		},
 		{
 			name: "commit after the reading", scan: importsChecked,
@@ -278,6 +292,9 @@ func TestFirstUseBuildStartsFromCheckedCode(t *testing.T) {
 				ChangeID: brief.ChangeID, OutcomesRevision: opened.Revision, Analysis: studioCP1Analysis(),
 			})
 			// The project moves to C1 after the agreement.
+			if tc.beforeCommit != nil {
+				tc.beforeCommit(t, repo)
+			}
 			productionBuildGit(t, repo, "commit", "--allow-empty", "-m", "Next commit")
 			_, c1, err := cp.inspectAdoption(user)
 			require.NoError(t, err)
