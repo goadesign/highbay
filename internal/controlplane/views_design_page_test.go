@@ -860,7 +860,7 @@ await control(origin, "act", { key: "finish-merge" });
 (await save(reopened)).click();
 await until(() => reopened.text("#highbay-workspace-status").includes("Saved diagram/layout.json."), "the retry did not finish");
 expect(reopened.sent("POST", "/studio/layout/current").length === 1, "retry did not write the layout");
-expect(reopened.win.localStorage.getItem(key) === null, "successful save did not clear the browser draft");
+await until(() => reopened.win.localStorage.getItem(key) === null, "the saved arrangement stayed in the browser as unsaved");
 reopened.close();
 page.close();
 `)
