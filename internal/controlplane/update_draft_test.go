@@ -83,15 +83,28 @@ func TestUpdateDraftKeepsImportedProjectPackagesReadOnly(t *testing.T) {
 	assert.NoDirExists(t, filepath.Join(result.DraftFolder, "internal", "limits"))
 }
 
-// TestUpdateDraftKeepsProjectModuleChanges requires the committed exclusion
-// edits before advancing the draft basis, while keeping independent draft requirements.
+// TestUpdateDraftKeepsProjectModuleChanges requires committed manifest edits
+// before advancing the draft basis, and keeps the draft's own requirement,
+// tool and newer Go version.
 func TestUpdateDraftKeepsProjectModuleChanges(t *testing.T) {
 	t.Parallel()
-	const originalMod = "module example.com/shop\n\ngo 1.27.3\n\nrequire (\n" +
+	const originalMod = "module example.com/shop\n\ngo 1.27.2\n\ntoolchain go1.27.2\n\n" +
+		"godebug asynctimerchan=0\n\ngodebug panicnil=1\n\nrequire (\n" +
 		"\texample.com/alpha v1.0.0\n)\n" +
-		"\nexclude example.com/old v1.0.0\n"
+		"\nexclude example.com/old v1.0.0\n\nretract v1.0.0\n\ntool example.com/oldtool\n\nignore ./old\n"
 	const added = "exclude example.com/current v1.0.0"
 	const removed = "exclude example.com/old v1.0.0"
+	directives := strings.NewReplacer(
+		removed, added,
+		"go 1.27.2", "go 1.27.3",
+		"toolchain go1.27.2", "toolchain default",
+		"godebug asynctimerchan=0", "godebug asynctimerchan=1",
+		"godebug panicnil=1\n", "",
+		"godebug panicnil=0\n", "",
+		"retract v1.0.0", "retract [v1.0.0, v1.1.0]",
+		"tool example.com/oldtool", "tool example.com/newtool",
+		"ignore ./old", "ignore ./current",
+	)
 	repo := realTempDir(t)
 	files := validWorkspaceStub("package design\n")
 	files["go.mod"] = originalMod
@@ -108,9 +121,11 @@ func TestUpdateDraftKeepsProjectModuleChanges(t *testing.T) {
 
 	projectMod := strings.Replace(originalMod, "alpha v1.0.0", "alpha v1.1.0", 1)
 	guideMod := strings.Replace(projectMod, "alpha v1.1.0\n", "alpha v1.1.0\n\texample.com/beta v1.1.0\n", 1)
-	projectMod = strings.Replace(projectMod, removed, added, 1)
+	// The draft changed a setting the project removes and added its own tool.
+	guideMod = strings.Replace(guideMod, "panicnil=1", "panicnil=0", 1) + "\ntool example.com/drafttool\n"
+	projectMod = directives.Replace(projectMod)
 	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": projectMod})
-	productionBuildGit(t, repo, "commit", "-m", "Update the project requirement and exclusion", "--", "go.mod")
+	productionBuildGit(t, repo, "commit", "-m", "Update the project module", "--", "go.mod")
 	current := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	// A live edit puts the old exclusion back. The committed exclusion
 	// change still needs to reach the draft before its basis can advance.
@@ -122,8 +137,15 @@ func TestUpdateDraftKeepsProjectModuleChanges(t *testing.T) {
 	require.Len(t, blocked.ToCorrect, 1)
 	assert.Equal(t, "go.mod", blocked.ToCorrect[0].Path)
 	assert.Equal(t, "draft_folder", blocked.ToCorrect[0].Folder)
-	assert.Contains(t, blocked.ToCorrect[0].Problem, added)
-	assert.Contains(t, blocked.ToCorrect[0].Problem, removed)
+	for _, required := range []string{
+		added, removed, "go 1.27.3", "toolchain default", "godebug asynctimerchan=1",
+		"retract [v1.0.0, v1.1.0]", "retract v1.0.0", "tool example.com/newtool",
+		"tool example.com/oldtool", "ignore ./current", "ignore ./old",
+		"godebug panicnil=1", "remove godebug panicnil=0",
+	} {
+		assert.Contains(t, blocked.ToCorrect[0].Problem, required)
+	}
+	assert.NotContains(t, blocked.ToCorrect[0].Problem, "drafttool")
 	saved, _, err := cp.cards.loadMadeFrom()
 	require.NoError(t, err)
 	assert.Equal(t, before, saved.snapshot().projectCommit())
@@ -132,11 +154,12 @@ func TestUpdateDraftKeepsProjectModuleChanges(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, guideMod, string(bytesBefore))
 
-	guideMod = strings.Replace(guideMod, removed, added, 1)
+	// The draft may need a newer Go version than the one the project committed.
+	guideMod = strings.Replace(directives.Replace(guideMod), "go 1.27.3", "go 1.28.0", 1)
 	writeWorkspaceFiles(t, start.DraftFolder, map[string]string{"go.mod": guideMod})
 	updated, err := cp.UpdateDraft(guide)
 	require.NoError(t, err)
-	require.Empty(t, updated.ToCorrect, "an adjacent draft requirement can coexist with the project change")
+	require.Empty(t, updated.ToCorrect, "the draft's own requirement, tool and newer Go version can coexist with the project change")
 	saved, _, err = cp.cards.loadMadeFrom()
 	require.NoError(t, err)
 	assert.Equal(t, current, saved.snapshot().projectCommit())

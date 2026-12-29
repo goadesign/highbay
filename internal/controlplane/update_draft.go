@@ -304,7 +304,7 @@ func (c *ControlPlane) planDraftUpdates(
 			result.Merged = append(result.Merged, file)
 		}
 	}
-	// Check committed exclusions before recording the newer basis. In an
+	// Check committed module directives before recording the newer basis. In an
 	// established project the live go.mod may differ from the pinned commit.
 	var previousMod, currentMod string
 	if basis := list.snapshot().projectCommit(); head != "" && head != basis {
@@ -658,8 +658,9 @@ func addDraftCorrection(result *genhighbay.DraftUpdateResult, folder, file, prob
 	result.ToCorrect = append(result.ToCorrect, &genhighbay.DraftCorrection{Path: file, Folder: folder, Problem: problem})
 }
 
-// compareDraftModules reports requirements, replacements and new project
-// exclusions the guide needs to reconcile before recording a newer basis.
+// compareDraftModules reports requirements, replacements and committed
+// module directive changes the guide needs to reconcile before recording a
+// newer basis.
 // Highbay leaves both manifests in their owners' folders.
 func compareDraftModules(
 	project, draft, previous, current string, result *genhighbay.DraftUpdateResult,
@@ -714,15 +715,21 @@ func compareDraftModules(
 				return err
 			}
 		}
-		oldExcludes, newExcludes, draftExcludes := moduleExclusions(before), moduleExclusions(after), moduleExclusions(d)
-		for _, directive := range slices.Sorted(maps.Keys(newExcludes)) {
-			if !oldExcludes[directive] && !draftExcludes[directive] {
-				problems = append(problems, "Keep the project's added "+directive+" directive.")
+		oldDirectives := moduleReviewDirectives(before)
+		newDirectives := moduleReviewDirectives(after)
+		draftDirectives := moduleReviewDirectives(d)
+		for _, key := range slices.Sorted(maps.Keys(newDirectives)) {
+			directive := newDirectives[key]
+			if key == "go" && draftRaisesGoVersion(before, after, d) {
+				continue
+			}
+			if directive != oldDirectives[key] && directive != draftDirectives[key] {
+				problems = append(problems, "Keep the project's "+directive+" directive.")
 			}
 		}
-		for _, directive := range slices.Sorted(maps.Keys(oldExcludes)) {
-			if !newExcludes[directive] && draftExcludes[directive] {
-				problems = append(problems, "Keep the project's removal of the "+directive+" directive.")
+		for _, key := range slices.Sorted(maps.Keys(oldDirectives)) {
+			if newDirectives[key] == "" && draftDirectives[key] != "" {
+				problems = append(problems, fmt.Sprintf("The project removed its %s directive; remove %s from the draft.", oldDirectives[key], draftDirectives[key]))
 			}
 		}
 	}
@@ -732,12 +739,51 @@ func compareDraftModules(
 	return nil
 }
 
-// moduleExclusions identifies each version Go excludes. The text is also
-// the directive the guide needs to add or remove in the draft.
-func moduleExclusions(file *modfile.File) map[string]bool {
-	exclusions := make(map[string]bool, len(file.Exclude))
-	for _, entry := range file.Exclude {
-		exclusions["exclude "+entry.Mod.Path+" "+entry.Mod.Version] = true
+// draftRaisesGoVersion reports whether the draft chose a Go version newer than
+// both committed versions, as a dependency it adds can require. That choice
+// already meets the project's version, so the guide must not lower it.
+func draftRaisesGoVersion(before, after, draft *modfile.File) bool {
+	if draft.Go == nil || after.Go == nil || compareGoVersions(draft.Go.Version, after.Go.Version) <= 0 {
+		return false
 	}
-	return exclusions
+	return before.Go == nil || compareGoVersions(draft.Go.Version, before.Go.Version) > 0
+}
+
+// moduleReviewDirectives returns the go.mod directives compareDraftModules
+// checks, apart from the module name, requirements and replacements. A setting
+// with one effective value (go, toolchain, each godebug key) is keyed by its
+// name, so a new value replaces the old one. Every other directive is keyed by
+// its whole text. Each value is the directive text shown to the guide.
+func moduleReviewDirectives(file *modfile.File) map[string]string {
+	directives := make(map[string]string)
+	if file.Go != nil {
+		directives["go"] = "go " + file.Go.Version
+	}
+	if file.Toolchain != nil {
+		directives["toolchain"] = "toolchain " + file.Toolchain.Name
+	}
+	for _, entry := range file.Godebug {
+		key := "godebug " + entry.Key
+		directives[key] = key + "=" + entry.Value
+	}
+	for _, entry := range file.Exclude {
+		directive := "exclude " + entry.Mod.Path + " " + entry.Mod.Version
+		directives[directive] = directive
+	}
+	for _, entry := range file.Retract {
+		directive := "retract " + entry.Low
+		if entry.Low != entry.High {
+			directive = "retract [" + entry.Low + ", " + entry.High + "]"
+		}
+		directives[directive] = directive
+	}
+	for _, entry := range file.Tool {
+		directive := "tool " + entry.Path
+		directives[directive] = directive
+	}
+	for _, entry := range file.Ignore {
+		directive := "ignore " + modfile.AutoQuote(entry.Path)
+		directives[directive] = directive
+	}
+	return directives
 }
