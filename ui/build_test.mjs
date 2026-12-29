@@ -21290,7 +21290,7 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     // fieldset ancestor) skips the disabled opener and moves focus to fallback;
     // a disabled fallback is also skipped; deliberate owner-switch focus stays untouched.
     const mountedOpener = dom.window.document.createElement("button");
-    mountedOpener.textContent = "Agree without review";
+    mountedOpener.textContent = "Agree without the Skeptic’s review";
     const fallbackRegion = dom.window.document.createElement("div");
     fallbackRegion.tabIndex = -1;
     const disabledFallback = dom.window.document.createElement("button");
@@ -21528,11 +21528,11 @@ export { WorkspaceReloadContext } from "./src/ui";`,
       }))));
   const dialog = () => document.querySelector("dialog[open]");
   const openEarly = (action) => {
-    const opener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without review");
+    const opener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without the Skeptic’s review");
     assert.ok(opener, "the active review offers early agreement");
     React.act(() => opener.click());
     assert.ok(dialog());
-    assert.match(dialog().textContent, new RegExp(action + " the build without a completed review\\?"));
+    assert.match(dialog().textContent, new RegExp(action + " the build without the Skeptic’s review\\?"));
     assert.equal(dialog().querySelector("[data-primary-action]").textContent, "Back to proposal");
     assert.ok([...dialog().querySelectorAll("button")].some((button) => button.textContent === action + " build"));
     React.act(() => dialog().querySelector("[aria-expanded]").click());
@@ -21563,7 +21563,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     backToProposal().focus();
     React.act(() => backToProposal().click());
     assertClosed();
-    assert.equal(document.activeElement === earlyOpener, true, "Back returns to Agree without review after a non-focusing activation");
+    assert.equal(document.activeElement === earlyOpener, true, "Back returns to Agree without the Skeptic’s review after a non-focusing activation");
 
     coverageToggle.focus();
     openEarly("Start");
@@ -21583,12 +21583,12 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     assert.doesNotMatch(host.textContent, /Review complete|Retry review/);
 
     // agree_only (when first-use checks gate starting a build) offers Agree
-    // without review / Agree to design and never promises starting a build.
+    // without the Skeptic’s review / Agree to design and never promises starting a build.
     render({ state: "skeptic_running", revision: "revision-three", reviewID: "fourth-review",
       reviewStatus: "running", buildEffect: "agree_only" });
-    React.act(() => [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without review").click());
-    assert.match(dialog().textContent, /Agree without a completed review\?/);
-    assert.ok([...dialog().querySelectorAll("button")].some((button) => button.textContent === "Agree without review"));
+    React.act(() => [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without the Skeptic’s review").click());
+    assert.match(dialog().textContent, /Agree without the Skeptic’s review\?/);
+    assert.ok([...dialog().querySelectorAll("button")].some((button) => button.textContent === "Agree without the Skeptic’s review"));
     assert.doesNotMatch(dialog().textContent, /Start build|Update build/);
     render({ state: "ready", revision: "revision-three", reviewStatus: "reviewed", buildEffect: "agree_only" });
     assertClosed();
@@ -21596,13 +21596,13 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     assert.doesNotMatch(host.textContent, /Agree and build|Agree and update build/);
 
     // Outdated tab while #workspace-agree-early is open:
-    // - Confirm button & Agree without review opener disable;
+    // - Confirm button & Agree without the Skeptic’s review opener disable;
     // - Closing via Back to proposal, Escape, or Skeptic finishing while outdated
     //   lands focus on the .proposal-agreement container instead of body or a disabled button.
     const outdatedReload = { message: "Reload this page before sending changes.", run: () => {} };
     for (const dismiss of ["back_button", "escape_key", "review_finished"]) {
       render({ state: "skeptic_running", revision: "revision-outdated", reviewID: `rev-${dismiss}`, reviewStatus: "running" });
-      const earlyOpener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without review");
+      const earlyOpener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without the Skeptic’s review");
       earlyOpener.focus();
       React.act(() => earlyOpener.click());
       const openDlg = dialog();
@@ -35643,7 +35643,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     assert.equal(checkbox().checked, false, "commit change resets explicit consent");
     assert.equal(findBtn("Agree and build").disabled, true);
 
-    // 5. architecture_choice + skeptic_running: checking consent unlocks Agree without review and forwards both flags.
+    // 5. architecture_choice + skeptic_running: checking consent unlocks Agree without the Skeptic’s review and forwards both flags.
     await render({
       reviewID: "rev-sk-1",
       reviewStatus: "running",
@@ -35654,8 +35654,8 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
       ],
     });
     await React.act(async () => checkbox().click());
-    const waiveBtn = findBtn("Agree without review");
-    assert.ok(waiveBtn !== undefined, "consent unlocks Agree without review when Skeptic is running");
+    const waiveBtn = findBtn("Agree without the Skeptic’s review");
+    assert.ok(waiveBtn !== undefined, "consent unlocks Agree without the Skeptic’s review when Skeptic is running");
     await React.act(async () => waiveBtn.click());
     assert.ok(dialog() !== null);
     await React.act(async () => findBtn("Start build", dialog()).click());
@@ -37574,12 +37574,12 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
     try {
       for (const dependencyChanges of [undefined, { kind: "compared", files: [] }]) {
         await render({ dependencyChanges });
-        assert.equal(btn("Review go.mod changes") === undefined, true, "unchanged proposal omits go.mod link");
-        assert.equal(btn("Review go.sum changes") === undefined, true, "unchanged proposal omits go.sum link");
-        assert.equal(btn("Review go.mod and go.sum changes") === undefined, true, "unchanged proposal omits combined link");
+        assert.equal(btn("View go.mod changes") === undefined, true, "unchanged proposal omits go.mod link");
+        assert.equal(btn("View go.sum changes") === undefined, true, "unchanged proposal omits go.sum link");
+        assert.equal(btn("View go.mod and go.sum changes") === undefined, true, "unchanged proposal omits combined link");
         assert.equal(reads.length, 0);
       }
-      for (const [files, label] of [[["go.mod"], "Review go.mod changes"], [["go.sum"], "Review go.sum changes"]]) {
+      for (const [files, label] of [[["go.mod"], "View go.mod changes"], [["go.sum"], "View go.sum changes"]]) {
         await render({ dependencyChanges: { kind: "compared", files } });
         assert.equal(btn(label) !== undefined, true, `renders exact label: ${label}`);
         assert.equal(reads.length, 0);
@@ -37588,7 +37588,7 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
         dependencyChanges: { kind: "compared", files: ["go.mod", "go.sum"] },
         newServiceCode: [{ service_key: "api", title: "API", implementation_dir: "services/api", command_dir: "cmd/api", code: "new", adopted_command_file_count: 1 }],
       });
-      const opener = btn("Review go.mod and go.sum changes");
+      const opener = btn("View go.mod and go.sum changes");
       assert.equal(opener !== undefined, true, "renders combined dependency link");
       await React.act(async () => { opener.click(); });
       assert.equal(document.querySelectorAll(".dp").length, 1);
@@ -37644,7 +37644,7 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
       const beforeReload = reads.length;
       await render({ dependencyChanges: { kind: "compared", files: ["go.mod"] } }, true);
       assert.equal(btn("Agree and build").disabled, true);
-      await React.act(async () => { btn("Review go.mod changes").click(); });
+      await React.act(async () => { btn("View go.mod changes").click(); });
       assert.equal(reads.length, beforeReload + 1, "GET dependency review stays readable under reload");
 
       for (const blocker of [{ message: reason }, undefined]) {

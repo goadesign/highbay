@@ -992,13 +992,13 @@ await until(() => page.win.location.search.includes("view=document") && page.$("
 page.win.history.back();
 await until(() => designDoc() && page.win.document.activeElement === designDoc(),
   "Back did not restore focus to the Design doc link on the decision");
-const early = await until(() => page.$$("main button").find((button) => button.textContent === "Agree without review"),
+const early = await until(() => page.$$("main button").find((button) => button.textContent === "Agree without the Skeptic’s review"),
   "the proposal did not offer early agreement");
 early.click();
 const dialog = () => page.$('#workspace-agree-early[open]');
 const wait = await until(() => dialog()?.querySelector('.highbay-modal-footer [data-primary-action="true"]'),
   "the early agreement confirmation did not open");
-expect(dialog().textContent.includes("Start the build without a completed review?"), "the confirmation did not name the review and the build");
+expect(dialog().textContent.includes("Start the build without the Skeptic’s review?"), "the confirmation did not name the review and the build");
 expect(wait.textContent === "Back to proposal", "the default action did not return to the design");
 wait.click();
 await until(() => !dialog(), "waiting left the dialog open");

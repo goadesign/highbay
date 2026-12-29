@@ -91,12 +91,12 @@ type ConfirmIntentRequestBody struct {
 	// Agreement. For other changes, include any examples you edited or added. Keep
 	// an existing example's id and give a new example a unique, non-blank id.
 	Examples []*AcceptanceExampleRequestBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
-	// When true, Agree without review waives an unstarted or still-running Skeptic
-	// pass and records skeptic_status as waived_while_running; already-landed
-	// needs_decision findings are never waived.
+	// When true, waives an unstarted or still-running Skeptic pass and records
+	// skeptic_status as waived_while_running. Findings that already need the
+	// person's decision still block Agreement.
 	WaiveSkeptic *bool `form:"waive_skeptic,omitempty" json:"waive_skeptic,omitempty" xml:"waive_skeptic,omitempty"`
 	// Required with waive_skeptic. The current review_id shown for the proposal
-	// when the person chose Agree without review.
+	// whose Skeptic review the person chooses to waive.
 	WaiveReviewID *string `form:"waive_review_id,omitempty" json:"waive_review_id,omitempty" xml:"waive_review_id,omitempty"`
 	// The owner's explicit choice to keep the architecture with this proposal.
 	// Send only when the named proposal offers the choice.

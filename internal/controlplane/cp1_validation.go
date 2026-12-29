@@ -631,7 +631,7 @@ func (c *ControlPlane) confirm(
 	}
 	if p.WaiveReviewID != nil && !p.WaiveSkeptic {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(
-			"waive_review_id requires an explicit waiver. Choose Agree without review or submit Agreement without a waiver.",
+			"waive_review_id requires an explicit waiver. Choose Agree without the Skeptic’s review or omit the review ID.",
 		))
 	}
 	forAgreement := base
@@ -689,7 +689,7 @@ func (c *ControlPlane) confirm(
 	}
 	if p.WaiveSkeptic && (p.WaiveReviewID == nil || string(*p.WaiveReviewID) != base.skepticPass.ReviewID) {
 		return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
-			"the requested waiver does not match the proposal's current review. Reopen the proposal before agreeing without review.",
+			"the requested waiver does not match the proposal's current review. Reopen the proposal before agreeing without the Skeptic’s review.",
 		))
 	}
 	if existing.Status == StatusNeedsConfirmation && base.reviewsDependencies() {

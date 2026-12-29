@@ -47922,7 +47922,7 @@ components:
                     $ref: '#/components/schemas/ReviewID'
                 waive_skeptic:
                     type: boolean
-                    description: When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.
+                    description: When true, waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running. Findings that already need the person's decision still block Agreement.
                     default: false
                     example: false
             description: Request body for confirm_intent.

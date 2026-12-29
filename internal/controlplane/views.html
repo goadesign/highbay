@@ -149592,7 +149592,7 @@ lines: lines.map((line, index2) => ({ text: line, number: index2 + 1 }))
 var import_react100 = __toESM(require_react(), 1);
 var import_jsx_runtime132 = __toESM(require_jsx_runtime(), 1);
 function dependencyReviewLinkLabel(files) {
-return files.length === 1 ? "Review ".concat(files[0], " changes") : "Review ".concat(files[0], " and ").concat(files[1], " changes");
+return files.length === 1 ? "View ".concat(files[0], " changes") : "View ".concat(files[0], " and ").concat(files[1], " changes");
 }
 function ProposalDependencyReview({
 changeID,
@@ -149781,7 +149781,7 @@ children: listLabel
 "."
 ] }) }),
 unfinishedFlows.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime133.jsx)("div", { id: flowListID, className: "proposal-agreement-flow-list", hidden: !controls.expanded, children: /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(Ledger, { label: "Unfinished flows", children: otherFlows.map((flow) => /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(LedgerRow, { children: flowLink(flow) }, flow.key)) }) })
-] }), agreeLabel = buildEffect === "update_build" ? "Agree and update build" : buildEffect === "agree_only" ? "Agree to design" : "Agree and build", earlyTitle = buildEffect === "update_build" ? "Update the build without a completed review?" : buildEffect === "agree_only" ? "Agree without a completed review?" : "Start the build without a completed review?", earlyConfirmLabel = buildEffect === "update_build" ? "Update build" : buildEffect === "agree_only" ? "Agree without review" : "Start build", hold = !ready || onHold === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(
+] }), agreeLabel = buildEffect === "update_build" ? "Agree and update build" : buildEffect === "agree_only" ? "Agree to design" : "Agree and build", agreeWithoutSkepticReview = "Agree without the Skeptic\u2019s review", earlyTitle = buildEffect === "update_build" ? "Update the build without the Skeptic\u2019s review?" : buildEffect === "agree_only" ? "".concat(agreeWithoutSkepticReview, "?") : "Start the build without the Skeptic\u2019s review?", earlyConfirmLabel = buildEffect === "update_build" ? "Update build" : buildEffect === "agree_only" ? agreeWithoutSkepticReview : "Start build", hold = !ready || onHold === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(
 WorkspaceWriteButton,
 {
 variant: holdFirst ? prominent ? "primary" : "secondary" : "ghost",
@@ -149809,7 +149809,7 @@ variant: "secondary",
 availability,
 "aria-describedby": describesAgree,
 onClick: (event) => setControls({ ...controls, early: event.currentTarget, expanded: !1 }),
-children: "Agree without review"
+children: agreeWithoutSkepticReview
 }
 ) : null, agreementAction = preferHold ? hold : agree, alternateAgreement = preferHold ? agree : hold, walkFirst = !prominent && !preferHold;
 if (admission !== void 0) return /* @__PURE__ */ (0, import_jsx_runtime133.jsxs)("div", { className: "proposal-agreement", ref: feedback, tabIndex: -1, children: [

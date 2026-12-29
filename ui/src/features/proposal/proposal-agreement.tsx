@@ -252,11 +252,12 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const agreeLabel = buildEffect === "update_build" ? "Agree and update build"
     : buildEffect === "agree_only" ? "Agree to design"
     : "Agree and build";
-  const earlyTitle = buildEffect === "update_build" ? "Update the build without a completed review?"
-    : buildEffect === "agree_only" ? "Agree without a completed review?"
-    : "Start the build without a completed review?";
+  const agreeWithoutSkepticReview = "Agree without the Skeptic’s review";
+  const earlyTitle = buildEffect === "update_build" ? "Update the build without the Skeptic’s review?"
+    : buildEffect === "agree_only" ? `${agreeWithoutSkepticReview}?`
+    : "Start the build without the Skeptic’s review?";
   const earlyConfirmLabel = buildEffect === "update_build" ? "Update build"
-    : buildEffect === "agree_only" ? "Agree without review"
+    : buildEffect === "agree_only" ? agreeWithoutSkepticReview
     : "Start build";
   const hold = !ready || onHold === undefined ? null : <WorkspaceWriteButton variant={holdFirst ? prominent ? "primary" : "secondary" : "ghost"}
     availability={availability} aria-describedby={describesAgree} onClick={() => onHold(submitKeepArchitecture)}>
@@ -273,7 +274,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     {pending === "saving" ? "Saving agreement…" : pending === "adding" ? "Adding to build…" : agreeLabel}
   </WorkspaceWriteButton> : reviewing && reviewID !== undefined ? <WorkspaceWriteButton variant="secondary" availability={availability} aria-describedby={describesAgree}
     onClick={(event) => setControls({ ...controls, early: event.currentTarget, expanded: false })}>
-    Agree without review
+    {agreeWithoutSkepticReview}
   </WorkspaceWriteButton> : null;
   const agreementAction = preferHold ? hold : agree;
   const alternateAgreement = preferHold ? agree : hold;

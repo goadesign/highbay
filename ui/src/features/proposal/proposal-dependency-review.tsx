@@ -19,8 +19,8 @@ type DependencyFileRead =
 
 // dependencyReviewLinkLabel names the exact changed root manifest files.
 function dependencyReviewLinkLabel(files: readonly DependencyFileName[]): string {
-  if (files.length === 1) return `Review ${files[0]} changes`;
-  return `Review ${files[0]} and ${files[1]} changes`;
+  if (files.length === 1) return `View ${files[0]} changes`;
+  return `View ${files[0]} and ${files[1]} changes`;
 }
 
 // ProposalDependencyReview stays completely quiet when a proposal leaves

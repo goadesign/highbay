@@ -2928,7 +2928,7 @@ async function runArchitectureRepairScenario(dt, input) {
     // Explicit consent unlocks Agreement; submit deliberate Agree on unchanged evidence.
     const agreeBeforeConsent = await evaluate(tabA, `(() => {
       const b = Array.from(document.querySelectorAll(".proposal-agreement button")).find((el) =>
-        ["Agree and build", "Agree to design", "Agree and update build", "Agree without review"].includes(el.textContent.trim()));
+        ["Agree and build", "Agree to design", "Agree and update build", "Agree without the Skeptic’s review"].includes(el.textContent.trim()));
       return b ? { label: b.textContent.trim(), disabled: b.disabled } : null;
     })()`);
     if (!agreeBeforeConsent || !agreeBeforeConsent.disabled) {
@@ -2941,22 +2941,22 @@ async function runArchitectureRepairScenario(dt, input) {
       return box.checked;
     })()`);
     if ((await until(tabA, `Array.from(document.querySelectorAll(".proposal-agreement button")).some((el) =>
-      ["Agree and build", "Agree to design", "Agree and update build", "Agree without review"].includes(el.textContent.trim()) && !el.disabled)`)).timed_out) {
+      ["Agree and build", "Agree to design", "Agree and update build", "Agree without the Skeptic’s review"].includes(el.textContent.trim()) && !el.disabled)`)).timed_out) {
       throw new Error("Checking explicit architecture consent did not unlock Agreement");
     }
     const agreeLabel = await evaluate(tabA, `(() => {
       const b = Array.from(document.querySelectorAll(".proposal-agreement button")).find((el) =>
-        ["Agree and build", "Agree to design", "Agree and update build", "Agree without review"].includes(el.textContent.trim()) && !el.disabled);
+        ["Agree and build", "Agree to design", "Agree and update build", "Agree without the Skeptic’s review"].includes(el.textContent.trim()) && !el.disabled);
       b.click();
       return b.textContent.trim();
     })()`);
-    if (agreeLabel === "Agree without review") {
+    if (agreeLabel === "Agree without the Skeptic’s review") {
       if ((await until(tabA, `Boolean(document.querySelector('#workspace-agree-early'))`)).timed_out) {
         throw new Error("Early agreement confirmation modal did not open");
       }
       await evaluate(tabA, `(() => {
         const b = Array.from(document.querySelectorAll('#workspace-agree-early button')).find((el) =>
-          ["Start build", "Update build", "Agree without review"].includes(el.textContent.trim()));
+          ["Start build", "Update build", "Agree without the Skeptic’s review"].includes(el.textContent.trim()));
         if (!b) throw new Error("Missing early agreement confirm button");
         b.click();
         return true;

@@ -314,12 +314,12 @@ type (
 		// Agreement. For other changes, include any examples you edited or added. Keep
 		// an existing example's id and give a new example a unique, non-blank id.
 		Examples []*AcceptanceExample
-		// When true, Agree without review waives an unstarted or still-running Skeptic
-		// pass and records skeptic_status as waived_while_running; already-landed
-		// needs_decision findings are never waived.
+		// When true, waives an unstarted or still-running Skeptic pass and records
+		// skeptic_status as waived_while_running. Findings that already need the
+		// person's decision still block Agreement.
 		WaiveSkeptic bool
 		// Required with waive_skeptic. The current review_id shown for the proposal
-		// when the person chose Agree without review.
+		// whose Skeptic review the person chooses to waive.
 		WaiveReviewID *ReviewID
 		// The owner's explicit choice to keep the architecture with this proposal.
 		// Send only when the named proposal offers the choice.

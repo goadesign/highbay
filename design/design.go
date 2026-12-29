@@ -261,10 +261,10 @@ var ConfirmIntentPayload = Type("ConfirmIntentPayload", func() {
 	Attribute("request_revision", String, "Reviewed CP1 request_revision digest being confirmed.")
 	Attribute("answers", MapOf(String, String), "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.")
 	Attribute("examples", ArrayOf(AcceptanceExample), "The complete example table. For a Studio change, send the saved revision's exact table, which may be empty when its examples are on Story flows. To change it, request a design change and review the revised proposal before Agreement. For other changes, include any examples you edited or added. Keep an existing example's id and give a new example a unique, non-blank id.")
-	Attribute("waive_skeptic", Boolean, "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.", func() {
+	Attribute("waive_skeptic", Boolean, "When true, waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running. Findings that already need the person's decision still block Agreement.", func() {
 		Default(false)
 	})
-	Attribute("waive_review_id", ReviewID, "Required with waive_skeptic. The current review_id shown for the proposal when the person chose Agree without review.")
+	Attribute("waive_review_id", ReviewID, "Required with waive_skeptic. The current review_id shown for the proposal whose Skeptic review the person chooses to waive.")
 	Attribute("keep_architecture", KeepProposalArchitecture, "The owner's explicit choice to keep the architecture with this proposal. Send only when the named proposal offers the choice.")
 	Required("change_id", "request_revision", "answers", "examples")
 })

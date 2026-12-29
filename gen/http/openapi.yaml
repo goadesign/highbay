@@ -22822,12 +22822,12 @@ definitions:
                 example: Et quod praesentium.
             waive_review_id:
                 type: string
-                description: Required with waive_skeptic. The current review_id shown for the proposal when the person chose Agree without review.
+                description: Required with waive_skeptic. The current review_id shown for the proposal whose Skeptic review the person chooses to waive.
                 example: review_zzfyiqx5rzacotkkrchx27jrqz
                 pattern: ^review_[a-z2-7]{26}$
             waive_skeptic:
                 type: boolean
-                description: When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.
+                description: When true, waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running. Findings that already need the person's decision still block Agreement.
                 default: false
                 example: false
         example:

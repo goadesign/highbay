@@ -607,9 +607,9 @@ reports that status without asking you to reconnect or retry.
 If the Architect changes what the design does, Highbay starts a review of the
 updated proposal before Agreement. The Skeptic may need to recheck a repair
 that passed on an earlier proposal to verify it still works in the updated
-design. If the review is still owed and the other checks pass, choose **Agree
-without review** to accept the current proposal. A defect that still needs a
-passed recheck prevents you from agreeing. When the Skeptic identifies a choice
+design. If the review is still owed and the other checks pass, choose
+**Agree without the Skeptic’s review** to accept the current proposal. A defect
+that still needs a passed recheck prevents you from agreeing. When the Skeptic identifies a choice
 only you can make, the Architect links a question for you to answer. After Highbay
 accepts a review or recheck, the Skeptic posts a short outcome in Project
 channel when connected. See [the agreement gate](REFERENCE.md#agreement-gate).
@@ -697,9 +697,10 @@ or **Design doc** to read more about the design. Back returns to the link you
 opened and its place on the same revision. On the last flow of the current
 proposal, use the Agreement controls to decide what to build.
 
-When a proposal changes `go.mod` or adds checksums to `go.sum`, open the
-dependency comparison beside Agreement. It shows the versions in the project
-commit the Architect worked from and the changes the proposal asks you to
+When a proposal changes `go.mod` or adds checksums to `go.sum`, choose the link
+beside Agreement that names the changed files, such as **View go.mod changes**.
+The comparison shows the versions in the project commit the Architect worked
+from and the changes the proposal asks you to
 accept. When Highbay cannot read that commit or its dependency files, restore
 them in the project checkout, then reopen the same proposal. If you commit
 a different `go.mod` after the proposal, Highbay may ask the Architect to
@@ -710,8 +711,8 @@ If Highbay marks the review **Review incomplete**, open the proposal
 from **Needs you** or **Work**. **Overview** shows how to connect the
 current Skeptic or offers **Retry review** for that revision. While the
 Skeptic reviews, **Needs you** shows the questions and other actions that
-still need you. If **Agree without review** is available, you can choose it
-on the proposal. Repairs that need a Skeptic recheck still block Agreement.
+still need you. If **Agree without the Skeptic’s review** is available, you can
+choose it on the proposal. Repairs that need a Skeptic recheck still block Agreement.
 
 Use **Download SVG** to export the selected diagram from an agreed design.
 Architecture exports use the arrangement saved with that version.

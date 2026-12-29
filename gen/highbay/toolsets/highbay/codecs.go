@@ -12615,12 +12615,12 @@ var confirmIntentPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("waive_skeptic")},
 		JSONType:    "boolean",
-		Description: "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.",
+		Description: "When true, waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running. Findings that already need the person's decision still block Agreement.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("waive_review_id")},
 		JSONType:    "string",
-		Description: "Required with waive_skeptic. The current review_id shown for the proposal when the person chose Agree without review.",
+		Description: "Required with waive_skeptic. The current review_id shown for the proposal whose Skeptic review the person chooses to waive.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("keep_architecture")},
@@ -85691,14 +85691,14 @@ func validateConfirmIntentPayloadJSONValue(path string, value any, description s
 		case "waive_review_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Required with waive_skeptic. The current review_id shown for the proposal when the person chose Agree without review.",
+				typed[key], "Required with waive_skeptic. The current review_id shown for the proposal whose Skeptic review the person chooses to waive.",
 			); err != nil {
 				return err
 			}
 		case "waive_skeptic":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.",
+				typed[key], "When true, waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running. Findings that already need the person's decision still block Agreement.",
 			); err != nil {
 				return err
 			}

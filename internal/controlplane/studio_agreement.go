@@ -393,7 +393,7 @@ func computeAgreementFromWorkflow(
 		}
 		readiness.Blockers = append(readiness.Blockers, &genhighbay.StudioAgreementBlocker{
 			Kind:    "skeptic_running",
-			Message: "The current proposal still needs a Skeptic review. Wait for the review or choose Agree without review when it is offered.",
+			Message: "The current proposal still needs a Skeptic review. Wait for the review or choose Agree without the Skeptic’s review when it is offered.",
 		})
 	}
 	return readiness

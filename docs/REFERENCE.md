@@ -3606,7 +3606,7 @@ requirements, comparison baseline, or effective Decision choices needs a new
 review. An adjacent summary edit or a proven link to an existing finding can
 reuse the current review when the reviewed inputs are unchanged.
 
-**Agree without review** sets `waive_skeptic: true` and sends the proposal's
+**Agree without the Skeptic’s review** sets `waive_skeptic: true` and sends the proposal's
 `agreement.review_id` as `waive_review_id`. Highbay refuses a review ID sent
 without an explicit waiver. Omit both fields for ordinary Agreement.
 When the proposal shows `architecture_choice` and an assigned review is the
