@@ -114,9 +114,7 @@ evidence.
   endpoints (`GetWorkspace`) and detail endpoints (`GetStudioSnapshot`,
   `GetChange`, `GetBuild`) must call one shared domain readiness or eligibility
   function so workspace counts and labels never disagree with the view they
-  open. Sibling browser views of the same subject (such as Overview, Walk the
-  design, and Needs you) must likewise read blockers and readiness from one
-  shared presenter rather than wiring blocker props separately per view.
+  open (for sibling browser views, see [ui/AGENTS.md](ui/AGENTS.md#experience-rules)).
   Whenever removing or replacing a producer (tool, event, enum value,
   route, or workflow branch), search repo-wide across state, RPCs, routes, UI,
   CLI, skills, fixtures, and docs, and delete every branch with no remaining
@@ -235,14 +233,16 @@ evidence.
     through their generated Goa HTTP/gRPC clients behind narrow caller-owned
     interfaces—never handwritten `http.NewRequest`, URL concatenation, or
     duplicate JSON structs.
-- **Authored-fact equality across Model or domain versions:** When comparing
-  evaluated, repaired, or persisted Model or domain data to decide whether an
-  authored fact changed, specify which authored facts must remain equal rather
-  than calling bare `reflect.DeepEqual` on full serialized structs. State why
-  any particular derived difference (such as inferred relationship provenance)
-  cannot affect that decision, and test decoding older saved JSON with the
-  newer struct. Never blanket-strip fields—keep permissions, stable IDs, and
-  integrity checks exact.
+- **Comparing supported project Model data across versions:** When comparing
+  evaluated or repaired project `goa.design/model` data to decide whether an
+  authored architecture fact changed, compare the complete decoded values and
+  exclude only named derived fields (such as inferred relationship provenance)
+  with a comment explaining why each cannot affect the decision, so newly
+  introduced authored fields still count and permissions, stable IDs, and
+  integrity checks stay exact. Test the actual decision with older supported
+  project Model JSON (admitting a drawing-only repair while rejecting changed
+  calls, IDs, or permissions); do not add compatibility paths or fixtures for
+  earlier Highbay versions (Section 6).
 - **Codegen-time specialization (partial evaluation):** In generators
   (`internal/scaffold`, `ui/build.mjs`, `story`, and Goa/Goa-AI
   templates), decide every static branch, name, type ref (`NameScope`), import,

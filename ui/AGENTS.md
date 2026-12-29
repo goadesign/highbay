@@ -349,8 +349,8 @@ that names the expected behavior so failure output contains no live DOM tree.
 When a simulated controller call or hand-swapped snapshot could hide a wiring
 or lifecycle defect, test the flow through the rendered component's live
 callback and real state reader—covering the user action, the actual saved or
-observed state, and recovery on return (for example, an `A -> B -> A` switch
-clearing a transient error from `A` instead of replaying it on return).
+observed state, and recovery on return (for example, switching to another
+commit and back clears a transient error instead of replaying it on return).
 
 For a journey change, check the rendered widescreen, desktop, and phone layouts
 in both themes. Inspect each final screen at reading size before hovering.
