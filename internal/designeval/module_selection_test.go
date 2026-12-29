@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -126,10 +127,12 @@ func TestPrepareHarnessScopesSuiteReplay(t *testing.T) {
 		name        string
 		changed     bool
 		badSuiteSum bool
+		plugin      bool
 	}{
 		{name: "parent-only checksum comes from the agreement"},
 		{name: "suite selects a different version of the diagram dependency", changed: true},
 		{name: "an authored suite checksum cannot be replaced", badSuiteSum: true},
+		{name: "the Model plugin builds a diagram whose dependency eval does not list", plugin: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			proxy := useSelectionProxy(t)
@@ -146,6 +149,14 @@ func TestPrepareHarnessScopesSuiteReplay(t *testing.T) {
 				map[string]string{"suite.go": "package suiteonly\n"})
 			diagramFiles := map[string]string{"view.go": "package diagram\n"}
 			diagramSum := writeSelectionModule(t, proxy, &parentSums, diagram, agreedVersion, "", true, diagramFiles)
+			design, extraRequire := "package design\nimport _ \""+suiteOnly+"\"\n", ""
+			if test.plugin {
+				pluginModule, version := path.Dir(harnessModelPlugin), "v3.0.0"
+				writeSelectionModule(t, proxy, &suiteSums, pluginModule, version, "", true,
+					map[string]string{"model/plugin.go": "package model\n"})
+				design += "import _ \"" + harnessModelPlugin + "\"\n"
+				extraRequire = pluginModule + " " + version
+			}
 			version, sums := agreedVersion, suiteSums.String()
 			if test.changed {
 				version = newerVersion
@@ -166,14 +177,17 @@ func TestPrepareHarnessScopesSuiteReplay(t *testing.T) {
 				"design/design.go": "package design\n",
 				"diagram/model.go": "package diagram\nimport _ \"" + diagram + "\"\n",
 			}))
-			manifest := fmt.Sprintf("module %s\n\ngo 1.24.0\n\nrequire (\n%s v0.0.0\n%s %s\n%s %s\n%s %s\n%s %s\n%s %s\n)\nreplace %s => ..\n",
-				suite, parent, diagram, version, suiteOnly, agreedVersion, unused, agreedVersion,
+			if !test.plugin {
+				extraRequire = diagram + " " + version
+			}
+			manifest := fmt.Sprintf("module %s\n\ngo 1.24.0\n\nrequire (\n%s v0.0.0\n%s\n%s %s\n%s %s\n%s %s\n%s %s\n)\nreplace %s => ..\n",
+				suite, parent, extraRequire, suiteOnly, agreedVersion, unused, agreedVersion,
 				harnessGoaModule, goaVersion, harnessGoaAIModule, minimumGoaAIVersion, parent)
 			moduleDir := filepath.Join("target", "eval")
 			require.NoError(t, stageSnapshot(filepath.Join(buildDir, moduleDir), map[string]string{
 				"go.mod":           manifest,
 				"go.sum":           sums,
-				"design/design.go": "package design\nimport _ \"" + suiteOnly + "\"\n",
+				"design/design.go": design,
 			}))
 			target, err := modfile.Parse("go.mod", []byte(manifest), nil)
 			require.NoError(t, err)
@@ -185,7 +199,8 @@ func TestPrepareHarnessScopesSuiteReplay(t *testing.T) {
 				suiteParent: parent, suiteParentEntry: "design", agreedDeps: agreed,
 				contractPatterns: []string{parent + "/design/...", parent + "/diagram/..."},
 			}
-			prepared, err := prepareHarnessModule(t.Context(), goCommand{bin: filepath.Join(runtime.GOROOT(), "bin", "go")},
+			gocmd := goCommand{bin: filepath.Join(runtime.GOROOT(), "bin", "go")}
+			prepared, err := prepareHarnessModule(t.Context(), gocmd,
 				buildDir, logDir, input, evalMod, func(designLoad) (map[string]string, error) {
 					return map[string]string{"main.go": fmt.Sprintf("package main\nimport ( _ %q; _ %q; _ %q )\nfunc main() {}\n",
 						suite+"/design", harnessGoaModule, harnessGoaAIModule)}, nil
@@ -203,6 +218,16 @@ func TestPrepareHarnessScopesSuiteReplay(t *testing.T) {
 			default:
 				require.NoError(t, err)
 				assert.Equal(t, agreed, prepared.designDeps)
+				if !test.plugin {
+					return
+				}
+				// The plugin builds a program like this one inside eval.
+				require.NoError(t, stageSnapshot(filepath.Join(buildDir, moduleDir, "mdl"), map[string]string{
+					"main.go": "package main\nimport _ \"" + parent + "/diagram\"\nfunc main() {}\n",
+				}))
+				buildLog := filepath.Join(logDir, "diagram.log")
+				err := gocmd.run(t.Context(), filepath.Join(buildDir, moduleDir, "mdl"), buildLog, "build", "-o", os.DevNull)
+				require.NoError(t, err, tail(buildLog))
 			}
 		})
 	}

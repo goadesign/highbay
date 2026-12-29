@@ -248,6 +248,13 @@ func prepareHarnessModule(
 		if err != nil {
 			return preparedHarness{}, err
 		}
+		if loaded.modelPlugin {
+			// The plugin builds the diagram from the test module, which does not
+			// import it.
+			if err := requireDesignModules(target, targetDir, suiteDesign.modules, targetModules); err != nil {
+				return preparedHarness{}, err
+			}
+		}
 		// The two module files locate the same staged parent via different
 		// relative paths. Its external dependencies are still version-checked.
 		delete(loaded.modules, input.suiteParent)
@@ -359,6 +366,36 @@ func prepareHarnessModule(
 		designDeps:  designDeps,
 		modelPlugin: loaded.modelPlugin,
 	}, nil
+}
+
+// requireDesignModules lists every module the agreed design loads in the
+// staged go.mod of its test module, at the version selected already names. The
+// Goa Model plugin runs a read-only Go build of the diagram there. It changes
+// only the compiler's copy: the saved eval/go.mod keeps what its own packages
+// import, and follows the project for the rest.
+func requireDesignModules(
+	suite *modfile.File, suiteDir string, design map[string]bool, selected map[string]listedModule,
+) error {
+	staged, err := modfile.Parse("go.mod", modfile.Format(suite.Syntax), nil)
+	if err != nil {
+		return fmt.Errorf("read the staged eval/go.mod: %w", err)
+	}
+	for _, name := range slices.Sorted(maps.Keys(design)) {
+		if _, ok := requiredVersion(staged, name); ok {
+			continue
+		}
+		if err := staged.AddRequire(name, selected[name].Version); err != nil {
+			return fmt.Errorf("list %s in the staged eval/go.mod: %w", name, err)
+		}
+	}
+	manifest, err := staged.Format()
+	if err != nil {
+		return fmt.Errorf("format the staged eval/go.mod: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(suiteDir, "go.mod"), manifest, 0o600); err != nil {
+		return fmt.Errorf("write the staged eval/go.mod: %w", err)
+	}
+	return nil
 }
 
 // designPackagePattern selects the entry package. Conventional designs also
