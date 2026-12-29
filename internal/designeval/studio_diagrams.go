@@ -26,9 +26,6 @@ type (
 	studioDiagramMembership struct {
 		nodes map[string]bool
 		edges map[string]bool
-		// systemID names the system drawn as an outline instead of a box. It is
-		// empty in a sequence and when the design's services have no single owner.
-		systemID string
 	}
 
 	// defaultDiagramRole pairs a Model element tag with Highbay's default light
@@ -157,7 +154,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	}
 
 	systemID := serviceSystemID(design.Model)
-	proposal := proposalDiagramMembership(snapshot, index, systemID)
+	proposal := proposalDiagramMembership(snapshot, index)
 	renderedFlows := slices.Clone(snapshot.Flows)
 	for i, original := range snapshot.Flows {
 		if len(paths[original.Key]) == 0 {
@@ -581,9 +578,9 @@ func proposalDiagramFlows(snapshot *genhighbay.StudioSnapshot) map[string]bool {
 
 // proposalDiagramMembership adds current C4 elements and edges affected directly by a change.
 func proposalDiagramMembership(
-	snapshot *genhighbay.StudioSnapshot, index studioDiagramIndex, systemID string,
+	snapshot *genhighbay.StudioSnapshot, index studioDiagramIndex,
 ) studioDiagramMembership {
-	scope := studioDiagramMembership{nodes: map[string]bool{}, edges: map[string]bool{}, systemID: systemID}
+	scope := studioDiagramMembership{nodes: map[string]bool{}, edges: map[string]bool{}}
 	areas := make(map[string]string, len(snapshot.Areas))
 	for _, area := range snapshot.Areas {
 		areas[area.Key] = studioValue(area.ContainerKey)
@@ -617,27 +614,22 @@ func proposalDiagramMembership(
 
 // addNode records resolved elements that this scope can draw as participants.
 func (scope studioDiagramMembership) addNode(id string) {
-	if id != "" && id != scope.systemID {
+	if id != "" {
 		scope.nodes[id] = true
 	}
 }
 
 // addEdge includes the endpoints of a relationship visible in this scope.
 func (scope studioDiagramMembership) addEdge(edge *mdl.Relationship) {
-	if edge.SourceID != scope.systemID && edge.DestinationID != scope.systemID {
-		scope.addNode(edge.SourceID)
-		scope.addNode(edge.DestinationID)
-	}
+	scope.addNode(edge.SourceID)
+	scope.addNode(edge.DestinationID)
 }
 
 // expand adds the direct neighbors of the changed elements and the edges
-// between included elements. A container view draws its system as a boundary.
+// between included elements, including calls to or from the owning system.
 func (scope studioDiagramMembership) expand(edges map[string]*mdl.Relationship) {
 	var neighbors []string
 	for _, edge := range edges {
-		if edge.SourceID == scope.systemID || edge.DestinationID == scope.systemID {
-			continue
-		}
 		if scope.nodes[edge.SourceID] || scope.nodes[edge.DestinationID] {
 			neighbors = append(neighbors, edge.SourceID, edge.DestinationID)
 		}

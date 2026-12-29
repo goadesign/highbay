@@ -460,12 +460,17 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 	})
 	require.NotEqual(t, -1, proposalIndex)
 	proposal := rendered.Views.ContainerViews[proposalIndex]
-	assert.ElementsMatch(t, []*mdl.ElementView{{ID: "n"}, {ID: "p"}, {ID: "db"}}, proposal.ElementViews)
-	assert.ElementsMatch(t, []*mdl.RelationshipView{{ID: "r"}, {ID: "rb"}, {ID: "rd"}}, proposal.RelationshipViews)
+	assert.ElementsMatch(t, []*mdl.ElementView{
+		{ID: "n"}, {ID: "p"}, {ID: "db"}, {ID: "s"}, {ID: "a"}, {ID: "v"},
+	}, proposal.ElementViews)
+	assert.ElementsMatch(t, []*mdl.RelationshipView{
+		{ID: "r"}, {ID: "rs"}, {ID: "rb"}, {ID: "rd"}, {ID: "ra"}, {ID: "rv"},
+	}, proposal.RelationshipViews)
 }
 
 // TestProposalScopeNamesServiceOwner checks which system the proposal view
-// describes and that the view keeps every box and call the change reaches.
+// describes and that the view keeps directly affected elements and 1-hop calls,
+// including calls whose endpoint is the owning system itself.
 // The first Services view belongs to CRM, so its order must not decide.
 func TestProposalScopeNamesServiceOwner(t *testing.T) {
 	t.Parallel()
@@ -473,8 +478,14 @@ func TestProposalScopeNamesServiceOwner(t *testing.T) {
 	  "name":"Shop",
 	  "model":{"softwareSystems":[
 	    {"id":"acme","key":"acme","name":"Acme","location":"External","tags":"Partner"},
-	    {"id":"crm","key":"crm","name":"CRM","containers":[{"id":"crm_api","key":"crm_api","name":"CRM API","serviceName":%q}]},
-	    {"id":"orders","key":"orders","name":"Orders","containers":[
+	    {"id":"crm","key":"crm","name":"CRM","containers":[
+	      {"id":"crm_api","key":"crm_api","name":"CRM API","serviceName":%q,"relationships":[
+	        {"id":"calls_orders","key":"calls_orders","sourceId":"crm_api","destinationId":"orders","description":"Notifies orders"}
+	      ]}
+	    ]},
+	    {"id":"orders","key":"orders","name":"Orders","relationships":[
+	      {"id":"orders_reports","key":"orders_reports","sourceId":"orders","destinationId":"acme","description":"Reports order status"}
+	    ],"containers":[
 	      {"id":"order_api","key":"order_api","name":"Order API","serviceName":%q,"relationships":[
 	        {"id":"reads","key":"reads","sourceId":"order_api","destinationId":"crm","description":"Reads customer"},
 	        {"id":"sends","key":"sends","sourceId":"order_api","destinationId":"acme","description":"Sends order"}
@@ -491,19 +502,73 @@ func TestProposalScopeNamesServiceOwner(t *testing.T) {
 	}`
 	for _, test := range []struct {
 		name, crmService, orderService, owner string
+		changes                               []*genhighbay.StudioChange
+		wantElements, wantEdges               []string
 	}{
-		{name: "one system owns the services", orderService: "order_api", owner: "orders"},
-		{name: "two systems own services", crmService: "crm_api", orderService: "order_api"},
-		{name: "no service is bound in two internal systems"},
+		{
+			name: "one system owns the services", orderService: "order_api", owner: "orders",
+			changes:      []*genhighbay.StudioChange{{Kind: "container", Key: "order_api", Change: "modified"}},
+			wantElements: []string{"order_api", "crm", "acme"},
+			wantEdges:    []string{"reads", "sends"},
+		},
+		{
+			name: "two systems own services", crmService: "crm_api", orderService: "order_api",
+			changes:      []*genhighbay.StudioChange{{Kind: "container", Key: "order_api", Change: "modified"}},
+			wantElements: []string{"order_api", "crm", "acme"},
+			wantEdges:    []string{"reads", "sends"},
+		},
+		{
+			name:         "no service is bound in two internal systems",
+			changes:      []*genhighbay.StudioChange{{Kind: "container", Key: "order_api", Change: "modified"}},
+			wantElements: []string{"order_api", "crm", "acme"},
+			wantEdges:    []string{"reads", "sends"},
+		},
+		{
+			name: "endpoint-only change keeps incoming call to owning system", orderService: "order_api", owner: "orders",
+			changes:      []*genhighbay.StudioChange{{Kind: "container", Key: "crm_api", Change: "modified"}},
+			wantElements: []string{"crm_api", "orders"},
+			wantEdges:    []string{"calls_orders"},
+		},
+		{
+			name: "direct relationship change to owning system keeps both endpoints", orderService: "order_api", owner: "orders",
+			changes:      []*genhighbay.StudioChange{{Kind: "relationship", Key: "calls_orders", Change: "modified"}},
+			wantElements: []string{"crm_api", "orders", "acme"},
+			wantEdges:    []string{"calls_orders", "orders_reports"},
+		},
+		{
+			name: "owning-system change without containers keeps incoming and outgoing calls", orderService: "order_api", owner: "orders",
+			changes:      []*genhighbay.StudioChange{{Kind: "software_system", Key: "orders", Change: "modified"}},
+			wantElements: []string{"crm_api", "orders", "acme"},
+			wantEdges:    []string{"calls_orders", "orders_reports"},
+		},
+		{
+			name: "both systems touched keeps calls to sibling and owning system", orderService: "order_api", owner: "orders",
+			changes: []*genhighbay.StudioChange{
+				{Kind: "container", Key: "order_api", Change: "modified"},
+				{Kind: "container", Key: "crm_api", Change: "modified"},
+			},
+			wantElements: []string{"order_api", "orders", "crm_api", "crm", "acme"},
+			wantEdges:    []string{"reads", "sends", "calls_orders", "orders_reports"},
+		},
+		{
+			name: "ambiguous owners keep both own-system and sibling calls", crmService: "crm_api", orderService: "order_api",
+			changes: []*genhighbay.StudioChange{
+				{Kind: "container", Key: "order_api", Change: "modified"},
+				{Kind: "container", Key: "crm_api", Change: "modified"},
+			},
+			wantElements: []string{"order_api", "orders", "crm_api", "crm", "acme"},
+			wantEdges:    []string{"reads", "sends", "calls_orders", "orders_reports"},
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			snapshot := &genhighbay.StudioSnapshot{
 				SubjectKind: "proposal", ComparedWith: "confirmed_revision",
 				ModelJSON: fmt.Sprintf(model, test.crmService, test.orderService),
-				Changes:   []*genhighbay.StudioChange{{Kind: "container", Key: "order_api", Change: "modified"}},
+				Changes:   test.changes,
 			}
 			require.NoError(t, PopulateStudioDiagramViews(snapshot))
+			require.NotNil(t, snapshot.ProposalViewKey)
 			var rendered mdl.Design
 			require.NoError(t, json.Unmarshal([]byte(snapshot.ModelJSON), &rendered))
 			index := slices.IndexFunc(rendered.Views.ContainerViews, func(view *mdl.ContainerView) bool {
@@ -512,8 +577,16 @@ func TestProposalScopeNamesServiceOwner(t *testing.T) {
 			require.NotEqual(t, -1, index, "only a container view outlines the systems")
 			proposal := rendered.Views.ContainerViews[index]
 			assert.Equal(t, test.owner, proposal.SoftwareSystemID)
-			assert.ElementsMatch(t, []*mdl.ElementView{{ID: "order_api"}, {ID: "crm"}, {ID: "acme"}}, proposal.ElementViews)
-			assert.ElementsMatch(t, []*mdl.RelationshipView{{ID: "reads"}, {ID: "sends"}}, proposal.RelationshipViews)
+			wantElements := make([]*mdl.ElementView, len(test.wantElements))
+			for i, id := range test.wantElements {
+				wantElements[i] = &mdl.ElementView{ID: id}
+			}
+			wantEdges := make([]*mdl.RelationshipView, len(test.wantEdges))
+			for i, id := range test.wantEdges {
+				wantEdges[i] = &mdl.RelationshipView{ID: id}
+			}
+			assert.ElementsMatch(t, wantElements, proposal.ElementViews)
+			assert.ElementsMatch(t, wantEdges, proposal.RelationshipViews)
 		})
 	}
 
