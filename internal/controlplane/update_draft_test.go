@@ -19,6 +19,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace"
+	"golang.org/x/mod/modfile"
 )
 
 const updateDesignFile = "design/design.go"
@@ -88,10 +89,10 @@ func TestUpdateDraftKeepsImportedProjectPackagesReadOnly(t *testing.T) {
 // tool and newer Go version.
 func TestUpdateDraftKeepsProjectModuleChanges(t *testing.T) {
 	t.Parallel()
-	const originalMod = "module example.com/shop\n\ngo 1.27.2\n\ntoolchain go1.27.2\n\n" +
+	const originalMod = "// Deprecated: Use the old store.\nmodule example.com/shop\n\ngo 1.27.2\n\ntoolchain go1.27.2\n\n" +
 		"godebug asynctimerchan=0\n\ngodebug panicnil=1\n\nrequire (\n" +
 		"\texample.com/alpha v1.0.0\n)\n" +
-		"\nexclude example.com/old v1.0.0\n\nretract v1.0.0\n\ntool example.com/oldtool\n\nignore ./old\n"
+		"\nexclude example.com/old v1.0.0\n\nretract v1.0.0\n\nretract v1.5.0 // Wrong totals.\n\ntool example.com/oldtool\n\nignore ./old\n"
 	const added = "exclude example.com/current v1.0.0"
 	const removed = "exclude example.com/old v1.0.0"
 	directives := strings.NewReplacer(
@@ -102,6 +103,8 @@ func TestUpdateDraftKeepsProjectModuleChanges(t *testing.T) {
 		"godebug panicnil=1\n", "",
 		"godebug panicnil=0\n", "",
 		"retract v1.0.0", "retract [v1.0.0, v1.1.0]",
+		"// Wrong totals.", "// Wrong refund totals.",
+		"// Deprecated: Use the old store.", "// Deprecated: Use the new store.",
 		"tool example.com/oldtool", "tool example.com/newtool",
 		"ignore ./old", "ignore ./current",
 	)
@@ -141,7 +144,8 @@ func TestUpdateDraftKeepsProjectModuleChanges(t *testing.T) {
 		added, removed, "go 1.27.3", "toolchain default", "godebug asynctimerchan=1",
 		"retract [v1.0.0, v1.1.0]", "retract v1.0.0", "tool example.com/newtool",
 		"tool example.com/oldtool", "ignore ./current", "ignore ./old",
-		"godebug panicnil=1", "remove godebug panicnil=0",
+		"godebug panicnil=1", "remove the godebug panicnil=0 line",
+		`retract v1.5.0 with reason "Wrong refund totals."`, `module notice "Deprecated: Use the new store."`,
 	} {
 		assert.Contains(t, blocked.ToCorrect[0].Problem, required)
 	}
@@ -166,6 +170,51 @@ func TestUpdateDraftKeepsProjectModuleChanges(t *testing.T) {
 	bytesAfter, err := os.ReadFile(draftPath)
 	require.NoError(t, err)
 	assert.Equal(t, guideMod, string(bytesAfter), "UpdateDraft leaves manifest edits in the draft")
+}
+
+// TestCommittedModuleProblemsForGoVersions covers the go and toolchain lines,
+// which the go command can raise or delete while the guide adds a dependency.
+func TestCommittedModuleProblemsForGoVersions(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		before, after, draft string
+		want                 []string
+	}{
+		"draft keeps the version the project lowered": {"go 1.27.3", "go 1.27.0", "go 1.27.3", nil},
+		"draft raised its version":                    {"go 1.27.0", "go 1.27.2", "go 1.27.3", nil},
+		"project removed its version":                 {"go 1.27.3", "", "go 1.27.3", nil},
+		"draft is below the project": {
+			"go 1.27.0", "go 1.27.3", "go 1.27.0", []string{"Keep the project's go 1.27.3 line in go.mod."},
+		},
+		"go deleted an older toolchain":  {"go 1.27.0", "go 1.27.0\ntoolchain go1.27.2", "go 1.27.3", nil},
+		"go deleted an equal toolchain":  {"go 1.27.0", "go 1.27.0\ntoolchain go1.27.3", "go 1.27.3", nil},
+		"unchanged toolchain is ignored": {"toolchain go1.28.0", "toolchain go1.28.0\ngo 1.27.3", "go 1.27.3", nil},
+		"newer toolchain": {
+			"go 1.27.3", "go 1.27.3\ntoolchain go1.28.0", "go 1.27.3",
+			[]string{"Keep the project's toolchain go1.28.0 line in go.mod."},
+		},
+		"custom toolchain at the same version": {
+			"go 1.27.3", "go 1.27.3\ntoolchain go1.27.3-corp", "go 1.27.3",
+			[]string{"Keep the project's toolchain go1.27.3-corp line in go.mod."},
+		},
+		"default toolchain": {
+			"go 1.27.3", "go 1.27.3\ntoolchain default", "go 1.27.3",
+			[]string{"Keep the project's toolchain default line in go.mod."},
+		},
+		"project removed the default toolchain": {
+			"go 1.27.3\ntoolchain default", "go 1.27.3", "go 1.27.3\ntoolchain default",
+			[]string{"The project removed its toolchain default line; remove the toolchain default line from the draft."},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			parse := func(text string) *modfile.File {
+				file, err := modfile.Parse("go.mod", []byte("module example.com/shop\n"+text+"\n"), nil)
+				require.NoError(t, err)
+				return file
+			}
+			assert.Equal(t, test.want, committedModuleProblems(parse(test.before), parse(test.after), parse(test.draft)))
+		})
+	}
 }
 
 // TestUpdateDraftRule5Recovery replays all fourteen corrected-rule cases with

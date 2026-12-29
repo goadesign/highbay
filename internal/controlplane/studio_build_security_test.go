@@ -434,6 +434,37 @@ func waitForStudioGitMarker(ctx context.Context, marker string) error {
 	}
 }
 
+// TestPreservedGoModKeepsOwnerSettings refuses a Builder's change to what the
+// project owner wrote, and names it. It accepts only a toolchain line the go
+// command deletes because the go line already selects the same toolchain.
+func TestPreservedGoModKeepsOwnerSettings(t *testing.T) {
+	t.Parallel()
+	const base = "// Deprecated: Use the new store.\nmodule example.com/shop\n\ngo 1.27.0\n\ntoolchain go1.27.2\n\n" +
+		"exclude example.com/lib v1.0.0\n\nretract v1.5.0 // Wrong totals.\n"
+	for name, test := range map[string]struct{ base, old, new, refusal string }{
+		"notice removed": {base, "// Deprecated: Use the new store.\n", "", `change or remove module notice "Deprecated: Use the new store."`},
+		"reason changed": {base, "Wrong totals.", "Withdrawn.", `retract v1.5.0 with reason "Wrong totals."`},
+		"exclusion repeated": {
+			base, "exclude example.com/lib v1.0.0\n", "exclude example.com/lib v1.0.0\nexclude example.com/lib v1.0.0\n",
+			"cannot add exclude example.com/lib v1.0.0",
+		},
+		"effective toolchain removed":          {base, "toolchain go1.27.2\n", "", `from "go1.27.2" to ""`},
+		"toolchain replaced":                   {base, "toolchain go1.27.2", "toolchain go1.27.3", `from "go1.27.2" to "go1.27.3"`},
+		"default toolchain removed":            {strings.Replace(base, "go1.27.2", "default", 1), "toolchain default\n", "", `from "default" to ""`},
+		"toolchain covered by a newer version": {base, "go 1.27.0\n\ntoolchain go1.27.2\n", "go 1.27.3\n", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.Contains(t, test.base, test.old)
+			err := verifyPreservedGoModRequirements([]byte(test.base), strings.Replace(test.base, test.old, test.new, 1))
+			if test.refusal == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorContains(t, err, test.refusal)
+		})
+	}
+}
+
 // TestStudioBuildFailedTransplantFindingsSupersededAndModes verifies:
 //  1. commitStagedModuleTree preserves 100755 executable bits and 120000 symlinks.
 //  2. verifyPreservedGoModRequirements rejects removing or downgrading existing

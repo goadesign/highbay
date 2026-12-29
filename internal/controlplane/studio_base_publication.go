@@ -18,6 +18,16 @@ import (
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
+// moduleDirective is one go.mod setting that a project owner writes and that
+// dependency work must not change.
+type moduleDirective struct {
+	// key names what the directive sets, so two versions of a file can be
+	// compared even when the value or reason changed.
+	key string
+	// text is the complete setting, with any reason or notice, as shown to an agent.
+	text string
+}
+
 // queuedEditingBaseGenerations finds the saved base of each queued service
 // that has an editing branch but no recorded pending base. The caller
 // reserves publication so Highbay cannot assign or move those branches
@@ -95,9 +105,10 @@ func reintroducedStudioBranchBase(
 
 // verifyPreservedGoModRequirements ensures an additive Studio slice
 // update_dependencies transition preserves the module path, go version (no
-// downgrades), toolchain, godebug, exclude, retract, tool, ignore, and exact
-// replace directives (forbidding added, removed, altered, or duplicated
-// replaces), and never drops or downgrades existing module requirements.
+// downgrades), toolchain choice, module deprecation notice, godebug, exclude,
+// retract, tool, ignore, and exact replace directives (forbidding added,
+// removed, altered, or duplicated replaces), and never drops or downgrades
+// existing module requirements.
 func verifyPreservedGoModRequirements(prevGoMod []byte, nextGoMod string) error {
 	prevFile, err := modfile.Parse("go.mod", prevGoMod, nil)
 	if err != nil {
@@ -125,17 +136,10 @@ func verifyPreservedGoModRequirements(prevGoMod []byte, nextGoMod string) error 
 			))
 		}
 	}
-	prevToolchain := ""
-	if prevFile.Toolchain != nil {
-		prevToolchain = prevFile.Toolchain.Name
-	}
-	nextToolchain := ""
-	if nextFile.Toolchain != nil {
-		nextToolchain = nextFile.Toolchain.Name
-	}
-	if nextToolchain != prevToolchain {
-		return genhighbay.MakeUnprocessable(errors.New(
-			"update_dependencies on a Studio slice copy cannot change the toolchain directive",
+	if !keepsToolchainChoice(prevFile, nextFile) {
+		return genhighbay.MakeUnprocessable(fmt.Errorf(
+			"update_dependencies on a Studio slice copy cannot change the toolchain directive from %q to %q",
+			toolchainName(prevFile), toolchainName(nextFile),
 		))
 	}
 	if err := verifyExactGoModDirectives(prevFile, nextFile); err != nil {
@@ -210,75 +214,103 @@ func compareGoVersions(a, b string) int {
 	return version.Compare(ga, gb)
 }
 
-// verifyExactGoModDirectives ensures effective godebug values (last value wins
-// per key in Go) and exclude, retract, tool, and ignore directives in nextFile
-// match prevFile so additive slice updates cannot affect sibling services
-// through non-require directives.
+// toolchainName returns the file's toolchain setting, or "" without one.
+func toolchainName(file *modfile.File) string {
+	if file.Toolchain == nil {
+		return ""
+	}
+	return file.Toolchain.Name
+}
+
+// keepsToolchainChoice reports whether next selects the same Go toolchain as
+// previous. When the go command adds a dependency, it deletes a toolchain line
+// that is older than the go line or repeats it. The go line then selects the
+// same toolchain, so a missing line of that kind keeps the choice. Any other
+// missing line, such as "default", would change it.
+func keepsToolchainChoice(previous, next *modfile.File) bool {
+	name := toolchainName(previous)
+	if toolchainName(next) == name {
+		return true
+	}
+	if next.Toolchain != nil || next.Go == nil {
+		return false
+	}
+	return name == "go"+next.Go.Version ||
+		version.IsValid(name) && compareGoVersions(name, next.Go.Version) < 0
+}
+
+// moduleDirectives reads the settings that must survive dependency work: the
+// module's deprecation notice, the effective godebug values (the last value of
+// a repeated key wins in Go), and every exclude, retract, tool and ignore
+// directive. Its callers compare go, toolchain, require and replace themselves.
+func moduleDirectives(file *modfile.File) []moduleDirective {
+	var directives []moduleDirective
+	if file.Module != nil && file.Module.Deprecated != "" {
+		directives = append(directives, moduleDirective{
+			key: "module", text: fmt.Sprintf("module notice %q", "Deprecated: "+file.Module.Deprecated),
+		})
+	}
+	debug := make(map[string]string, len(file.Godebug))
+	for _, entry := range file.Godebug {
+		debug[entry.Key] = entry.Value
+	}
+	for _, name := range slices.Sorted(maps.Keys(debug)) {
+		directives = append(directives, moduleDirective{
+			key: "godebug " + name, text: "godebug " + name + "=" + debug[name],
+		})
+	}
+	for _, entry := range file.Exclude {
+		text := "exclude " + entry.Mod.Path + " " + entry.Mod.Version
+		directives = append(directives, moduleDirective{key: text, text: text})
+	}
+	for _, entry := range file.Retract {
+		key := "retract " + entry.Low
+		if entry.Low != entry.High {
+			key = "retract [" + entry.Low + ", " + entry.High + "]"
+		}
+		text := key
+		if entry.Rationale != "" {
+			text = fmt.Sprintf("%s with reason %q", key, entry.Rationale)
+		}
+		directives = append(directives, moduleDirective{key: key, text: text})
+	}
+	for _, entry := range file.Tool {
+		text := "tool " + entry.Path
+		directives = append(directives, moduleDirective{key: text, text: text})
+	}
+	for _, entry := range file.Ignore {
+		text := "ignore " + modfile.AutoQuote(entry.Path)
+		directives = append(directives, moduleDirective{key: text, text: text})
+	}
+	return directives
+}
+
+// verifyExactGoModDirectives ensures nextFile holds exactly the directives of
+// prevFile, counting repeats, so additive slice updates cannot affect sibling
+// services through anything but requirements. The refusal names one directive
+// that differs, and a lost one before an added one.
 func verifyExactGoModDirectives(prevFile, nextFile *modfile.File) error {
-	prevDebug := make(map[string]string, len(prevFile.Godebug))
-	for _, g := range prevFile.Godebug {
-		prevDebug[g.Key] = g.Value
+	extra := make(map[string]int)
+	for _, directive := range moduleDirectives(nextFile) {
+		extra[directive.text]++
 	}
-	nextDebug := make(map[string]string, len(nextFile.Godebug))
-	for _, g := range nextFile.Godebug {
-		nextDebug[g.Key] = g.Value
+	for _, directive := range moduleDirectives(prevFile) {
+		extra[directive.text]--
 	}
-	if !maps.Equal(prevDebug, nextDebug) {
-		return genhighbay.MakeUnprocessable(errors.New(
-			"update_dependencies on a Studio slice copy cannot alter godebug directives",
-		))
+	texts := slices.Sorted(maps.Keys(extra))
+	for _, text := range texts {
+		if extra[text] < 0 {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"update_dependencies on a Studio slice copy cannot change or remove %s", text,
+			))
+		}
 	}
-	prevExcl := make(map[string]int, len(prevFile.Exclude))
-	for _, e := range prevFile.Exclude {
-		prevExcl[e.Mod.Path+"@"+e.Mod.Version]++
-	}
-	nextExcl := make(map[string]int, len(nextFile.Exclude))
-	for _, e := range nextFile.Exclude {
-		nextExcl[e.Mod.Path+"@"+e.Mod.Version]++
-	}
-	if !maps.Equal(prevExcl, nextExcl) {
-		return genhighbay.MakeUnprocessable(errors.New(
-			"update_dependencies on a Studio slice copy cannot alter exclude directives",
-		))
-	}
-	prevRetr := make(map[string]int, len(prevFile.Retract))
-	for _, r := range prevFile.Retract {
-		prevRetr[r.Low+".."+r.High]++
-	}
-	nextRetr := make(map[string]int, len(nextFile.Retract))
-	for _, r := range nextFile.Retract {
-		nextRetr[r.Low+".."+r.High]++
-	}
-	if !maps.Equal(prevRetr, nextRetr) {
-		return genhighbay.MakeUnprocessable(errors.New(
-			"update_dependencies on a Studio slice copy cannot alter retract directives",
-		))
-	}
-	prevTool := make(map[string]int, len(prevFile.Tool))
-	for _, t := range prevFile.Tool {
-		prevTool[t.Path]++
-	}
-	nextTool := make(map[string]int, len(nextFile.Tool))
-	for _, t := range nextFile.Tool {
-		nextTool[t.Path]++
-	}
-	if !maps.Equal(prevTool, nextTool) {
-		return genhighbay.MakeUnprocessable(errors.New(
-			"update_dependencies on a Studio slice copy cannot alter tool directives",
-		))
-	}
-	prevIgnore := make(map[string]int, len(prevFile.Ignore))
-	for _, ig := range prevFile.Ignore {
-		prevIgnore[ig.Path]++
-	}
-	nextIgnore := make(map[string]int, len(nextFile.Ignore))
-	for _, ig := range nextFile.Ignore {
-		nextIgnore[ig.Path]++
-	}
-	if !maps.Equal(prevIgnore, nextIgnore) {
-		return genhighbay.MakeUnprocessable(errors.New(
-			"update_dependencies on a Studio slice copy cannot alter ignore directives",
-		))
+	for _, text := range texts {
+		if extra[text] > 0 {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"update_dependencies on a Studio slice copy cannot add %s", text,
+			))
+		}
 	}
 	return nil
 }
