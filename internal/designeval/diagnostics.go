@@ -232,6 +232,10 @@ func designDiagnosticRemedies(err error, phase string) string {
 	if errors.As(err, &upgrade) {
 		message += "\n" + upgrade.Error()
 	}
+	var difference *suiteDependencyError
+	if errors.As(err, &difference) {
+		message += difference.remedy()
+	}
 	return message
 }
 

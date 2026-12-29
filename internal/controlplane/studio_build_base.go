@@ -132,7 +132,8 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		starting := designeval.SystemSnapshot{Authored: previous, Manifests: previousManifests, EntryDir: entryDir}
 		drawing := designeval.SystemSnapshot{Authored: authored, Manifests: previousManifests, Embedded: agreedAssets, EntryDir: entryDir}
 		commit, err := c.stageDrawingReviewBase(
-			ctx, root, repo, prefix, projectCommit, filepath.Join(stageDir, "base.index"), starting, drawing, revision,
+			ctx, root, repo, prefix, projectCommit, filepath.Join(stageDir, "base.index"),
+			starting, drawing, previousEval, revision,
 		)
 		return commit, affected, err
 	}
