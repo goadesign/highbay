@@ -192,6 +192,20 @@ func TestRepairsAuthoredDrawings(t *testing.T) {
 	const narrowedLandscape = `{"key":"landscape","elements":[{"id":"operator"},{"id":"dispatch"}],
 		"relationships":[{"id":"operator-dispatch"}]}`
 	const both = interaction + "," + projection
+	// Supported older Model versions (such as v1.17.4) omit derived impliedBy
+	// provenance on existing AddImpliedRelationships edges, whereas v1.17.5
+	// populates impliedBy on those same edges.
+	const projectionWithImpliedBy = `{"id":"operator-dispatch","sourceId":"operator","destinationId":"dispatch",
+		"description":"Submits a dispatch request","technology":"HTTPS","impliedBy":["operator-intake"]}`
+	const interactionRenamedID = `{"id":"operator-intake-v2","sourceId":"operator","destinationId":"intake",
+		"description":"Submits a dispatch request","technology":"HTTPS","transport":"http"}`
+	const interactionWithPermission = `{"id":"operator-intake","sourceId":"operator","destinationId":"intake",
+		"description":"Submits a dispatch request","technology":"HTTPS","transport":"http","properties":{"permission":"admin"}}`
+	const projectionChangedDesc = `{"id":"operator-dispatch","sourceId":"operator","destinationId":"dispatch",
+		"description":"Cancels a dispatch request","technology":"HTTPS","impliedBy":["operator-intake"]}`
+	const projectionKeyed = `{"id":"operator-dispatch","key":"operator_dispatch","sourceId":"operator","destinationId":"dispatch",
+		"description":"Submits a dispatch request","technology":"HTTPS","impliedBy":["operator-intake"]}`
+	const bothV1175 = interaction + "," + projectionWithImpliedBy
 	model := func(relationships, technology, drawing string) *SystemEvaluation {
 		return &SystemEvaluation{
 			Outcome: OutcomeSucceeded, ModelJSON: fmt.Sprintf(design, relationships, technology, drawing),
@@ -272,6 +286,11 @@ func TestRepairsAuthoredDrawings(t *testing.T) {
 		unexpected         *ArchitectureConnection
 	}{
 		{"draw an existing system relationship", model(both, "Go", ""), repaired, true, nil},
+		{"draw an existing implied relationship across Model v1.17.4 to v1.17.5", model(both, "Go", ""), model(bothV1175, "Go", context), true, nil},
+		{"reject changed edge description across Model versions", model(both, "Go", ""), model(interaction+","+projectionChangedDesc, "Go", context), false, nil},
+		{"reject changed authored edge ID across Model versions", model(both, "Go", ""), model(interactionRenamedID+","+projectionWithImpliedBy, "Go", context), false, &ArchitectureConnection{From: "operator", To: "intake"}},
+		{"reject added key on existing implied edge across Model versions", model(both, "Go", ""), model(interaction+","+projectionKeyed, "Go", context), false, nil},
+		{"reject changed permission property on authored edge across Model versions", model(both, "Go", ""), model(interactionWithPermission+","+projectionWithImpliedBy, "Go", context), false, nil},
 		{"draw a higher level of a committed interaction", baseline, repaired, true, nil},
 		{"summarize an existing interaction in the drawing", baseline, model(interaction+","+summary, "Go", context), true, nil},
 		{"retain existing links while updating their labels and layout", withExistingLinks, withRecoveredLinks, true, nil},
