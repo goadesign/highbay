@@ -715,8 +715,10 @@ use their view type, such as **System context** or **Landscape**. Names that
 would appear more than once receive numbers in the picker. **Arrange layout**
 lets you move items. **Save layout** writes the arrangement to
 `diagram/layout.json` in your project folder, and you commit it. Other
-uncommitted changes don't prevent that. Until the project's first change
-merges, Highbay runs the
+uncommitted changes don't prevent that. Until you save, the arrangement stays
+in your browser with the commit you made it on. If the project moves to another
+commit while the page is open, the page names the commit to check out to go on
+arranging. Until the project's first change merges, Highbay runs the
 committed design only after you start a request or a migration on the current
 commit. Before that, **Goa source** and **Design doc** show the committed
 files, and the other views say what starts the check. When the model has a

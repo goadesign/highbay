@@ -4215,6 +4215,10 @@ Git does not take part in that check. If a Git command switches commits in the
 moment between the last check and the replacement, the saved arrangement is an
 uncommitted change on the new commit.
 
+If the disk fails right after the replacement, the save also answers
+`unprocessable`, although the file already has the arrangement. Read the
+snapshot again before you save again.
+
 ### The Story
 
 #### `refresh_story`
