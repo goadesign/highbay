@@ -70,24 +70,24 @@ func TestDesignDependencyDigestsRefusesUnverifiableArchives(t *testing.T) {
 	}
 }
 
-// TestVerifySelectedDependenciesComparesTheCompletedTestModule reads the
-// listing Go writes last. The test command's imports can raise a version, and
-// a replacement counts as the code Go loads in its place.
-func TestVerifySelectedDependenciesComparesTheCompletedTestModule(t *testing.T) {
+// TestSuiteDependenciesComparesTheCompletedTestModule reads the listing of
+// the whole design that Go writes last. The test command can raise a version,
+// and a replacement counts as the code Go loads in its place.
+func TestSuiteDependenciesComparesTheCompletedTestModule(t *testing.T) {
 	t.Parallel()
+	platformFiles := map[string]string{"contract.go": "contract-hash"}
+	stage := &projectPackageStage{dir: "/stage", fileHashes: map[string]map[string]string{"platform": platformFiles}}
+	platform := "local:example.com/platform@v0.0.0#" + SnapshotDigest(platformFiles)
 	agreed := map[string]string{
 		"./internal/limits":    "sha256:project-package",
 		"example.com/shared":   "v1.0.0#h1:shared",
 		"example.com/contract": "example.com/fork@v1.2.4#h1:fork",
-		"example.com/platform": "local:example.com/platform@v0.0.0#sha256:platform",
-		"example.com/unloaded": "v1.0.0#h1:unloaded",
+		"example.com/platform": platform,
 	}
 	const listing = `{}
-{"Module":{"Path":"example.com/system/eval","Main":true}}
 {"Module":{"Path":"example.com/shared","Version":"v1.0.0","Sum":"h1:shared"}}
 {"Module":{"Path":"example.com/contract","Version":"v1.2.3","Replace":{"Path":"example.com/fork","Version":"v1.2.4","Sum":"h1:fork"}}}
 {"Module":{"Path":"example.com/platform","Version":"v0.0.0","Replace":{"Path":"../platform","Dir":"/stage/platform"}}}
-{"Module":{"Path":"example.com/test-only","Version":"v2.0.0","Sum":"h1:test"}}
 `
 	for _, tc := range []struct {
 		name, old, new string
@@ -99,7 +99,7 @@ func TestVerifySelectedDependenciesComparesTheCompletedTestModule(t *testing.T) 
 		{"another fork version", `"v1.2.4","Sum":"h1:fork"`, `"v1.2.5","Sum":"h1:other"`,
 			[]suiteDependencyDifference{{"example.com/contract", "example.com/fork@v1.2.4#h1:fork", "example.com/fork@v1.2.5#h1:other"}}},
 		{"the local replacement no longer applies", `,"Replace":{"Path":"../platform","Dir":"/stage/platform"}`, `,"Sum":"h1:archive"`,
-			[]suiteDependencyDifference{{"example.com/platform", "local:example.com/platform@v0.0.0#sha256:platform", "v0.0.0#h1:archive"}}},
+			[]suiteDependencyDifference{{"example.com/platform", platform, "v0.0.0#h1:archive"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -107,7 +107,9 @@ func TestVerifySelectedDependenciesComparesTheCompletedTestModule(t *testing.T) 
 			require.NoError(t, os.WriteFile(file, []byte(strings.Replace(listing, tc.old, tc.new, 1)), 0o600))
 			selected, err := readPackageModules(file)
 			require.NoError(t, err)
-			err = verifySelectedDependencies(agreed, selected, map[string]string{"/stage/platform": "sha256:platform"})
+			_, err = verifySuiteDependencies(loadedSuiteDesign(selected, agreed), harnessTarget{
+				agreedDeps: agreed, packageStage: stage,
+			}, selected)
 			if tc.want == nil {
 				assert.NoError(t, err)
 				return

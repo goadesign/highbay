@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 
 	"github.com/goadesign/highbay/internal/gomod"
 	"github.com/goadesign/highbay/internal/procgroup"
@@ -26,10 +27,10 @@ import (
 // With a finished flow it generates the test command in private files and
 // resolves what that command imports. The generator refuses a module without
 // a scenario, so with none it resolves only the module's design. A later call
-// with a finished flow completes the manifests. The command's imports can
-// raise a version the design also loads, so the final selection is compared
-// with designDeps before it is returned. Neither files nor the system's own
-// modules are changed.
+// with a finished flow completes the manifests. The modules the command adds
+// can raise a version the design uses, even in a design package that nothing
+// imports, so the whole design is then loaded from the completed module and
+// compared with designDeps. Neither files nor the system's own modules are changed.
 func (e *Evaluator) ResolveSuiteManifests(
 	ctx context.Context, snapshot SystemSnapshot, designDeps map[string]string,
 	stories []StorySummary, files map[string]string,
@@ -107,10 +108,9 @@ func (e *Evaluator) ResolveSuiteManifests(
 			return err
 		}
 		goCmd := goCommand{bin: filepath.Join(toolchain.goroot, "bin", "go"), modCache: toolchain.modCache}
-		listing := filepath.Join(dir, "load.json")
 		resolve := func(packages ...string) error {
-			args := append([]string{"list", "-mod=mod", "-deps", "-json=Module", "./design/..."}, packages...)
-			if err := goCmd.runTo(ctx, suiteDir, filepath.Join(dir, "load.log"), listing, args...); err != nil {
+			args := append([]string{"list", "-mod=mod", "-deps", "./design/..."}, packages...)
+			if err := goCmd.run(ctx, suiteDir, filepath.Join(dir, "load.log"), args...); err != nil {
 				return fmt.Errorf("resolve the new eval/ module against the project design: %w", err)
 			}
 			manifests, err := readSuiteManifests(suiteDir)
@@ -157,11 +157,22 @@ func (e *Evaluator) ResolveSuiteManifests(
 		if err := resolve(command); err != nil {
 			return err
 		}
+		// This listing can add rows for the design's own modules to the staged
+		// eval/go.mod, so it runs after resolved is read.
+		listing := filepath.Join(dir, "design.json")
+		args := append([]string{"list", "-mod=mod", "-deps", "-json=Module"},
+			authoredDesignPatterns(snapshot.Authored, parent.Module.Mod.Path, snapshot.EntryDir)...)
+		if err := goCmd.runTo(ctx, suiteDir, filepath.Join(dir, "design.log"), listing, args...); err != nil {
+			return fmt.Errorf("load the project design from the completed eval/ module: %w", err)
+		}
 		selected, err := readPackageModules(listing)
 		if err != nil {
 			return err
 		}
-		return verifySelectedDependencies(designDeps, selected, packageStage.replacementDigests())
+		delete(selected, parent.Module.Mod.Path)
+		_, err = verifySuiteDependencies(loadedSuiteDesign(selected, designDeps),
+			harnessTarget{agreedDeps: designDeps, packageStage: packageStage}, selected)
+		return err
 	})
 	return resolved, err
 }
@@ -193,6 +204,22 @@ func readSuiteManifests(suiteDir string) (map[string]string, error) {
 		manifests[name] = string(data)
 	}
 	return manifests, nil
+}
+
+// loadedSuiteDesign describes the design whose packages selected provides. The
+// listing reads versions only, so project packages keep their agreed digests:
+// both module selections load the same staged files.
+func loadedSuiteDesign(selected map[string]listedModule, agreed map[string]string) designLoad {
+	loaded := designLoad{modules: make(map[string]bool, len(selected)), projectPackages: make(map[string]string)}
+	for name := range selected {
+		loaded.modules[name] = true
+	}
+	for name, digest := range agreed {
+		if strings.HasPrefix(name, "./") {
+			loaded.projectPackages[name] = digest
+		}
+	}
+	return loaded
 }
 
 // readPackageModules reads the modules that provide the packages in a saved

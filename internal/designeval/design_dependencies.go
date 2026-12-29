@@ -159,8 +159,14 @@ func verifySuiteDependencies(
 	if err != nil {
 		return nil, err
 	}
-	if err := compareSuiteDependencies(input.agreedDeps, actual); err != nil {
-		return nil, err
+	var differences []suiteDependencyDifference
+	for _, mod := range slices.Sorted(maps.Keys(input.agreedDeps)) {
+		if want := input.agreedDeps[mod]; actual[mod] != want {
+			differences = append(differences, suiteDependencyDifference{dependency: mod, agreed: want, suite: actual[mod]})
+		}
+	}
+	if len(differences) > 0 {
+		return nil, &suiteDependencyError{differences: differences}
 	}
 	for _, mod := range slices.Sorted(maps.Keys(actual)) {
 		if _, agreed := input.agreedDeps[mod]; !agreed {
@@ -168,42 +174,6 @@ func verifySuiteDependencies(
 		}
 	}
 	return actual, nil
-}
-
-// verifySelectedDependencies compares the modules a completed test module
-// selects with the design's agreed dependency identity. selected holds the
-// modules the test module's packages load. An agreed dependency none of them
-// loads is left to verifySuiteDependencies, which loads the whole design.
-func verifySelectedDependencies(
-	agreed map[string]string, selected map[string]listedModule, localDigests map[string]string,
-) error {
-	shared := designLoad{modules: make(map[string]bool)}
-	comparable := make(map[string]string)
-	for name, want := range agreed {
-		if _, ok := selected[name]; ok {
-			shared.modules[name], comparable[name] = true, want
-		}
-	}
-	actual, err := designDependencyDigests(shared, selected, localDigests)
-	if err != nil {
-		return err
-	}
-	return compareSuiteDependencies(comparable, actual)
-}
-
-// compareSuiteDependencies reports every agreed dependency whose identity in
-// the test module differs, or nil when all of them match.
-func compareSuiteDependencies(agreed, actual map[string]string) error {
-	var differences []suiteDependencyDifference
-	for _, mod := range slices.Sorted(maps.Keys(agreed)) {
-		if want := agreed[mod]; actual[mod] != want {
-			differences = append(differences, suiteDependencyDifference{dependency: mod, agreed: want, suite: actual[mod]})
-		}
-	}
-	if len(differences) > 0 {
-		return &suiteDependencyError{differences: differences}
-	}
-	return nil
 }
 
 // designDependencyDigests binds the Go packages the design loads. Repository
