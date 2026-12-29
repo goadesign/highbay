@@ -137,14 +137,3 @@ function listedRequest(workspace: WorkspaceOverview, changeID: string) {
   return [...workspace.ready_proposals, ...workspace.designing, ...workspace.agreement_summaries, ...workspace.merged]
     .find((item) => item.change_id === changeID);
 }
-
-// earlierRequestUpdateWords drafts the person's change request for the update
-// Agree needs: building on the current version of each revised request. It
-// names each by title and exact change ID, the key the Architect reads in this
-// proposal's based_on, so the Architect never matches titles. A request
-// Highbay can't read or find is not an update the Architect can make, so the
-// words leave it out. The person reads and edits the words before sending.
-export function earlierRequestUpdateWords(changed: readonly EarlierRequestLink[]): string {
-  return ["Update this design to use the current version of these earlier requests:",
-    ...changed.map(({ changeID, title }) => title === undefined ? `- ${changeID}` : `- “${title}” (${changeID})`)].join("\n");
-}

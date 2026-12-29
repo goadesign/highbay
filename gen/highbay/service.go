@@ -8370,8 +8370,9 @@ type StorySummary struct {
 type StudioAgreementBlocker struct {
 	// Blocker category.
 	Kind string
-	// Design update ID, linked drawing review ID, decision key, Skeptic finding
-	// ID, service key, or diagnostic target key when applicable.
+	// Design update ID, linked drawing review ID, change ID of the request that
+	// chose an existing program, decision key, Skeptic finding ID, service key, or
+	// diagnostic target key when applicable.
 	TargetKey *string
 	// Plain-English explanation of what needs attention before Agreement.
 	Message string
@@ -31234,8 +31235,9 @@ func validatejsonStorySummaryTransport(value *jsonStorySummaryTransport) (err er
 type jsonStudioAgreementBlockerTransport struct {
 	// Blocker category.
 	Kind *string `json:"kind"`
-	// Design update ID, linked drawing review ID, decision key, Skeptic finding
-	// ID, service key, or diagnostic target key when applicable.
+	// Design update ID, linked drawing review ID, change ID of the request that
+	// chose an existing program, decision key, Skeptic finding ID, service key, or
+	// diagnostic target key when applicable.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Plain-English explanation of what needs attention before Agreement.
 	Message *string `json:"message"`
@@ -31253,8 +31255,8 @@ func validatejsonStudioAgreementBlockerTransport(value *jsonStudioAgreementBlock
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Kind != nil {
-		if !(*value.Kind == "pending_design_updates" || *value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_running" || *value.Kind == "evaluation_failed" || *value.Kind == "architecture_evidence" || *value.Kind == "architecture_choice" || *value.Kind == "architecture_repair" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "defect" || *value.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*value.Kind == "pending_design_updates" || *value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_running" || *value.Kind == "evaluation_failed" || *value.Kind == "architecture_evidence" || *value.Kind == "architecture_choice" || *value.Kind == "architecture_repair" || *value.Kind == "existing_program" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "defect" || *value.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "existing_program", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if value.Message != nil {
@@ -50062,8 +50064,8 @@ func validateStudioDesignDiagnosticOriginal(value *StudioDesignDiagnostic) (err 
 
 // validateStudioAgreementBlockerOriginal checks the original typed value before JSON conversion.
 func validateStudioAgreementBlockerOriginal(value *StudioAgreementBlocker) (err error) {
-	if !(value.Kind == "pending_design_updates" || value.Kind == "evaluation_not_run" || value.Kind == "evaluation_running" || value.Kind == "evaluation_failed" || value.Kind == "architecture_evidence" || value.Kind == "architecture_choice" || value.Kind == "architecture_repair" || value.Kind == "diagnostic" || value.Kind == "missing_specification" || value.Kind == "missing_flow_or_example" || value.Kind == "decision" || value.Kind == "review_note" || value.Kind == "defect" || value.Kind == "skeptic_running") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+	if !(value.Kind == "pending_design_updates" || value.Kind == "evaluation_not_run" || value.Kind == "evaluation_running" || value.Kind == "evaluation_failed" || value.Kind == "architecture_evidence" || value.Kind == "architecture_choice" || value.Kind == "architecture_repair" || value.Kind == "existing_program" || value.Kind == "diagnostic" || value.Kind == "missing_specification" || value.Kind == "missing_flow_or_example" || value.Kind == "decision" || value.Kind == "review_note" || value.Kind == "defect" || value.Kind == "skeptic_running") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "architecture_evidence", "architecture_choice", "architecture_repair", "existing_program", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 	}
 	if utf8.RuneCountInString(value.Message) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.message", value.Message, utf8.RuneCountInString(value.Message), 1, true))
@@ -202302,7 +202304,7 @@ func validateStudioAgreementBlockerJSONValue(path string, value any, description
 		case "target_key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Design update ID, linked drawing review ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.",
+				typed[key], "Design update ID, linked drawing review ID, change ID of the request that chose an existing program, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.",
 			); err != nil {
 				return err
 			}

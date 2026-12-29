@@ -67,7 +67,11 @@ func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmI
 		return nil, genhighbay.MakeUnprocessable(errors.New("change_id and request_revision are required"))
 	}
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
-	record, changed, err := c.confirm(ctx, principal, p, wsDir, wsDev, wsIno)
+	programs, err := c.readAgreementPrograms(ctx, principal.ID, p.ChangeID, p.RequestRevision)
+	if err != nil {
+		return nil, err
+	}
+	record, changed, err := c.confirm(ctx, principal, p, programs, wsDir, wsDev, wsIno)
 	if err != nil {
 		return nil, err
 	}
@@ -495,10 +499,12 @@ func cp1SafeFaultSummary(revise bool, stage cp1FaultStage) string {
 }
 
 // confirm saves the exact agreement while holding the Change Card lock.
+// checked holds the existing programs compared with Git before the lock.
 func (c *ControlPlane) confirm(
 	ctx context.Context,
 	principal Principal,
 	p *genhighbay.ConfirmIntentPayload,
+	checked agreementPrograms,
 	wsDir string,
 	wsDev, wsIno uint64,
 ) (storedChangeCard, bool, error) {
@@ -549,6 +555,15 @@ func (c *ControlPlane) confirm(
 		return storedChangeCard{}, false, err
 	}
 	base.evaluation.workflow = workflow
+	if adopting || record.card.Status != StatusConfirmed {
+		programs, err := c.bindAgreementPrograms(record.owner, base, workflow)
+		if err != nil {
+			return storedChangeCard{}, false, err
+		}
+		if err := checked.admit(programs); err != nil {
+			return storedChangeCard{}, false, err
+		}
+	}
 	baseline, err := c.studioAgreementBaseline(ctx, record, base, adopting)
 	if err != nil {
 		return storedChangeCard{}, false, err

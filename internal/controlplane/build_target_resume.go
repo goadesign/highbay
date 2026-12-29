@@ -76,6 +76,10 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 		if err := checkDesignBase(ctx, workspace, commit, revision.madeFrom); err != nil {
 			return buildTarget{}, false, genhighbay.MakeConflict(errors.New("The project design changed while the build was paused. Reconcile the agreed design before resuming."))
 		}
+		if err := checkBuildProgramHistory(ctx, repo, revision, commit,
+			"Switch the project to a branch that contains that commit, then resume the build."); err != nil {
+			return buildTarget{}, false, err
+		}
 	}
 
 	c.mu.Lock()

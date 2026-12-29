@@ -586,6 +586,16 @@ func (c *ControlPlane) proposalRequest(
 	if opState == storyRefreshStateRunning || opState == storyRefreshStateFailed {
 		return request, nil
 	}
+	c.mu.RLock()
+	programs, err := c.bindAgreementPrograms(record.owner, revision, workflow)
+	c.mu.RUnlock()
+	if err != nil {
+		return request, err
+	}
+	programs, err = c.checkAgreementPrograms(ctx, programs, revision)
+	if err != nil {
+		return request, err
+	}
 	if workflow != nil {
 		refreshState, diagnostics := effectiveWorkflowRefreshState(workflow, revision.designCommit != "", "", nil)
 		revision.evaluation.workflow = workflow
@@ -603,9 +613,15 @@ func (c *ControlPlane) proposalRequest(
 		revision.skepticFindings = record.skepticFindingsOnRevision(revision, revision.skepticFindings)
 		readiness := computeAgreementFromWorkflow(
 			revision, workflow, assessment, baseline, serviceChanges,
-			refreshState, diagnostics, nil,
+			refreshState, diagnostics, programs.blocker(),
 		)
 		request.agreementState = readiness.State
+		// An existing program holds Agree whatever the owner chooses about the
+		// architecture, so its step replaces that choice.
+		if programs.refusal != "" {
+			request.architectureChoice = programs.ownerStep(readiness)
+			return request, nil
+		}
 		for _, blocker := range readiness.Blockers {
 			if blocker.Kind == "architecture_choice" {
 				request.architectureChoice = blocker.Message

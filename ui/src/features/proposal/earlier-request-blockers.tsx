@@ -25,10 +25,6 @@ export interface EarlierRequestBlockersProps {
   waiting: Omit<EarlierRequestStates, "included">;
   ids: EarlierRequestBlockerIDs;
   onNavigate: (address: WorkspaceAddress) => void;
-  // onRequestUpdate opens this proposal's change request with the needed
-  // update drafted; absent where the proposal on screen cannot be changed or
-  // is not the current read of it.
-  onRequestUpdate?: () => void;
 }
 
 // earlierRequestKindLabels are the short labels that say what each kind of
@@ -64,14 +60,14 @@ export interface EarlierRequestGroupList {
 }
 
 // earlierRequestConsequence says once what Agree waits for. A revised request
-// can never become ready at the recorded revision, so this design needs an
-// update. A request Highbay can't read or find is not something the Architect
-// can repair, so that line states only that Agree waits. An agreement after a
+// can never become ready at the recorded revision, so that line says why Agree
+// is unavailable. A request Highbay can't read or find is not something the
+// Architect can repair, so its line states only that Agree waits. An agreement after a
 // request the person has not agreed to joins this design only once that
 // request is agreed on its own, so the line names that request.
 export function earlierRequestConsequence(waiting: Omit<EarlierRequestStates, "included">) {
   const { agreeFirst, notReady, changed, unreadable, missing } = waiting;
-  if (changed.length > 0) return "The Architect needs to update this design before you can agree.";
+  if (changed.length > 0) return "You can’t agree because an earlier request below changed after this design.";
   if (unreadable.length + missing.length > 0) return "You can’t agree while Highbay can’t read or find an earlier request below.";
   if (agreeFirst.length === 1) {
     const [first] = agreeFirst;
@@ -84,7 +80,7 @@ export function earlierRequestConsequence(waiting: Omit<EarlierRequestStates, "i
 }
 
 // EarlierRequestBlockers renders nothing when Agree waits for no earlier request.
-export function EarlierRequestBlockers({ waiting, ids, onNavigate, onRequestUpdate }: EarlierRequestBlockersProps) {
+export function EarlierRequestBlockers({ waiting, ids, onNavigate }: EarlierRequestBlockersProps) {
   const consequence = earlierRequestConsequence(waiting);
   if (consequence === undefined) return null;
   const listed: Record<EarlierRequestKind, readonly ListedEarlierRequest[]> = {
@@ -96,9 +92,6 @@ export function EarlierRequestBlockers({ waiting, ids, onNavigate, onRequestUpda
     <p id={ids.consequence} className="proposal-agreement-note">{consequence}</p>
     <EarlierRequestGroups onNavigate={onNavigate}
       groups={earlierRequestKinds.map((kind) => ({ id: ids[kind], label: earlierRequestKindLabels[kind], requests: listed[kind] }))} />
-    {onRequestUpdate === undefined || waiting.changed.length === 0 ? null : (
-      <Button variant="secondary" onClick={onRequestUpdate}>Request this update</Button>
-    )}
   </div>;
 }
 

@@ -1,14 +1,17 @@
 // Workspace agreement rows bind the exact saved revision to its available actions.
 import { firstUseBuildWaitReason } from "./domain/adoption";
+import type { EarlierRequestStates } from "./domain/earlier-requests";
 import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
+import { onlyReviewHolds } from "./domain/roles";
 import type { BuildAgreementRow, BuildWaitingAction } from "./features/build/build-view";
 import type { ProjectMergeCheck } from "./features/project/project-view";
+import type { ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import type {
   SetAsideOutcome, SetAsidePlace, SetAsidePress, SetAsideSelection,
 } from "./features/build/set-aside-dialog";
 import { replyUnconfirmed, type Outcome } from "./transport";
 import type {
-  BuildAgreement, BuildTarget, BuildTargetProgress, Operations, SetAsideChangeResult, WorkspaceOverview,
+  BuildAgreement, BuildTarget, BuildTargetProgress, Operations, SetAsideChangeResult, StudioSnapshot, WorkspaceOverview,
 } from "./types";
 import type { BuildOperation, WorkspaceActionAvailability } from "./workspace-route";
 
@@ -46,6 +49,34 @@ function agreementRowFor(agreement: BuildAgreement, titles: ReadonlyMap<string, 
     proposal: { revision: agreement.request_revision, saved: true, design: { kind: "overview" } },
   };
   return { id, title: titles.get(id) ?? "Request title unavailable", address };
+}
+
+// existingProgramBlocker is the one reason Overview and Walk give while an
+// existing program holds Agree, with the earlier request that chose it. It is
+// absent while an answer, a repair or a design check comes first. Resume
+// belongs only to the exact agreement the proposal builds on, so another
+// agreement of the same request never offers it.
+export function existingProgramBlocker(
+  snapshot: Pick<StudioSnapshot, "agreement" | "based_on">,
+  earlier: EarlierRequestStates,
+  setAside: readonly BuildAgreementRow[],
+  agreementRow: (agreement: BuildAgreement) => BuildAgreementRow,
+  availability: WorkspaceActionAvailability,
+): ProposalAgreementProps["blocker"] {
+  const blockers = snapshot.agreement?.blockers ?? [];
+  const blocker = blockers.find(({ kind }) => kind === "existing_program");
+  if (blocker === undefined || !onlyReviewHolds(blockers)) return undefined;
+  const source = snapshot.based_on.find((item) => item.change_id === blocker.target_key);
+  if (source?.state.kind === "agreed") {
+    const { id, title, address } = agreementRow({ change_id: source.change_id, request_revision: source.state.agreed_revision });
+    return { message: blocker.message, programRequest: {
+      title, address, availability, resume: setAside.find((row) => row.id === id)?.restore,
+    } };
+  }
+  const link = [...earlier.included, ...earlier.agreeFirst, ...earlier.notReady, ...earlier.changed]
+    .find(({ changeID }) => changeID === blocker.target_key);
+  return { message: blocker.message, programRequest: link === undefined ? undefined
+    : { title: link.title ?? link.changeID, address: link.address, availability } };
 }
 
 // hasMissingAgreementTitle reports whether any active, queued, or mergeable

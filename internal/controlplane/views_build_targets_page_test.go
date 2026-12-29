@@ -1076,7 +1076,9 @@ page.close();
 
 // TestViewsPageFollowsARevisedEarlierRequest keeps a proposal open while the
 // request it was designed on gets a new revision. The next workspace change
-// rereads the proposal, and Agree waits for an update, without a reload.
+// rereads the proposal and makes Agree unavailable, without a reload. The page
+// links the changed request and promises no Architect update, since one would
+// keep the earlier revision and leave Agree unavailable.
 func TestViewsPageFollowsARevisedEarlierRequest(t *testing.T) {
 	t.Parallel()
 	fixture := newBuildProposalPageFixture(t, false)
@@ -1089,7 +1091,8 @@ func TestViewsPageFollowsARevisedEarlierRequest(t *testing.T) {
 		assert.NoError(t, err)
 	})
 	runPageScript(t, ps, map[string]any{
-		"change": latest.ChangeID, "revision": latest.RequestRevision, "earlierTitle": earlier.Summary,
+		"change": latest.ChangeID, "revision": latest.RequestRevision,
+		"earlier": earlier.ChangeID, "earlierTitle": earlier.Summary,
 	}, `
 const search = "?change=" + input.change + "&revision=" + input.revision;
 const page = await openPage(origin, {link: input.link, search});
@@ -1104,8 +1107,13 @@ await until(() => page.text(".proposal-agreement-earlier").includes("Revised sin
   "the open proposal did not show that its earlier request was revised");
 expect(reads().length > before, "the workspace change did not reread the proposal");
 expect(agree()?.disabled === true, "Agree stayed available after the earlier request was revised");
-expect(page.text(".proposal-agreement-earlier").includes("The Architect needs to update this design before you can agree."),
-  "the panel did not say what Agree now waits for");
+expect(page.text(".proposal-agreement-earlier").includes("You can’t agree because an earlier request below changed after this design."),
+  "the panel did not say why Agree is unavailable");
+expect(!page.text("main").includes("The Architect needs to update this design before you can agree."),
+  "the page promised an update that leaves Agree unavailable");
+expect(page.$$(".proposal-agreement-earlier a").some(link =>
+  new URL(link.href, origin).searchParams.get("change") === input.earlier),
+  "the panel did not link the request that changed");
 expect(page.win.location.search === search && page.sent("POST", "/changes/confirm").length === 0,
   "the reader left the proposal or the page agreed on its own");
 page.close();

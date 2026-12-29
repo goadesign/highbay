@@ -17,7 +17,7 @@ import {
   proposalAnswerDiscardChanged, proposalAnswerSaveNotice, proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswerComparison,
   type ProposalAnswerDraft, type ProposalAnswerEdit, type StoredProposalAnswer, type SubmittedAnswerDraft,
 } from "../../domain/proposal-answer-storage";
-import { agreementBlockerPersonText, formatBranchLabel } from "../../domain/roles";
+import { agreementBlockerPersonText, formatBranchLabel, onlyReviewHolds } from "../../domain/roles";
 import { isAnswerChangeConflict } from "../../types";
 import type {
   AcceptedDecisionAnswer, AnswerChangeConflict, ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, RevisionOption,
@@ -267,12 +267,8 @@ export function ProposalView({
     blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
   // A queued edit or request holds Agreement without replacing the evaluated proposal.
   const onlyPendingUpdates = blockers.length === 1 && blockers[0].kind === "pending_design_updates";
-  // An active architecture choice or separate repair keeps the evaluated proposal
-  // and its diagram visible beside the review choices.
-  const onlyArchitectureReview = blockers.length > 0 && blockers.every(({ kind }) =>
-    kind === "architecture_choice" || kind === "architecture_repair" || kind === "skeptic_running");
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" ||
-    onlyEvaluation || onlyPendingUpdates || onlyArchitectureReview || agreement.admission?.message !== undefined);
+    onlyEvaluation || onlyPendingUpdates || onlyReviewHolds(blockers) || agreement.admission?.message !== undefined);
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
   const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");

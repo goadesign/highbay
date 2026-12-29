@@ -138,6 +138,17 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		return nil, err
 	}
 
+	c.mu.RLock()
+	work, err := c.cards.classifyArchitectureBrief(brief, storedChangeCard{})
+	c.mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	snapshot.permission, err = c.readProposalPermission(ctx, brief, work, card.BasedOn, snapshot, true)
+	if err != nil {
+		return nil, err
+	}
+
 	unlockLocks := func() {
 		c.mu.Unlock()
 		if snapshot.madeFrom != nil {
