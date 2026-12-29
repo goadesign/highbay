@@ -6309,6 +6309,14 @@ reviewed commit, repeat the action. An open build keeps the commit it started
 from, so an agreement reviewed on another history waits until that build is
 merged or dropped.
 
+A separate drawing review is built by itself on the original branch at
+its approved commit and keeps that commit's manifest files. Starting or
+resuming it on another checkout returns `conflict` (409) with the required
+branch and commit. The request saves no target and leaves any paused
+Build available. The original proposal's **Architecture review** shows
+how to continue on the current checkout if the original branch has
+advanced. [Drawing review and pause](HOW_IT_WORKS.md#what-a-build-adds).
+
 During first use, a new build starts only from a commit whose first-use
 checks pass when the build is saved. Otherwise the call returns
 `unprocessable` (422) and names where to go next: Discover for the

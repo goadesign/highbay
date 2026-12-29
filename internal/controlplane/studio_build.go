@@ -219,7 +219,6 @@ func (c *ControlPlane) startStudioBuild(
 	span trace.Span,
 	team Team,
 	principal Principal,
-	agreements []buildAgreement,
 	choices map[string]*genhighbay.RoleAgentModel,
 	record storedChangeCard,
 	checkedHistory *madeFromSnapshot,
@@ -229,22 +228,14 @@ func (c *ControlPlane) startStudioBuild(
 	openProgress *genhighbay.StartedBuild,
 	openMerge *buildMerge,
 	source testSource,
-	workspace, repo, prefix, base string,
+	workspace, repo, prefix string,
+	target buildTarget,
 	number int,
 	releaseTurns func(),
 	takeFinish func() func(),
 ) (*genhighbay.BuildTargetProgress, error) {
-	lastAgreement := agreements[len(agreements)-1]
-	projectBranch, local, err := checkedOutBranch(work, repo)
-	if err != nil {
-		return nil, recordBuildError(span, err, "read the target project branch")
-	}
-	if !local {
-		projectBranch = ""
-	}
-	target := buildTarget{
-		ProjectCommit: base, ProjectBranch: projectBranch, Agreements: agreements, Cause: buildTargetAgreement,
-	}
+	lastAgreement := target.Agreements[len(target.Agreements)-1]
+	base := target.ProjectCommit
 	revision := record.revisionInForce()
 	unchanged, err := c.agreedDesignMatchesCommit(work, revision, repo, prefix, base)
 	if err != nil {
@@ -286,9 +277,6 @@ func (c *ControlPlane) startStudioBuild(
 	if err == nil {
 		err = work.Err()
 	}
-	if err == nil {
-		_, err = c.cards.architectureRepairForBuild(target)
-	}
 	if err == nil && !reflect.DeepEqual(rechecked.madeFrom, checkedHistory) {
 		err = genhighbay.MakeConflict(errors.New("The agreed revision's saved design provenance changed while this build was being prepared. Read the change and build again."))
 	}
@@ -310,7 +298,7 @@ func (c *ControlPlane) startStudioBuild(
 		c.mu.Unlock()
 		return nil, buildTargetChanged(current.newestAcceptedTarget())
 	}
-	if err := checkProjectCheckout(work, repo, projectBranch, base); err != nil {
+	if err := checkProjectCheckout(work, repo, target.ProjectBranch, base); err != nil {
 		c.mu.Unlock()
 		return nil, err
 	}
@@ -318,7 +306,7 @@ func (c *ControlPlane) startStudioBuild(
 		c.mu.Unlock()
 		return nil, recordBuildError(span, err, "check the first-use checks before save")
 	}
-	if err := c.checkReadyAgreements(work, principal, agreements, openMerge); err != nil {
+	if err := c.checkReadyAgreements(work, principal, target.Agreements, openMerge); err != nil {
 		c.mu.Unlock()
 		return nil, err
 	}

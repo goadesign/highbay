@@ -702,9 +702,9 @@ beside Agreement that names the changed files, such as **View go.mod changes**.
 The comparison shows the versions in the project commit the Architect worked
 from and the changes the proposal asks you to
 accept. When Highbay cannot read that commit or its dependency files, restore
-them in the project checkout, then reopen the same proposal. If you commit
-a different `go.mod` after the proposal, Highbay may ask the Architect to
-update the same request and propose a revision before you can build from
+them in the project checkout, then select **Try again** on the proposal. If you
+commit a different `go.mod` after the proposal, Highbay may ask the Architect
+to update the same request and propose a revision before you can build from
 that commit.
 
 If Highbay marks the review **Review incomplete**, open the proposal
@@ -858,6 +858,18 @@ names the project commit it can use. Save any uncommitted project edits
 before checking out a local branch at that commit, then select **Resume
 build** to continue with the same working copies. Later commits stay on
 their branch.
+
+A separate drawing review starts and resumes only on its original branch at
+the approved commit. Save your project edits before returning to that
+checkout if the branch still points to that commit. If the branch has
+advanced, you can keep working on your current checkout. Open **Architecture
+review** on the original proposal to see the approved branch and commit.
+Before a Build starts, **Abandon drawing review** closes the separate
+review and keeps the Architect's draft. If the review is
+already in a paused Build, you can leave it paused to keep the active Build.
+To end it, choose **Set aside** in Build, then **Abandon drawing review** on the
+original proposal. The working copies and their edits remain available.
+
 If setup stopped halfway, **Retry build setup** retries the same accepted
 target.
 

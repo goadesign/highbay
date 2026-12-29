@@ -5,6 +5,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -585,11 +586,21 @@ func (s *cardStore) architectureRepairForBuild(target buildTarget) (*savedArchit
 			return nil, genhighbay.MakeUnprocessable(errors.New("Build the drawing review by itself, then continue the original feature."))
 		}
 		if target.ProjectCommit != string(repair.StartingCommit) || target.ProjectBranch != repair.Branch {
-			return nil, architectureRepairCheckoutChanged()
+			return nil, drawingReviewBuildCheckoutChanged(repair)
 		}
 		return repair, nil
 	}
 	return nil, nil
+}
+
+// drawingReviewBuildCheckoutChanged names the approved checkout and directs
+// the owner to the original proposal's actions for the current Build state.
+func drawingReviewBuildCheckoutChanged(repair *savedArchitectureRepair) error {
+	return genhighbay.MakeConflict(fmt.Errorf(
+		"This drawing review uses the original branch %q at commit %s. If the branch is still at this commit, save your project edits before switching back. "+
+			"If it has moved, keep your current checkout and open Architecture review on the original proposal.",
+		repair.Branch, repair.StartingCommit,
+	))
 }
 
 // checkArchitectureRepairMerge binds review and Merge admission to the

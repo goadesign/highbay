@@ -75,6 +75,15 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 	}
 	moved := branch != target.ProjectBranch || commit != target.ProjectCommit
 	if moved {
+		c.mu.RLock()
+		repair, err := c.cards.architectureRepairForBuild(target)
+		c.mu.RUnlock()
+		if err != nil {
+			return buildTarget{}, false, err
+		}
+		if repair != nil {
+			return buildTarget{}, false, drawingReviewBuildCheckoutChanged(repair)
+		}
 		if err := checkDesignBase(ctx, workspace, commit, revision.madeFrom); err != nil {
 			return buildTarget{}, false, genhighbay.MakeConflict(errors.New("The project design changed while the build was paused. Reconcile the agreed design before resuming."))
 		}
@@ -121,9 +130,6 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 		target = buildTarget{
 			ID: id, ProjectBranch: branch, ProjectCommit: commit,
 			DesignCommit: target.DesignCommit, Agreements: slices.Clone(target.Agreements), Cause: buildTargetProjectMoved,
-		}
-		if _, err := c.cards.architectureRepairForBuild(target); err != nil {
-			return buildTarget{}, false, err
 		}
 		saved.queueTarget(buildTargetTransition{buildTarget: target, PredecessorID: targetID})
 	}
