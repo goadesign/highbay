@@ -1877,7 +1877,8 @@ test("workspace reads explain known recovery failures and preserve other errors"
       const rows = buildWorkspaceAgreementLists(workspace, titles, false,
         async (payload) => { sent.push({ operation: "set_aside_change", payload }); }, () => {});
       assert.equal(rows.waitingAgreements[0].title, title);
-      assert.equal(rows.waitingAgreements[0].detail, "Ready to add. Before approval, include this fix or set it aside.");
+      assert.equal(rows.waitingAgreements[0].detail, "Before approval, include this fix or set it aside.");
+      assert.equal(rows.waitingAgreements[1].detail, undefined, "the Add action does not guarantee source compatibility");
       assert.deepEqual(structuredClone(rows.waitingAgreements[0].address), structuredClone(address));
       waitingBuildActions(workspace, false, action => sent.push(action)).addWaiting.run();
       await rows.waitingAgreements[0].setAside.confirm({ title });

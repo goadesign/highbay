@@ -6247,7 +6247,9 @@ target preparation when it restarts.
 `ready_agreements` in the order shown. Each entry names a change and its exact
 agreed revision. Send `base.kind: no_open_build` to start, with optional worker
 choices, or `base.kind: current_target` with the latest accepted `target_id`
-to add to an open build.
+to add to an open build. The workspace list determines the order you can
+submit. Add checks compatibility with the selected build's project source and
+dependencies.
 
 The server checks that the selected design still incorporates the earlier
 agreements and saves the full new target before preparing its branches and

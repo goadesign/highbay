@@ -131558,9 +131558,9 @@ blocksOrder: row.id === blockerKey,
 confirm: (press) => onSetAside({ agreement, from: { kind: "waiting" } }, press)
 }
 };
-}, buildAction = workspaceBuildAction(workspace), readyDetail = buildAction.kind === "wait_for_first_use" ? "Waiting until ".concat(buildAction.reason, ".") : "Ready to add.", waitingAgreements = workspace.waiting_agreements.map((agreement) => {
+}, buildAction = workspaceBuildAction(workspace), firstUseWait = buildAction.kind === "wait_for_first_use" ? "Waiting until ".concat(buildAction.reason, ".") : void 0, waitingAgreements = workspace.waiting_agreements.map((agreement) => {
 let key = changeRevisionKey(agreement);
-return key === blockerKey ? waitingRow(agreement, "This design doesn\u2019t include ".concat(earlierRequests, ". ").concat(orderNext)) : readyKeys.has(key) ? waitingRow(agreement, readyDetail) : waitingRow(agreement, blockerTitle === void 0 ? void 0 : "Waiting behind \u201C".concat(blockerTitle, "\u201D."));
+return key === blockerKey ? waitingRow(agreement, "This design doesn\u2019t include ".concat(earlierRequests, ". ").concat(orderNext)) : readyKeys.has(key) ? waitingRow(agreement, firstUseWait) : waitingRow(agreement, blockerTitle === void 0 ? void 0 : "Waiting behind \u201C".concat(blockerTitle, "\u201D."));
 }), preparingAgreements = workspace.preparing_agreements.map((agreement) => {
 let key = changeRevisionKey(agreement);
 return key === blockerKey ? waitingRow(agreement, "Review this design with the earlier changes. ".concat(orderNext)) : approvalBlockers.has(key) ? waitingRow(agreement, "This design still needs review with the earlier changes.") : agreementRow(agreement);
@@ -136194,7 +136194,7 @@ WorkspaceLink,
 variant: "accent",
 address: { kind: "build", focus: "waiting-requests", expectedGroup: ready.key },
 onNavigate,
-children: ready.count === 1 ? "Review the ready request in Build" : "Review ".concat(ready.count, " ready requests in Build")
+children: ready.count === 1 ? "Review request in Build" : "Review ".concat(ready.count, " requests in Build")
 }
 ) }),
 /* @__PURE__ */ (0, import_jsx_runtime82.jsx)(

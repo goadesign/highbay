@@ -259,14 +259,14 @@ export function buildWorkspaceAgreementLists(
   };
 
   const buildAction = workspaceBuildAction(workspace);
-  const readyDetail = buildAction.kind === "wait_for_first_use"
+  const firstUseWait = buildAction.kind === "wait_for_first_use"
     ? `Waiting until ${buildAction.reason}.`
-    : "Ready to add.";
+    : undefined;
 
   const waitingAgreements = workspace.waiting_agreements.map((agreement) => {
     const key = changeRevisionKey(agreement);
     if (key === blockerKey) return waitingRow(agreement, `This design doesn’t include ${earlierRequests}. ${orderNext}`);
-    if (readyKeys.has(key)) return waitingRow(agreement, readyDetail);
+    if (readyKeys.has(key)) return waitingRow(agreement, firstUseWait);
     return waitingRow(agreement, blockerTitle === undefined ? undefined : `Waiting behind “${blockerTitle}”.`);
   });
   const preparingAgreements = workspace.preparing_agreements.map((agreement) => {
