@@ -139337,24 +139337,31 @@ expanded ? "Show fewer" : "Show ".concat(collapsed, " more")
 
 var import_react71 = __toESM(require_react(), 1);
 var import_jsx_runtime96 = __toESM(require_jsx_runtime(), 1);
-function UnsentAnswer({ draft, removed, currentRevision, changeID, disabled, onNavigate, onSend }) {
-let questionID = (0, import_react71.useId)(), audienceID = (0, import_react71.useId)(), card = (0, import_react71.useRef)(null), earlierLink = (0, import_react71.useRef)(null), [state, setState] = (0, import_react71.useState)("idle");
-if (state === "discarded") return null;
-let sent = state === "sent", replaced = state === "changed", problem = state === "discard_failed" ? proposalAnswerDiscardFailure : state === "send_failed" ? "Highbay could not send the message. Try again." : typeof state == "object" ? state.message : void 0, discard = () => {
-let result = clearProposalAnswer(draft);
-sent ? result !== "blocked" && setState("discarded") : (result === "changed" && (earlierLink.current ?? card.current)?.focus({ preventScroll: !0 }), setState(result === "blocked" ? "discard_failed" : result === "changed" ? "changed" : "discarded"));
+function UnsentAnswer({ draft, removed, currentRevision, changeID, disabled, onNavigate, onSend, onSettled }) {
+let questionID = (0, import_react71.useId)(), audienceID = (0, import_react71.useId)(), card = (0, import_react71.useRef)(null), earlierLink = (0, import_react71.useRef)(null), [result, setResult] = (0, import_react71.useState)({ stored: draft.stored, state: "idle" }), latest = (0, import_react71.useRef)(result);
+(0, import_react71.useEffect)(() => {
+latest.current = result;
+}, [result]), result.stored !== draft.stored && setResult({ stored: draft.stored, state: result.state === "changed" ? "changed" : "idle" });
+let { state } = result, setState = (next) => setResult({ stored: draft.stored, state: next }), sent = state === "sent", problem = state === "discard_failed" ? proposalAnswerDiscardFailure : state === "send_failed" ? "Highbay could not send the message. Try again." : typeof state == "object" ? state.message : void 0, discard = () => {
+let outcome = clearProposalAnswer(draft);
+if (outcome === "blocked") {
+sent || setState("discard_failed");
+return;
+}
+outcome === "changed" && !sent && ((earlierLink.current ?? card.current)?.focus({ preventScroll: !0 }), setState("changed")), onSettled();
 };
 async function send2() {
 if (disabled || state === "sending" || sent) return;
-setState("sending");
+let attempt = { stored: draft.stored, state: "sending" };
+latest.current = attempt, setResult(attempt);
 let delivery = await onSend(draft);
-delivery.kind === "sent" ? setState(clearProposalAnswer(draft) === "blocked" ? "sent" : "discarded") : setState(delivery.kind === "delivery_unknown" ? delivery : "send_failed");
+latest.current === attempt && (delivery.kind !== "sent" ? setState(delivery.kind === "delivery_unknown" ? delivery : "send_failed") : clearProposalAnswer(draft) === "blocked" ? setState("sent") : onSettled());
 }
 return /* @__PURE__ */ (0, import_jsx_runtime96.jsxs)("section", { ref: card, tabIndex: -1, className: "proposal-section unsent-answer", "aria-label": "Saved answer draft", children: [
 /* @__PURE__ */ (0, import_jsx_runtime96.jsx)("p", { className: "overview-status", children: removed ? "The Architect removed this question." : "You drafted this answer on an earlier proposal." }),
 draft.question === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime96.jsx)("strong", { id: questionID, children: draft.question }),
-replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(UnsentAnswerQuote, { words: draft.words, describedBy: draft.question === void 0 ? void 0 : questionID }),
-sent ? /* @__PURE__ */ (0, import_jsx_runtime96.jsx)("p", { role: "status", children: "Sent to the Architect. This browser couldn\u2019t clear the draft, so it may reappear when you reopen this proposal." }) : replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(ProjectChannelAudience, { id: audienceID, notify: "Architect and anyone you @mention" }),
+/* @__PURE__ */ (0, import_jsx_runtime96.jsx)(UnsentAnswerQuote, { words: draft.words, describedBy: draft.question === void 0 ? void 0 : questionID }),
+sent ? /* @__PURE__ */ (0, import_jsx_runtime96.jsx)("p", { role: "status", children: "Sent to the Architect. This browser couldn\u2019t clear the draft, so it may reappear when you reopen this proposal." }) : /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(ProjectChannelAudience, { id: audienceID, notify: "Architect and anyone you @mention" }),
 /* @__PURE__ */ (0, import_jsx_runtime96.jsxs)("div", { className: "workspace-actions", children: [
 draft.revision === currentRevision ? null : /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(
 WorkspaceLink,
@@ -139366,10 +139373,10 @@ onNavigate,
 children: "Read the earlier proposal"
 }
 ),
-sent || replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(WorkspaceWriteButton, { variant: "secondary", disabled: disabled || state === "sending", "aria-describedby": audienceID, onClick: () => void send2(), children: state === "sending" ? "Sending\u2026" : "Send as a new message" }),
-replaced ? null : /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(Button, { variant: "ghost", disabled: state === "sending", onClick: discard, children: "Discard draft" })
+sent ? null : /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(WorkspaceWriteButton, { variant: "secondary", disabled: disabled || state === "sending", "aria-describedby": audienceID, onClick: () => void send2(), children: state === "sending" ? "Sending\u2026" : "Send as a new message" }),
+/* @__PURE__ */ (0, import_jsx_runtime96.jsx)(Button, { variant: "ghost", disabled: state === "sending", onClick: discard, children: "Discard draft" })
 ] }),
-replaced ? /* @__PURE__ */ (0, import_jsx_runtime96.jsx)("p", { className: "overview-status", role: "status", children: proposalAnswerDiscardChanged }) : null,
+state === "changed" ? /* @__PURE__ */ (0, import_jsx_runtime96.jsx)("p", { className: "overview-status", role: "status", children: proposalAnswerDiscardChanged }) : null,
 problem === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime96.jsx)("p", { className: "workspace-error", role: "alert", children: problem })
 ] });
 }
@@ -150835,7 +150842,7 @@ let loadDraft = (key) => inlineDrafts[key] ?? readProposalAnswer(key), conflicte
 scope: editScope,
 key: reopened.key,
 previous: loadDraft(answerStorage(reopened.key, reopened.updateID)).previous
-}, { key: editingAnswer, later: laterAnswer, previous } = openEdit ?? {}, queueAnswerFocus = useAnswerEditorFocus(editingAnswer, receiptUpdate?.update_id), { carried, unplaced } = proposalAnswerDrafts(draftScope, changeID, revision.request_revision, showEarlierDrafts, questions), stagedQuestion = questions.find((item) => {
+}, { key: editingAnswer, later: laterAnswer, previous } = openEdit ?? {}, queueAnswerFocus = useAnswerEditorFocus(editingAnswer, receiptUpdate?.update_id), [, rereadDrafts] = (0, import_react104.useReducer)((reads) => reads + 1, 0), { carried, unplaced } = proposalAnswerDrafts(draftScope, changeID, revision.request_revision, showEarlierDrafts, questions), stagedQuestion = questions.find((item) => {
 let key = answerStorage(item.key), shown2 = inlineDrafts[key] ?? carried.get(item.key) ?? readProposalAnswer(key);
 return shown2.saveProblem === "clear_storage" || hasProposalAnswerDraft(shown2);
 }), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? questions.find(({ key }) => {
@@ -151262,9 +151269,10 @@ currentRevision: revision.request_revision,
 changeID,
 disabled,
 onNavigate,
-onSend: onSendUnsentAnswer
+onSend: onSendUnsentAnswer,
+onSettled: rereadDrafts
 },
-JSON.stringify([draft2.key, draft2.stored])
+draft2.key
 )),
 openCurrent === void 0 && readAgreed === void 0 && focusedReview === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsxs)("div", { className: "workspace-actions", children: [
 openCurrent === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime137.jsx)(Button, { variant: "secondary", onClick: openCurrent.open, children: openCurrent.label }),
