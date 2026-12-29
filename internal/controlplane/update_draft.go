@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"go/scanner"
+	"go/version"
 	"io/fs"
 	"maps"
 	"os"
@@ -715,23 +716,11 @@ func compareDraftModules(
 				return err
 			}
 		}
-		oldDirectives := moduleReviewDirectives(before)
-		newDirectives := moduleReviewDirectives(after)
-		draftDirectives := moduleReviewDirectives(d)
-		for _, key := range slices.Sorted(maps.Keys(newDirectives)) {
-			directive := newDirectives[key]
-			if key == "go" && draftRaisesGoVersion(before, after, d) {
-				continue
-			}
-			if directive != oldDirectives[key] && directive != draftDirectives[key] {
-				problems = append(problems, "Keep the project's "+directive+" directive.")
-			}
+		if problem := committedToolchainProblem(before, after, d); problem != "" {
+			addDraftCorrection(result, correctInProject, "go.mod", problem)
+			return nil
 		}
-		for _, key := range slices.Sorted(maps.Keys(oldDirectives)) {
-			if newDirectives[key] == "" && draftDirectives[key] != "" {
-				problems = append(problems, fmt.Sprintf("The project removed its %s directive; remove %s from the draft.", oldDirectives[key], draftDirectives[key]))
-			}
-		}
+		problems = append(problems, committedModuleProblems(before, after, d)...)
 	}
 	if len(problems) > 0 {
 		addDraftCorrection(result, correctInDraft, "go.mod", strings.Join(problems, " "))
@@ -739,51 +728,83 @@ func compareDraftModules(
 	return nil
 }
 
-// draftRaisesGoVersion reports whether the draft chose a Go version newer than
-// both committed versions, as a dependency it adds can require. That choice
-// already meets the project's version, so the guide must not lower it.
-func draftRaisesGoVersion(before, after, draft *modfile.File) bool {
-	if draft.Go == nil || after.Go == nil || compareGoVersions(draft.Go.Version, after.Go.Version) <= 0 {
-		return false
+// committedToolchainProblem returns the choice the project's owner must make
+// when the project commits a toolchain line that Go deletes from the draft's
+// go.mod although deleting it changes which toolchain Go selects. The design
+// check loads go.mod read-only, so it fails while the line is there. The draft
+// can't settle this: it would lose the owner's setting or fail the check.
+func committedToolchainProblem(before, after, draft *modfile.File) string {
+	name := toolchainName(after)
+	if name == toolchainName(before) || draft.Go == nil {
+		return ""
 	}
-	return before.Go == nil || compareGoVersions(draft.Go.Version, before.Go.Version) > 0
+	repeatsLanguage := name == "go"+draft.Go.Version && version.Lang(name) == name
+	if name != "default" && !repeatsLanguage {
+		return ""
+	}
+	effect := ""
+	if name == "default" {
+		effect = ", and neither keeps the project's rule that go.mod never switches toolchains"
+	}
+	return fmt.Sprintf(
+		"The project committed toolchain %s, which the design check can't load with go %s because Go requires "+
+			"deleting that line. Ask the user to choose: delete the line, or name a toolchain newer than go %s. Either "+
+			"choice can change which toolchain Go selects%s. The user then commits go.mod. Don't choose for them.",
+		name, draft.Go.Version, draft.Go.Version, effect,
+	)
 }
 
-// moduleReviewDirectives returns the go.mod directives compareDraftModules
-// checks, apart from the module name, requirements and replacements. A setting
-// with one effective value (go, toolchain, each godebug key) is keyed by its
-// name, so a new value replaces the old one. Every other directive is keyed by
-// its whole text. Each value is the directive text shown to the guide.
-func moduleReviewDirectives(file *modfile.File) map[string]string {
-	directives := make(map[string]string)
-	if file.Go != nil {
-		directives["go"] = "go " + file.Go.Version
+// committedModuleProblems names each go.mod setting the project changed
+// between two commits that the draft does not hold. Settings the project left
+// alone stay the draft's own choice. A draft may keep a Go version above the
+// project's, which a dependency can require. The proposal's go.mod comparison
+// shows that version before Agreement.
+func committedModuleProblems(before, after, draft *modfile.File) []string {
+	var problems []string
+	keep := func(text string) {
+		problems = append(problems, "Keep the project's "+text+" line in go.mod.")
 	}
-	if file.Toolchain != nil {
-		directives["toolchain"] = "toolchain " + file.Toolchain.Name
+	remove := func(old, drafted string) {
+		problems = append(problems, fmt.Sprintf(
+			"The project removed its %s line; remove the %s line from the draft.", old, drafted,
+		))
 	}
-	for _, entry := range file.Godebug {
-		key := "godebug " + entry.Key
-		directives[key] = key + "=" + entry.Value
+	if after.Go != nil && (before.Go == nil || before.Go.Version != after.Go.Version) &&
+		(draft.Go == nil || compareGoVersions(draft.Go.Version, after.Go.Version) < 0) {
+		keep("go " + after.Go.Version)
 	}
-	for _, entry := range file.Exclude {
-		directive := "exclude " + entry.Mod.Path + " " + entry.Mod.Version
-		directives[directive] = directive
-	}
-	for _, entry := range file.Retract {
-		directive := "retract " + entry.Low
-		if entry.Low != entry.High {
-			directive = "retract [" + entry.Low + ", " + entry.High + "]"
+	if old, current := toolchainName(before), toolchainName(after); old != current &&
+		!keepsToolchainChoice(after, draft) {
+		if current == "" {
+			remove("toolchain "+old, "toolchain "+toolchainName(draft))
+		} else {
+			keep("toolchain " + current)
 		}
-		directives[directive] = directive
 	}
-	for _, entry := range file.Tool {
-		directive := "tool " + entry.Path
-		directives[directive] = directive
+	// A version range can be retracted more than once, with different reasons.
+	directives := func(file *modfile.File) map[string]string {
+		lines := make(map[string][]string)
+		for _, directive := range moduleDirectives(file) {
+			if !slices.Contains(lines[directive.key], directive.text) {
+				lines[directive.key] = append(lines[directive.key], directive.text)
+			}
+		}
+		texts := make(map[string]string, len(lines))
+		for key, repeated := range lines {
+			texts[key] = strings.Join(repeated, ", then ")
+		}
+		return texts
 	}
-	for _, entry := range file.Ignore {
-		directive := "ignore " + modfile.AutoQuote(entry.Path)
-		directives[directive] = directive
+	old, current, drafted := directives(before), directives(after), directives(draft)
+	for _, key := range slices.Sorted(maps.Keys(current)) {
+		if current[key] != old[key] && current[key] != drafted[key] {
+			keep(current[key])
+		}
 	}
-	return directives
+	for _, key := range slices.Sorted(maps.Keys(old)) {
+		if current[key] == "" && drafted[key] != "" {
+			remove(old[key], drafted[key])
+		}
+	}
+	return problems
 }
