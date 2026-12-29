@@ -539,7 +539,7 @@ export interface WorkspaceBriefStageProps {
 // WorkspaceBriefStage renders a saved request with its repository readiness,
 // baseline repair, migrate-first cleanup, and saved start-parameter controls.
 export function WorkspaceBriefStage({
-  brief: savedBrief, draftScope, guideWork, designAddress, workspaceAdoption, activity, testRepair, migration, team, roleAttention, adoption,
+  brief: savedBrief, draftScope, guideWork, designAddress, workspaceAdoption: checkoutAdoption, activity, testRepair, migration, team, roleAttention, adoption,
   actionAvailability, requestActions,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   onChangeSavedService, onChangeSavedStrategy,
@@ -548,9 +548,11 @@ export function WorkspaceBriefStage({
   onSendNote, onOpenModels, onOpenTerminal, onNavigate, onRefresh, request,
 }: WorkspaceBriefStageProps): React.ReactElement {
   // A request with a design is started again on the design's own page, which
-  // shows what the new commit changes and keeps the design in view.
-  const brief = savedBrief.state === "proposal" && designAddress !== undefined && savedBrief.actions.start
-    ? { ...savedBrief, actions: { ...savedBrief.actions, start: false } } : savedBrief;
+  // shows the checkout's checks and what the new commit changes. This page then
+  // keeps only the saved request and the link to that design.
+  const startsOnDesign = savedBrief.state === "proposal" && designAddress !== undefined && savedBrief.actions.start;
+  const brief = startsOnDesign ? { ...savedBrief, actions: { ...savedBrief.actions, start: false } } : savedBrief;
+  const workspaceAdoption = startsOnDesign ? undefined : checkoutAdoption;
   const disabled = actionAvailability !== "available";
   const changeID = brief.change_id;
   const action = requestActions.get(changeID);

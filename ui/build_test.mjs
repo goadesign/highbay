@@ -7323,7 +7323,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   const withDesign = designed({ kind: "change", id: "chg-feature", proposal: { revision: "r1" } });
   assert.equal(withDesign.props.onStartSaved, undefined, "Discover offers no second Start");
-  assert.match(renderToStaticMarkup(withDesign), /Open design/);
+  const withDesignHtml = renderToStaticMarkup(withDesign);
+  assert.match(withDesignHtml, /Open design/);
+  assert.doesNotMatch(withDesignHtml, /Baseline tests|Check commit|Waiting for the repository checks/, "the design's page owns the checks its Start runs");
   const sentBack = designed(undefined);
   assert.equal(sentBack.props.startsSeparateMigration, false);
   assert.match(renderToStaticMarkup(sentBack.props.savedStrategySelector), /also include a Goa design/);

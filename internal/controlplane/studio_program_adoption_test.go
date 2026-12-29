@@ -227,7 +227,7 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 	assert.Equal(t, before, loadChange(t, cp, later.ChangeID), "a refused Agree saves nothing")
 	request, err := cp.proposalRequest(t.Context(), nil, before, nil)
 	require.NoError(t, err)
-	assert.Equal(t, refusal, request.architectureChoice, "the workspace gives the same reason")
+	assert.Empty(t, request.architectureChoice, "the Architect completes this design before the owner resumes the request")
 	assert.Equal(t, "blocked", request.agreementState)
 
 	// Only an exact set-aside agreement is offered for Resume. A design made
@@ -265,13 +265,13 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 	assert.Equal(t, agreementPrograms{
 		refusal: "This proposal changes an existing program that no current request chose.",
 	}, explain())
-	// Another request's proposal cannot be checked from this page.
+	// This page links to the request that starts again from its own page.
 	inherited, err := cp.unrelatedAgreementProgram(t.Context(), proposalProgramGrant{
 		request: changeRevision{ChangeID: earlier.ChangeID}, start: strings.Repeat("b", 40), location: alpha,
 	}, saved)
 	require.NoError(t, err)
 	assert.Contains(t, inherited.refusal, "the request that chose it, “"+earlier.Summary+"”, now starts from commit bbbbbbb on an unrelated branch.")
-	assert.Empty(t, inherited.pageRefusal)
+	assert.Contains(t, inherited.pageRefusal, "Open it, then start it again from a branch that contains this proposal's commit.")
 
 	require.NoError(t, cp.RestoreSetAsideChange(user, &genhighbay.BuildAgreement{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,

@@ -191,12 +191,21 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		// Only setup lets the owner start the request again from the proposal's history.
 		const goBack = "start it again from a branch that contains this proposal's commit"
 		assert.Contains(t, page.Agreement.Blockers[0].Message, goBack)
+		waiting := func() string {
+			record := loadChange(t, cp, card.ChangeID)
+			request, err := cp.proposalRequest(t.Context(), nil, record, nil)
+			require.NoError(t, err)
+			assert.Equal(t, "blocked", request.agreementState)
+			return request.architectureChoice
+		}
+		assert.Contains(t, waiting(), "Start that request again from a branch that contains commit "+commit[:7], "Needs you gives the same step")
 
 		// Returning to the first branch does not restore a choice that moved away.
 		land()
 		page, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
 		require.NoError(t, err)
 		assert.NotContains(t, page.Agreement.Blockers[0].Message, goBack)
+		assert.Empty(t, waiting(), "Needs you lists no step the owner cannot take")
 		productionBuildGit(t, repo, "switch", branch)
 		begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Describe the ping text."})
 		require.NoError(t, err)
