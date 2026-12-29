@@ -455,6 +455,8 @@ func newProposalArchitectureFixture(t *testing.T, allowedPackages ...string) pro
 	record := loadMetadataRecord(t, cp, card.ChangeID)
 	record.baselineCommit = commit
 	record.madeFrom.Start.ProjectCommit = commit
+	record.dependencyReview, err = cp.readDependencyChangesAt(t.Context(), repo, record.designCommit, record.madeFrom)
+	require.NoError(t, err)
 	record.systemEval = &designeval.SystemEvaluation{
 		Outcome:          designeval.OutcomeSucceeded,
 		Flows:            []*genhighbay.StudioFlow{{Key: "orders-recorded", Complete: true}},
@@ -512,7 +514,8 @@ func newProposalArchitectureFixture(t *testing.T, allowedPackages ...string) pro
 		record.architectureReview = review
 		identity := review.revisionIdentity(commit)
 		revision, err := computeCanonicalRevisionWithEvidence(
-			record.card, owner, record.designCommit, record.designDeps, record.stories, nil, nil, identity,
+			record.card, owner, record.designCommit, record.designDeps, record.stories, nil,
+			record.dependencyReview, identity,
 		)
 		require.NoError(t, err)
 		card := *record.card

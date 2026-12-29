@@ -37657,7 +37657,7 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
     }
   });
 
-  await t.test("ProposalView keeps Walk reachable for sole dependencies_unavailable and joins Design checks alongside diagnostics", async () => {
+  await t.test("ProposalView keeps Walk reachable when dependency and edit holds overlap", async () => {
     const { React, document, root, findButton, cleanup, ProposalView } = drawingReviewTestPage(extra, compiledCode);
     const btn = (label) => findButton(label, document);
     const flow = { key: "create-refund", title: "Create refund", summary: "Refund a charge", complete: true,
@@ -37699,6 +37699,16 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
       assert.equal(btn("Agree and build")?.disabled, true);
       assert.match(document.body.textContent, /Walk the design/);
       assert.equal((document.body.textContent.match(/Highbay couldn’t verify the dependency comparison/g) || []).length, 1);
+
+      const currentCase = document.querySelector('section[aria-label="Cases to check"] .walk-case-card');
+      assert.ok(currentCase);
+      await renderView([
+        { kind: "dependencies_unavailable", message: reason },
+        { kind: "pending_design_updates", message: "Available when the Architect finishes your design update." },
+      ]);
+      assert.equal(btn("Agree and build")?.disabled, true);
+      assert.match(document.body.textContent, /Walk the design/);
+      assert.equal(document.querySelector('section[aria-label="Cases to check"] .walk-case-card'), currentCase);
 
       await renderView(
         [{ kind: "missing_specification", target_key: "index", message: "Missing overview" }, { kind: "dependencies_unavailable", message: reason }],

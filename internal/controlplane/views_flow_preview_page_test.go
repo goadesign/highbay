@@ -104,9 +104,6 @@ func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
 	stored, found, err := cp.cards.load(card.ChangeID)
 	if err == nil && found {
 		stored.baselineEval = baseline
-		if stored.madeFrom.projectCommit() == "" {
-			stored.madeFrom.Start.ProjectCommit = strings.Repeat("a", 40)
-		}
 		stored.baselineCommit = stored.madeFrom.projectCommit()
 		stored.skepticStatus = skepticStatusRunning
 		err = cp.cards.save(stored)
@@ -124,6 +121,11 @@ func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
 			Markdown: "# Incident response\n\nThe incident lead decides whether to roll back.\n", IdempotencyKey: "rollback-wording",
 		})
 		assert.NoError(t, err)
+		workspace, err := cp.GetWorkspace(asCaller(pageOwner, CallerUser))
+		if assert.NoError(t, err) && assert.Len(t, workspace.Designing, 1) {
+			assert.Equal(t, card.RequestRevision, derefStr(workspace.Designing[0].RequestRevision))
+			assert.Empty(t, workspace.ReadyProposals)
+		}
 	})
 	server.act("revise-request-subjects", func() {
 		revisedEval, renamed := *evaluation, *finished
