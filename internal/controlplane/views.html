@@ -146957,16 +146957,16 @@ reviewOpen
 ] });
 }
 function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, exportAgreed, embedded = !1, reviewOpen = !1 }) {
-let [editing, setEditing] = (0, import_react91.useState)(!1), [focusSelectionToken, setFocusSelectionToken] = (0, import_react91.useState)(0), findServiceRef = (0, import_react91.useRef)(null), suppressFindCloseFocusRef = (0, import_react91.useRef)(!1), returnFocusToFindRef = (0, import_react91.useRef)(!1);
-(0, import_react91.useEffect)(() => {
-setEditing(!1);
-}, [position.viewKey]);
-let listedViews = architectureViews(snapshot, embedded), architectureEmpty = position.viewKey === void 0 && (embedded ? listedViews.length === 0 : !tabHasContent(snapshot, "architecture")), branchView = !embedded && position.viewKey !== void 0 ? snapshot.flows.flatMap(
+let [editing, setEditing] = (0, import_react91.useState)(!1), [focusSelectionToken, setFocusSelectionToken] = (0, import_react91.useState)(0), findServiceRef = (0, import_react91.useRef)(null), suppressFindCloseFocusRef = (0, import_react91.useRef)(!1), returnFocusToFindRef = (0, import_react91.useRef)(!1), listedViews = architectureViews(snapshot, embedded), architectureEmpty = position.viewKey === void 0 && (embedded ? listedViews.length === 0 : !tabHasContent(snapshot, "architecture")), branchView = !embedded && position.viewKey !== void 0 ? snapshot.flows.flatMap(
 (flow) => flow.branches.filter((branch) => branch.diagram_view_key === position.viewKey).map((branch) => {
 let label = formatBranchLabel(branch.label);
 return { view_key: branch.diagram_view_key, title: flow.title + " \xB7 " + label, scope: label, authored: !1 };
 })
-)[0] : void 0, views = [...listedViews, ...branchView?.view_key === void 0 ? [] : [{ ...branchView, view_key: branchView.view_key }]], hasViewPicker = views.length > 1, view = position.viewKey === void 0 ? views[0] : views.find((item) => item.view_key === position.viewKey), key = position.selection, draft = view === void 0 ? null : layout?.draft(view.view_key) ?? null, editor = view?.authored && snapshot.subject_kind === "repository_head" ? layout : void 0, selectableServices = snapshot.service_contracts.filter((item) => item.container_key !== void 0), highlightedFlow = position.flowKey === void 0 ? void 0 : snapshot.flows.find((flow) => flow.key === position.flowKey), highlightedFlowPath = highlightedFlow === void 0 ? void 0 : designPath(highlightedFlow, snapshot.trace_ticks), candidateHighlighted = highlighted ?? (highlightedFlow === void 0 || highlightedFlowPath === void 0 ? void 0 : highlightedPath(highlightedFlow, highlightedFlowPath.ticks)), effectiveHighlighted = candidateHighlighted !== void 0 && candidateHighlighted.size > 0 ? candidateHighlighted : void 0;
+)[0] : void 0, views = [...listedViews, ...branchView?.view_key === void 0 ? [] : [{ ...branchView, view_key: branchView.view_key }]], hasViewPicker = views.length > 1, view = position.viewKey === void 0 ? views[0] : views.find((item) => item.view_key === position.viewKey);
+(0, import_react91.useEffect)(() => {
+setEditing(!1);
+}, [snapshot.head_commit, view?.view_key]);
+let key = position.selection, draft = view === void 0 ? null : layout?.draft(view.view_key) ?? null, editor = view?.authored && snapshot.subject_kind === "repository_head" ? layout : void 0, selectableServices = snapshot.service_contracts.filter((item) => item.container_key !== void 0), highlightedFlow = position.flowKey === void 0 ? void 0 : snapshot.flows.find((flow) => flow.key === position.flowKey), highlightedFlowPath = highlightedFlow === void 0 ? void 0 : designPath(highlightedFlow, snapshot.trace_ticks), candidateHighlighted = highlighted ?? (highlightedFlow === void 0 || highlightedFlowPath === void 0 ? void 0 : highlightedPath(highlightedFlow, highlightedFlowPath.ticks)), effectiveHighlighted = candidateHighlighted !== void 0 && candidateHighlighted.size > 0 ? candidateHighlighted : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)(import_jsx_runtime121.Fragment, { children: [
 embedded || !hasViewPicker && editor === void 0 && selectableServices.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime121.jsxs)("div", { className: "arch-toolbar", children: [
 hasViewPicker ? /* @__PURE__ */ (0, import_jsx_runtime121.jsx)(
