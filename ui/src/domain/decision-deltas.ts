@@ -5,6 +5,7 @@ import type { StudioProposedDelta, StudioSnapshot, RevisionDecision, RevisionOpt
 
 export interface DecisionDiagramPreview {
   readonly viewKey: string | undefined;
+  readonly architectureViewKey: string | undefined;
   readonly proposed: {
     elements: {
       key: string;
@@ -32,6 +33,7 @@ interface ParsedModelTopology {
   // systemKeyByView names the system each Services view describes. The server
   // leaves it out of the proposal view when no single system owns the services.
   readonly systemKeyByView: ReadonlyMap<string, string>;
+  readonly elementNameByKey: ReadonlyMap<string, string>;
   readonly existingKeys: ReadonlySet<string>;
   readonly relationships: readonly {
     key: string;
@@ -59,11 +61,14 @@ export function buildDecisionDiagramPreview(
   const addedElements = new Set<string>();
   // Names of the added boxes that belong inside one of the design's systems.
   const needsOwner: string[] = [];
-  const ownerKey = snapshot.proposal_view_key === undefined ? undefined : topology.systemKeyByView.get(snapshot.proposal_view_key);
+  const viewKey = option?.diagram_view_key;
+  const ownerKey = viewKey === undefined ? undefined : topology.systemKeyByView.get(viewKey);
 
   const titleFor = (key: string): string => {
     const contract = (snapshot.service_contracts ?? []).find((item) => item.container_key === key || item.service_key === key);
     if (contract !== undefined) return contract.title;
+    const modelName = topology.elementNameByKey.get(key);
+    if (modelName !== undefined) return modelName;
     const area = (snapshot.areas ?? []).find((item) => item.key === key);
     if (area !== undefined) return area.title;
     return humanizeIdentifier(key);
@@ -95,30 +100,58 @@ export function buildDecisionDiagramPreview(
     if (area?.container_key !== undefined) highlighted.add(area.container_key);
   }
 
-  const candidateViews = [
+  // Keep Open full Architecture anchored to a real Architecture view (never a
+  // preview-only option view key) when Architecture has a view to show.
+  const architectureCandidates = [
     snapshot.proposal_view_key,
     ...snapshot.services_views.map((view) => view.view_key),
     ...snapshot.system_context_views.map((view) => view.view_key),
     ...snapshot.landscape_views.map((view) => view.view_key),
   ].filter((key): key is string => key !== undefined && key !== "");
-
-  // Pick the first view containing any referenced existing element so the preview stays in context.
   const referencedExisting = Array.from(highlighted).filter((key) => topology.existingKeys.has(key));
-  const bestView = referencedExisting.length === 0
-    ? candidateViews[0]
-    : candidateViews.find((viewKey) => {
-        const keys = topology.viewElementKeys.get(viewKey);
-        return keys !== undefined && referencedExisting.some((item) => keys.has(item));
-      }) ?? candidateViews[0];
+  const ownerArchitectureView = ownerKey === undefined
+    ? undefined
+    : architectureCandidates.find((candidate) => topology.systemKeyByView.get(candidate) === ownerKey);
+  const architectureViewKey = architectureCandidates.length === 0
+    ? undefined
+    : referencedExisting.length === 0
+      ? ownerArchitectureView ?? architectureCandidates[0]
+      : architectureCandidates.find((candidate) => {
+          const keys = topology.viewElementKeys.get(candidate);
+          return keys !== undefined && referencedExisting.every((item) => keys.has(item));
+        }) ?? architectureCandidates.find((candidate) => {
+          const keys = topology.viewElementKeys.get(candidate);
+          return keys !== undefined && referencedExisting.some((item) => keys.has(item));
+        }) ?? ownerArchitectureView ?? architectureCandidates[0];
 
   if (ownerKey === undefined && needsOwner.length > 0) {
     const names = new Intl.ListFormat("en").format(needsOwner);
     impactLines.push(`This preview can’t show which system ${names} ${needsOwner.length === 1 ? "belongs" : "belong"} to.`);
   }
 
+  // Never omit a proposed call silently when an endpoint is missing from both
+  // the preview view and this option's proposed elements.
+  const drawnKeys = viewKey === undefined ? undefined : topology.viewElementKeys.get(viewKey);
+  const endpointAvailable = (key: string) =>
+    addedElements.has(key) || (drawnKeys !== undefined ? drawnKeys.has(key) : topology.existingKeys.has(key));
+  for (const rel of relationships) {
+    const missingKeys = [rel.sourceKey, rel.destinationKey]
+      .filter((key, index, list) => !endpointAvailable(key) && list.indexOf(key) === index);
+    if (missingKeys.length === 0) continue;
+    const missing = missingKeys.map(titleFor);
+    const missingText = new Intl.ListFormat("en").format(missing);
+    const verb = missing.length === 1 ? "isn’t" : "aren’t";
+    const missingInModel = missingKeys.some((key) => !topology.existingKeys.has(key));
+    const where = missingInModel ? "in the model yet" : "in this preview";
+    impactLines.push(
+      `This preview can’t draw the call from ${titleFor(rel.sourceKey)} to ${titleFor(rel.destinationKey)} because ${missingText} ${verb} ${where}.`,
+    );
+  }
+
   const hasStructuralImpact = elements.length > 0 || relationships.length > 0 || Object.keys(diffMarks).length > 0 || impactLines.length > 0;
   return {
-    viewKey: bestView,
+    viewKey,
+    architectureViewKey,
     proposed: { elements, relationships },
     diffMarks,
     highlightedKeys: highlighted,
@@ -291,6 +324,7 @@ function applyDelta(
 function parseModelTopology(json: string): ParsedModelTopology {
   const existingKeys = new Set<string>();
   const idToKey = new Map<string, string>();
+  const elementNameByKey = new Map<string, string>();
   const relationships: { key: string; sourceKey: string; destinationKey: string; description?: string }[] = [];
   const viewElementKeys = new Map<string, Set<string>>();
   const systemKeyByView = new Map<string, string>();
@@ -299,17 +333,19 @@ function parseModelTopology(json: string): ParsedModelTopology {
   try {
     design = JSON.parse(json);
   } catch {
-    return { systemKeyByView, existingKeys, relationships, viewElementKeys };
+    return { systemKeyByView, elementNameByKey, existingKeys, relationships, viewElementKeys };
   }
   if (!isRecord(design) || !isRecord(design.model)) {
-    return { systemKeyByView, existingKeys, relationships, viewElementKeys };
+    return { systemKeyByView, elementNameByKey, existingKeys, relationships, viewElementKeys };
   }
 
   const rawRels: { key: string; sourceId: string; destId: string; description?: string }[] = [];
   const collect = (item: Record<string, unknown>) => {
     const id = typeof item.id === "string" ? item.id : undefined;
     const key = typeof item.key === "string" && item.key !== "" ? item.key : id;
+    const name = typeof item.name === "string" && item.name.trim() !== "" ? item.name.trim() : undefined;
     if (key !== undefined) existingKeys.add(key);
+    if (key !== undefined && name !== undefined) elementNameByKey.set(key, name);
     if (id !== undefined && key !== undefined) idToKey.set(id, key);
     if (Array.isArray(item.relationships)) {
       for (const edge of item.relationships) {
@@ -381,7 +417,7 @@ function parseModelTopology(json: string): ParsedModelTopology {
     }
   }
 
-  return { systemKeyByView, existingKeys, relationships, viewElementKeys };
+  return { systemKeyByView, elementNameByKey, existingKeys, relationships, viewElementKeys };
 }
 
 function containerKindLabel(kind: StudioProposedDelta["container_kind"]): string {

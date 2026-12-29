@@ -106367,6 +106367,9 @@ items: {
 $ref: "#/$defs/StudioProposedDelta"
 }
 },
+diagram_view_key: {
+type: "string"
+},
 draft: {
 type: "boolean"
 },
@@ -144747,9 +144750,11 @@ var import_react92 = __toESM(require_react(), 1);
 var import_react91 = __toESM(require_react(), 1);
 
 function buildDecisionDiagramPreview(snapshot, decision, option) {
-let topology = parseModelTopology(snapshot.model_json), elements = [], relationships = [], diffMarks = {}, highlighted = /* @__PURE__ */ new Set(), impactLines = [], addedElements = /* @__PURE__ */ new Set(), needsOwner = [], ownerKey = snapshot.proposal_view_key === void 0 ? void 0 : topology.systemKeyByView.get(snapshot.proposal_view_key), titleFor = (key) => {
+let topology = parseModelTopology(snapshot.model_json), elements = [], relationships = [], diffMarks = {}, highlighted = /* @__PURE__ */ new Set(), impactLines = [], addedElements = /* @__PURE__ */ new Set(), needsOwner = [], viewKey = option?.diagram_view_key, ownerKey = viewKey === void 0 ? void 0 : topology.systemKeyByView.get(viewKey), titleFor = (key) => {
 let contract = (snapshot.service_contracts ?? []).find((item) => item.container_key === key || item.service_key === key);
 if (contract !== void 0) return contract.title;
+let modelName = topology.elementNameByKey.get(key);
+if (modelName !== void 0) return modelName;
 let area = (snapshot.areas ?? []).find((item) => item.key === key);
 return area !== void 0 ? area.title : humanizeIdentifier(key);
 };
@@ -144771,22 +144776,35 @@ needsOwner
 let flow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key), step = decision.step_key === void 0 ? void 0 : flow?.steps.find((item) => item.key === decision.step_key), area = step?.area_key === void 0 ? void 0 : (snapshot.areas ?? []).find((item) => item.key === step.area_key);
 area?.container_key !== void 0 && highlighted.add(area.container_key);
 }
-let candidateViews = [
+let architectureCandidates = [
 snapshot.proposal_view_key,
 ...snapshot.services_views.map((view) => view.view_key),
 ...snapshot.system_context_views.map((view) => view.view_key),
 ...snapshot.landscape_views.map((view) => view.view_key)
-].filter((key) => key !== void 0 && key !== ""), referencedExisting = Array.from(highlighted).filter((key) => topology.existingKeys.has(key)), bestView = referencedExisting.length === 0 ? candidateViews[0] : candidateViews.find((viewKey) => {
-let keys = topology.viewElementKeys.get(viewKey);
+].filter((key) => key !== void 0 && key !== ""), referencedExisting = Array.from(highlighted).filter((key) => topology.existingKeys.has(key)), ownerArchitectureView = ownerKey === void 0 ? void 0 : architectureCandidates.find((candidate) => topology.systemKeyByView.get(candidate) === ownerKey), architectureViewKey = architectureCandidates.length === 0 ? void 0 : referencedExisting.length === 0 ? ownerArchitectureView ?? architectureCandidates[0] : architectureCandidates.find((candidate) => {
+let keys = topology.viewElementKeys.get(candidate);
+return keys !== void 0 && referencedExisting.every((item) => keys.has(item));
+}) ?? architectureCandidates.find((candidate) => {
+let keys = topology.viewElementKeys.get(candidate);
 return keys !== void 0 && referencedExisting.some((item) => keys.has(item));
-}) ?? candidateViews[0];
+}) ?? ownerArchitectureView ?? architectureCandidates[0];
 if (ownerKey === void 0 && needsOwner.length > 0) {
 let names = new Intl.ListFormat("en").format(needsOwner);
 impactLines.push("This preview can\u2019t show which system ".concat(names, " ").concat(needsOwner.length === 1 ? "belongs" : "belong", " to."));
 }
+let drawnKeys = viewKey === void 0 ? void 0 : topology.viewElementKeys.get(viewKey), endpointAvailable = (key) => addedElements.has(key) || (drawnKeys !== void 0 ? drawnKeys.has(key) : topology.existingKeys.has(key));
+for (let rel of relationships) {
+let missingKeys = [rel.sourceKey, rel.destinationKey].filter((key, index2, list2) => !endpointAvailable(key) && list2.indexOf(key) === index2);
+if (missingKeys.length === 0) continue;
+let missing = missingKeys.map(titleFor), missingText = new Intl.ListFormat("en").format(missing), verb = missing.length === 1 ? "isn\u2019t" : "aren\u2019t", where = missingKeys.some((key) => !topology.existingKeys.has(key)) ? "in the model yet" : "in this preview";
+impactLines.push(
+"This preview can\u2019t draw the call from ".concat(titleFor(rel.sourceKey), " to ").concat(titleFor(rel.destinationKey), " because ").concat(missingText, " ").concat(verb, " ").concat(where, ".")
+);
+}
 let hasStructuralImpact = elements.length > 0 || relationships.length > 0 || Object.keys(diffMarks).length > 0 || impactLines.length > 0;
 return {
-viewKey: bestView,
+viewKey,
+architectureViewKey,
 proposed: { elements, relationships },
 diffMarks,
 highlightedKeys: highlighted,
@@ -144903,17 +144921,17 @@ break;
 }
 }
 function parseModelTopology(json2) {
-let existingKeys = /* @__PURE__ */ new Set(), idToKey = /* @__PURE__ */ new Map(), relationships = [], viewElementKeys = /* @__PURE__ */ new Map(), systemKeyByView = /* @__PURE__ */ new Map(), design;
+let existingKeys = /* @__PURE__ */ new Set(), idToKey = /* @__PURE__ */ new Map(), elementNameByKey = /* @__PURE__ */ new Map(), relationships = [], viewElementKeys = /* @__PURE__ */ new Map(), systemKeyByView = /* @__PURE__ */ new Map(), design;
 try {
 design = JSON.parse(json2);
 } catch {
-return { systemKeyByView, existingKeys, relationships, viewElementKeys };
+return { systemKeyByView, elementNameByKey, existingKeys, relationships, viewElementKeys };
 }
 if (!isRecord2(design) || !isRecord2(design.model))
-return { systemKeyByView, existingKeys, relationships, viewElementKeys };
+return { systemKeyByView, elementNameByKey, existingKeys, relationships, viewElementKeys };
 let rawRels = [], collect = (item) => {
-let id = typeof item.id == "string" ? item.id : void 0, key = typeof item.key == "string" && item.key !== "" ? item.key : id;
-if (key !== void 0 && existingKeys.add(key), id !== void 0 && key !== void 0 && idToKey.set(id, key), Array.isArray(item.relationships))
+let id = typeof item.id == "string" ? item.id : void 0, key = typeof item.key == "string" && item.key !== "" ? item.key : id, name = typeof item.name == "string" && item.name.trim() !== "" ? item.name.trim() : void 0;
+if (key !== void 0 && existingKeys.add(key), key !== void 0 && name !== void 0 && elementNameByKey.set(key, name), id !== void 0 && key !== void 0 && idToKey.set(id, key), Array.isArray(item.relationships))
 for (let edge of item.relationships) {
 if (!isRecord2(edge)) continue;
 let edgeID = typeof edge.id == "string" ? edge.id : void 0, edgeKey = typeof edge.key == "string" && edge.key !== "" ? edge.key : edgeID, sourceId = typeof edge.sourceId == "string" ? edge.sourceId : id, destId = typeof edge.destinationId == "string" ? edge.destinationId : void 0;
@@ -144954,7 +144972,7 @@ isRecord2(ref) && typeof ref.id == "string" && keys.add(idToKey.get(ref.id) ?? r
 viewElementKeys.set(view.key, keys), typeof view.softwareSystemId == "string" && view.softwareSystemId !== "" && systemKeyByView.set(view.key, idToKey.get(view.softwareSystemId) ?? view.softwareSystemId);
 }
 }
-return { systemKeyByView, existingKeys, relationships, viewElementKeys };
+return { systemKeyByView, elementNameByKey, existingKeys, relationships, viewElementKeys };
 }
 function containerKindLabel(kind) {
 switch (kind) {
@@ -149558,11 +149576,11 @@ highlightedKeys: preview.highlightedKeys.size > 0 ? preview.highlightedKeys : vo
 },
 JSON.stringify([decision?.key, option?.label])
 ),
-/* @__PURE__ */ (0, import_jsx_runtime130.jsxs)(
+preview.architectureViewKey === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime130.jsxs)(
 WorkspaceLink,
 {
 variant: "quiet",
-address: designAddress({ kind: "architecture", viewKey: preview.viewKey }),
+address: designAddress({ kind: "architecture", viewKey: preview.architectureViewKey }),
 onNavigate: (address) => {
 onClosePreview(), onNavigate(address);
 },

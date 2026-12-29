@@ -17885,11 +17885,12 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     prompt: "How should failed payments retry?",
     architect_view: "A dedicated worker isolates retry traffic from checkout.",
     options: [
-      { label: "Inline retry", no_structural_change: true, in_draft: true, deltas: [] },
+      { label: "Inline retry", no_structural_change: true, in_draft: true, diagram_view_key: "view-core", deltas: [] },
       {
         label: "Async retry worker",
         no_structural_change: false,
         in_draft: false,
+        diagram_view_key: "view-billing",
         deltas: [
           { op: "adds_container", target: "svc-retry-worker", container_kind: "worker", summary: "Adds background retry worker" },
           { op: "adds_call", target: "svc-orders", detail: "svc-retry-worker", transport: "grpc", operation: "EnqueueRetry" },
@@ -17976,9 +17977,12 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   const noChangePreview = deltasMod.buildDecisionDiagramPreview(snap, decision, decision.options[0]);
   assert.equal(noChangePreview.hasStructuralImpact, false, "no_structural_change option has no structural delta overlay");
   assert.equal(noChangePreview.viewKey, "view-core");
+  assert.equal(noChangePreview.architectureViewKey, "view-core");
 
   const deltaPreview = deltasMod.buildDecisionDiagramPreview(snap, decision, decision.options[1]);
   assert.equal(deltaPreview.hasStructuralImpact, true, "option with deltas reports structural impact");
+  assert.equal(deltaPreview.viewKey, "view-billing", "preview uses the server-derived option diagram_view_key");
+  assert.equal(deltaPreview.architectureViewKey, "view-billing", "Open full Architecture picks the real view covering all existing endpoints");
   assert.ok(deltaPreview.proposed.elements.some((el) => el.key === "svc-retry-worker"), "adds_container creates proposed element");
   assert.ok(deltaPreview.proposed.elements.some((el) => el.key === "stream-payment-failed"), "adds_stream creates proposed stream element");
   assert.ok(deltaPreview.proposed.relationships.some((rel) => rel.sourceKey === "svc-orders" && rel.destinationKey === "svc-retry-worker"),
@@ -17989,19 +17993,26 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.ok(deltaPreview.impactLines.some((line) => line.includes("Adds background retry worker")));
   assert.ok(deltaPreview.impactLines.some((line) => line.includes("Charge customer card")));
 
-  // A new box belongs to the system the server names on the proposal view, not to the first system in the model.
-  // An added outside system never has an owner, so the preview doesn't report one as missing.
+  // A new box belongs to the system the server names on the option's diagram_view_key,
+  // even when proposal_view_key is absent (Story-only proposal). An added outside system
+  // never has an owner and never shows a missing-owner message.
   const owned = JSON.parse(modelJSON);
   owned.model.softwareSystems.unshift({ id: "acme", name: "Acme", location: "External", tags: "Partner" });
+  owned.views.containerViews.push({ key: "opt-orders", softwareSystemId: "sys-1", elements: [{ id: "svc-orders" }] });
+  owned.views.containerViews.push({ key: "opt-ambiguous", softwareSystemId: "", elements: [{ id: "svc-orders" }] });
   const withOutside = {
     ...decision.options[1],
     deltas: [...decision.options[1].deltas, { op: "adds_container", target: "ext-mail", container_kind: "external" }],
   };
-  const owners = (view, option = withOutside) => {
+  const owners = (optionViewKey, option = withOutside, proposalViewKey = undefined) => {
     const preview = deltasMod.buildDecisionDiagramPreview(
-      { ...snap, model_json: JSON.stringify(owned), proposal_view_key: view }, decision, option,
+      { ...snap, model_json: JSON.stringify(owned), proposal_view_key: proposalViewKey },
+      decision,
+      { ...option, diagram_view_key: optionViewKey },
     );
     return {
+      viewKey: preview.viewKey ?? null,
+      architectureViewKey: preview.architectureViewKey ?? null,
       parents: Object.fromEntries([...preview.proposed.elements].map((el) => [el.key, el.parentKey ?? null])),
       unspecified: [...preview.impactLines].filter((line) => line.startsWith("This preview can’t")),
     };
@@ -18010,16 +18021,70 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     parents: { "svc-retry-worker": null, "stream-payment-failed": null, "ext-mail": null },
     unspecified: ["This preview can’t show which system Retry Worker and Payment Failed belong to."],
   };
-  assert.deepEqual(owners("view-core"), {
-    parents: { "svc-retry-worker": "sys-1", "stream-payment-failed": "sys-1", "ext-mail": null }, unspecified: [],
-  });
-  assert.deepEqual(owners(undefined), unowned, "there is no proposal view to name an owner");
+  assert.deepEqual(owners("opt-orders"), {
+    viewKey: "opt-orders",
+    architectureViewKey: "view-billing",
+    parents: { "svc-retry-worker": "sys-1", "stream-payment-failed": "sys-1", "ext-mail": null },
+    unspecified: [],
+  }, "Story-only option preserves known owner even when proposal_view_key is absent, and Open full Architecture stays on a real view");
+  assert.deepEqual(
+    { parents: owners(undefined).parents, unspecified: owners(undefined).unspecified },
+    unowned,
+    "when no option diagram_view_key exists, missing ownership is stated without falsely claiming existing model elements are missing",
+  );
+  // Isolated new internal container opens its owning system's Architecture view when present.
+  const isolatedInOrders = deltasMod.buildDecisionDiagramPreview(
+    {
+      ...snap,
+      model_json: JSON.stringify({
+        ...owned,
+        views: {
+          ...owned.views,
+          containerViews: [
+            { key: "view-other", softwareSystemId: "sys-other", elements: [] },
+            ...owned.views.containerViews,
+          ],
+        },
+      }),
+      proposal_view_key: undefined,
+      services_views: [{ view_key: "view-other", title: "Other" }, { view_key: "view-core", title: "Core" }],
+    },
+    decision,
+    {
+      label: "Dedicated Mailer",
+      no_structural_change: false,
+      in_draft: false,
+      diagram_view_key: "opt-orders",
+      deltas: [{ op: "adds_container", target: "svc-mailer", container_kind: "service" }],
+    },
+  );
+  assert.equal(isolatedInOrders.architectureViewKey, "view-core", "Open full Architecture prefers the owning system's real Services view");
   assert.deepEqual(
     owners(undefined, { ...withOutside, deltas: [{ op: "adds_container", target: "svc-mailer", container_kind: "service" }] }).unspecified,
     ["This preview can’t show which system Mailer belongs to."],
   );
-  owned.views.containerViews[0].softwareSystemId = "";
-  assert.deepEqual(owners("view-core"), unowned, "the server named no single owner");
+  assert.deepEqual(
+    { parents: owners("opt-ambiguous").parents, unspecified: owners("opt-ambiguous").unspecified },
+    unowned,
+    "the server named no single owner on the option view",
+  );
+  // Missing endpoint on adds_call is never silently dropped.
+  const missingEndpoint = deltasMod.buildDecisionDiagramPreview(
+    { ...snap, model_json: JSON.stringify(owned), proposal_view_key: undefined, services_views: [] },
+    decision,
+    {
+      label: "Missing callee",
+      no_structural_change: false,
+      in_draft: false,
+      diagram_view_key: "opt-orders",
+      deltas: [{ op: "adds_call", target: "svc-orders", detail: "svc-missing" }],
+    },
+  );
+  assert.equal(missingEndpoint.architectureViewKey, undefined, "Open full Architecture is omitted when Architecture has no views");
+  assert.ok(
+    missingEndpoint.impactLines.some((line) => line.includes("This preview can’t draw the call from Orders API to Missing because Missing isn’t in the model yet.")),
+    "missing call endpoint produces an explicit preview message instead of silent omission",
+  );
 
   // 2. findContainingViewKey jumps across Architecture scopes when the element lives in another view.
   assert.equal(
@@ -18142,10 +18207,14 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     "an earlier proposal title that ends in a period needs only one sentence ending");
 
   // 4b. On narrow viewports (<=900px), DecisionImpactRail renders the active preview in a native top-layer sheet.
+  const previewOnlyModel = JSON.parse(modelJSON);
+  previewOnlyModel.views.containerViews.push({
+    key: "highbay-option-deadbeef", softwareSystemId: "sys-1", elements: [{ id: "svc-orders" }, { id: "svc-billing" }],
+  });
   const mobilePreviewHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionImpactRail, {
-    snapshot: snap,
+    snapshot: { ...snap, model_json: JSON.stringify(previewOnlyModel) },
     decision: snap.decisions[0],
-    option: snap.decisions[0].options[1],
+    option: { ...snap.decisions[0].options[1], diagram_view_key: "highbay-option-deadbeef" },
     questionFlow: snap.flows[0],
     narrow: true,
     previewOpen: true,
@@ -18157,8 +18226,11 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.ok(
     mobilePreviewHtml.includes('id="workspace-decision-preview"') &&
     mobilePreviewHtml.includes('data-variant="sheet"') &&
-    mobilePreviewHtml.includes("Back to flow"),
-    "DecisionImpactRail opens Architecture impact in a top-layer sheet on phone viewports",
+    mobilePreviewHtml.includes("Back to flow") &&
+    mobilePreviewHtml.includes('data-stub-view="highbay-option-deadbeef"') &&
+    mobilePreviewHtml.includes("diagram=view-billing") &&
+    !mobilePreviewHtml.includes("diagram=highbay-option-deadbeef"),
+    "DecisionImpactRail previews the option view in a top-layer sheet and Open full Architecture links to a real Architecture view",
   );
 
   // 5. ProposalView uses the shared overview frame with lifted DesignStudioHeader and calm Independent review modal action.

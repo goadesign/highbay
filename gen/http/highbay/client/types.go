@@ -22845,6 +22845,11 @@ type RevisionOptionResponseBody struct {
 	// applied answer, or a sole option with no structural change before there is
 	// an applied answer. The Architect does not set this field.
 	InDraft *bool `form:"in_draft,omitempty" json:"in_draft,omitempty" xml:"in_draft,omitempty"`
+	// Exact Model container view showing the elements and existing calls needed to
+	// preview this option, with SoftwareSystemID naming the sole service-owning
+	// system when unambiguous. Omitted when the option has no bound or proposed
+	// Model elements to draw. Highbay derives this field on read.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 	// Short label that says what happens under this choice.
 	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
 	// Exact promise authorized by choosing this option. An option without a
@@ -112742,6 +112747,11 @@ func ValidateRevisionOptionResponseBody(body *RevisionOptionResponseBody) (err e
 	if body.NoStructuralChange == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("no_structural_change", "body"))
 	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
+		}
+	}
 	if body.Label != nil {
 		if utf8.RuneCountInString(*body.Label) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *body.Label, utf8.RuneCountInString(*body.Label), 1, true))
@@ -112774,6 +112784,11 @@ func validateRevisionOptionResponseBody(body *RevisionOptionResponseBody, path s
 	}
 	if body.NoStructuralChange == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("no_structural_change", path))
+	}
+	if body.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*body.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".diagram_view_key", *body.DiagramViewKey, utf8.RuneCountInString(*body.DiagramViewKey), 1, true))
+		}
 	}
 	if body.Label != nil {
 		if utf8.RuneCountInString(*body.Label) < 1 {

@@ -107,8 +107,15 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	if err := json.Unmarshal([]byte(snapshot.ModelJSON), &design); err != nil {
 		return fmt.Errorf("decode evaluated Model for diagrams: %w", err)
 	}
-	if design.Views == nil || design.Model == nil {
+	if design.Model == nil {
 		return nil
+	}
+	originalViewsNil := design.Views == nil
+	if originalViewsNil {
+		if len(snapshot.Decisions) == 0 {
+			return nil
+		}
+		design.Views = &mdl.Views{}
 	}
 	styled := applyDefaultDiagramStyles(&design)
 	views := design.Views
@@ -181,6 +188,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	snapshot.Flows = renderedFlows
 
 	proposal.expand(index.edges)
+	syntheticViews := map[string]string{}
 	if len(proposal.nodes) > 0 {
 		key := index.newKey("proposal", "")
 		scope := &mdl.ViewProps{Title: "Proposal scope", Key: key, ElementViews: proposal.elements()}
@@ -193,8 +201,13 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 			ViewProps: scope, SoftwareSystemID: systemID,
 		})
 		snapshot.ProposalViewKey = &key
+		syntheticViews[syntheticContainerViewSignature(systemID, proposal)] = key
 	}
-	if !styled && snapshot.ProposalViewKey == nil && len(views.DynamicViews) == authoredDynamicViews {
+	addedOptionViews := populateOptionDiagramViews(snapshot, views, index, paths, systemID, syntheticViews)
+	if originalViewsNil && snapshot.ProposalViewKey == nil && len(views.DynamicViews) == authoredDynamicViews && !addedOptionViews {
+		return nil
+	}
+	if !styled && snapshot.ProposalViewKey == nil && len(views.DynamicViews) == authoredDynamicViews && !addedOptionViews {
 		return nil
 	}
 	encoded, err := json.Marshal(design)
@@ -203,6 +216,274 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	}
 	snapshot.ModelJSON = string(encoded)
 	return nil
+}
+
+// populateOptionDiagramViews builds read-derived preview container views for
+// each decision option that can be drawn on the model, keeping ownership and
+// endpoint selection in this single server owner without mutating ProposalViewKey.
+func populateOptionDiagramViews(
+	snapshot *genhighbay.StudioSnapshot,
+	views *mdl.Views,
+	index studioDiagramIndex,
+	paths map[string]map[string][]*genhighbay.TraceTick,
+	systemID string,
+	syntheticViews map[string]string,
+) bool {
+	if len(snapshot.Decisions) == 0 {
+		return false
+	}
+	areas := make(map[string]string, len(snapshot.Areas))
+	for _, area := range snapshot.Areas {
+		areas[area.Key] = studioValue(area.ContainerKey)
+	}
+	flows := make(map[string]*genhighbay.StudioFlow, len(snapshot.Flows))
+	for _, flow := range snapshot.Flows {
+		flows[flow.Key] = flow
+	}
+	nodeSystem := make(map[string]string, len(index.nodes))
+	for _, node := range index.nodes {
+		nodeSystem[node.id] = node.systemID
+	}
+
+	added := false
+	renderedDecisions := slices.Clone(snapshot.Decisions)
+	for di, originalDecision := range snapshot.Decisions {
+		decision := *originalDecision
+		decision.Options = make([]*genhighbay.RevisionOption, len(originalDecision.Options))
+		for oi, originalOption := range originalDecision.Options {
+			option := *originalOption
+			option.DiagramViewKey = nil
+			scope, drawable := optionDiagramScope(
+				originalDecision, originalOption, index, areas, flows, paths, nodeSystem, systemID,
+			)
+			if drawable {
+				sig := syntheticContainerViewSignature(systemID, scope)
+				key, exists := syntheticViews[sig]
+				if !exists {
+					key = index.newKey("option", originalDecision.Key+"\x00"+strconv.Itoa(oi))
+					props := &mdl.ViewProps{
+						Title: originalOption.Label, Key: key, ElementViews: scope.elements(),
+					}
+					for _, id := range slices.Sorted(maps.Keys(scope.edges)) {
+						props.RelationshipViews = append(props.RelationshipViews, &mdl.RelationshipView{ID: id})
+					}
+					views.ContainerViews = append(views.ContainerViews, &mdl.ContainerView{
+						ViewProps: props, SoftwareSystemID: systemID,
+					})
+					syntheticViews[sig] = key
+					added = true
+				}
+				option.DiagramViewKey = &key
+			}
+			decision.Options[oi] = &option
+		}
+		renderedDecisions[di] = &decision
+	}
+	snapshot.Decisions = renderedDecisions
+	return added
+}
+
+// optionDiagramScope selects the exact existing Model elements and edges
+// needed to preview one option, without first-authored-view fallback or
+// blanket neighbor expansion.
+func optionDiagramScope(
+	decision *genhighbay.RevisionDecision,
+	option *genhighbay.RevisionOption,
+	index studioDiagramIndex,
+	areas map[string]string,
+	flows map[string]*genhighbay.StudioFlow,
+	paths map[string]map[string][]*genhighbay.TraceTick,
+	nodeSystem map[string]string,
+	systemID string,
+) (studioDiagramMembership, bool) {
+	scope := studioDiagramMembership{nodes: map[string]bool{}, edges: map[string]bool{}}
+	if len(option.Deltas) == 0 {
+		// Reuse genuine flow/step context for no-structural-change options;
+		// leave DiagramViewKey absent when no bound model participant exists.
+		seedDecisionFlowContext(decision, index, areas, flows, paths, scope)
+		addEdgesBetween(scope, index.edges)
+		return scope, len(scope.nodes) > 0
+	}
+
+	addsNew := false
+	addsInternal := false
+	for _, delta := range option.Deltas {
+		switch delta.Op {
+		case "adds_container":
+			if node := index.nodes[delta.Target]; node.id != "" {
+				scope.addNode(node.id)
+			} else {
+				addsNew = true
+				if studioValue(delta.ContainerKind) != "external" {
+					addsInternal = true
+				}
+			}
+		case "changes_container", "removes_container":
+			scope.addNode(index.nodes[delta.Target].id)
+		case "adds_call":
+			scope.addNode(index.nodes[delta.Target].id)
+			if dest := studioValue(delta.Detail); dest != "" {
+				scope.addNode(index.nodes[dest].id)
+			}
+		case "changes_call", "removes_call":
+			sourceID := index.nodes[delta.Target].id
+			scope.addNode(sourceID)
+			if dest := studioValue(delta.Detail); dest != "" {
+				scope.addNode(index.nodes[dest].id)
+			} else if sourceID != "" {
+				for _, edge := range index.edges {
+					if edge.SourceID == sourceID {
+						scope.addEdge(edge)
+					}
+				}
+			}
+		case "adds_stream":
+			if node := index.nodes[delta.Target]; node.id != "" {
+				scope.addNode(node.id)
+			} else {
+				addsNew = true
+				addsInternal = true
+			}
+		case "adds_confirmation":
+			for _, flow := range flows {
+				if step := findStudioStep(flow, delta.Target); step != nil {
+					scope.addNode(index.nodes[areas[studioValue(step.AreaKey)]].id)
+					break
+				}
+			}
+		case "moves_area":
+			scope.addNode(index.nodes[areas[delta.Target]].id)
+			if dest := studioValue(delta.Detail); dest != "" {
+				scope.addNode(index.nodes[dest].id)
+			}
+		}
+	}
+
+	// Collect existing edges only among elements the option actually touched so
+	// an implied system-level edge (such as Orders -> Stripe) never leaks onto
+	// an owner boundary anchor added solely to frame a newly proposed service.
+	addEdgesBetween(scope, index.edges)
+	// Ensure the unique service-owning system is present so ModelViewer can
+	// draw newly proposed internal elements inside its boundary without pulling
+	// in unrelated existing containers.
+	if addsInternal && systemID != "" && !scopeHasSystem(scope, nodeSystem, systemID) {
+		scope.addNode(systemID)
+	}
+	return scope, len(scope.nodes) > 0 || addsNew
+}
+
+// seedDecisionFlowContext seeds bound C4 participants and traversed edges from
+// the decision's anchored step or owning flow.
+func seedDecisionFlowContext(
+	decision *genhighbay.RevisionDecision,
+	index studioDiagramIndex,
+	areas map[string]string,
+	flows map[string]*genhighbay.StudioFlow,
+	paths map[string]map[string][]*genhighbay.TraceTick,
+	scope studioDiagramMembership,
+) {
+	flow := flows[decision.FlowKey]
+	if flow == nil {
+		return
+	}
+	stepKey := studioValue(decision.StepKey)
+	if stepKey != "" {
+		if step := findStudioStep(flow, stepKey); step != nil {
+			scope.addNode(index.nodes[areas[studioValue(step.AreaKey)]].id)
+			if len(scope.nodes) == 0 {
+				scope.addNode(index.nodes[studioValue(step.ActorKey)].id)
+			}
+		}
+		for _, ticks := range paths[flow.Key] {
+			for _, tick := range ticks {
+				for _, cue := range tick.Steps {
+					if cue.StepKey != stepKey {
+						continue
+					}
+					scope.addNode(index.nodes[studioValue(cue.ContainerKey)].id)
+					for _, edgeKey := range cue.C4EdgeKeys {
+						if edge := index.edges[edgeKey]; edge != nil {
+							scope.addEdge(edge)
+						}
+					}
+				}
+			}
+		}
+		if len(scope.nodes) > 0 {
+			return
+		}
+	}
+	for _, ticks := range paths[flow.Key] {
+		for _, tick := range ticks {
+			for _, cue := range tick.Steps {
+				scope.addNode(index.nodes[studioValue(cue.ContainerKey)].id)
+				for _, edgeKey := range cue.C4EdgeKeys {
+					if edge := index.edges[edgeKey]; edge != nil {
+						scope.addEdge(edge)
+					}
+				}
+			}
+		}
+	}
+	if len(scope.nodes) > 0 {
+		return
+	}
+	for _, step := range flow.Steps {
+		scope.addNode(index.nodes[areas[studioValue(step.AreaKey)]].id)
+		scope.addNode(index.nodes[studioValue(step.ActorKey)].id)
+	}
+}
+
+// findStudioStep locates a flow step by key.
+func findStudioStep(flow *genhighbay.StudioFlow, stepKey string) *genhighbay.StudioFlowStep {
+	for _, step := range flow.Steps {
+		if step.Key == stepKey {
+			return step
+		}
+	}
+	return nil
+}
+
+// scopeHasSystem reports whether scope already includes systemID or any
+// container belonging to systemID.
+func scopeHasSystem(scope studioDiagramMembership, nodeSystem map[string]string, systemID string) bool {
+	if scope.nodes[systemID] {
+		return true
+	}
+	for id := range scope.nodes {
+		if nodeSystem[id] == systemID {
+			return true
+		}
+	}
+	return false
+}
+
+// addEdgesBetween includes only existing relationships whose endpoints are
+// both already in scope.
+func addEdgesBetween(scope studioDiagramMembership, edges map[string]*mdl.Relationship) {
+	for _, edge := range edges {
+		if scope.nodes[edge.SourceID] && scope.nodes[edge.DestinationID] {
+			scope.edges[edge.ID] = true
+		}
+	}
+}
+
+// syntheticContainerViewSignature uniquely identifies a generated container
+// view's owner, elements, and edges so identical option views share one entry.
+func syntheticContainerViewSignature(systemID string, scope studioDiagramMembership) string {
+	var b strings.Builder
+	b.WriteString(systemID)
+	b.WriteByte('\x00')
+	for _, id := range slices.Sorted(maps.Keys(scope.nodes)) {
+		b.WriteString(id)
+		b.WriteByte(',')
+	}
+	b.WriteByte('\x00')
+	for _, id := range slices.Sorted(maps.Keys(scope.edges)) {
+		b.WriteString(id)
+		b.WriteByte(',')
+	}
+	return b.String()
 }
 
 // serviceSystemID returns the system that owns the design's services: the only

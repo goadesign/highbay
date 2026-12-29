@@ -35894,6 +35894,7 @@ func unmarshalRevisionDecisionResponseBodyToHighbayRevisionDecision(v *RevisionD
 func unmarshalRevisionOptionResponseBodyToHighbayRevisionOption(v *RevisionOptionResponseBody) *highbay.RevisionOption {
 	res := &highbay.RevisionOption{
 		InDraft:            *v.InDraft,
+		DiagramViewKey:     v.DiagramViewKey,
 		Label:              *v.Label,
 		Commitment:         v.Commitment,
 		Summary:            v.Summary,

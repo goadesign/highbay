@@ -2259,6 +2259,9 @@ const previews = await until(() => {
 }, "the wide page did not offer a preview for each option");
 previews[0].click();
 const first = await until(() => wide.$(".decision-preview-body .mdl-viewer"), "the first preview did not open");
+const fullArchHref = wide.$(".decision-preview-body a[href*='view=architecture']")?.getAttribute("href") || "";
+expect(fullArchHref.includes("diagram=services") && !fullArchHref.includes("highbay-option-"),
+  "Open full Architecture must point to a real Architecture view, not a preview-only option key: " + fullArchHref);
 await until(() => wide.win.document.activeElement?.textContent.trim() === "Back to flow", "opening the preview did not focus Back to flow");
 wide.type(wide.$(".ui-question-card textarea"), "Ask the security team.");
 await until(() => wide.$(".ui-question-card textarea").value === "Ask the security team.", "the draft was not kept");

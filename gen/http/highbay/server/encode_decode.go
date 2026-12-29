@@ -29030,6 +29030,7 @@ func marshalHighbayRevisionDecisionToRevisionDecisionResponseBody(v *highbay.Rev
 func marshalHighbayRevisionOptionToRevisionOptionResponseBody(v *highbay.RevisionOption) *RevisionOptionResponseBody {
 	res := &RevisionOptionResponseBody{
 		InDraft:            v.InDraft,
+		DiagramViewKey:     v.DiagramViewKey,
 		Label:              v.Label,
 		Commitment:         v.Commitment,
 		Summary:            v.Summary,

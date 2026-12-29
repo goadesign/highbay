@@ -478,16 +478,18 @@ export function DecisionImpactRail({
         diffMarks={preview.diffMarks}
         highlightedKeys={preview.highlightedKeys.size > 0 ? preview.highlightedKeys : undefined}
       />
-      <WorkspaceLink
-        variant="quiet"
-        address={designAddress({ kind: "architecture", viewKey: preview.viewKey })}
-        onNavigate={(address) => {
-          onClosePreview();
-          onNavigate(address);
-        }}
-      >
-        Open full Architecture <Icon name="arrow" />
-      </WorkspaceLink>
+      {preview.architectureViewKey === undefined ? null : (
+        <WorkspaceLink
+          variant="quiet"
+          address={designAddress({ kind: "architecture", viewKey: preview.architectureViewKey })}
+          onNavigate={(address) => {
+            onClosePreview();
+            onNavigate(address);
+          }}
+        >
+          Open full Architecture <Icon name="arrow" />
+        </WorkspaceLink>
+      )}
     </div>
   ) : null;
 

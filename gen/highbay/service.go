@@ -7159,6 +7159,11 @@ type RevisionOption struct {
 	// applied answer, or a sole option with no structural change before there is
 	// an applied answer. The Architect does not set this field.
 	InDraft bool
+	// Exact Model container view showing the elements and existing calls needed to
+	// preview this option, with SoftwareSystemID naming the sole service-owning
+	// system when unambiguous. Omitted when the option has no bound or proposed
+	// Model elements to draw. Highbay derives this field on read.
+	DiagramViewKey *string
 	// Short label that says what happens under this choice.
 	Label string
 	// Exact promise authorized by choosing this option. An option without a
@@ -27957,6 +27962,11 @@ type jsonRevisionOptionTransport struct {
 	// applied answer, or a sole option with no structural change before there is
 	// an applied answer. The Architect does not set this field.
 	InDraft *bool `json:"in_draft"`
+	// Exact Model container view showing the elements and existing calls needed to
+	// preview this option, with SoftwareSystemID naming the sole service-owning
+	// system when unambiguous. Omitted when the option has no bound or proposed
+	// Model elements to draw. Highbay derives this field on read.
+	DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 	// Short label that says what happens under this choice.
 	Label *string `json:"label"`
 	// Exact promise authorized by choosing this option. An option without a
@@ -27992,6 +28002,11 @@ func validatejsonRevisionOptionTransport(value *jsonRevisionOptionTransport) (er
 	}
 	if value.NoStructuralChange == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("no_structural_change", "body"))
+	}
+	if value.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*value.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.diagram_view_key", *value.DiagramViewKey, utf8.RuneCountInString(*value.DiagramViewKey), 1, true))
+		}
 	}
 	if value.Label != nil {
 		if utf8.RuneCountInString(*value.Label) < 1 {
@@ -49308,6 +49323,11 @@ func validateRevisionDecisionOriginal(value *RevisionDecision) (err error) {
 func validateRevisionOptionOriginal(value *RevisionOption) (err error) {
 	if value.Deltas == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("deltas", "value"))
+	}
+	if value.DiagramViewKey != nil {
+		if utf8.RuneCountInString(*value.DiagramViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.diagram_view_key", *value.DiagramViewKey, utf8.RuneCountInString(*value.DiagramViewKey), 1, true))
+		}
 	}
 	if utf8.RuneCountInString(value.Label) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.label", value.Label, utf8.RuneCountInString(value.Label), 1, true))
@@ -113718,6 +113738,7 @@ func EncodeRevisionOption(in *RevisionOption) ([]byte, error) {
 	{
 		body = &jsonRevisionOptionTransport{
 			InDraft:            &in.InDraft,
+			DiagramViewKey:     in.DiagramViewKey,
 			Label:              &in.Label,
 			Commitment:         in.Commitment,
 			Summary:            in.Summary,
@@ -113762,6 +113783,7 @@ func ValidateRevisionOptionValue(in *RevisionOption) error {
 	{
 		body = &jsonRevisionOptionTransport{
 			InDraft:            &in.InDraft,
+			DiagramViewKey:     in.DiagramViewKey,
 			Label:              &in.Label,
 			Commitment:         in.Commitment,
 			Summary:            in.Summary,
@@ -113810,6 +113832,7 @@ func DecodeRevisionOption(data []byte) (out *RevisionOption, err error) {
 	{
 		out = &RevisionOption{
 			InDraft:            *body.InDraft,
+			DiagramViewKey:     body.DiagramViewKey,
 			Label:              *body.Label,
 			Commitment:         body.Commitment,
 			Summary:            body.Summary,
@@ -150834,6 +150857,7 @@ func decodeRevisionDecisionTransportToRevisionDecision(v *jsonRevisionDecisionTr
 func decodeRevisionOptionTransportToRevisionOption(v *jsonRevisionOptionTransport) *RevisionOption {
 	res := &RevisionOption{
 		InDraft:            *v.InDraft,
+		DiagramViewKey:     v.DiagramViewKey,
 		Label:              *v.Label,
 		Commitment:         v.Commitment,
 		Summary:            v.Summary,
@@ -161994,6 +162018,7 @@ func encodeRevisionDecisionToRevisionDecisionTransport(v *RevisionDecision) *jso
 func encodeRevisionOptionToRevisionOptionTransport(v *RevisionOption) *jsonRevisionOptionTransport {
 	res := &jsonRevisionOptionTransport{
 		InDraft:            &v.InDraft,
+		DiagramViewKey:     v.DiagramViewKey,
 		Label:              &v.Label,
 		Commitment:         v.Commitment,
 		Summary:            v.Summary,
@@ -199682,6 +199707,13 @@ func validateRevisionDecisionJSONValue3(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "diagram_view_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Model container view showing the elements and existing calls needed to preview this option, with SoftwareSystemID naming the sole service-owning system when unambiguous. Omitted when the option has no bound or proposed Model elements to draw. Highbay derives this field on read.",
+			); err != nil {
+				return err
+			}
 		case "draft":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -199721,6 +199753,7 @@ func validateRevisionDecisionJSONValue3(path string, value any, description stri
 			return unknownJSONFieldError(path, key, []string{
 				"commitment",
 				"deltas",
+				"diagram_view_key",
 				"draft",
 				"in_draft",
 				"label",
@@ -232940,6 +232973,11 @@ func checkRevisionDecisionRevisionOptionValue(in *RevisionOption, active map[any
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		if in.DiagramViewKey != nil {
+			if !utf8.ValidString(string(*in.DiagramViewKey)) {
+				return generatedJSONChildPath("", "diagram_view_key", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
 		if !utf8.ValidString(string(in.Label)) {
 			return generatedJSONChildPath("", "label", false), fmt.Errorf("invalid UTF-8")
 		}

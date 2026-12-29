@@ -164,6 +164,7 @@ var RevisionOption = Type("RevisionOption", func() {
 	Description("A decision option and whether the displayed revision implements it.")
 	Extend(StudioDecisionOption)
 	Attribute("in_draft", Boolean, "True when this revision implements the choice. Highbay derives this from the applied answer, or a sole option with no structural change before there is an applied answer. The Architect does not set this field.")
+	Attribute("diagram_view_key", String, "Exact Model container view showing the elements and existing calls needed to preview this option, with SoftwareSystemID naming the sole service-owning system when unambiguous. Omitted when the option has no bound or proposed Model elements to draw. Highbay derives this field on read.", func() { MinLength(1) })
 	Required("in_draft")
 })
 

@@ -615,6 +615,317 @@ func TestProposalScopeNamesServiceOwner(t *testing.T) {
 	}}))
 }
 
+// TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints checks that
+// PopulateStudioDiagramViews derives each option's exact preview view from the
+// single server ownership rule without fabricating ProposalViewKey, falling
+// back to the first authored view, or dropping split-view/external endpoints.
+func TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints(t *testing.T) {
+	t.Parallel()
+	const multiSystemModel = `{
+	  "name":"Shop",
+	  "model":{
+	    "people":[{"id":"cust","key":"customer","name":"Customer"}],
+	    "softwareSystems":[
+	      {"id":"stripe","key":"stripe","name":"Stripe","location":"External"},
+	      {"id":"crm","key":"crm","name":"CRM","containers":[
+	        {"id":"crm_api","key":"crm_api","name":"CRM API","serviceName":%q}
+	      ]},
+	      {"id":"archive_sys","key":"archive_sys","name":"Archive","containers":[
+	        {"id":"archive","key":"archive","name":"Archive Store"}
+	      ]},
+	      {"id":"orders","key":"orders","name":"Orders","relationships":[
+	        {"id":"orders_stripe_implied","key":"orders_stripe_implied","sourceId":"orders","destinationId":"stripe","description":"Charges card","impliedBy":["billing_stripe"]}
+	      ],"containers":[
+	        {"id":"order_api","key":"order_api","name":"Order API","serviceName":%q,"relationships":[
+	          {"id":"reads_crm","key":"reads_crm","sourceId":"order_api","destinationId":"crm","description":"Reads customer"}
+	        ]},
+	        {"id":"billing","key":"billing","name":"Billing","relationships":[
+	          {"id":"billing_stripe","key":"billing_stripe","sourceId":"billing","destinationId":"stripe","description":"Charges card"}
+	        ]}
+	      ]}
+	    ]
+	  },
+	  "views":{
+	    "systemContextViews":[
+	      {"key":"context","softwareSystemId":"orders","elements":[{"id":"cust"},{"id":"orders"},{"id":"stripe"},{"id":"crm"}]}
+	    ],
+	    "containerViews":[
+	      {"key":"crm-services","softwareSystemId":"crm","elements":[{"id":"crm_api"}]},
+	      {"key":"orders-services","softwareSystemId":"orders","elements":[{"id":"order_api"},{"id":"crm"}]},
+	      {"key":"archive-services","softwareSystemId":"archive_sys","elements":[{"id":"archive"}]}
+	    ]
+	  }
+	}`
+	findView := func(t *testing.T, modelJSON, key string) *mdl.ContainerView {
+		t.Helper()
+		var rendered mdl.Design
+		require.NoError(t, json.Unmarshal([]byte(modelJSON), &rendered))
+		idx := slices.IndexFunc(rendered.Views.ContainerViews, func(v *mdl.ContainerView) bool { return v.Key == key })
+		require.NotEqual(t, -1, idx, "expected generated container view %q", key)
+		return rendered.Views.ContainerViews[idx]
+	}
+	elementIDs := func(view *mdl.ContainerView) []string {
+		out := make([]string, len(view.ElementViews))
+		for i, el := range view.ElementViews {
+			out[i] = el.ID
+		}
+		return out
+	}
+	edgeIDs := func(view *mdl.ContainerView) []string {
+		out := make([]string, len(view.RelationshipViews))
+		for i, rel := range view.RelationshipViews {
+			out[i] = rel.ID
+		}
+		return out
+	}
+
+	// 1. Blank-change Story-only decision (no C4 changes, ProposalViewKey == nil)
+	//    keeps unique owner Orders and avoids blanket neighbor expansion.
+	t.Run("story-only blank-change preserves unique owner without ProposalViewKey", func(t *testing.T) {
+		t.Parallel()
+		snapshot := &genhighbay.StudioSnapshot{
+			SubjectKind:  "proposal",
+			ComparedWith: "confirmed_revision",
+			ModelJSON:    fmt.Sprintf(multiSystemModel, "", "order_api"),
+			Changes:      []*genhighbay.StudioChange{{Kind: "decision", Key: "dec_mail", Change: "added"}},
+			Decisions: []*genhighbay.RevisionDecision{{
+				Key: "dec_mail", FlowKey: "notify", Prompt: "Where should mail live?",
+				Options: []*genhighbay.RevisionOption{
+					{
+						Label: "Dedicated Mailer",
+						Deltas: []*genhighbay.StudioProposedDelta{
+							{Op: "adds_container", Target: "mailer", ContainerKind: new("service")},
+						},
+					},
+					{
+						Label: "Order API calls Mailer",
+						Deltas: []*genhighbay.StudioProposedDelta{
+							{Op: "adds_container", Target: "mailer", ContainerKind: new("service")},
+							{Op: "adds_call", Target: "order_api", Detail: new("mailer")},
+						},
+					},
+					{
+						Label: "Both-new Worker and Queue",
+						Deltas: []*genhighbay.StudioProposedDelta{
+							{Op: "adds_container", Target: "worker", ContainerKind: new("service")},
+							{Op: "adds_container", Target: "queue", ContainerKind: new("store")},
+							{Op: "adds_call", Target: "worker", Detail: new("queue")},
+						},
+					},
+				},
+			}},
+		}
+		require.NoError(t, PopulateStudioDiagramViews(snapshot))
+		assert.Nil(t, snapshot.ProposalViewKey, "Story-only decision must not fabricate ProposalViewKey")
+		assert.Len(t, snapshot.ServicesViews, 3, "authored ServicesViews must stay unchanged")
+
+		opts := snapshot.Decisions[0].Options
+		require.NotNil(t, opts[0].DiagramViewKey)
+		require.NotNil(t, opts[1].DiagramViewKey)
+		require.NotNil(t, opts[2].DiagramViewKey)
+		// Isolated Mailer and Both-new Worker+Queue share the exact same Orders backdrop.
+		assert.Equal(t, *opts[0].DiagramViewKey, *opts[2].DiagramViewKey, "identical option scopes share one generated view")
+
+		v0 := findView(t, snapshot.ModelJSON, *opts[0].DiagramViewKey)
+		assert.Equal(t, "orders", v0.SoftwareSystemID)
+		assert.ElementsMatch(t, []string{"orders"}, elementIDs(v0))
+		assert.Empty(t, edgeIDs(v0))
+
+		v1 := findView(t, snapshot.ModelJSON, *opts[1].DiagramViewKey)
+		assert.Equal(t, "orders", v1.SoftwareSystemID)
+		assert.ElementsMatch(t, []string{"order_api"}, elementIDs(v1), "must not pull in unrelated neighbors like crm or billing")
+		assert.Empty(t, edgeIDs(v1))
+	})
+
+	// 2. Split-view unlinked target and external calls include both endpoints.
+	t.Run("split-view and external calls cover both endpoints", func(t *testing.T) {
+		t.Parallel()
+		snapshot := &genhighbay.StudioSnapshot{
+			SubjectKind:  "proposal",
+			ComparedWith: "confirmed_revision",
+			ModelJSON:    fmt.Sprintf(multiSystemModel, "", "order_api"),
+			Changes:      []*genhighbay.StudioChange{{Kind: "container", Key: "order_api", Change: "modified"}},
+			Decisions: []*genhighbay.RevisionDecision{{
+				Key: "dec_arch", FlowKey: "archive_flow", Prompt: "Where should events go?",
+				Options: []*genhighbay.RevisionOption{
+					{
+						Label: "Call existing Archive in another view",
+						Deltas: []*genhighbay.StudioProposedDelta{
+							{Op: "adds_call", Target: "order_api", Detail: new("archive")},
+						},
+					},
+					{
+						Label: "Call existing external Stripe from Context view",
+						Deltas: []*genhighbay.StudioProposedDelta{
+							{Op: "adds_call", Target: "order_api", Detail: new("stripe")},
+						},
+					},
+					{
+						Label: "New internal Worker calls remote external Stripe",
+						Deltas: []*genhighbay.StudioProposedDelta{
+							{Op: "adds_container", Target: "worker", ContainerKind: new("service")},
+							{Op: "adds_call", Target: "worker", Detail: new("stripe")},
+						},
+					},
+					{
+						Label: "New external Gateway called by Order API",
+						Deltas: []*genhighbay.StudioProposedDelta{
+							{Op: "adds_container", Target: "gateway", ContainerKind: new("external")},
+							{Op: "adds_call", Target: "order_api", Detail: new("gateway")},
+						},
+					},
+				},
+			}},
+		}
+		require.NoError(t, PopulateStudioDiagramViews(snapshot))
+		require.NotNil(t, snapshot.ProposalViewKey)
+		proposalView := findView(t, snapshot.ModelJSON, *snapshot.ProposalViewKey)
+		assert.ElementsMatch(t, []string{"order_api", "crm"}, elementIDs(proposalView),
+			"ProposalViewKey must stay scoped to actual proposal changes without unchosen options")
+
+		opts := snapshot.Decisions[0].Options
+		vSplit := findView(t, snapshot.ModelJSON, studioValue(opts[0].DiagramViewKey))
+		assert.Equal(t, "orders", vSplit.SoftwareSystemID)
+		assert.ElementsMatch(t, []string{"order_api", "archive"}, elementIDs(vSplit))
+
+		vExtExisting := findView(t, snapshot.ModelJSON, studioValue(opts[1].DiagramViewKey))
+		assert.Equal(t, "orders", vExtExisting.SoftwareSystemID)
+		assert.ElementsMatch(t, []string{"order_api", "stripe"}, elementIDs(vExtExisting))
+
+		vRemotePair := findView(t, snapshot.ModelJSON, studioValue(opts[2].DiagramViewKey))
+		assert.Equal(t, "orders", vRemotePair.SoftwareSystemID)
+		assert.ElementsMatch(t, []string{"orders", "stripe"}, elementIDs(vRemotePair))
+		assert.Empty(t, edgeIDs(vRemotePair),
+			"owner boundary anchor must not pull implied system-level edges onto the outline")
+
+		vNewExt := findView(t, snapshot.ModelJSON, studioValue(opts[3].DiagramViewKey))
+		assert.Equal(t, "orders", vNewExt.SoftwareSystemID)
+		assert.ElementsMatch(t, []string{"order_api"}, elementIDs(vNewExt))
+	})
+
+	// 3. Multiple service-owning systems leave SoftwareSystemID empty, including
+	//    both-new additions with zero existing model elements.
+	t.Run("multiple owners keep SoftwareSystemID empty and support both-new", func(t *testing.T) {
+		t.Parallel()
+		snapshot := &genhighbay.StudioSnapshot{
+			SubjectKind:  "proposal",
+			ComparedWith: "confirmed_revision",
+			ModelJSON:    fmt.Sprintf(multiSystemModel, "crm_api", "order_api"),
+			Decisions: []*genhighbay.RevisionDecision{{
+				Key: "dec_multi", FlowKey: "notify", Prompt: "Add notification worker?",
+				Options: []*genhighbay.RevisionOption{
+					{
+						Label: "Order API calls Mailer",
+						Deltas: []*genhighbay.StudioProposedDelta{
+							{Op: "adds_container", Target: "mailer", ContainerKind: new("service")},
+							{Op: "adds_call", Target: "order_api", Detail: new("mailer")},
+						},
+					},
+					{
+						Label: "Both-new Worker and Queue",
+						Deltas: []*genhighbay.StudioProposedDelta{
+							{Op: "adds_container", Target: "worker", ContainerKind: new("service")},
+							{Op: "adds_container", Target: "queue", ContainerKind: new("store")},
+							{Op: "adds_call", Target: "worker", Detail: new("queue")},
+						},
+					},
+				},
+			}},
+		}
+		require.NoError(t, PopulateStudioDiagramViews(snapshot))
+		opts := snapshot.Decisions[0].Options
+		v0 := findView(t, snapshot.ModelJSON, studioValue(opts[0].DiagramViewKey))
+		assert.Empty(t, v0.SoftwareSystemID)
+		assert.ElementsMatch(t, []string{"order_api"}, elementIDs(v0))
+
+		v1 := findView(t, snapshot.ModelJSON, studioValue(opts[1].DiagramViewKey))
+		assert.Empty(t, v1.SoftwareSystemID)
+		assert.Empty(t, elementIDs(v1), "ambiguous both-new option must not pull in arbitrary existing systems")
+	})
+
+	// 4. No-structural-change reuses genuine flow context or leaves DiagramViewKey
+	//    nil; unresolved missing endpoints never fabricate a view.
+	t.Run("no-structural-change flow context and missing endpoints", func(t *testing.T) {
+		t.Parallel()
+		stepKey := "step_1"
+		snapshot := &genhighbay.StudioSnapshot{
+			SubjectKind:  "proposal",
+			ComparedWith: "confirmed_revision",
+			ModelJSON:    fmt.Sprintf(multiSystemModel, "", "order_api"),
+			Areas:        []*genhighbay.StudioArea{{Key: "area_orders", ContainerKey: new("order_api")}},
+			Flows: []*genhighbay.StudioFlow{
+				{Key: "bound_flow", Steps: []*genhighbay.StudioFlowStep{{Key: stepKey, AreaKey: new("area_orders")}}},
+				{Key: "unbound_flow", Steps: []*genhighbay.StudioFlowStep{{Key: "step_unbound"}}},
+			},
+			Decisions: []*genhighbay.RevisionDecision{
+				{
+					Key: "dec_bound", FlowKey: "bound_flow", StepKey: &stepKey, Prompt: "Keep inline?",
+					Options: []*genhighbay.RevisionOption{
+						{Label: "Keep inline", NoStructuralChange: true},
+						{
+							Label: "Call missing target",
+							Deltas: []*genhighbay.StudioProposedDelta{
+								{Op: "adds_call", Target: "ghost_a", Detail: new("ghost_b")},
+							},
+						},
+					},
+				},
+				{
+					Key: "dec_unbound", FlowKey: "unbound_flow", Prompt: "Unbound question?",
+					Options: []*genhighbay.RevisionOption{
+						{Label: "Plain choice", NoStructuralChange: true},
+					},
+				},
+			},
+		}
+		require.NoError(t, PopulateStudioDiagramViews(snapshot))
+		vBound := findView(t, snapshot.ModelJSON, studioValue(snapshot.Decisions[0].Options[0].DiagramViewKey))
+		assert.Equal(t, "orders", vBound.SoftwareSystemID)
+		assert.ElementsMatch(t, []string{"order_api"}, elementIDs(vBound))
+
+		assert.Nil(t, snapshot.Decisions[0].Options[1].DiagramViewKey, "unresolved endpoints must leave DiagramViewKey nil")
+		assert.Nil(t, snapshot.Decisions[1].Options[0].DiagramViewKey, "unbound no-structural-change option must leave DiagramViewKey nil")
+	})
+
+	// 5. Models without a Views section still emit option previews when drawable
+	//    and leave ModelJSON unchanged when no option is drawable.
+	t.Run("nil views emits drawable option preview and leaves undrawable model untouched", func(t *testing.T) {
+		t.Parallel()
+		const noViewsModel = `{"name":"Shop","model":{"softwareSystems":[{"id":"orders","key":"orders","name":"Orders","containers":[{"id":"order_api","key":"order_api","name":"Order API","serviceName":"order_api"}]}]}}`
+		undrawable := &genhighbay.StudioSnapshot{
+			SubjectKind:  "proposal",
+			ComparedWith: "none",
+			ModelJSON:    noViewsModel,
+			Decisions: []*genhighbay.RevisionDecision{{
+				Key: "dec_plain", FlowKey: "unbound", Prompt: "Plain?",
+				Options: []*genhighbay.RevisionOption{{Label: "Plain", NoStructuralChange: true}},
+			}},
+		}
+		require.NoError(t, PopulateStudioDiagramViews(undrawable))
+		assert.Nil(t, undrawable.Decisions[0].Options[0].DiagramViewKey)
+		assert.Equal(t, noViewsModel, undrawable.ModelJSON, "undrawable model without views must stay untouched")
+
+		drawable := &genhighbay.StudioSnapshot{
+			SubjectKind:  "proposal",
+			ComparedWith: "none",
+			ModelJSON:    noViewsModel,
+			Decisions: []*genhighbay.RevisionDecision{{
+				Key: "dec_mail", FlowKey: "notify", Prompt: "Add Mailer?",
+				Options: []*genhighbay.RevisionOption{{
+					Label: "Add Mailer",
+					Deltas: []*genhighbay.StudioProposedDelta{
+						{Op: "adds_container", Target: "mailer", ContainerKind: new("service")},
+					},
+				}},
+			}},
+		}
+		require.NoError(t, PopulateStudioDiagramViews(drawable))
+		v := findView(t, drawable.ModelJSON, studioValue(drawable.Decisions[0].Options[0].DiagramViewKey))
+		assert.Equal(t, "orders", v.SoftwareSystemID)
+		assert.ElementsMatch(t, []string{"orders"}, elementIDs(v))
+	})
+}
+
 // TestStudioDiagramDefaultStylesAndSemanticTags verifies that PopulateStudioDiagramViews
 // attaches default C4 role shapes/colors and infers semantic tags (External,
 // State store, Event stream, Async) for untagged models while preserving
