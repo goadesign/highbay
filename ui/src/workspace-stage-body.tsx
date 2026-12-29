@@ -10,7 +10,7 @@ import type { SetAsidePlace, SetAsideSelection } from "./features/build/set-asid
 import { WorkspaceBuildStage } from "./workspace-build-stage";
 import { WorkspaceCopyUpdates, type OpenCopyUpdateReview } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
-import { mergeCheckActions, waitingBuildActions, workspaceBuildAction } from "./workspace-build-agreements";
+import { existingProgramRequest, mergeCheckActions, waitingBuildActions, workspaceBuildAction } from "./workspace-build-agreements";
 import { CurrentDesignReadState, WorkspaceDesignTab } from "./workspace-design-tab";
 import { proposalDocumentEditing } from "./workspace-document-editing";
 import type { buildStageWork } from "./features/build/build-model";
@@ -675,6 +675,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const leavesNeedsYou = workspace.waiting.some(({ request }) => (request.type === "review_recovery" || request.type === "question" ||
       request.type === "proposal") && request.value.change_id === changeID && request.value.request_revision === requestRevision);
     const agreement: ProposalAgreementProps = {
+      programRequest: existingProgramRequest(design.snapshot, setAsideAgreements, agreementRow, agreementAvailability),
       newServiceCode: design.snapshot.new_service_code.map((placement) => ({
         ...placement,
         title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title

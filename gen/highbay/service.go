@@ -8370,8 +8370,9 @@ type StorySummary struct {
 type StudioAgreementBlocker struct {
 	// Blocker category.
 	Kind string
-	// Design update ID, linked drawing review ID, decision key, Skeptic finding
-	// ID, service key, or diagnostic target key when applicable.
+	// Design update ID, linked drawing review ID, change ID of the request that
+	// chose an existing program, decision key, Skeptic finding ID, service key, or
+	// diagnostic target key when applicable.
 	TargetKey *string
 	// Plain-English explanation of what needs attention before Agreement.
 	Message string
@@ -31234,8 +31235,9 @@ func validatejsonStorySummaryTransport(value *jsonStorySummaryTransport) (err er
 type jsonStudioAgreementBlockerTransport struct {
 	// Blocker category.
 	Kind *string `json:"kind"`
-	// Design update ID, linked drawing review ID, decision key, Skeptic finding
-	// ID, service key, or diagnostic target key when applicable.
+	// Design update ID, linked drawing review ID, change ID of the request that
+	// chose an existing program, decision key, Skeptic finding ID, service key, or
+	// diagnostic target key when applicable.
 	TargetKey *string `json:"target_key,omitempty"`
 	// Plain-English explanation of what needs attention before Agreement.
 	Message *string `json:"message"`
@@ -202302,7 +202304,7 @@ func validateStudioAgreementBlockerJSONValue(path string, value any, description
 		case "target_key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Design update ID, linked drawing review ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.",
+				typed[key], "Design update ID, linked drawing review ID, change ID of the request that chose an existing program, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.",
 			); err != nil {
 				return err
 			}

@@ -182,7 +182,7 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 
 	// The page, the workspace and Agree must agree on whether a program can
 	// be reviewed. Merging the earlier request settles its program.
-	review := func() (programs []string, blocker string) {
+	review := func() (programs []string, blocker, request string) {
 		t.Helper()
 		page, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &later.ChangeID})
 		require.NoError(t, err)
@@ -191,10 +191,10 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 		}
 		for _, item := range page.Agreement.Blockers {
 			if item.Kind == "existing_program" {
-				blocker = item.Message
+				blocker, request = item.Message, *item.TargetKey
 			}
 		}
-		return programs, blocker
+		return programs, blocker, request
 	}
 	agree := func() error {
 		_, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
@@ -203,30 +203,71 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 		})
 		return err
 	}
-	reference := buildAgreement{ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision}
+	// Only an agreement can be set aside. This proposal uses its program.
+	record := loadMetadataRecord(t, cp, earlier.ChangeID)
+	record.card.Status = StatusConfirmed
+	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
+	require.NoError(t, err)
+	saveMetadataRecord(t, cp, record)
+	agreed := record.card
+	later = saveProgramProposalFixture(t, cp, "chg-agreed-program", commit, betaSelection, both,
+		[]*genhighbay.ChangeRevision{{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}})
+	file.ChangeID, file.RequestRevision = later.ChangeID, later.RequestRevision
+	reference := buildAgreement{ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision}
 	require.NoError(t, cp.cards.saveProjectBuilds(projectBuilds{SetAside: []buildAgreement{reference}}))
 	_, err = cp.GetProposalCommandFile(user, file)
 	assertServiceError(t, err, "conflict")
-	programs, blocker := review()
+	programs, blocker, chooser := review()
 	assert.Empty(t, programs)
-	assert.Contains(t, blocker, "the request that chose it no longer allows that")
+	assert.Equal(t, earlier.ChangeID, chooser)
+	assert.Equal(t, "To change cmd/alpha, resume the request you set aside.", blocker)
+	refusal := "To change the existing program cmd/alpha, resume “" + earlier.Summary + "”, which you set aside."
 	before := loadChange(t, cp, later.ChangeID)
-	assertRefusalSays(t, agree(), "unprocessable", blocker)
+	assertRefusalSays(t, agree(), "unprocessable", refusal)
 	assert.Equal(t, before, loadChange(t, cp, later.ChangeID), "a refused Agree saves nothing")
 	request, err := cp.proposalRequest(t.Context(), nil, before, nil)
 	require.NoError(t, err)
-	assert.Equal(t, blocker, request.architectureChoice, "the workspace gives the same reason")
+	assert.Equal(t, refusal, request.architectureChoice, "the workspace gives the same reason")
 	assert.Empty(t, request.agreementState)
 
+	// Only an exact set-aside agreement is offered for Resume. A design made
+	// from another revision, or from no known request, gets no such advice.
+	saved := before.latest()
+	workflow, err := before.revisionWorkflow(saved)
+	require.NoError(t, err)
+	explain := func(based ...*genhighbay.ChangeRevision) agreementPrograms {
+		t.Helper()
+		design := saved
+		card := *saved.card
+		card.BasedOn = based
+		design.card = &card
+		programs, err := cp.withdrawnAgreementProgram(team.Owner, design, workflow.Services)
+		require.NoError(t, err)
+		return programs
+	}
+	revised := explain(&genhighbay.ChangeRevision{ChangeID: earlier.ChangeID, RequestRevision: strings.Repeat("0", 64)})
+	assert.Equal(t, earlier.ChangeID, revised.request)
+	assert.Contains(t, revised.refusal, "was revised after this design")
+	assert.Equal(t, agreementPrograms{
+		refusal: "This proposal changes an existing program that no current request chose.",
+	}, explain())
+	// Another request's proposal cannot be checked from this page.
+	inherited, err := cp.unrelatedAgreementProgram(t.Context(), proposalProgramGrant{
+		request: changeRevision{ChangeID: earlier.ChangeID}, start: strings.Repeat("b", 40), location: alpha,
+	}, saved)
+	require.NoError(t, err)
+	assert.Contains(t, inherited.refusal, "the request that chose it now starts from commit bbbbbbb on an unrelated branch.")
+	assert.Empty(t, inherited.pageRefusal)
+
 	require.NoError(t, cp.RestoreSetAsideChange(user, &genhighbay.BuildAgreement{
-		ChangeID: earlier.ChangeID, RequestRevision: earlier.RequestRevision,
+		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
 	}))
-	programs, blocker = review()
+	programs, blocker, _ = review()
 	assert.Equal(t, []string{"alpha", "beta"}, programs)
 	assert.Empty(t, blocker)
 
 	saveLandingFixture(t, cp, commit, reference)
-	programs, blocker = review()
+	programs, blocker, _ = review()
 	assert.Equal(t, []string{"beta"}, programs, "the merged program needs no review")
 	assert.Empty(t, blocker)
 	_, err = cp.GetProposalCommandFile(user, file)

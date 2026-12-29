@@ -186,10 +186,17 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 			})
 		}
 		_, err = agree()
-		assertRefusalSays(t, err, "unprocessable", page.Agreement.Blockers[0].Message)
+		assertRefusalSays(t, err, "unprocessable", "at commit "+commit[:7]+", but its request now starts from commit "+other[:7])
+		assert.Equal(t, &card.ChangeID, page.Agreement.Blockers[0].TargetKey)
+		// Only setup offers the check that returns to the proposal's branch.
+		const goBack = "switch the project back to this proposal's branch"
+		assert.Contains(t, page.Agreement.Blockers[0].Message, goBack)
 
 		// Returning to the first branch does not restore a choice that moved away.
 		land()
+		page, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
+		require.NoError(t, err)
+		assert.NotContains(t, page.Agreement.Blockers[0].Message, goBack)
 		productionBuildGit(t, repo, "switch", branch)
 		begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Describe the ping text."})
 		require.NoError(t, err)

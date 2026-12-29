@@ -28,6 +28,16 @@ export type { AgreementArchitecture };
 // agreement: start a new build, add to the open build, or save agreement alone.
 export type AgreementBuildEffect = "start_build" | "update_build" | "agree_only";
 
+// ProgramRequest is the earlier request that chose an existing program this
+// proposal changes. resume is present only while the exact agreement this
+// proposal builds on is set aside.
+export interface ProgramRequest {
+  title: string;
+  address: WorkspaceAddress;
+  availability: WorkspaceActionAvailability;
+  resume?: () => void;
+}
+
 // ProposalAgreementProps ties both agreement choices to the proposal on screen.
 export interface ProposalAgreementProps {
   reviewID?: StudioAgreementReadiness["review_id"];
@@ -50,7 +60,10 @@ export interface ProposalAgreementProps {
     onRetry?: () => void;
     onAskArchitect?: () => void;
   };
-  blocker?: { message: string; onOpenChecks?: React.MouseEventHandler<HTMLButtonElement> };
+  blocker?: { message: string; onOpenChecks?: React.MouseEventHandler<HTMLButtonElement>; programRequest?: ProgramRequest };
+  // programRequest is the earlier request that chose the existing program
+  // holding Agree, when this workspace lists it.
+  programRequest?: ProgramRequest;
   architecture?: AgreementArchitecture;
   launchUnavailable: boolean;
   launchChoices: React.ReactNode;
@@ -327,6 +340,16 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
           {effectiveBlocker.onOpenChecks === undefined ? null : (
             <LinkButton variant="text" aria-haspopup="dialog" onClick={effectiveBlocker.onOpenChecks}>View design checks</LinkButton>
           )}
+          {effectiveBlocker.programRequest === undefined ? null : <div className="workspace-actions proposal-program-request">
+            {effectiveBlocker.programRequest.resume === undefined ? null : (
+              <WorkspaceWriteButton variant="secondary" availability={effectiveBlocker.programRequest.availability}
+                onClick={effectiveBlocker.programRequest.resume}
+                aria-label={`Resume ${effectiveBlocker.programRequest.title}`}>Resume</WorkspaceWriteButton>
+            )}
+            <WorkspaceLink variant="accent" address={effectiveBlocker.programRequest.address} onNavigate={onNavigate}>
+              {effectiveBlocker.programRequest.title}
+            </WorkspaceLink>
+          </div>}
         </div>
       )}
     </div>}

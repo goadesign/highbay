@@ -65670,7 +65670,7 @@ components:
                     minLength: 1
                 target_key:
                     type: string
-                    description: Design update ID, linked drawing review ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.
+                    description: Design update ID, linked drawing review ID, change ID of the request that chose an existing program, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.
                     example: Eum recusandae cum magnam.
             description: One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.
             example:

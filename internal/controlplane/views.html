@@ -5898,6 +5898,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: 0 var(--s2);
     max-inline-size: none;
   }
+  .proposal-program-request {
+    flex-basis: 100%;
+    margin-block-start: var(--s2);
+  }
   .proposal-section {
     display: grid;
     gap: 10px;
@@ -130694,6 +130698,12 @@ proposal: { revision: agreement.request_revision, saved: !0, design: { kind: "ov
 };
 return { id, title: titles.get(id) ?? "Request title unavailable", address };
 }
+function existingProgramRequest(snapshot, setAside2, agreementRow, availability) {
+let blocker = snapshot.agreement?.blockers.find(({ kind }) => kind === "existing_program"), source = snapshot.based_on.find((item) => item.change_id === blocker?.target_key);
+if (source?.state.kind !== "agreed") return;
+let row = agreementRow({ change_id: source.change_id, request_revision: source.state.agreed_revision });
+return { title: row.title, address: row.address, availability, resume: setAside2.find(({ id }) => id === row.id)?.restore };
+}
 function hasMissingAgreementTitle(workspace, targetAgreements, titles) {
 return [
 ...targetAgreements ?? [],
@@ -142914,7 +142924,28 @@ preservedSubject,
 ] }) })
 ] });
 }
-let changeID = brief.change_id, disabled = actionAvailability !== "available", start = startState(requestActions, changeID), error62 = startError(requestActions, changeID), showServiceChoice = needsServiceChoice(workspaceAdoption), packages = workspaceAdoption.repository.main_packages, chosenService = savedServiceChoices[changeID] ?? brief.delivery?.service, serviceStillAvailable = chosenService?.type === "new_service" || chosenService?.type === "existing" && packages.includes(chosenService.value.package_dir), needServiceChoice = showServiceChoice && packages.length > 0 && !serviceStillAvailable, resolvedService = showServiceChoice ? packages.length === 0 ? { type: "new_service", value: {} } : serviceStillAvailable ? chosenService : void 0 : void 0, notice = designStartNotice(workspaceAdoption, { carded: !0 }), checksAlreadyPassed = review === void 0 && workspaceAdoption.next_action === "send_request", actionLabel = workspaceAdoption.next_action === "retry_design_dependencies" ? "Retry dependency check" : workspaceAdoption.next_action === "retry_service_imports" ? "Retry boundary check" : checksAlreadyPassed ? "Allow current commit" : "Check current commit", actionBusyLabel = workspaceAdoption.next_action === "retry_design_dependencies" || workspaceAdoption.next_action === "retry_service_imports" ? "Retrying check\u2026" : checksAlreadyPassed ? "Saving\u2026" : "Starting check\u2026", missingSavedPackage = showServiceChoice && brief.delivery?.service?.type === "existing" && !packages.includes(brief.delivery.service.value.package_dir) ? brief.delivery.service.value.package_dir : void 0, reviewStatusLine = review === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime110.jsxs)(import_jsx_runtime110.Fragment, { children: [
+let changeID = brief.change_id, disabled = actionAvailability !== "available", start = startState(requestActions, changeID), error62 = startError(requestActions, changeID), showServiceChoice = needsServiceChoice(workspaceAdoption), packages = workspaceAdoption.repository.main_packages, chosenService = savedServiceChoices[changeID] ?? brief.delivery?.service, serviceStillAvailable = chosenService?.type === "new_service" || chosenService?.type === "existing" && packages.includes(chosenService.value.package_dir), needServiceChoice = showServiceChoice && packages.length > 0 && !serviceStillAvailable, resolvedService = showServiceChoice ? packages.length === 0 ? { type: "new_service", value: {} } : serviceStillAvailable ? chosenService : void 0 : void 0, needsStrategy = needsAdoptionStrategy(workspaceAdoption), strategy = needsStrategy && brief.delivery?.strategy === "adopt_with_request" ? "adopt_with_request" : void 0;
+if (needsStrategy && strategy === void 0)
+return /* @__PURE__ */ (0, import_jsx_runtime110.jsxs)("div", { className: "brief-delivery", children: [
+/* @__PURE__ */ (0, import_jsx_runtime110.jsx)("strong", { children: heading }),
+/* @__PURE__ */ (0, import_jsx_runtime110.jsxs)("p", { children: [
+"Before the Architect can use commit ",
+/* @__PURE__ */ (0, import_jsx_runtime110.jsx)("code", { title: currentCommit, children: currentShort }),
+", choose in Discover where Highbay should start. This ",
+preservedSubject,
+" stays unchanged."
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime110.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime110.jsx)(
+WorkspaceLink,
+{
+variant: leadAction ? "primary" : "accent",
+address: { kind: "change", id: changeID, discover: !0 },
+onNavigate,
+children: "Choose in Discover"
+}
+) })
+] });
+let notice = designStartNotice(workspaceAdoption, { carded: !0 }), checksAlreadyPassed = review === void 0 && workspaceAdoption.next_action === "send_request", actionLabel = workspaceAdoption.next_action === "retry_design_dependencies" ? "Retry dependency check" : workspaceAdoption.next_action === "retry_service_imports" ? "Retry boundary check" : checksAlreadyPassed ? "Allow current commit" : "Check current commit", actionBusyLabel = workspaceAdoption.next_action === "retry_design_dependencies" || workspaceAdoption.next_action === "retry_service_imports" ? "Retrying check\u2026" : checksAlreadyPassed ? "Saving\u2026" : "Starting check\u2026", missingSavedPackage = showServiceChoice && brief.delivery?.service?.type === "existing" && !packages.includes(brief.delivery.service.value.package_dir) ? brief.delivery.service.value.package_dir : void 0, reviewStatusLine = review === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime110.jsxs)(import_jsx_runtime110.Fragment, { children: [
 differentCommit ? "Current checkout " : "Commit ",
 /* @__PURE__ */ (0, import_jsx_runtime110.jsx)("code", { title: currentCommit, children: currentShort }),
 ": tests passed.",
@@ -142969,11 +143000,11 @@ outputOpen: adoption.isOutputOpen(review.baseline.op_id),
 onNavigate,
 onOpenFiles: adoption.openAffectedFiles,
 onOpenOutput: adoption.openOutput,
-onChoose: (strategy) => onStartSavedBrief(
+onChoose: (strategy2) => onStartSavedBrief(
 changeID,
 review.baseline.commit,
 resolvedService,
-strategy,
+strategy2,
 "start",
 review.baseline.op_id
 )
@@ -142987,7 +143018,7 @@ disabled: start === "held" || needServiceChoice,
 busy: start === "starting",
 busyLabel: actionBusyLabel,
 onClick: () => {
-needServiceChoice || onStartSavedBrief(changeID, currentCommit, resolvedService, void 0, "start");
+needServiceChoice || onStartSavedBrief(changeID, currentCommit, resolvedService, strategy, "start");
 },
 children: actionLabel
 }
@@ -149701,7 +149732,20 @@ walkFirst ? walkAction : agreementAction,
 walkFirst ? agreementAction : walkAction,
 effectiveBlocker === void 0 ? null : archBlockerShownAbove ? /* @__PURE__ */ (0, import_jsx_runtime132.jsx)("span", { id: blockerID, className: "highbay-visually-hidden", children: effectiveBlocker.message }) : /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)("div", { id: blockerID, className: "proposal-agreement-note proposal-agreement-reason", children: [
 /* @__PURE__ */ (0, import_jsx_runtime132.jsx)("span", { children: effectiveBlocker.message }),
-effectiveBlocker.onOpenChecks === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(LinkButton, { variant: "text", "aria-haspopup": "dialog", onClick: effectiveBlocker.onOpenChecks, children: "View design checks" })
+effectiveBlocker.onOpenChecks === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(LinkButton, { variant: "text", "aria-haspopup": "dialog", onClick: effectiveBlocker.onOpenChecks, children: "View design checks" }),
+effectiveBlocker.programRequest === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)("div", { className: "workspace-actions proposal-program-request", children: [
+effectiveBlocker.programRequest.resume === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(
+WorkspaceWriteButton,
+{
+variant: "secondary",
+availability: effectiveBlocker.programRequest.availability,
+onClick: effectiveBlocker.programRequest.resume,
+"aria-label": "Resume ".concat(effectiveBlocker.programRequest.title),
+children: "Resume"
+}
+),
+/* @__PURE__ */ (0, import_jsx_runtime132.jsx)(WorkspaceLink, { variant: "accent", address: effectiveBlocker.programRequest.address, onNavigate, children: effectiveBlocker.programRequest.title })
+] })
 ] })
 ] }),
 alternateAgreement === null && moreActions === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)("div", { className: "workspace-actions", children: [
@@ -150797,7 +150841,7 @@ let shown2 = loadDraft(answerStorage(key));
 return shown2.conflict?.decision_key === key || shown2.saveProblem === "clear_storage";
 })?.key ?? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), questionIdentity = JSON.stringify([changeID, revision.request_revision, activeQuestionKey]), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = !(showInlineStepper && activeQuestion?.agreedObligations !== void 0) && (decisionKey === void 0 || !removingQuestion) ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, questionFlowKey = activeQuestion?.decision?.flow_key, questionFlow = questionFlowKey === void 0 ? void 0 : snapshot.flows.find((item) => item.key === questionFlowKey), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
 (step, index2) => step.assumptions.map((text) => ({ text, flow: entry, step, index: index2 }))
-)), blockers = snapshot.agreement?.blockers ?? [], designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "architecture_evidence" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example"), onlyEvaluation = blockers.length > 0 && blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed"), onlyPendingUpdates = blockers.length === 1 && blockers[0].kind === "pending_design_updates", onlyArchitectureReview = blockers.length > 0 && blockers.every(({ kind }) => kind === "architecture_choice" || kind === "architecture_repair" || kind === "skeptic_running"), programBlocker = blockers.find(({ kind }) => kind === "existing_program"), readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation || onlyPendingUpdates || onlyArchitectureReview || agreement.admission?.message !== void 0), runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running"), evaluationRunning = runningBlocker !== void 0, checksLabel = runningBlocker !== void 0 ? agreementBlockerPersonText(runningBlocker) : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
+)), blockers = snapshot.agreement?.blockers ?? [], designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "architecture_evidence" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example"), onlyEvaluation = blockers.length > 0 && blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed"), onlyPendingUpdates = blockers.length === 1 && blockers[0].kind === "pending_design_updates", onlyReviewHolds = blockers.length > 0 && blockers.every(({ kind }) => kind === "architecture_choice" || kind === "architecture_repair" || kind === "existing_program" || kind === "skeptic_running"), programBlocker = blockers.find(({ kind }) => kind === "existing_program"), programRevised = agreement.waiting.changed.some(({ changeID: earlier2 }) => earlier2 === programBlocker?.target_key), readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation || onlyPendingUpdates || onlyReviewHolds || agreement.admission?.message !== void 0), runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running"), evaluationRunning = runningBlocker !== void 0, checksLabel = runningBlocker !== void 0 ? agreementBlockerPersonText(runningBlocker) : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
 for (let update of designUpdates)
 if (!(update.status.state !== "pending" && update.status.state !== "applying")) {
 for (let answer of savedUpdateAnswers(update)) savedAnswers.set(answer.decision_key, update.status.state);
@@ -151283,7 +151327,7 @@ ProposalAgreement,
 {
 ...proposalAgreementProps,
 prominent: prominentAgreement,
-blocker: missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." } : designChecks.length === 0 ? evaluationRunning ? { message: checksLabel } : agreement.blocker ?? (programBlocker === void 0 ? void 0 : { message: programBlocker.message }) : { message: checksLabel, onOpenChecks: (event) => showDetail("checks", event.currentTarget) },
+blocker: missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." } : designChecks.length === 0 ? evaluationRunning ? { message: checksLabel } : agreement.blocker ?? (programBlocker === void 0 || programRevised ? void 0 : { message: programBlocker.message, programRequest: agreement.programRequest }) : { message: checksLabel, onOpenChecks: (event) => showDetail("checks", event.currentTarget) },
 reassurance: agreementReassurance,
 walkAction: readyToWalk ? /* @__PURE__ */ (0, import_jsx_runtime137.jsx)(
 ProposalWalkLink,
@@ -152423,6 +152467,7 @@ error: agentsState.installedChoicesError,
 onRefresh: () => void agents.refreshInstalledChoices()
 }
 ), confirmation = confirmationFor(changeID, design.revision), pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length), readyKeys = new Set(readyAgreements.map(changeRevisionKey)), readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item))), { included: included2, ...waiting2 } = earlierRequestStates(pendingPredecessors, workspace), includes = [...readyPredecessors.map((agreement2) => ({ ...agreementRow(agreement2), changeID: agreement2.change_id })), ...included2], buildAction = workspaceBuildAction(workspace), addTo = buildAction.kind === "start_new" ? { kind: "no_open_build", choices: buildOverrides } : buildAction.kind === "update_current" ? { kind: "current_target", target_id: buildAction.targetID } : void 0, buildEffect = buildAction.kind === "update_current" ? "update_build" : buildAction.kind === "start_new" ? "start_build" : "agree_only", agreeWaitReassurance = buildAction.kind === "wait_for_first_use" ? "Saves your agreement. Starting a build waits until ".concat(buildAction.reason, ".") : void 0, retry = buildRecovery?.retry, readiness = design.snapshot.agreement, workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision), recovery = editableFeedback ? currentReviewRecovery(workProposal?.review_recovery, design.snapshot.review_recovery) : void 0, reviewStatus = design.snapshot.review_recovery === void 0 ? design.snapshot.skeptic_status : void 0, reviewDelivery = workspace.team.roles.find((role) => role.role === "skeptic" && !(role.review_delivery === "joining" && roleNeedsUserInput(role, roleAttention)))?.review_delivery, navigateWithinProposal = (destination) => onNavigate(destination, selected), reviewRecovery = recovery === void 0 ? editableFeedback ? pendingReviewText(reviewStatus, reviewDelivery) : void 0 : /* @__PURE__ */ (0, import_jsx_runtime141.jsx)(ProposalReviewRecoveryLink, { action: recovery, changeID, revision: requestRevision, onNavigate: navigateWithinProposal }), leavesNeedsYou = workspace.waiting.some(({ request: request2 }) => (request2.type === "review_recovery" || request2.type === "question" || request2.type === "proposal") && request2.value.change_id === changeID && request2.value.request_revision === requestRevision), agreement = {
+programRequest: existingProgramRequest(design.snapshot, setAsideAgreements, agreementRow, agreementAvailability),
 newServiceCode: design.snapshot.new_service_code.map((placement) => ({
 ...placement,
 title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title ?? placement.service_key

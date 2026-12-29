@@ -8569,7 +8569,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       ],
     ]) {
       const calls = [];
+      const strategy = adoption.repository.class === "go" ? "adopt_with_request" : undefined;
       const el = commitStartElement({
+        brief: { ...movedProposalBrief, delivery: { ...movedProposalBrief.delivery, strategy } },
         workspaceAdoption: adoption, savedServiceChoices: savedChoices,
         onStartSavedBrief: (...args) => calls.push(args),
       });
@@ -8584,8 +8586,22 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       assert.equal(Boolean(btn?.props.disabled), disabledBtn, `${label}: button disabled state`);
       if (!disabledBtn) {
         btn.props.onClick();
-        assertStartCall(calls.pop(), "chg-prop", migrationCommit, expectedService, undefined, "start");
+        assertStartCall(calls.pop(), "chg-prop", migrationCommit, expectedService, strategy, "start");
       }
+    }
+    // A choice this page does not hold is made in Discover, never assumed here.
+    for (const [repositoryClass, strategy] of [["go", undefined], ["goa_off_path", "migrate_first"], ["go", "leave_as_is"]]) {
+      const el = commitStartElement({
+        brief: { ...movedProposalBrief, delivery: { ...movedProposalBrief.delivery, strategy } },
+        workspaceAdoption: {
+          ...firstUseOnMigration, repository: { ...firstUseOnMigration.repository, class: repositoryClass },
+          next_action: "run_baseline", baseline: undefined,
+        },
+      });
+      const label = `${repositoryClass} with ${strategy ?? "no saved choice"}`;
+      assert.equal(findButton(el, "Check current commit"), undefined, `${label}: no check without the choice`);
+      assert.deepEqual({ ...findLink(el, "Choose in Discover")?.props.address },
+        { kind: "change", id: "chg-prop", discover: true }, `${label}: Discover holds the choice`);
     }
     // Only snapshot.repository_document_commit establishes the saved design's
     // repository basis; Changes-tab base_commit alone never triggers the notice.
@@ -14146,7 +14162,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.ok(failedHtml.includes("View design checks"), failedHtml);
   assert.equal(failedHtml.includes("compile error in design/refunds.go"), false);
   // Agree is held by an existing program the owner can no longer review, so
-  // the page gives the server's reason and next step beside it.
+  // the page gives the server's reason and next step beside it and keeps the
+  // design readable.
   const programMessage = "This proposal changes an existing program, but the request that chose it now starts on an unrelated branch.";
   const programHtml = renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
@@ -14155,8 +14172,10 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
       agreement: { state: "blocked", blockers: [{ kind: "existing_program", message: programMessage }] },
     },
     questionsToAnswer: new Set(),
+    walkFlows: [{ key: "ping", title: "Ping first service", steps: [], examples: [], area_keys: [], branches: [] }],
   }));
   assert.ok(programHtml.includes(programMessage), programHtml);
+  assert.ok(programHtml.includes("Walk the design"), programHtml);
   // One table walks none → running → failed → succeeded and renders BOTH
   // readers of the same snapshot — the Agreement evaluation blocker and
   // the Contracts empty line — so the evaluation-kind split and #528's
@@ -21742,7 +21761,8 @@ test("earlier requests say what Agree needs and what a failed design read builds
   let requested = 0;
   const { included, ...blocked } = states;
   const none = { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] };
-  const render = (waiting, editable = true) => React.act(() => root.render(React.createElement(ProposalAgreement, {
+  const render = (waiting, editable = true, blocker = undefined) => React.act(() => root.render(React.createElement(ProposalAgreement, {
+    blocker,
     state: "ready", prominent: true, availability: "unavailable", launchUnavailable: false, buildEffect: "start_build",
     includes: included, newServiceCode: [], waiting, holdFirst: false,
     coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "returns", revision: "returns-1" },
@@ -21817,6 +21837,26 @@ test("earlier requests say what Agree needs and what a failed design read builds
       "a proposal after the agreement stays included once the requests before it are agreed");
     render({ ...waitingFirst, agreeFirst: [...waitingFirst.agreeFirst, waitingFirst.alreadyAgreed[0]] });
     assert.equal(consequence().textContent, "Agree to each request under Agree first on its own, then agree here.");
+
+    // The request that chose an existing program is resumed only at the exact
+    // agreement this design builds on; a later agreement of it only opens.
+    const { existingProgramRequest } = bundleChannelModule("src/workspace-build-agreements.ts");
+    const resumed = [];
+    const row = (agreement) => ({ id: key(agreement.change_id, agreement.request_revision), title: "Email a pickup code",
+      address: savedAgreement, restore: () => resumed.push(agreement.request_revision) });
+    const program = (setAside, target = later) => existingProgramRequest({
+      based_on: laterPending,
+      agreement: { state: "blocked", blockers: [{ kind: "existing_program", target_key: target, message: "Set aside." }] },
+    }, setAside.map((revision) => row({ change_id: later, request_revision: later + revision })), row, "available");
+    render(none, true, { message: "Set aside.", programRequest: program(["@3", "@2"]) });
+    React.act(() => host.querySelector("[aria-label='Resume Email a pickup code']").click());
+    assert.deepEqual(resumed, [later + "@2"]);
+    render(none, true, { message: "Set aside.", programRequest: program(["@3"]) });
+    assert.ok(button("Resume") === undefined, "another agreement of the request is not resumed by mistake");
+    opened.length = 0;
+    React.act(() => [...host.querySelectorAll("a")].find((link) => link.textContent === "Email a pickup code").click());
+    assert.deepEqual(JSON.parse(JSON.stringify(opened)), [savedAgreement]);
+    assert.equal(program(["@2"], lookup), undefined, "a request the person has not agreed to is not resumed");
 
     render(none);
     assert.ok(host.querySelector(".proposal-agreement-earlier") === null, "no earlier request leaves nothing to explain");

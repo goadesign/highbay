@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -64,6 +65,12 @@ type agreementPrograms struct {
 	grants map[string]proposalProgramGrant
 	// refusal tells the owner why Agree is unavailable, or is empty.
 	refusal string
+	// pageRefusal replaces refusal on the proposal page when that page already
+	// shows the request or commits that refusal names.
+	pageRefusal string
+	// request is the change whose request chose the program that refusal
+	// describes. It is empty when Highbay cannot name one.
+	request string
 }
 
 // proposalPermission is what the project's Git history allowed one proposal to
@@ -266,9 +273,66 @@ func (c *ControlPlane) bindAgreementPrograms(
 		if !expectedRequestRefusal(err) {
 			return agreementPrograms{}, err
 		}
-		return agreementPrograms{refusal: "This proposal changes an existing program, but the request that chose it no longer allows that. If you set that request aside, open Set aside in Work and choose Resume. Otherwise ask the Architect to revise this proposal."}, nil
+		return c.withdrawnAgreementProgram(owner, revision, workflow.Services)
 	}
 	return agreementPrograms{grants: grants}, nil
+}
+
+// withdrawnAgreementProgram names the earlier request whose choice of an
+// existing program no longer stands, and what the owner can do about it. The
+// caller holds the card lock.
+func (c *ControlPlane) withdrawnAgreementProgram(
+	owner string, revision storedRevision, services *designeval.ServiceInputs,
+) (agreementPrograms, error) {
+	builds, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return agreementPrograms{}, err
+	}
+	for _, ref := range changeRevisions(revision.card.BasedOn) {
+		record, found, err := c.cards.loadWorkflow(ref.ChangeID)
+		if err != nil {
+			return agreementPrograms{}, err
+		}
+		if !found || record.owner != owner {
+			continue
+		}
+		state, err := record.earlierRequestState(ref)
+		if err != nil {
+			return agreementPrograms{}, err
+		}
+		if programPredecessorStanding(builds, ref, state) != programWithdrawn {
+			continue
+		}
+		brief, found, err := c.cards.loadBrief(ref.ChangeID)
+		if err != nil {
+			return agreementPrograms{}, err
+		}
+		command := selectedProposalProgram(brief)
+		if !found || brief.Owner != owner || command == "" {
+			continue
+		}
+		adopts := false
+		for key := range services.AdoptedPrograms {
+			adopts = adopts || services.Locations[key].Command == command
+		}
+		if !adopts {
+			continue
+		}
+		if agreed, ok := state.AsAgreed(); ok && slices.Contains(
+			builds.SetAside, buildAgreement{ChangeID: ref.ChangeID, RequestRevision: agreed.AgreedRevision},
+		) {
+			return agreementPrograms{
+				request:     ref.ChangeID,
+				refusal:     fmt.Sprintf("To change the existing program %s, resume “%s”, which you set aside.", command, record.card.Summary),
+				pageRefusal: fmt.Sprintf("To change %s, resume the request you set aside.", command),
+			}, nil
+		}
+		return agreementPrograms{request: ref.ChangeID, refusal: fmt.Sprintf(
+			"This proposal changes the existing program %s as “%s” chose it, but that request was revised after this design.",
+			command, record.latest().card.Summary,
+		)}, nil
+	}
+	return agreementPrograms{refusal: "This proposal changes an existing program that no current request chose."}, nil
 }
 
 // checkAgreementPrograms compares the bound programs with Git. The caller
@@ -286,9 +350,45 @@ func (c *ControlPlane) checkAgreementPrograms(
 			programs.refusal = fmt.Sprintf("Highbay could not check the existing program this proposal changes: %v.", err)
 			return programs, nil
 		case !related:
-			programs.refusal = "This proposal changes an existing program, but the request that chose it now starts on an unrelated branch. Start that request again on this proposal's branch, or wait for the Architect to revise the proposal."
-			return programs, nil
+			unrelated, err := c.unrelatedAgreementProgram(ctx, grant, revision)
+			unrelated.grants = programs.grants
+			return unrelated, err
 		}
+	}
+	return programs, nil
+}
+
+// unrelatedAgreementProgram explains a program whose request started again on
+// an unrelated branch. During setup, the page of that request's own proposal
+// offers a check of the current commit, so the owner can go back to the
+// proposal's branch. The caller must not hold the card lock.
+func (c *ControlPlane) unrelatedAgreementProgram(
+	ctx context.Context, grant proposalProgramGrant, revision storedRevision,
+) (agreementPrograms, error) {
+	command, used := grant.location.Command, revision.madeFrom.projectCommit()[:7]
+	programs := agreementPrograms{request: grant.request.ChangeID}
+	if programs.request != revision.card.ChangeID {
+		programs.refusal = fmt.Sprintf(
+			"This proposal changes the existing program %s at commit %s, but the request that chose it now starts from commit %s on an unrelated branch.",
+			command, used, grant.start[:7],
+		)
+		return programs, nil
+	}
+	programs.refusal = fmt.Sprintf(
+		"This proposal changes the existing program %s at commit %s, but its request now starts from commit %s on an unrelated branch.",
+		command, used, grant.start[:7],
+	)
+	c.mu.RLock()
+	established, err := c.firstUseEnded(ctx)
+	c.mu.RUnlock()
+	if err != nil {
+		return agreementPrograms{}, err
+	}
+	if !established {
+		programs.refusal += " Switch the project back to the proposal's branch, then check its commit on the proposal page."
+		programs.pageRefusal = fmt.Sprintf(
+			"This request now starts on an unrelated branch. To change %s, switch the project back to this proposal's branch, then check its commit here.", command,
+		)
 	}
 	return programs, nil
 }
@@ -298,7 +398,13 @@ func (programs agreementPrograms) blocker() *genhighbay.StudioAgreementBlocker {
 	if programs.refusal == "" {
 		return nil
 	}
-	return &genhighbay.StudioAgreementBlocker{Kind: "existing_program", Message: programs.refusal}
+	blocker := &genhighbay.StudioAgreementBlocker{
+		Kind: "existing_program", Message: cmp.Or(programs.pageRefusal, programs.refusal),
+	}
+	if programs.request != "" {
+		blocker.TargetKey = &programs.request
+	}
+	return blocker
 }
 
 // shows reports whether the owner can review the existing program of service.

@@ -3,12 +3,13 @@ import { firstUseBuildWaitReason } from "./domain/adoption";
 import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
 import type { BuildAgreementRow, BuildWaitingAction } from "./features/build/build-view";
 import type { ProjectMergeCheck } from "./features/project/project-view";
+import type { ProgramRequest } from "./features/proposal/proposal-agreement";
 import type {
   SetAsideOutcome, SetAsidePlace, SetAsidePress, SetAsideSelection,
 } from "./features/build/set-aside-dialog";
 import { replyUnconfirmed, type Outcome } from "./transport";
 import type {
-  BuildAgreement, BuildTarget, BuildTargetProgress, Operations, SetAsideChangeResult, WorkspaceOverview,
+  BuildAgreement, BuildTarget, BuildTargetProgress, Operations, SetAsideChangeResult, StudioSnapshot, WorkspaceOverview,
 } from "./types";
 import type { BuildOperation, WorkspaceActionAvailability } from "./workspace-route";
 
@@ -46,6 +47,23 @@ function agreementRowFor(agreement: BuildAgreement, titles: ReadonlyMap<string, 
     proposal: { revision: agreement.request_revision, saved: true, design: { kind: "overview" } },
   };
   return { id, title: titles.get(id) ?? "Request title unavailable", address };
+}
+
+// existingProgramRequest finds the earlier agreement that chose the existing
+// program holding Agree on this proposal. Resume belongs only to the exact
+// agreement the proposal builds on, so another agreement of the same request
+// never offers it.
+export function existingProgramRequest(
+  snapshot: Pick<StudioSnapshot, "agreement" | "based_on">,
+  setAside: readonly BuildAgreementRow[],
+  agreementRow: (agreement: BuildAgreement) => BuildAgreementRow,
+  availability: WorkspaceActionAvailability,
+): ProgramRequest | undefined {
+  const blocker = snapshot.agreement?.blockers.find(({ kind }) => kind === "existing_program");
+  const source = snapshot.based_on.find((item) => item.change_id === blocker?.target_key);
+  if (source?.state.kind !== "agreed") return undefined;
+  const row = agreementRow({ change_id: source.change_id, request_revision: source.state.agreed_revision });
+  return { title: row.title, address: row.address, availability, resume: setAside.find(({ id }) => id === row.id)?.restore };
 }
 
 // hasMissingAgreementTitle reports whether any active, queued, or mergeable

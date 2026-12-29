@@ -3,7 +3,7 @@
 import React from "react";
 import { ServiceBoundaryReview, ServiceChoiceSection } from "./features/project/adoption-panel";
 import {
-  adoptionReadinessBadge, currentServiceImports, firstUseBuildAdmitted, needsServiceChoice,
+  adoptionReadinessBadge, currentServiceImports, firstUseBuildAdmitted, needsAdoptionStrategy, needsServiceChoice,
   repositorySetupHeading, shortCommit, type AdoptionService,
 } from "./domain/adoption";
 import { designStartNotice } from "./domain/start-notice";
@@ -124,6 +124,26 @@ export function WorkspaceProposalCommitStart({
   const resolvedService = !showServiceChoice ? undefined
     : packages.length === 0 ? { type: "new_service" as const, value: {} }
     : serviceStillAvailable ? chosenService : undefined;
+  // This page repeats only a saved choice to design with the request. Any
+  // other choice for a module outside the Golden Path belongs to Discover.
+  const needsStrategy = needsAdoptionStrategy(workspaceAdoption);
+  const strategy = needsStrategy && brief.delivery?.strategy === "adopt_with_request" ? "adopt_with_request" : undefined;
+  if (needsStrategy && strategy === undefined) {
+    return (
+      <div className="brief-delivery">
+        <strong>{heading}</strong>
+        <p>
+          Before the Architect can use commit <code title={currentCommit}>{currentShort}</code>, choose in Discover where Highbay should start. This {preservedSubject} stays unchanged.
+        </p>
+        <div className="workspace-actions">
+          <WorkspaceLink variant={leadAction ? "primary" : "accent"} address={{ kind: "change", id: changeID, discover: true }}
+            onNavigate={onNavigate}>
+            Choose in Discover
+          </WorkspaceLink>
+        </div>
+      </div>
+    );
+  }
   const notice = designStartNotice(workspaceAdoption, { carded: true });
   const checksAlreadyPassed = review === undefined && workspaceAdoption.next_action === "send_request";
   const actionLabel = workspaceAdoption.next_action === "retry_design_dependencies"
@@ -213,7 +233,7 @@ export function WorkspaceProposalCommitStart({
             busyLabel={actionBusyLabel}
             onClick={() => {
               if (!needServiceChoice) {
-                onStartSavedBrief(changeID, currentCommit, resolvedService, undefined, "start");
+                onStartSavedBrief(changeID, currentCommit, resolvedService, strategy, "start");
               }
             }}
           >

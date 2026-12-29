@@ -596,8 +596,8 @@ func (c *ControlPlane) proposalRequest(
 	if err != nil {
 		return request, err
 	}
-	if blocker := programs.blocker(); blocker != nil {
-		request.architectureChoice = blocker.Message
+	if programs.refusal != "" {
+		request.architectureChoice = programs.refusal
 		return request, nil
 	}
 	if workflow != nil {

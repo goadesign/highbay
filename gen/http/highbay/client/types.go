@@ -22902,8 +22902,9 @@ type StudioAgreementReadinessResponseBody struct {
 type StudioAgreementBlockerResponseBody struct {
 	// Blocker category.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
-	// Design update ID, linked drawing review ID, decision key, Skeptic finding
-	// ID, service key, or diagnostic target key when applicable.
+	// Design update ID, linked drawing review ID, change ID of the request that
+	// chose an existing program, decision key, Skeptic finding ID, service key, or
+	// diagnostic target key when applicable.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Plain-English explanation of what needs attention before Agreement.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`

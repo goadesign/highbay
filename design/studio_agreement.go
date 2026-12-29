@@ -26,7 +26,7 @@ var StudioAgreementBlocker = Type("StudioAgreementBlocker", func() {
 			"skeptic_running",
 		)
 	})
-	Attribute("target_key", String, "Design update ID, linked drawing review ID, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.")
+	Attribute("target_key", String, "Design update ID, linked drawing review ID, change ID of the request that chose an existing program, decision key, Skeptic finding ID, service key, or diagnostic target key when applicable.")
 	Attribute("message", String, "Plain-English explanation of what needs attention before Agreement.", func() { MinLength(1) })
 	Required("kind", "message")
 })

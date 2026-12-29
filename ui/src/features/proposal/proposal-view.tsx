@@ -267,14 +267,16 @@ export function ProposalView({
     blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
   // A queued edit or request holds Agreement without replacing the evaluated proposal.
   const onlyPendingUpdates = blockers.length === 1 && blockers[0].kind === "pending_design_updates";
-  // An active architecture choice or separate repair keeps the evaluated proposal
-  // and its diagram visible beside the review choices.
-  const onlyArchitectureReview = blockers.length > 0 && blockers.every(({ kind }) =>
-    kind === "architecture_choice" || kind === "architecture_repair" || kind === "skeptic_running");
-  // An existing program the owner can no longer review holds Agree and says how to continue.
+  // An active architecture choice, a separate repair or an existing program that
+  // holds Agree keeps the evaluated proposal and its diagram visible beside them.
+  const onlyReviewHolds = blockers.length > 0 && blockers.every(({ kind }) =>
+    kind === "architecture_choice" || kind === "architecture_repair" || kind === "existing_program" ||
+    kind === "skeptic_running");
   const programBlocker = blockers.find(({ kind }) => kind === "existing_program");
+  // A revised earlier request already has its own line and update action.
+  const programRevised = agreement.waiting.changed.some(({ changeID: earlier }) => earlier === programBlocker?.target_key);
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" ||
-    onlyEvaluation || onlyPendingUpdates || onlyArchitectureReview || agreement.admission?.message !== undefined);
+    onlyEvaluation || onlyPendingUpdates || onlyReviewHolds || agreement.admission?.message !== undefined);
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
   const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
@@ -760,7 +762,8 @@ export function ProposalView({
     {(missingCarry) => <ProposalAgreement {...proposalAgreementProps} prominent={prominentAgreement}
       blocker={missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." }
         : designChecks.length === 0 ? (evaluationRunning ? { message: checksLabel }
-          : agreement.blocker ?? (programBlocker === undefined ? undefined : { message: programBlocker.message }))
+          : agreement.blocker ?? (programBlocker === undefined || programRevised ? undefined
+            : { message: programBlocker.message, programRequest: agreement.programRequest }))
         : { message: checksLabel, onOpenChecks: (event) => showDetail("checks", event.currentTarget) }}
       reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (
