@@ -728,29 +728,49 @@ func compareDraftModules(
 	return nil
 }
 
-// committedToolchainProblem returns the choice the project's owner must make
-// when the project commits a toolchain line that Go deletes from the draft's
-// go.mod although deleting it changes which toolchain Go selects. The design
-// check loads go.mod read-only, so it fails while the line is there. The draft
-// can't settle this: it would lose the owner's setting or fail the check.
+// committedToolchainProblem returns the owner's choice when committed Go
+// settings would lose a toolchain choice during the read-only design check.
 func committedToolchainProblem(before, after, draft *modfile.File) string {
 	name := toolchainName(after)
-	if name == toolchainName(before) || draft.Go == nil {
+	projectRaisedGo := after.Go != nil &&
+		(before.Go == nil || compareGoVersions(after.Go.Version, before.Go.Version) > 0)
+	if name == "" || name == toolchainName(before) && !projectRaisedGo {
 		return ""
 	}
-	repeatsLanguage := name == "go"+draft.Go.Version && version.Lang(name) == name
-	if name != "default" && !repeatsLanguage {
+	var goVersion, draftGoStep string
+	if draft.Go != nil {
+		goVersion = draft.Go.Version
+	}
+	if after.Go != nil && (goVersion == "" || compareGoVersions(goVersion, after.Go.Version) < 0) {
+		goVersion = after.Go.Version
+		draftGoStep = " Use at least go " + goVersion + " in the draft."
+	}
+	if goVersion == "" {
 		return ""
 	}
-	effect := ""
+	if name != "default" && name != "go"+goVersion &&
+		(!version.IsValid(name) || compareGoVersions(name, goVersion) >= 0) {
+		return ""
+	}
+	if keepsToolchainChoice(after, &modfile.File{Go: &modfile.Go{Version: goVersion}}) {
+		return ""
+	}
+
+	choice := "a standard toolchain newer than go " + goVersion
+	if isCustomToolchain(name) {
+		choice = "a custom toolchain for go " + goVersion + " or newer"
+	}
+	effect := "Changing or deleting the line can change which toolchain Go selects."
 	if name == "default" {
-		effect = ", and neither keeps the project's rule that go.mod never switches toolchains"
+		effect = "Changing or deleting toolchain default can allow Go to switch toolchains."
+	} else if after.Go != nil && compareGoVersions(name, after.Go.Version) < 0 {
+		effect = "The project's go line already overrides this toolchain, so deleting the line keeps the current selection."
 	}
 	return fmt.Sprintf(
-		"The project committed toolchain %s, which the design check can't load with go %s because Go requires "+
-			"deleting that line. Ask the user to choose: delete the line, or name a toolchain newer than go %s. Either "+
-			"choice can change which toolchain Go selects%s. The user then commits go.mod. Don't choose for them.",
-		name, draft.Go.Version, draft.Go.Version, effect,
+		"The project's go.mod names toolchain %s, which the design check can't load with go %s. "+
+			"Ask the user to delete the line or choose %s in the project's go.mod and commit it. %s%s "+
+			"After the commit, remove any copy of a deleted line from the draft or copy the replacement before refreshing the design.",
+		name, goVersion, choice, effect, draftGoStep,
 	)
 }
 

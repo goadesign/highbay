@@ -4472,14 +4472,18 @@ current in the recorded history, changes nothing. Otherwise, unless a
     [`update_dependencies`](#update_dependencies). The proposal's `go.mod`
     comparison shows both. Other comments are not checked and appear only in
     that comparison;
-  - the project committed `toolchain default`, or a `toolchain` line that
-    repeats a `go` version without a patch number, such as `toolchain go1.27`
-    with `go 1.27`. The design check can't load that `go.mod`, because Go
-    requires deleting the line, which can change the toolchain Go selects. The
-    entry's `folder` is `project_folder`: the user chooses whether to delete the
-    line or name a newer toolchain, then commits `go.mod`. Either choice can
-    change which toolchain Go selects. In particular, `toolchain default` keeps
-    `go.mod` from switching toolchains, and neither choice keeps that rule.
+  - the project's committed Go settings leave a toolchain choice the design
+    check cannot load read-only. Examples include `toolchain default`, a
+    toolchain without a patch number that is no newer than the draft's `go`
+    version, or an older custom toolchain that remains when the project raises
+    its `go` version. The entry's `folder` is `project_folder`. The user
+    deletes the line or chooses a replacement, then commits `go.mod`. A
+    standard replacement must be newer than the Go version given in the
+    correction. A custom replacement can match it. Deleting an older line the
+    project's `go` version already overrides keeps its current selection.
+    Changing or deleting `toolchain default` can allow Go to switch toolchains.
+    After the user commits, the Architect removes any leftover copy of a
+    deleted line or copies the replacement into the draft before refreshing.
 
 The Architect fixes entries whose `folder` is `draft_folder` inside the result's
 `draft_folder`. For an entry whose `folder` is `project_folder`, it tells the

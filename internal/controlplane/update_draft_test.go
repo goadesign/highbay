@@ -172,51 +172,97 @@ func TestUpdateDraftKeepsProjectModuleChanges(t *testing.T) {
 	assert.Equal(t, guideMod, string(bytesAfter), "UpdateDraft leaves manifest edits in the draft")
 }
 
-// TestUpdateDraftLeavesUnloadableToolchainToOwner sends the project's owner the
-// choice when Go can't load the committed toolchain line in the design check.
-// Neither repeating the call nor copying the line into the draft skips it.
+// TestUpdateDraftLeavesUnloadableToolchainToOwner verifies that an owner
+// decision keeps the starting basis until the project and draft can agree.
 func TestUpdateDraftLeavesUnloadableToolchainToOwner(t *testing.T) {
 	t.Parallel()
-	for name, test := range map[string]struct{ goVersion, toolchain string }{
-		"default":                {"1.27.3", "default"},
-		"without a patch number": {"1.27", "go1.27"},
+	for name, test := range map[string]struct {
+		beforeGo, projectGo, draftGo string
+		previousToolchain, toolchain string
+		choice, effect               string
+	}{
+		"default": {
+			beforeGo: "1.27.3", projectGo: "1.27.3", draftGo: "1.27.3", toolchain: "default",
+			choice: "a standard toolchain newer than go 1.27.3", effect: "can allow Go to switch toolchains",
+		},
+		"same language version": {
+			beforeGo: "1.27", projectGo: "1.27", draftGo: "1.27", toolchain: "go1.27",
+			choice: "a standard toolchain newer than go 1.27",
+		},
+		"older language version": {
+			beforeGo: "1.27.3", projectGo: "1.27.3", draftGo: "1.27.3", toolchain: "go1.27",
+			choice: "a standard toolchain newer than go 1.27.3", effect: "deleting the line keeps the current selection",
+		},
+		"older custom version": {
+			beforeGo: "1.27.3", projectGo: "1.27.3", draftGo: "1.27.3", toolchain: "go1.27.2-corp",
+			choice: "a custom toolchain for go 1.27.3 or newer", effect: "deleting the line keeps the current selection",
+		},
+		"project raises Go with a retained custom line": {
+			beforeGo: "1.27.2", projectGo: "1.27.3", draftGo: "1.27.2",
+			previousToolchain: "go1.27.2-corp", toolchain: "go1.27.2-corp",
+			choice: "a custom toolchain for go 1.27.3 or newer", effect: "Use at least go 1.27.3 in the draft.",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			module := "module example.com/shop\n\ngo " + test.goVersion + "\n"
-			line := "\ntoolchain " + test.toolchain + "\n"
+			module := func(goVersion, toolchain string) string {
+				text := "module example.com/shop\n\ngo " + goVersion + "\n"
+				if toolchain != "" {
+					text += "\ntoolchain " + toolchain + "\n"
+				}
+				return text
+			}
 			repo := realTempDir(t)
 			files := validWorkspaceStub("package design\n")
-			files["go.mod"] = module
+			files["go.mod"] = module(test.beforeGo, test.previousToolchain)
 			writeWorkspaceFiles(t, repo, files)
 			productionBuildGit(t, repo, "init", "--initial-branch=main")
 			productionBuildGit(t, repo, "add", "--", "go.mod", "go.sum", "design")
 			productionBuildGit(t, repo, "commit", "-m", "Save the module")
+			original := productionBuildGit(t, repo, "rev-parse", "HEAD")
 			cp := newControlPlane(t, Options{WorkspaceDir: repo})
 			guide := asCaller(cp.team.Owner, CallerGuide)
 			start, err := cp.UpdateDraft(guide)
 			require.NoError(t, err)
 			require.Empty(t, start.ToCorrect)
-			commit := func(text string) {
+			commit := func(text string) string {
 				writeWorkspaceFiles(t, repo, map[string]string{"go.mod": text})
 				productionBuildGit(t, repo, "commit", "-m", "Choose a toolchain", "--", "go.mod")
+				return productionBuildGit(t, repo, "rev-parse", "HEAD")
+			}
+			basis := func() string {
+				cp.draftMu.Lock()
+				defer cp.draftMu.Unlock()
+				list, found, err := cp.cards.loadMadeFrom()
+				require.NoError(t, err)
+				require.True(t, found)
+				return list.snapshot().projectCommit()
 			}
 
-			commit(module + line)
-			for _, draft := range []string{module, module + line} {
-				writeWorkspaceFiles(t, start.DraftFolder, map[string]string{"go.mod": draft})
+			commit(module(test.projectGo, test.toolchain))
+			for _, toolchain := range []string{"", test.toolchain} {
+				writeWorkspaceFiles(t, start.DraftFolder, map[string]string{"go.mod": module(test.draftGo, toolchain)})
 				blocked, err := cp.UpdateDraft(guide)
 				require.NoError(t, err)
-				require.Len(t, blocked.ToCorrect, 1)
-				assert.Equal(t, "project_folder", blocked.ToCorrect[0].Folder)
-				assert.Contains(t, blocked.ToCorrect[0].Problem, "toolchain "+test.toolchain+", which the design check can't load")
+				if assert.Len(t, blocked.ToCorrect, 1) {
+					correction := blocked.ToCorrect[0]
+					assert.Equal(t, "project_folder", correction.Folder)
+					assert.Contains(t, correction.Problem, "toolchain "+test.toolchain+", which the design check can't load")
+					assert.Contains(t, correction.Problem, test.choice)
+					assert.Contains(t, correction.Problem, "remove any copy of a deleted line from the draft")
+					if test.effect != "" {
+						assert.Contains(t, correction.Problem, test.effect)
+					}
+				}
+				assert.Equal(t, original, basis())
 			}
 
-			commit(module)
-			writeWorkspaceFiles(t, start.DraftFolder, map[string]string{"go.mod": module})
+			removed := commit(module(test.projectGo, ""))
+			writeWorkspaceFiles(t, start.DraftFolder, map[string]string{"go.mod": module(test.projectGo, "")})
 			resolved, err := cp.UpdateDraft(guide)
 			require.NoError(t, err)
-			assert.Empty(t, resolved.ToCorrect)
+			require.Empty(t, resolved.ToCorrect)
+			assert.Equal(t, removed, basis())
 		})
 	}
 }
@@ -246,9 +292,8 @@ func TestCommittedModuleProblemsForGoVersions(t *testing.T) {
 			"go 1.27.3", "go 1.27.3\ntoolchain go1.27.3-corp", "go 1.27.3",
 			[]string{"Keep the project's toolchain go1.27.3-corp line in go.mod."},
 		},
-		"older custom toolchain": {
-			"go 1.27.3", "go 1.27.3\ntoolchain go1.27.2-corp", "go 1.27.3",
-			[]string{"Keep the project's toolchain go1.27.2-corp line in go.mod."},
+		"unchanged older custom toolchain": {
+			"go 1.27.3\ntoolchain go1.27.2-corp", "go 1.27.3\ntoolchain go1.27.2-corp", "go 1.27.3", nil,
 		},
 		"one of two reasons changed": {
 			"retract v1.2.0 // Lost data.\nretract v1.2.0 // Slow.", "retract v1.2.0 // Wrong data.\nretract v1.2.0 // Slow.",
@@ -266,7 +311,9 @@ func TestCommittedModuleProblemsForGoVersions(t *testing.T) {
 				require.NoError(t, err)
 				return file
 			}
-			assert.Equal(t, test.want, committedModuleProblems(parse(test.before), parse(test.after), parse(test.draft)))
+			before, after, draft := parse(test.before), parse(test.after), parse(test.draft)
+			assert.Empty(t, committedToolchainProblem(before, after, draft))
+			assert.Equal(t, test.want, committedModuleProblems(before, after, draft))
 		})
 	}
 }
