@@ -71,7 +71,20 @@ walk.close();
 // keeps the earlier unfinished flow out of the current agreement decision.
 func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
 	t.Parallel()
-	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": "module example.com/studio\n"})
+	productionBuildGit(t, repo, "init", "--initial-branch=main")
+	productionBuildGit(t, repo, "add", "--", "go.mod")
+	productionBuildGit(t, repo, "commit", "-m", "Commit the incident project manifest")
+	projectCommit := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	cp := pageControlPlane(t, Options{
+		WorkspaceDir: repo,
+		Team:         &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}},
+	})
+	// The saved comparison uses the manifest in the same commit as the baseline evaluation.
+	require.NoError(t, cp.cards.saveMadeFrom(madeFromRecord{
+		Write: 1, Start: madeFromStart{Write: 1, ProjectCommit: projectCommit},
+	}))
 	baseline, evaluation := baseStudioSystemEval(), baseStudioSystemEval()
 	baseline.Decisions, evaluation.Decisions = nil, nil
 	finished := evaluation.Flows[0]
