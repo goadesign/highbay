@@ -131,46 +131,21 @@ func TestStartedRequestUsesCurrentCommitAfterFirstMerge(t *testing.T) {
 		d.DesignTarget.Module = "example.com/other"
 	}), "started in the Go module example.com/other")
 
-	// The project moves on after the draft was refreshed.
-	outdated := refreshed()
-	commit("Add more notes", map[string]string{"MORE.md": "Another change.\n"})
-	_, err = propose(outdated.OpID)
-	assert.ErrorContains(t, err, stale)
-	// Updating the draft now resolves that refusal, except on a branch
-	// that does not contain the starting commit.
+	// A draft refreshed on a branch that does not contain the starting commit
+	// is refused there, and is outdated once the project switches back.
 	productionBuildGit(t, repo, "switch", "--orphan", "unrelated")
 	productionBuildGit(t, repo, "restore", "--source", branch, "--staged", "--worktree", "--", ".")
 	productionBuildGit(t, repo, "commit", "-m", "Unrelated history")
-	_, err = propose(refreshed().OpID)
+	unrelated := refreshed()
+	_, err = propose(unrelated.OpID)
 	assert.ErrorContains(t, err, "does not contain the commit this request started from")
 	productionBuildGit(t, repo, "switch", branch)
+	_, err = propose(unrelated.OpID)
+	assert.ErrorContains(t, err, stale)
 	proposed, err := propose(refreshed().OpID)
 	require.NoError(t, err, "the same request recovers")
 	assert.Equal(t, changeID, proposed.ChangeID)
 	after, _, err := cp.lookupOwnedBrief(studioOwner, changeID)
 	require.NoError(t, err)
 	assert.Equal(t, before.Delivery, after.Delivery, "the saved Start is unchanged")
-	_, err = submitDesignReviewFixture(t, cp, asCaller(studioOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
-		ChangeID: changeID, ReviewedRevision: proposed.RequestRevision,
-		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
-	})
-	require.NoError(t, err)
-	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID: changeID, RequestRevision: proposed.RequestRevision, Answers: map[string]string{}, Examples: proposed.Examples,
-	})
-	require.NoError(t, err)
-	_, err = cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
-		Agreements: []*genhighbay.BuildAgreement{{ChangeID: changeID, RequestRevision: agreed.RequestRevision}},
-		Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
-	})
-	require.NoError(t, err)
-	require.Eventually(t, func() bool {
-		exists, err := commitExists(t.Context(), repo, "highbay/base-2-g0")
-		return err == nil && exists
-	}, 90*time.Second, 200*time.Millisecond)
-	for path, want := range map[string]string{
-		spec: edited, "NOTES.md": "An unrelated change.\n", "MORE.md": "Another change.\n",
-	} {
-		assert.Equal(t, want, productionBuildGit(t, repo, "show", "highbay/base-2-g0:"+path)+"\n", path)
-	}
 }

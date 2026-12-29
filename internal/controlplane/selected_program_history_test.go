@@ -26,7 +26,6 @@ func TestSelectedProgramFollowsProject(t *testing.T) {
 	}{
 		{step: "propose", changed: true},
 		{step: "revise"},
-		{step: "inherit", changed: true},
 		{step: "restart", changed: true},
 		{step: "unrelated"},
 	} {
@@ -160,7 +159,7 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 	}
 	if step != "propose" {
 		view(card, commit, mainSource)
-		if step != "restart" && step != "unrelated" {
+		if step == "revise" {
 			land()
 		}
 		moved = commitFiles("Later owner change", later)
@@ -199,15 +198,13 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 		card, err = revise()
 		require.NoError(t, err)
 		view(card, moved, laterSource)
-		return
+		land()
 	}
 	if step == "revise" {
 		stale := refresh()
 		moved = commitFiles("Move on again", map[string]string{"MORE.md": "Another change.\n"})
 		_, err := reviseSelectedProgram(cp, guide, card, stale)
 		assert.ErrorContains(t, err, "used an older repository commit")
-	}
-	if step != "propose" {
 		card, err = revise()
 		require.NoError(t, err)
 	}
@@ -217,7 +214,8 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 	third := commitFiles("Another owner change", map[string]string{command + "/third.go": "package main\n"})
 	view(card, moved, wantMain)
 
-	if step == "inherit" {
+	if step == "restart" {
+		// After the first merge, another request inherits the restarted choice.
 		begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Describe the ping text."})
 		require.NoError(t, err)
 		_, err = cp.UpdateDraft(guide)
