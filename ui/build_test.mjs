@@ -31065,6 +31065,7 @@ async function renderInspectComponent(entry, exportName, props) {
   const { createRoot } = uiRequireLocal("react-dom/client");
   const { JSDOM } = uiRequireLocal("jsdom");
   const dom = new JSDOM("<div id='root'></div>", { pretendToBeVisual: true, url: "http://localhost/" });
+  dom.window.HTMLCanvasElement.prototype.getContext = () => null;
   const bundle = buildSync({
     entryPoints: [path.join(dirname, entry)],
     bundle: true, platform: "node", format: "cjs", write: false,
@@ -31075,7 +31076,10 @@ async function renderInspectComponent(entry, exportName, props) {
     module, exports: module.exports,
     require(name) {
       if (name === "@goadesign/model-viewer") {
-        return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        // Clicking the stand-in selects its one box, as a person does in the drawing.
+        return { ModelViewer: React.forwardRef(({ onSelect }, _ref) => React.createElement("div", {
+          className: "mdl-viewer", onClick: () => onSelect?.("orders-container"),
+        })) };
       }
       return uiRequireLocal(name);
     },
@@ -31300,6 +31304,49 @@ test("empty architecture tab shows one line and the services list", async () => 
     });
     assert.match(rootElement.textContent, /The architecture diagram appears once Highbay has checked this design\./);
   } finally { await cleanup(); }
+});
+
+test("arranging continues while the same diagram of the same commit is open", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  const snapshot = {
+    subject_kind: "repository_head", head_commit: "first", baseline_layout_dirty: false, layout_json: "{}", model_json: "{}",
+    flows: [], services_views: [{ view_key: "services" }], system_context_views: [{ view_key: "context" }],
+    landscape_views: [], proposal_view_key: undefined, service_contracts: [], pulse_streams: [], pulse_pools: [],
+    changes: [], compared_with: "none", design_docs: { files: [], source_files: {}, markdown_files: {} },
+    repository_documents: undefined, diagnostics: [], refresh_state: "succeeded", stale: false,
+    embedded_design_changes: undefined, trace_ticks: [],
+  };
+  const tab = { kind: "architecture" };
+  const services = { ...tab, viewKey: "services" };
+  const cases = [
+    { name: "selecting a box after opening the tab", from: tab, select: true, to: { ...services, selection: "orders-container" }, arranging: true },
+    { name: "going Back to the tab's address", from: services, to: tab, arranging: true },
+    { name: "opening another diagram", from: tab, to: { ...tab, viewKey: "context" }, arranging: false },
+    { name: "receiving the same diagram from a new commit", from: services, to: services, commit: "second", arranging: false },
+  ];
+  for (const { name, from, select, to, commit = snapshot.head_commit, arranging } of cases) {
+    let opened = to;
+    const props = (position, head) => ({
+      snapshot: { ...snapshot, head_commit: head }, request: {}, onRefresh: () => {}, position, subject: undefined,
+      onNavigate: ({ design }) => { opened = design; },
+      layout: { draft: () => null, onChange: () => {}, onSave: () => {}, saving: false, error: null },
+    });
+    const { rootElement, cleanup, rerender } = await renderInspectComponent(
+      "src/features/inspect/inspect-view.tsx", "InspectView", props(from, snapshot.head_commit),
+    );
+    try {
+      const button = () => rootElement.querySelector(".arch-toolbar button[aria-pressed]");
+      await act(async () => button().click());
+      assert.equal(button().textContent, "Finish arranging", name + ": arranging did not start");
+      if (select) {
+        opened = undefined;
+        await act(async () => rootElement.querySelector(".mdl-viewer").click());
+        assert.deepEqual(JSON.parse(JSON.stringify(opened)), to, name + ": the selection did not name its diagram");
+      }
+      await rerender(props(opened, commit));
+      assert.equal(button().textContent, arranging ? "Finish arranging" : "Arrange layout", name);
+    } finally { await cleanup(); }
+  }
 });
 
 test("contracts empty line follows whether the design was checked", async () => {

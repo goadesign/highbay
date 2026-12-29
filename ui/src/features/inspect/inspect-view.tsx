@@ -276,9 +276,6 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   const suppressFindCloseFocusRef = useRef(false);
   const returnFocusToFindRef = useRef(false);
 
-  useEffect(() => {
-    setEditing(false);
-  }, [position.viewKey]);
   const listedViews = architectureViews(snapshot, embedded);
   // The empty state reads the same content answer as the landing: the
   // shared predicate normally, and the same underlying list when embedded
@@ -297,6 +294,12 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
     [{ ...branchView, view_key: branchView.view_key }])];
   const hasViewPicker = views.length > 1;
   const view = position.viewKey === undefined ? views[0] : views.find((item) => item.view_key === position.viewKey);
+  // Unsaved moves belong to one diagram of one commit, so arranging ends when
+  // either changes. Naming the diagram already on screen, as selecting one of
+  // its parts does, keeps it on.
+  useEffect(() => {
+    setEditing(false);
+  }, [snapshot.head_commit, view?.view_key]);
   const key = position.selection;
   const draft = view === undefined ? null : layout?.draft(view.view_key) ?? null;
   const editor = view?.authored && snapshot.subject_kind === "repository_head" ? layout : undefined;
