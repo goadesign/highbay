@@ -7337,7 +7337,9 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     brief: { ...briefStageProps.brief, state: "proposal", actions: { start: false, plan: false, notice: "none" },
       delivery: { ...briefStageProps.brief.delivery, state: "sent", commit: migrationCommit } },
   }));
-  assert.match(usesCommit, /Starting there doesn’t change its design\./);
+  assert.equal(usesCommit.split("Your request").length - 1, 1, "the request is named once");
+  assert.equal(usesCommit.split(migrationCommit.slice(0, 7)).length - 1, 1, "its commit appears once");
+  assert.match(usesCommit, /Open design/);
   assert.doesNotMatch(usesCommit, /It hasn’t been opened yet/);
   const held = renderToStaticMarkup(WorkspaceBriefStage({
     ...briefStageProps, workspaceAdoption: kept.workspaceAdoption,
@@ -8641,6 +8643,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         onStartSavedBrief: (...args) => calls.push(args),
       });
       const label = `${repositoryClass} with ${strategy ?? "no saved choice"}`;
+      assert.doesNotMatch(renderToStaticMarkup(el), /Choose what Highbay should design/, `${label}: the program question stands alone`);
       assert.equal(effects[repositoryClass].test(renderToStaticMarkup(el)), strategy !== "adopt_with_request", `${label}: a new effect is named`);
       assert.deepEqual(calls, [], `${label}: nothing starts before the press`);
       findButton(el, "Check current commit").props.onClick();

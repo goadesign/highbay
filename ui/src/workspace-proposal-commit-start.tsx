@@ -189,6 +189,7 @@ export function WorkspaceProposalCommitStart({
           mainPackages={packages}
           value={chosenService}
           disabled={disabled || start === "starting"}
+          omitHeading={packages.length > 0}
           requireSelection={needServiceChoice}
           embedded
           onChange={(service) => onChangeSavedService(changeID, service)}
