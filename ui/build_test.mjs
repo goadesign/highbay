@@ -18102,6 +18102,44 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     missingEndpoint.impactLines.some((line) => line.includes("This preview can’t draw the call from Orders API to Missing because Missing isn’t in the model yet.")),
     "missing call endpoint produces an explicit preview message instead of silent omission",
   );
+  // A box, a Goa service and an area can share a key. The words name the box the change refers to.
+  const sharedKeys = deltasMod.buildDecisionDiagramPreview({
+    ...snap,
+    model_json: JSON.stringify({
+      model: { softwareSystems: [{ id: "shop", name: "Shop", containers: [
+        { id: "c1", key: "billing", name: "Web Client" }, { id: "c2", key: "billing-api", name: "Billing Server" },
+      ] }] },
+      views: { containerViews: [{ key: "opt", softwareSystemId: "shop", elements: [{ id: "c1" }] }] },
+    }),
+    service_contracts: [
+      { service_key: "billing", container_key: "billing-api", title: "Billing API" },
+      { service_key: "ledger", container_key: "billing-api", title: "Ledger API" },
+    ],
+    areas: [
+      { key: "billing", title: "Invoicing", container_key: "billing-api" }, { key: "orders", title: "Order intake", container_key: "billing-api" },
+    ],
+  }, decision, {
+    label: "Shared keys", diagram_view_key: "opt",
+    deltas: [
+      { op: "adds_container", target: "ledger", container_kind: "service" },
+      { op: "changes_container", target: "billing" },
+      { op: "removes_container", target: "billing-api" },
+      { op: "adds_call", target: "billing", detail: "orders", transport: "http", operation: "create_order" },
+      { op: "changes_call", target: "billing", detail: "billing-api" },
+      { op: "removes_call", target: "billing", detail: "billing-api" },
+      { op: "adds_stream", target: "billing", detail: "invoice.sent" },
+      { op: "moves_area", target: "billing", detail: "billing" },
+      { op: "adds_call", target: "billing", detail: "refunds" },
+    ],
+  });
+  assert.deepEqual([...sharedKeys.impactLines], [
+    "Adds service Ledger", "Changes Web Client", "Removes Billing Server", "Adds call Web Client → Orders (create_order)",
+    "Changes call Web Client → Billing Server", "Removes call Web Client → Billing Server", "Adds event stream Billing (invoice.sent)",
+    "Moves Invoicing to Web Client", "Adds call Web Client → Refunds",
+    "This preview can’t draw the call from Web Client to Orders because Orders isn’t in the model yet.",
+    "This preview can’t draw the call from Web Client to Refunds because Refunds isn’t in the model yet.",
+  ]);
+  assert.deepEqual([...sharedKeys.proposed.elements].map((element) => element.name), ["Ledger"]);
   // Repeated step keys across flows resolve adds_confirmation strictly in the decision's owning flow.
   const repeatedStepSnap = {
     ...snap,

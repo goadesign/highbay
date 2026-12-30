@@ -48,7 +48,7 @@ interface ParsedModelTopology {
 // into ModelViewer overlays and plain-English impact summaries anchored to the
 // same evaluated snapshot.
 export function buildDecisionDiagramPreview(
-  snapshot: Pick<StudioSnapshot, "model_json" | "proposal_view_key" | "services_views" | "system_context_views" | "landscape_views" | "flows" | "areas" | "service_contracts">,
+  snapshot: Pick<StudioSnapshot, "model_json" | "proposal_view_key" | "services_views" | "system_context_views" | "landscape_views" | "flows" | "areas">,
   decision: RevisionDecision,
   option: RevisionOption | undefined,
 ): DecisionDiagramPreview {
@@ -64,15 +64,9 @@ export function buildDecisionDiagramPreview(
   const viewKey = option?.diagram_view_key;
   const ownerKey = viewKey === undefined ? undefined : topology.systemKeyByView.get(viewKey);
 
-  const titleFor = (key: string): string => {
-    const contract = (snapshot.service_contracts ?? []).find((item) => item.container_key === key || item.service_key === key);
-    if (contract !== undefined) return contract.title;
-    const modelName = topology.elementNameByKey.get(key);
-    if (modelName !== undefined) return modelName;
-    const area = (snapshot.areas ?? []).find((item) => item.key === key);
-    if (area !== undefined) return area.title;
-    return humanizeIdentifier(key);
-  };
+  // Container and call changes refer to boxes by Model key. A Goa service or an
+  // area can use the same key for something else, so only the Model names a box.
+  const boxName = (key: string): string => topology.elementNameByKey.get(key) ?? humanizeIdentifier(key);
 
   const decisionFlow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key);
 
@@ -83,7 +77,7 @@ export function buildDecisionDiagramPreview(
         ownerKey,
         decisionFlow,
         snapshot,
-        titleFor,
+        boxName,
         elements,
         relationships,
         diffMarks,
@@ -141,13 +135,13 @@ export function buildDecisionDiagramPreview(
     const missingKeys = [rel.sourceKey, rel.destinationKey]
       .filter((key, index, list) => !endpointAvailable(key) && list.indexOf(key) === index);
     if (missingKeys.length === 0) continue;
-    const missing = missingKeys.map(titleFor);
+    const missing = missingKeys.map(boxName);
     const missingText = new Intl.ListFormat("en").format(missing);
     const verb = missing.length === 1 ? "isn’t" : "aren’t";
     const missingInModel = missingKeys.some((key) => !topology.existingKeys.has(key));
     const where = missingInModel ? "in the model yet" : "in this preview";
     impactLines.push(
-      `This preview can’t draw the call from ${titleFor(rel.sourceKey)} to ${titleFor(rel.destinationKey)} because ${missingText} ${verb} ${where}.`,
+      `This preview can’t draw the call from ${boxName(rel.sourceKey)} to ${boxName(rel.destinationKey)} because ${missingText} ${verb} ${where}.`,
     );
   }
 
@@ -190,8 +184,8 @@ function applyDelta(
     topology: ParsedModelTopology;
     ownerKey: string | undefined;
     decisionFlow: StudioSnapshot["flows"][number] | undefined;
-    snapshot: Pick<StudioSnapshot, "flows" | "areas" | "service_contracts">;
-    titleFor: (key: string) => string;
+    snapshot: Pick<StudioSnapshot, "flows" | "areas">;
+    boxName: (key: string) => string;
     elements: DecisionDiagramPreview["proposed"]["elements"];
     relationships: DecisionDiagramPreview["proposed"]["relationships"];
     diffMarks: Record<string, "added" | "changed" | "removed">;
@@ -202,11 +196,11 @@ function applyDelta(
   },
 ) {
   const {
-    topology, ownerKey, decisionFlow, snapshot, titleFor, elements, relationships, diffMarks, highlighted, impactLines, addedElements, needsOwner,
+    topology, ownerKey, decisionFlow, snapshot, boxName, elements, relationships, diffMarks, highlighted, impactLines, addedElements, needsOwner,
   } = ctx;
   switch (delta.op) {
     case "adds_container": {
-      const name = titleFor(delta.target);
+      const name = boxName(delta.target);
       if (!topology.existingKeys.has(delta.target) && !addedElements.has(delta.target)) {
         const internal = delta.container_kind !== "external";
         addedElements.add(delta.target);
@@ -228,13 +222,13 @@ function applyDelta(
     case "changes_container": {
       diffMarks[delta.target] = "changed";
       highlighted.add(delta.target);
-      impactLines.push(delta.summary ?? `Changes ${titleFor(delta.target)}`);
+      impactLines.push(delta.summary ?? `Changes ${boxName(delta.target)}`);
       break;
     }
     case "removes_container": {
       diffMarks[delta.target] = "removed";
       highlighted.add(delta.target);
-      impactLines.push(delta.summary ?? `Removes ${titleFor(delta.target)}`);
+      impactLines.push(delta.summary ?? `Removes ${boxName(delta.target)}`);
       break;
     }
     case "adds_call": {
@@ -256,8 +250,8 @@ function applyDelta(
         highlighted.add(delta.target);
       }
       const opLabel = delta.operation === undefined ? "" : ` (${delta.operation})`;
-      const destLabel = dest === "" ? "" : ` → ${titleFor(dest)}`;
-      impactLines.push(delta.summary ?? `Adds call ${titleFor(delta.target)}${destLabel}${opLabel}`);
+      const destLabel = dest === "" ? "" : ` → ${boxName(dest)}`;
+      impactLines.push(delta.summary ?? `Adds call ${boxName(delta.target)}${destLabel}${opLabel}`);
       break;
     }
     case "changes_call":
@@ -273,12 +267,13 @@ function applyDelta(
         }
       }
       const verb = mark === "removed" ? "Removes call" : "Changes call";
-      const destLabel = dest === "" ? "" : ` → ${titleFor(dest)}`;
-      impactLines.push(delta.summary ?? `${verb} ${titleFor(delta.target)}${destLabel}`);
+      const destLabel = dest === "" ? "" : ` → ${boxName(dest)}`;
+      impactLines.push(delta.summary ?? `${verb} ${boxName(delta.target)}${destLabel}`);
       break;
     }
     case "adds_stream": {
-      const name = titleFor(delta.target);
+      // A stream's key comes from its contract, so a box with that key can be something else.
+      const name = humanizeIdentifier(delta.target);
       if (!topology.existingKeys.has(delta.target) && !addedElements.has(delta.target)) {
         addedElements.add(delta.target);
         needsOwner.push(name);
@@ -315,11 +310,12 @@ function applyDelta(
     }
     case "moves_area": {
       const dest = delta.detail;
+      const areaTitle = (snapshot.areas ?? []).find((item) => item.key === delta.target)?.title ?? humanizeIdentifier(delta.target);
       if (dest !== undefined && dest !== "") {
         diffMarks[dest] = diffMarks[dest] ?? "changed";
         highlighted.add(dest);
       }
-      impactLines.push(delta.summary ?? `Moves ${titleFor(delta.target)} to ${dest === undefined ? "another service" : titleFor(dest)}`);
+      impactLines.push(delta.summary ?? `Moves ${areaTitle} to ${dest === undefined ? "another service" : boxName(dest)}`);
       break;
     }
   }

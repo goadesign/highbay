@@ -145432,21 +145432,14 @@ var import_react95 = __toESM(require_react(), 1);
 var import_react94 = __toESM(require_react(), 1);
 
 function buildDecisionDiagramPreview(snapshot, decision, option) {
-let topology = parseModelTopology(snapshot.model_json), elements = [], relationships = [], diffMarks = {}, highlighted = /* @__PURE__ */ new Set(), impactLines = [], addedElements = /* @__PURE__ */ new Set(), needsOwner = [], viewKey = option?.diagram_view_key, ownerKey = viewKey === void 0 ? void 0 : topology.systemKeyByView.get(viewKey), titleFor = (key) => {
-let contract = (snapshot.service_contracts ?? []).find((item) => item.container_key === key || item.service_key === key);
-if (contract !== void 0) return contract.title;
-let modelName = topology.elementNameByKey.get(key);
-if (modelName !== void 0) return modelName;
-let area = (snapshot.areas ?? []).find((item) => item.key === key);
-return area !== void 0 ? area.title : humanizeIdentifier(key);
-}, decisionFlow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key);
+let topology = parseModelTopology(snapshot.model_json), elements = [], relationships = [], diffMarks = {}, highlighted = /* @__PURE__ */ new Set(), impactLines = [], addedElements = /* @__PURE__ */ new Set(), needsOwner = [], viewKey = option?.diagram_view_key, ownerKey = viewKey === void 0 ? void 0 : topology.systemKeyByView.get(viewKey), boxName = (key) => topology.elementNameByKey.get(key) ?? humanizeIdentifier(key), decisionFlow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key);
 if (option !== void 0 && (option.deltas ?? []).forEach((delta, index2) => {
 applyDelta(delta, index2, {
 topology,
 ownerKey,
 decisionFlow,
 snapshot,
-titleFor,
+boxName,
 elements,
 relationships,
 diffMarks,
@@ -145479,9 +145472,9 @@ let drawnKeys = viewKey === void 0 ? void 0 : topology.viewElementKeys.get(viewK
 for (let rel of relationships) {
 let missingKeys = [rel.sourceKey, rel.destinationKey].filter((key, index2, list2) => !endpointAvailable(key) && list2.indexOf(key) === index2);
 if (missingKeys.length === 0) continue;
-let missing = missingKeys.map(titleFor), missingText = new Intl.ListFormat("en").format(missing), verb = missing.length === 1 ? "isn\u2019t" : "aren\u2019t", where = missingKeys.some((key) => !topology.existingKeys.has(key)) ? "in the model yet" : "in this preview";
+let missing = missingKeys.map(boxName), missingText = new Intl.ListFormat("en").format(missing), verb = missing.length === 1 ? "isn\u2019t" : "aren\u2019t", where = missingKeys.some((key) => !topology.existingKeys.has(key)) ? "in the model yet" : "in this preview";
 impactLines.push(
-"This preview can\u2019t draw the call from ".concat(titleFor(rel.sourceKey), " to ").concat(titleFor(rel.destinationKey), " because ").concat(missingText, " ").concat(verb, " ").concat(where, ".")
+"This preview can\u2019t draw the call from ".concat(boxName(rel.sourceKey), " to ").concat(boxName(rel.destinationKey), " because ").concat(missingText, " ").concat(verb, " ").concat(where, ".")
 );
 }
 let hasStructuralImpact = elements.length > 0 || relationships.length > 0 || Object.keys(diffMarks).length > 0 || impactLines.length > 0;
@@ -145510,7 +145503,7 @@ topology,
 ownerKey,
 decisionFlow,
 snapshot,
-titleFor,
+boxName,
 elements,
 relationships,
 diffMarks,
@@ -145521,7 +145514,7 @@ needsOwner
 } = ctx;
 switch (delta.op) {
 case "adds_container": {
-let name = titleFor(delta.target);
+let name = boxName(delta.target);
 if (!topology.existingKeys.has(delta.target) && !addedElements.has(delta.target)) {
 let internal = delta.container_kind !== "external";
 addedElements.add(delta.target), internal && needsOwner.push(name), elements.push({
@@ -145537,11 +145530,11 @@ diffMarks[delta.target] = "added", highlighted.add(delta.target), impactLines.pu
 break;
 }
 case "changes_container": {
-diffMarks[delta.target] = "changed", highlighted.add(delta.target), impactLines.push(delta.summary ?? "Changes ".concat(titleFor(delta.target)));
+diffMarks[delta.target] = "changed", highlighted.add(delta.target), impactLines.push(delta.summary ?? "Changes ".concat(boxName(delta.target)));
 break;
 }
 case "removes_container": {
-diffMarks[delta.target] = "removed", highlighted.add(delta.target), impactLines.push(delta.summary ?? "Removes ".concat(titleFor(delta.target)));
+diffMarks[delta.target] = "removed", highlighted.add(delta.target), impactLines.push(delta.summary ?? "Removes ".concat(boxName(delta.target)));
 break;
 }
 case "adds_call": {
@@ -145557,8 +145550,8 @@ technology: delta.transport?.toUpperCase()
 }), diffMarks[relKey] = "added", highlighted.add(relKey), highlighted.add(delta.target), highlighted.add(dest);
 } else
 highlighted.add(delta.target);
-let opLabel = delta.operation === void 0 ? "" : " (".concat(delta.operation, ")"), destLabel = dest === "" ? "" : " \u2192 ".concat(titleFor(dest));
-impactLines.push(delta.summary ?? "Adds call ".concat(titleFor(delta.target)).concat(destLabel).concat(opLabel));
+let opLabel = delta.operation === void 0 ? "" : " (".concat(delta.operation, ")"), destLabel = dest === "" ? "" : " \u2192 ".concat(boxName(dest));
+impactLines.push(delta.summary ?? "Adds call ".concat(boxName(delta.target)).concat(destLabel).concat(opLabel));
 break;
 }
 case "changes_call":
@@ -145567,12 +145560,12 @@ let mark = delta.op === "removes_call" ? "removed" : "changed", dest = delta.det
 highlighted.add(delta.target), dest !== "" && highlighted.add(dest);
 for (let rel of topology.relationships)
 rel.sourceKey === delta.target && (dest === "" || rel.destinationKey === dest) && (diffMarks[rel.key] = mark, highlighted.add(rel.key));
-let verb = mark === "removed" ? "Removes call" : "Changes call", destLabel = dest === "" ? "" : " \u2192 ".concat(titleFor(dest));
-impactLines.push(delta.summary ?? "".concat(verb, " ").concat(titleFor(delta.target)).concat(destLabel));
+let verb = mark === "removed" ? "Removes call" : "Changes call", destLabel = dest === "" ? "" : " \u2192 ".concat(boxName(dest));
+impactLines.push(delta.summary ?? "".concat(verb, " ").concat(boxName(delta.target)).concat(destLabel));
 break;
 }
 case "adds_stream": {
-let name = titleFor(delta.target);
+let name = humanizeIdentifier(delta.target);
 !topology.existingKeys.has(delta.target) && !addedElements.has(delta.target) && (addedElements.add(delta.target), needsOwner.push(name), elements.push({
 key: delta.target,
 name,
@@ -145596,8 +145589,8 @@ impactLines.push(delta.summary ?? "Adds explicit confirmation gate on ".concat(h
 break;
 }
 case "moves_area": {
-let dest = delta.detail;
-dest !== void 0 && dest !== "" && (diffMarks[dest] = diffMarks[dest] ?? "changed", highlighted.add(dest)), impactLines.push(delta.summary ?? "Moves ".concat(titleFor(delta.target), " to ").concat(dest === void 0 ? "another service" : titleFor(dest)));
+let dest = delta.detail, areaTitle = (snapshot.areas ?? []).find((item) => item.key === delta.target)?.title ?? humanizeIdentifier(delta.target);
+dest !== void 0 && dest !== "" && (diffMarks[dest] = diffMarks[dest] ?? "changed", highlighted.add(dest)), impactLines.push(delta.summary ?? "Moves ".concat(areaTitle, " to ").concat(dest === void 0 ? "another service" : boxName(dest)));
 break;
 }
 }
