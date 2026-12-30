@@ -16400,6 +16400,20 @@ test("the proposal editor settles only the observed draft when a write is refuse
     current_answer: { seen_revision: "current", choice: { type: "custom_answer", value: "Immediately" } } };
   const route = { kind: "change", id: "change", proposal: { revision: "current" } };
   const noop = () => {};
+  const base = {
+    draftScope: "project", showEarlierDrafts: true, changeID: "change", draft: { choice: "", words: "" }, availability: "available",
+    revision: { summary: "Dispatch notices", status: "needs_confirmation", request_revision: "current",
+      earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
+    snapshot: { decisions: [{ key: "when", prompt, assessment: openDecisionAssessment, options: [] }], decision_answers: [],
+      decision_removals: [], flows: [], skeptic_findings: [], diagnostics: [], changes: [],
+      services_views: [], system_context_views: [], landscape_views: [] },
+    designUpdates: [], questionsToAnswer: new Set(["when"]), activeNote: null,
+    agreement: { state: "blocked", prominent: false, availability: "unavailable", buildEffect: "start_build",
+      includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
+      coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "change", revision: "current" } },
+    walkFlows: [], overviewAddress: route,
+    designAddress: () => route, onToggleReview: noop,
+  };
   const storageType = window.Storage.prototype;
   const store = storageType.setItem;
   try {
@@ -16424,19 +16438,7 @@ test("the proposal editor settles only the observed draft when a write is refuse
           await React.act(() => button.click());
         }
         try {
-          const props = {
-            draftScope: "project", showEarlierDrafts: true, changeID: "change", draft: { choice: "", words: "" }, availability: "available",
-            revision: { summary: "Dispatch notices", status: "needs_confirmation", request_revision: "current",
-              earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
-            snapshot: { decisions: [{ key: "when", prompt, assessment: openDecisionAssessment, options: [] }], decision_answers: [],
-              decision_removals: [], flows: [], skeptic_findings: [], diagnostics: [], changes: [],
-              services_views: [], system_context_views: [], landscape_views: [] },
-            designUpdates: [], questionsToAnswer: new Set(["when"]), activeNote: null,
-            agreement: { state: "blocked", prominent: false, availability: "unavailable", buildEffect: "start_build",
-              includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
-              coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "change", revision: "current" } },
-            walkFlows: [], overviewAddress: route,
-            designAddress: () => route, onNavigate: (next) => visits.push(next), onToggleReview: noop,
+          const props = { ...base, onNavigate: (next) => visits.push(next),
             onAnswer: async (_question, answer, _next, submitted) => {
               sent.push(answer.value);
               storageType.setItem = store;
@@ -16483,6 +16485,28 @@ test("the proposal editor settles only the observed draft when a write is refuse
         }
       });
     }
+    await t.test("an open preview has its column to itself", async () => {
+      storage.clear();
+      window.Element.prototype.scrollIntoView = noop;
+      const option = { key: "noon", label: "At noon", description: "", deltas: [{ op: "adds_confirmation", target: "send" }] };
+      const root = createRoot(document.getElementById("root"));
+      const press = (label) => React.act(() => Array.from(document.querySelectorAll("button"))
+        .find((item) => item.textContent.trim() === label).click());
+      const work = () => document.querySelector("#architect-work").closest(".stage-rail, .stage-lead").className;
+      try {
+        await React.act(() => root.render(React.createElement(ProposalView, { ...base, onNavigate: noop,
+          snapshot: { ...base.snapshot, decisions: [{ ...base.snapshot.decisions[0], options: [option] }] },
+          architectWork: React.createElement("div", { id: "architect-work" }, "Updating the design") })));
+        assert.equal(work(), "stage-rail");
+        await press("See what changes");
+        assert.equal(document.querySelector(".stage-rail > .overview-pane") !== null, true);
+        assert.equal(work(), "stage-lead", "the preview would cover the Architect's work as it follows the scroll");
+        await press("Back to flow");
+        assert.equal(work(), "stage-rail");
+      } finally {
+        await React.act(() => root.unmount());
+      }
+    });
   } finally {
     Object.assign(globalThis, previous);
     window.close();
@@ -18102,6 +18126,108 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     missingEndpoint.impactLines.some((line) => line.includes("This preview can’t draw the call from Orders API to Missing because Missing isn’t in the model yet.")),
     "missing call endpoint produces an explicit preview message instead of silent omission",
   );
+  // A box, a Goa service and an area can share a key. The words name the box the change refers to.
+  const sharedKeys = deltasMod.buildDecisionDiagramPreview({
+    ...snap,
+    model_json: JSON.stringify({
+      model: { softwareSystems: [{ id: "shop", name: "Shop", containers: [
+        { id: "c1", key: "billing", name: "Web Client", relationships: [
+          { id: "proposed-call-3-billing-orders", key: "reads", sourceId: "c1", destinationId: "c2", transport: "grpc", calls: ["read_bill"] },
+          { id: "r2", key: "proposed-call-10-billing-refunds", sourceId: "c1", destinationId: "c2", transport: "http", calls: ["list_refunds"] },
+        ] }, { id: "c2", key: "billing-api", name: "Billing Server" },
+      ] }] },
+      views: { containerViews: [{ key: "opt", softwareSystemId: "shop", elements: [{ id: "c1" }] }] },
+    }),
+    service_contracts: [
+      { service_key: "billing", container_key: "billing-api", title: "Billing API" },
+      { service_key: "ledger", container_key: "billing-api", title: "Ledger API" },
+    ],
+    areas: [
+      { key: "billing", title: "Invoicing", container_key: "billing-api" }, { key: "orders", title: "Order intake", container_key: "billing-api" },
+    ],
+    pulse_streams: [{ key: "billing-api", topics: {} }],
+  }, decision, {
+    label: "Shared keys", diagram_view_key: "opt",
+    deltas: [
+      { op: "adds_container", target: "ledger", container_kind: "service" },
+      { op: "changes_container", target: "billing" },
+      { op: "removes_container", target: "billing-api" },
+      { op: "adds_call", target: "billing", detail: "orders", transport: "http", operation: "create_order" },
+      { op: "changes_call", target: "billing", detail: "billing-api", transport: "grpc", operation: "read_bill" },
+      { op: "removes_call", target: "billing", detail: "billing-api", operation: "list_refunds" },
+      { op: "adds_stream", target: "billing", detail: "invoice.sent" },
+      { op: "adds_stream", target: "billing", detail: "invoice.paid" },
+      { op: "adds_stream", target: "billing-api", detail: "refund.sent" },
+      { op: "moves_area", target: "billing", detail: "billing" },
+      { op: "adds_call", target: "billing", detail: "refunds" },
+    ],
+  });
+  assert.deepEqual([...sharedKeys.impactLines], [
+    "Adds service Ledger", "Changes Web Client", "Removes Billing Server", "Adds call Web Client → Orders (create_order)",
+    "Changes call Web Client → Billing Server (read_bill, gRPC)", "Removes call Web Client → Billing Server (list_refunds)", "Adds event stream Billing with topics invoice.sent and invoice.paid", "Adds topic refund.sent to event stream Billing Api",
+    "Moves Invoicing to Web Client", "Adds call Web Client → Refunds",
+    "This preview can’t draw the call from Web Client to Orders because Orders isn’t in the model yet.",
+    "This preview can’t draw the call from Web Client to Refunds because Refunds isn’t in the model yet.",
+  ]);
+  assert.deepEqual([...sharedKeys.proposed.elements].map((element) => element.name), ["Ledger", "Billing"]);
+  const streamBox = sharedKeys.proposed.elements[1];
+  assert.ok(!["billing", "billing-api", "c1", "c2"].includes(streamBox.key), "a new stream never takes another box's key");
+  assert.deepEqual([sharedKeys.diffMarks[streamBox.key], sharedKeys.diffMarks.billing, sharedKeys.diffMarks["billing-api"]], ["added", "changed", "removed"]);
+  const savedArrows = ["proposed-call-3-billing-orders", "reads", "proposed-call-10-billing-refunds"];
+  assert.equal(sharedKeys.proposed.relationships.length, 2);
+  for (const arrow of sharedKeys.proposed.relationships) {
+    assert.ok(!savedArrows.includes(arrow.key), "a new call never takes a saved arrow's key or ID");
+    assert.equal(sharedKeys.diffMarks[arrow.key], "added");
+  }
+  // Several arrows can join two boxes, and other boxes can make the same call. Only the arrow that makes the named call is marked.
+  const web = (key, transport, calls, uses = {}) => ({ id: `id-${key}`, key, sourceId: "web", destinationId: "crm", transport, calls, ...uses });
+  const callModel = JSON.stringify({ model: { softwareSystems: [{ id: "shop", name: "Shop", containers: [
+    { id: "web", name: "Web", relationships: [
+      web("reads", "http", ["get_customer"]), web("saves", "http", ["save_note"]),
+      web("finds-http", "http", ["find_order"]), web("finds-grpc", "grpc", ["find_order"]),
+      web("cases", "http", ["open_case", "close_case"]),
+      web("receipts", "http", ["send_receipt"], { publishes: [{ stream: "orders", topics: ["order.paid"] }] }),
+      web("undeclared"), { ...web("reads-ledger", "http", ["get_customer"]), destinationId: "ledger" },
+    ] },
+    { id: "app", name: "App", relationships: [{ ...web("app-reads", "http", ["get_customer"]), sourceId: "app" }] },
+    { id: "crm", name: "CRM" }, { id: "ledger", name: "Ledger" },
+  ] }] } });
+  const change = (operation, transport) => ({ op: "changes_call", target: "web", detail: "crm", operation, transport });
+  const remove = (operation) => ({ op: "removes_call", target: "web", detail: "crm", operation });
+  const add = (operation, transport) => ({ op: "adds_call", target: "web", detail: "crm", operation, transport });
+  for (const [name, deltas, marks, lines, drawn = 0] of [
+    ["the call moves to another transport", [change("get_customer", "grpc")], { reads: "changed" },
+      ["Changes call Web → CRM (get_customer, gRPC)"]],
+    ["the call already uses the named transport beside another", [change("find_order", "grpc")], { "finds-grpc": "changed" },
+      ["Changes call Web → CRM (find_order, gRPC)"]],
+    ["nothing says which of two transports changes", [change("find_order", "mcp")], {},
+      ["Changes call Web → CRM (find_order, MCP). Today the design makes this call over HTTP and gRPC."]],
+    ["the arrow's only call goes", [remove("save_note")], { saves: "removed" }, ["Removes call Web → CRM (save_note)"]],
+    ["another call stays on the arrow", [remove("open_case")], { cases: "changed" }, ["Removes call Web → CRM (open_case)"]],
+    ["every call on the arrow goes", [remove("open_case"), remove("close_case")], { cases: "removed" },
+      ["Removes call Web → CRM (open_case)", "Removes call Web → CRM (close_case)"]],
+    ["events stay on the arrow", [remove("send_receipt")], { receipts: "changed" }, ["Removes call Web → CRM (send_receipt)"]],
+    ["the design has no such call", [remove("merge_customer")], {},
+      ["Removes call Web → CRM (merge_customer). The design doesn’t list this call."]],
+    ["the draft already has the added call", [add("save_note", "http")], { saves: "added" }, ["Adds call Web → CRM (save_note)"]],
+    ["the arrow had another call before the option", [add("open_case", "http"), add("close_case", "grpc")], { cases: "changed" },
+      ["Adds call Web → CRM (open_case)", "Adds call Web → CRM (close_case)"], 1],
+    ["the added call is new on its transport", [add("save_note", "grpc")], {}, ["Adds call Web → CRM (save_note)"], 1],
+  ]) {
+    const preview = deltasMod.buildDecisionDiagramPreview(
+      { ...snap, model_json: callModel }, decision, { label: name, in_draft: false, deltas },
+    );
+    const proposed = new Set([...preview.proposed.relationships].map((arrow) => arrow.key));
+    assert.deepEqual(Object.fromEntries(Object.entries(preview.diffMarks).filter(([key]) => !proposed.has(key))), marks, name);
+    assert.deepEqual([[...preview.impactLines], proposed.size], [lines, drawn], name);
+  }
+  const topicOnly = (inDraft) => deltasMod.buildDecisionDiagramPreview(
+    { ...snap, pulse_streams: [{ key: "svc-billing", topics: {} }] }, decision,
+    { label: "Topic", in_draft: inDraft, deltas: [{ op: "adds_stream", target: "svc-billing", detail: "refund.sent" }] },
+  );
+  assert.deepEqual([topicOnly(false).impactLines[0], topicOnly(true).impactLines[0]],
+    ["Adds topic refund.sent to event stream Billing", "Includes topic refund.sent on event stream Billing"]);
+  assert.equal(topicOnly(false).proposed.elements.length + Object.keys(topicOnly(false).diffMarks).length, 0, "a declared stream is not drawn or marked as new");
   // Repeated step keys across flows resolve adds_confirmation strictly in the decision's owning flow.
   const repeatedStepSnap = {
     ...snap,
@@ -18156,7 +18282,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       `${label}: existing flow without matching step key does not borrow another flow's step owner`);
     assert.ok(
       confirmInAudit.impactLines.every((line) => !line.includes("Confirm card charge") && !line.includes("Confirm order cancel")) &&
-      confirmInAudit.impactLines.some((line) => line.includes("Adds explicit confirmation gate on Confirm")),
+      confirmInAudit.impactLines.some((line) => line === "Asks for confirmation before a new step, “Confirm”"),
       `${label}: fallback impact text must not name another flow's step`,
     );
   }
@@ -18307,6 +18433,19 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     !mobilePreviewHtml.includes("diagram=highbay-option-deadbeef"),
     "DecisionImpactRail previews the option view in a top-layer sheet and Open full Architecture links to a real Architecture view",
   );
+
+  // A change with no place in the diagram opens in the same panel, in words.
+  for (const narrow of [false, true]) {
+    const wordsOnly = renderToStaticMarkup(React.createElement(stepperMod.DecisionImpactRail, {
+      snapshot: snap, decision: snap.decisions[0],
+      option: { ...snap.decisions[0].options[1], diagram_view_key: undefined, deltas: [{ op: "adds_confirmation", target: "step-charge" }] },
+      questionFlow: snap.flows[0], narrow, previewOpen: true, onClosePreview: () => {}, onNavigate: () => {}, fallback: null,
+      designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    }));
+    assert.ok(wordsOnly.includes("Asks for confirmation before “Charge customer card”") && !wordsOnly.includes("data-stub-view")
+      && !wordsOnly.includes("Open full Architecture"), `words-only changes open without a diagram or its link (narrow: ${narrow})`);
+    assert.ok(wordsOnly.includes(narrow ? 'data-variant="center"' : "Back to flow"), "words alone use the small dialog on a phone");
+  }
 
   // 5. ProposalView uses the shared overview frame with lifted DesignStudioHeader and calm Independent review modal action.
   const reviewProps = {
@@ -31455,6 +31594,65 @@ async function renderInspectComponent(entry, exportName, props, options = {}) {
 
 const inspectAddress = (design) => ({ kind: "project-design", design });
 const noopNavigate = () => {};
+
+test("a proposed diagram item shows the option's facts and never saved facts that share its key", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  const key = "orders-container"; // the item the stand-in viewer selects
+  const service = (service_key, container_key, extra = {}) => ({
+    service_key, container_key, title: `${service_key} title`, description: `saved facts of ${service_key}`, transports: ["http"], area_keys: [],
+    owned_state: [], methods: [], types: [], agents: [], agent_tools: [], publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], ...extra,
+  });
+  const client = (target_key, kind) => ({ target_key, kind, doc_symbol: `${kind}.Client`, operations: ["saved_operation"] });
+  const base = {
+    subject_kind: "proposal", flows: [], areas: [], pulse_pools: [], pulse_streams: [],
+    changes: [{ kind: "service", key, title: "Orders", change: "modified", after: "saved change" }],
+    model_json: JSON.stringify({ model: { softwareSystems: [{ id: "s", name: "Shop", containers: [
+      { id: "w", key: "web", name: "Web Client" }, { id: "b", key: "billing", name: "Billing Server" }, { id: "o", key, name: "Order Desk" },
+    ] }] }, views: {} }),
+    service_contracts: [
+      service(key, "elsewhere"), service("web-api", "web", { clients: [client("billing-api", "http"), client(key, "pulse_stream")] }),
+      service("billing-api", "billing"), service("ledger", "elsewhere"),
+    ],
+  };
+  const box = (kind) => ({ elements: [{ key, name: "New Item", kind, description: "from the option" }], relationships: [] });
+  const arrow = (destinationKey) => ({
+    elements: [{ key: "ledger", name: "New Ledger" }],
+    relationships: [{ key, sourceKey: "web", destinationKey, description: "submit", technology: "HTTP" }],
+  });
+  for (const [label, proposed, want, links] of [
+    ["stream sharing a service's key", box("Event stream"), ["Event stream", "New Item", "from the option"], []],
+    ["outside system sharing a stream's key", box("Outside system"), ["Outside system", "New Item"], []],
+    ["arrow between two saved services", arrow("billing"), ["Web Client → Billing Server", "submit", "HTTP", "Billing Server contract"], ["billing-api"]],
+    ["arrow to a new box sharing a service's key", arrow("ledger"), ["Web Client → New Ledger", "submit", "Web Client contract"], ["web-api"]],
+  ]) {
+    const opened = [];
+    const view = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", {
+      embedded: true, scope: "Preview", viewKey: "main", snapshot: base, proposed, onNavigate: noopNavigate,
+      address: (design) => { opened.push(design); return inspectAddress(design); },
+    });
+    try {
+      await act(async () => view.rootElement.querySelector(".mdl-viewer").click());
+      const card = view.rootElement.querySelector(".diagram-card").textContent;
+      for (const text of want) assert.ok(card.includes(text), `${label}: ${text} in ${card}`);
+      assert.doesNotMatch(card, /saved/, label);
+      assert.deepEqual([...new Set(opened.map((design) => design.serviceKey))], links, label);
+    } finally {
+      await view.cleanup();
+    }
+  }
+  // A box the draft already holds keeps its saved details when the option marks it.
+  const marked = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", {
+    embedded: true, scope: "Preview", viewKey: "main", address: inspectAddress, onNavigate: noopNavigate,
+    snapshot: { ...base, service_contracts: [service("orders", key)] }, proposed: { elements: [], relationships: [] }, diffMarks: { [key]: "added" },
+  });
+  try {
+    await act(async () => marked.rootElement.querySelector(".mdl-viewer").click());
+    const card = marked.rootElement.querySelector(".diagram-card").textContent;
+    for (const text of ["Added", "saved facts of orders", "saved change"]) assert.ok(card.includes(text), text);
+  } finally {
+    await marked.cleanup();
+  }
+});
 
 test("empty flows tab shows one explanation and no search chrome", async () => {
   const snapshot = {

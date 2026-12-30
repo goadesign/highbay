@@ -8239,6 +8239,19 @@ async function checkDecisionPreviewResize(tab, wide, narrow, theme, captureDir) 
   if ((await until(tab, previewFocused(rail))).timed_out) {
     throw new Error("answer-receipt: the wide preview did not receive focus");
   }
+  // On a short window the options scroll. The preview stays below the top bar, even at the end of the page.
+  await setViewportAndTheme(tab, { width: wide.width, height: 480 }, theme);
+  const scrolled = await evaluate(tab, `(() => {
+    const before = (${trigger}).getBoundingClientRect().top;
+    document.body.scrollTop = document.body.scrollHeight;
+    return {
+      moved: before - (${trigger}).getBoundingClientRect().top,
+      room: (${rail}).getBoundingClientRect().top - document.querySelector(".workspace-top").getBoundingClientRect().bottom,
+    };
+  })()`);
+  if (scrolled.moved < 40 || scrolled.room < 0) {
+    throw new Error(`answer-receipt: the preview scrolled away from its option: ${JSON.stringify(scrolled)}`);
+  }
   await setViewportAndTheme(tab, narrow, theme);
   if ((await until(tab, previewFocused(sheet))).timed_out) {
     throw new Error("answer-receipt: narrowing did not transfer the preview reader to the sheet");

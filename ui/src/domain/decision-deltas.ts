@@ -29,18 +29,37 @@ export interface DecisionDiagramPreview {
   readonly hasStructuralImpact: boolean;
 }
 
+// OptionStream is one event stream an option adds topics to.
+interface OptionStream {
+  readonly topics: string[];
+  // declared is true when the evaluated design already has the stream.
+  readonly declared: boolean;
+  // first is the change whose line describes every topic.
+  readonly first: StudioProposedDelta;
+}
+
+// ModelArrow is one relationship the evaluated design already draws.
+interface ModelArrow {
+  readonly key: string;
+  readonly sourceKey: string;
+  readonly destinationKey: string;
+  // transport is how the source makes every call on this arrow, when declared.
+  readonly transport?: string;
+  readonly calls: readonly string[];
+  // carriesPulse is true when the arrow also stands for events or jobs.
+  readonly carriesPulse: boolean;
+}
+
+const TRANSPORT_NAMES: Readonly<Record<string, string>> = { grpc: "gRPC", http: "HTTP", mcp: "MCP" };
+
 interface ParsedModelTopology {
   // systemKeyByView names the system each Services view describes. The server
   // leaves it out of the proposal view when no single system owns the services.
   readonly systemKeyByView: ReadonlyMap<string, string>;
   readonly elementNameByKey: ReadonlyMap<string, string>;
   readonly existingKeys: ReadonlySet<string>;
-  readonly relationships: readonly {
-    key: string;
-    sourceKey: string;
-    destinationKey: string;
-    description?: string;
-  }[];
+  readonly keyByID: ReadonlyMap<string, string>;
+  readonly relationships: readonly ModelArrow[];
   readonly viewElementKeys: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
@@ -48,7 +67,7 @@ interface ParsedModelTopology {
 // into ModelViewer overlays and plain-English impact summaries anchored to the
 // same evaluated snapshot.
 export function buildDecisionDiagramPreview(
-  snapshot: Pick<StudioSnapshot, "model_json" | "proposal_view_key" | "services_views" | "system_context_views" | "landscape_views" | "flows" | "areas" | "service_contracts">,
+  snapshot: Pick<StudioSnapshot, "model_json" | "proposal_view_key" | "services_views" | "system_context_views" | "landscape_views" | "flows" | "areas" | "pulse_streams">,
   decision: RevisionDecision,
   option: RevisionOption | undefined,
 ): DecisionDiagramPreview {
@@ -64,17 +83,33 @@ export function buildDecisionDiagramPreview(
   const viewKey = option?.diagram_view_key;
   const ownerKey = viewKey === undefined ? undefined : topology.systemKeyByView.get(viewKey);
 
-  const titleFor = (key: string): string => {
-    const contract = (snapshot.service_contracts ?? []).find((item) => item.container_key === key || item.service_key === key);
-    if (contract !== undefined) return contract.title;
-    const modelName = topology.elementNameByKey.get(key);
-    if (modelName !== undefined) return modelName;
-    const area = (snapshot.areas ?? []).find((item) => item.key === key);
-    if (area !== undefined) return area.title;
-    return humanizeIdentifier(key);
-  };
+  // Container and call changes refer to boxes by Model key. A Goa service or an
+  // area can use the same key for something else, so only the Model names a box.
+  const boxName = (key: string): string => topology.elementNameByKey.get(key) ?? humanizeIdentifier(key);
 
   const decisionFlow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key);
+  // One entry per stream the option names, however many topics it adds.
+  const streams = new Map<string, OptionStream>();
+  for (const delta of option?.deltas ?? []) {
+    if (delta.op !== "adds_stream" || delta.detail === undefined) continue;
+    const stream = streams.get(delta.target) ?? {
+      topics: [], first: delta,
+      declared: (snapshot.pulse_streams ?? []).some((item) => item.key === delta.target),
+    };
+    stream.topics.push(delta.detail);
+    streams.set(delta.target, stream);
+  }
+
+  // freeKey returns base, or base with a number, so that a box or call this
+  // preview adds never shares a key with the Model or another part of the option.
+  const targets = new Set((option?.deltas ?? []).flatMap((delta) =>
+    delta.op === "adds_stream" ? [] : [delta.target, delta.detail]));
+  const freeKey = (base: string): string => {
+    let key = base;
+    for (let copy = 2; topology.existingKeys.has(key) || topology.keyByID.has(key)
+      || targets.has(key) || Object.hasOwn(diffMarks, key); copy++) key = `${base} (${copy})`;
+    return key;
+  };
 
   if (option !== undefined) {
     (option.deltas ?? []).forEach((delta, index) => {
@@ -83,7 +118,11 @@ export function buildDecisionDiagramPreview(
         ownerKey,
         decisionFlow,
         snapshot,
-        titleFor,
+        streams,
+        inDraft: option.in_draft,
+        deltas: option.deltas,
+        boxName,
+        freeKey,
         elements,
         relationships,
         diffMarks,
@@ -93,6 +132,21 @@ export function buildDecisionDiagramPreview(
         needsOwner,
       });
     });
+  }
+
+  // Nothing ties a stream's key to a Model box. Draw a new stream as its own box
+  // under a key that no box, call or mark uses. A declared stream stays text.
+  for (const [streamKey, stream] of streams) {
+    if (stream.declared) continue;
+    const key = freeKey(streamKey);
+    const name = humanizeIdentifier(streamKey);
+    needsOwner.push(name);
+    elements.push({
+      key, name, kind: "Event stream", tags: ["Event stream"],
+      description: `${stream.topics.length === 1 ? "Topic" : "Topics"} ${stream.topics.join(", ")}`, parentKey: ownerKey,
+    });
+    diffMarks[key] = "added";
+    highlighted.add(key);
   }
 
   // Anchor highlight to the decision's owning flow/step when no structural delta targets a specific element.
@@ -141,13 +195,13 @@ export function buildDecisionDiagramPreview(
     const missingKeys = [rel.sourceKey, rel.destinationKey]
       .filter((key, index, list) => !endpointAvailable(key) && list.indexOf(key) === index);
     if (missingKeys.length === 0) continue;
-    const missing = missingKeys.map(titleFor);
+    const missing = missingKeys.map(boxName);
     const missingText = new Intl.ListFormat("en").format(missing);
     const verb = missing.length === 1 ? "isn’t" : "aren’t";
     const missingInModel = missingKeys.some((key) => !topology.existingKeys.has(key));
     const where = missingInModel ? "in the model yet" : "in this preview";
     impactLines.push(
-      `This preview can’t draw the call from ${titleFor(rel.sourceKey)} to ${titleFor(rel.destinationKey)} because ${missingText} ${verb} ${where}.`,
+      `This preview can’t draw the call from ${boxName(rel.sourceKey)} to ${boxName(rel.destinationKey)} because ${missingText} ${verb} ${where}.`,
     );
   }
 
@@ -183,6 +237,25 @@ export function findContainingViewKey(
   return currentViewKey;
 }
 
+// callArrows returns the arrows that make the call a change names. The evaluator
+// checks the same caller, target and operation when the option is applied.
+function callArrows(topology: ParsedModelTopology, delta: StudioProposedDelta): readonly ModelArrow[] {
+  return topology.relationships.filter((arrow) => arrow.sourceKey === delta.target &&
+    arrow.destinationKey === delta.detail && delta.operation !== undefined && arrow.calls.includes(delta.operation));
+}
+
+// wholeArrowMark marks an arrow added or removed when the option adds or removes
+// everything it stands for. An arrow that keeps another call, event or job only changes.
+function wholeArrowMark(
+  arrow: ModelArrow, op: "adds_call" | "removes_call", deltas: readonly StudioProposedDelta[],
+): "added" | "changed" | "removed" {
+  const whole = !arrow.carriesPulse && arrow.calls.every((call) => deltas.some((delta) =>
+    delta.op === op && delta.target === arrow.sourceKey && delta.detail === arrow.destinationKey &&
+    delta.operation === call && (op === "removes_call" || delta.transport === arrow.transport)));
+  if (!whole) return "changed";
+  return op === "adds_call" ? "added" : "removed";
+}
+
 function applyDelta(
   delta: StudioProposedDelta,
   index: number,
@@ -190,8 +263,12 @@ function applyDelta(
     topology: ParsedModelTopology;
     ownerKey: string | undefined;
     decisionFlow: StudioSnapshot["flows"][number] | undefined;
-    snapshot: Pick<StudioSnapshot, "flows" | "areas" | "service_contracts">;
-    titleFor: (key: string) => string;
+    snapshot: Pick<StudioSnapshot, "flows" | "areas">;
+    streams: ReadonlyMap<string, OptionStream>;
+    inDraft: boolean;
+    deltas: readonly StudioProposedDelta[];
+    boxName: (key: string) => string;
+    freeKey: (base: string) => string;
     elements: DecisionDiagramPreview["proposed"]["elements"];
     relationships: DecisionDiagramPreview["proposed"]["relationships"];
     diffMarks: Record<string, "added" | "changed" | "removed">;
@@ -202,11 +279,11 @@ function applyDelta(
   },
 ) {
   const {
-    topology, ownerKey, decisionFlow, snapshot, titleFor, elements, relationships, diffMarks, highlighted, impactLines, addedElements, needsOwner,
+    topology, ownerKey, decisionFlow, snapshot, streams, inDraft, deltas, boxName, freeKey, elements, relationships, diffMarks, highlighted, impactLines, addedElements, needsOwner,
   } = ctx;
   switch (delta.op) {
     case "adds_container": {
-      const name = titleFor(delta.target);
+      const name = boxName(delta.target);
       if (!topology.existingKeys.has(delta.target) && !addedElements.has(delta.target)) {
         const internal = delta.container_kind !== "external";
         addedElements.add(delta.target);
@@ -228,25 +305,34 @@ function applyDelta(
     case "changes_container": {
       diffMarks[delta.target] = "changed";
       highlighted.add(delta.target);
-      impactLines.push(delta.summary ?? `Changes ${titleFor(delta.target)}`);
+      impactLines.push(delta.summary ?? `Changes ${boxName(delta.target)}`);
       break;
     }
     case "removes_container": {
       diffMarks[delta.target] = "removed";
       highlighted.add(delta.target);
-      impactLines.push(delta.summary ?? `Removes ${titleFor(delta.target)}`);
+      impactLines.push(delta.summary ?? `Removes ${boxName(delta.target)}`);
       break;
     }
     case "adds_call": {
       const dest = delta.detail ?? "";
-      if (dest !== "") {
-        const relKey = `proposed-call-${index}-${delta.target}-${dest}`;
+      // A draft that already holds this option has the arrow. Mark it, not a copy.
+      const existing = callArrows(topology, delta).filter((arrow) => arrow.transport === delta.transport);
+      if (existing.length > 0) {
+        for (const arrow of existing) {
+          diffMarks[arrow.key] = wholeArrowMark(arrow, delta.op, deltas);
+          highlighted.add(arrow.key);
+        }
+        highlighted.add(delta.target);
+        highlighted.add(dest);
+      } else if (dest !== "") {
+        const relKey = freeKey(`proposed-call-${index}-${delta.target}-${dest}`);
         relationships.push({
           key: relKey,
           sourceKey: delta.target,
           destinationKey: dest,
           description: delta.summary ?? delta.operation ?? "Calls",
-          technology: delta.transport?.toUpperCase(),
+          technology: delta.transport === undefined ? undefined : TRANSPORT_NAMES[delta.transport],
         });
         diffMarks[relKey] = "added";
         highlighted.add(relKey);
@@ -256,45 +342,54 @@ function applyDelta(
         highlighted.add(delta.target);
       }
       const opLabel = delta.operation === undefined ? "" : ` (${delta.operation})`;
-      const destLabel = dest === "" ? "" : ` → ${titleFor(dest)}`;
-      impactLines.push(delta.summary ?? `Adds call ${titleFor(delta.target)}${destLabel}${opLabel}`);
+      const destLabel = dest === "" ? "" : ` → ${boxName(dest)}`;
+      impactLines.push(delta.summary ?? `Adds call ${boxName(delta.target)}${destLabel}${opLabel}`);
       break;
     }
-    case "changes_call":
-    case "removes_call": {
-      const mark = delta.op === "removes_call" ? "removed" : "changed";
+    case "changes_call": {
       const dest = delta.detail ?? "";
+      const arrows = callArrows(topology, delta);
+      const named = arrows.filter((arrow) => arrow.transport === delta.transport);
+      const transports = [...new Set(arrows.map((arrow) => arrow.transport))];
+      // The named transport is the one the call has afterwards. When the design
+      // makes the call in several other ways, nothing says which of them changes.
+      const changed = named.length > 0 ? named : transports.length === 1 ? arrows : [];
       highlighted.add(delta.target);
-      if (dest !== "") highlighted.add(dest);
-      for (const rel of topology.relationships) {
-        if (rel.sourceKey === delta.target && (dest === "" || rel.destinationKey === dest)) {
-          diffMarks[rel.key] = mark;
-          highlighted.add(rel.key);
-        }
+      highlighted.add(dest);
+      for (const arrow of changed) {
+        diffMarks[arrow.key] = "changed";
+        highlighted.add(arrow.key);
       }
-      const verb = mark === "removed" ? "Removes call" : "Changes call";
-      const destLabel = dest === "" ? "" : ` → ${titleFor(dest)}`;
-      impactLines.push(delta.summary ?? `${verb} ${titleFor(delta.target)}${destLabel}`);
+      const today = transports.map((item) => item === undefined ? "a transport it doesn’t name" : TRANSPORT_NAMES[item] ?? item);
+      const call = [delta.operation, delta.transport === undefined ? undefined : TRANSPORT_NAMES[delta.transport]]
+        .filter((part) => part !== undefined).join(", ");
+      const note = arrows.length === 0 ? ". The design doesn’t list this call."
+        : changed.length === 0 ? `. Today the design makes this call over ${new Intl.ListFormat("en").format(today)}.` : "";
+      impactLines.push(delta.summary ?? `Changes call ${boxName(delta.target)} → ${boxName(dest)} (${call})${note}`);
+      break;
+    }
+    case "removes_call": {
+      const dest = delta.detail ?? "";
+      const arrows = callArrows(topology, delta);
+      highlighted.add(delta.target);
+      highlighted.add(dest);
+      for (const arrow of arrows) {
+        diffMarks[arrow.key] = wholeArrowMark(arrow, delta.op, deltas);
+        highlighted.add(arrow.key);
+      }
+      const note = arrows.length === 0 ? ". The design doesn’t list this call." : "";
+      impactLines.push(delta.summary ?? `Removes call ${boxName(delta.target)} → ${boxName(dest)} (${delta.operation})${note}`);
       break;
     }
     case "adds_stream": {
-      const name = titleFor(delta.target);
-      if (!topology.existingKeys.has(delta.target) && !addedElements.has(delta.target)) {
-        addedElements.add(delta.target);
-        needsOwner.push(name);
-        elements.push({
-          key: delta.target,
-          name,
-          kind: "Event stream",
-          tags: ["Event stream"],
-          description: delta.summary ?? (delta.detail === undefined ? undefined : `Topic ${delta.detail}`),
-          parentKey: ownerKey,
-        });
-      }
-      diffMarks[delta.target] = "added";
-      highlighted.add(delta.target);
-      const topic = delta.detail === undefined ? "" : ` (${delta.detail})`;
-      impactLines.push(delta.summary ?? `Adds event stream ${name}${topic}`);
+      const added = streams.get(delta.target);
+      if (added?.first !== delta) break;
+      const topics = `${added.topics.length === 1 ? "topic" : "topics"} ${new Intl.ListFormat("en").format(added.topics)}`;
+      const name = humanizeIdentifier(delta.target);
+      impactLines.push(!added.declared ? `Adds event stream ${name} with ${topics}`
+        // The draft already holds this option, so it can't tell which came first.
+        : inDraft ? `Includes ${topics} on event stream ${name}`
+        : `Adds ${topics} to event stream ${name}`);
       break;
     }
     case "adds_confirmation": {
@@ -307,19 +402,21 @@ function applyDelta(
           diffMarks[area.container_key] = diffMarks[area.container_key] ?? "changed";
           highlighted.add(area.container_key);
         }
-        impactLines.push(delta.summary ?? `Adds explicit confirmation before “${step.summary}”`);
+        impactLines.push(delta.summary ?? `Asks for confirmation before “${step.summary}”`);
         return;
       }
-      impactLines.push(delta.summary ?? `Adds explicit confirmation gate on ${humanizeIdentifier(delta.target)}`);
+      // An option can confirm a step that it adds, which this flow doesn't hold yet.
+      impactLines.push(delta.summary ?? `Asks for confirmation before a new step, “${humanizeIdentifier(delta.target)}”`);
       break;
     }
     case "moves_area": {
       const dest = delta.detail;
+      const areaTitle = (snapshot.areas ?? []).find((item) => item.key === delta.target)?.title ?? humanizeIdentifier(delta.target);
       if (dest !== undefined && dest !== "") {
         diffMarks[dest] = diffMarks[dest] ?? "changed";
         highlighted.add(dest);
       }
-      impactLines.push(delta.summary ?? `Moves ${titleFor(delta.target)} to ${dest === undefined ? "another service" : titleFor(dest)}`);
+      impactLines.push(delta.summary ?? `Moves ${areaTitle} to ${dest === undefined ? "another service" : boxName(dest)}`);
       break;
     }
   }
@@ -327,9 +424,9 @@ function applyDelta(
 
 function parseModelTopology(json: string): ParsedModelTopology {
   const existingKeys = new Set<string>();
-  const idToKey = new Map<string, string>();
+  const keyByID = new Map<string, string>();
   const elementNameByKey = new Map<string, string>();
-  const relationships: { key: string; sourceKey: string; destinationKey: string; description?: string }[] = [];
+  const relationships: ModelArrow[] = [];
   const viewElementKeys = new Map<string, Set<string>>();
   const systemKeyByView = new Map<string, string>();
 
@@ -337,20 +434,20 @@ function parseModelTopology(json: string): ParsedModelTopology {
   try {
     design = JSON.parse(json);
   } catch {
-    return { systemKeyByView, elementNameByKey, existingKeys, relationships, viewElementKeys };
+    return { systemKeyByView, elementNameByKey, existingKeys, keyByID, relationships, viewElementKeys };
   }
   if (!isRecord(design) || !isRecord(design.model)) {
-    return { systemKeyByView, elementNameByKey, existingKeys, relationships, viewElementKeys };
+    return { systemKeyByView, elementNameByKey, existingKeys, keyByID, relationships, viewElementKeys };
   }
 
-  const rawRels: { key: string; sourceId: string; destId: string; description?: string }[] = [];
+  const rawRels: (Omit<ModelArrow, "sourceKey" | "destinationKey"> & { sourceId: string; destId: string })[] = [];
   const collect = (item: Record<string, unknown>) => {
     const id = typeof item.id === "string" ? item.id : undefined;
     const key = typeof item.key === "string" && item.key !== "" ? item.key : id;
     const name = typeof item.name === "string" && item.name.trim() !== "" ? item.name.trim() : undefined;
     if (key !== undefined) existingKeys.add(key);
     if (key !== undefined && name !== undefined) elementNameByKey.set(key, name);
-    if (id !== undefined && key !== undefined) idToKey.set(id, key);
+    if (id !== undefined && key !== undefined) keyByID.set(id, key);
     if (Array.isArray(item.relationships)) {
       for (const edge of item.relationships) {
         if (!isRecord(edge)) continue;
@@ -359,13 +456,16 @@ function parseModelTopology(json: string): ParsedModelTopology {
         const sourceId = typeof edge.sourceId === "string" ? edge.sourceId : id;
         const destId = typeof edge.destinationId === "string" ? edge.destinationId : undefined;
         if (edgeKey !== undefined) existingKeys.add(edgeKey);
-        if (edgeID !== undefined && edgeKey !== undefined) idToKey.set(edgeID, edgeKey);
+        if (edgeID !== undefined && edgeKey !== undefined) keyByID.set(edgeID, edgeKey);
         if (edgeKey !== undefined && sourceId !== undefined && destId !== undefined) {
           rawRels.push({
             key: edgeKey,
             sourceId,
             destId,
-            description: typeof edge.description === "string" ? edge.description : undefined,
+            transport: typeof edge.transport === "string" && edge.transport !== "" ? edge.transport : undefined,
+            calls: Array.isArray(edge.calls) ? edge.calls.filter((call) => typeof call === "string") : [],
+            carriesPulse: [edge.publishes, edge.subscribes, edge.dispatches, edge.processes]
+              .some((uses) => Array.isArray(uses) && uses.length > 0),
           });
         }
       }
@@ -391,12 +491,11 @@ function parseModelTopology(json: string): ParsedModelTopology {
     }
   }
 
-  for (const rel of rawRels) {
+  for (const { sourceId, destId, ...rel } of rawRels) {
     relationships.push({
-      key: rel.key,
-      sourceKey: idToKey.get(rel.sourceId) ?? rel.sourceId,
-      destinationKey: idToKey.get(rel.destId) ?? rel.destId,
-      description: rel.description,
+      ...rel,
+      sourceKey: keyByID.get(sourceId) ?? sourceId,
+      destinationKey: keyByID.get(destId) ?? destId,
     });
   }
 
@@ -409,19 +508,19 @@ function parseModelTopology(json: string): ParsedModelTopology {
         if (Array.isArray(view.elements)) {
           for (const ref of view.elements) {
             if (isRecord(ref) && typeof ref.id === "string") {
-              keys.add(idToKey.get(ref.id) ?? ref.id);
+              keys.add(keyByID.get(ref.id) ?? ref.id);
             }
           }
         }
         viewElementKeys.set(view.key, keys);
         if (typeof view.softwareSystemId === "string" && view.softwareSystemId !== "") {
-          systemKeyByView.set(view.key, idToKey.get(view.softwareSystemId) ?? view.softwareSystemId);
+          systemKeyByView.set(view.key, keyByID.get(view.softwareSystemId) ?? view.softwareSystemId);
         }
       }
     }
   }
 
-  return { systemKeyByView, elementNameByKey, existingKeys, relationships, viewElementKeys };
+  return { systemKeyByView, elementNameByKey, existingKeys, keyByID, relationships, viewElementKeys };
 }
 
 function containerKindLabel(kind: StudioProposedDelta["container_kind"]): string {

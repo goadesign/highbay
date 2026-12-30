@@ -518,6 +518,9 @@ button.workspace-link:disabled {
   min-inline-size: 0;
 }
 
+/* An option's preview stays in view to the end of the page, over the padding there. */
+.stage-rail:has(> .overview-pane) { align-self: stretch; margin-block-end: -56px; }
+
 .section-heading {
   display: flex;
   flex-wrap: wrap;
@@ -692,6 +695,7 @@ body {
 
 @container workspace (max-width: 860px) {
   .workspace-main[data-layout="split"] { grid-template-columns: minmax(0, 1fr); gap: var(--s7); }
+  .workspace-main[data-layout="split"] > .stage-rail { margin-block-end: 0; }
   .workspace-main[data-layout="split"]:has([data-primary-decision="true"]) > .stage-rail { order: -1; }
   .workspace-main[data-question]:has(> .stage-rail[aria-label="Submitted request"]) { row-gap: var(--s4); }
   .workspace-main[data-question] > .stage-rail[aria-label="Submitted request"] { order: -1; }

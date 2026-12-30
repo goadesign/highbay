@@ -248,6 +248,8 @@ export function ProposalView({
     ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option)
     : undefined;
   const previewOpen = previewOption !== undefined;
+  // The preview follows the scroll in its column. Nothing else may sit there for it to cover.
+  const previewBeside = previewOpen && !narrow;
   const questionFlowKey = activeQuestion?.decision?.flow_key;
   const questionFlow = questionFlowKey === undefined ? undefined
     : snapshot.flows.find((item) => item.key === questionFlowKey);
@@ -899,7 +901,7 @@ export function ProposalView({
             </section>
           )}
           {receiptNotice === undefined ? agreementLeads ? null : agreementBlock : questionCard === null ? receiptNotice : null}
-          {questionRail ? null : architectWork}
+          {questionRail && !previewBeside ? null : architectWork}
         </StageLead>
         {detail !== undefined || reviewOpen ? (
           <div className="dp-slot">{detailPane(previewOpen ? "the architecture impact" : questionRail && questionFlow !== undefined ? questionFlow.title : "your request")}</div>
@@ -920,7 +922,7 @@ export function ProposalView({
               onNavigate={onNavigate}
               fallback={original}
             />
-            {architectWork}
+            {previewBeside ? null : architectWork}
           </StageRail>
         ) : (
           <StageRail label="Your request">

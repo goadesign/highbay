@@ -254,7 +254,7 @@ func populateOptionDiagramViews(
 			option := *originalOption
 			option.DiagramViewKey = nil
 			scope, drawable := optionDiagramScope(
-				originalDecision, originalOption, index, areas, flows, paths, nodeSystem, systemID,
+				originalDecision, originalOption, index, areas, flows, snapshot.PulseStreams, paths, nodeSystem, systemID,
 			)
 			if drawable {
 				sig := syntheticContainerViewSignature(systemID, scope)
@@ -294,6 +294,7 @@ func optionDiagramScope(
 	index studioDiagramIndex,
 	areas map[string]string,
 	flows map[string]*genhighbay.StudioFlow,
+	streams []*genhighbay.StudioPulseStream,
 	paths map[string]map[string][]*genhighbay.TraceTick,
 	nodeSystem map[string]string,
 	systemID string,
@@ -322,27 +323,17 @@ func optionDiagramScope(
 			}
 		case "changes_container", "removes_container":
 			scope.addNode(index.nodes[delta.Target].id)
-		case "adds_call":
+		case "adds_call", "changes_call", "removes_call":
 			scope.addNode(index.nodes[delta.Target].id)
 			if dest := studioValue(delta.Detail); dest != "" {
 				scope.addNode(index.nodes[dest].id)
 			}
-		case "changes_call", "removes_call":
-			sourceID := index.nodes[delta.Target].id
-			scope.addNode(sourceID)
-			if dest := studioValue(delta.Detail); dest != "" {
-				scope.addNode(index.nodes[dest].id)
-			} else if sourceID != "" {
-				for _, edge := range index.edges {
-					if edge.SourceID == sourceID {
-						scope.addEdge(edge)
-					}
-				}
-			}
 		case "adds_stream":
-			if node := index.nodes[delta.Target]; node.id != "" {
-				scope.addNode(node.id)
-			} else {
+			// No contract ties a stream's key to a Model box, so a box with that
+			// key stays out. Only a stream the design doesn't declare is drawn.
+			if !slices.ContainsFunc(streams, func(stream *genhighbay.StudioPulseStream) bool {
+				return stream.Key == delta.Target
+			}) {
 				addsNew = true
 				addsInternal = true
 			}

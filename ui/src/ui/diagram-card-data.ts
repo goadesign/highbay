@@ -25,10 +25,15 @@ export interface SelectionRelation {
 }
 
 export interface SelectionRecord {
+  // origin says whether the design already holds this item or only the option
+  // in the preview adds it. Saved services, calls and flows never describe a
+  // proposed item, even one that shares their key.
+  readonly origin: "saved" | "proposed";
   readonly kind: string;
   readonly name?: string;
   readonly description?: string;
   readonly technology?: string;
+  // On a proposed arrow, fromKey and toKey are set only for boxes in the Model.
   readonly fromKey?: string;
   readonly fromName?: string;
   readonly toKey?: string;
@@ -96,28 +101,15 @@ export function selectionRecord(
   key: string,
   proposed?: ModelViewerProps["proposed"],
 ): SelectionRecord | undefined {
-  if (proposed !== undefined) {
-    const propEl = proposed.elements.find((item) => item.key === key);
-    if (propEl !== undefined) {
-      return {
-        kind: propEl.kind ?? "Proposed service",
-        name: propEl.name,
-        description: propEl.description,
-        technology: propEl.technology,
-      };
-    }
-    const propRel = proposed.relationships.find((item) => item.key === key);
-    if (propRel !== undefined) {
-      return {
-        kind: "Proposed relationship",
-        description: propRel.description,
-        technology: propRel.technology,
-        fromKey: propRel.sourceKey,
-        fromName: propRel.sourceKey,
-        toKey: propRel.destinationKey,
-        toName: propRel.destinationKey,
-      };
-    }
+  const proposedBox = proposed?.elements.find((item) => item.key === key);
+  if (proposedBox !== undefined) {
+    return {
+      origin: "proposed",
+      kind: proposedBox.kind ?? "Proposed service",
+      name: proposedBox.name,
+      description: proposedBox.description,
+      technology: proposedBox.technology,
+    };
   }
   let design: unknown;
   try {
@@ -148,12 +140,34 @@ export function selectionRecord(
       }
     }
   }
+  const proposedArrow = proposed?.relationships.find((item) => item.key === key);
+  if (proposedArrow !== undefined) {
+    const end = (endKey: string): { key?: string; name: string } => {
+      const added = proposed?.elements.find((item) => item.key === endKey);
+      if (added !== undefined) return { name: added.name };
+      const id = [...keysByID].find(([, itemKey]) => itemKey === endKey)?.[0];
+      return id === undefined ? { name: endKey } : { key: endKey, name: namesByID.get(id) ?? endKey };
+    };
+    const from = end(proposedArrow.sourceKey);
+    const to = end(proposedArrow.destinationKey);
+    return {
+      origin: "proposed",
+      kind: "Proposed relationship",
+      description: proposedArrow.description,
+      technology: proposedArrow.technology,
+      fromKey: from.key,
+      fromName: from.name,
+      toKey: to.key,
+      toName: to.name,
+    };
+  }
   for (const { item, isRelationship } of all) {
     if ((item.key ?? item.id) !== key) continue;
     if (isRelationship) {
       const fromID = typeof item.sourceId === "string" ? item.sourceId : undefined;
       const toID = typeof item.destinationId === "string" ? item.destinationId : undefined;
       return {
+        origin: "saved",
         kind: "Relationship",
         description: typeof item.description === "string" ? item.description : undefined,
         technology: typeof item.technology === "string" ? item.technology : undefined,
@@ -203,6 +217,7 @@ export function selectionRecord(
             : tags.includes("Software System") ? "System"
               : "Service";
     return {
+      origin: "saved",
       kind,
       name: typeof item.name === "string" ? item.name : undefined,
       description: typeof item.description === "string" ? item.description : undefined,
