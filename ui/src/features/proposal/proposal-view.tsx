@@ -79,7 +79,7 @@ interface ProposalViewProps {
   boundary?: React.ReactNode;
   privateSources?: React.ReactNode;
   availability: WorkspaceActionAvailability;
-  error: string | null;
+  error: React.ReactNode;
   // errorDetails is a server's own output for error, behind Technical details.
   errorDetails?: string;
   draft: StoredProposalAnswer;
@@ -265,12 +265,18 @@ export function ProposalView({
   const designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" ||
     item.kind === "architecture_evidence" ||
     item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example");
+  const designCheckBlockers = designChecks.length === 0 ? [] : [
+    ...designChecks,
+    ...blockers.filter((item) => item.kind === "dependencies_unavailable"),
+  ];
   const onlyEvaluation = blockers.length > 0 &&
     blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
-  // A queued edit or request holds Agreement without replacing the evaluated proposal.
-  const onlyPendingUpdates = blockers.length === 1 && blockers[0].kind === "pending_design_updates";
+  // A queued edit holds Agreement and can coexist with other holds while the owner reads the proposal.
+  const reviewBlockers = blockers.filter(({ kind }) => kind !== "pending_design_updates");
+  const onlyReviewOrEditHolds = blockers.length > 0 &&
+    (reviewBlockers.length === 0 || onlyReviewHolds(reviewBlockers));
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" ||
-    onlyEvaluation || onlyPendingUpdates || onlyReviewHolds(blockers) || agreement.admission?.message !== undefined);
+    onlyEvaluation || onlyReviewOrEditHolds || agreement.admission?.message !== undefined);
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
   const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
@@ -661,8 +667,11 @@ export function ProposalView({
       );
     }
     if (kind === "checks") {
-      return <ProposalDesignChecks key={kind} blockers={designChecks} snapshot={snapshot} documentEdits={documentEdits}
-        address={designAddress} onNavigate={onNavigate} returnTo={returnTo} returnFocusTo={opener} onClose={closeDetail} />;
+      const changes = snapshot.dependency_changes;
+      return <ProposalDesignChecks key={kind} blockers={designCheckBlockers} snapshot={snapshot} documentEdits={documentEdits}
+        address={designAddress} onNavigate={onNavigate}
+        onRetryDependencies={changes?.kind === "unavailable" && changes.can_retry ? agreement.onRefreshProposal : undefined}
+        returnTo={returnTo} returnFocusTo={opener} onClose={closeDetail} />;
     }
     return null;
   };

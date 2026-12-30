@@ -51,8 +51,15 @@ var _ = Service("orders", func() {
 		"go.mod": "module example.com/studio\n",
 		file:     second,
 	})
+	record.dependencyReview, err = cp.readDependencyChangesAt(
+		t.Context(), cp.currentWorkspaceDir(), record.designCommit, record.madeFrom,
+	)
+	require.NoError(t, err)
 	next := *record.card
-	next.RequestRevision, err = computeCanonicalRevisionWithDeps(&next, record.owner, record.designCommit, record.designDeps)
+	next.RequestRevision, err = computeCanonicalRevisionWithEvidence(
+		&next, record.owner, record.designCommit, record.designDeps, record.stories, nil,
+		record.dependencyReview, record.architectureReview.revisionIdentity(record.baselineCommit),
+	)
 	require.NoError(t, err)
 	record.card = &next
 	record.rememberDesign(prior)

@@ -250,6 +250,8 @@ type (
 		// designDeps maps each loaded design module to "<version_or_replace>#<sum>",
 		// bound into request_revision when non-empty.
 		designDeps map[string]string
+		// dependencyReview binds the manifest versions presented at Agreement.
+		dependencyReview *savedDependencyReview
 		// stories holds the evaluated domain Stories adopted for this revision,
 		// or nil when none were adopted.
 		stories []designeval.StorySummary
@@ -338,6 +340,8 @@ type (
 		designCommit string
 		// designDeps maps each loaded design module to "<version_or_replace>#<sum>".
 		designDeps map[string]string
+		// dependencyReview binds the manifest versions presented at Agreement.
+		dependencyReview *savedDependencyReview
 		// stories holds the proposal's evaluated domain Stories, or nil.
 		stories []designeval.StorySummary
 		// architecture is the evaluated topology retained outside the revision hash.

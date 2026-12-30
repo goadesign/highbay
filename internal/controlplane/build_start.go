@@ -157,6 +157,16 @@ func (c *ControlPlane) startNumberedBuild(
 		return nil, recordBuildError(span, buildStartError(work, workspace, err), "read the build base")
 	}
 	base := strings.TrimSpace(string(head))
+	projectBranch, local, err := checkedOutBranch(work, repo)
+	if err != nil {
+		return nil, recordBuildError(span, err, "read the target project branch")
+	}
+	if !local {
+		projectBranch = ""
+	}
+	target := buildTarget{
+		ProjectCommit: base, ProjectBranch: projectBranch, Agreements: agreements, Cause: buildTargetAgreement,
+	}
 	// Determine whether the open build has been merged into the observed commit.
 	var openProgress *genhighbay.StartedBuild
 	var openMerge *buildMerge
@@ -183,6 +193,10 @@ func (c *ControlPlane) startNumberedBuild(
 	// admission. The save still rechecks those agreements after generation.
 	c.mu.RLock()
 	err = c.checkReadyAgreements(work, principal, agreements, openMerge)
+	var repair *savedArchitectureRepair
+	if err == nil {
+		repair, err = c.cards.architectureRepairForBuild(target)
+	}
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
@@ -196,6 +210,11 @@ func (c *ControlPlane) startNumberedBuild(
 	if err := checkBuildProgramHistory(work, repo, record.revisionInForce(), base,
 		"Switch the project to a branch that contains that commit, then start the build again."); err != nil {
 		return nil, err
+	}
+	if repair == nil {
+		if err := c.cards.checkAgreedBuildGoMod(work, repo, prefix, base, record.designCommit, checkedHistory, record.dependencyReview); err != nil {
+			return nil, recordBuildError(span, err, "check the agreed go.mod")
+		}
 	}
 	last := 0
 	if openFound {
@@ -233,8 +252,8 @@ func (c *ControlPlane) startNumberedBuild(
 		cancel()
 	}
 	return c.startStudioBuild(
-		work, accepted, span, team, principal, agreements, choices, record, checkedHistory, firstUse,
-		open, openFound, openProgress, openMerge, source, workspace, repo, prefix, base, number, finishPreparation, takeFinish,
+		work, accepted, span, team, principal, choices, record, checkedHistory, firstUse,
+		open, openFound, openProgress, openMerge, source, workspace, repo, prefix, target, number, finishPreparation, takeFinish,
 	)
 }
 

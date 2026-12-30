@@ -704,6 +704,11 @@ func GetProposalCommandFileHighbayPath(changeID string, requestRevision string) 
 	return fmt.Sprintf("/changes/%v/revisions/%v/command-file", changeID, requestRevision)
 }
 
+// GetProposalDependencyFileHighbayPath returns the URL path to the highbay service get_proposal_dependency_file HTTP endpoint.
+func GetProposalDependencyFileHighbayPath(changeID string, requestRevision string) string {
+	return fmt.Sprintf("/changes/%v/revisions/%v/dependency-file", changeID, requestRevision)
+}
+
 // StartArchitectureRepairHighbayPath returns the URL path to the highbay service start_architecture_repair HTTP endpoint.
 func StartArchitectureRepairHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/architecture-repair", changeID)

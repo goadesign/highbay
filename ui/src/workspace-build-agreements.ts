@@ -65,7 +65,8 @@ export function existingProgramBlocker(
 ): ProposalAgreementProps["blocker"] {
   const blockers = snapshot.agreement?.blockers ?? [];
   const blocker = blockers.find(({ kind }) => kind === "existing_program");
-  if (blocker === undefined || !onlyReviewHolds(blockers)) return undefined;
+  if (blocker === undefined || !onlyReviewHolds(blockers) ||
+    blockers.some(({ kind }) => kind === "dependencies_unavailable")) return undefined;
   const source = snapshot.based_on.find((item) => item.change_id === blocker.target_key);
   if (source?.state.kind === "agreed") {
     const { id, title, address } = agreementRow({ change_id: source.change_id, request_revision: source.state.agreed_revision });
@@ -258,14 +259,14 @@ export function buildWorkspaceAgreementLists(
   };
 
   const buildAction = workspaceBuildAction(workspace);
-  const readyDetail = buildAction.kind === "wait_for_first_use"
+  const firstUseWait = buildAction.kind === "wait_for_first_use"
     ? `Waiting until ${buildAction.reason}.`
-    : "Ready to add.";
+    : undefined;
 
   const waitingAgreements = workspace.waiting_agreements.map((agreement) => {
     const key = changeRevisionKey(agreement);
     if (key === blockerKey) return waitingRow(agreement, `This design doesn’t include ${earlierRequests}. ${orderNext}`);
-    if (readyKeys.has(key)) return waitingRow(agreement, readyDetail);
+    if (readyKeys.has(key)) return waitingRow(agreement, firstUseWait);
     return waitingRow(agreement, blockerTitle === undefined ? undefined : `Waiting behind “${blockerTitle}”.`);
   });
   const preparingAgreements = workspace.preparing_agreements.map((agreement) => {

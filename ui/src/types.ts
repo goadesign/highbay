@@ -1764,7 +1764,7 @@ export interface StorySummary {
 }
 
 export interface StudioAgreementBlocker {
-  kind: "pending_design_updates" | "evaluation_not_run" | "evaluation_running" | "evaluation_failed" | "architecture_evidence" | "architecture_choice" | "architecture_repair" | "existing_program" | "diagnostic" | "missing_specification" | "missing_flow_or_example" | "decision" | "review_note" | "defect" | "skeptic_running";
+  kind: "pending_design_updates" | "evaluation_not_run" | "evaluation_running" | "evaluation_failed" | "architecture_evidence" | "architecture_choice" | "architecture_repair" | "existing_program" | "diagnostic" | "dependencies_unavailable" | "missing_specification" | "missing_flow_or_example" | "decision" | "review_note" | "defect" | "skeptic_running";
   message: string;
   target_key?: string;
 }
@@ -2104,6 +2104,7 @@ export interface StudioSnapshot {
   decision_removals: DecisionRemoval[];
   decisions: RevisionDecision[];
   defects_to_recheck: string[];
+  dependency_changes?: ({ "files": ("go.mod" | "go.sum")[]; "kind": "compared" } | { "can_retry": boolean; "kind": "unavailable"; "reason": string });
   dependency_floor_block?: DependencyFloorBlock;
   design_docs: StudioDesignDocs;
   diagnostics: StudioDesignDiagnostic[];
@@ -3217,6 +3218,12 @@ export interface GetProposalCommandFileRequest {
   "request_revision": string;
 }
 
+export interface GetProposalDependencyFileRequest {
+  "file": "go.mod" | "go.sum";
+  "change_id": string;
+  "request_revision": string;
+}
+
 export type StartArchitectureRepairRequest = StartArchitectureRepairRequestBody & { "change_id": string };
 
 export type AbandonArchitectureRepairRequest = ArchitectureRepairReference & { "change_id": string };
@@ -3400,6 +3407,7 @@ export interface Operations {
   get_revision_repository_document: { request: GetRevisionRepositoryDocumentRequest; result: GetRepositoryDocumentResponseBody; failure: ServerError };
   list_proposal_command_files: { request: ListProposalCommandFilesRequest; result: ProposalCommandFiles; failure: ServerError };
   get_proposal_command_file: { request: GetProposalCommandFileRequest; result: CheckedFileSource; failure: ServerError };
+  get_proposal_dependency_file: { request: GetProposalDependencyFileRequest; result: FileChangeDetail; failure: ServerError };
   start_architecture_repair: { request: StartArchitectureRepairRequest; result: ArchitectureRepairChange; failure: ServerError };
   abandon_architecture_repair: { request: AbandonArchitectureRepairRequest; result: undefined; failure: ServerError };
   continue_after_architecture_repair: { request: ContinueAfterArchitectureRepairRequest; result: undefined; failure: ServerError };
@@ -3997,6 +4005,13 @@ function encodeGetProposalCommandFile(request: GetProposalCommandFileRequest): E
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/revisions/" + encodeURIComponent(String(request.request_revision)) + "/command-file" + (search === "" ? "" : "?" + search), body: undefined };
 }
 
+function encodeGetProposalDependencyFile(request: GetProposalDependencyFileRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  query.set("file", String(request.file));
+  const search = query.toString();
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/revisions/" + encodeURIComponent(String(request.request_revision)) + "/dependency-file" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
 function encodeStartArchitectureRepair(request: StartArchitectureRepairRequest): EncodedRequest {
   const { change_id: _change_id, ...payload } = request;
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/architecture-repair", body: JSON.stringify(payload) };
@@ -4555,6 +4570,10 @@ function decodeGetProposalCommandFileFailure(_status: number, value: unknown): v
   return isServerError(value);
 }
 
+function decodeGetProposalDependencyFileFailure(_status: number, value: unknown): value is Operations["get_proposal_dependency_file"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeStartArchitectureRepairFailure(_status: number, value: unknown): value is Operations["start_architecture_repair"]["failure"] {
   return isServerError(value);
 }
@@ -4780,6 +4799,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_revision_repository_document: { method: "GET", success: 200, encode: encodeGetRevisionRepositoryDocument, decode: isGetRepositoryDocumentResponseBody, decodeFailure: decodeGetRevisionRepositoryDocumentFailure },
   list_proposal_command_files: { method: "GET", success: 200, encode: encodeListProposalCommandFiles, decode: isProposalCommandFiles, decodeFailure: decodeListProposalCommandFilesFailure },
   get_proposal_command_file: { method: "GET", success: 200, encode: encodeGetProposalCommandFile, decode: isCheckedFileSource, decodeFailure: decodeGetProposalCommandFileFailure },
+  get_proposal_dependency_file: { method: "GET", success: 200, encode: encodeGetProposalDependencyFile, decode: isFileChangeDetail, decodeFailure: decodeGetProposalDependencyFileFailure },
   start_architecture_repair: { method: "POST", success: 202, encode: encodeStartArchitectureRepair, decode: isArchitectureRepairChange, decodeFailure: decodeStartArchitectureRepairFailure },
   abandon_architecture_repair: { method: "POST", success: 204, encode: encodeAbandonArchitectureRepair, decode: isNoContent, decodeFailure: decodeAbandonArchitectureRepairFailure },
   continue_after_architecture_repair: { method: "POST", success: 204, encode: encodeContinueAfterArchitectureRepair, decode: isNoContent, decodeFailure: decodeContinueAfterArchitectureRepairFailure },
@@ -15911,6 +15931,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "architecture_repair",
           "existing_program",
           "diagnostic",
+          "dependencies_unavailable",
           "missing_specification",
           "missing_flow_or_example",
           "decision",
@@ -17339,6 +17360,60 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "type": "string"
         }
+      },
+      "dependency_changes": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "files",
+              "kind"
+            ],
+            "properties": {
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "go.mod",
+                    "go.sum"
+                  ]
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "compared"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "reason",
+              "can_retry",
+              "kind"
+            ],
+            "properties": {
+              "can_retry": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       },
       "dependency_floor_block": {
         "$ref": "#/$defs/DependencyFloorBlock"

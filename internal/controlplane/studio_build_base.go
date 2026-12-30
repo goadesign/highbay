@@ -90,6 +90,15 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 	if err != nil {
 		return "", nil, fmt.Errorf("read the project design: %w", err)
 	}
+	var runtimeChanged bool
+	if repair == nil {
+		runtimeChanged, err = c.resolveBuildDependencies(
+			ctx, repo, prefix, projectCommit, previousBuild, revision, manifests, previousManifests,
+		)
+		if err != nil {
+			return "", nil, err
+		}
+	}
 	if repair != nil {
 		if err := c.cards.keepUnchangedDrawingSources(
 			ctx, revision.baselineDesignCommit, revision.designCommit, entryDir, previous, authored,
@@ -147,34 +156,6 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 			"Only Flows or Examples changed and this project uses operator-stored verification tests, so no worker has changes to build.",
 		))
 	}
-	var runtimeSum []byte
-	var runtimeChanged bool
-	if previousBase := previousBuild.CurrentBaseCommit(); previousBase != "" {
-		runtimeSum, _, err = readGitBlob(ctx, repo, previousBase, path.Join(prefix, "go.sum"))
-		if err != nil {
-			return "", nil, fmt.Errorf("read the current build's go.sum: %w", err)
-		}
-		runtimeMod, found, err := readGitBlob(ctx, repo, previousBase, path.Join(prefix, "go.mod"))
-		if err != nil {
-			return "", nil, fmt.Errorf("read the current build's go.mod: %w", err)
-		}
-		if !found {
-			return "", nil, errors.New("the current build base has no go.mod")
-		}
-		manifests["go.mod"], runtimeChanged, err = carryStudioRuntimeRequirements(
-			manifests["go.mod"], runtimeMod, previousBuild.DesignDeps, revision.designDeps,
-		)
-		if err != nil {
-			return "", nil, err
-		}
-	}
-	// The generator needs the checksums of the project, the agreed design and
-	// any runtime dependencies kept from an earlier target.
-	if sum, present := studioBuildGoSum(previousManifests, manifests, runtimeSum); present {
-		manifests["go.sum"] = sum
-	} else {
-		delete(manifests, "go.sum")
-	}
 	localDesign := false
 	for _, dependency := range revision.designDeps {
 		if strings.HasPrefix(dependency, "local:") {
@@ -183,7 +164,7 @@ func (c *ControlPlane) synthesizeBuildTargetBase(
 		}
 	}
 	locations := revision.systemEval.ServiceLocations
-	projectMoved := revision.madeFrom != nil && revision.madeFrom.projectCommit() != projectCommit
+	projectMoved := revision.madeFrom.projectCommit() != projectCommit
 	checkLocations := c.studioGenerate == nil && (locations == nil || projectMoved) &&
 		len(revision.systemEval.Bindings.ServiceContainers) > 0 &&
 		(designeval.ModuleSnapshot{Files: authored}).HasModularServiceDesign()

@@ -439,6 +439,19 @@ func EncodeConfirmIntentError(encoder func(context.Context, http.ResponseWriter)
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewConfirmIntentUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -15609,6 +15622,123 @@ func EncodeGetProposalCommandFileError(encoder func(context.Context, http.Respon
 	}
 }
 
+// EncodeGetProposalDependencyFileResponse returns an encoder for responses
+// returned by the highbay get_proposal_dependency_file endpoint.
+func EncodeGetProposalDependencyFileResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.FileChangeDetail)
+		enc := encoder(ctx, w)
+		body := NewGetProposalDependencyFileResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetProposalDependencyFileRequest returns a decoder for requests sent
+// to the highbay get_proposal_dependency_file endpoint.
+func DecodeGetProposalDependencyFileRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetProposalDependencyFilePayload, error) {
+	return func(r *http.Request) (*highbay.GetProposalDependencyFilePayload, error) {
+		var payload *highbay.GetProposalDependencyFilePayload
+		var (
+			changeID        string
+			requestRevision string
+			file            string
+			err             error
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		requestRevision = params["request_revision"]
+		if utf8.RuneCountInString(requestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("request_revision", requestRevision, utf8.RuneCountInString(requestRevision), 1, true))
+		}
+		file = r.URL.Query().Get("file")
+		if file == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("file", "query string"))
+		}
+		if !(file == "go.mod" || file == "go.sum") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("file", file, []any{"go.mod", "go.sum"}))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetProposalDependencyFilePayload(changeID, requestRevision, file)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetProposalDependencyFileError returns an encoder for errors returned
+// by the get_proposal_dependency_file highbay endpoint.
+func EncodeGetProposalDependencyFileError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetProposalDependencyFileNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetProposalDependencyFileForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetProposalDependencyFileConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetProposalDependencyFileUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeStartArchitectureRepairResponse returns an encoder for responses
 // returned by the highbay start_architecture_repair endpoint.
 func EncodeStartArchitectureRepairResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -29105,6 +29235,35 @@ func marshalHighbayStudioAgreementBlockerToStudioAgreementBlockerResponseBody(v 
 		Kind:      v.Kind,
 		TargetKey: v.TargetKey,
 		Message:   v.Message,
+	}
+
+	return res
+}
+
+// marshalHighbayComparedDependenciesToComparedDependenciesResponseBody builds
+// a value of type *ComparedDependenciesResponseBody from a value of type
+// *highbay.ComparedDependencies.
+func marshalHighbayComparedDependenciesToComparedDependenciesResponseBody(v *highbay.ComparedDependencies) *ComparedDependenciesResponseBody {
+	res := &ComparedDependenciesResponseBody{}
+	if v.Files != nil {
+		res.Files = make([]string, len(v.Files))
+		for i, val := range v.Files {
+			res.Files[i] = string(val)
+		}
+	} else {
+		res.Files = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayUnavailableDependencyComparisonToUnavailableDependencyComparisonResponseBody
+// builds a value of type *UnavailableDependencyComparisonResponseBody from a
+// value of type *highbay.UnavailableDependencyComparison.
+func marshalHighbayUnavailableDependencyComparisonToUnavailableDependencyComparisonResponseBody(v *highbay.UnavailableDependencyComparison) *UnavailableDependencyComparisonResponseBody {
+	res := &UnavailableDependencyComparisonResponseBody{
+		Reason:   v.Reason,
+		CanRetry: v.CanRetry,
 	}
 
 	return res

@@ -22,8 +22,6 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/trace"
-	"golang.org/x/mod/modfile"
-	"golang.org/x/mod/semver"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -221,7 +219,6 @@ func (c *ControlPlane) startStudioBuild(
 	span trace.Span,
 	team Team,
 	principal Principal,
-	agreements []buildAgreement,
 	choices map[string]*genhighbay.RoleAgentModel,
 	record storedChangeCard,
 	checkedHistory *madeFromSnapshot,
@@ -231,22 +228,14 @@ func (c *ControlPlane) startStudioBuild(
 	openProgress *genhighbay.StartedBuild,
 	openMerge *buildMerge,
 	source testSource,
-	workspace, repo, prefix, base string,
+	workspace, repo, prefix string,
+	target buildTarget,
 	number int,
 	releaseTurns func(),
 	takeFinish func() func(),
 ) (*genhighbay.BuildTargetProgress, error) {
-	lastAgreement := agreements[len(agreements)-1]
-	projectBranch, local, err := checkedOutBranch(work, repo)
-	if err != nil {
-		return nil, recordBuildError(span, err, "read the target project branch")
-	}
-	if !local {
-		projectBranch = ""
-	}
-	target := buildTarget{
-		ProjectCommit: base, ProjectBranch: projectBranch, Agreements: agreements, Cause: buildTargetAgreement,
-	}
+	lastAgreement := target.Agreements[len(target.Agreements)-1]
+	base := target.ProjectCommit
 	revision := record.revisionInForce()
 	unchanged, err := c.agreedDesignMatchesCommit(work, revision, repo, prefix, base)
 	if err != nil {
@@ -288,9 +277,6 @@ func (c *ControlPlane) startStudioBuild(
 	if err == nil {
 		err = work.Err()
 	}
-	if err == nil {
-		_, err = c.cards.architectureRepairForBuild(target)
-	}
 	if err == nil && !reflect.DeepEqual(rechecked.madeFrom, checkedHistory) {
 		err = genhighbay.MakeConflict(errors.New("The agreed revision's saved design provenance changed while this build was being prepared. Read the change and build again."))
 	}
@@ -312,7 +298,7 @@ func (c *ControlPlane) startStudioBuild(
 		c.mu.Unlock()
 		return nil, buildTargetChanged(current.newestAcceptedTarget())
 	}
-	if err := checkProjectCheckout(work, repo, projectBranch, base); err != nil {
+	if err := checkProjectCheckout(work, repo, target.ProjectBranch, base); err != nil {
 		c.mu.Unlock()
 		return nil, err
 	}
@@ -320,7 +306,7 @@ func (c *ControlPlane) startStudioBuild(
 		c.mu.Unlock()
 		return nil, recordBuildError(span, err, "check the first-use checks before save")
 	}
-	if err := c.checkReadyAgreements(work, principal, agreements, openMerge); err != nil {
+	if err := c.checkReadyAgreements(work, principal, target.Agreements, openMerge); err != nil {
 		c.mu.Unlock()
 		return nil, err
 	}
@@ -481,11 +467,24 @@ func (c *ControlPlane) studioBuildRoles(
 	return buildRolesBuilderOnly, true, nil
 }
 
-// studioBuildGoSum keeps the committed go.sum exactly as it was when the
-// agreed design and earlier runtime add no checksum lines. When they add
-// lines, the staged build receives their sorted union. The Boolean reports
-// whether the staged build should include go.sum, which can be empty.
-func studioBuildGoSum(starting, agreed map[string]string, runtime []byte) (string, bool) {
+// newChecksumLines returns the candidate's checksum lines absent from the base.
+func newChecksumLines(base, candidate string) string {
+	existing := make(map[string]bool)
+	for line := range strings.SplitSeq(strings.TrimSpace(base), "\n") {
+		existing[line] = true
+	}
+	var additions []string
+	for line := range strings.SplitSeq(strings.TrimSpace(candidate), "\n") {
+		if line != "" && !existing[line] {
+			additions = append(additions, line)
+		}
+	}
+	return strings.Join(additions, "\n")
+}
+
+// studioBuildGoSum retains the target's committed checksums and returns their
+// sorted union with approved and runtime additions when there are new lines.
+func studioBuildGoSum(starting map[string]string, approved string, runtime []byte) (string, bool) {
 	base, present := starting["go.sum"]
 	checksums := make(map[string]struct{})
 	for line := range strings.SplitSeq(strings.TrimSpace(base), "\n") {
@@ -494,7 +493,7 @@ func studioBuildGoSum(starting, agreed map[string]string, runtime []byte) (strin
 		}
 	}
 	startingCount := len(checksums)
-	for line := range strings.SplitSeq(strings.TrimSpace(agreed["go.sum"]+"\n"+string(runtime)), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(approved+"\n"+string(runtime)), "\n") {
 		if line != "" {
 			checksums[line] = struct{}{}
 		}
@@ -552,48 +551,6 @@ func buildLocationError(issues map[string]error) error {
 	summary := fmt.Sprintf("%s The refresh shows details for these unresolved service locations (%d) — %s.",
 		buildRevisionAction, len(keys), strings.Join(keys, ", "))
 	return genhighbay.MakeUnprocessable(errors.New(boundReason(summary)))
-}
-
-// carryStudioRuntimeRequirements keeps additive requirements without replacing
-// either design's pinned dependencies or the selected design's directives.
-func carryStudioRuntimeRequirements(
-	agreed string, runtime []byte, priorDesignDeps, nextDesignDeps map[string]string,
-) (string, bool, error) {
-	next, err := modfile.Parse("go.mod", []byte(agreed), nil)
-	if err != nil {
-		return "", false, fmt.Errorf("parse the agreed go.mod: %w", err)
-	}
-	previous, err := modfile.Parse("go.mod", runtime, nil)
-	if err != nil {
-		return "", false, fmt.Errorf("parse the current build's go.mod: %w", err)
-	}
-	versions := make(map[string]string, len(next.Require))
-	for _, req := range next.Require {
-		versions[req.Mod.Path] = req.Mod.Version
-	}
-	changed := false
-	for _, req := range previous.Require {
-		module := req.Mod.Path
-		if priorDesignDeps[module] != "" || nextDesignDeps[module] != "" {
-			continue
-		}
-		if version, found := versions[module]; found {
-			if semver.Compare(req.Mod.Version, version) <= 0 {
-				continue
-			}
-			if err := next.AddRequire(module, req.Mod.Version); err != nil {
-				return "", false, err
-			}
-		} else {
-			next.AddNewRequire(module, req.Mod.Version, req.Indirect)
-		}
-		changed = true
-	}
-	if !changed {
-		return agreed, false, nil
-	}
-	next.Cleanup()
-	return string(modfile.Format(next.Syntax)), true, nil
 }
 
 // generateStudioBase writes the agreed design and manifests, generates code

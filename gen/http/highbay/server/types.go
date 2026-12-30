@@ -91,12 +91,12 @@ type ConfirmIntentRequestBody struct {
 	// Agreement. For other changes, include any examples you edited or added. Keep
 	// an existing example's id and give a new example a unique, non-blank id.
 	Examples []*AcceptanceExampleRequestBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
-	// When true, Agree without review waives an unstarted or still-running Skeptic
-	// pass and records skeptic_status as waived_while_running; already-landed
-	// needs_decision findings are never waived.
+	// When true, waives an unstarted or still-running Skeptic pass and records
+	// skeptic_status as waived_while_running. Findings that already need the
+	// person's decision still block Agreement.
 	WaiveSkeptic *bool `form:"waive_skeptic,omitempty" json:"waive_skeptic,omitempty" xml:"waive_skeptic,omitempty"`
 	// Required with waive_skeptic. The current review_id shown for the proposal
-	// when the person chose Agree without review.
+	// whose Skeptic review the person chooses to waive.
 	WaiveReviewID *string `form:"waive_review_id,omitempty" json:"waive_review_id,omitempty" xml:"waive_review_id,omitempty"`
 	// The owner's explicit choice to keep the architecture with this proposal.
 	// Send only when the named proposal offers the choice.
@@ -4141,6 +4141,17 @@ type GetProposalCommandFileResponseBody struct {
 	Content CheckedFileTextResponseBody `form:"content" json:"content" xml:"content"`
 }
 
+// GetProposalDependencyFileResponseBody is the type of the "highbay" service
+// "get_proposal_dependency_file" endpoint HTTP response body.
+type GetProposalDependencyFileResponseBody struct {
+	// The file in the earlier version.
+	Before *FileTextResponseBody `form:"before" json:"before" xml:"before"`
+	// The file in the later version.
+	After *FileTextResponseBody `form:"after" json:"after" xml:"after"`
+	// The changes from the earlier version to the later one.
+	Patch *FilePatchResponseBody `form:"patch" json:"patch" xml:"patch"`
+}
+
 // StartArchitectureRepairResponseBody is the type of the "highbay" service
 // "start_architecture_repair" endpoint HTTP response body.
 type StartArchitectureRepairResponseBody struct {
@@ -4261,6 +4272,9 @@ type GetStudioSnapshotResponseBody struct {
 	// Server-evaluated Agreement gate readiness, present if and only if
 	// subject_kind is proposal.
 	Agreement *StudioAgreementReadinessResponseBody `form:"agreement,omitempty" json:"agreement,omitempty" xml:"agreement,omitempty"`
+	// For the project owner, the dependency comparison on the selected proposal or
+	// the reason it is unavailable. Absent outside a saved Studio proposal.
+	DependencyChanges *DependencyChangesResponseBody `form:"dependency_changes,omitempty" json:"dependency_changes,omitempty" xml:"dependency_changes,omitempty"`
 	// The reviewed architecture evidence for a proposal adopting a committed
 	// project.
 	ProposalArchitecture *ProposalArchitectureResponseBody `form:"proposal_architecture,omitempty" json:"proposal_architecture,omitempty" xml:"proposal_architecture,omitempty"`
@@ -4832,6 +4846,24 @@ type ConfirmIntentConflictResponseBody struct {
 // ConfirmIntentUnprocessableResponseBody is the type of the "highbay" service
 // "confirm_intent" endpoint HTTP response body for the "unprocessable" error.
 type ConfirmIntentUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ConfirmIntentUnavailableResponseBody is the type of the "highbay" service
+// "confirm_intent" endpoint HTTP response body for the "unavailable" error.
+type ConfirmIntentUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -15647,6 +15679,82 @@ type GetProposalCommandFileForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GetProposalDependencyFileNotFoundResponseBody is the type of the "highbay"
+// service "get_proposal_dependency_file" endpoint HTTP response body for the
+// "not_found" error.
+type GetProposalDependencyFileNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetProposalDependencyFileForbiddenResponseBody is the type of the "highbay"
+// service "get_proposal_dependency_file" endpoint HTTP response body for the
+// "forbidden" error.
+type GetProposalDependencyFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetProposalDependencyFileConflictResponseBody is the type of the "highbay"
+// service "get_proposal_dependency_file" endpoint HTTP response body for the
+// "conflict" error.
+type GetProposalDependencyFileConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetProposalDependencyFileUnavailableResponseBody is the type of the
+// "highbay" service "get_proposal_dependency_file" endpoint HTTP response body
+// for the "unavailable" error.
+type GetProposalDependencyFileUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // StartArchitectureRepairNotFoundResponseBody is the type of the "highbay"
 // service "start_architecture_repair" endpoint HTTP response body for the
 // "not_found" error.
@@ -18895,15 +19003,13 @@ type DraftCorrectionResponseBody struct {
 	// at the result's draft_folder; project_folder is the user's project folder,
 	// which holds the draft.
 	Folder string `form:"folder" json:"folder" xml:"folder"`
-	// What to correct. In the draft: conflict markers where the draft and the
-	// project folder changed the same lines; a file removed on one side and
-	// changed on the other; a draft file Go cannot parse, with its line; a file
-	// whose project change Highbay took without merging, or was writing when it
-	// stopped, to check that it holds the intended edits once; or a module the
-	// project's go.mod requires at another version than the draft's, or that the
-	// draft's lacks, including differing replace directives and a differing module
-	// path. In the project folder: a design file or go.mod there that cannot be
-	// parsed, with its line, or a go.mod that declares no module.
+	// The condition to resolve and the next action. A draft correction can
+	// identify a merge conflict, a removal that overlaps another edit, a Go parse
+	// error and its line, an interrupted or unmerged write to check, or a module
+	// setting that differs from the project. A project correction can identify a
+	// Go parse error and its line, a missing module declaration, or a committed
+	// toolchain setting the design check cannot load. The project owner chooses
+	// and commits the toolchain correction.
 	Problem string `form:"problem" json:"problem" xml:"problem"`
 }
 
@@ -22913,6 +23019,24 @@ type StudioAgreementBlockerResponseBody struct {
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Plain-English explanation of what needs attention before Agreement.
 	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ComparedDependenciesResponseBody is used to define fields on response body
+// types.
+type ComparedDependenciesResponseBody struct {
+	// Changed files in go.mod then go.sum order. An empty list means the
+	// comparison found no change.
+	Files []string `form:"files" json:"files" xml:"files"`
+}
+
+// UnavailableDependencyComparisonResponseBody is used to define fields on
+// response body types.
+type UnavailableDependencyComparisonResponseBody struct {
+	// What the owner needs to do to obtain a fresh comparison.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+	// Whether rereading this exact proposal can recover the comparison. The reason
+	// names any project source the owner must restore first.
+	CanRetry bool `form:"can_retry" json:"can_retry" xml:"can_retry"`
 }
 
 // ProposalArchitectureResponseBody is used to define fields on response body
@@ -31131,6 +31255,188 @@ func (u *DecisionStandingResponseBody) UnmarshalJSON(data []byte) error {
 			string(DecisionStandingResponseBodyKindSettledInPredecessor),
 			string(DecisionStandingResponseBodyKindChangedCommitment),
 			string(DecisionStandingResponseBodyKindDecideInPredecessor),
+		})
+	}
+	return nil
+}
+
+// DependencyChangesResponseBody holds exactly one of its branch values.
+type DependencyChangesResponseBody struct {
+	kind        DependencyChangesResponseBodyKind
+	compared    *ComparedDependenciesResponseBody
+	unavailable *UnavailableDependencyComparisonResponseBody
+}
+
+// DependencyChangesResponseBodyKind records which DependencyChangesResponseBody branch is selected.
+type DependencyChangesResponseBodyKind string
+
+const (
+	// DependencyChangesResponseBodyKindCompared identifies the compared branch.
+	DependencyChangesResponseBodyKindCompared DependencyChangesResponseBodyKind = "compared"
+	// DependencyChangesResponseBodyKindUnavailable identifies the unavailable branch.
+	DependencyChangesResponseBodyKindUnavailable DependencyChangesResponseBodyKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u DependencyChangesResponseBody) Kind() DependencyChangesResponseBodyKind {
+	return u.kind
+}
+
+// NewDependencyChangesResponseBodyCompared constructs DependencyChangesResponseBody with the compared branch set.
+func NewDependencyChangesResponseBodyCompared(v *ComparedDependenciesResponseBody) DependencyChangesResponseBody {
+	return DependencyChangesResponseBody{
+		kind:     DependencyChangesResponseBodyKindCompared,
+		compared: v,
+	}
+}
+
+// AsCompared returns the value when the compared branch is selected.
+func (u DependencyChangesResponseBody) AsCompared() (_ *ComparedDependenciesResponseBody, ok bool) {
+	if u.kind != DependencyChangesResponseBodyKindCompared {
+		return
+	}
+	return u.compared, true
+}
+
+// SetCompared selects the compared branch and stores v.
+func (u *DependencyChangesResponseBody) SetCompared(v *ComparedDependenciesResponseBody) {
+	*u = DependencyChangesResponseBody{
+		kind:     DependencyChangesResponseBodyKindCompared,
+		compared: v,
+	}
+}
+
+// NewDependencyChangesResponseBodyUnavailable constructs DependencyChangesResponseBody with the unavailable branch set.
+func NewDependencyChangesResponseBodyUnavailable(v *UnavailableDependencyComparisonResponseBody) DependencyChangesResponseBody {
+	return DependencyChangesResponseBody{
+		kind:        DependencyChangesResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u DependencyChangesResponseBody) AsUnavailable() (_ *UnavailableDependencyComparisonResponseBody, ok bool) {
+	if u.kind != DependencyChangesResponseBodyKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *DependencyChangesResponseBody) SetUnavailable(v *UnavailableDependencyComparisonResponseBody) {
+	*u = DependencyChangesResponseBody{
+		kind:        DependencyChangesResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DependencyChangesResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DependencyChangesResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DependencyChangesResponseBodyKindCompared),
+			string(DependencyChangesResponseBodyKindUnavailable),
+		})
+	case DependencyChangesResponseBodyKindCompared:
+		if u.compared == nil {
+			return nil, goa.MissingFieldError("value", "DependencyChangesResponseBody")
+		}
+		return u.compared, nil
+	case DependencyChangesResponseBodyKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "DependencyChangesResponseBody")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DependencyChangesResponseBodyKindCompared),
+			string(DependencyChangesResponseBodyKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DependencyChangesResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DependencyChangesResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DependencyChangesResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DependencyChangesResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DependencyChangesResponseBodyKindCompared):
+		var v *ComparedDependenciesResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCompared(v)
+	case string(DependencyChangesResponseBodyKindUnavailable):
+		var v *UnavailableDependencyComparisonResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DependencyChangesResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DependencyChangesResponseBodyKindCompared),
+			string(DependencyChangesResponseBodyKindUnavailable),
 		})
 	}
 	return nil
@@ -52577,6 +52883,23 @@ func NewGetProposalCommandFileResponseBody(res *highbay.CheckedFileSource) *GetP
 	return body
 }
 
+// NewGetProposalDependencyFileResponseBody builds the HTTP response body from
+// the result of the "get_proposal_dependency_file" endpoint of the "highbay"
+// service.
+func NewGetProposalDependencyFileResponseBody(res *highbay.FileChangeDetail) *GetProposalDependencyFileResponseBody {
+	body := &GetProposalDependencyFileResponseBody{}
+	if res.Before != nil {
+		body.Before = marshalHighbayFileTextToFileTextResponseBody(res.Before)
+	}
+	if res.After != nil {
+		body.After = marshalHighbayFileTextToFileTextResponseBody(res.After)
+	}
+	if res.Patch != nil {
+		body.Patch = marshalHighbayFilePatchToFilePatchResponseBody(res.Patch)
+	}
+	return body
+}
+
 // NewStartArchitectureRepairResponseBody builds the HTTP response body from
 // the result of the "start_architecture_repair" endpoint of the "highbay"
 // service.
@@ -52845,6 +53168,30 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 	}
 	if res.Agreement != nil {
 		body.Agreement = marshalHighbayStudioAgreementReadinessToStudioAgreementReadinessResponseBody(res.Agreement)
+	}
+	if res.DependencyChanges.Kind() != "" {
+		var dependencyChangesValue DependencyChangesResponseBody
+		switch string(res.DependencyChanges.Kind()) {
+		case "compared":
+			actual, _ := res.DependencyChanges.AsCompared()
+			var obj *ComparedDependenciesResponseBody
+			if actual != nil {
+				obj = marshalHighbayComparedDependenciesToComparedDependenciesResponseBody(actual)
+			}
+			u := dependencyChangesValue
+			u.SetCompared((*ComparedDependenciesResponseBody)(obj))
+			dependencyChangesValue = u
+		case "unavailable":
+			actual, _ := res.DependencyChanges.AsUnavailable()
+			var obj *UnavailableDependencyComparisonResponseBody
+			if actual != nil {
+				obj = marshalHighbayUnavailableDependencyComparisonToUnavailableDependencyComparisonResponseBody(actual)
+			}
+			u := dependencyChangesValue
+			u.SetUnavailable((*UnavailableDependencyComparisonResponseBody)(obj))
+			dependencyChangesValue = u
+		}
+		body.DependencyChanges = &dependencyChangesValue
 	}
 	if res.ProposalArchitecture != nil {
 		body.ProposalArchitecture = marshalHighbayProposalArchitectureToProposalArchitectureResponseBody(res.ProposalArchitecture)
@@ -54612,6 +54959,20 @@ func NewConfirmIntentConflictResponseBody(res *goa.ServiceError) *ConfirmIntentC
 // the result of the "confirm_intent" endpoint of the "highbay" service.
 func NewConfirmIntentUnprocessableResponseBody(res *goa.ServiceError) *ConfirmIntentUnprocessableResponseBody {
 	body := &ConfirmIntentUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewConfirmIntentUnavailableResponseBody builds the HTTP response body from
+// the result of the "confirm_intent" endpoint of the "highbay" service.
+func NewConfirmIntentUnavailableResponseBody(res *goa.ServiceError) *ConfirmIntentUnavailableResponseBody {
+	body := &ConfirmIntentUnavailableResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -63143,6 +63504,66 @@ func NewGetProposalCommandFileForbiddenResponseBody(res *goa.ServiceError) *GetP
 	return body
 }
 
+// NewGetProposalDependencyFileNotFoundResponseBody builds the HTTP response
+// body from the result of the "get_proposal_dependency_file" endpoint of the
+// "highbay" service.
+func NewGetProposalDependencyFileNotFoundResponseBody(res *goa.ServiceError) *GetProposalDependencyFileNotFoundResponseBody {
+	body := &GetProposalDependencyFileNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetProposalDependencyFileForbiddenResponseBody builds the HTTP response
+// body from the result of the "get_proposal_dependency_file" endpoint of the
+// "highbay" service.
+func NewGetProposalDependencyFileForbiddenResponseBody(res *goa.ServiceError) *GetProposalDependencyFileForbiddenResponseBody {
+	body := &GetProposalDependencyFileForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetProposalDependencyFileConflictResponseBody builds the HTTP response
+// body from the result of the "get_proposal_dependency_file" endpoint of the
+// "highbay" service.
+func NewGetProposalDependencyFileConflictResponseBody(res *goa.ServiceError) *GetProposalDependencyFileConflictResponseBody {
+	body := &GetProposalDependencyFileConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetProposalDependencyFileUnavailableResponseBody builds the HTTP response
+// body from the result of the "get_proposal_dependency_file" endpoint of the
+// "highbay" service.
+func NewGetProposalDependencyFileUnavailableResponseBody(res *goa.ServiceError) *GetProposalDependencyFileUnavailableResponseBody {
+	body := &GetProposalDependencyFileUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewStartArchitectureRepairNotFoundResponseBody builds the HTTP response body
 // from the result of the "start_architecture_repair" endpoint of the "highbay"
 // service.
@@ -66376,6 +66797,17 @@ func NewGetProposalCommandFilePayload(changeID string, requestRevision string, s
 	v.RequestRevision = requestRevision
 	v.ServiceKey = serviceKey
 	v.Path = path
+
+	return v
+}
+
+// NewGetProposalDependencyFilePayload builds a highbay service
+// get_proposal_dependency_file endpoint payload.
+func NewGetProposalDependencyFilePayload(changeID string, requestRevision string, file string) *highbay.GetProposalDependencyFilePayload {
+	v := &highbay.GetProposalDependencyFilePayload{}
+	v.ChangeID = changeID
+	v.RequestRevision = requestRevision
+	v.File = highbay.DependencyFile(file)
 
 	return v
 }

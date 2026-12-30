@@ -354,8 +354,8 @@ expect(openTerminalBtn.textContent.trim() === "Open Skeptic terminal",
   "writable reconnect button should open the Skeptic terminal directly");
 expect(managedText.includes("Open the Skeptic’s terminal and ask it to join Project channel and check for a design review."),
   "managed reconnect copy should give a direct plain-language request");
-expect(page.$$("main button").some((button) => button.textContent.trim() === "Agree without review"),
-  "managed reconnect must preserve Agree without review");
+expect(page.$$("main button").some((button) => button.textContent.trim() === "Agree without the Skeptic’s review"),
+  "managed reconnect must preserve Agree without the Skeptic’s review");
 openTerminalBtn.focus();
 openTerminalBtn.click();
 await until(() => page.$('#highbay-agents[data-state="open"] #highbay-terminal-split-panel-skeptic'),
@@ -371,8 +371,8 @@ await until(() => page.text("[data-review-recovery]").includes("In the terminal 
   "user-owned reconnect should direct the owner to their original terminal");
 expect(!page.$("[data-review-recovery] button"),
   "user-owned read-only terminal must not offer a write button in reconnect");
-expect(page.$$("main button").some((button) => button.textContent.trim() === "Agree without review"),
-  "user-owned reconnect must preserve Agree without review");
+expect(page.$$("main button").some((button) => button.textContent.trim() === "Agree without the Skeptic’s review"),
+  "user-owned reconnect must preserve Agree without the Skeptic’s review");
 
 await control(origin, "act", { key: "connection unconfirmed no terminal" });
 await until(() => page.text("[data-review-recovery]").includes("If the existing Skeptic session is still running"),
@@ -381,8 +381,8 @@ const noTerminalText = page.text("[data-review-recovery]");
 expect(!noTerminalText.includes("terminal") && !noTerminalText.includes("Agents") && !noTerminalText.includes("reopen"),
   "terminal-less reconnect must not mention terminals, Agents, or reopening a stopped session");
 expect(!page.$("[data-review-recovery] button"), "terminal-less reconnect must not offer a button");
-expect(page.$$("main button").some((button) => button.textContent.trim() === "Agree without review"),
-  "terminal-less reconnect must preserve Agree without review");
+expect(page.$$("main button").some((button) => button.textContent.trim() === "Agree without the Skeptic’s review"),
+  "terminal-less reconnect must preserve Agree without the Skeptic’s review");
 
 // Stale terminal: open the managed terminal, end it on the server, then prove
 // Start Skeptic calls start_team_role (never restart_team_role) and recovers
@@ -487,7 +487,7 @@ page.close();
 	runPageScript(t, page, input, openRecovery+`
 await until(() => page.$("[data-review-recovery] button"), "the interrupted review did not offer Retry");
 expect(!page.text("main").includes("Waiting for the Skeptic."), "the interrupted review still said it was waiting for the reviewer");
-expect(page.$$("main button").some((button) => button.textContent.trim() === "Agree without review"),
+expect(page.$$("main button").some((button) => button.textContent.trim() === "Agree without the Skeptic’s review"),
   "the interrupted review lost its waiver");
 page.close();
 `)

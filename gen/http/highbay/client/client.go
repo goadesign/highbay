@@ -572,6 +572,10 @@ type Client struct {
 	// get_proposal_command_file endpoint.
 	GetProposalCommandFileDoer goahttp.Doer
 
+	// GetProposalDependencyFile Doer is the HTTP client used to make requests to
+	// the get_proposal_dependency_file endpoint.
+	GetProposalDependencyFileDoer goahttp.Doer
+
 	// StartArchitectureRepair Doer is the HTTP client used to make requests to the
 	// start_architecture_repair endpoint.
 	StartArchitectureRepairDoer goahttp.Doer
@@ -845,6 +849,7 @@ func NewClient(
 		GetRevisionRepositoryDocumentDoer:   doer,
 		ListProposalCommandFilesDoer:        doer,
 		GetProposalCommandFileDoer:          doer,
+		GetProposalDependencyFileDoer:       doer,
 		StartArchitectureRepairDoer:         doer,
 		AbandonArchitectureRepairDoer:       doer,
 		ContinueAfterArchitectureRepairDoer: doer,
@@ -3953,6 +3958,30 @@ func (c *Client) GetProposalCommandFile() goa.Endpoint {
 		resp, err := c.GetProposalCommandFileDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "get_proposal_command_file", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetProposalDependencyFile returns an endpoint that makes HTTP requests to
+// the highbay service get_proposal_dependency_file server.
+func (c *Client) GetProposalDependencyFile() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetProposalDependencyFileRequest(c.encoder)
+		decodeResponse = DecodeGetProposalDependencyFileResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetProposalDependencyFileRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetProposalDependencyFileDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_proposal_dependency_file", err)
 		}
 		return decodeResponse(resp)
 	}

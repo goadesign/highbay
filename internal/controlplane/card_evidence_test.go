@@ -83,7 +83,22 @@ func TestInlineEvaluationConversionPreservesExactHistory(t *testing.T) {
 	user := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "browser", Kind: CallerUser})
 	workspace, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
-	require.Len(t, workspace.ReadyProposals, 1)
+	assert.Empty(t, workspace.ReadyProposals)
+	require.Len(t, workspace.Designing, 1)
+	assert.Equal(t, next.card.RequestRevision, derefStr(workspace.Designing[0].RequestRevision))
+	require.Len(t, workspace.Waiting, 1)
+	proposal, ok := workspace.Waiting[0].Request.AsProposal()
+	require.True(t, ok)
+	assert.Equal(t, next.card.RequestRevision, proposal.RequestRevision)
+	page, err := reopened.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &proposal.ChangeID, RequestRevision: &proposal.RequestRevision,
+	})
+	require.NoError(t, err)
+	unavailable, ok := page.DependencyChanges.AsUnavailable()
+	require.True(t, ok)
+	assert.Equal(t, dependencyComparisonNeedsRefresh, unavailable.Reason)
+	require.NotNil(t, page.Agreement)
+	assert.Equal(t, "blocked", page.Agreement.State)
 
 	// Damage the unrequested current body without changing its file size.
 	// The workflow must still deliver the assignment and the intact earlier
@@ -103,6 +118,7 @@ func TestInlineEvaluationConversionPreservesExactHistory(t *testing.T) {
 	updatedWorkspace, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, workspace.ReadyProposals, updatedWorkspace.ReadyProposals)
+	assert.Equal(t, workspace.Waiting, updatedWorkspace.Waiting)
 	prior, found, err := records[0].revisionAt(record.card.RequestRevision)
 	require.NoError(t, err)
 	require.True(t, found)

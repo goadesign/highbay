@@ -902,7 +902,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 				TargetKey:   "intake",
 				Kind:        "needs_decision",
 				Title:       "Late post-Agreement rate limit finding",
-				SkepticView: "Arrived after Agree without review.",
+				SkepticView: "Arrived after Agree without the Skeptic’s review.",
 			},
 		},
 	})

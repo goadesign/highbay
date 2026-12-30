@@ -211,6 +211,7 @@ var operationRoles = map[string][]CallerKind{
 	"get_proposal_import_file":         {CallerUser},
 	"list_proposal_command_files":      {CallerUser},
 	"get_proposal_command_file":        {CallerUser},
+	"get_proposal_dependency_file":     {CallerUser},
 
 	"start_architecture_repair":          {CallerUser},
 	"abandon_architecture_repair":        {CallerUser},
@@ -439,6 +440,7 @@ func applyOperationPolicy(
 	e.GetProposalImportFile = wrap("get_proposal_import_file", e.GetProposalImportFile)
 	e.ListProposalCommandFiles = wrap("list_proposal_command_files", e.ListProposalCommandFiles)
 	e.GetProposalCommandFile = wrap("get_proposal_command_file", e.GetProposalCommandFile)
+	e.GetProposalDependencyFile = wrap("get_proposal_dependency_file", e.GetProposalDependencyFile)
 	e.SubmitDesignUpdate = wrap("submit_design_update", e.SubmitDesignUpdate)
 	e.SubmitDesignChangeRequest = wrap("submit_design_change_request", e.SubmitDesignChangeRequest)
 	e.OpenDesignDocument = wrap("open_design_document", e.OpenDesignDocument)

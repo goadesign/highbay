@@ -94,11 +94,11 @@ var (
 // draft empty file that adds no checksum lines to a project without go.sum.
 func TestStudioBuildGoSumPresence(t *testing.T) {
 	t.Parallel()
-	sum, present := studioBuildGoSum(map[string]string{"go.sum": ""}, nil, nil)
+	sum, present := studioBuildGoSum(map[string]string{"go.sum": ""}, "", nil)
 	assert.True(t, present, "a committed empty file remains present")
 	assert.Empty(t, sum)
 
-	sum, present = studioBuildGoSum(nil, map[string]string{"go.sum": ""}, nil)
+	sum, present = studioBuildGoSum(nil, "", nil)
 	assert.False(t, present, "an empty draft checksum file adds nothing to an absent file")
 	assert.Empty(t, sum)
 }
@@ -896,6 +896,29 @@ func TestStudioBuildTesterOnlyResumeAndZeroDiffRefusal(t *testing.T) {
 	originalTestTip := productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testBranch)
 	_, err = cp.PauseBuild(userCtx, &genhighbay.PauseBuildPayload{TargetID: twRes.Progress.Target.ID})
 	require.NoError(t, err)
+	branch := productionBuildGit(t, repo, "branch", "--show-current")
+	productionBuildGit(t, repo, "switch", "-c", "changed-module")
+	projectMod, err := os.ReadFile(filepath.Join(repo, "go.mod"))
+	require.NoError(t, err)
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod": string(projectMod) + "\nexclude example.com/unused v1.0.0\n",
+	})
+	productionBuildGit(t, repo, "commit", "-m", "Exclude an unused version", "--", "go.mod")
+	beforeResume := mustOpenBuildFile(t, cp)
+	_, err = cp.ResumeBuild(userCtx, &genhighbay.ResumeBuildPayload{TargetID: twRes.Progress.Target.ID})
+	require.ErrorContains(t, err, "go.mod")
+	assertRefusalSays(t, err, "conflict", "go.mod")
+	require.ErrorContains(t, err, "check out a local branch at commit "+twRes.Progress.Target.ProjectCommit)
+	assert.Equal(t, beforeResume, mustOpenBuildFile(t, cp), "the refused repin keeps the paused target")
+	productionBuildGit(t, repo, "switch", branch)
+	resume, err := cp.ResumeBuild(userCtx, &genhighbay.ResumeBuildPayload{TargetID: twRes.Progress.Target.ID})
+	require.NoError(t, err)
+	assert.Equal(t, twRes.Progress.Target, resume.Target)
+	assert.False(t, resume.Paused)
+	assert.Equal(t, genhighbay.BuildSetupStateKindReady, resume.Setup.Progress.Kind())
+	_, err = cp.PauseBuild(userCtx, &genhighbay.PauseBuildPayload{TargetID: resume.Target.ID})
+	require.NoError(t, err)
+
 	writeWorkspaceFiles(t, repo, map[string]string{"later.txt": "advance the project\n"})
 	productionBuildGit(t, repo, "add", "later.txt")
 	productionBuildGit(t, repo, "commit", "-m", "Advance the project while paused")
@@ -924,8 +947,8 @@ func TestStudioBuildTesterOnlyResumeAndZeroDiffRefusal(t *testing.T) {
 //     and a Tester despite the committed suite;
 //   - A specification-only change reuses the committed suite, supersedes the
 //     dropped build's Tester cycle with no_work, and delivers Replaced to Builder;
-//   - Adding a successor that edits an Example switches the open build to
-//     require accepted tests before verification.
+//   - A successor proposed on the open Build's commit can enter it after the
+//     project checkout changes. Its edited Example requires accepted tests.
 func TestStudioBuildSmallChangeExistingSuiteAndSuccessorFlow(t *testing.T) {
 	t.Parallel()
 
@@ -1034,14 +1057,38 @@ func TestStudioBuildSmallChangeExistingSuiteAndSuccessorFlow(t *testing.T) {
 	assert.Equal(t, "./gen/cmd/studiobuild-evals", cfg.Plan.SuiteCommand)
 	assert.Nil(t, coverage, "using the committed suite creates no Writer report")
 
-	// A successor that changes an example now needs a Tester and can't
-	// verify with the earlier target's existing suite.
-	next := confirmStudioChange(t, cp, "chg-example-update", suiteBase, exampleFiles, goMod, twoDeps, exampleEval)
+	// The proposed Example changes on the Build's prepared source. Move the
+	// checkout after proposing it, then agree and add to that paused Build.
+	const nextChangeID = "chg-example-update"
+	key, op := prepareStudioDraftFixture(t, cp, nextChangeID, suiteBase, exampleFiles, goMod, twoDeps, exampleEval)
+	proposal := proposeStudioDraftFixture(t, cp, key, op, genhighbay.ProposeChangePayload{
+		ChangeID: nextChangeID, Analysis: studioCP1Analysis(),
+	})
+	paused, err := cp.PauseBuild(userCtx, &genhighbay.PauseBuildPayload{TargetID: specRes.Progress.Target.ID})
+	require.NoError(t, err)
+	require.True(t, paused.Paused)
+	branch := productionBuildGit(t, repo, "branch", "--show-current")
+	productionBuildGit(t, repo, "switch", "-c", "project-module-update")
+	const checkoutOnly = "// Dependencies for a different Build."
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": goMod + "\n" + checkoutOnly + "\n"})
+	productionBuildGit(t, repo, "commit", "-m", "Change the checked-out project module", "--", "go.mod")
+	advanced := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	require.NotEqual(t, suiteBase, advanced)
+	view, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &proposal.ChangeID})
+	require.NoError(t, err)
+	_, compared := view.DependencyChanges.AsCompared()
+	require.True(t, compared, "the newer checkout does not replace the proposal's dependency comparison")
+	next, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision, Answers: map[string]string{},
+		Examples: proposal.Examples, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
 	nextTarget, err := cp.AddToBuild(userCtx, &genhighbay.AddToBuildPayload{
 		Agreements: []*genhighbay.BuildAgreement{{ChangeID: next.ChangeID, RequestRevision: next.RequestRevision}},
 		Base:       genhighbay.NewActiveBuildStateCurrentTarget(&genhighbay.ActiveBuildStateBranchCurrentTarget{TargetID: specRes.Progress.Target.ID}),
 	})
 	require.NoError(t, err)
+	assert.True(t, nextTarget.Paused)
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		cp.mu.RLock()
 		published, found, err := cp.cards.loadOpenBuild()
@@ -1052,6 +1099,18 @@ func TestStudioBuildSmallChangeExistingSuiteAndSuccessorFlow(t *testing.T) {
 		}
 	}, time.Minute, 100*time.Millisecond)
 	successor := mustOpenBuildFile(t, cp)
+	assert.Equal(t, suiteBase, successor.newestAcceptedTarget().ProjectCommit)
+	assert.Equal(t, advanced, productionBuildGit(t, repo, "rev-parse", "HEAD"))
+	stagedModule, found, err := readGitBlob(t.Context(), repo, successor.CurrentBaseCommit(), "go.mod")
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.NotContains(t, string(stagedModule), checkoutOnly)
+
+	// Resume the prepared target on its branch before reading the new
+	// Tester assignment. Its example needs coverage from a new test suite.
+	productionBuildGit(t, repo, "switch", branch)
+	_, err = cp.ResumeBuild(userCtx, &genhighbay.ResumeBuildPayload{TargetID: nextTarget.Target.ID})
+	require.NoError(t, err)
 	require.Equal(t, buildRolesBuilderAndTestWriter, successor.Roles)
 	twList, err = getTestWriterOutcome(cp, testsCtx)
 	require.NoError(t, err)
@@ -1518,20 +1577,8 @@ func confirmStudioDraftFixture(
 	proposal genhighbay.ProposeChangePayload,
 ) *genhighbay.ChangeCard {
 	t.Helper()
-	cp.storyRefreshMu.Lock()
-	if cp.storyRefreshes == nil {
-		cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
-	}
-	cp.storyRefreshes[key] = op
-	cp.storyRefreshMu.Unlock()
-
-	guideCtx := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "guide-1", Kind: CallerGuide})
+	card := proposeStudioDraftFixture(t, cp, key, op, proposal)
 	userCtx := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: cp.team.Owner, Kind: CallerUser})
-
-	proposal.StoryRefreshOpID = &op.id
-	card, err := proposeWithBriefFixture(t, cp, guideCtx, "Build "+proposal.ChangeID, &proposal)
-	require.NoError(t, err)
-
 	confirmed, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        proposal.ChangeID,
 		RequestRevision: card.RequestRevision,
@@ -1541,6 +1588,26 @@ func confirmStudioDraftFixture(
 	})
 	require.NoError(t, err)
 	return confirmed
+}
+
+// proposeStudioDraftFixture offers the recorded evaluation without saving Agreement.
+func proposeStudioDraftFixture(
+	t *testing.T, cp *ControlPlane, key storyRefreshKey, op *storyRefreshOp,
+	proposal genhighbay.ProposeChangePayload,
+) *genhighbay.ChangeCard {
+	t.Helper()
+	cp.storyRefreshMu.Lock()
+	if cp.storyRefreshes == nil {
+		cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
+	}
+	cp.storyRefreshes[key] = op
+	cp.storyRefreshMu.Unlock()
+
+	guideCtx := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "guide-1", Kind: CallerGuide})
+	proposal.StoryRefreshOpID = &op.id
+	card, err := proposeWithBriefFixture(t, cp, guideCtx, "Build "+proposal.ChangeID, &proposal)
+	require.NoError(t, err)
+	return card
 }
 
 // commitSliceWork writes and commits a handwritten file inside services/<svc>/ in folder.

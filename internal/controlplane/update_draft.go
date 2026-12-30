@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"go/scanner"
+	"go/version"
 	"io/fs"
 	"maps"
 	"os"
@@ -249,7 +250,7 @@ func (c *ControlPlane) planDraftUpdates(
 	projectModule := project["go.mod"]
 	if approved != nil {
 		project = history.design
-		projectModule, err = readStartedDraftManifest(approved, "go.mod")
+		projectModule, err = readGitManifest(approved, "go.mod")
 		if err != nil {
 			return nil, nil, genhighbay.MakeUnprocessable(err)
 		}
@@ -304,7 +305,27 @@ func (c *ControlPlane) planDraftUpdates(
 			result.Merged = append(result.Merged, file)
 		}
 	}
-	compareDraftModules(projectModule, draft["go.mod"], result)
+	// Check committed module directives before recording the newer basis. In an
+	// established project the live go.mod may differ from the pinned commit.
+	var previousMod, currentMod string
+	if basis := list.snapshot().projectCommit(); head != "" && head != basis {
+		before, err := readCommittedGoMod(ctx, history.repo, history.prefix, basis)
+		if err != nil {
+			return nil, nil, genhighbay.MakeUnprocessable(err)
+		}
+		previousMod = before.text
+		currentMod = projectModule
+		if approved == nil {
+			after, err := readCommittedGoMod(ctx, history.repo, history.prefix, head)
+			if err != nil {
+				return nil, nil, genhighbay.MakeUnprocessable(err)
+			}
+			currentMod = after.text
+		}
+	}
+	if err := compareDraftModules(projectModule, draft["go.mod"], previousMod, currentMod, result); err != nil {
+		return nil, nil, genhighbay.MakeUnprocessable(err)
+	}
 	return updates, project, nil
 }
 
@@ -638,27 +659,30 @@ func addDraftCorrection(result *genhighbay.DraftUpdateResult, folder, file, prob
 	result.ToCorrect = append(result.ToCorrect, &genhighbay.DraftCorrection{Path: file, Folder: folder, Problem: problem})
 }
 
-// compareDraftModules names exact requirement/replacement differences. Highbay
-// never merges or rewrites go.mod: the draft's is the guide's to correct, and
-// a project go.mod that cannot be parsed or declares no module is the user's.
-func compareDraftModules(project, draft string, result *genhighbay.DraftUpdateResult) {
+// compareDraftModules reports requirements, replacements and committed
+// module directive changes the guide needs to reconcile before recording a
+// newer basis.
+// Highbay leaves both manifests in their owners' folders.
+func compareDraftModules(
+	project, draft, previous, current string, result *genhighbay.DraftUpdateResult,
+) error {
 	p, err := modfile.Parse("project go.mod", []byte(project), nil)
 	if err != nil {
 		addDraftCorrection(result, correctInProject, "go.mod", err.Error())
-		return
+		return nil
 	}
 	if p.Module == nil {
 		addDraftCorrection(result, correctInProject, "go.mod", "The project's go.mod declares no module.")
-		return
+		return nil
 	}
 	d, err := modfile.Parse("draft go.mod", []byte(draft), nil)
 	if err != nil {
 		addDraftCorrection(result, correctInDraft, "go.mod", err.Error())
-		return
+		return nil
 	}
 	if d.Module == nil || p.Module.Mod.Path != d.Module.Mod.Path {
 		addDraftCorrection(result, correctInDraft, "go.mod", "The project and draft must declare the same module.")
-		return
+		return nil
 	}
 	required := map[string]string{}
 	for _, r := range d.Require {
@@ -680,7 +704,127 @@ func compareDraftModules(project, draft string, result *genhighbay.DraftUpdateRe
 	if !maps.Equal(replaces(p), replaces(d)) {
 		problems = append(problems, "The project and draft go.mod have differing replace directives; correct the draft's replacements.")
 	}
+	if previous != current {
+		before, err := modfile.Parse("previous project go.mod", []byte(previous), nil)
+		if err != nil {
+			return err
+		}
+		after := p
+		if current != project {
+			after, err = modfile.Parse("committed project go.mod", []byte(current), nil)
+			if err != nil {
+				return err
+			}
+		}
+		if problem := committedToolchainProblem(before, after, d); problem != "" {
+			addDraftCorrection(result, correctInProject, "go.mod", problem)
+			return nil
+		}
+		problems = append(problems, committedModuleProblems(before, after, d)...)
+	}
 	if len(problems) > 0 {
 		addDraftCorrection(result, correctInDraft, "go.mod", strings.Join(problems, " "))
 	}
+	return nil
+}
+
+// committedToolchainProblem returns the owner's choice when committed Go
+// settings would lose a toolchain choice during the read-only design check.
+func committedToolchainProblem(before, after, draft *modfile.File) string {
+	name := toolchainName(after)
+	projectRaisedGo := after.Go != nil &&
+		(before.Go == nil || compareGoVersions(after.Go.Version, before.Go.Version) > 0)
+	if name == "" || name == toolchainName(before) && !projectRaisedGo {
+		return ""
+	}
+	var goVersion, draftGoStep string
+	if draft.Go != nil {
+		goVersion = draft.Go.Version
+	}
+	if after.Go != nil && (goVersion == "" || compareGoVersions(goVersion, after.Go.Version) < 0) {
+		goVersion = after.Go.Version
+		draftGoStep = " Use at least go " + goVersion + " in the draft."
+	}
+	if goVersion == "" {
+		return ""
+	}
+	if name != "default" && name != "go"+goVersion &&
+		(!version.IsValid(name) || compareGoVersions(name, goVersion) >= 0) {
+		return ""
+	}
+	if keepsToolchainChoice(after, &modfile.File{Go: &modfile.Go{Version: goVersion}}) {
+		return ""
+	}
+
+	choice := "a standard toolchain newer than go " + goVersion
+	if isCustomToolchain(name) {
+		choice = "a custom toolchain for go " + goVersion + " or newer"
+	}
+	effect := "Changing or deleting the line can change which toolchain Go selects."
+	if name == "default" {
+		effect = "Changing or deleting toolchain default can allow Go to switch toolchains."
+	} else if after.Go != nil && compareGoVersions(name, after.Go.Version) < 0 {
+		effect = "The project's go line already overrides this toolchain, so deleting the line keeps the current selection."
+	}
+	return fmt.Sprintf(
+		"The project's go.mod names toolchain %s, which the design check can't load with go %s. "+
+			"Ask the user to delete the line or choose %s in the project's go.mod and commit it. %s%s "+
+			"After the commit, remove any copy of a deleted line from the draft or copy the replacement before refreshing the design.",
+		name, goVersion, choice, effect, draftGoStep,
+	)
+}
+
+// committedModuleProblems names each go.mod setting the project changed
+// between two commits that the draft does not hold. Settings the project left
+// alone stay the draft's own choice. A draft may keep a Go version above the
+// project's, which a dependency can require. The proposal's go.mod comparison
+// shows that version before Agreement.
+func committedModuleProblems(before, after, draft *modfile.File) []string {
+	var problems []string
+	keep := func(text string) {
+		problems = append(problems, "Keep the project's "+text+" line in go.mod.")
+	}
+	remove := func(old, drafted string) {
+		problems = append(problems, fmt.Sprintf(
+			"The project removed its %s line; remove the %s line from the draft.", old, drafted,
+		))
+	}
+	if after.Go != nil && (before.Go == nil || before.Go.Version != after.Go.Version) &&
+		(draft.Go == nil || compareGoVersions(draft.Go.Version, after.Go.Version) < 0) {
+		keep("go " + after.Go.Version)
+	}
+	if old, current := toolchainName(before), toolchainName(after); old != current &&
+		!keepsToolchainChoice(after, draft) {
+		if current == "" {
+			remove("toolchain "+old, "toolchain "+toolchainName(draft))
+		} else {
+			keep("toolchain " + current)
+		}
+	}
+	// A version range can be retracted more than once, with different reasons.
+	directives := func(file *modfile.File) map[string]string {
+		lines := make(map[string][]string)
+		for _, directive := range moduleDirectives(file) {
+			if !slices.Contains(lines[directive.key], directive.text) {
+				lines[directive.key] = append(lines[directive.key], directive.text)
+			}
+		}
+		texts := make(map[string]string, len(lines))
+		for key, repeated := range lines {
+			texts[key] = strings.Join(repeated, ", then ")
+		}
+		return texts
+	}
+	old, current, drafted := directives(before), directives(after), directives(draft)
+	for _, key := range slices.Sorted(maps.Keys(current)) {
+		if current[key] != old[key] && current[key] != drafted[key] {
+			keep(current[key])
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(old)) {
+		if current[key] == "" && drafted[key] != "" {
+			remove(old[key], drafted[key])
+		}
+	}
+	return problems
 }

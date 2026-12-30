@@ -167,7 +167,7 @@ export function architectureNeedsReview(
 
 // architectureOnlyAgreementBlocker reports whether architecture_choice is the
 // only non-Skeptic blocker on Agreement, allowing explicit consent to unlock
-// Agree (or Agree without review when skeptic_running is the only other one).
+// Agree (or Agree without the Skeptic’s review when skeptic_running is the only other one).
 export function architectureOnlyAgreementBlocker(
   blockers: readonly StudioAgreementBlocker[],
 ): { choiceBlocker: StudioAgreementBlocker; skepticRunning: boolean } | undefined {

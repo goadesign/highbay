@@ -711,7 +711,9 @@ try {
   await until(() => {
     read = page.sent("GET", "/workspace/overview").at(-1);
     return read?.status !== undefined && page.text(waiting).includes(input.fixTitle) &&
-      !page.text(waiting).includes(input.olderTitle) && page.text(waiting).includes("Ready to add");
+      !page.text(waiting).includes(input.olderTitle) &&
+      page.text(waiting).includes("Before approval, include this fix or set it aside.") &&
+      button(page, "Add 2 requests to this build", waiting) !== undefined;
   }, "the waiting list did not update after setting aside the blocker");
 } catch (error) {
   const overview = read?.status === 200 ? JSON.parse(read.answer) : null;
@@ -749,7 +751,7 @@ expect(!page.$(readyLinkSelector), "Work offered the add route while the fix was
 await control(origin, "act", {key: "set-aside-in-another-tab"});
 const readyLink = await until(() => page.$(readyLinkSelector),
   "Work did not link the ready requests to the Build action");
-expect(readyLink.textContent.trim() === "Review 2 ready requests in Build", "Work misstated what Build can add");
+expect(readyLink.textContent.trim() === "Review 2 requests in Build", "Work did not name the group that opens in Build");
 const focusedAdd = () => until(() => {
   const focused = page.doc.activeElement;
   return focused?.textContent.trim() === "Add 2 requests to this build" && focused.closest(waiting) ? focused : null;
@@ -770,7 +772,7 @@ page.win.history.back();
 await until(() => page.doc.activeElement === page.$(readyLinkSelector),
   "Back from the saved Build address did not restore Work focus");
 await control(origin, "act", {key: "restore-follow-up"});
-await until(() => page.$(readyLinkSelector)?.textContent.trim() === "Review 2 ready requests in Build",
+await until(() => page.$(readyLinkSelector)?.textContent.trim() === "Review 2 requests in Build",
   "Work did not pick up the restored ready group");
 const reviewWaiting = page.$(readyLinkSelector);
 reviewWaiting.focus();
@@ -784,11 +786,11 @@ const asideWithoutWaiting = await until(() => page.$('main[data-view="project"]'
   button(page, "Set aside (3)"), "Back did not open Work without a waiting group");
 asideWithoutWaiting.focus();
 await control(origin, "act", {key: "restore-fix"});
-await until(() => page.$(readyLinkSelector)?.textContent.trim() === "Review the ready request in Build",
+await until(() => page.$(readyLinkSelector)?.textContent.trim() === "Review request in Build",
   "the restored fix did not appear in Work's waiting group");
 expect(page.doc.activeElement === asideWithoutWaiting, "a later waiting request stole focus after Back returned to empty Work");
 await control(origin, "act", {key: "restore-follow-up"});
-await until(() => page.$(readyLinkSelector)?.textContent.trim() === "Review 2 ready requests in Build",
+await until(() => page.$(readyLinkSelector)?.textContent.trim() === "Review 2 requests in Build",
   "Work did not restore both ready requests");
 page.$(readyLinkSelector).click();
 const add = await focusedAdd();

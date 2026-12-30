@@ -232,36 +232,6 @@ func (c *ControlPlane) bindProposalPrograms(
 	return grants, nil
 }
 
-// readAgreementPrograms reads the decision Agree needs before it takes the
-// card lock, so other requests never wait for Git. It is empty for a revision
-// that is not a waiting proposal, which confirm then handles.
-func (c *ControlPlane) readAgreementPrograms(
-	ctx context.Context, owner, changeID, requestRevision string,
-) (agreementPrograms, error) {
-	c.mu.RLock()
-	record, err := c.ownedCardWorkflow(owner, changeID)
-	if err != nil {
-		c.mu.RUnlock()
-		return agreementPrograms{}, err
-	}
-	selected, err := studioRevisionAt(&record, &requestRevision)
-	if err != nil || !selected.isLatest || selected.subjectKind != "proposal" {
-		c.mu.RUnlock()
-		return agreementPrograms{}, nil
-	}
-	workflow, err := record.revisionWorkflow(selected.revision)
-	if err != nil {
-		c.mu.RUnlock()
-		return agreementPrograms{}, err
-	}
-	programs, err := c.bindAgreementPrograms(owner, selected.revision, workflow)
-	c.mu.RUnlock()
-	if err != nil {
-		return agreementPrograms{}, err
-	}
-	return c.checkAgreementPrograms(ctx, programs, selected.revision)
-}
-
 // bindAgreementPrograms finds who chose each existing program a waiting
 // proposal changes. The caller holds the card lock, then calls
 // checkAgreementPrograms after releasing it.
