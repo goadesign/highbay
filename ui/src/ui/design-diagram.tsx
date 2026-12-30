@@ -779,7 +779,7 @@ function FittedDiagram({
         </div>
         {sequence ? null : (
           <div className="model-legend-space" data-embedded={effectiveEmbedded ? "true" : undefined}>
-            {legend === undefined ? null : <DiagramLegend legend={legend} embedded={effectiveEmbedded} />}
+            {legend === undefined ? null : <DiagramLegend legend={legend} embedded={effectiveEmbedded} proposes={proposes} />}
           </div>
         )}
         {exportError === null ? null : <p role="alert">{exportError}</p>}
@@ -791,7 +791,9 @@ function FittedDiagram({
 
 // DiagramLegend renders miniature C4 role, arrow, and diff swatches for only the
 // visual types present in the currently displayed diagram view.
-function DiagramLegend({ legend, embedded }: { legend: LegendData; embedded: boolean }) {
+function DiagramLegend({ legend, embedded, proposes }: { legend: LegendData; embedded: boolean; proposes: boolean }) {
+  // The same line styles as the drawing, where a proposed addition is dashed.
+  const dashes = { added: proposes ? "4 2.5" : undefined, changed: "4.5 2.25", removed: "1.5 2" };
   if (legend.roles.length === 0 && legend.edges.length === 0 && legend.marks.length === 0) {
     return null;
   }
@@ -820,7 +822,7 @@ function DiagramLegend({ legend, embedded }: { legend: LegendData; embedded: boo
             <>
               <svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true">
                 <path d="M1 1H15V11H1Z" fill="none" stroke="currentColor" strokeWidth="1.5"
-                  strokeDasharray={mark === "changed" ? "4.5 2.25" : undefined} />
+                  strokeDasharray={dashes[mark]} />
               </svg>
               {label}
             </>

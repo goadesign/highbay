@@ -95473,7 +95473,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Icon, { name: "maximize"
 ),
 effectiveEmbedded ? null : selectionCard
 ] }),
-sequence ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "model-legend-space", "data-embedded": effectiveEmbedded ? "true" : void 0, children: legend === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(DiagramLegend, { legend, embedded: effectiveEmbedded }) }),
+sequence ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "model-legend-space", "data-embedded": effectiveEmbedded ? "true" : void 0, children: legend === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(DiagramLegend, { legend, embedded: effectiveEmbedded, proposes }) }),
 exportError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { role: "alert", children: exportError }),
 effectiveEmbedded ? selectionCard : null
 ]
@@ -95481,7 +95481,8 @@ effectiveEmbedded ? selectionCard : null
 )
 ] });
 }
-function DiagramLegend({ legend, embedded }) {
+function DiagramLegend({ legend, embedded, proposes }) {
+let dashes = { added: proposes ? "4 2.5" : void 0, changed: "4.5 2.25", removed: "1.5 2" };
 return legend.roles.length === 0 && legend.edges.length === 0 && legend.marks.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("ul", { className: "model-legend", "aria-label": "Diagram key", "data-embedded": embedded ? "true" : void 0, children: [
 legend.roles.map((role) => /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("svg", { viewBox: "0 0 16 12", width: "16", height: "12", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("path", { d: ROLE_SILHOUETTES[role.shape], fill: role.bg, stroke: role.stroke }) }),
@@ -95502,7 +95503,7 @@ d: "M1 1H15V11H1Z",
 fill: "none",
 stroke: "currentColor",
 strokeWidth: "1.5",
-strokeDasharray: mark === "changed" ? "4.5 2.25" : void 0
+strokeDasharray: dashes[mark]
 }
 ) }),
 label

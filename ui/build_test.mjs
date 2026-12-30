@@ -14055,10 +14055,13 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     viewKey: "services",
     embedded: true,
     snapshot: snapshotBase,
-    diffMarks: { api: "added" },
+    diffMarks: { mailer: "added", api: "changed", db: "removed" },
+    proposed: { elements: [{ key: "mailer", name: "Mailer", kind: "container" }], relationships: [] },
     address: addr,
     onNavigate: () => {},
   }));
+  assert.deepEqual([...embeddedHtml.matchAll(/data-model-mark="(\w+)".*?stroke-dasharray="([^"]+)"/g)].map((mark) => mark.slice(1)),
+    [["added", "4 2.5"], ["changed", "4.5 2.25"], ["removed", "1.5 2"]], "the key draws each mark's line as the picture does");
   assert.equal(embeddedHtml.includes('data-model-compact="true"'), false, "embedded spatial diagram starts with full details");
   assert.ok(embeddedHtml.includes('data-embedded="true"'), "embedded diagram must set data-embedded");
   assert.equal(embeddedHtml.includes("Calls"), true, "embedded preview legend includes Calls arrow when edges exist");
