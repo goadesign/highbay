@@ -126984,7 +126984,7 @@ let draftField = (0, import_react35.useRef)(null), [copyStatus, setCopyStatus] =
 draft.checkRequest ? "Check whether Highbay saved your last request before you reload." : "",
 draft.words === "" ? "" : "Copy the selected text before reloading.",
 draft.files.length === 0 ? "" : "Attach these files again before sending."
-].filter(Boolean).join(" "), title = draft.files.length > 0 ? "Reload with selected files?" : draft.checkRequest ? "Reload before checking your request?" : "Reload with unsent text?";
+].filter(Boolean).join(" "), title = draft.files.length > 0 ? "Reload with selected files?" : draft.checkRequest ? "Reload before checking your request?" : draft.words !== "" ? "Reload with unsent text?" : "Reload and lose the diagram arrangement?";
 async function copyDraft(opener) {
 let previousFocus = opener.ownerDocument.activeElement, copied = await writeClipboardText(draft.words);
 opener.isConnected && (setCopyStatus({ words: draft.words, message: copied ? "Copied." : "Copy the text with your keyboard or browser controls." }), !copied && canFocusCopyRecovery(opener, previousFocus) && draftField.current?.focus());
@@ -126995,7 +126995,7 @@ ModalDialog,
 id: "highbay-update-reload-confirmation",
 open: !0,
 title,
-description,
+description: description || void 0,
 initialFocus: draft.words === "" ? void 0 : draftField,
 onClose,
 footer: /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(import_jsx_runtime58.Fragment, { children: [
@@ -127003,6 +127003,7 @@ footer: /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(import_jsx_runtime58.Frag
 /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(Button, { variant: "secondary", onClick: onReload, children: "Reload" })
 ] }),
 children: [
+draft.arrangement ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("p", { children: "Your latest diagram arrangement is only kept in this tab. Reloading loses it." }) : null,
 draft.words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(import_jsx_runtime58.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(CopyRecoveryText, { label: "Unsent text", text: draft.words, fieldRef: draftField }),
 /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "workspace-actions", children: [
@@ -134861,11 +134862,11 @@ companion.designNoteTextAtRisk(),
 ...proposalTextAtRisk().map(({ words: words2 }) => words2),
 ...documents.documentTextAtRisk()
 ].filter(Boolean).join("\n\n"), files = [...brief.state.files, ...agents.state.channelFiles].map(({ name }) => name);
-return { words, files, checkRequest: request.checkRequest };
+return { words, files, checkRequest: request.checkRequest, arrangement: companion.hasTabOnlyDiagramDraft() };
 }
 function offerReload() {
 let draft = collect();
-if (draft.words === "" && draft.files.length === 0 && !draft.checkRequest) {
+if (draft.words === "" && draft.files.length === 0 && !draft.checkRequest && !draft.arrangement) {
 host.reload();
 return;
 }
@@ -134875,7 +134876,7 @@ function confirmReload() {
 let shown2 = state.dialog;
 if (shown2 === null) return;
 let draft = collect();
-if (draft.words !== "" && draft.words !== shown2.words || draft.files.some((name) => !shown2.files.includes(name)) || draft.checkRequest && !shown2.checkRequest) {
+if (draft.words !== "" && draft.words !== shown2.words || draft.files.some((name) => !shown2.files.includes(name)) || draft.checkRequest && !shown2.checkRequest || draft.arrangement && !shown2.arrangement) {
 state.dialog = draft, host.render();
 return;
 }
@@ -148185,7 +148186,7 @@ children: isSaving ? "Saving\u2026" : "Save layout"
 }
 )
 ] }),
-isTabOnly ? /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "status", children: "This arrangement is only kept in this tab because browser storage is unavailable. Save layout before reloading or closing this tab." }) : null,
+isTabOnly ? /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "status", children: "This arrangement is only kept in this tab because browser storage is unavailable. Reloading or closing this tab loses it." }) : null,
 layoutError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "alert", className: "workspace-error", children: layoutError }),
 layoutNotice === null ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "status", children: layoutNotice })
 ] })

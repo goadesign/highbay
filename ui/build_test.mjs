@@ -32169,15 +32169,51 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     await syncView();
     assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, tabMove, "in-memory fallback wins over stale storage");
     assert.equal(controller.hasTabOnlyDiagramDraft(), true);
-    assert.match(rootElement.textContent, /only kept in this tab because browser storage is unavailable/);
-    nextResponse = async () => ({ ok: true, result: { view_layout_digest: viewD3 } });
+    assert.match(rootElement.textContent, /only kept in this tab because browser storage is unavailable\. Reloading or closing this tab loses it\./);
+
+    // Reload asks before it loses an arrangement only this tab holds. Keep
+    // editing keeps it. Saving or discarding one diagram's arrangement leaves
+    // the warning for another's, and Reload asks no more once none is at risk.
+    const { createWorkspaceDraftRecovery } = bundleChannelModule("src/workspace-draft-recovery.ts", storage, storageRuntime);
+    let reloads = 0;
+    const recovery = createWorkspaceDraftRecovery({
+      draftScope: "proj",
+      brief: { hasUnsavedDraft: () => false, briefDraftAtRisk: () => ({ words: "", checkRequest: false }), state: { files: [] } },
+      agents: {
+        hasUnsavedDraft: () => false, channelTextAtRisk: () => "", activityTextAtRisk: () => [], state: { channelFiles: [] },
+      },
+      companion: controller,
+      documents: { unsent: () => [], documentTextAtRisk: () => [] },
+      proposal: () => ({ address: { kind: "project-design" }, revision: undefined, focused: null }),
+      reload: () => { reloads++; },
+      render: () => {},
+    });
+    recovery.offerReload();
+    assert.equal(recovery.state.dialog?.arrangement, true, "Reload dropped the arrangement without asking");
+    assert.equal(reloads, 0);
+    recovery.dismissReload();
+    assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, tabMove, "Keep editing lost the arrangement");
+    assert.equal(recovery.unsaved(), true, "leaving the page would lose the arrangement without asking");
+    controller.changeDiagramLayout(commitA, "", "context", JSON.stringify({ app: { x: 7, y: 8 } }));
+    let finishSave;
+    nextResponse = () => new Promise((resolve) => { finishSave = resolve; });
+    await act(async () => { buttonNamed("Save layout").click(); });
+    recovery.offerReload();
+    assert.equal(recovery.state.dialog?.arrangement, true, "Reload during a save asked nothing");
     await act(async () => {
-      buttonNamed("Save layout").click();
+      finishSave({ ok: true, result: { view_layout_digest: viewD3 } });
       await Promise.resolve();
     });
     await syncView();
     assert.equal(requests.at(-1).payload.view_layout_json, tabMove);
-    assert.equal(controller.hasTabOnlyDiagramDraft(), false, "successful save clears tab-only state");
+    assert.equal(controller.diagramLayoutEditor.tabOnly(commitA, "services"), false, "successful save clears tab-only state");
+    assert.equal(controller.diagramLayoutEditor.tabOnly(commitA, "context"), true, "the save cleared another diagram's warning");
+    assert.equal(recovery.unsaved(), true);
+    controller.discardDiagramLayoutDraft(commitA, "context");
+    assert.equal(controller.hasTabOnlyDiagramDraft(), false);
+    assert.equal(recovery.unsaved(), false, "a saved or discarded arrangement still held the page open");
+    recovery.confirmReload();
+    assert.equal(reloads, 1, "Reload did not follow once nothing was at risk");
     storageBlocked = false;
 
     // Cross-tab storage event wired via listenForPageEvents triggers re-render for versioned layout keys.
@@ -32214,6 +32250,27 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, tabMove, "clearLayoutSession keeps browser draft");
     assert.equal(storage.get(legacyKey), legacyVal, "legacy diagram-layout: key never overwritten");
   } finally { await cleanup(); }
+});
+
+test("the reload warning says when a diagram arrangement would be lost", async () => {
+  const lost = "Your latest diagram arrangement is only kept in this tab. Reloading loses it.";
+  // Neither case has unsent text: focusing its field would leave React
+  // watching a field of this page in the tests that follow.
+  const cases = [
+    [{ files: [], arrangement: true }, "Reload and lose the diagram arrangement?", true],
+    [{ files: ["plan.md"], arrangement: true }, "Reload with selected files?", true],
+    [{ files: ["plan.md"], arrangement: false }, "Reload with selected files?", false],
+  ];
+  for (const [draft, title, warns] of cases) {
+    const { rootElement, cleanup } = await renderInspectComponent("src/features/project/update-view.tsx", "ReloadDraftDialog", {
+      draft: { words: "", checkRequest: false, ...draft }, onClose: () => {}, onReload: () => {},
+    });
+    try {
+      const text = rootElement.ownerDocument.body.textContent;
+      assert.ok(text.includes(title), title);
+      assert.equal(text.includes(lost), warns, JSON.stringify(draft));
+    } finally { await cleanup(); }
+  }
 });
 
 test("contracts empty line follows whether the design was checked", async () => {
@@ -38438,6 +38495,7 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
       const snapshot = {
         subject_kind: "proposal", change_id: "chg-deps", request_revision: "rev-1",
         refresh_state: diagnostics.length > 0 ? "succeeded_with_diagnostics" : "succeeded",
+        stale: false, compared_with: "none", head_verified: true, layout_json: "{}", model_json: "{}",
         areas: [], flows: [flow], proposal_flow_keys: ["create-refund"], decisions: [], decision_answers: [], decision_removals: [],
         diagnostics, based_on: [], agreed_predecessors: [], defects_to_recheck: [], landscape_views: [], new_service_code: [],
         pulse_pools: [], pulse_streams: [], service_contracts: [], services_views: [], system_context_views: [],

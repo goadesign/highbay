@@ -1489,7 +1489,8 @@ Open terminal connections follow their normal server and terminal lifetimes.
 Reload to send changes with the serving build. The workspace bar and the open
 action dialog offer Reload while the page has confirmed the build changed.
 The reload confirmation lists selected files to attach again and offers to copy
-text only when the browser cannot restore that exact draft.
+text only when the browser cannot restore that exact draft. It also says when
+reloading loses a diagram arrangement that the browser couldn't store.
 If the browser could not save a submission key, choose **Check saved request**
 in the same tab before reloading. Highbay uses that key to read the outcome.
 The page compares its script digest with session replies and pauses changes

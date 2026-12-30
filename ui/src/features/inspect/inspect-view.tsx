@@ -440,7 +440,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
               )}
               {!isTabOnly ? null : (
                 <p role="status">
-                  This arrangement is only kept in this tab because browser storage is unavailable. Save layout before reloading or closing this tab.
+                  This arrangement is only kept in this tab because browser storage is unavailable. Reloading or closing this tab loses it.
                 </p>
               )}
               {layoutError === null ? null : <p role="alert" className="workspace-error">{layoutError}</p>}

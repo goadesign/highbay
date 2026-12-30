@@ -68,12 +68,12 @@ export function createWorkspaceDraftRecovery(host: {
       companion.designNoteTextAtRisk(), ...proposalTextAtRisk().map(({ words }) => words), ...documents.documentTextAtRisk(),
     ].filter(Boolean).join("\n\n");
     const files = [...brief.state.files, ...agents.state.channelFiles].map(({ name }) => name);
-    return { words, files, checkRequest: request.checkRequest };
+    return { words, files, checkRequest: request.checkRequest, arrangement: companion.hasTabOnlyDiagramDraft() };
   }
 
   function offerReload() {
     const draft = collect();
-    if (draft.words === "" && draft.files.length === 0 && !draft.checkRequest) {
+    if (draft.words === "" && draft.files.length === 0 && !draft.checkRequest && !draft.arrangement) {
       host.reload();
       return;
     }
@@ -86,7 +86,8 @@ export function createWorkspaceDraftRecovery(host: {
     if (shown === null) return;
     const draft = collect();
     if ((draft.words !== "" && draft.words !== shown.words) ||
-        draft.files.some((name) => !shown.files.includes(name)) || (draft.checkRequest && !shown.checkRequest)) {
+        draft.files.some((name) => !shown.files.includes(name)) || (draft.checkRequest && !shown.checkRequest) ||
+        (draft.arrangement && !shown.arrangement)) {
       state.dialog = draft;
       host.render();
       return;
