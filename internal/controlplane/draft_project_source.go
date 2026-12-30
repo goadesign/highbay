@@ -21,12 +21,19 @@ type draftProjectRevision struct {
 	commit string
 }
 
+// committedGoMod distinguishes a missing manifest from any regular file,
+// including a zero-byte file.
+type committedGoMod struct {
+	text    string
+	present bool
+}
+
 // readStartedDraftManifests reads the manifests from the same authorized
 // revision as the design source, with the draft's usual manifest size limit.
 func readStartedDraftManifests(source *gitread.ModuleSource) (map[string]string, error) {
 	files := make(map[string]string, 2)
 	for _, name := range [...]string{"go.mod", "go.sum"} {
-		data, err := readStartedDraftManifest(source, name)
+		data, err := readGitManifest(source, name)
 		if name == "go.sum" && errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
@@ -38,21 +45,42 @@ func readStartedDraftManifests(source *gitread.ModuleSource) (map[string]string,
 	return files, designeval.ValidateUTF8Snapshot(files)
 }
 
-// readStartedDraftManifest bounds a regular manifest in the authorized Git
-// tree before materializing it or comparing it with the guide's draft.
-func readStartedDraftManifest(source *gitread.ModuleSource, name string) (string, error) {
+// readGitManifest bounds a regular manifest from an immutable Git source.
+func readGitManifest(source *gitread.ModuleSource, name string) (string, error) {
 	file, err := source.OpenFile(name)
 	if err != nil {
-		return "", fmt.Errorf("read %s from the project's started commit: %w", name, err)
+		return "", fmt.Errorf("read committed %s: %w", name, err)
 	}
 	data, err := io.ReadAll(io.LimitReader(file, maxLayoutFileBytes+1))
 	if err := errors.Join(err, file.Close()); err != nil {
-		return "", fmt.Errorf("read %s from the project's started commit: %w", name, err)
+		return "", fmt.Errorf("read committed %s: %w", name, err)
 	}
 	if len(data) > maxLayoutFileBytes {
-		return "", fmt.Errorf("read %s from the project's started commit: %w", name, designeval.ErrFileTooLarge)
+		return "", fmt.Errorf("read committed %s: %w", name, designeval.ErrFileTooLarge)
 	}
 	return string(data), nil
+}
+
+// readCommittedGoMod reads one pinned root go.mod. An unborn project has
+// no committed manifest.
+func readCommittedGoMod(
+	ctx context.Context, repo, prefix, commit string,
+) (mod committedGoMod, resultErr error) {
+	if commit == "" {
+		return committedGoMod{}, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
+	defer func() { resultErr = errors.Join(resultErr, source.Close()) }()
+	data, err := readGitManifest(source, "go.mod")
+	if errors.Is(err, fs.ErrNotExist) {
+		return committedGoMod{}, nil
+	}
+	if err != nil {
+		return committedGoMod{}, fmt.Errorf("commit %s: %w", commit, err)
+	}
+	return committedGoMod{text: data, present: true}, nil
 }
 
 // committedDesign reads the selected commit with the same source walk used by

@@ -1655,6 +1655,22 @@ test("a build opens only when the workspace can show all exact agreements", asyn
   assert.deepEqual(structuredClone(partialReload), { message: "Highbay saved your agreement on earlier requests." },
     "partial-save reload keeps the truthful earlier-save note without repeating Reload");
 
+  const comparisonMessage = "Highbay couldn’t read the dependency comparison. Try again to review this proposal.";
+  const comparisonFailure = await confirmBuildAgreements(
+    async (op, payload) => {
+      if (op === "get_change") {
+        return { ok: true, result: { ...earlier, summary: "Earlier work", status: "needs_confirmation" } };
+      }
+      assert.equal(op, "confirm_intent");
+      assert.equal(payload.change_id, earlier.change_id, "the later Agreement is never sent after the failed read");
+      return { ok: false, kind: "server", status: 503, message: comparisonMessage, body: { name: "unavailable" } };
+    },
+    currentConfirm, [], [earlier], () => true,
+  );
+  assert.deepEqual(structuredClone(comparisonFailure), {
+    message: comparisonMessage, earlier: { ...earlier, title: "Earlier work" },
+  });
+
   const reloadAdmission = admissionNotice(request, reloadFailure);
   assert.equal(reloadAdmission.retry, false, "outdated-tab add_to_build refusal does not offer disabled Retry build now");
   assert.doesNotMatch(reloadAdmission.message, /Reload this page/,
@@ -1861,7 +1877,8 @@ test("workspace reads explain known recovery failures and preserve other errors"
       const rows = buildWorkspaceAgreementLists(workspace, titles, false,
         async (payload) => { sent.push({ operation: "set_aside_change", payload }); }, () => {});
       assert.equal(rows.waitingAgreements[0].title, title);
-      assert.equal(rows.waitingAgreements[0].detail, "Ready to add. Before approval, include this fix or set it aside.");
+      assert.equal(rows.waitingAgreements[0].detail, "Before approval, include this fix or set it aside.");
+      assert.equal(rows.waitingAgreements[1].detail, undefined, "the Add action does not guarantee source compatibility");
       assert.deepEqual(structuredClone(rows.waitingAgreements[0].address), structuredClone(address));
       waitingBuildActions(workspace, false, action => sent.push(action)).addWaiting.run();
       await rows.waitingAgreements[0].setAside.confirm({ title });
@@ -21276,7 +21293,7 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     // fieldset ancestor) skips the disabled opener and moves focus to fallback;
     // a disabled fallback is also skipped; deliberate owner-switch focus stays untouched.
     const mountedOpener = dom.window.document.createElement("button");
-    mountedOpener.textContent = "Agree without review";
+    mountedOpener.textContent = "Agree without the Skeptic’s review";
     const fallbackRegion = dom.window.document.createElement("div");
     fallbackRegion.tabIndex = -1;
     const disabledFallback = dom.window.document.createElement("button");
@@ -21514,11 +21531,11 @@ export { WorkspaceReloadContext } from "./src/ui";`,
       }))));
   const dialog = () => document.querySelector("dialog[open]");
   const openEarly = (action) => {
-    const opener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without review");
+    const opener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without the Skeptic’s review");
     assert.ok(opener, "the active review offers early agreement");
     React.act(() => opener.click());
     assert.ok(dialog());
-    assert.match(dialog().textContent, new RegExp(action + " the build without a completed review\\?"));
+    assert.match(dialog().textContent, new RegExp(action + " the build without the Skeptic’s review\\?"));
     assert.equal(dialog().querySelector("[data-primary-action]").textContent, "Back to proposal");
     assert.ok([...dialog().querySelectorAll("button")].some((button) => button.textContent === action + " build"));
     React.act(() => dialog().querySelector("[aria-expanded]").click());
@@ -21549,7 +21566,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     backToProposal().focus();
     React.act(() => backToProposal().click());
     assertClosed();
-    assert.equal(document.activeElement === earlyOpener, true, "Back returns to Agree without review after a non-focusing activation");
+    assert.equal(document.activeElement === earlyOpener, true, "Back returns to Agree without the Skeptic’s review after a non-focusing activation");
 
     coverageToggle.focus();
     openEarly("Start");
@@ -21569,12 +21586,12 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     assert.doesNotMatch(host.textContent, /Review complete|Retry review/);
 
     // agree_only (when first-use checks gate starting a build) offers Agree
-    // without review / Agree to design and never promises starting a build.
+    // without the Skeptic’s review / Agree to design and never promises starting a build.
     render({ state: "skeptic_running", revision: "revision-three", reviewID: "fourth-review",
       reviewStatus: "running", buildEffect: "agree_only" });
-    React.act(() => [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without review").click());
-    assert.match(dialog().textContent, /Agree without a completed review\?/);
-    assert.ok([...dialog().querySelectorAll("button")].some((button) => button.textContent === "Agree without review"));
+    React.act(() => [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without the Skeptic’s review").click());
+    assert.match(dialog().textContent, /Agree without the Skeptic’s review\?/);
+    assert.ok([...dialog().querySelectorAll("button")].some((button) => button.textContent === "Agree without the Skeptic’s review"));
     assert.doesNotMatch(dialog().textContent, /Start build|Update build/);
     render({ state: "ready", revision: "revision-three", reviewStatus: "reviewed", buildEffect: "agree_only" });
     assertClosed();
@@ -21582,13 +21599,13 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     assert.doesNotMatch(host.textContent, /Agree and build|Agree and update build/);
 
     // Outdated tab while #workspace-agree-early is open:
-    // - Confirm button & Agree without review opener disable;
+    // - Confirm button & Agree without the Skeptic’s review opener disable;
     // - Closing via Back to proposal, Escape, or Skeptic finishing while outdated
     //   lands focus on the .proposal-agreement container instead of body or a disabled button.
     const outdatedReload = { message: "Reload this page before sending changes.", run: () => {} };
     for (const dismiss of ["back_button", "escape_key", "review_finished"]) {
       render({ state: "skeptic_running", revision: "revision-outdated", reviewID: `rev-${dismiss}`, reviewStatus: "running" });
-      const earlyOpener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without review");
+      const earlyOpener = [...host.querySelectorAll("button")].find((button) => button.textContent === "Agree without the Skeptic’s review");
       earlyOpener.focus();
       React.act(() => earlyOpener.click());
       const openDlg = dialog();
@@ -35324,7 +35341,7 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
 
 // drawingReviewTestPage mounts the same Agreement and reload context used by
 // the proposal. Each test gets fresh DOM and React state.
-function drawingReviewTestPage() {
+function drawingReviewTestPage(extraExports = [], compiledCode = null) {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
@@ -35332,6 +35349,7 @@ function drawingReviewTestPage() {
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
   const { window } = dom;
   const { document } = window;
+  window.HTMLElement.prototype.scrollIntoView ??= () => {};
   const runtime = {
     window,
     document,
@@ -35343,17 +35361,21 @@ function drawingReviewTestPage() {
     Event: window.Event,
     MouseEvent: window.MouseEvent,
     KeyboardEvent: window.KeyboardEvent,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: (callback) => setTimeout(callback, 0),
+    cancelAnimationFrame: clearTimeout,
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, runtime);
 
-  const built = buildSync({
+  const code = compiledCode ?? buildSync({
     stdin: {
       contents: [
         `export { ProposalAgreement } from "./src/features/proposal/proposal-agreement.tsx";`,
         `export { agreementArchitectureForProposal } from "./src/features/proposal/proposal-architecture.tsx";`,
         `export { WorkspaceReloadContext } from "./src/ui/workspace-recovery.tsx";`,
+        ...extraExports,
       ].join("\n"),
       resolveDir: dirname,
       loader: "tsx",
@@ -35363,9 +35385,9 @@ function drawingReviewTestPage() {
     platform: "node",
     write: false,
     external: ["react", "react/jsx-runtime", "react-dom", "@xterm/*", "../model-viewer/model-viewer.js"],
-  });
+  }).outputFiles[0].text;
   const mod = { exports: {} };
-  vm.runInNewContext(built.outputFiles[0].text, {
+  vm.runInNewContext(code, {
     module: mod, exports: mod.exports, URLSearchParams, console,
     require: (id) => id.startsWith("@xterm/") || id.includes("model-viewer") ? {} : uiRequire(id),
     ...runtime,
@@ -35387,7 +35409,7 @@ function drawingReviewTestPage() {
     }
   };
   return {
-    React, window, document, host, root, findButton, cleanup, ...mod.exports,
+    React, window, document, host, root, findButton, cleanup, code, ...mod.exports,
     dialog: () => document.querySelector("dialog[open]"),
   };
 }
@@ -35624,7 +35646,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
     assert.equal(checkbox().checked, false, "commit change resets explicit consent");
     assert.equal(findBtn("Agree and build").disabled, true);
 
-    // 5. architecture_choice + skeptic_running: checking consent unlocks Agree without review and forwards both flags.
+    // 5. architecture_choice + skeptic_running: checking consent unlocks Agree without the Skeptic’s review and forwards both flags.
     await render({
       reviewID: "rev-sk-1",
       reviewStatus: "running",
@@ -35635,8 +35657,8 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
       ],
     });
     await React.act(async () => checkbox().click());
-    const waiveBtn = findBtn("Agree without review");
-    assert.ok(waiveBtn !== undefined, "consent unlocks Agree without review when Skeptic is running");
+    const waiveBtn = findBtn("Agree without the Skeptic’s review");
+    assert.ok(waiveBtn !== undefined, "consent unlocks Agree without the Skeptic’s review when Skeptic is running");
     await React.act(async () => waiveBtn.click());
     assert.ok(dialog() !== null);
     await React.act(async () => findBtn("Start build", dialog()).click());
@@ -37491,4 +37513,233 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
     dom.window.close();
     Object.assign(globalThis, previous);
   }
+});
+
+test("proposal dependency review covers quiet unchanged state, shared side pane, error recovery, and unavailable blockers", async (t) => {
+  const extra = [
+    `export { ProposalView } from "./src/features/proposal/proposal-view.tsx";`,
+    `export { ROUTES } from "./src/types.ts";`,
+  ];
+  const reason = "Highbay couldn’t read the dependency comparison. Try again to review this proposal.";
+  const detail = (before, after, patch) => ({
+    before: { content: { type: "text", value: before } },
+    after: { content: { type: "text", value: after } },
+    patch: { content: { type: "patch", value: patch } },
+  });
+  const goModDetail = detail(
+    "module example.com/billing\n\ngo 1.25\n",
+    "module example.com/billing\n\ngo 1.25\n\nrequire example.com/ledger v1.2.0\n",
+    "@@ -1,3 +1,5 @@\n module example.com/billing\n \n go 1.25\n+\n+require example.com/ledger v1.2.0\n",
+  );
+  const goSumDetail = detail(
+    "example.com/base v1.0.0 h1:base=\n",
+    "example.com/base v1.0.0 h1:base=\nexample.com/ledger v1.2.0 h1:ledger=\n",
+    "@@ -1 +1,2 @@\n example.com/base v1.0.0 h1:base=\n+example.com/ledger v1.2.0 h1:ledger=\n",
+  );
+  let compiledCode = null;
+
+  await t.test("ProposalAgreement quietness, shared side pane, focus return, reload, and failure recovery", async () => {
+    const page = drawingReviewTestPage(extra, compiledCode);
+    compiledCode = page.code;
+    const { React, document, root, findButton, cleanup, ProposalAgreement, WorkspaceReloadContext, ROUTES } = page;
+    assert.equal(ROUTES.get_proposal_dependency_file.decode(goModDetail), true);
+    assert.equal(ROUTES.get_proposal_dependency_file.decode(goSumDetail), true);
+    const reads = [];
+    let refreshes = 0;
+    let nextReply = null;
+    let held = null;
+    const request = async (op, payload, signal) => {
+      if (op === "list_proposal_command_files") {
+        reads.push(`${op}:${payload.service_key}`);
+        return { ok: true, result: { commit: "c".repeat(40), paths: ["cmd/api/main.go"] } };
+      }
+      if (op === "get_proposal_dependency_file") {
+        reads.push(`${op}:${payload.request_revision}:${payload.file}`);
+        if (held === "hold") return new Promise((resolve) => { held = { signal, resolve }; });
+        if (nextReply !== null) { const reply = nextReply; nextReply = null; return reply; }
+        return { ok: true, result: payload.file === "go.sum" ? goSumDetail : goModDetail };
+      }
+      throw new Error(`unexpected op ${op}`);
+    };
+    const btn = (label) => findButton(label, document);
+    const render = async (overrides = {}, reload = false) => {
+      const el = React.createElement(ProposalAgreement, {
+        state: "ready", prominent: true, availability: "available", launchUnavailable: false, launchChoices: null,
+        buildEffect: "start_build", includes: [], holdFirst: false, newServiceCode: [], waiting: drawingReviewWaiting,
+        onNavigate() {}, onAgree() {}, onRefreshProposal: () => { refreshes += 1; }, request,
+        coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-deps", revision: "rev-1" },
+        ...overrides,
+      });
+      await React.act(async () => root.render(
+        reload ? React.createElement(WorkspaceReloadContext.Provider, { value: { needed: true, reload() {} } }, el) : el,
+      ));
+    };
+    try {
+      for (const dependencyChanges of [undefined, { kind: "compared", files: [] }]) {
+        await render({ dependencyChanges });
+        assert.equal(btn("View go.mod changes") === undefined, true, "unchanged proposal omits go.mod link");
+        assert.equal(btn("View go.sum changes") === undefined, true, "unchanged proposal omits go.sum link");
+        assert.equal(btn("View go.mod and go.sum changes") === undefined, true, "unchanged proposal omits combined link");
+        assert.equal(reads.length, 0);
+      }
+      for (const [files, label] of [[["go.mod"], "View go.mod changes"], [["go.sum"], "View go.sum changes"]]) {
+        await render({ dependencyChanges: { kind: "compared", files } });
+        assert.equal(btn(label) !== undefined, true, `renders exact label: ${label}`);
+        assert.equal(reads.length, 0);
+      }
+      await render({
+        dependencyChanges: { kind: "compared", files: ["go.mod", "go.sum"] },
+        newServiceCode: [{ service_key: "api", title: "API", implementation_dir: "services/api", command_dir: "cmd/api", code: "new", adopted_command_file_count: 1 }],
+      });
+      const opener = btn("View go.mod and go.sum changes");
+      assert.equal(opener !== undefined, true, "renders combined dependency link");
+      await React.act(async () => { opener.click(); });
+      assert.equal(document.querySelectorAll(".dp").length, 1);
+      assert.equal(document.querySelector(".dp h2")?.textContent, "go.mod");
+      assert.match(document.querySelector(".dp")?.textContent ?? "", /require example\.com\/ledger v1\.2\.0/);
+      assert.equal(btn("Diff") !== undefined && btn("Before") !== undefined && btn("After") !== undefined, true, "renders FileReviewVersions tabs");
+
+      await React.act(async () => { btn("go.sum").click(); });
+      assert.equal(document.querySelector(".dp h2")?.textContent, "go.sum");
+      assert.match(document.querySelector(".dp")?.textContent ?? "", /h1:ledger=/);
+
+      held = "hold";
+      await React.act(async () => { btn("go.mod").click(); });
+      await React.act(async () => { btn("Browse 1 existing file").click(); });
+      assert.equal(held?.signal.aborted, true, "replacing side pane aborts pending dependency read");
+      assert.equal(document.querySelectorAll(".dp").length, 1);
+      assert.equal(document.querySelector(".dp h2")?.textContent, "Existing files in cmd/api");
+      held = null;
+
+      await React.act(async () => { opener.click(); });
+      await React.act(async () => { document.querySelector(".dp-close").click(); });
+      assert.equal(document.querySelectorAll(".dp").length, 0);
+      assert.equal(document.activeElement === opener, true, "Close returns focus to opener");
+
+      nextReply = { ok: false, kind: "server", status: 409, message: "the proposal changed; reopen it before reading dependency changes",
+        body: { id: "e1", name: "conflict", message: "the proposal changed", temporary: false, timeout: false, fault: false } };
+      await React.act(async () => { opener.click(); });
+      assert.match(document.querySelector(".dp [role=alert]")?.textContent ?? "", /the proposal changed/);
+      assert.equal(btn("Try again") === undefined, true, "409 conflict omits Try again");
+      const reopen = btn("Reopen current proposal");
+      assert.equal(reopen !== undefined, true, "409 conflict offers Reopen current proposal");
+      await React.act(async () => { reopen.click(); });
+      assert.equal(refreshes, 1);
+
+      nextReply = { ok: false, kind: "server", status: 503, message: reason,
+        body: { id: "e2", name: "unavailable", message: reason, temporary: true, timeout: false, fault: false } };
+      await React.act(async () => { btn("go.sum").click(); });
+      assert.match(document.querySelector(".dp [role=alert]")?.textContent ?? "", /couldn’t read/);
+      await React.act(async () => { btn("Try again").click(); });
+      assert.equal(document.querySelector(".dp [role=alert]") === null, true, "503 alert clears after recovery");
+
+      nextReply = { ok: false, kind: "server", status: 403, message: "only the project owner can read this proposal comparison",
+        body: { id: "e3", name: "forbidden", message: "forbidden", temporary: false, timeout: false, fault: false } };
+      await React.act(async () => { btn("go.mod").click(); });
+      assert.match(document.querySelector(".dp [role=alert]")?.textContent ?? "", /project owner/);
+      assert.equal(btn("Try again") === undefined, true, "403 forbidden omits Try again");
+      assert.equal(btn("Reopen current proposal") === undefined, true, "403 forbidden omits Reopen current proposal");
+
+      await render({ dependencyChanges: { kind: "compared", files: ["go.mod", "go.sum"] },
+        coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-deps", revision: "rev-2" } });
+      assert.equal(document.querySelectorAll(".dp").length, 0, "revision change closes stale pane");
+
+      const beforeReload = reads.length;
+      await render({ dependencyChanges: { kind: "compared", files: ["go.mod"] } }, true);
+      assert.equal(btn("Agree and build").disabled, true);
+      await React.act(async () => { btn("View go.mod changes").click(); });
+      assert.equal(reads.length, beforeReload + 1, "GET dependency review stays readable under reload");
+
+      for (const blocker of [{ message: reason }, undefined]) {
+        const beforeRefresh = refreshes;
+        await render({ state: "blocked", blocker, dependencyChanges: { kind: "unavailable", can_retry: true, reason } });
+        assert.equal((document.body.textContent.match(/Highbay couldn’t read the dependency comparison/g) || []).length, 1);
+        assert.equal(btn("Agree and build").disabled, true);
+        const retry = btn("Try again");
+        assert.ok(retry, "a retryable dependency comparison offers Try again beside the reason");
+        await React.act(async () => { retry.click(); });
+        assert.equal(refreshes, beforeRefresh + 1);
+        await render({ dependencyChanges: { kind: "compared", files: ["go.mod"] } });
+        assert.equal(btn("Try again"), undefined);
+        assert.equal(btn("Agree and build").disabled, false);
+      }
+      await render({ state: "blocked", dependencyChanges: {
+        kind: "unavailable", can_retry: false,
+        reason: "Highbay couldn’t verify the saved dependency comparison. Ask the Architect to update the draft and publish a new proposal.",
+      } });
+      assert.equal(btn("Try again"), undefined, "an unavailable saved comparison requires a new proposal");
+      assert.equal(btn("Agree and build").disabled, true);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  await t.test("ProposalView keeps Walk reachable when dependency and edit holds overlap", async () => {
+    const { React, document, root, findButton, cleanup, ProposalView } = drawingReviewTestPage(extra, compiledCode);
+    const btn = (label) => findButton(label, document);
+    let refreshes = 0;
+    const flow = { key: "create-refund", title: "Create refund", summary: "Refund a charge", complete: true,
+      steps: [], branches: [], examples: [{ key: "happy", title: "Happy path", outcome: "Refunded", complete: true }] };
+    const renderView = async (blockers, diagnostics = []) => {
+      const snapshot = {
+        subject_kind: "proposal", change_id: "chg-deps", request_revision: "rev-1",
+        refresh_state: diagnostics.length > 0 ? "succeeded_with_diagnostics" : "succeeded",
+        stale: false, baseline_layout_dirty: false, compared_with: "none", head_verified: true, layout_json: "{}", model_json: "{}",
+        areas: [], flows: [flow], proposal_flow_keys: ["create-refund"], decisions: [], decision_answers: [], decision_removals: [],
+        diagnostics, based_on: [], agreed_predecessors: [], defects_to_recheck: [], landscape_views: [], new_service_code: [],
+        pulse_pools: [], pulse_streams: [], service_contracts: [], services_views: [], system_context_views: [],
+        skeptic_findings: [], skeptic_status: "reviewed", trace_ticks: [], changes: [],
+        design_docs: { files: [], has_modular_index: false, service_docs: {}, decision_docs: {}, refs: [], markdown_files: {}, source_files: {} },
+        dependency_changes: { kind: "unavailable", can_retry: true, reason }, agreement: { state: "blocked", blockers },
+      };
+      await React.act(async () => root.render(React.createElement(ProposalView, {
+        draftScope: "a".repeat(64), changeID: "chg-deps", snapshot, walkFlows: [flow], availability: "available",
+        draft: { choice: "", words: "" }, activeNote: null, designUpdates: [], questionsToAnswer: new Set(), deferred: false,
+        revision: { change_id: "chg-deps", status: "needs_confirmation", prompt: "Add refund ledger", summary: "Add refund ledger",
+          request_revision: "rev-1", based_on: [], question_carries: [], earlier_answer_reviews: [], earlier_example_reviews: [],
+          earlier_preserved_reviews: [], examples: [], preserved_behaviors: [], ambiguities: [], skeptic_status: "reviewed", skeptic_findings: [] },
+        original: React.createElement("p", null, "Add refund ledger"), prominentAgreement: true, writes: "available", feedback: null,
+        agreement: {
+          state: "blocked", availability: "available", dependencyChanges: snapshot.dependency_changes,
+          launchUnavailable: false, launchChoices: null, buildEffect: "start_build", includes: [], newServiceCode: [],
+          coverage: { flows: [flow], affectedFlowKeys: new Set(["create-refund"]), changeID: "chg-deps", revision: "rev-1" },
+          waiting: drawingReviewWaiting, holdFirst: false, request: async () => { throw new Error("unexpected"); }, onNavigate() {}, onAgree() {},
+          onRefreshProposal: () => { refreshes += 1; },
+        },
+        overviewAddress: { kind: "change", id: "chg-deps", proposal: { revision: "rev-1" } },
+        walkAddress: (walk) => ({ kind: "change", id: "chg-deps", proposal: { revision: "rev-1", walk } }),
+        designAddress: (position) => ({ kind: "change", id: "chg-deps", proposal: { revision: "rev-1", design: position } }),
+        onDecision() {}, onNavigate() {}, onToggleReview() {}, onRefresh() {}, onSubmitAnswer: async () => ({ ok: true }),
+        onClearAnswers() {}, onDecline() {}, onDefer() {}, onResume() {}, onRequestCorrection: async () => ({ ok: true }),
+      })));
+    };
+    try {
+      await renderView([{ kind: "dependencies_unavailable", message: reason }]);
+      assert.equal(btn("Agree and build")?.disabled, true);
+      assert.match(document.body.textContent, /Walk the design/);
+      assert.equal((document.body.textContent.match(/Highbay couldn’t read the dependency comparison/g) || []).length, 1);
+
+      const currentCase = document.querySelector('section[aria-label="Cases to check"] .walk-case-card');
+      assert.ok(currentCase);
+      await renderView([
+        { kind: "dependencies_unavailable", message: reason },
+        { kind: "pending_design_updates", message: "Available when the Architect finishes your design update." },
+      ]);
+      assert.equal(btn("Agree and build")?.disabled, true);
+      assert.match(document.body.textContent, /Walk the design/);
+      assert.equal(document.querySelector('section[aria-label="Cases to check"] .walk-case-card'), currentCase);
+
+      await renderView(
+        [{ kind: "missing_specification", target_key: "index", message: "Missing overview" }, { kind: "dependencies_unavailable", message: reason }],
+        [{ code: "missing_service_doc", target_key: "index", message: "missing overview" }],
+      );
+      await React.act(async () => { btn("View design checks").click(); });
+      assert.match(document.querySelector(".dp")?.textContent ?? "", /design overview document is missing/i);
+      assert.match(document.querySelector(".dp")?.textContent ?? "", /Highbay couldn’t read the dependency comparison/);
+      await React.act(async () => { btn("Try again").click(); });
+      assert.equal(refreshes, 1);
+    } finally {
+      await cleanup();
+    }
+  });
 });

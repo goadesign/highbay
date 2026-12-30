@@ -4,10 +4,12 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	goa "goa.design/goa/v3/pkg"
 )
 
 // ResumeBuild opens the paused target to workers again. If the project has
@@ -63,7 +65,7 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 	if err != nil {
 		return buildTarget{}, false, genhighbay.MakeUnavailable(err)
 	}
-	repo, _, err := resolveStarterRepo(ctx, workspace)
+	repo, prefix, err := resolveStarterRepo(ctx, workspace)
 	if err != nil {
 		return buildTarget{}, false, genhighbay.MakeUnavailable(err)
 	}
@@ -73,6 +75,15 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 	}
 	moved := branch != target.ProjectBranch || commit != target.ProjectCommit
 	if moved {
+		c.mu.RLock()
+		repair, err := c.cards.architectureRepairForBuild(target)
+		c.mu.RUnlock()
+		if err != nil {
+			return buildTarget{}, false, err
+		}
+		if repair != nil {
+			return buildTarget{}, false, drawingReviewBuildCheckoutChanged(repair)
+		}
 		if err := checkDesignBase(ctx, workspace, commit, revision.madeFrom); err != nil {
 			return buildTarget{}, false, genhighbay.MakeConflict(errors.New("The project design changed while the build was paused. Reconcile the agreed design before resuming."))
 		}
@@ -80,13 +91,33 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 			"Switch the project to a branch that contains that commit, then resume the build."); err != nil {
 			return buildTarget{}, false, err
 		}
+		// A refused dependency check leaves the paused target available.
+		if err := c.checkBuildRuntimeDependencies(ctx, repo, prefix, commit, saved, revision); err != nil {
+			var refusal *goa.ServiceError
+			if !errors.As(err, &refusal) || refusal.Name != "design_changed_outside" && refusal.Name != "conflict" {
+				return buildTarget{}, false, err
+			}
+			reason := refusal.Message
+			if refusal.Name == "design_changed_outside" {
+				reason = fmt.Sprintf("Highbay couldn’t verify go.mod at project commit %s for this paused Build.", commit)
+			}
+			return buildTarget{}, false, genhighbay.MakeConflict(fmt.Errorf(
+				"%s %s", reason, buildResumeOnPinnedProject(target.ProjectCommit),
+			))
+		}
 	}
 
+	observedBase := saved.CurrentBaseCommit()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	saved, _, err = c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
 		return buildTarget{}, false, err
+	}
+	if moved && observedBase != saved.CurrentBaseCommit() {
+		return buildTarget{}, false, genhighbay.MakeConflict(errors.New(
+			"The Build's dependency base changed while Highbay checked this commit. Reopen the Build, then resume.",
+		))
 	}
 	if err := checkProjectCheckout(ctx, repo, branch, commit); err != nil {
 		return buildTarget{}, false, err
@@ -100,9 +131,6 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 			ID: id, ProjectBranch: branch, ProjectCommit: commit,
 			DesignCommit: target.DesignCommit, Agreements: slices.Clone(target.Agreements), Cause: buildTargetProjectMoved,
 		}
-		if _, err := c.cards.architectureRepairForBuild(target); err != nil {
-			return buildTarget{}, false, err
-		}
 		saved.queueTarget(buildTargetTransition{buildTarget: target, PredecessorID: targetID})
 	}
 	saved.Paused = false
@@ -110,6 +138,13 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 		return buildTarget{}, false, genhighbay.MakeUnavailable(err)
 	}
 	return target, saved.canPreparePendingSetup(), nil
+}
+
+// buildResumeOnPinnedProject tells the owner which commit to check out when
+// dependency changes prevent a paused Build from resuming on a newer commit.
+func buildResumeOnPinnedProject(commit string) string {
+	return "To keep this Build and its working copies, save any uncommitted project edits before you " +
+		"check out a local branch at commit " + commit + ". Then select Resume build. Later commits stay on their branch."
 }
 
 // projectCheckout returns a local branch name or an empty name on a detached

@@ -154,6 +154,7 @@ type Client struct {
 	GetRevisionRepositoryDocumentEndpoint   goa.Endpoint
 	ListProposalCommandFilesEndpoint        goa.Endpoint
 	GetProposalCommandFileEndpoint          goa.Endpoint
+	GetProposalDependencyFileEndpoint       goa.Endpoint
 	StartArchitectureRepairEndpoint         goa.Endpoint
 	AbandonArchitectureRepairEndpoint       goa.Endpoint
 	ContinueAfterArchitectureRepairEndpoint goa.Endpoint
@@ -185,7 +186,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, refreshDrawingReview, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, retryCheckCleanup, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, getWorkingCopyUpdate, getWorkingCopyUpdateFile, restoreMissingWorkingCopy, resolveWorkingCopyUpdate, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, continueRepositoryDesign, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, startRepositoryMigration, stopRepositoryMigration, resumeRepositoryMigration, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildIgnoredCollisionPaths, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, verifyBuildTarget, listTargetVerifications, runChecksAgain, prepareTestsAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, startArchitectureRepair, abandonArchitectureRepair, continueAfterArchitectureRepair, listProposalImportFiles, getProposalImportFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, retryDesignReview, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, refreshDrawingReview, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, retryCheckCleanup, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, getWorkingCopyUpdate, getWorkingCopyUpdateFile, restoreMissingWorkingCopy, resolveWorkingCopyUpdate, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, continueRepositoryDesign, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, startRepositoryMigration, stopRepositoryMigration, resumeRepositoryMigration, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildIgnoredCollisionPaths, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, verifyBuildTarget, listTargetVerifications, runChecksAgain, prepareTestsAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getProposalDependencyFile, startArchitectureRepair, abandonArchitectureRepair, continueAfterArchitectureRepair, listProposalImportFiles, getProposalImportFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, retryDesignReview, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, submitDesignChangeRequest, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                      goldenPath,
 		ModelDiagramWritingEndpoint:             modelDiagramWriting,
@@ -326,6 +327,7 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		GetRevisionRepositoryDocumentEndpoint:   getRevisionRepositoryDocument,
 		ListProposalCommandFilesEndpoint:        listProposalCommandFiles,
 		GetProposalCommandFileEndpoint:          getProposalCommandFile,
+		GetProposalDependencyFileEndpoint:       getProposalDependencyFile,
 		StartArchitectureRepairEndpoint:         startArchitectureRepair,
 		AbandonArchitectureRepairEndpoint:       abandonArchitectureRepair,
 		ContinueAfterArchitectureRepairEndpoint: continueAfterArchitectureRepair,
@@ -423,6 +425,7 @@ func (c *Client) ReviseChange(ctx context.Context, p *ReviseChangePayload) (res 
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "conflict" (type *goa.ServiceError): request_revision names neither the card's revision nor a waiting proposal's, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.
 //   - "unprocessable" (type *goa.ServiceError): The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.
+//   - "unavailable" (type *goa.ServiceError): Highbay temporarily could not read the saved dependency comparison. No agreement was saved. The current proposal shows how to retry the comparison.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ConfirmIntent(ctx context.Context, p *ConfirmIntentPayload) (res *ChangeCard, err error) {
@@ -2657,6 +2660,23 @@ func (c *Client) GetProposalCommandFile(ctx context.Context, p *GetProposalComma
 		return
 	}
 	return ires.(*CheckedFileSource), nil
+}
+
+// GetProposalDependencyFile calls the "get_proposal_dependency_file" endpoint
+// of the "highbay" service.
+// GetProposalDependencyFile may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The change does not exist or the manifest has no proposed change.
+//   - "forbidden" (type *goa.ServiceError): Only the project owner can read this comparison.
+//   - "conflict" (type *goa.ServiceError): The current proposal changed. Reopen it before reading this file.
+//   - "unavailable" (type *goa.ServiceError): The saved dependency comparison could not be read.
+//   - error: internal error
+func (c *Client) GetProposalDependencyFile(ctx context.Context, p *GetProposalDependencyFilePayload) (res *FileChangeDetail, err error) {
+	var ires any
+	ires, err = c.GetProposalDependencyFileEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*FileChangeDetail), nil
 }
 
 // StartArchitectureRepair calls the "start_architecture_repair" endpoint of

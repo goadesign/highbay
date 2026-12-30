@@ -881,6 +881,8 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 		case "get_proposal_command_file":
 			query.Set("service_key", "shop")
 			query.Set("path", "cmd/shop/run.go")
+		case "get_proposal_dependency_file":
+			query.Set("file", "go.mod")
 		case "get_baseline_test_source":
 			query.Set("package", "example.com/shop")
 			query.Set("test", "TestTotal")

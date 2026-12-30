@@ -114,6 +114,7 @@ const PAGE_OPERATIONS = [
   "highbay#get_revision_repository_document",
   "highbay#list_proposal_command_files",
   "highbay#get_proposal_command_file",
+  "highbay#get_proposal_dependency_file",
   "highbay#start_architecture_repair",
   "highbay#abandon_architecture_repair",
   "highbay#continue_after_architecture_repair",

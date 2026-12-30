@@ -31,6 +31,13 @@ export interface BuildAdmissionNotice {
   receivedOnOtherVisit?: number;
 }
 
+// ProposalActionNotice names the exact earlier proposal that stopped an
+// Agreement spanning several requests, when there was one.
+export interface ProposalActionNotice {
+  message: string;
+  earlier?: ChangeRevision & { title: string };
+}
+
 // confirmBuildAgreements confirms earlier proposals in order and uses the exact saved revisions.
 // A zero-save reload refusal returns { reload: true } so the workspace bar keeps
 // the one Reload alert without a duplicate proposal error or redundant refresh;
@@ -38,11 +45,11 @@ export interface BuildAdmissionNotice {
 export async function confirmBuildAgreements(
   request: WorkspaceRequest, current: Operations["confirm_intent"]["request"],
   approved: readonly BuildAgreement[], pending: readonly ChangeRevision[], sessionIsActive: () => boolean,
-): Promise<{ agreements: BuildAgreement[] } | { message: string } | { reload: true } | undefined> {
+): Promise<{ agreements: BuildAgreement[] } | ProposalActionNotice | { reload: true } | undefined> {
   const collected = await collectPendingConfirmations(pending, request);
   if (!collected.ok) return { message: collected.message };
   const agreements = [...approved];
-  for (const confirmation of [...collected.confirmations, current]) {
+  for (const { confirmation, title } of [...collected.confirmations, { confirmation: current, title: undefined }]) {
     if (!sessionIsActive()) return;
     const saved = await request("confirm_intent", confirmation);
     if (!saved.ok) {
@@ -52,9 +59,11 @@ export async function confirmBuildAgreements(
           : { reload: true };
       }
       const earlier = agreements.length > approved.length ? "Highbay saved your agreement on earlier requests. " : "";
-      return { message: earlier + (saved.body === undefined
+      const message = earlier + (saved.body === undefined
         ? "Highbay could not confirm whether it saved this agreement. Check the latest design before continuing."
-        : saved.message) };
+        : saved.message);
+      if (title === undefined) return { message };
+      return { message, earlier: { change_id: confirmation.change_id, request_revision: confirmation.request_revision, title } };
     }
     agreements.push({ change_id: saved.result.change_id, request_revision: saved.result.request_revision });
   }

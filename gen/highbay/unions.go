@@ -6216,6 +6216,188 @@ func (u *DecisionStanding) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// DependencyChanges holds exactly one of its branch values.
+type DependencyChanges struct {
+	kind        DependencyChangesKind
+	compared    *ComparedDependencies
+	unavailable *UnavailableDependencyComparison
+}
+
+// DependencyChangesKind records which DependencyChanges branch is selected.
+type DependencyChangesKind string
+
+const (
+	// DependencyChangesKindCompared identifies the compared branch.
+	DependencyChangesKindCompared DependencyChangesKind = "compared"
+	// DependencyChangesKindUnavailable identifies the unavailable branch.
+	DependencyChangesKindUnavailable DependencyChangesKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u DependencyChanges) Kind() DependencyChangesKind {
+	return u.kind
+}
+
+// NewDependencyChangesCompared constructs DependencyChanges with the compared branch set.
+func NewDependencyChangesCompared(v *ComparedDependencies) DependencyChanges {
+	return DependencyChanges{
+		kind:     DependencyChangesKindCompared,
+		compared: v,
+	}
+}
+
+// AsCompared returns the value when the compared branch is selected.
+func (u DependencyChanges) AsCompared() (_ *ComparedDependencies, ok bool) {
+	if u.kind != DependencyChangesKindCompared {
+		return
+	}
+	return u.compared, true
+}
+
+// SetCompared selects the compared branch and stores v.
+func (u *DependencyChanges) SetCompared(v *ComparedDependencies) {
+	*u = DependencyChanges{
+		kind:     DependencyChangesKindCompared,
+		compared: v,
+	}
+}
+
+// NewDependencyChangesUnavailable constructs DependencyChanges with the unavailable branch set.
+func NewDependencyChangesUnavailable(v *UnavailableDependencyComparison) DependencyChanges {
+	return DependencyChanges{
+		kind:        DependencyChangesKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u DependencyChanges) AsUnavailable() (_ *UnavailableDependencyComparison, ok bool) {
+	if u.kind != DependencyChangesKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *DependencyChanges) SetUnavailable(v *UnavailableDependencyComparison) {
+	*u = DependencyChanges{
+		kind:        DependencyChangesKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DependencyChanges) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DependencyChanges) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DependencyChangesKindCompared),
+			string(DependencyChangesKindUnavailable),
+		})
+	case DependencyChangesKindCompared:
+		if u.compared == nil {
+			return nil, goa.MissingFieldError("value", "DependencyChanges")
+		}
+		return u.compared, nil
+	case DependencyChangesKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "DependencyChanges")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DependencyChangesKindCompared),
+			string(DependencyChangesKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DependencyChanges) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DependencyChanges branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DependencyChanges) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DependencyChanges")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DependencyChangesKindCompared):
+		var v *ComparedDependencies
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCompared(v)
+	case string(DependencyChangesKindUnavailable):
+		var v *UnavailableDependencyComparison
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DependencyChanges")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DependencyChangesKindCompared),
+			string(DependencyChangesKindUnavailable),
+		})
+	}
+	return nil
+}
+
 // DesignChangeTarget holds exactly one of its branch values.
 type DesignChangeTarget struct {
 	kind    DesignChangeTargetKind

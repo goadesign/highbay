@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -30,6 +31,65 @@ type designHistory struct {
 	versions map[string]map[string]string
 	// gained records C5's incomparable history for each existing take.
 	gained map[string]bool
+}
+
+// checkAgreedBuildGoMod checks the first target before it has any Builder
+// dependencies to carry. Its staged go.mod comes directly from the Agreement.
+func (s *cardStore) checkAgreedBuildGoMod(
+	ctx context.Context, repo, prefix, commit, designCommit string, saved *madeFromSnapshot,
+	review *savedDependencyReview,
+) error {
+	current, err := readCommittedGoMod(ctx, repo, prefix, commit)
+	if err != nil {
+		return genhighbay.MakeUnavailable(err)
+	}
+	agreed, err := readCommittedGoMod(ctx, filepath.Join(s.dir, designRepoName), "", designCommit)
+	if err != nil {
+		return genhighbay.MakeUnavailable(err)
+	}
+	return checkBuildGoMod(ctx, repo, prefix, commit, saved, review, current, agreed, agreed)
+}
+
+// checkBuildGoMod admits the reviewed project go.mod and the approved draft.
+// A different file is safe only when it is byte-for-byte what the target
+// stages after carrying earlier Builder requirements.
+func checkBuildGoMod(
+	ctx context.Context, repo, prefix, commit string, saved *madeFromSnapshot,
+	review *savedDependencyReview, current, agreed, staged committedGoMod,
+) error {
+	if current == agreed || current == staged {
+		return nil
+	}
+	reviewedCommit := saved.projectCommit()
+	needsEarlierBasis := review == nil && saved.Start.ProjectCommit != reviewedCommit
+	if commit == reviewedCommit && !needsEarlierBasis {
+		return nil
+	}
+	reviewed, err := readCommittedGoMod(ctx, repo, prefix, reviewedCommit)
+	if err != nil {
+		return genhighbay.MakeUnavailable(err)
+	}
+	if current == reviewed {
+		if !needsEarlierBasis {
+			return nil
+		}
+		// Earlier draft reconciliation could advance its recorded basis
+		// without carrying forward a committed exclusion.
+		started, err := readCommittedGoMod(ctx, repo, prefix, saved.Start.ProjectCommit)
+		if err != nil {
+			return genhighbay.MakeUnavailable(err)
+		}
+		if current == started {
+			return nil
+		}
+	}
+	if current == reviewed {
+		return genhighbay.MakeDesignChangedOutside(errors.New(dependencyComparisonNeedsRefresh))
+	}
+	return genhighbay.MakeDesignChangedOutside(fmt.Errorf(
+		"go.mod in project commit %s changed outside this agreement. Ask the Architect to update the draft, refresh the design and propose a revision of this request before building.",
+		commit,
+	))
 }
 
 // checkDesignBase refuses a commit that would replace an outside fix or revert.
@@ -69,6 +129,27 @@ func checkDesignBase(ctx context.Context, dir, commit string, saved *madeFromSna
 	return nil
 }
 
+// gainedProjectCommits lists the selected commit's history outside the preceding
+// project's history. A file query includes changes on each side of a merge.
+func gainedProjectCommits(
+	ctx context.Context, repo, head, before string, paths ...string,
+) ([]string, error) {
+	args := []string{"rev-list"}
+	if len(paths) > 0 {
+		args = append(args, "--full-history")
+	}
+	args = append(args, head)
+	if before != "" {
+		args = append(args, "--not", before)
+	}
+	if len(paths) > 0 {
+		args = append(args, "--")
+		args = append(args, paths...)
+	}
+	out, err := runGitRead(ctx, repo, args...)
+	return strings.Fields(string(out)), err
+}
+
 // readDesignHistory reads one fixed head and its graph. Nothing executes from
 // the repository. The existing Git owner bounds each output and the whole phase.
 func readDesignHistory(
@@ -94,15 +175,11 @@ func readDesignHistory(
 	if head == saved.Start.ProjectCommit {
 		return h, nil
 	}
-	args := []string{"rev-list", head}
-	if saved.Start.ProjectCommit != "" {
-		args = append(args, "--not", saved.Start.ProjectCommit)
-	}
-	out, err := runGitRead(ctx, repo, args...)
+	commits, err := gainedProjectCommits(ctx, repo, head, saved.Start.ProjectCommit)
 	if err != nil {
 		return h, err
 	}
-	for _, commit := range strings.Fields(string(out)) {
+	for _, commit := range commits {
 		if commit == head {
 			h.versions[commit] = h.design
 			continue

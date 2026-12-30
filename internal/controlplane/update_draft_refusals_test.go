@@ -370,6 +370,9 @@ func TestUpdateDraftCorrectionsNameTheFolderOfTheFileToCorrect(t *testing.T) {
 		{"project go.mod requires a module the draft lacks", updateBaseDesign, func(t *testing.T, f *draftUpdateFixture) {
 			writeWorkspaceFiles(t, f.dir, map[string]string{"go.mod": module + "\nrequire example.com/lib v1.2.0\n"})
 		}, "go.mod", correctInDraft, "The project requires example.com/lib v1.2.0"},
+		{"project go.mod replaces a module the draft does not", updateBaseDesign, func(t *testing.T, f *draftUpdateFixture) {
+			writeWorkspaceFiles(t, f.dir, map[string]string{"go.mod": module + "\nreplace example.com/lib => example.com/fork v1.2.0\n"})
+		}, "go.mod", correctInDraft, "differing replace directives"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -359,21 +359,34 @@ func followSelectedProgram(t *testing.T, step string, changed bool) {
 	after, err := cp.cards.loadProjectBuilds()
 	require.NoError(t, err)
 	assert.Equal(t, before, after, "a refused Add saves nothing")
-
-	// A Resume that saves another commit during the comparison needs a new one.
+	// Git failing leaves the saved program eligible for a retry.
 	record, found, err := cp.cards.load(agreed.ChangeID)
 	require.NoError(t, err)
 	require.True(t, found)
 	revision := record.revisionInForce()
-	compared := addedProgramHistory{reviewed: reviewedProgramCommit(revision), commit: moved}
-	require.NoError(t, compared.check(revision, moved))
-	assertRefusalSays(t, compared.check(revision, other), "conflict", "changed while Highbay checked")
-	assertRefusalSays(t, addedProgramHistory{}.check(revision, moved), "conflict", "changed while Highbay checked")
-
-	// Git failing is not a refusal of the program, so the owner can retry.
 	stopped, stop := context.WithCancel(t.Context())
 	stop()
 	assertServiceError(t, checkBuildProgramHistory(stopped, repo, revision, other, ""), "unavailable")
+}
+
+// TestAddedAgreementComparisonRequiresUnchangedInputs keeps a prior read
+// failure from deciding an Add after its Agreement or Build inputs changed.
+func TestAddedAgreementComparisonRequiresUnchangedInputs(t *testing.T) {
+	t.Parallel()
+	revision := storedRevision{card: &genhighbay.ChangeCard{RequestRevision: strings.Repeat("a", 64)}}
+	projectCommit := strings.Repeat("b", 40)
+	dependencyBase := strings.Repeat("c", 40)
+	otherCommit := strings.Repeat("d", 40)
+	compared := addedAgreementComparison{
+		source: agreementSource(revision), projectCommit: projectCommit, dependencyBase: dependencyBase,
+	}
+	require.NoError(t, compared.check(revision, projectCommit, dependencyBase))
+	assertRefusalSays(t, addedAgreementComparison{}.check(revision, projectCommit, dependencyBase),
+		"conflict", "changed while Highbay checked")
+	compared.readErr = genhighbay.MakeUnavailable(context.DeadlineExceeded)
+	assertRefusalSays(t, compared.check(revision, projectCommit, dependencyBase), "unavailable", "deadline")
+	assertRefusalSays(t, compared.check(revision, otherCommit, dependencyBase), "conflict", "changed while Highbay checked")
+	assertRefusalSays(t, compared.check(revision, projectCommit, otherCommit), "conflict", "changed while Highbay checked")
 }
 
 // reviseSelectedProgram revises card with the design refresh evaluated.

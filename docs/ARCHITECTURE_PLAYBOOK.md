@@ -899,8 +899,10 @@ The Architect uses the saved revision identifier returned by `propose_change`
 or `revise_change` to open `get_studio_snapshot`. The Architect and Skeptic
 read the scoped findings through the overview and `read_design_detail`.
 The [Agreement gate](../internal/controlplane/studio_agreement.go) supplies
-the browser's blockers and the overview's `agreement_state`.
-`confirm_intent` applies the same gate. Each blocker has a kind:
+the browser's blockers and the overview's `agreement_state`. Work checks
+that the proposal saved a dependency comparison. The proposal page reads
+the exact comparison from Git, and `confirm_intent` reads it before saving
+Agreement. Each blocker has a kind:
 
 | Blocker | Agreement waits until |
 | --- | --- |
@@ -909,6 +911,7 @@ the browser's blockers and the overview's `agreement_state`.
 | `evaluation_failed`, `evaluation_not_run` | The draft's evaluation has run and the design compiles |
 | `existing_program` | The request that chose the existing program still allows this proposal to change it, on one project history |
 | `diagnostic`, `missing_specification` | No blocking diagnostic remains. A required specification finding appears as `missing_specification`. For a `client_package_name` diagnostic, the browser uses wording for the person. |
+| `dependencies_unavailable` | Highbay can read the exact dependency comparison saved for the proposal. |
 | `missing_flow_or_example` | The design has a service and a finished flow. A change to an existing design affects a service, finished flow, or flow example, and each affected service has the [required flow or example coverage](REFERENCE.md#confirm_intent). |
 | `defect` | The Architect repairs the open defect and the Skeptic passes its recheck on the proposed design. |
 | `skeptic_running` | The current Skeptic review finishes. While it is the only blocker, the user may agree without it using `waive_skeptic` and the exact `waive_review_id`. |
