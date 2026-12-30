@@ -18118,6 +18118,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     areas: [
       { key: "billing", title: "Invoicing", container_key: "billing-api" }, { key: "orders", title: "Order intake", container_key: "billing-api" },
     ],
+    pulse_streams: [{ key: "billing-api", topics: {} }],
   }, decision, {
     label: "Shared keys", diagram_view_key: "opt",
     deltas: [
@@ -18128,18 +18129,30 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       { op: "changes_call", target: "billing", detail: "billing-api" },
       { op: "removes_call", target: "billing", detail: "billing-api" },
       { op: "adds_stream", target: "billing", detail: "invoice.sent" },
+      { op: "adds_stream", target: "billing", detail: "invoice.paid" },
+      { op: "adds_stream", target: "billing-api", detail: "refund.sent" },
       { op: "moves_area", target: "billing", detail: "billing" },
       { op: "adds_call", target: "billing", detail: "refunds" },
     ],
   });
   assert.deepEqual([...sharedKeys.impactLines], [
     "Adds service Ledger", "Changes Web Client", "Removes Billing Server", "Adds call Web Client → Orders (create_order)",
-    "Changes call Web Client → Billing Server", "Removes call Web Client → Billing Server", "Adds event stream Billing (invoice.sent)",
+    "Changes call Web Client → Billing Server", "Removes call Web Client → Billing Server", "Adds event stream Billing with topics invoice.sent and invoice.paid", "Adds topic refund.sent to event stream Billing Api",
     "Moves Invoicing to Web Client", "Adds call Web Client → Refunds",
     "This preview can’t draw the call from Web Client to Orders because Orders isn’t in the model yet.",
     "This preview can’t draw the call from Web Client to Refunds because Refunds isn’t in the model yet.",
   ]);
-  assert.deepEqual([...sharedKeys.proposed.elements].map((element) => element.name), ["Ledger"]);
+  assert.deepEqual([...sharedKeys.proposed.elements].map((element) => element.name), ["Ledger", "Billing"]);
+  const streamBox = sharedKeys.proposed.elements[1];
+  assert.ok(!["billing", "billing-api", "c1", "c2"].includes(streamBox.key), "a new stream never takes another box's key");
+  assert.deepEqual([sharedKeys.diffMarks[streamBox.key], sharedKeys.diffMarks.billing, sharedKeys.diffMarks["billing-api"]], ["added", "changed", "removed"]);
+  const topicOnly = (inDraft) => deltasMod.buildDecisionDiagramPreview(
+    { ...snap, pulse_streams: [{ key: "svc-billing", topics: {} }] }, decision,
+    { label: "Topic", in_draft: inDraft, deltas: [{ op: "adds_stream", target: "svc-billing", detail: "refund.sent" }] },
+  );
+  assert.deepEqual([topicOnly(false).impactLines[0], topicOnly(true).impactLines[0]],
+    ["Adds topic refund.sent to event stream Billing", "Includes topic refund.sent on event stream Billing"]);
+  assert.equal(topicOnly(false).proposed.elements.length + Object.keys(topicOnly(false).diffMarks).length, 0, "a declared stream is not drawn or marked as new");
   // Repeated step keys across flows resolve adds_confirmation strictly in the decision's owning flow.
   const repeatedStepSnap = {
     ...snap,
@@ -18345,6 +18358,18 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     !mobilePreviewHtml.includes("diagram=highbay-option-deadbeef"),
     "DecisionImpactRail previews the option view in a top-layer sheet and Open full Architecture links to a real Architecture view",
   );
+
+  // A change with no place in the diagram opens in the same panel, in words.
+  for (const narrow of [false, true]) {
+    const wordsOnly = renderToStaticMarkup(React.createElement(stepperMod.DecisionImpactRail, {
+      snapshot: snap, decision: snap.decisions[0],
+      option: { ...snap.decisions[0].options[1], diagram_view_key: undefined, deltas: [{ op: "adds_confirmation", target: "step-charge" }] },
+      questionFlow: snap.flows[0], narrow, previewOpen: true, onClosePreview: () => {}, onNavigate: () => {}, fallback: null,
+      designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    }));
+    assert.ok(wordsOnly.includes("Adds explicit confirmation before “Charge customer card”") && wordsOnly.includes("Back to flow")
+      && !wordsOnly.includes("data-stub-view"), `words-only changes open in the panel (narrow: ${narrow})`);
+  }
 
   // 5. ProposalView uses the shared overview frame with lifted DesignStudioHeader and calm Independent review modal action.
   const reviewProps = {

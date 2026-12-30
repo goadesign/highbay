@@ -376,15 +376,6 @@ export function DecisionStepper({
       answer: { type: "resolve_removal", value: { action: "keep" } },
     });
   }
-  const impact = decision !== undefined && previewOption !== undefined
-    ? buildDecisionDiagramPreview(snapshot, decision, previewOption)
-    : undefined;
-  const summary = impact !== undefined && impact.viewKey === undefined && impact.impactLines.length > 0 ? (
-    <div className="decision-impact-card">
-      <h3>What this choice changes</h3>
-      <ul className="decision-impact-list">{impact.impactLines.map((line, index) => <li key={index}>{line}</li>)}</ul>
-    </div>
-  ) : null;
   return (
     <section className="decision-stepper" aria-label={edit === undefined ? "Design questions" : undefined}
       aria-labelledby={edit?.labelledBy} data-activity-question={questionIdentity}>
@@ -401,17 +392,17 @@ export function DecisionStepper({
             Draft from an earlier proposal
           </WorkspaceLink>
         )} draft={draft} draftSaveNotice={draftSaveNotice} disabled={disabled}
-        impactSummary={summary} onDraft={onDraft} onAnswer={(answer) => onAnswer(active, answer)}
+        onDraft={onDraft} onAnswer={(answer) => onAnswer(active, answer)}
         onSkip={onSkip} onBack={onBack}
       />
     </section>
   );
 }
 
-// DecisionImpactRail displays either the active question's FlowTimeline or the
-// live option-specific Architecture delta diagram (inline in the desktop rail
-// and as a top-layer sheet on phone/narrow viewports so the preview is always
-// immediately visible and restores focus to the triggering option on close).
+// DecisionImpactRail displays either the active question's FlowTimeline or what
+// the previewed option changes: always in words, and drawn when the design has
+// a place for it. It opens in the desktop rail, or in a top-layer sheet on narrow
+// viewports, so it is visible at once and returns focus to the option on close.
 export function DecisionImpactRail({
   snapshot, decision, option, questionFlow, narrow, previewOpen, onClosePreview,
   designAddress, onNavigate, fallback,
@@ -432,7 +423,8 @@ export function DecisionImpactRail({
     [snapshot, decision, option],
   );
   const closeRef = useRef<HTMLButtonElement | null>(null);
-  const canShowPreview = previewOpen && preview !== undefined && preview.viewKey !== undefined;
+  const canShowPreview = previewOpen && preview !== undefined
+    && (preview.viewKey !== undefined || preview.impactLines.length > 0);
 
   useEffect(() => {
     if (canShowPreview) {
@@ -451,7 +443,7 @@ export function DecisionImpactRail({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [canShowPreview, narrow, onClosePreview]);
 
-  const previewBody = canShowPreview && preview.viewKey !== undefined ? (
+  const previewBody = canShowPreview ? (
     <div className="decision-preview-body">
       {option !== undefined ? (
         <p className="overview-status">
@@ -463,7 +455,7 @@ export function DecisionImpactRail({
         <ul className="decision-impact-list">{preview.impactLines.map((line, index) => <li key={index}>{line}</li>)}</ul>
       )}
       {/* The viewer keeps boxes where a person drags them. Another option starts from a fresh layout. */}
-      <DesignDiagram
+      {preview.viewKey === undefined ? null : <DesignDiagram
         key={JSON.stringify([decision?.key, option?.label])}
         embedded
         scope="Option impact preview"
@@ -477,7 +469,7 @@ export function DecisionImpactRail({
         proposed={preview.proposed}
         diffMarks={preview.diffMarks}
         highlightedKeys={preview.highlightedKeys.size > 0 ? preview.highlightedKeys : undefined}
-      />
+      />}
       {preview.architectureViewKey === undefined ? null : (
         <WorkspaceLink
           variant="quiet"

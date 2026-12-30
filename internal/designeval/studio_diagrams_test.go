@@ -890,6 +890,32 @@ func TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints(t *testing.T) {
 
 	// 5. Models without a Views section still emit option previews when drawable
 	//    and leave ModelJSON unchanged when no option is drawable.
+	t.Run("adds_stream never selects a box by the stream's key", func(t *testing.T) {
+		t.Parallel()
+		topic := func(stream string) *genhighbay.StudioProposedDelta {
+			return &genhighbay.StudioProposedDelta{Op: "adds_stream", Target: stream, Detail: new("order.placed")}
+		}
+		snapshot := &genhighbay.StudioSnapshot{
+			SubjectKind: "proposal", ComparedWith: "none",
+			ModelJSON:    fmt.Sprintf(multiSystemModel, "", "order_api"),
+			PulseStreams: []*genhighbay.StudioPulseStream{{Key: "archive"}},
+			Decisions: []*genhighbay.RevisionDecision{{Key: "events", FlowKey: "none", Prompt: "Which events?", Options: []*genhighbay.RevisionOption{
+				{Label: "New stream", Deltas: []*genhighbay.StudioProposedDelta{topic("billing")}},
+				{Label: "Declared stream", Deltas: []*genhighbay.StudioProposedDelta{topic("archive")}},
+				{Label: "Declared stream and a call", Deltas: []*genhighbay.StudioProposedDelta{
+					topic("archive"), {Op: "adds_call", Target: "order_api", Detail: new("billing")},
+				}},
+			}}},
+		}
+		require.NoError(t, PopulateStudioDiagramViews(snapshot))
+		options := snapshot.Decisions[0].Options
+		assert.Equal(t, []string{"orders"}, elementIDs(findView(t, snapshot.ModelJSON, studioValue(options[0].DiagramViewKey))),
+			"a new stream needs only the system that will hold its box")
+		assert.Nil(t, options[1].DiagramViewKey, "a topic on a declared stream has no box to draw")
+		assert.ElementsMatch(t, []string{"order_api", "billing"},
+			elementIDs(findView(t, snapshot.ModelJSON, studioValue(options[2].DiagramViewKey))))
+	})
+
 	t.Run("nil views emits drawable option preview and leaves undrawable model untouched", func(t *testing.T) {
 		t.Parallel()
 		const noViewsModel = `{"name":"Shop","model":{"softwareSystems":[{"id":"orders","key":"orders","name":"Orders","containers":[{"id":"order_api","key":"order_api","name":"Order API","serviceName":"order_api"}]}]}}`

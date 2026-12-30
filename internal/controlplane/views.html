@@ -7053,19 +7053,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: 10px;
     min-inline-size: 0;
   }
-  .decision-impact-card {
-    display: grid;
-    gap: var(--s2);
-    padding: var(--s3) var(--s5);
-    border-block-start: 1px solid var(--border);
-    background: var(--surface-2);
-    font-size: 13.5px;
-  }
-  .decision-impact-card h3 {
-    margin: 0;
-    font: 650 13.5px/1.3 var(--font);
-    color: var(--text);
-  }
   .decision-impact-list {
     margin: 0;
     padding-inline-start: 18px;
@@ -7073,15 +7060,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: 4px;
     color: var(--muted);
     font-size: 13px;
-  }
-  .decision-impact-card {
-    transition: opacity var(--dur-short) var(--ease-standard), transform var(--dur-short) var(--ease-decel);
-  }
-  @starting-style {
-    .decision-impact-card {
-      opacity: .88;
-      transform: translateY(-4px);
-    }
   }
   .decision-rail-head {
     display: flex;
@@ -95768,7 +95746,6 @@ edit,
 draft,
 draftSaveNotice,
 disabled,
-impactSummary,
 onDraft,
 onAnswer,
 onSkip,
@@ -95837,7 +95814,6 @@ children: "See what changes"
 )
 ] }, item.answer.type + ":" + item.label);
 }) }),
-impactSummary,
 /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "ui-question-foot", children: [
 /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
 Textarea,
@@ -145432,13 +145408,24 @@ var import_react95 = __toESM(require_react(), 1);
 var import_react94 = __toESM(require_react(), 1);
 
 function buildDecisionDiagramPreview(snapshot, decision, option) {
-let topology = parseModelTopology(snapshot.model_json), elements = [], relationships = [], diffMarks = {}, highlighted = /* @__PURE__ */ new Set(), impactLines = [], addedElements = /* @__PURE__ */ new Set(), needsOwner = [], viewKey = option?.diagram_view_key, ownerKey = viewKey === void 0 ? void 0 : topology.systemKeyByView.get(viewKey), boxName = (key) => topology.elementNameByKey.get(key) ?? humanizeIdentifier(key), decisionFlow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key);
-if (option !== void 0 && (option.deltas ?? []).forEach((delta, index2) => {
+let topology = parseModelTopology(snapshot.model_json), elements = [], relationships = [], diffMarks = {}, highlighted = /* @__PURE__ */ new Set(), impactLines = [], addedElements = /* @__PURE__ */ new Set(), needsOwner = [], viewKey = option?.diagram_view_key, ownerKey = viewKey === void 0 ? void 0 : topology.systemKeyByView.get(viewKey), boxName = (key) => topology.elementNameByKey.get(key) ?? humanizeIdentifier(key), decisionFlow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key), streams = /* @__PURE__ */ new Map();
+for (let delta of option?.deltas ?? []) {
+if (delta.op !== "adds_stream" || delta.detail === void 0) continue;
+let stream = streams.get(delta.target) ?? {
+topics: [],
+first: delta,
+declared: (snapshot.pulse_streams ?? []).some((item) => item.key === delta.target)
+};
+stream.topics.push(delta.detail), streams.set(delta.target, stream);
+}
+option !== void 0 && (option.deltas ?? []).forEach((delta, index2) => {
 applyDelta(delta, index2, {
 topology,
 ownerKey,
 decisionFlow,
 snapshot,
+streams,
+inDraft: option.in_draft,
 boxName,
 elements,
 relationships,
@@ -145448,7 +145435,23 @@ impactLines,
 addedElements,
 needsOwner
 });
-}), highlighted.size === 0) {
+});
+let taken = (key) => topology.existingKeys.has(key) || topology.keyByID.has(key) || addedElements.has(key) || Object.hasOwn(diffMarks, key) || relationships.some((rel) => rel.key === key || rel.sourceKey === key || rel.destinationKey === key);
+for (let [streamKey, stream] of streams) {
+if (stream.declared) continue;
+let key = streamKey;
+for (let copy = 2; taken(key); copy++) key = "".concat(streamKey, " (").concat(copy, ")");
+let name = humanizeIdentifier(streamKey);
+needsOwner.push(name), elements.push({
+key,
+name,
+kind: "Event stream",
+tags: ["Event stream"],
+description: "".concat(stream.topics.length === 1 ? "Topic" : "Topics", " ").concat(stream.topics.join(", ")),
+parentKey: ownerKey
+}), diffMarks[key] = "added", highlighted.add(key);
+}
+if (highlighted.size === 0) {
 let flow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key), step = decision.step_key === void 0 ? void 0 : flow?.steps.find((item) => item.key === decision.step_key), area = step?.area_key === void 0 ? void 0 : (snapshot.areas ?? []).find((item) => item.key === step.area_key);
 area?.container_key !== void 0 && highlighted.add(area.container_key);
 }
@@ -145503,6 +145506,8 @@ topology,
 ownerKey,
 decisionFlow,
 snapshot,
+streams,
+inDraft,
 boxName,
 elements,
 relationships,
@@ -145565,17 +145570,10 @@ impactLines.push(delta.summary ?? "".concat(verb, " ").concat(boxName(delta.targ
 break;
 }
 case "adds_stream": {
-let name = humanizeIdentifier(delta.target);
-!topology.existingKeys.has(delta.target) && !addedElements.has(delta.target) && (addedElements.add(delta.target), needsOwner.push(name), elements.push({
-key: delta.target,
-name,
-kind: "Event stream",
-tags: ["Event stream"],
-description: delta.summary ?? (delta.detail === void 0 ? void 0 : "Topic ".concat(delta.detail)),
-parentKey: ownerKey
-})), diffMarks[delta.target] = "added", highlighted.add(delta.target);
-let topic = delta.detail === void 0 ? "" : " (".concat(delta.detail, ")");
-impactLines.push(delta.summary ?? "Adds event stream ".concat(name).concat(topic));
+let added = streams.get(delta.target);
+if (added?.first !== delta) break;
+let topics = "".concat(added.topics.length === 1 ? "topic" : "topics", " ").concat(new Intl.ListFormat("en").format(added.topics)), name = humanizeIdentifier(delta.target);
+impactLines.push(added.declared ? inDraft ? "Includes ".concat(topics, " on event stream ").concat(name) : "Adds ".concat(topics, " to event stream ").concat(name) : "Adds event stream ".concat(name, " with ").concat(topics));
 break;
 }
 case "adds_confirmation": {
@@ -145596,21 +145594,21 @@ break;
 }
 }
 function parseModelTopology(json2) {
-let existingKeys = /* @__PURE__ */ new Set(), idToKey = /* @__PURE__ */ new Map(), elementNameByKey = /* @__PURE__ */ new Map(), relationships = [], viewElementKeys = /* @__PURE__ */ new Map(), systemKeyByView = /* @__PURE__ */ new Map(), design;
+let existingKeys = /* @__PURE__ */ new Set(), keyByID = /* @__PURE__ */ new Map(), elementNameByKey = /* @__PURE__ */ new Map(), relationships = [], viewElementKeys = /* @__PURE__ */ new Map(), systemKeyByView = /* @__PURE__ */ new Map(), design;
 try {
 design = JSON.parse(json2);
 } catch {
-return { systemKeyByView, elementNameByKey, existingKeys, relationships, viewElementKeys };
+return { systemKeyByView, elementNameByKey, existingKeys, keyByID, relationships, viewElementKeys };
 }
 if (!isRecord2(design) || !isRecord2(design.model))
-return { systemKeyByView, elementNameByKey, existingKeys, relationships, viewElementKeys };
+return { systemKeyByView, elementNameByKey, existingKeys, keyByID, relationships, viewElementKeys };
 let rawRels = [], collect = (item) => {
 let id = typeof item.id == "string" ? item.id : void 0, key = typeof item.key == "string" && item.key !== "" ? item.key : id, name = typeof item.name == "string" && item.name.trim() !== "" ? item.name.trim() : void 0;
-if (key !== void 0 && existingKeys.add(key), key !== void 0 && name !== void 0 && elementNameByKey.set(key, name), id !== void 0 && key !== void 0 && idToKey.set(id, key), Array.isArray(item.relationships))
+if (key !== void 0 && existingKeys.add(key), key !== void 0 && name !== void 0 && elementNameByKey.set(key, name), id !== void 0 && key !== void 0 && keyByID.set(id, key), Array.isArray(item.relationships))
 for (let edge of item.relationships) {
 if (!isRecord2(edge)) continue;
 let edgeID = typeof edge.id == "string" ? edge.id : void 0, edgeKey = typeof edge.key == "string" && edge.key !== "" ? edge.key : edgeID, sourceId = typeof edge.sourceId == "string" ? edge.sourceId : id, destId = typeof edge.destinationId == "string" ? edge.destinationId : void 0;
-edgeKey !== void 0 && existingKeys.add(edgeKey), edgeID !== void 0 && edgeKey !== void 0 && idToKey.set(edgeID, edgeKey), edgeKey !== void 0 && sourceId !== void 0 && destId !== void 0 && rawRels.push({
+edgeKey !== void 0 && existingKeys.add(edgeKey), edgeID !== void 0 && edgeKey !== void 0 && keyByID.set(edgeID, edgeKey), edgeKey !== void 0 && sourceId !== void 0 && destId !== void 0 && rawRels.push({
 key: edgeKey,
 sourceId,
 destId,
@@ -145631,8 +145629,8 @@ for (let component of container.components) isRecord2(component) && collect(comp
 for (let rel of rawRels)
 relationships.push({
 key: rel.key,
-sourceKey: idToKey.get(rel.sourceId) ?? rel.sourceId,
-destinationKey: idToKey.get(rel.destId) ?? rel.destId,
+sourceKey: keyByID.get(rel.sourceId) ?? rel.sourceId,
+destinationKey: keyByID.get(rel.destId) ?? rel.destId,
 description: rel.description
 });
 if (isRecord2(design.views)) {
@@ -145643,11 +145641,11 @@ if (!isRecord2(view) || typeof view.key != "string") continue;
 let keys = /* @__PURE__ */ new Set();
 if (Array.isArray(view.elements))
 for (let ref of view.elements)
-isRecord2(ref) && typeof ref.id == "string" && keys.add(idToKey.get(ref.id) ?? ref.id);
-viewElementKeys.set(view.key, keys), typeof view.softwareSystemId == "string" && view.softwareSystemId !== "" && systemKeyByView.set(view.key, idToKey.get(view.softwareSystemId) ?? view.softwareSystemId);
+isRecord2(ref) && typeof ref.id == "string" && keys.add(keyByID.get(ref.id) ?? ref.id);
+viewElementKeys.set(view.key, keys), typeof view.softwareSystemId == "string" && view.softwareSystemId !== "" && systemKeyByView.set(view.key, keyByID.get(view.softwareSystemId) ?? view.softwareSystemId);
 }
 }
-return { systemKeyByView, elementNameByKey, existingKeys, relationships, viewElementKeys };
+return { systemKeyByView, elementNameByKey, existingKeys, keyByID, relationships, viewElementKeys };
 }
 function containerKindLabel(kind) {
 switch (kind) {
@@ -150131,16 +150129,11 @@ label,
 inDraft: active.ambiguity?.draft_option === label,
 answer: { type: "selected_option", value: label }
 })) ?? [];
-changedChoice && options.unshift({
+return changedChoice && options.unshift({
 label: decisionRemovalLabel.keep,
 inDraft: !1,
 answer: { type: "resolve_removal", value: { action: "keep" } }
-});
-let impact = decision !== void 0 && previewOption !== void 0 ? buildDecisionDiagramPreview(snapshot, decision, previewOption) : void 0, summary = impact !== void 0 && impact.viewKey === void 0 && impact.impactLines.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime133.jsxs)("div", { className: "decision-impact-card", children: [
-/* @__PURE__ */ (0, import_jsx_runtime133.jsx)("h3", { children: "What this choice changes" }),
-/* @__PURE__ */ (0, import_jsx_runtime133.jsx)("ul", { className: "decision-impact-list", children: impact.impactLines.map((line, index3) => /* @__PURE__ */ (0, import_jsx_runtime133.jsx)("li", { children: line }, index3)) })
-] }) : null;
-return /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(
+}), /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(
 "section",
 {
 className: "decision-stepper",
@@ -150172,7 +150165,6 @@ children: "Draft from an earlier proposal"
 draft,
 draftSaveNotice,
 disabled,
-impactSummary: summary,
 onDraft,
 onAnswer: (answer) => onAnswer(active, answer),
 onSkip,
@@ -150198,7 +150190,7 @@ fallback
 let preview = (0, import_react101.useMemo)(
 () => decision === void 0 ? void 0 : buildDecisionDiagramPreview(snapshot, decision, option),
 [snapshot, decision, option]
-), closeRef = (0, import_react101.useRef)(null), canShowPreview = previewOpen && preview !== void 0 && preview.viewKey !== void 0;
+), closeRef = (0, import_react101.useRef)(null), canShowPreview = previewOpen && preview !== void 0 && (preview.viewKey !== void 0 || preview.impactLines.length > 0);
 (0, import_react101.useEffect)(() => {
 canShowPreview && window.requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: !0 }));
 }, [canShowPreview, narrow]), (0, import_react101.useEffect)(() => {
@@ -150208,7 +150200,7 @@ event.defaultPrevented || event.key !== "Escape" || (event.preventDefault(), onC
 };
 return document.addEventListener("keydown", onKeyDown), () => document.removeEventListener("keydown", onKeyDown);
 }, [canShowPreview, narrow, onClosePreview]);
-let previewBody = canShowPreview && preview.viewKey !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime133.jsxs)("div", { className: "decision-preview-body", children: [
+let previewBody = canShowPreview ? /* @__PURE__ */ (0, import_jsx_runtime133.jsxs)("div", { className: "decision-preview-body", children: [
 option !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime133.jsxs)("p", { className: "overview-status", children: [
 "Previewing: ",
 /* @__PURE__ */ (0, import_jsx_runtime133.jsx)("strong", { children: option.label }),
@@ -150218,7 +150210,7 @@ option.no_structural_change ? /* @__PURE__ */ (0, import_jsx_runtime133.jsxs)(im
 ] }) : null
 ] }) : null,
 preview.impactLines.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime133.jsx)("ul", { className: "decision-impact-list", children: preview.impactLines.map((line, index2) => /* @__PURE__ */ (0, import_jsx_runtime133.jsx)("li", { children: line }, index2)) }),
-/* @__PURE__ */ (0, import_jsx_runtime133.jsx)(
+preview.viewKey === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(
 DesignDiagram,
 {
 embedded: !0,
