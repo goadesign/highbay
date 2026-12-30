@@ -26107,9 +26107,6 @@ test("Project channel and live workspace rows preserve reading and focus", async
       }
       React.act(() => root.render(React.createElement(Harness, { key: "escape-layers" })));
       const answer = host.querySelector("#answer");
-      // React may load before jsdom, which selects its legacy focus-event polyfill.
-      answer.attachEvent = () => {};
-      answer.detachEvent = () => {};
       escapeTest.after(() => React.act(() => answer.blur()));
       const pressEscape = () => React.act(() => {
         answer.focus();
