@@ -246,25 +246,28 @@ func overridesCustomToolchain(previous, next *modfile.File) bool {
 		compareGoVersions(name, next.Go.Version) < 0
 }
 
+// redundantToolchain reports whether a toolchain line has no effect beside a go
+// line with goVersion. When the go command adds a dependency, it deletes a line
+// that is older than the go line or repeats it. For a standard name with a patch
+// or prerelease number, Go then selects the same toolchain from the go line.
+// Every other name must stay: "default" and custom names state a choice the go
+// line can't, and Go looks for go1.27 under that name on a toolchain line but as
+// go1.27.0 on a go line. Nothing is redundant without a name or a goVersion.
+func redundantToolchain(name, goVersion string) bool {
+	if !version.IsValid(name) || isCustomToolchain(name) || version.Lang(name) == name {
+		return false
+	}
+	return name == "go"+goVersion || compareGoVersions(name, goVersion) < 0
+}
+
 // keepsToolchainChoice reports whether next holds previous's toolchain line, or
-// lacks one that has no effect in next. When the go command adds a dependency,
-// it deletes a line that is older than the go line or repeats it. For a
-// standard name with a patch or prerelease number, Go then selects the same
-// toolchain from the go line. Every other name must stay: "default" and custom
-// names state a choice the go line can't, and Go looks for go1.27 under that
-// name on a toolchain line but as go1.27.0 on a go line.
+// omits one that next's go line makes redundant.
 func keepsToolchainChoice(previous, next *modfile.File) bool {
 	name := toolchainName(previous)
 	if toolchainName(next) == name {
 		return true
 	}
-	if next.Toolchain != nil || next.Go == nil {
-		return false
-	}
-	if !version.IsValid(name) || isCustomToolchain(name) || version.Lang(name) == name {
-		return false
-	}
-	return name == "go"+next.Go.Version || compareGoVersions(name, next.Go.Version) < 0
+	return next.Toolchain == nil && next.Go != nil && redundantToolchain(name, next.Go.Version)
 }
 
 // moduleDirectives reads the settings that must survive dependency work: the

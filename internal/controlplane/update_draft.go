@@ -752,7 +752,7 @@ func committedToolchainProblem(before, after, draft *modfile.File) string {
 		(!version.IsValid(name) || compareGoVersions(name, goVersion) >= 0) {
 		return ""
 	}
-	if keepsToolchainChoice(after, &modfile.File{Go: &modfile.Go{Version: goVersion}}) {
+	if redundantToolchain(name, goVersion) {
 		return ""
 	}
 
@@ -790,12 +790,15 @@ func committedModuleProblems(before, after, draft *modfile.File) []string {
 			"The project removed its %s line; remove the %s line from the draft.", old, drafted,
 		))
 	}
-	// resultGo is the draft's go line once the guide follows this result.
-	resultGo := draft.Go
+	// resultGo is the draft's go version once the guide follows this result.
+	var resultGo string
+	if draft.Go != nil {
+		resultGo = draft.Go.Version
+	}
 	projectChangedGo := after.Go != nil && (before.Go == nil || before.Go.Version != after.Go.Version)
 	if projectChangedGo && (draft.Go == nil || compareGoVersions(draft.Go.Version, after.Go.Version) < 0) {
 		keep("go " + after.Go.Version)
-		resultGo = after.Go
+		resultGo = after.Go.Version
 	}
 	oldToolchain, toolchain, draftToolchain := toolchainName(before), toolchainName(after), toolchainName(draft)
 	resultToolchain := draftToolchain
@@ -803,16 +806,14 @@ func committedModuleProblems(before, after, draft *modfile.File) []string {
 		resultToolchain = toolchain
 	}
 	switch {
-	case (projectChangedGo || oldToolchain != toolchain) && resultToolchain != "" && keepsToolchainChoice(
-		&modfile.File{Toolchain: &modfile.Toolchain{Name: resultToolchain}}, &modfile.File{Go: resultGo},
-	):
+	case (projectChangedGo || oldToolchain != toolchain) && redundantToolchain(resultToolchain, resultGo):
 		// The go line alone selects this toolchain. Go would delete the line,
 		// so the read-only design check refuses a draft that holds it.
 		if draftToolchain != "" {
 			problems = append(problems, fmt.Sprintf(
 				"With go %s, a toolchain %s line has no effect and the design check can't load it. "+
 					"Remove the toolchain %s line from the draft; don't replace it.",
-				resultGo.Version, resultToolchain, draftToolchain,
+				resultGo, resultToolchain, draftToolchain,
 			))
 		}
 	case resultToolchain == draftToolchain:
