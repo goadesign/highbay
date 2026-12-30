@@ -4724,6 +4724,41 @@ async function requireArchitectModelStatus(tab, status) {
   }
 }
 
+// checkFlowSearchWithAgentsOpen scrolls the long flow list to its end while the
+// Agents panel is open, when the stage scrolls on its own below the project tabs.
+// The focused search field must stay whole, with its focus ring, inside the stage.
+async function checkFlowSearchWithAgentsOpen(tab, viewport, theme) {
+  const opened = 'document.querySelector("#highbay-agents[data-state=open]:not([hidden])") !== null';
+  const wasOpen = await evaluate(tab, opened);
+  await setViewportAndTheme(tab, { width: 1280, height: 820 }, theme);
+  if (!wasOpen) await evaluate(tab, 'document.querySelector(".workspace-activity-panel button").click(), true');
+  if ((await until(tab, opened)).timed_out) throw new Error("the Agents panel did not open beside the flow list");
+  await waitForPaint(tab);
+  const field = await evaluate(tab, `(() => {
+    const stage = document.querySelector("#highbay-workspace-view > main");
+    const rail = document.querySelector(".fl-rail");
+    const search = rail.querySelector("input[type=search]");
+    search.focus({ preventScroll: true });
+    stage.scrollTop = stage.scrollHeight;
+    rail.scrollTop = rail.scrollHeight;
+    const ring = 3;
+    return {
+      focused: document.activeElement === search,
+      scrolled: stage.scrollTop,
+      overflows: rail.scrollHeight - rail.clientHeight,
+      above: search.getBoundingClientRect().top - ring - stage.getBoundingClientRect().top,
+      beside: search.getBoundingClientRect().left - ring - rail.getBoundingClientRect().left,
+    };
+  })()`);
+  if (!field.focused || field.scrolled < 40 || field.overflows < 40 || field.above < 0 || field.beside < 0) {
+    throw new Error(`the flow search field did not stay in view above the open Agents panel: ${JSON.stringify(field)}`);
+  }
+  await evaluate(tab, `document.activeElement.blur(), document.querySelector(".fl-rail").scrollTop = 0,
+    document.querySelector("#highbay-workspace-view > main").scrollTop = 0, true`);
+  if (!wasOpen) await closeAgentsDock(tab);
+  await setViewportAndTheme(tab, viewport, theme);
+}
+
 // exploreDesignSubtabs visits all 5 Design Studio tabs in Scenario 4 and fails
 // loudly if any expected tab cannot be opened.
 async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes) {
@@ -4775,6 +4810,7 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       // Wait for embedded multi-participant flow SVGs to render.
       await until(tab, "document.querySelectorAll('.doc-paper svg g.zoom').length > 0", 6000);
     }
+    if (item.key === "overview") await checkFlowSearchWithAgentsOpen(tab, viewports[0], themes[0]);
     let sourceRailCheck = null;
     if (item.key === "goa_source") {
       await waitForPaint(tab);

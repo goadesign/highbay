@@ -720,6 +720,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --answer-editor-clearance: 0px;
     --activity-panel-w: 384px;
     --select-opening-height: 380px;
+    --stage-end-space: 48px;
+    --stage-h: 100dvh;
     --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
     --dock-default-height: min(300px, 60dvh);
     --dock-preferred-height: initial;
@@ -2128,9 +2130,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) {
     --sticky-top: 0px;
   }
-  #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) > main {
-    --stage-avail-h: calc(100cqb - var(--topbar-h) - var(--workspace-dock-h));
-  }
   .ui-dock {
     position: relative;
     flex: 0 1 auto;
@@ -3197,7 +3196,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex: 1;
     width: min(100%, 700px);
     margin-inline: auto;
-    padding: 56px var(--s7) 72px;
+    --stage-end-space: 72px;
+    padding: 56px var(--s7) var(--stage-end-space);
   }
   .workspace-main[data-layout=project] {
     width: min(100%, var(--workspace-project-width));
@@ -3252,7 +3252,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .stage-rail:has(> .overview-pane) {
     align-self: stretch;
-    margin-block-end: -56px;
+    margin-block-end: calc(16px - var(--stage-end-space));
   }
   .section-heading {
     display: flex;
@@ -3384,7 +3384,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @container workspace (max-width: 1040px) {
     .workspace-main:not([data-layout=overview]) {
-      padding-block: clamp(var(--s3), 3.9dvh, var(--s7)) 56px;
+      --stage-end-space: 56px;
+      padding-block: clamp(var(--s3), 3.9dvh, var(--s7)) var(--stage-end-space);
     }
   }
   @media (max-width: 480px) {
@@ -4154,6 +4155,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   #highbay-workspace-view > main {
     margin-block-end: calc(var(--workspace-activity-h) + var(--s6));
     --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-activity-h) - var(--s6));
+  }
+  #highbay-workspace-view:has(> .ui-dock[data-state=open]:not([hidden])) > main {
+    --stage-avail-h: var(--stage-h);
   }
   #highbay-workspace-view [data-proposal-arrival] {
     scroll-margin-block-end: calc(var(--workspace-activity-h) + var(--s2));
@@ -6424,7 +6428,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 
 @layer layouts {
   .fl-body {
-    padding: 16px var(--design-tab-inset) 48px;
+    --stage-end-space: 48px;
+    padding: 16px var(--design-tab-inset) var(--stage-end-space);
   }
   .fl-rail {
     position: sticky;
@@ -6434,10 +6439,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-direction: column;
     gap: var(--s3);
     max-block-size: calc(var(--stage-avail-h) - 32px);
+    margin-block-end: calc(16px - var(--stage-end-space));
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    padding: 0 4px 8px 0;
+    margin-inline-start: -3px;
+    padding: 0 4px 8px 3px;
   }
   .fl-find-wrap {
     position: sticky;
@@ -6735,7 +6742,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
     gap: clamp(24px, 3.2cqi, 56px);
     align-items: start;
-    padding: 24px var(--design-tab-inset) 72px;
+    --stage-end-space: 72px;
+    padding: 24px var(--design-tab-inset) var(--stage-end-space);
   }
   .design-studio-eyebrow {
     display: flex;
@@ -7582,12 +7590,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 
 @layer layouts {
   .doc-stage {
-    padding: 20px var(--design-tab-inset) 48px;
+    --stage-end-space: 48px;
+    padding: 20px var(--design-tab-inset) var(--stage-end-space);
   }
   .doc-nav {
     position: sticky;
     inset-block-start: calc(var(--sticky-top) + 16px);
     max-block-size: calc(var(--stage-avail-h) - 32px);
+    margin-block-end: calc(16px - var(--stage-end-space));
     overflow-y: auto;
     display: grid;
     min-inline-size: 0;
@@ -8329,7 +8339,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 
 @layer layouts {
   .ct-body {
-    padding: 16px var(--design-tab-inset) 48px;
+    --stage-end-space: 48px;
+    padding: 16px var(--design-tab-inset) var(--stage-end-space);
   }
   .ct-body code,
   .ct-pick code {
@@ -8346,10 +8357,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-direction: column;
     gap: var(--s4);
     max-block-size: calc(var(--stage-avail-h) - 32px);
+    margin-block-end: calc(16px - var(--stage-end-space));
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    padding: 0 4px 8px 0;
+    margin-inline-start: -3px;
+    padding: 0 4px 8px 3px;
   }
   .ct-find-wrap {
     position: sticky;
@@ -47702,6 +47715,15 @@ children
 }) {
 let frame = (0, import_react9.useRef)(null), previousMotionKey = (0, import_react9.useRef)(motionKey);
 return (0, import_react9.useLayoutEffect)(() => {
+let element = frame.current, view2 = element?.ownerDocument.defaultView;
+if (element === null || view2 == null) return;
+let measure = () => {
+view2.getComputedStyle(element).overflowY === "auto" && element.style.setProperty("--stage-h", "".concat(element.clientHeight, "px"));
+};
+measure();
+let observer = view2.ResizeObserver === void 0 ? void 0 : new view2.ResizeObserver(measure);
+return observer?.observe(element), () => observer?.disconnect();
+}, []), (0, import_react9.useLayoutEffect)(() => {
 proposalReadingKey !== void 0 && restoreDocumentReadingPlace(frame.current);
 }), (0, import_react9.useLayoutEffect)(() => {
 let previous = previousMotionKey.current;

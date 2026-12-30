@@ -448,7 +448,8 @@ button.workspace-link:disabled {
   flex: 1;
   width: min(100%, 700px);
   margin-inline: auto;
-  padding: 56px var(--s7) 72px;
+  --stage-end-space: 72px;
+  padding: 56px var(--s7) var(--stage-end-space);
 }
 
 .workspace-main[data-layout="project"] {
@@ -519,7 +520,7 @@ button.workspace-link:disabled {
 }
 
 /* An option's preview stays in view to the end of the page, over the padding there. */
-.stage-rail:has(> .overview-pane) { align-self: stretch; margin-block-end: -56px; }
+.stage-rail:has(> .overview-pane) { align-self: stretch; margin-block-end: calc(16px - var(--stage-end-space)); }
 
 .section-heading {
   display: flex;
@@ -675,7 +676,7 @@ body {
 }
 
 @container workspace (max-width: 1040px) {
-  .workspace-main:not([data-layout="overview"]) { padding-block: clamp(var(--s3), 3.9dvh, var(--s7)) 56px; }
+  .workspace-main:not([data-layout="overview"]) { --stage-end-space: 56px; padding-block: clamp(var(--s3), 3.9dvh, var(--s7)) var(--stage-end-space); }
 }
 
 @media (max-width: 480px) {

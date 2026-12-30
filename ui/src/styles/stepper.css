@@ -17,7 +17,8 @@
   grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
   gap: clamp(24px, 3.2cqi, 56px);
   align-items: start;
-  padding: 24px var(--design-tab-inset) 72px;
+  --stage-end-space: 72px;
+  padding: 24px var(--design-tab-inset) var(--stage-end-space);
 }
 
 .design-studio-eyebrow {
