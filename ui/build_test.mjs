@@ -3,6 +3,7 @@
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,6 +22,7 @@ import testTerminalCopy from "./testing/terminal_copy.cjs";
 import testWaitingChannel from "./testing/waiting_channel.cjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
+const requirePageTestDependency = createRequire(import.meta.url);
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
 const openDecisionAssessment = { standing: { kind: "open" } };
 const noFindingFiles = { type: "none", value: {} };
@@ -34,6 +36,14 @@ const standardError = {
   name: "conflict", id: "test-conflict", message: "The request was refused.",
   fault: false, temporary: false, timeout: false,
 };
+
+// createRoot loads the browser renderer only after the mounted test has installed its own DOM.
+function createRoot(container) {
+  const page = container.ownerDocument;
+  assert.equal(globalThis.document, page, "install the fixture document before mounting React");
+  assert.equal(globalThis.window, page.defaultView, "install the fixture window before mounting React");
+  return requirePageTestDependency("react-dom/client").createRoot(container);
+}
 
 // serverReply is the outcome the page's transport returns for a declared
 // server error: the HTTP status, the decoded ServerError body and its message.
@@ -6832,7 +6842,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // its card moves above without moving the repository card, so the output's
   // opener keeps the focus and the output pane can return to it.
   {
-    const { createRoot } = uiRequire("react-dom/client");
     const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views", pretendToBeVisual: true });
     const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node,
       IS_REACT_ACT_ENVIRONMENT: true, queueMicrotask, AbortController,
@@ -8865,7 +8874,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     // Interactive JSDOM proof: in-page Back after another tab saved "feature",
     // stale layout link when another tab saved "migration", and normal vs
     // modified click on Review a separate migration.
-    const { createRoot } = uiRequire("react-dom/client");
     const dom = new JSDOM("<!doctype html><html><body><div id=\"root\"></div></body></html>", {
       url: "http://localhost/views?discover=import-fixes",
     });
@@ -8965,7 +8973,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
 
   await t.test("initial Discover boundary review enforces evidence-first order, unowned priority, scoped consent, reload, check change, and keyboard return", async () => {
-    const { createRoot } = uiRequire("react-dom/client");
     const dom = new JSDOM("<!doctype html><html><body><div id=\"root\"></div></body></html>", {
       url: "http://localhost/views",
     });
@@ -9808,7 +9815,6 @@ test("a migration ready to plan offers Request migration plan once on Discover a
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const startCommit = "0123456789abcdef0123456789abcdef01234567";
   const standalone = {
@@ -9985,7 +9991,6 @@ test("a migration ready to plan offers Request migration plan once on Discover a
 test("Button keeps the person's place: a reconnect or their own request ignores every press, and only a lasting reason disables", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
   const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
@@ -10544,7 +10549,6 @@ test("each Set aside press has one record that its confirmation and its notice s
 test("Set aside asks one fixed question about the request it names once, and an option no longer offered leaves only Close", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
   const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
@@ -10664,7 +10668,6 @@ test("Set aside asks one fixed question about the request it names once, and an 
 test("Set aside notices share one card that lists them on request and keeps focus with the notice it acts on", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div><button id='outside'>Outside</button>", { url: "http://localhost/views" });
   const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
@@ -10934,7 +10937,6 @@ test("Check again and Validate's next steps follow the current build's latest at
 test("a failed verdict keeps Set aside, named by its run, while a request title is unread, and through a reconnect", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
   // JSDOM omits HTMLDialogElement.showModal/close; emulate open state and close events.
@@ -11117,7 +11119,6 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
 test("Work's build band keeps Start build and Set aside through a reconnect and sends nothing until a fresh read", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
   const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
@@ -11179,7 +11180,6 @@ test("Work's build band keeps Start build and Set aside through a reconnect and 
 test("a verdict's merge decisions, Check again and Set aside keep focus through a reconnect and run once after a fresh read", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
   window.HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
@@ -11300,35 +11300,46 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
 test("a change request or correction keeps Send focused through a reconnect, and an outstanding send is busy", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
-  const { JSDOM } = require("jsdom");
-  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
+  const { JSDOM, VirtualConsole } = require("jsdom");
+  const errors = [];
+  const virtualConsole = new VirtualConsole().sendTo(console);
+  virtualConsole.on("jsdomError", (error) => errors.push(error));
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views", virtualConsole });
   const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
     queueMicrotask };
   const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, runtime);
   const root = createRoot(window.document.getElementById("root"));
-  // React can load before jsdom and select its legacy focus event shim; jsdom has no scrolling.
-  window.HTMLElement.prototype.attachEvent = () => {};
-  window.HTMLElement.prototype.detachEvent = () => {};
+  // jsdom does not scroll elements into view.
   window.HTMLElement.prototype.scrollIntoView = () => {};
   try {
     const { RowRequest } = bundleChannelModule("src/ui/design-review.tsx", new Map(), runtime);
     const sent = [];
+    let words = "Refund in two days.";
     const render = (props) => React.act(() => root.render(React.createElement(RowRequest, {
-      words: "Refund in two days.", intent: "correction", saving: false, availability: "available", error: null,
-      onWords() {}, onCancel() {}, onSend: () => sent.push("send"), ...props,
+      words, intent: "correction", saving: false, availability: "available", error: null,
+      onWords: (next) => { words = next; }, onCancel() {}, onSend: () => sent.push("send"), ...props,
     })));
     await render({});
     const save = window.document.querySelector("button[type=submit]");
     const field = window.document.querySelector("textarea");
-    save.focus();
+    const edited = "Refund in three days.";
+    const { set } = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value");
+    await React.act(() => {
+      field.focus();
+      set.call(field, edited);
+      field.dispatchEvent(new window.InputEvent("input", { bubbles: true }));
+      save.focus();
+    });
+    assert.deepEqual(errors.map((error) => error.message), [], "focusing and leaving the editor raises no unhandled error");
+    assert.equal(words, edited, "React reports the native input event to the owner");
     for (const [props, label, busy] of [
       [{ availability: "reconnecting" }, "Save correction", null],
       [{ availability: "reconnecting", saving: true }, "Saving…", "true"],
       [{ intent: "request", saving: true }, "Sending…", "true"],
     ]) {
       await render(props);
+      assert.equal(field.value, edited);
       // A press, Enter's implicit submit and Command+Enter in the field send nothing.
       await React.act(() => save.click());
       await React.act(() => save.form.requestSubmit());
@@ -11343,6 +11354,7 @@ test("a change request or correction keeps Send focused through a reconnect, and
     await render({});
     await React.act(() => save.form.requestSubmit());
     assert.deepEqual(sent, ["send"], "after the fresh read, one submit sends");
+    assert.deepEqual(errors.map((error) => error.message), []);
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -11353,7 +11365,6 @@ test("a change request or correction keeps Send focused through a reconnect, and
 test("saved request actions keep focus during reconnect and recover after a reread removes an action", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const commit = "a".repeat(40);
   const adoption = {
@@ -11959,7 +11970,6 @@ test("the check notice keeps the latest action's answer until the next action", 
 test("a Restart pressed from the keyboard leaves the focus on its check's notice", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<!doctype html><button id='other'>Other work</button><div id='root'></div>", {
     url: "http://localhost/", pretendToBeVisual: true,
@@ -12072,7 +12082,6 @@ test("a Restart pressed from the keyboard leaves the focus on its check's notice
 test("Discover's opening states a stopped check's hold beside the step each view offers", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
   const { window } = dom;
@@ -12205,7 +12214,6 @@ test("Discover's opening states a stopped check's hold beside the step each view
 test("the focus a Stop dropped reaches Restart once Restart can take it", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<!doctype html><button id='other'>Other work</button><div id='root'></div>", {
     url: "http://localhost/", pretendToBeVisual: true,
@@ -12303,7 +12311,6 @@ test("the focus a Stop dropped reaches Restart once Restart can take it", async 
 test("live check contact transitions update Activity once without heartbeat churn or focus loss", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><button id='other'>Other work</button><div id='root'></div>", {
     url: "http://localhost/", pretendToBeVisual: true,
@@ -13585,7 +13592,6 @@ test("full check output follows cursors and aborts when another check opens", as
 test("FailedBaselinePreview shows outage alert, retains focus while retrying, and focuses recovered test", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
   const { window } = dom;
@@ -16286,7 +16292,6 @@ test("discard restores focus to the live proposal question or its heading", () =
 test("an occupied saved answer gives one History recovery message and allows an explicit retry", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
   const document = window.document;
@@ -16381,7 +16386,6 @@ test("an occupied saved answer gives one History recovery message and allows an 
 test("the proposal editor settles only the observed draft when a write is refused", async (t) => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views", pretendToBeVisual: true });
   const { document, localStorage: storage } = window;
@@ -16455,13 +16459,10 @@ test("the proposal editor settles only the observed draft when a write is refuse
           const sentWords = earlier ? field.value : "Send the notice tomorrow.";
           if (!earlier) {
             const { set } = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value");
-            field.attachEvent = () => {};
-            field.detachEvent = () => {};
             await React.act(() => {
               field.focus();
               set.call(field, sentWords);
               field.dispatchEvent(new window.Event("input", { bubbles: true }));
-              field.dispatchEvent(new window.KeyboardEvent("keyup", { bubbles: true }));
             });
             const warning = otherTab === "replace before send" ? /This draft changed elsewhere/ : /This browser couldn’t save this draft/;
             assert.match(document.querySelector(".ui-question-box [role=alert]").textContent, warning);
@@ -16957,7 +16958,6 @@ test("the Agents box hands its focus to Activity's tab and leaves an editor's fo
 test("Activity focuses a reply receipt when it renders without taking focus from other work", async (t) => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<button>Other work</button><div id='root'></div>", { url: "http://localhost/" });
   const { window } = dom;
@@ -17025,9 +17025,6 @@ test("Activity focuses a reply receipt when it renders without taking focus from
         agents.setAgentMessageWords(agents.state.agentComposerKey, posted.text);
         await commit();
         const field = container.querySelector("[data-current-question] textarea");
-        // React may load before jsdom, which selects its legacy focus-event polyfill.
-        field.attachEvent = () => {};
-        field.detachEvent = () => {};
         field.focus();
         assert.ok(document.activeElement === field, "the reply editor owns focus before submit");
         await React.act(() => field.dispatchEvent(new window.KeyboardEvent("keydown", {
@@ -17088,7 +17085,6 @@ test("Activity focuses a reply receipt when it renders without taking focus from
 test("a flow title starts the reader at that flow's heading and All flows returns to that flow's title", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<div id='root'></div>", { url: "http://localhost/" });
   const { window } = dom;
@@ -17165,7 +17161,6 @@ test("a flow title starts the reader at that flow's heading and All flows return
 test("adopted programs share one files pane that pages, opens a file, and returns to the opened row", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<!doctype html><button id='other'>Other work</button><div id='root'></div>", {
     url: "http://localhost/", pretendToBeVisual: true,
@@ -17354,7 +17349,6 @@ test("adopted programs share one files pane that pages, opens a file, and return
 test("a Builder assignment update keeps focus with the failed check or the person's other work", async (t) => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const { window } = new JSDOM("<button id='other'>Other work</button><div id='root'></div>", {
     url: "http://localhost/views", pretendToBeVisual: true,
@@ -17363,9 +17357,6 @@ test("a Builder assignment update keeps focus with the failed check or the perso
   const globals = { window, document, IS_REACT_ACT_ENVIRONMENT: true };
   const previous = Object.fromEntries(Object.keys(globals).map(key => [key, globalThis[key]]));
   Object.assign(globalThis, globals);
-  // React can load before jsdom and select its legacy focus event shim.
-  window.HTMLElement.prototype.attachEvent = () => {};
-  window.HTMLElement.prototype.detachEvent = () => {};
 
   const original = { handle: "builder-1", service_key: "loans", generation: "1".repeat(64) };
   const replacement = { ...original, generation: "2".repeat(64) };
@@ -17701,7 +17692,6 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
   const localRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = localRequire("jsdom");
   const React = localRequire("react");
-  const { createRoot } = localRequire("react-dom/client");
   const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
   const { document, localStorage } = window;
   window.HTMLElement.prototype.scrollIntoView = () => {};
@@ -20071,7 +20061,6 @@ test("a Set aside menu open when Build becomes unavailable stays open and offers
   const localRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = localRequire("jsdom");
   const React = localRequire("react");
-  const { createRoot } = localRequire("react-dom/client");
   const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
   const { document } = window;
   window.HTMLElement.prototype.scrollIntoView = () => {};
@@ -20362,7 +20351,6 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   const React = uiRequire("react");
   const { createElement } = React;
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
   const testerStatus = {
@@ -21145,7 +21133,6 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
   // when the opener was removed from the DOM before unmount).
   const { JSDOM } = uiRequire("jsdom");
   const ReactDOM = uiRequire("react-dom");
-  const { createRoot } = uiRequire("react-dom/client");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
   const domDialogProto = dom.window.HTMLDialogElement?.prototype ?? dom.window.HTMLElement.prototype;
   if (typeof domDialogProto.showModal !== "function") {
@@ -21386,7 +21373,6 @@ test("unread delivery offers recovery on demand for the current idle recipient",
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { window } = new JSDOM("<!doctype html><div id='root'></div><textarea></textarea>", { pretendToBeVisual: true });
   const { document } = window;
   const runtime = { window, document, IS_REACT_ACT_ENVIRONMENT: true };
@@ -21474,7 +21460,6 @@ test("early agreement closes when the review finishes or its assignment changes"
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
   const { document } = window;
   const runtime = { window, document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
@@ -21801,7 +21786,6 @@ test("earlier requests say what Agree needs and what a failed design read builds
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
   const { document } = window;
   const runtime = { window, document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
@@ -23208,7 +23192,6 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
   //    on either outline arrival or deferred declaration resolution.
   const { JSDOM } = uiRequire("jsdom");
   const ReactDOM = uiRequire("react-dom");
-  const { createRoot } = uiRequire("react-dom/client");
   const dom = new JSDOM("<!doctype html><html><body><div id='highbay-workspace-view'></div></body></html>", { url: "http://localhost/" });
   let observerCallback = null;
   let disconnected = false;
@@ -24294,7 +24277,6 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // 6. Mounted JSDOM click proofs across StageAttentionBanner, NeedsYou, and WorkspaceBuildStage.
   const { JSDOM } = uiRequire("jsdom");
   const ReactDOM = uiRequire("react-dom");
-  const { createRoot } = uiRequire("react-dom/client");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
   class MockPopperRO { observe() {} unobserve() {} disconnect() {} }
   class MockDOMRect {
@@ -24945,7 +24927,6 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const bundleModule = (entry, globals = {}) => {
     const source = typeof entry === "string" ? { entryPoints: [path.join(dirname, entry)] }
@@ -25536,9 +25517,6 @@ test("Project channel and live workspace rows preserve reading and focus", async
       };
       renderMentions([guideRole, builder]);
       const composer = host.querySelector('textarea[aria-label="Message the agents"]');
-      // React loaded before JSDOM and uses its fallback input event setup.
-      composer.attachEvent = () => {};
-      composer.detachEvent = () => {};
       React.act(() => {
         composer.setSelectionRange(1, 1);
         composer.focus();
@@ -26819,7 +26797,6 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
   const esbuild = uiRequire("esbuild");
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id=\"root\"></div></body></html>", {
     url: "http://localhost/views?change=chg-lib",
@@ -27904,9 +27881,6 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
               new dom.window.Event("submit", { bubbles: true, cancelable: true }));
           });
           const askArea = askDlg.querySelector("textarea");
-          // React can load before JSDOM and use its fallback input event setup.
-          askArea.attachEvent = () => {};
-          askArea.detachEvent = () => {};
           assert.equal(askArea.readOnly, false, "Ask the Architect textarea stays editable locally during reconnect");
           assert.equal(askArea.disabled, false);
           askArea.focus();
@@ -28262,13 +28236,10 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           const offlineArea = unsentDlg.querySelector("textarea");
           assert.equal(offlineArea.readOnly, false, "unchecked draft stays locally editable while reconnecting");
           const setTextarea = Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, "value").set;
-          offlineArea.attachEvent = () => {};
-          offlineArea.detachEvent = () => {};
           await React.act(() => {
             offlineArea.focus();
             setTextarea.call(offlineArea, "Use 45 seconds");
             offlineArea.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
-            offlineArea.dispatchEvent(new dom.window.KeyboardEvent("keyup", { bubbles: true }));
           });
           assert.equal(offlineArea.value, "Use 45 seconds", "local edit persists while reconnecting");
           assert.equal(JSON.parse(dom.window.localStorage.getItem(receiptKey)).words, "Use 45 seconds",
@@ -28677,7 +28648,6 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
 
   await t.test("Discover keeps the focused composer before live Requests and designs rows", () => {
     const { BriefComposer } = bundleModule("src/features/brief/brief-composer.tsx");
-    const { createRoot } = uiRequire("react-dom/client");
     const { JSDOM } = uiRequire("jsdom");
     const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/views" });
     const host = dom.window.document.getElementById("root");
@@ -28709,9 +28679,6 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       const field = form.querySelector("textarea");
       const submit = form.querySelector('button[type="submit"]');
       const readiness = host.querySelector('section[aria-label="Repository readiness"]');
-      // React loaded before JSDOM and uses its fallback input event setup.
-      field.attachEvent = () => {};
-      field.detachEvent = () => {};
       field.focus();
       field.setSelectionRange(12, 12);
 
@@ -29764,7 +29731,6 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const ReactDOM = uiRequire("react-dom");
-  const { createRoot } = uiRequire("react-dom/client");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const { JSDOM } = uiRequire("jsdom");
 
@@ -30920,11 +30886,10 @@ function bundleForTest(entry, globals = {}) {
   return module.exports;
 }
 
-test("a saved patch's Raw view shows the loaded text exactly, and Files keeps each path above its lines and opens only exactly named files", () => {
+test("a saved patch's Raw view shows the loaded text exactly, and Files keeps each path above its lines and opens only exactly named files", { timeout: 10000 }, async (t) => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const ReactDOM = uiRequire("react-dom");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
   const built = buildSync({
@@ -31006,8 +30971,14 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
     showFixed("module", String.raw`svc\v2`, ["foo.go"]);
     assert.deepEqual(links(), savedPaths.map((file) => file === String.raw`svc\v2/foo.go` ? "foo.go" : null),
       "a module folder with a backslash comes off its own files only");
-    ReactDOM.flushSync(() => document.querySelector("button[data-patch-file]").click());
+    // The file link takes focus, which queues a selectionchange in jsdom.
+    // Keep this document installed until React has received that event.
+    const selectionChanged = once(document, "selectionchange", { signal: t.signal });
+    const fileLink = document.querySelector("button[data-patch-file]");
+    ReactDOM.flushSync(() => fileLink.click());
+    await selectionChanged;
     assert.deepEqual(opened, ["foo.go"]);
+    assert.equal(document.activeElement, fileLink);
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);
@@ -31175,7 +31146,6 @@ test("Architecture distinguishes authored diagrams with the same display name", 
 async function renderInspectComponent(entry, exportName, props) {
   const uiRequireLocal = createRequire(path.join(dirname, "package.json"));
   const React = uiRequireLocal("react");
-  const { createRoot } = uiRequireLocal("react-dom/client");
   const { JSDOM } = uiRequireLocal("jsdom");
   const dom = new JSDOM("<div id='root'></div>", { pretendToBeVisual: true, url: "http://localhost/" });
   dom.window.HTMLCanvasElement.prototype.getContext = () => null;
@@ -31217,7 +31187,7 @@ async function renderInspectComponent(entry, exportName, props) {
   assert.equal(typeof component, "function", entry + " exports " + exportName);
   const oldWindow = globalThis.window;
   const oldAct = globalThis.IS_REACT_ACT_ENVIRONMENT;
-  const domGlobals = ["HTMLElement", "HTMLFormElement", "SVGElement", "Element", "Node", "DocumentFragment", "MutationObserver"];
+  const domGlobals = ["document", "HTMLElement", "HTMLFormElement", "SVGElement", "Element", "Node", "DocumentFragment", "MutationObserver"];
   const prevDomGlobals = Object.fromEntries(domGlobals.map((name) => [name, globalThis[name]]));
   globalThis.window = dom.window;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -32119,7 +32089,6 @@ test("Check again on a blocked commit says so once its own read still finds the 
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const ReactDOM = uiRequire("react-dom");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
   const built = buildSync({
@@ -32205,7 +32174,6 @@ test("Check again on a blocked commit says so once its own read still finds the 
 test("repository finding pages keep the selected row and refuse replaced evidence", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
   const built = buildSync({
@@ -32281,14 +32249,10 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     assert.deepEqual(availabilityNotes(), [], "an openable page needs no availability note");
     const input = document.querySelector('input[aria-label="Find a path"]');
     const form = input.closest("form");
-    // React can load before JSDOM and use its fallback input event setup.
-    input.attachEvent = () => {};
-    input.detachEvent = () => {};
     const setValue = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set;
     const editSearch = (value) => {
       setValue.call(input, value);
       input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
-      input.dispatchEvent(new dom.window.KeyboardEvent("keyup", { bubbles: true }));
     };
     const submitSearch = () => {
       form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
@@ -32378,8 +32342,6 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     opener.focus();
     await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, { ...props, key: "reconnect-esc" })));
     const reconnectInput = document.querySelector('input[aria-label="Find a path"]');
-    reconnectInput.attachEvent = () => {};
-    reconnectInput.detachEvent = () => {};
     await React.act(() => {
       reconnectInput.focus();
       setValue.call(reconnectInput, "stale-draft");
@@ -32459,7 +32421,6 @@ test("file path labels keep look-alike names apart in every Build and Discover l
   });
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { pretendToBeVisual: true });
@@ -32712,7 +32673,6 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
   });
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { pretendToBeVisual: true });
   // The server renderer's portal is not needed: the pane renders in place here.
@@ -32959,13 +32919,9 @@ export { WorkspaceReloadContext } from "./src/ui";`,
   });
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { pretendToBeVisual: true });
   dom.window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-  // React can load before JSDOM and use its fallback input event setup.
-  dom.window.HTMLInputElement.prototype.attachEvent = () => {};
-  dom.window.HTMLInputElement.prototype.detachEvent = () => {};
   // The server renderer's portal is not needed: the pane renders in place here.
   const testRequire = (id) => {
     if (id === "react-dom") return { ...uiRequire("react-dom"), createPortal: (node) => node };
@@ -33227,7 +33183,6 @@ export { WorkspaceReloadContext } from "./src/ui";`,
       const { set } = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value");
       set.call(input, value);
       input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
-      input.dispatchEvent(new dom.window.KeyboardEvent("keyup", { bubbles: true }));
     });
     await typeSearch("rate");
     await React.act(async () => paneButton("Search").click());
@@ -33464,7 +33419,6 @@ test("the Agents panel docks at the right at one window width", () => {
 test("ignored collision paths group siblings, page up front, and return focus from trailing turns", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
   const built = buildSync({
@@ -33593,7 +33547,6 @@ test("ignored collision paths group siblings, page up front, and return focus fr
 test("working copy recovery uses tagged roles, names the first exit request when readable, and confirms deleted-copy release", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='highbay-workspace-view' tabindex='-1'><div id='root'></div></div></body></html>", { pretendToBeVisual: true });
   // JSDOM omits HTMLDialogElement.showModal/close; emulate open state and close events.
@@ -34478,7 +34431,6 @@ test("working copy recovery uses tagged roles, names the first exit request when
 test("first-use and saved requests offer Start designing, Plan change and a plan's Retry", async (t) => {
   const { controllerWith, host, uiRequire, workspace: baseWorkspace } = workBriefPage();
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const { JSDOM } = uiRequire("jsdom");
   const built = buildSync({
@@ -34511,8 +34463,6 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
     HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
   });
   const { WorkspaceBriefStage, deliveryRowLabel } = mod.exports;
-  dom.window.HTMLElement.prototype.attachEvent = () => {};
-  dom.window.HTMLElement.prototype.detachEvent = () => {};
   const globals = {
     window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true,
     getComputedStyle: dom.window.getComputedStyle,
@@ -35345,7 +35295,6 @@ function drawingReviewTestPage(extraExports = [], compiledCode = null) {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
   const { window } = dom;
   const { document } = window;
@@ -37079,7 +37028,6 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
   const { window } = dom;
   const { document } = window;
