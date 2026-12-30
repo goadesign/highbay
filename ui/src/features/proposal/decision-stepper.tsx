@@ -1,5 +1,5 @@
 // The current design question and a separate preview of each option’s effects.
-import React, { useContext, useEffect, useMemo, useRef } from "react";
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
 import { decisionRemovalLabel, exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
@@ -401,19 +401,22 @@ export function DecisionStepper({
 
 // DecisionImpactRail displays either the active question's FlowTimeline or what
 // the previewed option changes: always in words, and drawn when the design has
-// a place for it. It opens in the desktop rail, or in a top-layer sheet on narrow
-// viewports, so it is visible at once and returns focus to the option on close.
+// a place for it. It opens in the desktop rail, or in a top-layer sheet where the
+// rail lacks the space, so it is visible at once and returns focus to the option
+// on close. onLeaveRail reports that lack of space, and whether the person was
+// reading the preview.
 export function DecisionImpactRail({
-  snapshot, decision, option, questionFlow, narrow, previewOpen, onClosePreview,
+  snapshot, decision, option, questionFlow, inSheet, previewOpen, onClosePreview, onLeaveRail,
   designAddress, onNavigate, fallback,
 }: {
   snapshot: StudioSnapshot;
   decision: RevisionDecision | undefined;
   option: RevisionOption | undefined;
   questionFlow: StudioFlow | undefined;
-  narrow: boolean;
+  inSheet: boolean;
   previewOpen: boolean;
   onClosePreview: () => void;
+  onLeaveRail: (reading: boolean) => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   fallback: React.ReactNode;
@@ -422,6 +425,8 @@ export function DecisionImpactRail({
     () => decision === undefined ? undefined : buildDecisionDiagramPreview(snapshot, decision, option),
     [snapshot, decision, option],
   );
+  // Another option starts from a fresh layout.
+  const drawing = JSON.stringify([decision?.key, option?.label]);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const canShowPreview = previewOpen && preview !== undefined
     && (preview.viewKey !== undefined || preview.impactLines.length > 0);
@@ -432,37 +437,80 @@ export function DecisionImpactRail({
   const wordsOnly = wordsOnlyRef.current;
 
   useEffect(() => {
-    if (canShowPreview) {
+    // The sheet moves focus to its own Close button.
+    if (canShowPreview && !inSheet) {
       window.requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: true }));
     }
-  }, [canShowPreview, narrow]);
+  }, [canShowPreview, inSheet]);
 
+  // The rail scrolls when its preview needs more than the drawing's smallest
+  // readable size. A person would then have to find a cut-off control, so the
+  // preview moves instead. An open item card is their own choice and can scroll.
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const openedRef = useRef(false);
+  useLayoutEffect(() => {
+    const rail = railRef.current;
+    if (rail === null) {
+      openedRef.current = false;
+      return;
+    }
+    const measure = (opening: boolean) => {
+      if (rail.querySelector(".diagram-card-head") !== null) return;
+      if (rail.scrollHeight <= rail.clientHeight + 1 && rail.scrollWidth <= rail.clientWidth + 1) return;
+      onLeaveRail(opening || rail.contains(document.activeElement));
+    };
+    measure(!openedRef.current);
+    openedRef.current = true;
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measure(false));
+    observer.observe(rail);
+    const stage = rail.querySelector(".ui-design-diagram-stage");
+    if (stage !== null) observer.observe(stage);
+    return () => observer.disconnect();
+  }, [canShowPreview, inSheet, drawing, onLeaveRail]);
+
+  // Window runs after the page's own controls and the diagram's card and
+  // maximized view, so Escape closes the preview only when nothing above it did.
   useEffect(() => {
-    if (!canShowPreview || narrow) return;
+    if (!canShowPreview || inSheet) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== "Escape") return;
+      if (event.defaultPrevented || event.key !== "Escape" ||
+          document.querySelector("dialog[open], [role=menu][data-state=open]") !== null) return;
       event.preventDefault();
       onClosePreview();
     };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [canShowPreview, narrow, onClosePreview]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canShowPreview, inSheet, onClosePreview]);
 
+  const previewed = option === undefined ? null : (
+    <p className="overview-status">
+      Previewing: <strong>{option.label}</strong>
+      {option.no_structural_change ? <> <Badge variant="accent">No structural change</Badge></> : null}
+    </p>
+  );
   const previewBody = canShowPreview ? (
-    <div className="decision-preview-body">
-      {option !== undefined ? (
-        <p className="overview-status">
-          Previewing: <strong>{option.label}</strong>
-          {option.no_structural_change ? <> <Badge variant="accent">No structural change</Badge></> : null}
-        </p>
-      ) : null}
+    <div className="decision-preview-body" data-pane={inSheet ? "sheet" : "rail"}>
+      {inSheet ? previewed : null}
       {preview.impactLines.length === 0 ? null : (
         <ul className="decision-impact-list">{preview.impactLines.map((line, index) => <li key={index}>{line}</li>)}</ul>
       )}
       {/* The viewer keeps boxes where a person drags them. Another option starts from a fresh layout. */}
       {preview.viewKey === undefined ? null : <DesignDiagram
-        key={JSON.stringify([decision?.key, option?.label])}
+        key={drawing}
         embedded
+        embeddedAction={preview.architectureViewKey === undefined ? undefined : (
+          <WorkspaceLink
+            variant="quiet"
+            address={designAddress({ kind: "architecture", viewKey: preview.architectureViewKey })}
+            onNavigate={(address) => {
+              onClosePreview();
+              onNavigate(address);
+            }}
+          >
+            Open Architecture
+          </WorkspaceLink>
+        )}
         scope="Option impact preview"
         snapshot={snapshot}
         viewKey={preview.viewKey}
@@ -475,26 +523,22 @@ export function DecisionImpactRail({
         diffMarks={preview.diffMarks}
         highlightedKeys={preview.highlightedKeys.size > 0 ? preview.highlightedKeys : undefined}
       />}
-      {preview.viewKey === undefined || preview.architectureViewKey === undefined ? null : (
-        <WorkspaceLink
-          variant="quiet"
-          address={designAddress({ kind: "architecture", viewKey: preview.architectureViewKey })}
-          onNavigate={(address) => {
-            onClosePreview();
-            onNavigate(address);
-          }}
-        >
-          Open full Architecture <Icon name="arrow" />
-        </WorkspaceLink>
-      )}
     </div>
   ) : null;
 
-  if (canShowPreview && !narrow) {
+  if (canShowPreview && !inSheet) {
     return (
-      <div className="overview-pane" aria-label="Architecture impact preview">
+      <div
+        ref={railRef}
+        className="overview-pane"
+        data-preview="decision"
+        aria-label="Architecture impact preview"
+      >
         <div className="decision-rail-head">
-          <h2>Architecture impact</h2>
+          <div>
+            <h2>Architecture impact</h2>
+            {previewed}
+          </div>
           <Button ref={closeRef} variant="ghost" onClick={onClosePreview}>Back to flow</Button>
         </div>
         {previewBody}
@@ -508,10 +552,9 @@ export function DecisionImpactRail({
       <ModalDialog
         id="workspace-decision-preview"
         variant={wordsOnly ? "center" : "sheet"}
-        open={canShowPreview && narrow}
+        open={canShowPreview && inSheet}
         title="Architecture impact"
         onClose={onClosePreview}
-        footer={wordsOnly ? undefined : <Button ref={closeRef} variant="secondary" onClick={onClosePreview}>Back to flow</Button>}
       >
         {previewBody}
       </ModalDialog>

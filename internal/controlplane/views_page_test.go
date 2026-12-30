@@ -2238,15 +2238,15 @@ preview.click();
 
 const dialog = await until(() => page.$("#workspace-decision-preview[open]"),
   "See what changes did not open the narrow-viewport dialog");
-const back = await until(() => Array.from(dialog.querySelectorAll("button")).find((btn) =>
-  btn.textContent.trim() === "Back to flow"), "preview did not render Back to flow");
-back.focus();
-back.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+const close = await until(() => Array.from(dialog.querySelectorAll("button")).find((btn) =>
+  btn.textContent.trim() === "Close"), "preview did not render Close");
+close.focus();
+close.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
 expect(page.$("#workspace-decision-preview[open]") !== null, "ArrowLeft closed the preview");
 expect(page.text(".ui-question-card h2") === "Where should confirmed rollback audit records be stored?",
   "ArrowLeft changed the question behind the preview");
-back.click();
-await until(() => page.$("#workspace-decision-preview[open]") === null, "Back to flow did not close the preview");
+close.click();
+await until(() => page.$("#workspace-decision-preview[open]") === null, "Close did not close the preview");
 await until(() => page.win.document.activeElement === preview, "the preview did not restore trigger focus");
 expect(page.requests.every(({ method, path }) => method !== "POST" || !path.includes("/decisions/")),
   "preview and arrow movement must not send an answer");
@@ -2261,14 +2261,14 @@ previews[0].click();
 const first = await until(() => wide.$(".decision-preview-body .mdl-viewer"), "the first preview did not open");
 const fullArchHref = wide.$(".decision-preview-body a[href*='view=architecture']")?.getAttribute("href") || "";
 expect(fullArchHref.includes("diagram=services") && !fullArchHref.includes("highbay-option-"),
-  "Open full Architecture must point to a real Architecture view, not a preview-only option key: " + fullArchHref);
+  "Open Architecture must point to a real Architecture view, not a preview-only option key: " + fullArchHref);
 await until(() => wide.win.document.activeElement?.textContent.trim() === "Back to flow", "opening the preview did not focus Back to flow");
 wide.type(wide.$(".ui-question-card textarea"), "Ask the security team.");
 await until(() => wide.$(".ui-question-card textarea").value === "Ask the security team.", "the draft was not kept");
 expect(wide.$(".decision-preview-body .mdl-viewer") === first, "drafting an answer replaced the open diagram");
 previews[1].focus();
 previews[1].click();
-await until(() => wide.text(".decision-preview-body .overview-status").includes("Two-person hardware key quorum"),
+await until(() => wide.text(".decision-rail-head .overview-status").includes("Two-person hardware key quorum"),
   "the second preview did not open");
 expect(!first.isConnected && wide.$(".decision-preview-body .mdl-viewer") !== null,
   "the second option was drawn in the first option's diagram");

@@ -474,27 +474,22 @@ button.workspace-link:disabled {
   align-content: start;
   align-items: start;
 }
-
-.workspace-main[data-layout="overview"] {
-  width: min(100%, 1520px);
-  padding: 0;
+.workspace-main[data-layout="split"]:where([data-question]) {
+  width: min(100%, 1240px);
+  padding-block-start: var(--s5);
+  grid-template-columns: minmax(0, 1fr) clamp(372px, 34cqi, 440px);
+  column-gap: clamp(32px, 4cqi, 48px);
+  --overview-pane-top-offset: calc(var(--change-header-block-size) + var(--s5) - 2px);
 }
 
-.workspace-main[data-layout="wide"] {
-  width: min(100%, var(--workspace-wide-width));
-}
+.workspace-main[data-layout="overview"] { width: min(100%, 1520px); padding: 0; }
+.workspace-main[data-layout="wide"] { width: min(100%, var(--workspace-wide-width)); }
 
 /* Build arranges its list and detail by the width its stage has, which a
    docked side pane or the Agents panel narrows without changing the window
    (build.css). */
-.workspace-main[data-view="build"] {
-  container: build / inline-size;
-}
-
-
-.workspace-main[data-layout="recovery"] {
-  padding-top: clamp(32px, 9vh, 84px);
-}
+.workspace-main[data-view="build"] { container: build / inline-size; }
+.workspace-main[data-layout="recovery"] { padding-top: clamp(32px, 9vh, 84px); }
 
 .stage-lead {
   display: flex;

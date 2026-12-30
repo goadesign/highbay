@@ -596,7 +596,8 @@ summary:focus-visible {
 }
 .highbay-modal[data-variant="sheet"] {
   inset: 0 0 0 auto;
-  inline-size: min(100%, 30rem);
+  inline-size: 100%;
+  max-inline-size: 30rem; /* The browser's own maximum leaves a gap on a phone. */
   max-block-size: 100dvh;
   margin: 0;
   overflow: clip;
@@ -699,6 +700,7 @@ summary:focus-visible {
   overflow-y: auto;
   flex: 1 1 auto;
 }
+.highbay-modal[data-variant="sheet"] .highbay-modal-body { display: flex; flex-direction: column; }
 .highbay-modal-status {
   margin: 0;
   padding: 0.55rem 1.25rem;

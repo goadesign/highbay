@@ -22,13 +22,12 @@
   flex-direction: column;
   gap: var(--s4);
   max-block-size: calc(var(--stage-avail-h) - 32px);
-  margin-block-end: calc(16px - var(--stage-end-space));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  /* The search field's focus ring needs 3px inside the list's clipped edge. */
-  margin-inline-start: -3px;
-  padding: 0 4px 8px 3px;
+  /* The focus ring of the search field and the items needs 5px inside the list's clipped edge. */
+  margin: -5px -5px calc(16px - var(--stage-end-space));
+  padding: 5px 5px 8px;
 }
 
 .ct-find-wrap {

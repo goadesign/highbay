@@ -161,7 +161,7 @@ export function ProposalView({
   };
   const [inlineDrafts, setInlineDrafts] = useState<Record<string, StoredProposalAnswer>>({});
   const [answerEdit, setAnswerEdit] = useState<AnswerEdit>();
-  const [preview, setPreview] = useState<{ decision: string; option: string }>();
+  const [preview, setPreview] = useState<{ decision: string; option: string; outgrewRail?: boolean }>();
   const previewTriggerRef = useRef<HTMLButtonElement | null>(null);
   const answerField = useRef<HTMLTextAreaElement>(null);
   // Keep the desktop preview beside the answer. At the layout change, stop
@@ -172,8 +172,16 @@ export function ProposalView({
     if (narrow && editor !== null && editor.ownerDocument.activeElement === editor) {
       setPreview(undefined);
     }
+    // A wider window may have room for the preview in the rail again.
+    if (!narrow) setPreview((current) => current && { ...current, outgrewRail: false });
   }, []);
   const narrow = useNarrowViewport(keepEditingOnNarrow);
+  // The rail can lose the space the preview needs, for example when Agents
+  // opens. A person reading the preview continues in the sheet. For anyone
+  // working elsewhere, the preview closes instead of covering that work.
+  const leaveRail = useCallback((reading: boolean) => {
+    setPreview((current) => reading && current !== undefined ? { ...current, outgrewRail: true } : undefined);
+  }, []);
 
   const submittedRequest = (
     <LinkButton variant="text" aria-pressed={detail === "request"}
@@ -245,11 +253,12 @@ export function ProposalView({
   const comparingAgreement = showInlineStepper && activeQuestion?.agreedObligations !== undefined;
   const readAgreed = !comparingAgreement && (decisionKey === undefined || !removingQuestion) ? onOpenAgreed : undefined;
   const previewOption = preview?.decision === activeQuestionKey
-    ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option)
+    ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option && (option.deltas?.length ?? 0) > 0)
     : undefined;
   const previewOpen = previewOption !== undefined;
   // The preview follows the scroll in its column. Nothing else may sit there for it to cover.
-  const previewBeside = previewOpen && !narrow;
+  const previewInSheet = narrow || preview?.outgrewRail === true;
+  const previewBeside = previewOpen && !previewInSheet;
   const questionFlowKey = activeQuestion?.decision?.flow_key;
   const questionFlow = questionFlowKey === undefined ? undefined
     : snapshot.flows.find((item) => item.key === questionFlowKey);
@@ -342,10 +351,17 @@ export function ProposalView({
 
   const closePreview = () => {
     setPreview(undefined);
-    window.requestAnimationFrame(() => {
-      previewTriggerRef.current?.focus({ preventScroll: true });
-      previewTriggerRef.current?.scrollIntoView({ block: "nearest" });
-    });
+    const restoreTriggerFocus = () => {
+      const trigger = previewTriggerRef.current;
+      if (trigger === null || !trigger.isConnected) return;
+      trigger.focus({ preventScroll: true });
+      trigger.scrollIntoView({ block: "nearest" });
+    };
+    // Focus immediately on desktop so closing the inline rail never drops focus
+    // to body for a frame, and re-apply on the next frame after a mobile modal
+    // sheet closes its top-layer <dialog>.
+    if (document.querySelector("dialog[open]") === null) restoreTriggerFocus();
+    window.requestAnimationFrame(restoreTriggerFocus);
   };
   function openPreview(option: RevisionOption, trigger: HTMLButtonElement) {
     if (activeQuestionKey === undefined) return;
@@ -733,7 +749,7 @@ export function ProposalView({
               decision={activeQuestion?.decision}
               option={previewOption}
               questionFlow={focusedFlow}
-              narrow={narrow} previewOpen={previewOpen}
+              inSheet={previewInSheet} previewOpen={previewOpen} onLeaveRail={leaveRail}
               onClosePreview={closePreview}
               designAddress={designAddress}
               onNavigate={onNavigate}
@@ -916,7 +932,7 @@ export function ProposalView({
               decision={activeQuestion?.decision}
               option={previewOption}
               questionFlow={questionFlow}
-              narrow={narrow} previewOpen={previewOpen}
+              inSheet={previewInSheet} previewOpen={previewOpen} onLeaveRail={leaveRail}
               onClosePreview={closePreview}
               designAddress={designAddress}
               onNavigate={onNavigate}

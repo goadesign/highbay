@@ -75,6 +75,9 @@ export function buildDecisionDiagramPreview(
   const elements: DecisionDiagramPreview["proposed"]["elements"] = [];
   const relationships: DecisionDiagramPreview["proposed"]["relationships"] = [];
   const diffMarks: Record<string, "added" | "changed" | "removed"> = {};
+  // referenced holds what the option touches. highlighted is what the drawing
+  // colors blue, and a blue arrow would hide the color of its own change.
+  const referenced = new Set<string>();
   const highlighted = new Set<string>();
   const impactLines: string[] = [];
   const addedElements = new Set<string>();
@@ -126,7 +129,7 @@ export function buildDecisionDiagramPreview(
         elements,
         relationships,
         diffMarks,
-        highlighted,
+        referenced,
         impactLines,
         addedElements,
         needsOwner,
@@ -146,18 +149,22 @@ export function buildDecisionDiagramPreview(
       description: `${stream.topics.length === 1 ? "Topic" : "Topics"} ${stream.topics.join(", ")}`, parentKey: ownerKey,
     });
     diffMarks[key] = "added";
-    highlighted.add(key);
+    referenced.add(key);
   }
 
-  // Anchor highlight to the decision's owning flow/step when no structural delta targets a specific element.
-  if (highlighted.size === 0) {
-    const flow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key);
-    const step = decision.step_key === undefined ? undefined : flow?.steps.find((item) => item.key === decision.step_key);
-    const area = step?.area_key === undefined ? undefined : (snapshot.areas ?? []).find((item) => item.key === step.area_key);
-    if (area?.container_key !== undefined) highlighted.add(area.container_key);
+  // Without a change in the drawing, highlight what the option touches, or else
+  // the service whose step the question is about.
+  if (elements.length === 0 && relationships.length === 0 && Object.keys(diffMarks).length === 0) {
+    if (referenced.size === 0) {
+      const flow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key);
+      const step = decision.step_key === undefined ? undefined : flow?.steps.find((item) => item.key === decision.step_key);
+      const area = step?.area_key === undefined ? undefined : (snapshot.areas ?? []).find((item) => item.key === step.area_key);
+      if (area?.container_key !== undefined) referenced.add(area.container_key);
+    }
+    for (const key of referenced) highlighted.add(key);
   }
 
-  // Keep Open full Architecture anchored to a real Architecture view (never a
+  // Keep Open Architecture anchored to a real Architecture view (never a
   // preview-only option view key) when Architecture has a view to show.
   const architectureCandidates = [
     snapshot.proposal_view_key,
@@ -165,7 +172,7 @@ export function buildDecisionDiagramPreview(
     ...snapshot.system_context_views.map((view) => view.view_key),
     ...snapshot.landscape_views.map((view) => view.view_key),
   ].filter((key): key is string => key !== undefined && key !== "");
-  const referencedExisting = Array.from(highlighted).filter((key) => topology.existingKeys.has(key));
+  const referencedExisting = Array.from(referenced).filter((key) => topology.existingKeys.has(key));
   const ownerArchitectureView = ownerKey === undefined
     ? undefined
     : architectureCandidates.find((candidate) => topology.systemKeyByView.get(candidate) === ownerKey);
@@ -272,14 +279,14 @@ function applyDelta(
     elements: DecisionDiagramPreview["proposed"]["elements"];
     relationships: DecisionDiagramPreview["proposed"]["relationships"];
     diffMarks: Record<string, "added" | "changed" | "removed">;
-    highlighted: Set<string>;
+    referenced: Set<string>;
     impactLines: string[];
     addedElements: Set<string>;
     needsOwner: string[];
   },
 ) {
   const {
-    topology, ownerKey, decisionFlow, snapshot, streams, inDraft, deltas, boxName, freeKey, elements, relationships, diffMarks, highlighted, impactLines, addedElements, needsOwner,
+    topology, ownerKey, decisionFlow, snapshot, streams, inDraft, deltas, boxName, freeKey, elements, relationships, diffMarks, referenced, impactLines, addedElements, needsOwner,
   } = ctx;
   switch (delta.op) {
     case "adds_container": {
@@ -298,19 +305,19 @@ function applyDelta(
         });
       }
       diffMarks[delta.target] = "added";
-      highlighted.add(delta.target);
+      referenced.add(delta.target);
       impactLines.push(delta.summary ?? `Adds ${containerKindNoun(delta.container_kind)} ${name}`);
       break;
     }
     case "changes_container": {
       diffMarks[delta.target] = "changed";
-      highlighted.add(delta.target);
+      referenced.add(delta.target);
       impactLines.push(delta.summary ?? `Changes ${boxName(delta.target)}`);
       break;
     }
     case "removes_container": {
       diffMarks[delta.target] = "removed";
-      highlighted.add(delta.target);
+      referenced.add(delta.target);
       impactLines.push(delta.summary ?? `Removes ${boxName(delta.target)}`);
       break;
     }
@@ -321,10 +328,10 @@ function applyDelta(
       if (existing.length > 0) {
         for (const arrow of existing) {
           diffMarks[arrow.key] = wholeArrowMark(arrow, delta.op, deltas);
-          highlighted.add(arrow.key);
+          referenced.add(arrow.key);
         }
-        highlighted.add(delta.target);
-        highlighted.add(dest);
+        referenced.add(delta.target);
+        referenced.add(dest);
       } else if (dest !== "") {
         const relKey = freeKey(`proposed-call-${index}-${delta.target}-${dest}`);
         relationships.push({
@@ -335,11 +342,11 @@ function applyDelta(
           technology: delta.transport === undefined ? undefined : TRANSPORT_NAMES[delta.transport],
         });
         diffMarks[relKey] = "added";
-        highlighted.add(relKey);
-        highlighted.add(delta.target);
-        highlighted.add(dest);
+        referenced.add(relKey);
+        referenced.add(delta.target);
+        referenced.add(dest);
       } else {
-        highlighted.add(delta.target);
+        referenced.add(delta.target);
       }
       const opLabel = delta.operation === undefined ? "" : ` (${delta.operation})`;
       const destLabel = dest === "" ? "" : ` → ${boxName(dest)}`;
@@ -354,11 +361,11 @@ function applyDelta(
       // The named transport is the one the call has afterwards. When the design
       // makes the call in several other ways, nothing says which of them changes.
       const changed = named.length > 0 ? named : transports.length === 1 ? arrows : [];
-      highlighted.add(delta.target);
-      highlighted.add(dest);
+      referenced.add(delta.target);
+      referenced.add(dest);
       for (const arrow of changed) {
         diffMarks[arrow.key] = "changed";
-        highlighted.add(arrow.key);
+        referenced.add(arrow.key);
       }
       const today = transports.map((item) => item === undefined ? "a transport it doesn’t name" : TRANSPORT_NAMES[item] ?? item);
       const call = [delta.operation, delta.transport === undefined ? undefined : TRANSPORT_NAMES[delta.transport]]
@@ -371,11 +378,11 @@ function applyDelta(
     case "removes_call": {
       const dest = delta.detail ?? "";
       const arrows = callArrows(topology, delta);
-      highlighted.add(delta.target);
-      highlighted.add(dest);
+      referenced.add(delta.target);
+      referenced.add(dest);
       for (const arrow of arrows) {
         diffMarks[arrow.key] = wholeArrowMark(arrow, delta.op, deltas);
-        highlighted.add(arrow.key);
+        referenced.add(arrow.key);
       }
       const note = arrows.length === 0 ? ". The design doesn’t list this call." : "";
       impactLines.push(delta.summary ?? `Removes call ${boxName(delta.target)} → ${boxName(dest)} (${delta.operation})${note}`);
@@ -400,7 +407,7 @@ function applyDelta(
         const area = step.area_key === undefined ? undefined : snapshot.areas.find((item) => item.key === step.area_key);
         if (area?.container_key !== undefined) {
           diffMarks[area.container_key] = diffMarks[area.container_key] ?? "changed";
-          highlighted.add(area.container_key);
+          referenced.add(area.container_key);
         }
         impactLines.push(delta.summary ?? `Asks for confirmation before “${step.summary}”`);
         return;
@@ -414,7 +421,7 @@ function applyDelta(
       const areaTitle = (snapshot.areas ?? []).find((item) => item.key === delta.target)?.title ?? humanizeIdentifier(delta.target);
       if (dest !== undefined && dest !== "") {
         diffMarks[dest] = diffMarks[dest] ?? "changed";
-        highlighted.add(dest);
+        referenced.add(dest);
       }
       impactLines.push(delta.summary ?? `Moves ${areaTitle} to ${dest === undefined ? "another service" : boxName(dest)}`);
       break;

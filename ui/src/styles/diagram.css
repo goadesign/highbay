@@ -190,12 +190,86 @@ main[data-section="architecture"] .ui-design-diagram:not([data-maximized="true"]
   padding: 0 6px;
 }
 
-/* Embedded previews follow the drawing's measured proportions without clipping tall diagrams. */
+.ui-diagram-expand .ui-button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A diagram that opens inside a page reserves a quiet bottom strip for
+   navigation, Zoom, and Maximize, so controls never float over boxes, labels,
+   or scrollbars. It keeps the strip when maximized. */
+.ui-design-diagram-stage[data-control-strip="true"] {
+  display: flex;
+  flex-direction: column;
+  padding-block-end: 36px;
+}
+
 .ui-design-diagram-stage[data-embedded="true"] {
   block-size: auto;
   aspect-ratio: clamp(1.25, calc(var(--diagram-aspect, 1.7) * 0.82), 2.4);
   min-block-size: 220px;
   max-block-size: min(56dvh, 480px);
+}
+
+.ui-design-diagram-stage[data-control-strip="true"] > .ui-diagram-scroll {
+  flex: 1 1 0;
+  block-size: auto;
+  min-block-size: 0;
+  border-block-end: 1px solid var(--border);
+}
+
+.ui-design-diagram-stage[data-control-strip="true"] [class~="mdl-viewer"] {
+  position: static !important;
+}
+
+.ui-design-diagram-stage[data-control-strip="true"] [class~="mdl-viewer"] > svg {
+  position: relative !important;
+  inset: auto !important;
+  display: block !important;
+}
+
+.ui-design-diagram-stage[data-control-strip="true"] [class~="mdl-zoom"] {
+  inset-block-start: auto !important;
+  inset-block-end: 2px !important;
+  inset-inline-end: 4px !important;
+  flex-direction: row !important;
+}
+
+/* Maximize sits at the end of the strip until the diagram is maximized. */
+.ui-design-diagram-stage[data-embedded="true"] [class~="mdl-zoom"] {
+  inset-inline-end: 42px !important;
+}
+
+.ui-design-diagram-stage[data-control-strip="true"] [class~="mdl-zoom"] button + button {
+  border-top: 0 !important;
+  border-left: 1px solid var(--border) !important;
+}
+
+.ui-design-diagram-stage[data-embedded="true"] > .ui-diagram-expand {
+  inset-block-start: auto;
+  inset-block-end: 2px;
+  inset-inline-end: 4px;
+}
+
+.ui-diagram-embedded-action {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-start: 10px;
+  inset-inline-end: 146px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  min-block-size: 32px;
+  min-inline-size: 0;
+}
+
+.ui-diagram-embedded-action .workspace-link {
+  font-size: 12.5px;
+  padding: 4px 2px;
+  white-space: nowrap;
+}
+
+.ui-diagram-embedded-action .workspace-link:focus-visible {
+  outline-offset: -2px;
 }
 
 /* Sequence diagrams grow vertically with their content rather than clamping to a landscape box. */
@@ -207,7 +281,7 @@ main[data-section="architecture"] .ui-design-diagram:not([data-maximized="true"]
 
 .ui-design-diagram-stage[data-embedded="true"][data-diagram-presentation="sequence"] {
   aspect-ratio: auto;
-  block-size: clamp(200px, calc(var(--sequence-content-height) + 64px), min(72dvh, 720px));
+  block-size: clamp(240px, calc(var(--sequence-content-height) + 104px), min(72dvh, 720px));
   max-block-size: min(72dvh, 720px);
 }
 
@@ -266,6 +340,11 @@ main[data-section="architecture"] .ui-design-diagram:not([data-maximized="true"]
 .ui-diagram-head [data-diagram-read] {
   margin-inline-end: auto;
   font-size: 12px;
+}
+
+/* Holds the key's place while a drawing is replaced, so the page keeps still. */
+.model-legend-space {
+  min-block-size: 18px;
 }
 
 .model-legend {
@@ -411,6 +490,14 @@ main[data-section="architecture"] .ui-design-diagram:not([data-maximized="true"]
   font-size: 13.5px;
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+/* An item the option says nothing more about needs only its name. */
+.diagram-card-content:empty {
+  display: none;
+}
+.diagram-card-head:has(+ .diagram-card-content:empty) {
+  border-block-end: 0;
 }
 
 .diagram-card-content :is(h4, p, ul) {
@@ -602,5 +689,10 @@ main[data-section="architecture"] .ui-design-diagram:not([data-maximized="true"]
   }
   .model-legend {
     column-gap: 10px;
+  }
+
+  /* A preview's key often needs two rows here. */
+  .model-legend-space[data-embedded="true"] {
+    min-block-size: 38px;
   }
 }
