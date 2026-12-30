@@ -261,8 +261,10 @@ func populateOptionDiagramViews(
 				key, exists := syntheticViews[sig]
 				if !exists {
 					key = index.newKey("option", originalDecision.Key+"\x00"+strconv.Itoa(oi))
+					// Several options can share this view, and a downloaded diagram
+					// carries its title, so the title names no single option.
 					props := &mdl.ViewProps{
-						Title: originalOption.Label, Key: key, ElementViews: scope.elements(),
+						Title: "Option scope", Key: key, ElementViews: scope.elements(),
 					}
 					for _, id := range slices.Sorted(maps.Keys(scope.edges)) {
 						props.RelationshipViews = append(props.RelationshipViews, &mdl.RelationshipView{ID: id})
