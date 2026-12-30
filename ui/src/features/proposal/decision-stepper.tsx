@@ -425,6 +425,11 @@ export function DecisionImpactRail({
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const canShowPreview = previewOpen && preview !== undefined
     && (preview.viewKey !== undefined || preview.impactLines.length > 0);
+  // On a phone a drawing needs the whole sheet. Words alone fit a small dialog,
+  // which keeps its size while it closes.
+  const wordsOnlyRef = useRef(false);
+  if (canShowPreview) wordsOnlyRef.current = preview.viewKey === undefined;
+  const wordsOnly = wordsOnlyRef.current;
 
   useEffect(() => {
     if (canShowPreview) {
@@ -470,7 +475,7 @@ export function DecisionImpactRail({
         diffMarks={preview.diffMarks}
         highlightedKeys={preview.highlightedKeys.size > 0 ? preview.highlightedKeys : undefined}
       />}
-      {preview.architectureViewKey === undefined ? null : (
+      {preview.viewKey === undefined || preview.architectureViewKey === undefined ? null : (
         <WorkspaceLink
           variant="quiet"
           address={designAddress({ kind: "architecture", viewKey: preview.architectureViewKey })}
@@ -502,11 +507,11 @@ export function DecisionImpactRail({
       {questionFlow === undefined ? fallback : <FlowTimeline flow={questionFlow} activeStepKey={decision?.step_key} />}
       <ModalDialog
         id="workspace-decision-preview"
-        variant="sheet"
+        variant={wordsOnly ? "center" : "sheet"}
         open={canShowPreview && narrow}
         title="Architecture impact"
         onClose={onClosePreview}
-        footer={<Button ref={closeRef} variant="secondary" onClick={onClosePreview}>Back to flow</Button>}
+        footer={wordsOnly ? undefined : <Button ref={closeRef} variant="secondary" onClick={onClosePreview}>Back to flow</Button>}
       >
         {previewBody}
       </ModalDialog>

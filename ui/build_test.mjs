@@ -18216,7 +18216,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       `${label}: existing flow without matching step key does not borrow another flow's step owner`);
     assert.ok(
       confirmInAudit.impactLines.every((line) => !line.includes("Confirm card charge") && !line.includes("Confirm order cancel")) &&
-      confirmInAudit.impactLines.some((line) => line.includes("Adds explicit confirmation gate on Confirm")),
+      confirmInAudit.impactLines.some((line) => line === "Asks for confirmation before a new step, “Confirm”"),
       `${label}: fallback impact text must not name another flow's step`,
     );
   }
@@ -18376,8 +18376,9 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       questionFlow: snap.flows[0], narrow, previewOpen: true, onClosePreview: () => {}, onNavigate: () => {}, fallback: null,
       designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
     }));
-    assert.ok(wordsOnly.includes("Adds explicit confirmation before “Charge customer card”") && wordsOnly.includes("Back to flow")
-      && !wordsOnly.includes("data-stub-view"), `words-only changes open in the panel (narrow: ${narrow})`);
+    assert.ok(wordsOnly.includes("Asks for confirmation before “Charge customer card”") && !wordsOnly.includes("data-stub-view")
+      && !wordsOnly.includes("Open full Architecture"), `words-only changes open without a diagram or its link (narrow: ${narrow})`);
+    assert.ok(wordsOnly.includes(narrow ? 'data-variant="center"' : "Back to flow"), "words alone use the small dialog on a phone");
   }
 
   // 5. ProposalView uses the shared overview frame with lifted DesignStudioHeader and calm Independent review modal action.

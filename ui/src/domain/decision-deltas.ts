@@ -345,10 +345,11 @@ function applyDelta(
           diffMarks[area.container_key] = diffMarks[area.container_key] ?? "changed";
           highlighted.add(area.container_key);
         }
-        impactLines.push(delta.summary ?? `Adds explicit confirmation before “${step.summary}”`);
+        impactLines.push(delta.summary ?? `Asks for confirmation before “${step.summary}”`);
         return;
       }
-      impactLines.push(delta.summary ?? `Adds explicit confirmation gate on ${humanizeIdentifier(delta.target)}`);
+      // An option can confirm a step that it adds, which this flow doesn't hold yet.
+      impactLines.push(delta.summary ?? `Asks for confirmation before a new step, “${humanizeIdentifier(delta.target)}”`);
       break;
     }
     case "moves_area": {

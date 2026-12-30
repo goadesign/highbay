@@ -145631,10 +145631,10 @@ case "adds_confirmation": {
 let step = decisionFlow?.steps.find((item) => item.key === delta.target);
 if (step !== void 0) {
 let area = step.area_key === void 0 ? void 0 : snapshot.areas.find((item) => item.key === step.area_key);
-area?.container_key !== void 0 && (diffMarks[area.container_key] = diffMarks[area.container_key] ?? "changed", highlighted.add(area.container_key)), impactLines.push(delta.summary ?? "Adds explicit confirmation before \u201C".concat(step.summary, "\u201D"));
+area?.container_key !== void 0 && (diffMarks[area.container_key] = diffMarks[area.container_key] ?? "changed", highlighted.add(area.container_key)), impactLines.push(delta.summary ?? "Asks for confirmation before \u201C".concat(step.summary, "\u201D"));
 return;
 }
-impactLines.push(delta.summary ?? "Adds explicit confirmation gate on ".concat(humanizeIdentifier(delta.target)));
+impactLines.push(delta.summary ?? "Asks for confirmation before a new step, \u201C".concat(humanizeIdentifier(delta.target), "\u201D"));
 break;
 }
 case "moves_area": {
@@ -150241,7 +150241,9 @@ fallback
 let preview = (0, import_react101.useMemo)(
 () => decision === void 0 ? void 0 : buildDecisionDiagramPreview(snapshot, decision, option),
 [snapshot, decision, option]
-), closeRef = (0, import_react101.useRef)(null), canShowPreview = previewOpen && preview !== void 0 && (preview.viewKey !== void 0 || preview.impactLines.length > 0);
+), closeRef = (0, import_react101.useRef)(null), canShowPreview = previewOpen && preview !== void 0 && (preview.viewKey !== void 0 || preview.impactLines.length > 0), wordsOnlyRef = (0, import_react101.useRef)(!1);
+canShowPreview && (wordsOnlyRef.current = preview.viewKey === void 0);
+let wordsOnly = wordsOnlyRef.current;
 (0, import_react101.useEffect)(() => {
 canShowPreview && window.requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: !0 }));
 }, [canShowPreview, narrow]), (0, import_react101.useEffect)(() => {
@@ -150278,7 +150280,7 @@ highlightedKeys: preview.highlightedKeys.size > 0 ? preview.highlightedKeys : vo
 },
 JSON.stringify([decision?.key, option?.label])
 ),
-preview.architectureViewKey === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime133.jsxs)(
+preview.viewKey === void 0 || preview.architectureViewKey === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime133.jsxs)(
 WorkspaceLink,
 {
 variant: "quiet",
@@ -150305,11 +150307,11 @@ questionFlow === void 0 ? fallback : /* @__PURE__ */ (0, import_jsx_runtime133.j
 ModalDialog,
 {
 id: "workspace-decision-preview",
-variant: "sheet",
+variant: wordsOnly ? "center" : "sheet",
 open: canShowPreview && narrow,
 title: "Architecture impact",
 onClose: onClosePreview,
-footer: /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(Button, { ref: closeRef, variant: "secondary", onClick: onClosePreview, children: "Back to flow" }),
+footer: wordsOnly ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime133.jsx)(Button, { ref: closeRef, variant: "secondary", onClick: onClosePreview, children: "Back to flow" }),
 children: previewBody
 }
 )
