@@ -38,6 +38,20 @@ interface OptionStream {
   readonly first: StudioProposedDelta;
 }
 
+// ModelArrow is one relationship the evaluated design already draws.
+interface ModelArrow {
+  readonly key: string;
+  readonly sourceKey: string;
+  readonly destinationKey: string;
+  // transport is how the source makes every call on this arrow, when declared.
+  readonly transport?: string;
+  readonly calls: readonly string[];
+  // carriesPulse is true when the arrow also stands for events or jobs.
+  readonly carriesPulse: boolean;
+}
+
+const TRANSPORT_NAMES: Readonly<Record<string, string>> = { grpc: "gRPC", http: "HTTP", mcp: "MCP" };
+
 interface ParsedModelTopology {
   // systemKeyByView names the system each Services view describes. The server
   // leaves it out of the proposal view when no single system owns the services.
@@ -45,12 +59,7 @@ interface ParsedModelTopology {
   readonly elementNameByKey: ReadonlyMap<string, string>;
   readonly existingKeys: ReadonlySet<string>;
   readonly keyByID: ReadonlyMap<string, string>;
-  readonly relationships: readonly {
-    key: string;
-    sourceKey: string;
-    destinationKey: string;
-    description?: string;
-  }[];
+  readonly relationships: readonly ModelArrow[];
   readonly viewElementKeys: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
@@ -111,6 +120,7 @@ export function buildDecisionDiagramPreview(
         snapshot,
         streams,
         inDraft: option.in_draft,
+        deltas: option.deltas,
         boxName,
         freeKey,
         elements,
@@ -227,6 +237,25 @@ export function findContainingViewKey(
   return currentViewKey;
 }
 
+// callArrows returns the arrows that make the call a change names. The evaluator
+// checks the same caller, target and operation when the option is applied.
+function callArrows(topology: ParsedModelTopology, delta: StudioProposedDelta): readonly ModelArrow[] {
+  return topology.relationships.filter((arrow) => arrow.sourceKey === delta.target &&
+    arrow.destinationKey === delta.detail && delta.operation !== undefined && arrow.calls.includes(delta.operation));
+}
+
+// wholeArrowMark marks an arrow added or removed when the option adds or removes
+// everything it stands for. An arrow that keeps another call, event or job only changes.
+function wholeArrowMark(
+  arrow: ModelArrow, op: "adds_call" | "removes_call", deltas: readonly StudioProposedDelta[],
+): "added" | "changed" | "removed" {
+  const whole = !arrow.carriesPulse && arrow.calls.every((call) => deltas.some((delta) =>
+    delta.op === op && delta.target === arrow.sourceKey && delta.detail === arrow.destinationKey &&
+    delta.operation === call && (op === "removes_call" || delta.transport === arrow.transport)));
+  if (!whole) return "changed";
+  return op === "adds_call" ? "added" : "removed";
+}
+
 function applyDelta(
   delta: StudioProposedDelta,
   index: number,
@@ -237,6 +266,7 @@ function applyDelta(
     snapshot: Pick<StudioSnapshot, "flows" | "areas">;
     streams: ReadonlyMap<string, OptionStream>;
     inDraft: boolean;
+    deltas: readonly StudioProposedDelta[];
     boxName: (key: string) => string;
     freeKey: (base: string) => string;
     elements: DecisionDiagramPreview["proposed"]["elements"];
@@ -249,7 +279,7 @@ function applyDelta(
   },
 ) {
   const {
-    topology, ownerKey, decisionFlow, snapshot, streams, inDraft, boxName, freeKey, elements, relationships, diffMarks, highlighted, impactLines, addedElements, needsOwner,
+    topology, ownerKey, decisionFlow, snapshot, streams, inDraft, deltas, boxName, freeKey, elements, relationships, diffMarks, highlighted, impactLines, addedElements, needsOwner,
   } = ctx;
   switch (delta.op) {
     case "adds_container": {
@@ -286,14 +316,23 @@ function applyDelta(
     }
     case "adds_call": {
       const dest = delta.detail ?? "";
-      if (dest !== "") {
+      // A draft that already holds this option has the arrow. Mark it, not a copy.
+      const existing = callArrows(topology, delta).filter((arrow) => arrow.transport === delta.transport);
+      if (existing.length > 0) {
+        for (const arrow of existing) {
+          diffMarks[arrow.key] = wholeArrowMark(arrow, delta.op, deltas);
+          highlighted.add(arrow.key);
+        }
+        highlighted.add(delta.target);
+        highlighted.add(dest);
+      } else if (dest !== "") {
         const relKey = freeKey(`proposed-call-${index}-${delta.target}-${dest}`);
         relationships.push({
           key: relKey,
           sourceKey: delta.target,
           destinationKey: dest,
           description: delta.summary ?? delta.operation ?? "Calls",
-          technology: delta.transport?.toUpperCase(),
+          technology: delta.transport === undefined ? undefined : TRANSPORT_NAMES[delta.transport],
         });
         diffMarks[relKey] = "added";
         highlighted.add(relKey);
@@ -307,21 +346,39 @@ function applyDelta(
       impactLines.push(delta.summary ?? `Adds call ${boxName(delta.target)}${destLabel}${opLabel}`);
       break;
     }
-    case "changes_call":
-    case "removes_call": {
-      const mark = delta.op === "removes_call" ? "removed" : "changed";
+    case "changes_call": {
       const dest = delta.detail ?? "";
+      const arrows = callArrows(topology, delta);
+      const named = arrows.filter((arrow) => arrow.transport === delta.transport);
+      const transports = [...new Set(arrows.map((arrow) => arrow.transport))];
+      // The named transport is the one the call has afterwards. When the design
+      // makes the call in several other ways, nothing says which of them changes.
+      const changed = named.length > 0 ? named : transports.length === 1 ? arrows : [];
       highlighted.add(delta.target);
-      if (dest !== "") highlighted.add(dest);
-      for (const rel of topology.relationships) {
-        if (rel.sourceKey === delta.target && (dest === "" || rel.destinationKey === dest)) {
-          diffMarks[rel.key] = mark;
-          highlighted.add(rel.key);
-        }
+      highlighted.add(dest);
+      for (const arrow of changed) {
+        diffMarks[arrow.key] = "changed";
+        highlighted.add(arrow.key);
       }
-      const verb = mark === "removed" ? "Removes call" : "Changes call";
-      const destLabel = dest === "" ? "" : ` → ${boxName(dest)}`;
-      impactLines.push(delta.summary ?? `${verb} ${boxName(delta.target)}${destLabel}`);
+      const today = transports.map((item) => item === undefined ? "a transport it doesn’t name" : TRANSPORT_NAMES[item] ?? item);
+      const call = [delta.operation, delta.transport === undefined ? undefined : TRANSPORT_NAMES[delta.transport]]
+        .filter((part) => part !== undefined).join(", ");
+      const note = arrows.length === 0 ? ". The design doesn’t list this call."
+        : changed.length === 0 ? `. Today the design makes this call over ${new Intl.ListFormat("en").format(today)}.` : "";
+      impactLines.push(delta.summary ?? `Changes call ${boxName(delta.target)} → ${boxName(dest)} (${call})${note}`);
+      break;
+    }
+    case "removes_call": {
+      const dest = delta.detail ?? "";
+      const arrows = callArrows(topology, delta);
+      highlighted.add(delta.target);
+      highlighted.add(dest);
+      for (const arrow of arrows) {
+        diffMarks[arrow.key] = wholeArrowMark(arrow, delta.op, deltas);
+        highlighted.add(arrow.key);
+      }
+      const note = arrows.length === 0 ? ". The design doesn’t list this call." : "";
+      impactLines.push(delta.summary ?? `Removes call ${boxName(delta.target)} → ${boxName(dest)} (${delta.operation})${note}`);
       break;
     }
     case "adds_stream": {
@@ -369,7 +426,7 @@ function parseModelTopology(json: string): ParsedModelTopology {
   const existingKeys = new Set<string>();
   const keyByID = new Map<string, string>();
   const elementNameByKey = new Map<string, string>();
-  const relationships: { key: string; sourceKey: string; destinationKey: string; description?: string }[] = [];
+  const relationships: ModelArrow[] = [];
   const viewElementKeys = new Map<string, Set<string>>();
   const systemKeyByView = new Map<string, string>();
 
@@ -383,7 +440,7 @@ function parseModelTopology(json: string): ParsedModelTopology {
     return { systemKeyByView, elementNameByKey, existingKeys, keyByID, relationships, viewElementKeys };
   }
 
-  const rawRels: { key: string; sourceId: string; destId: string; description?: string }[] = [];
+  const rawRels: (Omit<ModelArrow, "sourceKey" | "destinationKey"> & { sourceId: string; destId: string })[] = [];
   const collect = (item: Record<string, unknown>) => {
     const id = typeof item.id === "string" ? item.id : undefined;
     const key = typeof item.key === "string" && item.key !== "" ? item.key : id;
@@ -405,7 +462,10 @@ function parseModelTopology(json: string): ParsedModelTopology {
             key: edgeKey,
             sourceId,
             destId,
-            description: typeof edge.description === "string" ? edge.description : undefined,
+            transport: typeof edge.transport === "string" && edge.transport !== "" ? edge.transport : undefined,
+            calls: Array.isArray(edge.calls) ? edge.calls.filter((call) => typeof call === "string") : [],
+            carriesPulse: [edge.publishes, edge.subscribes, edge.dispatches, edge.processes]
+              .some((uses) => Array.isArray(uses) && uses.length > 0),
           });
         }
       }
@@ -431,12 +491,11 @@ function parseModelTopology(json: string): ParsedModelTopology {
     }
   }
 
-  for (const rel of rawRels) {
+  for (const { sourceId, destId, ...rel } of rawRels) {
     relationships.push({
-      key: rel.key,
-      sourceKey: keyByID.get(rel.sourceId) ?? rel.sourceId,
-      destinationKey: keyByID.get(rel.destId) ?? rel.destId,
-      description: rel.description,
+      ...rel,
+      sourceKey: keyByID.get(sourceId) ?? sourceId,
+      destinationKey: keyByID.get(destId) ?? destId,
     });
   }
 
