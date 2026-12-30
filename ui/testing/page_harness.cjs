@@ -150,20 +150,45 @@ function browserFetch(win, origin, requests, tab, input, init) {
   }));
 }
 
+// fetchPage requests origin/views as a browser does when a person opens it.
+async function fetchPage(origin) {
+  const response = await fetch(origin + "/views", {
+    headers: { "Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document" },
+  });
+  expect(response.status === 200, "GET /views answered " + response.status);
+  return { headers: response.headers, html: await response.text() };
+}
+
+// parsePage returns the document an HTML parser builds from the page exactly
+// as served, without running its script, and the headers it came with.
+async function parsePage(origin) {
+  const { headers, html } = await fetchPage(origin);
+  return { headers, doc: new JSDOM(html).window.document };
+}
+
 // openPage loads origin/views (with #link=<link> when link is given) and runs
 // the page. hidden starts the tab hidden; storage copies origin-scoped
 // localStorage entries into the new window before bootstrap (modeling reload
 // or a sibling tab on the same origin).
+//
+// jsdom's HTML parser takes most of a second to read the page's script, which
+// is several megabytes. openPage gives the parser a one-line script in its
+// place. When the parser runs that line, it swaps in an element holding the
+// served text, which runs at the same point of the page load.
+// TestViewsPagePolicyAllowsOnlyTheServedScript checks that the parser finds
+// this same script in the served page.
 async function openPage(origin, { link, hidden, storage, historyState, historyEntries, search = "", narrow = false } = {}) {
-  const shell = await fetch(origin + "/views", {
-    headers: { "Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document" },
-  });
-  expect(shell.status === 200, "GET /views answered " + shell.status);
-  const html = await shell.text();
+  const { html } = await fetchPage(origin);
+  // The build escapes every closing tag inside the script, so the first
+  // opening tag and the only closing tag bound it.
+  const open = html.indexOf("<script>");
+  const end = html.indexOf("</script>");
+  expect(open >= 0 && end > open, "GET /views holds no inline script");
+  const start = open + "<script>".length;
   const requests = [];
   const tab = { closed: false, inFlight: new Set() };
   let isHidden = Boolean(hidden);
-  const dom = new JSDOM(html, {
+  const dom = new JSDOM(html.slice(0, start) + "runServedScript()" + html.slice(end), {
     url: origin + "/views" + search + (link ? "#link=" + link : ""),
     runScripts: "dangerously",
     pretendToBeVisual: true,
@@ -207,6 +232,12 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
         get: () => (isHidden ? "hidden" : "visible"),
       });
       win.fetch = (input, init = {}) => browserFetch(win, origin, requests, tab, input, init);
+      win.runServedScript = () => {
+        delete win.runServedScript;
+        const script = win.document.createElement("script");
+        script.text = html.slice(start, end);
+        win.document.currentScript.replaceWith(script);
+      };
     },
   });
   const win = dom.window;
@@ -223,7 +254,6 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
       hold ??= holdTimeouts(win);
       return hold(delay);
     },
-    headers: shell.headers,
     $: (selector) => doc.querySelector(selector),
     $$: (selector) => Array.from(doc.querySelectorAll(selector)),
     text: (selector) => (doc.querySelector(selector) || { textContent: "" }).textContent,
@@ -297,4 +327,4 @@ async function api(origin, method, pathname, body, token) {
   return { status: response.status, body: text === "" ? undefined : JSON.parse(text) };
 }
 
-module.exports = { api, control, expect, openPage, sleep, until };
+module.exports = { api, control, expect, openPage, parsePage, sleep, until };
