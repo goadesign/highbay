@@ -518,6 +518,12 @@ button.workspace-link:disabled {
   min-inline-size: 0;
 }
 
+/* A preview stays beside the option that opened it. Its sticky pane can only
+   move within the rail, so the rail is as tall as the options. */
+.stage-rail:has(> .overview-pane) {
+  align-self: stretch;
+}
+
 .section-heading {
   display: flex;
   flex-wrap: wrap;
