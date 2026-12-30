@@ -1369,22 +1369,28 @@ page.close();
 `)
 }
 
-// TestViewsPagePolicyAllowsOnlyTheServedScript verifies that the CSP matches the one served script.
+// TestViewsPagePolicyAllowsOnlyTheServedScript verifies that the CSP allows
+// only the script an HTML parser finds in the served page. The other page
+// tests run the text openPage cuts from that page, so the opened page must
+// hold the same script.
 func TestViewsPagePolicyAllowsOnlyTheServedScript(t *testing.T) {
 	ps := startPageServer(t, pageControlPlane(t, Options{}))
 	runPageScript(t, ps, nil, `
 const crypto = require("crypto");
-const page = await openPage(origin);
-const scripts = page.$$("script");
-expect(scripts.length === 1, "the page holds " + scripts.length + " scripts");
-const digest = crypto.createHash("sha256").update(scripts[0].textContent, "utf8").digest("base64");
-const directives = page.headers.get("content-security-policy").split(";").map((d) => d.trim());
+const served = await harness.parsePage(origin);
+const opened = await openPage(origin);
+const directives = served.headers.get("content-security-policy").split(";").map((d) => d.trim());
 const scriptPolicy = directives.filter((d) => d.startsWith("script-src"));
-expect(
-  JSON.stringify(scriptPolicy) === JSON.stringify(["script-src 'sha256-" + digest + "'"]),
-  "the script policy is not the served script's digest alone: " + JSON.stringify(scriptPolicy)
-);
-page.close();
+for (const [name, doc] of [["served", served.doc], ["opened", opened.doc]]) {
+  const scripts = doc.querySelectorAll("script");
+  expect(scripts.length === 1, "the " + name + " page holds " + scripts.length + " scripts");
+  const digest = crypto.createHash("sha256").update(scripts[0].textContent, "utf8").digest("base64");
+  expect(
+    JSON.stringify(scriptPolicy) === JSON.stringify(["script-src 'sha256-" + digest + "'"]),
+    "the script policy is not the " + name + " page's script digest alone: " + JSON.stringify(scriptPolicy)
+  );
+}
+opened.close();
 `)
 }
 
