@@ -144757,11 +144757,12 @@ let modelName = topology.elementNameByKey.get(key);
 if (modelName !== void 0) return modelName;
 let area = (snapshot.areas ?? []).find((item) => item.key === key);
 return area !== void 0 ? area.title : humanizeIdentifier(key);
-};
+}, decisionFlow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key);
 if (option !== void 0 && (option.deltas ?? []).forEach((delta, index2) => {
 applyDelta(delta, index2, {
 topology,
 ownerKey,
+decisionFlow,
 snapshot,
 titleFor,
 elements,
@@ -144825,6 +144826,7 @@ function applyDelta(delta, index2, ctx) {
 let {
 topology,
 ownerKey,
+decisionFlow,
 snapshot,
 titleFor,
 elements,
@@ -144902,15 +144904,13 @@ impactLines.push(delta.summary ?? "Adds event stream ".concat(name).concat(topic
 break;
 }
 case "adds_confirmation": {
-for (let flow of snapshot.flows) {
-let step = flow.steps.find((item) => item.key === delta.target);
+let step = decisionFlow?.steps.find((item) => item.key === delta.target);
 if (step !== void 0) {
 let area = step.area_key === void 0 ? void 0 : snapshot.areas.find((item) => item.key === step.area_key);
 area?.container_key !== void 0 && (diffMarks[area.container_key] = diffMarks[area.container_key] ?? "changed", highlighted.add(area.container_key)), impactLines.push(delta.summary ?? "Adds explicit confirmation before \u201C".concat(step.summary, "\u201D"));
 return;
 }
-}
-impactLines.push(delta.summary ?? "Adds explicit confirmation gate on ".concat(titleFor(delta.target)));
+impactLines.push(delta.summary ?? "Adds explicit confirmation gate on ".concat(humanizeIdentifier(delta.target)));
 break;
 }
 case "moves_area": {

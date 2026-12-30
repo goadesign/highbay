@@ -924,6 +924,92 @@ func TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints(t *testing.T) {
 		assert.Equal(t, "orders", v.SoftwareSystemID)
 		assert.ElementsMatch(t, []string{"orders"}, elementIDs(v))
 	})
+
+	// 6. Repeated step keys across flows resolve adds_confirmation strictly in
+	//    the decision's owning flow, stay identical across reversed flow input
+	//    orders, and never leak another flow's step into an existing flow that
+	//    lacks that step key.
+	t.Run("adds_confirmation resolves repeated step keys strictly within the decision flow", func(t *testing.T) {
+		t.Parallel()
+		billingFlow := &genhighbay.StudioFlow{
+			Key: "billing_flow", Title: "Charge customer",
+			Steps: []*genhighbay.StudioFlowStep{
+				{Key: "confirm", Summary: "Confirm card charge", AreaKey: new("billing_area")},
+			},
+		}
+		ordersFlow := &genhighbay.StudioFlow{
+			Key: "orders_flow", Title: "Cancel order",
+			Steps: []*genhighbay.StudioFlowStep{
+				{Key: "confirm", Summary: "Confirm order cancellation", AreaKey: new("orders_area")},
+			},
+		}
+		auditFlow := &genhighbay.StudioFlow{
+			Key: "audit_flow", Title: "Record audit entry",
+			Steps: []*genhighbay.StudioFlowStep{
+				{Key: "record", Summary: "Write audit log", AreaKey: new("orders_area")},
+			},
+		}
+		build := func(flows []*genhighbay.StudioFlow) *genhighbay.StudioSnapshot {
+			return &genhighbay.StudioSnapshot{
+				SubjectKind:  "proposal",
+				ComparedWith: "none",
+				ModelJSON:    fmt.Sprintf(multiSystemModel, "", "order_api"),
+				Areas: []*genhighbay.StudioArea{
+					{Key: "billing_area", Title: "Billing", ContainerKey: new("billing")},
+					{Key: "orders_area", Title: "Orders", ContainerKey: new("order_api")},
+				},
+				Flows: flows,
+				Decisions: []*genhighbay.RevisionDecision{
+					{
+						Key: "dec_billing_confirm", FlowKey: "billing_flow", Prompt: "Require confirmation before charging?",
+						Options: []*genhighbay.RevisionOption{
+							{
+								Label:  "Require billing confirmation",
+								Deltas: []*genhighbay.StudioProposedDelta{{Op: "adds_confirmation", Target: "confirm"}},
+							},
+						},
+					},
+					{
+						Key: "dec_cancel_confirm", FlowKey: "orders_flow", Prompt: "Require confirmation before canceling?",
+						Options: []*genhighbay.RevisionOption{
+							{
+								Label:  "Require confirmation",
+								Deltas: []*genhighbay.StudioProposedDelta{{Op: "adds_confirmation", Target: "confirm"}},
+							},
+						},
+					},
+					{
+						Key: "dec_missing_confirm", FlowKey: "audit_flow", Prompt: "Require confirmation before auditing?",
+						Options: []*genhighbay.RevisionOption{
+							{
+								Label:  "Require missing step",
+								Deltas: []*genhighbay.StudioProposedDelta{{Op: "adds_confirmation", Target: "confirm"}},
+							},
+						},
+					},
+				},
+			}
+		}
+		forward := build([]*genhighbay.StudioFlow{billingFlow, ordersFlow, auditFlow})
+		reversed := build([]*genhighbay.StudioFlow{auditFlow, ordersFlow, billingFlow})
+		require.NoError(t, PopulateStudioDiagramViews(forward))
+		require.NoError(t, PopulateStudioDiagramViews(reversed))
+
+		for name, snapshot := range map[string]*genhighbay.StudioSnapshot{"forward": forward, "reversed": reversed} {
+			vBilling := findView(t, snapshot.ModelJSON, studioValue(snapshot.Decisions[0].Options[0].DiagramViewKey))
+			assert.Equal(t, "orders", vBilling.SoftwareSystemID, name)
+			assert.ElementsMatch(t, []string{"billing"}, elementIDs(vBilling),
+				"%s: must bind to billing_flow's step owner, never orders_flow's matching step key", name)
+			vOrders := findView(t, snapshot.ModelJSON, studioValue(snapshot.Decisions[1].Options[0].DiagramViewKey))
+			assert.Equal(t, "orders", vOrders.SoftwareSystemID, name)
+			assert.ElementsMatch(t, []string{"order_api"}, elementIDs(vOrders),
+				"%s: must bind to orders_flow's step owner, never billing_flow's matching step key", name)
+			assert.Nil(t, snapshot.Decisions[2].Options[0].DiagramViewKey,
+				"%s: existing flow without that step key must not borrow another flow's step", name)
+		}
+		assert.Equal(t, forward.ModelJSON, reversed.ModelJSON,
+			"ModelJSON must stay identical when flow inputs arrive in reversed order")
+	})
 }
 
 // TestStudioDiagramDefaultStylesAndSemanticTags verifies that PopulateStudioDiagramViews

@@ -345,10 +345,11 @@ func optionDiagramScope(
 				addsInternal = true
 			}
 		case "adds_confirmation":
-			for _, flow := range flows {
+			// Step keys are unique only within a flow; resolve strictly against
+			// the decision's owning flow (matching ConfirmationSnapKey scope).
+			if flow := flows[decision.FlowKey]; flow != nil {
 				if step := findStudioStep(flow, delta.Target); step != nil {
 					scope.addNode(index.nodes[areas[studioValue(step.AreaKey)]].id)
-					break
 				}
 			}
 		case "moves_area":

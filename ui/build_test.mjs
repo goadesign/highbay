@@ -18085,6 +18085,64 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     missingEndpoint.impactLines.some((line) => line.includes("This preview can’t draw the call from Orders API to Missing because Missing isn’t in the model yet.")),
     "missing call endpoint produces an explicit preview message instead of silent omission",
   );
+  // Repeated step keys across flows resolve adds_confirmation strictly in the decision's owning flow.
+  const repeatedStepSnap = {
+    ...snap,
+    areas: [
+      { key: "area-billing", title: "Billing", story: "Billing", container_key: "svc-billing", owned_state: [] },
+      { key: "area-orders", title: "Orders", story: "Orders", container_key: "svc-orders", owned_state: [] },
+    ],
+    flows: [
+      {
+        key: "flow-billing", title: "Charge", story: "Billing", complete: true,
+        steps: [{ key: "confirm", kind: "action", summary: "Confirm card charge", area_key: "area-billing", assumptions: [], after: [], calls: [], publishes: [], dispatches: [], processes: [] }],
+        branches: [], examples: [], decisions: [],
+      },
+      {
+        key: "flow-orders", title: "Cancel", story: "Orders", complete: true,
+        steps: [{ key: "confirm", kind: "action", summary: "Confirm order cancel", area_key: "area-orders", assumptions: [], after: [], calls: [], publishes: [], dispatches: [], processes: [] }],
+        branches: [], examples: [], decisions: [],
+      },
+      {
+        key: "flow-audit", title: "Audit", story: "Orders", complete: true,
+        steps: [{ key: "record", kind: "action", summary: "Write audit entry", area_key: "area-orders", assumptions: [], after: [], calls: [], publishes: [], dispatches: [], processes: [] }],
+        branches: [], examples: [], decisions: [],
+      },
+    ],
+  };
+  const reversedStepSnap = { ...repeatedStepSnap, flows: [...repeatedStepSnap.flows].reverse() };
+  for (const [label, currentSnap] of [["forward", repeatedStepSnap], ["reversed", reversedStepSnap]]) {
+    const confirmInBilling = deltasMod.buildDecisionDiagramPreview(
+      currentSnap,
+      { key: "dec-confirm-billing", flow_key: "flow-billing", prompt: "Require billing confirmation?", options: [] },
+      { label: "Confirm charge", no_structural_change: false, in_draft: false, diagram_view_key: "view-billing", deltas: [{ op: "adds_confirmation", target: "confirm" }] },
+    );
+    assert.deepEqual({ ...confirmInBilling.diffMarks }, { "svc-billing": "changed" },
+      `${label}: adds_confirmation resolves repeated step key in billing flow to svc-billing`);
+    assert.ok(confirmInBilling.impactLines.some((line) => line.includes("Confirm card charge")),
+      `${label}: adds_confirmation summary quotes billing flow's step summary`);
+    const confirmInOrders = deltasMod.buildDecisionDiagramPreview(
+      currentSnap,
+      { key: "dec-confirm", flow_key: "flow-orders", prompt: "Require confirmation?", options: [] },
+      { label: "Confirm cancel", no_structural_change: false, in_draft: false, diagram_view_key: "view-core", deltas: [{ op: "adds_confirmation", target: "confirm" }] },
+    );
+    assert.deepEqual({ ...confirmInOrders.diffMarks }, { "svc-orders": "changed" },
+      `${label}: adds_confirmation resolves repeated step key in orders flow to svc-orders`);
+    assert.ok(confirmInOrders.impactLines.some((line) => line.includes("Confirm order cancel")),
+      `${label}: adds_confirmation summary quotes orders flow's step summary`);
+    const confirmInAudit = deltasMod.buildDecisionDiagramPreview(
+      currentSnap,
+      { key: "dec-confirm-audit", flow_key: "flow-audit", prompt: "Require audit confirmation?", options: [] },
+      { label: "Confirm audit", no_structural_change: false, in_draft: false, diagram_view_key: "view-core", deltas: [{ op: "adds_confirmation", target: "confirm" }] },
+    );
+    assert.deepEqual({ ...confirmInAudit.diffMarks }, {},
+      `${label}: existing flow without matching step key does not borrow another flow's step owner`);
+    assert.ok(
+      confirmInAudit.impactLines.every((line) => !line.includes("Confirm card charge") && !line.includes("Confirm order cancel")) &&
+      confirmInAudit.impactLines.some((line) => line.includes("Adds explicit confirmation gate on Confirm")),
+      `${label}: fallback impact text must not name another flow's step`,
+    );
+  }
 
   // 2. findContainingViewKey jumps across Architecture scopes when the element lives in another view.
   assert.equal(

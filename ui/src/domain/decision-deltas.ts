@@ -74,11 +74,14 @@ export function buildDecisionDiagramPreview(
     return humanizeIdentifier(key);
   };
 
+  const decisionFlow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key);
+
   if (option !== undefined) {
     (option.deltas ?? []).forEach((delta, index) => {
       applyDelta(delta, index, {
         topology,
         ownerKey,
+        decisionFlow,
         snapshot,
         titleFor,
         elements,
@@ -186,6 +189,7 @@ function applyDelta(
   ctx: {
     topology: ParsedModelTopology;
     ownerKey: string | undefined;
+    decisionFlow: StudioSnapshot["flows"][number] | undefined;
     snapshot: Pick<StudioSnapshot, "flows" | "areas" | "service_contracts">;
     titleFor: (key: string) => string;
     elements: DecisionDiagramPreview["proposed"]["elements"];
@@ -198,7 +202,7 @@ function applyDelta(
   },
 ) {
   const {
-    topology, ownerKey, snapshot, titleFor, elements, relationships, diffMarks, highlighted, impactLines, addedElements, needsOwner,
+    topology, ownerKey, decisionFlow, snapshot, titleFor, elements, relationships, diffMarks, highlighted, impactLines, addedElements, needsOwner,
   } = ctx;
   switch (delta.op) {
     case "adds_container": {
@@ -294,19 +298,19 @@ function applyDelta(
       break;
     }
     case "adds_confirmation": {
-      for (const flow of snapshot.flows) {
-        const step = flow.steps.find((item) => item.key === delta.target);
-        if (step !== undefined) {
-          const area = step.area_key === undefined ? undefined : snapshot.areas.find((item) => item.key === step.area_key);
-          if (area?.container_key !== undefined) {
-            diffMarks[area.container_key] = diffMarks[area.container_key] ?? "changed";
-            highlighted.add(area.container_key);
-          }
-          impactLines.push(delta.summary ?? `Adds explicit confirmation before “${step.summary}”`);
-          return;
+      // Step keys are unique only within a flow; resolve strictly against the
+      // decision's owning flow (matching designeval's ConfirmationSnapKey scope).
+      const step = decisionFlow?.steps.find((item) => item.key === delta.target);
+      if (step !== undefined) {
+        const area = step.area_key === undefined ? undefined : snapshot.areas.find((item) => item.key === step.area_key);
+        if (area?.container_key !== undefined) {
+          diffMarks[area.container_key] = diffMarks[area.container_key] ?? "changed";
+          highlighted.add(area.container_key);
         }
+        impactLines.push(delta.summary ?? `Adds explicit confirmation before “${step.summary}”`);
+        return;
       }
-      impactLines.push(delta.summary ?? `Adds explicit confirmation gate on ${titleFor(delta.target)}`);
+      impactLines.push(delta.summary ?? `Adds explicit confirmation gate on ${humanizeIdentifier(delta.target)}`);
       break;
     }
     case "moves_area": {
