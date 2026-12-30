@@ -623,9 +623,11 @@ function FittedDiagram({
     }
   }
 
-  // Model leaves proposed boxes and calls out of the exported file.
   const proposes = props.proposed !== undefined &&
     props.proposed.elements.length + props.proposed.relationships.length > 0;
+  // Model exports an option's saved drawing, without what it adds, changes or removes.
+  const exportsSavedOnly = proposes ||
+    props.proposed !== undefined && Object.keys(props.diffMarks ?? {}).length > 0;
 
   async function download() {
     setExportError(null);
@@ -686,6 +688,13 @@ function FittedDiagram({
       }}
     />
   ) : null;
+  const legendSpace = sequence ? null : (
+    <div className="model-legend-space" data-embedded={effectiveEmbedded ? "true" : undefined}>
+      {legend === undefined ? null : <DiagramLegend legend={legend} embedded={effectiveEmbedded} proposes={proposes} />}
+    </div>
+  );
+  // Maximized, the control strip has room for the key, and the drawing gets the key's row.
+  const keyInStrip = embedded && maximized;
   return (
     <>
       {maximizePresence.mounted ? (
@@ -721,7 +730,7 @@ function FittedDiagram({
                 }}>{compact ? "Full details" : "Compact"}</Button>
               )}
               <Button variant={actionVariant} disabled={!ready || exporting} onClick={() => void download()}>
-                {exporting ? "Preparing SVG…" : proposes ? "Download SVG without proposed changes" : "Download SVG"}
+                {exporting ? "Preparing SVG…" : exportsSavedOnly ? "Download SVG without proposed changes" : "Download SVG"}
               </Button>
               <Button
                 ref={maximizeButton}
@@ -758,6 +767,7 @@ function FittedDiagram({
                   captureArrangement(view, JSON.stringify(layout));
                 }} />
             </div>
+            {keyInStrip ? legendSpace : null}
             {effectiveEmbedded && embeddedAction !== undefined ? (
               <div className="ui-diagram-embedded-action">{embeddedAction}</div>
             ) : null}
@@ -777,11 +787,7 @@ function FittedDiagram({
           </div>
           {effectiveEmbedded ? null : selectionCard}
         </div>
-        {sequence ? null : (
-          <div className="model-legend-space" data-embedded={effectiveEmbedded ? "true" : undefined}>
-            {legend === undefined ? null : <DiagramLegend legend={legend} embedded={effectiveEmbedded} proposes={proposes} />}
-          </div>
-        )}
+        {keyInStrip ? null : legendSpace}
         {exportError === null ? null : <p role="alert">{exportError}</p>}
         {effectiveEmbedded ? selectionCard : null}
       </figure>

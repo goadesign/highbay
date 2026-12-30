@@ -203,6 +203,26 @@ main[data-section="architecture"] .ui-design-diagram:not([data-maximized="true"]
   padding-block-end: 36px;
 }
 
+/* Maximized, the preview takes the whole window. The key fills the strip beside
+   Zoom, and the strip grows if the key wraps. */
+.ui-design-diagram[data-maximized="true"]:where(:has([data-control-strip="true"])) {
+  inset: 0;
+  padding: var(--s2);
+  border: 0;
+  border-radius: 0;
+}
+
+.ui-design-diagram[data-maximized="true"] .ui-design-diagram-stage[data-control-strip="true"]:has(> .model-legend-space) {
+  padding-block-end: 0;
+}
+
+.ui-design-diagram-stage > .model-legend-space {
+  display: flex;
+  align-items: center;
+  min-block-size: 36px;
+  padding-inline: var(--s3) 124px;
+}
+
 .ui-design-diagram-stage[data-embedded="true"] {
   block-size: auto;
   aspect-ratio: clamp(1.25, calc(var(--diagram-aspect, 1.7) * 0.82), 2.4);

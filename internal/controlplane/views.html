@@ -5455,6 +5455,21 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-direction: column;
     padding-block-end: 36px;
   }
+  .ui-design-diagram[data-maximized=true]:where(:has([data-control-strip=true])) {
+    inset: 0;
+    padding: var(--s2);
+    border: 0;
+    border-radius: 0;
+  }
+  .ui-design-diagram[data-maximized=true] .ui-design-diagram-stage[data-control-strip=true]:has(> .model-legend-space) {
+    padding-block-end: 0;
+  }
+  .ui-design-diagram-stage > .model-legend-space {
+    display: flex;
+    align-items: center;
+    min-block-size: 36px;
+    padding-inline: var(--s3) 124px;
+  }
   .ui-design-diagram-stage[data-embedded=true] {
     block-size: auto;
     aspect-ratio: clamp(1.25, calc(var(--diagram-aspect, 1.7) * .82), 2.4);
@@ -95315,7 +95330,7 @@ setResetting(!1);
 }
 }
 }
-let proposes = props.proposed !== void 0 && props.proposed.elements.length + props.proposed.relationships.length > 0;
+let proposes = props.proposed !== void 0 && props.proposed.elements.length + props.proposed.relationships.length > 0, exportsSavedOnly = proposes || props.proposed !== void 0 && Object.keys(props.diffMarks ?? {}).length > 0;
 async function download() {
 setExportError(null), setExporting(!0);
 try {
@@ -95364,7 +95379,7 @@ onClear: () => {
 setMobileSheetOpen(!1), select(void 0);
 }
 }
-) : null;
+) : null, legendSpace = sequence ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "model-legend-space", "data-embedded": effectiveEmbedded ? "true" : void 0, children: legend === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(DiagramLegend, { legend, embedded: effectiveEmbedded, proposes }) }), keyInStrip = embedded && maximized;
 return /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(import_jsx_runtime38.Fragment, { children: [
 maximizePresence.mounted ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(
 "div",
@@ -95397,7 +95412,7 @@ useArrangement && arrangement.editing ? /* @__PURE__ */ (0, import_jsx_runtime38
 sequence || arrangement?.editing ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { variant: actionVariant, onClick: () => {
 setReady(!1), setFullDetails(compact);
 }, children: compact ? "Full details" : "Compact" }),
-/* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { variant: actionVariant, disabled: !ready || exporting, onClick: () => void download(), children: exporting ? "Preparing SVG\u2026" : proposes ? "Download SVG without proposed changes" : "Download SVG" }),
+/* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { variant: actionVariant, disabled: !ready || exporting, onClick: () => void download(), children: exporting ? "Preparing SVG\u2026" : exportsSavedOnly ? "Download SVG without proposed changes" : "Download SVG" }),
 /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(
 Button,
 {
@@ -95456,6 +95471,7 @@ captureArrangement(view, JSON.stringify(layout));
 )
 }
 ),
+keyInStrip ? legendSpace : null,
 effectiveEmbedded && embeddedAction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "ui-diagram-embedded-action", children: embeddedAction }) : null,
 effectiveEmbedded ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "ui-diagram-expand", children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(
 Button,
@@ -95473,7 +95489,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Icon, { name: "maximize"
 ),
 effectiveEmbedded ? null : selectionCard
 ] }),
-sequence ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "model-legend-space", "data-embedded": effectiveEmbedded ? "true" : void 0, children: legend === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(DiagramLegend, { legend, embedded: effectiveEmbedded, proposes }) }),
+keyInStrip ? null : legendSpace,
 exportError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { role: "alert", children: exportError }),
 effectiveEmbedded ? selectionCard : null
 ]

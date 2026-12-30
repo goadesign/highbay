@@ -14066,6 +14066,15 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.ok(embeddedHtml.includes('data-embedded="true"'), "embedded diagram must set data-embedded");
   assert.equal(embeddedHtml.includes("Calls"), true, "embedded preview legend includes Calls arrow when edges exist");
 
+  // Model leaves an option's changes out of the file, but a revised design's own changes are in it.
+  for (const [proposed, label] of [[{ elements: [], relationships: [] }, "Download SVG without proposed changes"], [undefined, "Download SVG"]]) {
+    const changedHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
+      scope: "Changed", viewKey: "services", snapshot: snapshotBase, diffMarks: { api: "changed" }, proposed,
+      address: addr, onNavigate: () => {},
+    }));
+    assert.ok(changedHtml.includes(`>${label}</button>`), `the download says ${label}`);
+  }
+
   const seqHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
     scope: "Sequence",
     viewKey: "services",
@@ -26118,6 +26127,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       React.act(() => host.querySelector('[aria-label="Maximize diagram"]').click());
       assert.ok(host.querySelector('[data-maximized="true"]') !== null, "the option diagram opens maximized");
       assert.ok(host.querySelector('[data-maximized="true"] [data-control-strip="true"]') !== null, "the maximized preview keeps its controls below the drawing");
+      assert.ok(host.querySelector('[data-control-strip="true"] > .model-legend-space') !== null, "the maximized key shares the row of the controls");
       assert.match(host.querySelector(".ui-diagram-head").textContent, /Download SVG without proposed changes/,
         "the download says that the file leaves out the proposal");
       pressEscape();
