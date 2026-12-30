@@ -178,11 +178,12 @@ function FittedDiagram({
   const selectedKey = selection === undefined ? previewKey : selection.key;
   const select = selection === undefined ? setPreviewKey : selection.onChange;
   const record = selectedKey === undefined ? undefined : selectionRecord(snapshot.model_json, selectedKey, props.proposed);
-  const service = selectedKey === undefined ? undefined :
-    snapshot.service_contracts.find((item) => item.container_key === selectedKey) ??
-    snapshot.service_contracts.find((item) => item.service_key === selectedKey);
-  const stream = selectedKey === undefined ? undefined : snapshot.pulse_streams?.find((item) => item.key === selectedKey);
-  const pool = selectedKey === undefined ? undefined : snapshot.pulse_pools?.find((item) => item.key === selectedKey);
+  const savedKey = record?.origin === "proposed" ? undefined : selectedKey;
+  const service = savedKey === undefined ? undefined :
+    snapshot.service_contracts.find((item) => item.container_key === savedKey) ??
+    snapshot.service_contracts.find((item) => item.service_key === savedKey);
+  const stream = savedKey === undefined ? undefined : snapshot.pulse_streams?.find((item) => item.key === savedKey);
+  const pool = savedKey === undefined ? undefined : snapshot.pulse_pools?.find((item) => item.key === savedKey);
   const sequence = props.presentation === "sequence";
   const effectiveEmbedded = embedded && !maximized;
   // The maximized view carries its own caption with the picker behind it.

@@ -149,7 +149,139 @@ export function DiagramSelectionCard({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
-  const isRelationship = record?.kind === "Relationship" || record?.kind === "Proposed relationship";
+  const details = record?.origin === "proposed"
+    ? proposedDetails(record, snapshot, address, onNavigate)
+    : savedDetails({ itemKey, record, service, stream, pool, snapshot, showSource, address, onNavigate });
+  const { kindLabel, titleText, displayLabel, metaLine } = details;
+  const diffMeta = diffMark === undefined ? undefined : DIFF_MARK_META.find((item) => item.mark === diffMark);
+  const hasFooter = details.links !== undefined || onAskSelection !== undefined;
+
+  return (
+    <div
+      ref={slotRef}
+      className="diagram-card"
+      data-state={open ? "open" : "closing"}
+      inert={!open}
+      data-diagram-card-presentation={floating ? "architecture" : "inline"}
+      data-diagram-card-floating={floating ? "true" : undefined}
+    >
+      {showShelf ? (
+        <div className="diagram-card-shelf">
+          <span className="diagram-card-selection">Selected {displayLabel}</span>
+          <Button
+            ref={showButtonRef}
+            variant="ghost"
+            aria-expanded={mobileExpanded}
+            onClick={() => {
+              openedFromShelfRef.current = true;
+              onMobileSheetChange?.(true);
+              setMobileExpanded(true);
+              window.requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: true }));
+            }}
+          >
+            Show details
+          </Button>
+        </div>
+      ) : null}
+      {panelPresence.mounted ? (
+        <section
+          ref={panelRef}
+          className="diagram-card-panel"
+          data-state={open ? panelPresence.state : "closing"}
+          inert={!open || !showPanel}
+          aria-label="Selected diagram item"
+          tabIndex={-1}
+        >
+          <header className="diagram-card-head">
+            <div className="diagram-card-heading">
+              <div className="diagram-card-tags">
+                <span>{kindLabel}</span>
+                {diffMeta === undefined ? null : <Badge variant={diffMeta.variant}>{diffMeta.label}</Badge>}
+              </div>
+              <h3>
+                {details.titleIsKey ? <code>{titleText}</code> : titleText}
+              </h3>
+              {metaLine === undefined ? null : <p className="diagram-card-meta">{metaLine}</p>}
+            </div>
+            <div className="diagram-card-close">
+              <Button variant="ghost" aria-label="Close diagram details" title="Close" onClick={dismiss}>
+                <Icon name="close" />
+              </Button>
+            </div>
+          </header>
+          <div className="diagram-card-content">
+            {details.body}
+
+            {hasFooter ? (
+              <footer>
+                {details.links}
+                {onAskSelection === undefined ? null : (
+                  <LinkButton variant="text" onClick={() => onAskSelection(`${kindLabel}: ${displayLabel}`)}>
+                    Ask Architect
+                  </LinkButton>
+                )}
+              </footer>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+// CardDetails is what the card frame shows for one selected item.
+interface CardDetails {
+  readonly kindLabel: string;
+  readonly titleText: string;
+  // titleIsKey sets the title in code style, for a saved item named by its key.
+  readonly titleIsKey: boolean;
+  readonly displayLabel: string;
+  readonly metaLine: string | undefined;
+  readonly body: React.ReactNode;
+  readonly links: React.ReactNode | undefined;
+}
+
+// proposedDetails describes an item that only the previewed option adds, using
+// the option's own facts. An arrow links to the Contracts page of a service it
+// touches when the Model box at that end is the service's own.
+function proposedDetails(
+  record: SelectionRecord,
+  snapshot: DiagramSnapshot,
+  address: (position: DesignPosition) => WorkspaceAddress,
+  onNavigate: (address: WorkspaceAddress) => void,
+): CardDetails {
+  const title = record.fromName !== undefined && record.toName !== undefined
+    ? `${record.fromName} → ${record.toName}` : record.name ?? record.kind;
+  const contractAt = (key: string | undefined, name: string | undefined) => {
+    const service = key === undefined ? undefined : snapshot.service_contracts.find((item) => item.container_key === key);
+    return service === undefined ? undefined : { serviceKey: service.service_key, name: name ?? service.service_key };
+  };
+  const linked = contractAt(record.toKey, record.toName) ?? contractAt(record.fromKey, record.fromName);
+  return {
+    kindLabel: record.kind, titleText: title, titleIsKey: false, displayLabel: title, metaLine: record.technology,
+    body: record.description === undefined ? null : <p>{record.description}</p>,
+    links: linked === undefined ? undefined : (
+      <WorkspaceLink address={address({ kind: "contracts", serviceKey: linked.serviceKey })} onNavigate={onNavigate}>
+        {linked.name} contract <Icon name="arrow" />
+      </WorkspaceLink>
+    ),
+  };
+}
+
+// savedDetails describes an item the design already holds, with the saved
+// contracts, calls, events, jobs and flows that belong to it.
+function savedDetails({ itemKey, record, service, stream, pool, snapshot, showSource, address, onNavigate }: {
+  itemKey: string;
+  record: SelectionRecord | undefined;
+  service: StudioServiceContract | undefined;
+  stream: StudioPulseStream | undefined;
+  pool: StudioPulsePool | undefined;
+  snapshot: DiagramSnapshot;
+  showSource?: boolean;
+  address: (position: DesignPosition) => WorkspaceAddress;
+  onNavigate: (address: WorkspaceAddress) => void;
+}): CardDetails {
+  const isRelationship = record?.kind === "Relationship";
   const isPerson = record?.kind === "Person";
   const isOutside = record?.kind === "Outside system" || record?.kind === "Data store";
   const titleText = record?.fromName !== undefined && record.toName !== undefined
@@ -299,7 +431,6 @@ export function DiagramSelectionCard({
   const relatedFlows = isRelationship ? [] : collectElementFlows(snapshot, itemKey, service, stream, pool, isPerson);
 
   const docPath = service === undefined ? undefined : snapshot.design_docs?.service_docs[service.service_key] ?? service.doc_file;
-  const diffMeta = diffMark === undefined ? undefined : DIFF_MARK_META.find((item) => item.mark === diffMark);
   const contractsAddress: WorkspaceAddress | undefined = service !== undefined
     ? address({ kind: "contracts", serviceKey: service.service_key })
     : stream !== undefined
@@ -324,64 +455,30 @@ export function DiagramSelectionCard({
                     : undefined
           : undefined;
 
-  const hasFooter = contractsAddress !== undefined || docPath !== undefined || onAskSelection !== undefined;
-
-  return (
-    <div
-      ref={slotRef}
-      className="diagram-card"
-      data-state={open ? "open" : "closing"}
-      inert={!open}
-      data-diagram-card-presentation={floating ? "architecture" : "inline"}
-      data-diagram-card-floating={floating ? "true" : undefined}
-    >
-      {showShelf ? (
-        <div className="diagram-card-shelf">
-          <span className="diagram-card-selection">Selected {displayLabel}</span>
-          <Button
-            ref={showButtonRef}
-            variant="ghost"
-            aria-expanded={mobileExpanded}
-            onClick={() => {
-              openedFromShelfRef.current = true;
-              onMobileSheetChange?.(true);
-              setMobileExpanded(true);
-              window.requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: true }));
-            }}
-          >
-            Show details
-          </Button>
-        </div>
-      ) : null}
-      {panelPresence.mounted ? (
-        <section
-          ref={panelRef}
-          className="diagram-card-panel"
-          data-state={open ? panelPresence.state : "closing"}
-          inert={!open || !showPanel}
-          aria-label="Selected diagram item"
-          tabIndex={-1}
-        >
-          <header className="diagram-card-head">
-            <div className="diagram-card-heading">
-              <div className="diagram-card-tags">
-                <span>{kindLabel}</span>
-                {diffMeta === undefined ? null : <Badge variant={diffMeta.variant}>{diffMeta.label}</Badge>}
-              </div>
-              <h3>
-                {service !== undefined || stream !== undefined || pool !== undefined ? (
-                  <code>{titleText}</code>
-                ) : titleText}
-              </h3>
-              {metaLine === undefined ? null : <p className="diagram-card-meta">{metaLine}</p>}
-            </div>
-            <div className="diagram-card-close">
-              <Button variant="ghost" aria-label="Close diagram details" title="Close" onClick={dismiss}>
-                <Icon name="close" />
-              </Button>
-            </div>
-          </header>
-          <div className="diagram-card-content">
+  return {
+    kindLabel, titleText, displayLabel, metaLine,
+    titleIsKey: service !== undefined || stream !== undefined || pool !== undefined,
+    links: contractsAddress === undefined && docPath === undefined ? undefined : (
+              <>
+                {contractsAddress === undefined ? null : (
+                  <WorkspaceLink address={contractsAddress} onNavigate={onNavigate}>
+                    Open in Contracts <Icon name="arrow" />
+                  </WorkspaceLink>
+                )}
+                {service === undefined || !showSource ? null : (
+                  <WorkspaceLink address={address({ kind: "source", declaration: { service: service.service_key } })} onNavigate={onNavigate}>
+                    Source
+                  </WorkspaceLink>
+                )}
+                {docPath === undefined ? null : (
+                  <WorkspaceLink address={address({ kind: "document", file: docPath })} onNavigate={onNavigate}>
+                    Read in Design doc <Icon name="arrow" />
+                  </WorkspaceLink>
+                )}
+              </>
+    ),
+    body: (
+          <>
             {description === undefined ? null : <p>{description}</p>}
 
             {proposalSummary.length > 0 ? (
@@ -891,34 +988,7 @@ export function DiagramSelectionCard({
                 </ul>
               </div>
             ) : null}
-
-            {hasFooter ? (
-              <footer>
-                {contractsAddress === undefined ? null : (
-                  <WorkspaceLink address={contractsAddress} onNavigate={onNavigate}>
-                    Open in Contracts <Icon name="arrow" />
-                  </WorkspaceLink>
-                )}
-                {service === undefined || !showSource ? null : (
-                  <WorkspaceLink address={address({ kind: "source", declaration: { service: service.service_key } })} onNavigate={onNavigate}>
-                    Source
-                  </WorkspaceLink>
-                )}
-                {docPath === undefined ? null : (
-                  <WorkspaceLink address={address({ kind: "document", file: docPath })} onNavigate={onNavigate}>
-                    Read in Design doc <Icon name="arrow" />
-                  </WorkspaceLink>
-                )}
-                {onAskSelection === undefined ? null : (
-                  <LinkButton variant="text" onClick={() => onAskSelection(`${kindLabel}: ${displayLabel}`)}>
-                    Ask Architect
-                  </LinkButton>
-                )}
-              </footer>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-    </div>
-  );
+          </>
+    ),
+  };
 }

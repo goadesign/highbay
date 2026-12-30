@@ -93635,27 +93635,15 @@ let parent = slot.offsetParent instanceof HTMLElement ? slot.offsetParent.getBou
 slot.style.setProperty("--diagram-card-x", "".concat(spot.x - parent.left, "px")), slot.style.setProperty("--diagram-card-y", "".concat(spot.y - parent.top, "px"));
 }
 function selectionRecord(json2, key, proposed) {
-if (proposed !== void 0) {
-let propEl = proposed.elements.find((item) => item.key === key);
-if (propEl !== void 0)
+let proposedBox = proposed?.elements.find((item) => item.key === key);
+if (proposedBox !== void 0)
 return {
-kind: propEl.kind ?? "Proposed service",
-name: propEl.name,
-description: propEl.description,
-technology: propEl.technology
+origin: "proposed",
+kind: proposedBox.kind ?? "Proposed service",
+name: proposedBox.name,
+description: proposedBox.description,
+technology: proposedBox.technology
 };
-let propRel = proposed.relationships.find((item) => item.key === key);
-if (propRel !== void 0)
-return {
-kind: "Proposed relationship",
-description: propRel.description,
-technology: propRel.technology,
-fromKey: propRel.sourceKey,
-fromName: propRel.sourceKey,
-toKey: propRel.destinationKey,
-toName: propRel.destinationKey
-};
-}
 let design;
 try {
 design = JSON.parse(json2);
@@ -93676,11 +93664,31 @@ for (let record2 of records)
 isRecord(record2) && pending.push({ item: record2, isRelationship: kind === "relationships" });
 }
 }
+let proposedArrow = proposed?.relationships.find((item) => item.key === key);
+if (proposedArrow !== void 0) {
+let end = (endKey) => {
+let added = proposed?.elements.find((item) => item.key === endKey);
+if (added !== void 0) return { name: added.name };
+let id = [...keysByID].find(([, itemKey]) => itemKey === endKey)?.[0];
+return id === void 0 ? { name: endKey } : { key: endKey, name: namesByID.get(id) ?? endKey };
+}, from = end(proposedArrow.sourceKey), to = end(proposedArrow.destinationKey);
+return {
+origin: "proposed",
+kind: "Proposed relationship",
+description: proposedArrow.description,
+technology: proposedArrow.technology,
+fromKey: from.key,
+fromName: from.name,
+toKey: to.key,
+toName: to.name
+};
+}
 for (let { item, isRelationship } of all) {
 if ((item.key ?? item.id) !== key) continue;
 if (isRelationship) {
 let fromID = typeof item.sourceId == "string" ? item.sourceId : void 0, toID = typeof item.destinationId == "string" ? item.destinationId : void 0;
 return {
+origin: "saved",
 kind: "Relationship",
 description: typeof item.description == "string" ? item.description : void 0,
 technology: typeof item.technology == "string" ? item.technology : void 0,
@@ -93711,6 +93719,7 @@ technology: relTech
 }
 let tags = splitTags(item.tags);
 return {
+origin: "saved",
 kind: tags.includes("Person") ? "Person" : tags.includes("External") ? "Outside system" : tags.includes("Event stream") ? "Event stream" : tags.includes("State store") ? "Data store" : tags.includes("Software System") ? "System" : "Service",
 name: typeof item.name == "string" ? item.name : void 0,
 description: typeof item.description == "string" ? item.description : void 0,
@@ -93924,52 +93933,7 @@ event.defaultPrevented || event.key !== "Escape" || (event.preventDefault(), dis
 };
 return document.addEventListener("keydown", onKeyDown), () => document.removeEventListener("keydown", onKeyDown);
 }, [open2]);
-let isRelationship = record2?.kind === "Relationship" || record2?.kind === "Proposed relationship", isPerson = record2?.kind === "Person", isOutside = record2?.kind === "Outside system" || record2?.kind === "Data store", titleText = record2?.fromName !== void 0 && record2.toName !== void 0 ? "".concat(record2.fromName, " \u2192 ").concat(record2.toName) : service?.service_key ?? stream?.key ?? pool?.key ?? record2?.name ?? record2?.description ?? itemKey, displayLabel = record2?.fromName !== void 0 && record2.toName !== void 0 ? "".concat(record2.fromName, " \u2192 ").concat(record2.toName) : service?.title || titleText, kindLabel = service !== void 0 ? "Service" : stream !== void 0 ? "Event stream" : pool !== void 0 ? "Job pool" : record2?.kind ?? "Item", metaLine = service !== void 0 ? [
-service.title !== "" && service.title.toLowerCase() !== service.service_key.toLowerCase() ? service.title : void 0,
-record2?.technology ?? (service.transports.length > 0 ? service.transports.map((item) => item.toUpperCase()).join(" \xB7 ") : void 0)
-].filter(Boolean).join(" \xB7 ") || void 0 : stream !== void 0 ? stream.unbounded ? "Unbounded stream" : "Max ".concat(stream.max_len.toLocaleString(), " events") : pool !== void 0 ? "Max ".concat(pool.max_queued_jobs.toLocaleString(), " queued jobs") : record2?.technology, description = service?.description ?? stream?.description ?? pool?.description ?? (record2?.name === void 0 && !isRelationship ? void 0 : record2?.description), findService = (key) => key === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === key || item.service_key === key), findStream = (key) => key === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === key), findPool = (key) => key === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === key), proposalSummary = snapshot.subject_kind === "proposal" ? summarizeProposalChanges(snapshot.changes ?? [], itemKey, service) : [], serviceCallers = service === void 0 ? [] : collectServiceCallers(service, record2?.incoming ?? [], snapshot.service_contracts), serviceClients = service === void 0 ? [] : service.clients.filter((client) => !(client.kind === "pulse_stream" && (service.publishes.some((event) => event.stream_key === client.target_key) || service.subscribes.some((event) => event.stream_key === client.target_key)) || client.kind === "pulse_pool" && (service.dispatches.some((job) => job.pool_key === client.target_key) || service.processes.some((job) => job.pool_key === client.target_key)))), extraOutgoing = service === void 0 ? [] : (record2?.outgoing ?? []).filter(
-(rel) => !serviceClients.some((client) => client.target_key === rel.peerKey) && !service.publishes.some((event) => event.stream_key === rel.peerKey) && !service.subscribes.some((event) => event.stream_key === rel.peerKey) && !service.dispatches.some((job) => job.pool_key === rel.peerKey) && !service.processes.some((job) => job.pool_key === rel.peerKey)
-), serviceEvents = service === void 0 ? [] : [
-...service.publishes.map((event) => ({ ...event, action: "Publishes" })),
-...service.subscribes.map((event) => ({ ...event, action: "Subscribes to" }))
-], serviceJobs = service === void 0 ? [] : [
-...service.dispatches.map((job) => ({ ...job, action: "Dispatches" })),
-...service.processes.map((job) => ({ ...job, action: "Processes" }))
-], relationshipMethods = isRelationship ? snapshot.service_contracts.flatMap(
-(item) => item.methods.filter((method) => method.callers.some((caller) => caller.relationship_key === itemKey)).map((method) => ({ service: item, method }))
-) : [], relSourceService = isRelationship ? findService(record2?.fromKey) : void 0, relTargetService = isRelationship ? findService(record2?.toKey) : void 0, relTargetStream = isRelationship ? findStream(record2?.toKey) : void 0, relTargetPool = isRelationship ? findPool(record2?.toKey) : void 0, relSourceStream = isRelationship ? findStream(record2?.fromKey) : void 0, relSourcePool = isRelationship ? findPool(record2?.fromKey) : void 0, relationshipStreamEvents = isRelationship ? [
-...relSourceService !== void 0 && relTargetStream !== void 0 ? relSourceService.publishes.filter((event) => event.stream_key === relTargetStream.key).map((event) => ({ action: "Publishes", streamKey: relTargetStream.key, topic: event.topic })) : [],
-...relSourceService !== void 0 && relTargetStream !== void 0 ? relSourceService.subscribes.filter((event) => event.stream_key === relTargetStream.key).map((event) => ({ action: "Subscribes to", streamKey: relTargetStream.key, topic: event.topic })) : [],
-...relTargetService !== void 0 && relSourceStream !== void 0 ? relTargetService.subscribes.filter((event) => event.stream_key === relSourceStream.key).map((event) => ({ action: "Subscribes to", streamKey: relSourceStream.key, topic: event.topic })) : []
-] : [], relationshipPoolJobs = isRelationship ? [
-...relSourceService !== void 0 && relTargetPool !== void 0 ? relSourceService.dispatches.filter((job) => job.pool_key === relTargetPool.key).map((job) => ({ action: "Dispatches", poolKey: relTargetPool.key, jobType: job.job_type })) : [],
-...relSourceService !== void 0 && relTargetPool !== void 0 ? relSourceService.processes.filter((job) => job.pool_key === relTargetPool.key).map((job) => ({ action: "Processes", poolKey: relTargetPool.key, jobType: job.job_type })) : [],
-...relTargetService !== void 0 && relSourcePool !== void 0 ? relTargetService.processes.filter((job) => job.pool_key === relSourcePool.key).map((job) => ({ action: "Processes", poolKey: relSourcePool.key, jobType: job.job_type })) : []
-] : [], relationshipClients = !isRelationship || relSourceService === void 0 ? [] : relSourceService.clients.filter((client) => !(!(client.target_key === record2?.toKey || relTargetService !== void 0 && client.target_key === relTargetService.service_key) || client.kind === "pulse_stream" && relationshipStreamEvents.length > 0 || client.kind === "pulse_pool" && relationshipPoolJobs.length > 0)), relationshipFlowSteps = isRelationship ? collectRelationshipFlowSteps(
-snapshot,
-itemKey,
-record2?.fromKey,
-relSourceService,
-relTargetService,
-relTargetStream,
-relTargetPool
-) : [], streamPublishers = stream === void 0 ? [] : snapshot.service_contracts.filter(
-(item) => item.publishes.some((event) => event.stream_key === stream.key)
-), streamSubscribers = stream === void 0 ? [] : snapshot.service_contracts.filter(
-(item) => item.subscribes.some((event) => event.stream_key === stream.key)
-), poolDispatchers = pool === void 0 ? [] : snapshot.service_contracts.filter(
-(item) => item.dispatches.some((job) => job.pool_key === pool.key)
-), poolWorkers = pool === void 0 ? [] : snapshot.service_contracts.filter(
-(item) => item.processes.some((job) => job.pool_key === pool.key)
-), outsideClientCallers = isOutside ? snapshot.service_contracts.flatMap(
-(item) => item.clients.filter((client) => client.target_key === itemKey).map((client) => ({ service: item, client }))
-) : [], outsideIncoming = isOutside ? (record2?.incoming ?? []).filter(
-(rel) => !outsideClientCallers.some(({ service: caller }) => caller.container_key === rel.peerKey || caller.service_key === rel.peerKey)
-) : [], personStartedFlows = isPerson ? collectPersonStartedFlows(snapshot, itemKey) : [], relatedFlows = isRelationship ? [] : collectElementFlows(snapshot, itemKey, service, stream, pool, isPerson), docPath = service === void 0 ? void 0 : snapshot.design_docs?.service_docs[service.service_key] ?? service.doc_file, diffMeta = diffMark === void 0 ? void 0 : DIFF_MARK_META.find((item) => item.mark === diffMark), contractsAddress = service !== void 0 ? address({ kind: "contracts", serviceKey: service.service_key }) : stream !== void 0 ? address({ kind: "contracts", serviceKey: "stream:".concat(stream.key) }) : pool !== void 0 ? address({ kind: "contracts", serviceKey: "pool:".concat(pool.key) }) : isRelationship ? relationshipMethods.length === 1 ? address({
-kind: "contracts",
-serviceKey: relationshipMethods[0].service.service_key,
-exposure: relationshipMethods[0].method.exposure_key
-}) : relTargetService !== void 0 ? address({ kind: "contracts", serviceKey: relTargetService.service_key }) : relTargetStream !== void 0 ? address({ kind: "contracts", serviceKey: "stream:".concat(relTargetStream.key) }) : relTargetPool !== void 0 ? address({ kind: "contracts", serviceKey: "pool:".concat(relTargetPool.key) }) : relSourceService !== void 0 ? address({ kind: "contracts", serviceKey: relSourceService.service_key }) : void 0 : void 0, hasFooter = contractsAddress !== void 0 || docPath !== void 0 || onAskSelection !== void 0;
+let details2 = record2?.origin === "proposed" ? proposedDetails(record2, snapshot, address, onNavigate) : savedDetails({ itemKey, record: record2, service, stream, pool, snapshot, showSource, address, onNavigate }), { kindLabel, titleText, displayLabel, metaLine } = details2, diffMeta = diffMark === void 0 ? void 0 : DIFF_MARK_META.find((item) => item.mark === diffMark), hasFooter = details2.links !== void 0 || onAskSelection !== void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)(
 "div",
 {
@@ -94014,12 +93978,109 @@ children: [
 /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("span", { children: kindLabel }),
 diffMeta === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Badge, { variant: diffMeta.variant, children: diffMeta.label })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime37.jsx)("h3", { children: service !== void 0 || stream !== void 0 || pool !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("code", { children: titleText }) : titleText }),
+/* @__PURE__ */ (0, import_jsx_runtime37.jsx)("h3", { children: details2.titleIsKey ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("code", { children: titleText }) : titleText }),
 metaLine === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("p", { className: "diagram-card-meta", children: metaLine })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("div", { className: "diagram-card-close", children: /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { variant: "ghost", "aria-label": "Close diagram details", title: "Close", onClick: dismiss, children: /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Icon, { name: "close" }) }) })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("div", { className: "diagram-card-content", children: [
+details2.body,
+hasFooter ? /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("footer", { children: [
+details2.links,
+onAskSelection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(LinkButton, { variant: "text", onClick: () => onAskSelection("".concat(kindLabel, ": ").concat(displayLabel)), children: "Ask Architect" })
+] }) : null
+] })
+]
+}
+) : null
+]
+}
+);
+}
+function proposedDetails(record2, snapshot, address, onNavigate) {
+let title = record2.fromName !== void 0 && record2.toName !== void 0 ? "".concat(record2.fromName, " \u2192 ").concat(record2.toName) : record2.name ?? record2.kind, contractAt = (key, name) => {
+let service = key === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === key);
+return service === void 0 ? void 0 : { serviceKey: service.service_key, name: name ?? service.service_key };
+}, linked = contractAt(record2.toKey, record2.toName) ?? contractAt(record2.fromKey, record2.fromName);
+return {
+kindLabel: record2.kind,
+titleText: title,
+titleIsKey: !1,
+displayLabel: title,
+metaLine: record2.technology,
+body: record2.description === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("p", { children: record2.description }),
+links: linked === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)(WorkspaceLink, { address: address({ kind: "contracts", serviceKey: linked.serviceKey }), onNavigate, children: [
+linked.name,
+" contract ",
+/* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Icon, { name: "arrow" })
+] })
+};
+}
+function savedDetails({ itemKey, record: record2, service, stream, pool, snapshot, showSource, address, onNavigate }) {
+let isRelationship = record2?.kind === "Relationship", isPerson = record2?.kind === "Person", isOutside = record2?.kind === "Outside system" || record2?.kind === "Data store", titleText = record2?.fromName !== void 0 && record2.toName !== void 0 ? "".concat(record2.fromName, " \u2192 ").concat(record2.toName) : service?.service_key ?? stream?.key ?? pool?.key ?? record2?.name ?? record2?.description ?? itemKey, displayLabel = record2?.fromName !== void 0 && record2.toName !== void 0 ? "".concat(record2.fromName, " \u2192 ").concat(record2.toName) : service?.title || titleText, kindLabel = service !== void 0 ? "Service" : stream !== void 0 ? "Event stream" : pool !== void 0 ? "Job pool" : record2?.kind ?? "Item", metaLine = service !== void 0 ? [
+service.title !== "" && service.title.toLowerCase() !== service.service_key.toLowerCase() ? service.title : void 0,
+record2?.technology ?? (service.transports.length > 0 ? service.transports.map((item) => item.toUpperCase()).join(" \xB7 ") : void 0)
+].filter(Boolean).join(" \xB7 ") || void 0 : stream !== void 0 ? stream.unbounded ? "Unbounded stream" : "Max ".concat(stream.max_len.toLocaleString(), " events") : pool !== void 0 ? "Max ".concat(pool.max_queued_jobs.toLocaleString(), " queued jobs") : record2?.technology, description = service?.description ?? stream?.description ?? pool?.description ?? (record2?.name === void 0 && !isRelationship ? void 0 : record2?.description), findService = (key) => key === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === key || item.service_key === key), findStream = (key) => key === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === key), findPool = (key) => key === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === key), proposalSummary = snapshot.subject_kind === "proposal" ? summarizeProposalChanges(snapshot.changes ?? [], itemKey, service) : [], serviceCallers = service === void 0 ? [] : collectServiceCallers(service, record2?.incoming ?? [], snapshot.service_contracts), serviceClients = service === void 0 ? [] : service.clients.filter((client) => !(client.kind === "pulse_stream" && (service.publishes.some((event) => event.stream_key === client.target_key) || service.subscribes.some((event) => event.stream_key === client.target_key)) || client.kind === "pulse_pool" && (service.dispatches.some((job) => job.pool_key === client.target_key) || service.processes.some((job) => job.pool_key === client.target_key)))), extraOutgoing = service === void 0 ? [] : (record2?.outgoing ?? []).filter(
+(rel) => !serviceClients.some((client) => client.target_key === rel.peerKey) && !service.publishes.some((event) => event.stream_key === rel.peerKey) && !service.subscribes.some((event) => event.stream_key === rel.peerKey) && !service.dispatches.some((job) => job.pool_key === rel.peerKey) && !service.processes.some((job) => job.pool_key === rel.peerKey)
+), serviceEvents = service === void 0 ? [] : [
+...service.publishes.map((event) => ({ ...event, action: "Publishes" })),
+...service.subscribes.map((event) => ({ ...event, action: "Subscribes to" }))
+], serviceJobs = service === void 0 ? [] : [
+...service.dispatches.map((job) => ({ ...job, action: "Dispatches" })),
+...service.processes.map((job) => ({ ...job, action: "Processes" }))
+], relationshipMethods = isRelationship ? snapshot.service_contracts.flatMap(
+(item) => item.methods.filter((method) => method.callers.some((caller) => caller.relationship_key === itemKey)).map((method) => ({ service: item, method }))
+) : [], relSourceService = isRelationship ? findService(record2?.fromKey) : void 0, relTargetService = isRelationship ? findService(record2?.toKey) : void 0, relTargetStream = isRelationship ? findStream(record2?.toKey) : void 0, relTargetPool = isRelationship ? findPool(record2?.toKey) : void 0, relSourceStream = isRelationship ? findStream(record2?.fromKey) : void 0, relSourcePool = isRelationship ? findPool(record2?.fromKey) : void 0, relationshipStreamEvents = isRelationship ? [
+...relSourceService !== void 0 && relTargetStream !== void 0 ? relSourceService.publishes.filter((event) => event.stream_key === relTargetStream.key).map((event) => ({ action: "Publishes", streamKey: relTargetStream.key, topic: event.topic })) : [],
+...relSourceService !== void 0 && relTargetStream !== void 0 ? relSourceService.subscribes.filter((event) => event.stream_key === relTargetStream.key).map((event) => ({ action: "Subscribes to", streamKey: relTargetStream.key, topic: event.topic })) : [],
+...relTargetService !== void 0 && relSourceStream !== void 0 ? relTargetService.subscribes.filter((event) => event.stream_key === relSourceStream.key).map((event) => ({ action: "Subscribes to", streamKey: relSourceStream.key, topic: event.topic })) : []
+] : [], relationshipPoolJobs = isRelationship ? [
+...relSourceService !== void 0 && relTargetPool !== void 0 ? relSourceService.dispatches.filter((job) => job.pool_key === relTargetPool.key).map((job) => ({ action: "Dispatches", poolKey: relTargetPool.key, jobType: job.job_type })) : [],
+...relSourceService !== void 0 && relTargetPool !== void 0 ? relSourceService.processes.filter((job) => job.pool_key === relTargetPool.key).map((job) => ({ action: "Processes", poolKey: relTargetPool.key, jobType: job.job_type })) : [],
+...relTargetService !== void 0 && relSourcePool !== void 0 ? relTargetService.processes.filter((job) => job.pool_key === relSourcePool.key).map((job) => ({ action: "Processes", poolKey: relSourcePool.key, jobType: job.job_type })) : []
+] : [], relationshipClients = !isRelationship || relSourceService === void 0 ? [] : relSourceService.clients.filter((client) => !(!(client.target_key === record2?.toKey || relTargetService !== void 0 && client.target_key === relTargetService.service_key) || client.kind === "pulse_stream" && relationshipStreamEvents.length > 0 || client.kind === "pulse_pool" && relationshipPoolJobs.length > 0)), relationshipFlowSteps = isRelationship ? collectRelationshipFlowSteps(
+snapshot,
+itemKey,
+record2?.fromKey,
+relSourceService,
+relTargetService,
+relTargetStream,
+relTargetPool
+) : [], streamPublishers = stream === void 0 ? [] : snapshot.service_contracts.filter(
+(item) => item.publishes.some((event) => event.stream_key === stream.key)
+), streamSubscribers = stream === void 0 ? [] : snapshot.service_contracts.filter(
+(item) => item.subscribes.some((event) => event.stream_key === stream.key)
+), poolDispatchers = pool === void 0 ? [] : snapshot.service_contracts.filter(
+(item) => item.dispatches.some((job) => job.pool_key === pool.key)
+), poolWorkers = pool === void 0 ? [] : snapshot.service_contracts.filter(
+(item) => item.processes.some((job) => job.pool_key === pool.key)
+), outsideClientCallers = isOutside ? snapshot.service_contracts.flatMap(
+(item) => item.clients.filter((client) => client.target_key === itemKey).map((client) => ({ service: item, client }))
+) : [], outsideIncoming = isOutside ? (record2?.incoming ?? []).filter(
+(rel) => !outsideClientCallers.some(({ service: caller }) => caller.container_key === rel.peerKey || caller.service_key === rel.peerKey)
+) : [], personStartedFlows = isPerson ? collectPersonStartedFlows(snapshot, itemKey) : [], relatedFlows = isRelationship ? [] : collectElementFlows(snapshot, itemKey, service, stream, pool, isPerson), docPath = service === void 0 ? void 0 : snapshot.design_docs?.service_docs[service.service_key] ?? service.doc_file, contractsAddress = service !== void 0 ? address({ kind: "contracts", serviceKey: service.service_key }) : stream !== void 0 ? address({ kind: "contracts", serviceKey: "stream:".concat(stream.key) }) : pool !== void 0 ? address({ kind: "contracts", serviceKey: "pool:".concat(pool.key) }) : isRelationship ? relationshipMethods.length === 1 ? address({
+kind: "contracts",
+serviceKey: relationshipMethods[0].service.service_key,
+exposure: relationshipMethods[0].method.exposure_key
+}) : relTargetService !== void 0 ? address({ kind: "contracts", serviceKey: relTargetService.service_key }) : relTargetStream !== void 0 ? address({ kind: "contracts", serviceKey: "stream:".concat(relTargetStream.key) }) : relTargetPool !== void 0 ? address({ kind: "contracts", serviceKey: "pool:".concat(relTargetPool.key) }) : relSourceService !== void 0 ? address({ kind: "contracts", serviceKey: relSourceService.service_key }) : void 0 : void 0;
+return {
+kindLabel,
+titleText,
+displayLabel,
+metaLine,
+titleIsKey: service !== void 0 || stream !== void 0 || pool !== void 0,
+links: contractsAddress === void 0 && docPath === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)(import_jsx_runtime37.Fragment, { children: [
+contractsAddress === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)(WorkspaceLink, { address: contractsAddress, onNavigate, children: [
+"Open in Contracts ",
+/* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Icon, { name: "arrow" })
+] }),
+service === void 0 || !showSource ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(WorkspaceLink, { address: address({ kind: "source", declaration: { service: service.service_key } }), onNavigate, children: "Source" }),
+docPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)(WorkspaceLink, { address: address({ kind: "document", file: docPath }), onNavigate, children: [
+"Read in Design doc ",
+/* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Icon, { name: "arrow" })
+] })
+] }),
+body: /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)(import_jsx_runtime37.Fragment, { children: [
 description === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("p", { children: description }),
 proposalSummary.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("div", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("h4", { children: "In this proposal" }),
@@ -94378,26 +94439,9 @@ relatedFlows.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("div", 
 /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(WorkspaceLink, { address: address({ kind: "overview", flowKey: flow.key }), onNavigate, children: flow.title }),
 flow.diagram_view_key === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(WorkspaceLink, { address: address({ kind: "architecture", viewKey: flow.diagram_view_key }), onNavigate, children: /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("span", { className: "diagram-card-trace", children: "Trace" }) })
 ] }) }, flow.key)) })
-] }) : null,
-hasFooter ? /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("footer", { children: [
-contractsAddress === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)(WorkspaceLink, { address: contractsAddress, onNavigate, children: [
-"Open in Contracts ",
-/* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Icon, { name: "arrow" })
-] }),
-service === void 0 || !showSource ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(WorkspaceLink, { address: address({ kind: "source", declaration: { service: service.service_key } }), onNavigate, children: "Source" }),
-docPath === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)(WorkspaceLink, { address: address({ kind: "document", file: docPath }), onNavigate, children: [
-"Read in Design doc ",
-/* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Icon, { name: "arrow" })
-] }),
-onAskSelection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(LinkButton, { variant: "text", onClick: () => onAskSelection("".concat(kindLabel, ": ").concat(displayLabel)), children: "Ask Architect" })
 ] }) : null
 ] })
-]
-}
-) : null
-]
-}
-);
+};
 }
 
 function sameDiagramViewport(left, right) {
@@ -94765,7 +94809,7 @@ return observer?.observe(stage), observer?.observe(pane), () => {
 window.removeEventListener("resize", measure), observer?.disconnect();
 };
 }, [overlayOpen]);
-let selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, record2 = selectedKey === void 0 ? void 0 : selectionRecord(snapshot.model_json, selectedKey, props.proposed), service = selectedKey === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === selectedKey) ?? snapshot.service_contracts.find((item) => item.service_key === selectedKey), stream = selectedKey === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === selectedKey), pool = selectedKey === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === selectedKey), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, caption = header === void 0 || maximized ? scope : header.caption, actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost", compact = !sequence && !arrangement?.editing && !fullDetails, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, legend = (0, import_react20.useMemo)(
+let selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, record2 = selectedKey === void 0 ? void 0 : selectionRecord(snapshot.model_json, selectedKey, props.proposed), savedKey = record2?.origin === "proposed" ? void 0 : selectedKey, service = savedKey === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === savedKey) ?? snapshot.service_contracts.find((item) => item.service_key === savedKey), stream = savedKey === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === savedKey), pool = savedKey === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === savedKey), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, caption = header === void 0 || maximized ? scope : header.caption, actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost", compact = !sequence && !arrangement?.editing && !fullDetails, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, legend = (0, import_react20.useMemo)(
 () => sequence ? void 0 : diagramLegendData(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
 [sequence, snapshot.model_json, props.viewKey, props.diffMarks, props.proposed]
 ), hasSelection = selectedKey !== void 0 && (record2 !== void 0 || service !== void 0 || stream !== void 0 || pool !== void 0), selectedDiffMark = selectedKey === void 0 ? void 0 : props.diffMarks?.[selectedKey], selectionPresence = usePresence2(hasSelection, cardSlot), cardDetails = hasSelection ? { itemKey: selectedKey, record: record2, service, stream, pool, diffMark: selectedDiffMark } : void 0, lastCardDetails = (0, import_react20.useRef)(cardDetails);
@@ -145421,6 +145465,11 @@ declared: (snapshot.pulse_streams ?? []).some((item) => item.key === delta.targe
 };
 stream.topics.push(delta.detail), streams.set(delta.target, stream);
 }
+let targets = new Set((option?.deltas ?? []).flatMap((delta) => delta.op === "adds_stream" ? [] : [delta.target, delta.detail])), freeKey = (base) => {
+let key = base;
+for (let copy = 2; topology.existingKeys.has(key) || topology.keyByID.has(key) || targets.has(key) || Object.hasOwn(diffMarks, key); copy++) key = "".concat(base, " (").concat(copy, ")");
+return key;
+};
 option !== void 0 && (option.deltas ?? []).forEach((delta, index2) => {
 applyDelta(delta, index2, {
 topology,
@@ -145430,6 +145479,7 @@ snapshot,
 streams,
 inDraft: option.in_draft,
 boxName,
+freeKey,
 elements,
 relationships,
 diffMarks,
@@ -145439,12 +145489,9 @@ addedElements,
 needsOwner
 });
 });
-let taken = (key) => topology.existingKeys.has(key) || topology.keyByID.has(key) || addedElements.has(key) || Object.hasOwn(diffMarks, key) || relationships.some((rel) => rel.key === key || rel.sourceKey === key || rel.destinationKey === key);
 for (let [streamKey, stream] of streams) {
 if (stream.declared) continue;
-let key = streamKey;
-for (let copy = 2; taken(key); copy++) key = "".concat(streamKey, " (").concat(copy, ")");
-let name = humanizeIdentifier(streamKey);
+let key = freeKey(streamKey), name = humanizeIdentifier(streamKey);
 needsOwner.push(name), elements.push({
 key,
 name,
@@ -145512,6 +145559,7 @@ snapshot,
 streams,
 inDraft,
 boxName,
+freeKey,
 elements,
 relationships,
 diffMarks,
@@ -145548,7 +145596,7 @@ break;
 case "adds_call": {
 let dest = delta.detail ?? "";
 if (dest !== "") {
-let relKey = "proposed-call-".concat(index2, "-").concat(delta.target, "-").concat(dest);
+let relKey = freeKey("proposed-call-".concat(index2, "-").concat(delta.target, "-").concat(dest));
 relationships.push({
 key: relKey,
 sourceKey: delta.target,

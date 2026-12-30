@@ -91,6 +91,17 @@ export function buildDecisionDiagramPreview(
     streams.set(delta.target, stream);
   }
 
+  // freeKey returns base, or base with a number, so that a box or call this
+  // preview adds never shares a key with the Model or another part of the option.
+  const targets = new Set((option?.deltas ?? []).flatMap((delta) =>
+    delta.op === "adds_stream" ? [] : [delta.target, delta.detail]));
+  const freeKey = (base: string): string => {
+    let key = base;
+    for (let copy = 2; topology.existingKeys.has(key) || topology.keyByID.has(key)
+      || targets.has(key) || Object.hasOwn(diffMarks, key); copy++) key = `${base} (${copy})`;
+    return key;
+  };
+
   if (option !== undefined) {
     (option.deltas ?? []).forEach((delta, index) => {
       applyDelta(delta, index, {
@@ -101,6 +112,7 @@ export function buildDecisionDiagramPreview(
         streams,
         inDraft: option.in_draft,
         boxName,
+        freeKey,
         elements,
         relationships,
         diffMarks,
@@ -114,13 +126,9 @@ export function buildDecisionDiagramPreview(
 
   // Nothing ties a stream's key to a Model box. Draw a new stream as its own box
   // under a key that no box, call or mark uses. A declared stream stays text.
-  const taken = (key: string) => topology.existingKeys.has(key) || topology.keyByID.has(key)
-    || addedElements.has(key) || Object.hasOwn(diffMarks, key)
-    || relationships.some((rel) => rel.key === key || rel.sourceKey === key || rel.destinationKey === key);
   for (const [streamKey, stream] of streams) {
     if (stream.declared) continue;
-    let key = streamKey;
-    for (let copy = 2; taken(key); copy++) key = `${streamKey} (${copy})`;
+    const key = freeKey(streamKey);
     const name = humanizeIdentifier(streamKey);
     needsOwner.push(name);
     elements.push({
@@ -230,6 +238,7 @@ function applyDelta(
     streams: ReadonlyMap<string, OptionStream>;
     inDraft: boolean;
     boxName: (key: string) => string;
+    freeKey: (base: string) => string;
     elements: DecisionDiagramPreview["proposed"]["elements"];
     relationships: DecisionDiagramPreview["proposed"]["relationships"];
     diffMarks: Record<string, "added" | "changed" | "removed">;
@@ -240,7 +249,7 @@ function applyDelta(
   },
 ) {
   const {
-    topology, ownerKey, decisionFlow, snapshot, streams, inDraft, boxName, elements, relationships, diffMarks, highlighted, impactLines, addedElements, needsOwner,
+    topology, ownerKey, decisionFlow, snapshot, streams, inDraft, boxName, freeKey, elements, relationships, diffMarks, highlighted, impactLines, addedElements, needsOwner,
   } = ctx;
   switch (delta.op) {
     case "adds_container": {
@@ -278,7 +287,7 @@ function applyDelta(
     case "adds_call": {
       const dest = delta.detail ?? "";
       if (dest !== "") {
-        const relKey = `proposed-call-${index}-${delta.target}-${dest}`;
+        const relKey = freeKey(`proposed-call-${index}-${delta.target}-${dest}`);
         relationships.push({
           key: relKey,
           sourceKey: delta.target,

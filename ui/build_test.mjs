@@ -18107,7 +18107,10 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     ...snap,
     model_json: JSON.stringify({
       model: { softwareSystems: [{ id: "shop", name: "Shop", containers: [
-        { id: "c1", key: "billing", name: "Web Client" }, { id: "c2", key: "billing-api", name: "Billing Server" },
+        { id: "c1", key: "billing", name: "Web Client", relationships: [
+          { id: "proposed-call-3-billing-orders", key: "reads", sourceId: "c1", destinationId: "c2" },
+          { id: "r2", key: "proposed-call-10-billing-refunds", sourceId: "c1", destinationId: "c2" },
+        ] }, { id: "c2", key: "billing-api", name: "Billing Server" },
       ] }] },
       views: { containerViews: [{ key: "opt", softwareSystemId: "shop", elements: [{ id: "c1" }] }] },
     }),
@@ -18146,6 +18149,12 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   const streamBox = sharedKeys.proposed.elements[1];
   assert.ok(!["billing", "billing-api", "c1", "c2"].includes(streamBox.key), "a new stream never takes another box's key");
   assert.deepEqual([sharedKeys.diffMarks[streamBox.key], sharedKeys.diffMarks.billing, sharedKeys.diffMarks["billing-api"]], ["added", "changed", "removed"]);
+  const savedArrows = ["proposed-call-3-billing-orders", "reads", "proposed-call-10-billing-refunds"];
+  assert.equal(sharedKeys.proposed.relationships.length, 2);
+  for (const arrow of sharedKeys.proposed.relationships) {
+    assert.ok(!savedArrows.includes(arrow.key), "a new call never takes a saved arrow's key or ID");
+    assert.equal(sharedKeys.diffMarks[arrow.key], "added");
+  }
   const topicOnly = (inDraft) => deltasMod.buildDecisionDiagramPreview(
     { ...snap, pulse_streams: [{ key: "svc-billing", topics: {} }] }, decision,
     { label: "Topic", in_draft: inDraft, deltas: [{ op: "adds_stream", target: "svc-billing", detail: "refund.sent" }] },
@@ -31470,6 +31479,65 @@ async function renderInspectComponent(entry, exportName, props) {
 
 const inspectAddress = (design) => ({ kind: "project-design", design });
 const noopNavigate = () => {};
+
+test("a proposed diagram item shows the option's facts and never saved facts that share its key", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  const key = "orders-container"; // the item the stand-in viewer selects
+  const service = (service_key, container_key, extra = {}) => ({
+    service_key, container_key, title: `${service_key} title`, description: `saved facts of ${service_key}`, transports: ["http"], area_keys: [],
+    owned_state: [], methods: [], types: [], agents: [], agent_tools: [], publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], ...extra,
+  });
+  const client = (target_key, kind) => ({ target_key, kind, doc_symbol: `${kind}.Client`, operations: ["saved_operation"] });
+  const base = {
+    subject_kind: "proposal", flows: [], areas: [], pulse_pools: [], pulse_streams: [],
+    changes: [{ kind: "service", key, title: "Orders", change: "modified", after: "saved change" }],
+    model_json: JSON.stringify({ model: { softwareSystems: [{ id: "s", name: "Shop", containers: [
+      { id: "w", key: "web", name: "Web Client" }, { id: "b", key: "billing", name: "Billing Server" }, { id: "o", key, name: "Order Desk" },
+    ] }] }, views: {} }),
+    service_contracts: [
+      service(key, "elsewhere"), service("web-api", "web", { clients: [client("billing-api", "http"), client(key, "pulse_stream")] }),
+      service("billing-api", "billing"), service("ledger", "elsewhere"),
+    ],
+  };
+  const box = (kind) => ({ elements: [{ key, name: "New Item", kind, description: "from the option" }], relationships: [] });
+  const arrow = (destinationKey) => ({
+    elements: [{ key: "ledger", name: "New Ledger" }],
+    relationships: [{ key, sourceKey: "web", destinationKey, description: "submit", technology: "HTTP" }],
+  });
+  for (const [label, proposed, want, links] of [
+    ["stream sharing a service's key", box("Event stream"), ["Event stream", "New Item", "from the option"], []],
+    ["outside system sharing a stream's key", box("Outside system"), ["Outside system", "New Item"], []],
+    ["arrow between two saved services", arrow("billing"), ["Web Client → Billing Server", "submit", "HTTP", "Billing Server contract"], ["billing-api"]],
+    ["arrow to a new box sharing a service's key", arrow("ledger"), ["Web Client → New Ledger", "submit", "Web Client contract"], ["web-api"]],
+  ]) {
+    const opened = [];
+    const view = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", {
+      embedded: true, scope: "Preview", viewKey: "main", snapshot: base, proposed, onNavigate: noopNavigate,
+      address: (design) => { opened.push(design); return inspectAddress(design); },
+    });
+    try {
+      await act(async () => view.rootElement.querySelector(".mdl-viewer").click());
+      const card = view.rootElement.querySelector(".diagram-card").textContent;
+      for (const text of want) assert.ok(card.includes(text), `${label}: ${text} in ${card}`);
+      assert.doesNotMatch(card, /saved/, label);
+      assert.deepEqual([...new Set(opened.map((design) => design.serviceKey))], links, label);
+    } finally {
+      await view.cleanup();
+    }
+  }
+  // A box the draft already holds keeps its saved details when the option marks it.
+  const marked = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", {
+    embedded: true, scope: "Preview", viewKey: "main", address: inspectAddress, onNavigate: noopNavigate,
+    snapshot: { ...base, service_contracts: [service("orders", key)] }, proposed: { elements: [], relationships: [] }, diffMarks: { [key]: "added" },
+  });
+  try {
+    await act(async () => marked.rootElement.querySelector(".mdl-viewer").click());
+    const card = marked.rootElement.querySelector(".diagram-card").textContent;
+    for (const text of ["Added", "saved facts of orders", "saved change"]) assert.ok(card.includes(text), text);
+  } finally {
+    await marked.cleanup();
+  }
+});
 
 test("empty flows tab shows one explanation and no search chrome", async () => {
   const snapshot = {
