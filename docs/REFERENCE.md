@@ -4467,11 +4467,15 @@ current in the recorded history, changes nothing. Otherwise, unless a
     `retract` (with its reason), `tool`, `ignore`, or the module's
     `Deprecated:` notice (`Keep the project's tool example.com/lint line in
     go.mod.`, or `The project removed its <line> line; remove the <line> line
-    from the draft.`). A draft may keep a `go` version above the project's, and
-    may omit a redundant `toolchain` line, as described for
-    [`update_dependencies`](#update_dependencies). The proposal's `go.mod`
-    comparison shows both. Other comments are not checked and appear only in
-    that comparison;
+    from the draft.`). A draft may keep a `go` version above the project's. It
+    must omit a redundant `toolchain` line, as described for
+    [`update_dependencies`](#update_dependencies), even when the project's
+    `go.mod` has one, because the design check can't load it. For example, the
+    project and draft use `go 1.27.3` with `toolchain go1.27.4`, and the project
+    changes its line to `toolchain go1.27.3`. The correction then asks the
+    Architect to remove the draft's `toolchain` line instead of copying the
+    project's. The proposal's `go.mod` comparison shows both differences. Other
+    comments are not checked and appear only in that comparison;
   - the project's committed Go settings leave a toolchain choice the design
     check cannot load read-only. Examples include `toolchain default`, a
     toolchain without a patch number that is no newer than the draft's `go`
