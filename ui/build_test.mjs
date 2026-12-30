@@ -32475,10 +32475,9 @@ test("a diagram moves its view for a new selection or drawing, never for a repai
 
 test("the reload warning says when a diagram arrangement would be lost", async () => {
   const lost = "Your latest diagram arrangement is only kept in this tab. Reloading loses it.";
-  // Neither case has unsent text: focusing its field would leave React
-  // watching a field of this page in the tests that follow.
   const cases = [
     [{ files: [], arrangement: true }, "Reload and lose the diagram arrangement?", true],
+    [{ files: [], words: "Keep this question.", arrangement: true }, "Reload with unsent text?", true],
     [{ files: ["plan.md"], arrangement: true }, "Reload with selected files?", true],
     [{ files: ["plan.md"], arrangement: false }, "Reload with selected files?", false],
   ];
