@@ -31389,7 +31389,8 @@ async function renderInspectComponent(entry, exportName, props, options = {}) {
       if (name === "@goadesign/model-viewer") {
         // Clicking the stand-in selects its one box, as a person does in the drawing.
         return {
-          ModelViewer: React.forwardRef((viewerProps, _ref) => {
+          ModelViewer: React.forwardRef((viewerProps, ref) => {
+            React.useImperativeHandle(ref, () => ({ fit() { options.onFit?.(); } }));
             React.useEffect(() => {
               options.onModelViewerMount?.(viewerProps);
             }, []);
@@ -31399,7 +31400,7 @@ async function renderInspectComponent(entry, exportName, props, options = {}) {
               "data-view-key": viewerProps.viewKey ?? "",
               "data-layout": viewerProps.layoutJson ?? "",
               onClick: () => viewerProps.onSelect?.("orders-container"),
-            });
+            }, React.createElement("div", { className: "mdl-zoom" }));
           }),
         };
       }
@@ -31408,7 +31409,7 @@ async function renderInspectComponent(entry, exportName, props, options = {}) {
     AbortController, document: dom.window.document, URL, URLSearchParams, console, process,
     queueMicrotask, setTimeout, clearTimeout, setInterval, clearInterval,
     navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement,
-    HTMLFormElement: dom.window.HTMLFormElement, SVGElement: dom.window.SVGElement,
+    HTMLFormElement: dom.window.HTMLFormElement, SVGElement: dom.window.SVGElement, SVGGraphicsElement: dom.window.SVGGraphicsElement, SVGSVGElement: dom.window.SVGSVGElement,
     DocumentFragment: dom.window.DocumentFragment, MutationObserver: dom.window.MutationObserver,
     Event: dom.window.Event, CustomEvent: dom.window.CustomEvent,
     KeyboardEvent: dom.window.KeyboardEvent, MouseEvent: dom.window.MouseEvent,
@@ -32249,6 +32250,58 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     assert.equal(controller.state.trialDraft.words, "Keep my live trial input", "clearLayoutSession preserves trialDraft");
     assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, tabMove, "clearLayoutSession keeps browser draft");
     assert.equal(storage.get(legacyKey), legacyVal, "legacy diagram-layout: key never overwritten");
+  } finally { await cleanup(); }
+});
+
+// The viewer has one highlight for the page's selection and for what the
+// editor last moved, so the view may follow it only when the selection changes.
+test("a diagram moves its view for a new selection or drawing, never for a repainted highlight", async () => {
+  let fits = 0;
+  const chosen = [];
+  const props = (key) => ({
+    scope: "Whole system", viewKey: "services", address: () => ({ kind: "project-design" }), onNavigate: () => {},
+    snapshot: { model_json: "{}", service_contracts: [], request_revision: "", head_commit: "a".repeat(40) },
+    selection: { key, onChange: (next) => chosen.push(next) },
+  });
+  const { rootElement, rerender, cleanup } = await renderInspectComponent(
+    "src/ui/design-diagram.tsx", "DesignDiagram", props("intake"), { onFit: () => { fits++; } });
+  try {
+    const document = rootElement.ownerDocument;
+    const viewer = rootElement.querySelector(".mdl-viewer");
+    const node = (key) => viewer.querySelector('[data-key="' + key + '"]');
+    const moves = async (change) => {
+      fits = 0;
+      await change();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return fits;
+    };
+    const highlight = (key) => {
+      for (const part of viewer.querySelectorAll("g.node")) part.classList.toggle("selected", part.dataset.key === key);
+    };
+    const draw = (key) => {
+      viewer.querySelector("svg")?.remove();
+      const drawing = document.createElement("template");
+      drawing.innerHTML = '<svg><g class="zoom"><g class="node" data-key="intake"><text data-field="name">Intake</text></g>' +
+        '<g class="node" data-key="orders-container"><text data-field="name">Orders</text></g></g></svg>';
+      viewer.append(drawing.content);
+      // jsdom has no SVG geometry.
+      for (const label of viewer.querySelectorAll("text")) label.getScreenCTM = () => null;
+      highlight(key);
+    };
+    assert.equal(await moves(() => draw("intake")), 1, "a new drawing shows the selection");
+    assert.equal(await moves(() => highlight("orders-container")), 0, "moving another service moved the view");
+    assert.equal(await moves(() => highlight("intake")), 0, "highlighting the selection again moved the view");
+    // A click highlights the service before the page selects it.
+    assert.equal(await moves(() => highlight("orders-container")), 0);
+    assert.equal(await moves(() => rerender(props("orders-container"))), 1, "a new selection did not come into view");
+    assert.equal(await moves(() => draw("orders-container")), 1, "a new drawing lost the selection");
+    const scroller = viewer.closest(".ui-diagram-scroll");
+    node("orders-container").querySelector("text").getBoundingClientRect = () => ({ left: 700, right: 760, top: 0, bottom: 0 });
+    assert.equal(await moves(() => viewer.click()), 0);
+    assert.deepEqual(chosen, ["orders-container"]);
+    assert.equal(scroller.scrollLeft, 730, "choosing the selected service again did not bring it into view");
+    assert.equal(await moves(async () => { await rerender(props(undefined)); highlight(null); }), 0);
+    assert.equal(await moves(() => highlight("intake")), 0, "moving a service with nothing selected moved the view");
   } finally { await cleanup(); }
 });
 

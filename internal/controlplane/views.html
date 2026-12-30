@@ -94793,7 +94793,7 @@ window.removeEventListener("resize", measure), observer?.disconnect();
 let selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, record2 = selectedKey === void 0 ? void 0 : selectionRecord(snapshot.model_json, selectedKey, props.proposed), service = selectedKey === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === selectedKey) ?? snapshot.service_contracts.find((item) => item.service_key === selectedKey), stream = selectedKey === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === selectedKey), pool = selectedKey === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === selectedKey), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, caption = header === void 0 || maximized ? scope : header.caption, actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost", compact = !sequence && !arrangement?.editing && !fullDetails, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, legend = (0, import_react20.useMemo)(
 () => sequence ? void 0 : diagramLegendData(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
 [sequence, snapshot.model_json, props.viewKey, props.diffMarks, props.proposed]
-), hasSelection = selectedKey !== void 0 && (record2 !== void 0 || service !== void 0 || stream !== void 0 || pool !== void 0), selectedDiffMark = selectedKey === void 0 ? void 0 : props.diffMarks?.[selectedKey], selectionPresence = usePresence2(hasSelection, cardSlot), cardDetails = hasSelection ? { itemKey: selectedKey, record: record2, service, stream, pool, diffMark: selectedDiffMark } : void 0, lastCardDetails = (0, import_react20.useRef)(cardDetails);
+), hasSelection = selectedKey !== void 0 && (record2 !== void 0 || service !== void 0 || stream !== void 0 || pool !== void 0), selectedDiffMark = selectedKey === void 0 ? void 0 : props.diffMarks?.[selectedKey], selectionPresence = usePresence2(hasSelection, cardSlot), observedKey = (0, import_react20.useRef)(selectedKey), measureDiagram = (0, import_react20.useRef)(void 0), cardDetails = hasSelection ? { itemKey: selectedKey, record: record2, service, stream, pool, diffMark: selectedDiffMark } : void 0, lastCardDetails = (0, import_react20.useRef)(cardDetails);
 useClientLayoutEffect(() => {
 cardDetails !== void 0 && (lastCardDetails.current = cardDetails);
 }, [cardDetails]);
@@ -94885,10 +94885,12 @@ stage.removeEventListener("pointerdown", onPointerDown, !0), window.removeEventL
 let stage = host.current;
 if (stage === null) return;
 panned.current = !1, userZoomed.current = !1;
-let opening = !0, priorMarks = diagramInteractionMarks(stage), measure = () => {
+let opening = !0, priorMarks = diagramInteractionMarks(stage), shownKey = observedKey.current, shownDrawing = stage.querySelector("svg"), measure = () => {
 let diagram = viewer.current;
 if (diagram === null || stage.querySelector(".mdl-zoom") === null) return;
-let readingSpatially = !sequence && !fitWhole.current, marks = diagramInteractionMarks(stage), addedMark = readingSpatially ? newDiagramInteractionMark(marks, priorMarks) : void 0, insetRight = observedInsetRight.current;
+let readingSpatially = !sequence && !fitWhole.current, marks = diagramInteractionMarks(stage), picture = stage.querySelector("svg");
+observedKey.current === shownKey && picture === shownDrawing && (marks.selected = priorMarks.selected);
+let addedMark = readingSpatially ? newDiagramInteractionMark(marks, priorMarks) : void 0, insetRight = observedInsetRight.current;
 if (opening) {
 opening = !1;
 let drawing = stage.querySelector("svg g.zoom");
@@ -94904,10 +94906,22 @@ fitWhole: fitWhole.current,
 insetRight
 }), setReady(!0);
 } else addedMark !== void 0 && (panned.current || userZoomed.current ? revealDiagramMark(stage, scroller.current, addedMark, insetRight) : fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: !1, insetRight }));
-priorMarks = marks, setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, insetRight);
+priorMarks = marks, (marks.selected.length > 0 || observedKey.current === void 0) && (shownKey = observedKey.current), shownDrawing = picture, setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, insetRight);
 }, observer = new MutationObserver(measure);
-return observer.observe(stage, { subtree: !0, childList: !0, attributes: !0, attributeFilter: ["transform", "class"] }), measure(), () => observer.disconnect();
-}, [sequence, snapshot.model_json, compact]), (0, import_react20.useEffect)(() => {
+return observer.observe(stage, { subtree: !0, childList: !0, attributes: !0, attributeFilter: ["transform", "class"] }), measureDiagram.current = measure, measure(), () => {
+measureDiagram.current = void 0, observer.disconnect();
+};
+}, [sequence, snapshot.model_json, compact]);
+let chooseInDiagram = (key) => {
+select(key ?? void 0);
+let stage = host.current;
+if (key === null || key !== selectedKey || stage === null || sequence || fitWhole.current) return;
+let { selected } = diagramInteractionMarks(stage), mark = selected.find((part) => part.matches("g.node")) ?? selected[0];
+mark !== void 0 && revealDiagramMark(stage, scroller.current, mark, viewportInsetRight);
+};
+(0, import_react20.useEffect)(() => {
+observedKey.current = selectedKey, measureDiagram.current?.();
+}, [selectedKey]), (0, import_react20.useEffect)(() => {
 if (!ready) return;
 let stage = host.current;
 if (stage === null) return;
@@ -95090,7 +95104,7 @@ ref: viewer,
 icons: !1,
 nameOnly: compact,
 selectedKey: selectedKey ?? null,
-onSelect: (key) => select(key ?? void 0),
+onSelect: chooseInDiagram,
 minimumMarkedStrokeWidth: 1.5,
 layoutJson: useArrangement ? arrangement.saved : void 0,
 onSaveLayout: captureArrangement === void 0 ? void 0 : (view, layout) => {
