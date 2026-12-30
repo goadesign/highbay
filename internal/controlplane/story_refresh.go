@@ -54,6 +54,8 @@ type (
 		architectureTarget *adoptionTarget
 		// preparedArchitecture is computed before a revision takes the card lock.
 		preparedArchitecture *preparedProposalArchitecture
+		// permission is read from Git before a proposal takes the card lock.
+		permission proposalPermission
 		// madeFrom is the provenance read alongside that exact evaluated draft.
 		madeFrom *madeFromSnapshot
 		// revisions is the saved design order observed when evaluating the draft.

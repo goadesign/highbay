@@ -7,6 +7,7 @@ import type { PausableBuild } from "./features/build/build-view";
 import { workspaceReload } from "./features/project/update-view";
 import { unsentProposalAnswers } from "./features/proposal/proposal-answer-drafts";
 import { canOfferAgreementAction } from "./features/proposal/proposal-architecture";
+import { ProposalActionMessage } from "./features/proposal/proposal-agreement";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
   Button, ChangeHeader, ExternalBranchRecoveryLink, WorkspaceBar, WorkspaceReloadContext,
@@ -31,7 +32,7 @@ import { createAdoptionController, workspaceAfterDiscard } from "./workspace-ado
 import { createAgentsController } from "./workspace-agents-controller";
 import { createSetAsideController } from "./workspace-set-aside-controller";
 import { createBriefController } from "./workspace-brief-controller";
-import { admissionNotice, buildErrorNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition, type BuildAdmissionNotice, type BuildErrorNotice } from "./workspace-build-admission";
+import { admissionNotice, buildErrorNotice, confirmBuildAgreements, designBuildRecovery, visibleAddition, type BuildAdmissionNotice, type BuildErrorNotice, type ProposalActionNotice } from "./workspace-build-admission";
 import { keptPressNotice, placePressNotice, pressNotice, pressNoticeText, settlesFromRead, supersededPrepareConflict, type BuildPressNotice } from "./workspace-build-unconfirmed";
 import { buildWorkspaceAgreementLists, checksBuild, hasMissingAgreementTitle, setAsideOffers } from "./workspace-build-agreements";
 import { createCompanionController } from "./workspace-companion-controller";
@@ -88,7 +89,7 @@ function openWorkspace(
   let selected: SelectedChangeContent | null = null;
   let readError: { message: string; workspaceReplaced?: boolean } | null = null;
   let subjectError: SubjectReadError | null = null;
-  let proposalError: string | null = null;
+  let proposalError: ProposalActionNotice | null = null;
   let proposalPending = false;
   let agreementAction: { visit: number; phase: "saving" | "adding" } | undefined;
   let answerHandoff: AnswerHandoff | undefined;
@@ -190,10 +191,6 @@ function openWorkspace(
     proposal: () => ({ address, revision: selected?.design?.revision.request_revision, focused: answerDraft }),
     reload: sessionCtrl.reloadPage, render,
   });
-  function unsaved(): boolean {
-    return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 || companion.hasTabOnlyDiagramDraft() ||
-      hasUnsentProposalDraft(draftScope, address, answerDraft) || drafts.proposalTextAtRisk().length > 0 || documentDrafts.unsent().length > 0;
-  }
 
   const { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
     getAddress: () => address,
@@ -459,7 +456,7 @@ function openWorkspace(
       const saved = await confirmBuildAgreements(request, payload, approved, pending, active);
       if (saved === undefined || !active()) return;
       if ("reload" in saved) { refreshAfter = false; return; }
-      if ("message" in saved) { if (visit === startedAt) proposalError = saved.message; return; }
+      if ("message" in saved) { if (visit === startedAt) proposalError = saved; return; }
       const { agreements } = saved;
       if (addTo !== undefined) {
         agreementAction = { visit: startedAt, phase: "adding" };
@@ -541,7 +538,7 @@ function openWorkspace(
       navigate(next, null, { arrival });
     } else {
       if (result.status === 409) await refresh();
-      if (address === before && selected?.newerProposal === undefined) proposalError = result.message;
+      if (address === before && selected?.newerProposal === undefined) proposalError = { message: result.message };
       render();
     }
     return result;
@@ -816,7 +813,7 @@ function openWorkspace(
           <p className="recovery-banner" role="alert">{buildErrorForView.message}{buildErrorForView.externalBranchRecovery ? <>{" "}<ExternalBranchRecoveryLink /></> : null}</p>
         )}
         {proposalError === null || address.kind !== "change" || address.proposal?.walk === undefined ? null : (
-          <p className="recovery-banner" role="alert">{proposalError}</p>
+          <p className="recovery-banner" role="alert"><ProposalActionMessage notice={proposalError} onNavigate={navigate} /></p>
         )}
         <CopyUpdateReviews workspace={workspace} scope={{ visit, session }} availability={actionAvailability}
           endOpenBuild={endOpenBuild}
@@ -963,8 +960,9 @@ function openWorkspace(
       readOnReturn = true;
       void follow();
     },
-    asksBeforeLeaving: () => !sessionCtrl.state.confirmedReload && unsaved(),
-    followHistory: onPopState, storageChanged: companion.diagramLayoutStorageChanged,
+    asksBeforeLeaving: () => !sessionCtrl.state.confirmedReload && drafts.unsaved(),
+    followHistory: onPopState,
+    storageChanged: companion.diagramLayoutStorageChanged,
   });
 
   return {

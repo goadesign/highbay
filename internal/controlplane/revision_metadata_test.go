@@ -144,11 +144,18 @@ func TestProposedRevisionMetadataIsCheckedOnLoad(t *testing.T) {
 	setMetadataFixture(t, cp, &record, "a")
 	saveMetadataRecord(t, cp, record)
 	next := nextMetadataRevision(t, cp, record, "b")
+	// A concurrent refresh can record a completed comparison with no changes
+	// while preserving the revision seen by a text-only update.
+	record.dependencyReview = &savedDependencyReview{Files: []dependencyFileEvidence{}}
+	saveMetadataRecord(t, cp, record)
 	_, err := cp.saveRevision(t.Context(), trace.SpanFromContext(t.Context()),
 		Principal{ID: "alice@example.com", Kind: CallerGuide},
 		&genhighbay.ReviseChangePayload{ChangeID: "chg", RequestRevision: record.card.RequestRevision}, next,
 		refreshedSnapshot{}, preparedDesignCommit{}, preparedDesignCommit{}, nil)
 	require.NoError(t, err)
+	saved := loadMetadataRecord(t, cp, "chg")
+	require.NotNil(t, saved.latest().dependencyReview, "the text-only change keeps the latest comparison")
+	assert.Empty(t, saved.latest().dependencyReview.Files)
 	raw, err := os.ReadFile(cp.cards.path("chg"))
 	require.NoError(t, err)
 	var value map[string]any

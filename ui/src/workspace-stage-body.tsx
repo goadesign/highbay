@@ -10,7 +10,7 @@ import type { SetAsidePlace, SetAsideSelection } from "./features/build/set-asid
 import { WorkspaceBuildStage } from "./workspace-build-stage";
 import { WorkspaceCopyUpdates, type OpenCopyUpdateReview } from "./workspace-copy-updates";
 import { WorkspaceTesterCheck } from "./workspace-tester-check";
-import { mergeCheckActions, waitingBuildActions, workspaceBuildAction } from "./workspace-build-agreements";
+import { existingProgramBlocker, mergeCheckActions, waitingBuildActions, workspaceBuildAction } from "./workspace-build-agreements";
 import { CurrentDesignReadState, WorkspaceDesignTab } from "./workspace-design-tab";
 import { proposalDocumentEditing } from "./workspace-document-editing";
 import type { buildStageWork } from "./features/build/build-model";
@@ -27,7 +27,7 @@ import { ProposalReadFallback, ProposalVersionNotice } from "./features/proposal
 import { ProposalView } from "./features/proposal/proposal-view";
 import { ProposalReviewRecoveryLink, currentReviewRecovery, reviewRecoveryTerminal } from "./features/proposal/proposal-review-recovery";
 import { SavedProposalOverview } from "./features/proposal/proposal-preview";
-import { agreementUnfinishedFlows, pendingReviewText, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
+import { agreementUnfinishedFlows, pendingReviewText, ProposalActionMessage, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
 import { WalkView } from "./features/walk/walk-view";
 import type { CorrectionRow } from "./domain/corrections";
@@ -49,14 +49,14 @@ import {
 import { installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { changeRevisionKey, isProposalOverview, type DesignPosition, type VerdictAddress, type WalkPosition, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { proposalWalkFlows } from "./domain/design-path";
-import { earlierRequestStates, earlierRequestUpdateWords, unavailableEarlierRequests } from "./domain/earlier-requests";
+import { earlierRequestStates, unavailableEarlierRequests } from "./domain/earlier-requests";
 import type { StoredProposalAnswer, SubmittedAnswerDraft } from "./domain/proposal-answer-storage";
 import { subjectReadNotice, type designReloadNotice, type SubjectReadError } from "./domain/subject-read";
 import type { BuildAgreement, ChangeRevision, Operations, RoleAgentModel, StudioSnapshot, TestFindings, WorkspaceOverview } from "./types";
 import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
-import type { BuildErrorNotice, designBuildRecovery } from "./workspace-build-admission";
+import type { BuildErrorNotice, designBuildRecovery, ProposalActionNotice } from "./workspace-build-admission";
 import { pressNoticeText, type BuildPressNotice } from "./workspace-build-unconfirmed";
 import type { CompanionController } from "./workspace-companion-controller";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
@@ -124,7 +124,7 @@ export interface WorkspaceStageBodyProps {
   changeTitle?: string;
   subjectError: SubjectReadError | null;
   designReload?: ReturnType<typeof designReloadNotice>;
-  proposalError: string | null;
+  proposalError: ProposalActionNotice | null;
   proposalPending: boolean;
   questionDraft: StoredProposalAnswer;
   observeInlineDrafts: (read: ReadInlineAnswerDrafts) => () => void;
@@ -642,7 +642,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length);
     const readyKeys = new Set(readyAgreements.map(changeRevisionKey));
     const readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item)));
-    const { included, ...waiting } = earlierRequestStates(pendingPredecessors, workspace);
+    const earlierStates = earlierRequestStates(pendingPredecessors, workspace);
+    const { included, ...waiting } = earlierStates;
     const includes = [...readyPredecessors.map((agreement) => ({ ...agreementRow(agreement), changeID: agreement.change_id })), ...included];
     const buildAction = workspaceBuildAction(workspace);
     const addTo: AddAgreements["base"] | undefined = buildAction.kind === "start_new"
@@ -689,7 +690,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       blocker: currentDesign && updateBlocker !== undefined
         ? { message: blockingRequest !== undefined
           ? "The Architect needs to update the design before you can agree. You can also withdraw this request in History."
-          : "Available when the Architect finishes your design update." } : undefined,
+          : "Available when the Architect finishes your design update." }
+        : currentDesign ? existingProgramBlocker(design.snapshot, earlierStates, setAsideAgreements, agreementRow, agreementAvailability) : undefined,
+      dependencyChanges: currentDesign ? design.snapshot.dependency_changes : undefined,
       architecture: agreementArchitectureForProposal({
         currentDesign, saved: shownVersion.saved, snapshot: design.snapshot, visit,
         designAddress: (position) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: position } }),
@@ -714,13 +717,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       includes,
       coverage: { flows: design.snapshot.flows, affectedFlowKeys: walkFlowKeys, changeID, ...shownVersion, walk },
       waiting,
-      // Never from a design a failed reread left on screen. The change request lives on the proposal overview, so a walk or design tab moves there.
-      onRequestUpdate: !editableFeedback || subjectError !== null ? undefined : () => {
-        companion.openDesignNote(changeID, design.revision.summary,
-          { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] }, earlierRequestUpdateWords(waiting.changed));
-        if (address.proposal?.walk !== undefined || address.proposal?.design !== undefined) onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
-      },
-      request, onNavigate,
+      request, onNavigate, onRefreshProposal: () => void onRefresh(),
       holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
       onAgree: (waivedReviewID, keepArchitecture) => onAgreeProposal({
         ...confirmation, ...(keepArchitecture ? { keep_architecture: {} } : {}),
@@ -868,7 +865,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onNavigate={(nextAddress, comparisonRevision) => onNavigate(nextAddress, selected, { comparisonRevision })}
         onOpenChannel={askAboutPendingAnswer}
         availability={proposalAvailability}
-        error={designReload?.message ?? subjectNotice?.message ?? proposalError}
+        error={designReload?.message ?? subjectNotice?.message ?? (proposalError === null ? null : (
+          <ProposalActionMessage notice={proposalError} onNavigate={onNavigate} />
+        ))}
         errorDetails={designReload?.details ?? subjectNotice?.details}
         draft={questionDraft} observeInlineDrafts={observeInlineDrafts}
         activeNote={companionState.designNote}

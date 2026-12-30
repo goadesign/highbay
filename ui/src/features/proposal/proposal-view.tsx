@@ -1,6 +1,6 @@
 // The Design studio keeps every proposal tab, inline decision stepper, live
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
-import React, { useCallback, useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
 import {
   Button, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceReloadContext, WorkspaceStage,
@@ -17,7 +17,7 @@ import {
   proposalAnswerDiscardChanged, proposalAnswerSaveNotice, proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswerComparison,
   type ProposalAnswerDraft, type ProposalAnswerEdit, type StoredProposalAnswer, type SubmittedAnswerDraft,
 } from "../../domain/proposal-answer-storage";
-import { agreementBlockerPersonText, formatBranchLabel } from "../../domain/roles";
+import { agreementBlockerPersonText, formatBranchLabel, onlyReviewHolds } from "../../domain/roles";
 import { isAnswerChangeConflict } from "../../types";
 import type {
   AcceptedDecisionAnswer, AnswerChangeConflict, ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, RevisionOption,
@@ -79,7 +79,7 @@ interface ProposalViewProps {
   boundary?: React.ReactNode;
   privateSources?: React.ReactNode;
   availability: WorkspaceActionAvailability;
-  error: string | null;
+  error: React.ReactNode;
   // errorDetails is a server's own output for error, behind Technical details.
   errorDetails?: string;
   draft: StoredProposalAnswer;
@@ -222,6 +222,8 @@ export function ProposalView({
     };
   const { key: editingAnswer, later: laterAnswer, previous } = openEdit ?? {};
   const queueAnswerFocus = useAnswerEditorFocus(editingAnswer, receiptUpdate?.update_id);
+  // The browser holds the drafts, so a card that settles one asks for a new read.
+  const [, rereadDrafts] = useReducer((reads: number) => reads + 1, 0);
   const { carried, unplaced } = proposalAnswerDrafts(draftScope, changeID, revision.request_revision, showEarlierDrafts, questions);
   const stagedQuestion = questions.find((item) => {
     const key = answerStorage(item.key);
@@ -263,16 +265,18 @@ export function ProposalView({
   const designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" ||
     item.kind === "architecture_evidence" ||
     item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example");
+  const designCheckBlockers = designChecks.length === 0 ? [] : [
+    ...designChecks,
+    ...blockers.filter((item) => item.kind === "dependencies_unavailable"),
+  ];
   const onlyEvaluation = blockers.length > 0 &&
     blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
-  // A queued edit or request holds Agreement without replacing the evaluated proposal.
-  const onlyPendingUpdates = blockers.length === 1 && blockers[0].kind === "pending_design_updates";
-  // An active architecture choice or separate repair keeps the evaluated proposal
-  // and its diagram visible beside the review choices.
-  const onlyArchitectureReview = blockers.length > 0 && blockers.every(({ kind }) =>
-    kind === "architecture_choice" || kind === "architecture_repair" || kind === "skeptic_running");
+  // A queued edit holds Agreement and can coexist with other holds while the owner reads the proposal.
+  const reviewBlockers = blockers.filter(({ kind }) => kind !== "pending_design_updates");
+  const onlyReviewOrEditHolds = blockers.length > 0 &&
+    (reviewBlockers.length === 0 || onlyReviewHolds(reviewBlockers));
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" ||
-    onlyEvaluation || onlyPendingUpdates || onlyArchitectureReview || agreement.admission?.message !== undefined);
+    onlyEvaluation || onlyReviewOrEditHolds || agreement.admission?.message !== undefined);
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
   const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
@@ -663,8 +667,11 @@ export function ProposalView({
       );
     }
     if (kind === "checks") {
-      return <ProposalDesignChecks key={kind} blockers={designChecks} snapshot={snapshot} documentEdits={documentEdits}
-        address={designAddress} onNavigate={onNavigate} returnTo={returnTo} returnFocusTo={opener} onClose={closeDetail} />;
+      const changes = snapshot.dependency_changes;
+      return <ProposalDesignChecks key={kind} blockers={designCheckBlockers} snapshot={snapshot} documentEdits={documentEdits}
+        address={designAddress} onNavigate={onNavigate}
+        onRetryDependencies={changes?.kind === "unavailable" && changes.can_retry ? agreement.onRefreshProposal : undefined}
+        returnTo={returnTo} returnFocusTo={opener} onClose={closeDetail} />;
     }
     return null;
   };
@@ -681,9 +688,9 @@ export function ProposalView({
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
     <EarlierCorrectionDrafts key={changeID} scope={draftScope} changeID={changeID} current={version} />
-    {unplaced.map(({ draft, removed }) => <UnsentAnswer key={JSON.stringify([draft.key, draft.stored])} draft={draft}
+    {unplaced.map(({ draft, removed }) => <UnsentAnswer key={draft.key} draft={draft}
       removed={removed} currentRevision={revision.request_revision} changeID={changeID}
-      disabled={disabled} onNavigate={onNavigate} onSend={onSendUnsentAnswer} />)}
+      disabled={disabled} onNavigate={onNavigate} onSend={onSendUnsentAnswer} onSettled={rereadDrafts} />)}
     {openCurrent === undefined && readAgreed === undefined && focusedReview === undefined ? null : (
       <div className="workspace-actions">
         {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}

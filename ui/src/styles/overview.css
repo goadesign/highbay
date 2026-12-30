@@ -142,6 +142,11 @@
   max-inline-size: none;
 }
 
+.proposal-program-request {
+  flex-basis: 100%;
+  margin-block-start: var(--s2);
+}
+
 .proposal-section {
   display: grid;
   gap: 10px;

@@ -37,6 +37,9 @@ type (
 	}
 )
 
+// ErrMissingObject marks a blob Git explicitly reported missing in its object database.
+var ErrMissingObject = errors.New("Git object is missing")
+
 // NewBlobReader creates a reader that starts Git on the first Open call.
 func NewBlobReader(ctx context.Context, repo string) *BlobReader {
 	return &BlobReader{ctx: ctx, repo: repo}
@@ -63,6 +66,10 @@ func (s *BlobReader) Open(oid string) (io.ReadCloser, error) {
 		return nil, fmt.Errorf("read Git blob %s: %w", oid, s.readError(err))
 	}
 	fields := strings.Fields(string(header))
+	if len(fields) == 2 && fields[0] == oid && fields[1] == "missing" {
+		s.active = false
+		return nil, fmt.Errorf("Git blob %s: %w", oid, ErrMissingObject)
+	}
 	if len(fields) != 3 || fields[0] != oid || fields[1] != "blob" {
 		return nil, fmt.Errorf("Git blob %s is missing or unreadable", oid)
 	}

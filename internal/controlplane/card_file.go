@@ -82,7 +82,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		return storedChangeCard{}, fmt.Errorf("change card %q drawing reviews: %w", label, err)
 	}
 	card, stories, err := decodeRevision(
-		label, f.Owner, f.Card, f.DesignCommit, f.DesignDeps, f.Stories,
+		label, f.Owner, f.Card, f.DesignCommit, f.DependencyReview, f.DesignDeps, f.Stories,
 		f.SkepticStatus, f.SkepticFindings, f.DecisionAnswers, f.ArchitectureReview.revisionIdentity(f.BaselineCommit),
 	)
 	if err != nil {
@@ -102,6 +102,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		owner:                    f.Owner,
 		designCommit:             f.DesignCommit,
 		designDeps:               maps.Clone(f.DesignDeps),
+		dependencyReview:         f.DependencyReview,
 		stories:                  stories,
 		architecture:             f.Architecture,
 		architectureDigest:       f.ArchitectureDigest,
@@ -186,7 +187,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		return storedChangeCard{}, fmt.Errorf("proposed architecture review: %w", err)
 	}
 	proposal, proposalStories, err := decodeRevision(
-		label, f.Owner, f.Proposed.Card, f.Proposed.DesignCommit, f.Proposed.DesignDeps,
+		label, f.Owner, f.Proposed.Card, f.Proposed.DesignCommit, f.Proposed.DependencyReview, f.Proposed.DesignDeps,
 		f.Proposed.Stories, f.Proposed.SkepticStatus, f.Proposed.SkepticFindings, f.Proposed.DecisionAnswers,
 		f.Proposed.ArchitectureReview.revisionIdentity(baselineCommit),
 	)
@@ -201,6 +202,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		card:                 proposal,
 		designCommit:         f.Proposed.DesignCommit,
 		designDeps:           maps.Clone(f.Proposed.DesignDeps),
+		dependencyReview:     f.Proposed.DependencyReview,
 		stories:              proposalStories,
 		architecture:         f.Proposed.Architecture,
 		architectureDigest:   f.Proposed.ArchitectureDigest,

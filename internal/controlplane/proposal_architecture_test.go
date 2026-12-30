@@ -103,7 +103,7 @@ func TestProposalArchitectureEvidenceSurvivesRestart(t *testing.T) {
 	require.NotNil(t, snapshot.ProposalArchitecture)
 	require.NotNil(t, snapshot.Agreement)
 	assert.Equal(t, "blocked", snapshot.Agreement.State)
-	require.NotNil(t, snapshot.Agreement.ReviewID, "the person needs the exact review to choose Keep and Agree without review together")
+	require.NotNil(t, snapshot.Agreement.ReviewID, "the person needs the exact review to choose Keep and Agree without the Skeptic’s review together")
 	assert.Equal(t, fixtureReviewID(t, cp, changeID, second), *snapshot.Agreement.ReviewID)
 	require.Len(t, snapshot.Agreement.Blockers, 2)
 	assert.Equal(t, "architecture_choice", snapshot.Agreement.Blockers[0].Kind)
@@ -448,10 +448,15 @@ func newProposalArchitectureFixture(t *testing.T, allowedPackages ...string) pro
 	}
 	cp := newControlPlane(t, Options{WorkspaceDir: repo})
 	owner := cp.team.Owner
-	card := saveDraftSourceCardFixture(t, cp, proposalFixtureChange, map[string]string{"docs/design/index.md": "# Orders\n"})
+	card := saveDraftSourceCardFixture(t, cp, proposalFixtureChange, map[string]string{
+		"docs/design/index.md": "# Orders\n",
+		"go.mod":               manifest,
+	})
 	record := loadMetadataRecord(t, cp, card.ChangeID)
 	record.baselineCommit = commit
 	record.madeFrom.Start.ProjectCommit = commit
+	record.dependencyReview, err = cp.readDependencyChangesAt(t.Context(), repo, record.designCommit, record.madeFrom)
+	require.NoError(t, err)
 	record.systemEval = &designeval.SystemEvaluation{
 		Outcome:          designeval.OutcomeSucceeded,
 		Flows:            []*genhighbay.StudioFlow{{Key: "orders-recorded", Complete: true}},
@@ -508,8 +513,9 @@ func newProposalArchitectureFixture(t *testing.T, allowedPackages ...string) pro
 		require.NoError(t, err)
 		record.architectureReview = review
 		identity := review.revisionIdentity(commit)
-		revision, err := computeRevisionWithArchitecture(
-			record.card, owner, record.designCommit, record.designDeps, record.stories, nil, identity,
+		revision, err := computeCanonicalRevisionWithEvidence(
+			record.card, owner, record.designCommit, record.designDeps, record.stories, nil,
+			record.dependencyReview, identity,
 		)
 		require.NoError(t, err)
 		card := *record.card

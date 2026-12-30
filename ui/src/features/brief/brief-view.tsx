@@ -362,7 +362,7 @@ export function BriefView({
   // their order.
   const savedDecision = canStartSaved && !blockedByTests && underway === undefined && !repairLeads &&
     (importReview !== undefined || savedStrategySelector !== undefined || savedServiceSelector !== undefined);
-  const requestInLead = requestLeads && !savedDecision;
+  const requestInLead = (requestLeads || (hasDesign && direction === undefined && setupHeading === undefined && !adoptionLeads)) && !savedDecision;
   const earlierStartingCheck = hasDesign ? undefined
     : earlierStartingBaselineForRequest(testRepair, delivery?.commit, adoption?.baseline);
   const previousBaseline = hasDesign ? undefined : adoption?.previous_baseline;
@@ -440,7 +440,7 @@ export function BriefView({
       ? "Your request is saved."
       : direction !== undefined ? "The Architect reported the scope and outcomes."
         : brief.architect_read_at !== undefined ? "The Architect read this request."
-        : sent ? "Sent to the Architect. It hasn’t been opened yet."
+        : sent ? hasDesign ? null : "Sent to the Architect. It hasn’t been opened yet."
           : importReview !== undefined ? "Your request is saved."
           : canStartSaved ? `Saved. Choose ${startSavedLabel} to continue.`
             : adoptionLeads ? "Saved. Waiting for the repository checks."

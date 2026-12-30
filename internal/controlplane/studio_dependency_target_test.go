@@ -84,6 +84,7 @@ func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 		"go.mod": goMod, "go.sum": studioBuildSeed.goSum,
 	}})
 	require.NoError(t, err)
+	require.NotContains(t, studioBuildSeed.goSum, strings.TrimSpace(studioTestChecksums))
 	second := confirmStudioChange(t, cp, "chg-dependency-second", project, files, goMod, deps, evaluated)
 	addition, err := cp.AddToBuild(owner, &genhighbay.AddToBuildPayload{
 		Agreements: []*genhighbay.BuildAgreement{{ChangeID: second.ChangeID, RequestRevision: second.RequestRevision}},
@@ -110,6 +111,85 @@ func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 	require.NotNil(t, current.Slices[0].SourceBranch)
 	assert.Equal(t, checkedSliceSource{Commit: source, BaseGeneration: 0}, *current.Slices[0].SourceBranch)
 	assert.Equal(t, source, productionBuildGit(t, repo, "rev-parse", "refs/heads/"+branch))
+
+	// The selected project has neither checksum now. Its intervening
+	// commits prove the owner added and then removed both lines.
+	checksumPath := filepath.Join(repo, "go.sum")
+	original, err := os.ReadFile(checksumPath)
+	require.NoError(t, err)
+	require.NotContains(t, string(original), strings.TrimSpace(studioTestChecksums))
+	withChecksums := strings.TrimSpace(string(original)) + "\n" + studioTestChecksums
+	require.NoError(t, os.WriteFile(checksumPath, []byte(withChecksums), 0o600))
+	productionBuildGit(t, repo, "commit", "-m", "Add the runtime checksums to the project", "--", "go.sum")
+	require.NoError(t, os.WriteFile(checksumPath, original, 0o600))
+	productionBuildGit(t, repo, "commit", "-m", "Remove the project's runtime checksums", "--", "go.sum")
+	removed := productionBuildGit(t, repo, "rev-parse", "HEAD")
+
+	_, err = cp.PauseBuild(owner, &genhighbay.PauseBuildPayload{TargetID: addition.Target.ID})
+	require.NoError(t, err)
+	beforeResume := mustOpenBuildFile(t, cp)
+	resume := &genhighbay.ResumeBuildPayload{TargetID: addition.Target.ID}
+	result, err := cp.ResumeBuild(owner, resume)
+	require.Nil(t, result)
+	assertRefusalSays(t, err, "conflict", "go.sum at project commit "+removed)
+	paused := mustOpenBuildFile(t, cp)
+	assert.True(t, paused.Paused)
+	assert.Empty(t, paused.PendingTargets)
+	assert.Equal(t, beforeResume.Targets, paused.Targets)
+	assert.Equal(t, beforeResume.Slices, paused.Slices)
+	assert.Equal(t, designBase, paused.CurrentBaseCommit())
+	view, err = cp.GetWorkspace(owner)
+	require.NoError(t, err)
+	require.NotNil(t, view.OpenBuild)
+	assert.Equal(t, addition.Target.ID, view.OpenBuild.TargetProgress.Target.ID)
+
+	// Restore the Builder's exact root manifest and checksums, but prove
+	// that Resume still refuses to overwrite an unrelated project edit.
+	requiredMod, found, err := readGitBlob(t.Context(), repo, designBase, "go.mod")
+	require.NoError(t, err)
+	require.True(t, found)
+	modulePath := filepath.Join(repo, "go.mod")
+	projectMod, err := os.ReadFile(modulePath)
+	require.NoError(t, err)
+	require.NotEqual(t, projectMod, requiredMod)
+	const ownerEdit = "\n// Keep this project-only change.\n"
+	require.NoError(t, os.WriteFile(modulePath, []byte(string(requiredMod)+ownerEdit), 0o600))
+	require.NoError(t, os.WriteFile(checksumPath, []byte(withChecksums), 0o600))
+	productionBuildGit(t, repo, "commit", "-m", "Restore dependencies with a project-only edit", "--", "go.mod", "go.sum")
+	withOwnerEdit := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	result, err = cp.ResumeBuild(owner, resume)
+	require.Nil(t, result)
+	assertRefusalSays(t, err, "conflict", "go.mod at project commit "+withOwnerEdit)
+	assert.ErrorContains(t, err, "check out a local branch at commit "+project+". Then select Resume build.")
+	unchanged := mustOpenBuildFile(t, cp)
+	assert.True(t, unchanged.Paused)
+	assert.Equal(t, paused.Targets, unchanged.Targets)
+	assert.Empty(t, unchanged.PendingTargets)
+
+	// A byte-for-byte match for the staged module keeps both Agreements.
+	require.NoError(t, os.WriteFile(modulePath, requiredMod, 0o600))
+	productionBuildGit(t, repo, "commit", "-m", "Use the exact Build manifest", "--", "go.mod")
+	repaired := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	result, err = cp.ResumeBuild(owner, resume)
+	require.NoError(t, err)
+	require.NotEqual(t, addition.Target.ID, result.Target.ID)
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		view, err := cp.GetWorkspace(owner)
+		if !assert.NoError(c, err) || !assert.NotNil(c, view.OpenBuild) {
+			return
+		}
+		assert.Equal(c, result.Target, view.OpenBuild.TargetProgress.Target)
+		assert.Equal(c, genhighbay.BuildSetupStateKindReady, view.OpenBuild.TargetProgress.Setup.Progress.Kind())
+	}, time.Minute, 100*time.Millisecond)
+	reopened := mustOpenBuildFile(t, cp)
+	target := reopened.Targets[len(reopened.Targets)-1]
+	assert.Equal(t, repaired, target.ProjectCommit)
+	assert.Equal(t, paused.Targets[len(paused.Targets)-1].Agreements, target.Agreements)
+	stagedMod, found, err := readGitBlob(t.Context(), repo, target.BaseCommit, "go.mod")
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, requiredMod, stagedMod)
+	assert.Contains(t, productionBuildGit(t, repo, "show", target.BaseCommit+":go.sum"), strings.TrimSpace(studioTestChecksums))
 }
 
 // TestStudioDependencyTargetKeepsQueuedRepairBase follows one Builder through

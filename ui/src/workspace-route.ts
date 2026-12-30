@@ -822,11 +822,11 @@ export async function collectPendingConfirmations(
   pending: readonly ChangeRevision[],
   request: WorkspaceRequest,
 ): Promise<
-  | { ok: true; confirmations: Operations["confirm_intent"]["request"][] }
+  | { ok: true; confirmations: { confirmation: Operations["confirm_intent"]["request"]; title: string }[] }
   | { ok: false; message: string }
 > {
   const cards = await Promise.all(pending.map((ref) => request("get_change", { change_id: ref.change_id })));
-  const confirmations: Operations["confirm_intent"]["request"][] = [];
+  const confirmations: { confirmation: Operations["confirm_intent"]["request"]; title: string }[] = [];
   for (const [index, card] of cards.entries()) {
     const expected = pending[index];
     if (!card.ok) return { ok: false, message: card.message };
@@ -834,7 +834,7 @@ export async function collectPendingConfirmations(
     if (proposed === undefined || card.result.change_id !== expected.change_id || proposed.request_revision !== expected.request_revision) {
       return { ok: false, message: "An earlier proposal changed. Review the current proposals before agreeing." };
     }
-    confirmations.push(confirmationFor(expected.change_id, proposed));
+    confirmations.push({ confirmation: confirmationFor(expected.change_id, proposed), title: proposed.summary });
   }
   return { ok: true, confirmations };
 }

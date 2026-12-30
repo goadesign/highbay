@@ -2412,8 +2412,8 @@ work, use the commit. It leaves the proposal or agreement unchanged and asks
 the Architect for no new draft. When the checks pass, the Architect hears
 from Highbay only when it was told to wait on the request, or when the change
 has a Design update or Skeptic finding waiting for it. Such a request cannot
-choose `migrate_first`; that returns
-`conflict` (`409`) naming
+choose `migrate_first`; that returns `conflict` (`409`). When a check found
+imports to review, the message names
 [**Fix imports first**](HOW_IT_WORKS.md#existing-go-and-goa-repositories) in
 Discover, which starts the same migration without a request when every
 finding is in a file a designed service owns.
@@ -3327,6 +3327,14 @@ recorded on another commit, reopen `get_brief` to read the current direction
 and what to do next. If addressing a correction changes the design, edit the
 draft and refresh the Story before submitting the proposal.
 
+A request keeps the project commit saved when the owner started it. During
+setup, the draft must use that commit. After the project's first merge, an
+ordinary request can also be proposed from the current commit, if that commit
+contains the saved one in the same folder and Go module. For example, a
+request started before another change merged is proposed after
+[`update_draft`](#update_draft) and `refresh_story` on the merged commit. A plan,
+a migration and a separate drawing review always use their saved commit.
+
 When the evaluated design is a system's, Highbay compares it with the design
 at the project commit the draft started from. If that design cannot be
 evaluated, Highbay uses the changed authored files to scope specification
@@ -3341,7 +3349,7 @@ until a later revision completes the draft (see
 | Invalid request (`400`) | `outcomes_revision` is missing or negative. |
 | `conflict` (`409`) | `change_id` already has a card, the brief's `revision` differs from `outcomes_revision`, a correction is open, or the saved direction was not recorded on the request's current commit (`record_brief_outcomes` required first). |
 | `drafted_before_drop` (`409`) | The user dropped a build after `story_refresh_op_id` was evaluated; call `refresh_story` to remake and evaluate the draft from the project folder, then propose again. |
-| `unprocessable` (`422`) | `change_id` is blank; the analysis breaks a rule that spans fields (message starting `invalid analysis:`, such as a question that repeats an option or names a `draft_option` that is not one of its `options`); `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation (the message names `refresh_story`); or the project folder holds a `go.mod` and `story_refresh_op_id` is omitted. |
+| `unprocessable` (`422`) | `change_id` is blank; the analysis breaks a rule that spans fields (message starting `invalid analysis:`, such as a question that repeats an option or names a `draft_option` that is not one of its `options`); `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation (the message names `refresh_story`); the project folder holds a `go.mod` and `story_refresh_op_id` is omitted; the draft uses a commit this request cannot be proposed from; or it adopts an existing program that was selected on an unrelated history. |
 
 Highbay cannot judge whether an analysis is complete or right; the user does
 that when confirming.
@@ -3498,6 +3506,12 @@ again to the same content and choices keeps its revision. The owner can add
 an eligible prefix of agreements to a build. Agreements left outside the
 current target stay visible in the project workspace.
 
+When a dependency comparison cannot be read temporarily, confirmation
+returns `unavailable` (HTTP 503). Select **Try again** on the proposal to
+reread it. If the error names a missing project commit, restore that commit
+first. When a later Agreement stops at an earlier proposal, the notice links
+to that exact earlier proposal.
+
 <a id="agreement-gate"></a>
 
 **The agreement gate.** When the revision being confirmed has a saved
@@ -3514,6 +3528,7 @@ for a proposal in `agreement.state`. The state is `ready`,
 | `architecture_evidence` | The first proposal on an authorized Goa commit omits a required system, service, or connection from its authored drawings, or the comparison could not finish. | `Ask the Architect to show …`, `Ask the Architect to check …`, or `Highbay could not finish checking …` |
 | `architecture_choice` | The proposal supplies the required views and its comparison found a gap in the original architecture or newly restricted imports in committed source. The owner must explicitly accept that evidence. | `Choose whether to include the architecture …` or `Review …` |
 | `architecture_repair` | A drawing review holds the original proposal while the owner reviews the drawings or the Architect refreshes the feature on the newly authorized checkout. The active review links the other change. | `This feature is waiting …`, `The Architect needs to refresh …`, or `The checkout changed …` |
+| `existing_program` | The proposal changes an existing program, but the request that chose it was set aside, revised, or started again on an unrelated branch. The proposal does not show that program's files until this is resolved. `target_key` is the change ID of the request that chose the program, when Highbay can name it. | `To change …`, `This request was started again on an unrelated branch. …`, `The request that chose …`, `This proposal changes …` or `Highbay could not check the existing program …` |
 | `decision` | A Decision on a finished flow has no answer, or its answer is not settled: `draft`, `pending_architect`, `options_updated`, or `superseded`. An answer is settled when it is `confirmed`, or `superseded` by another Decision whose answer is settled; an answer superseded by an unrelated edit (`intervening_edit`) is not. | `decision "<key>" (<prompt>) has no recorded answer; choose an option before confirming Agreement`, or a message naming the answer's state, such as `decision "<key>" options changed since your answer was recorded; reconfirm your choice before confirming Agreement` |
 | `review_note` | A `needs_decision` review note whose target did not change since the review has no settled Decision addressing it. | `Skeptic finding "<id>" (<title>) requires a decision before Agreement. Ask the Architect to link a Decision, then answer it.` |
 | `evaluation_failed` | The design evaluation failed. | `system design evaluation failed: …` |
@@ -3521,6 +3536,7 @@ for a proposal in `agreement.state`. The state is `ready`,
 | `defect` | The proposal needs a passed recheck. If Highbay has assigned a recheck for this proposal, the Skeptic checks it. Otherwise the Architect repairs it in a revised proposal for the Skeptic. The proposal stays out of **Needs you** while any unanswered questions stay visible. | `The Skeptic needs to recheck "<title>" on this proposal before Agreement.` or `The Architect needs to fix "<title>" in a revised proposal. The Skeptic then rechecks it before Agreement.` |
 | `diagnostic` | The evaluation reported a diagnostic other than `missing_service_doc`. An `unresolved_key` or `missing_c4_edge` on an unfinished flow does not block. | `system design still has unresolved diagnostic [<code>]: <message>; ask your Architect to resolve it and revise the change before confirming Agreement` |
 | `missing_specification` | An affected service is missing its required specification or `@service` anchor, or the required overview is missing or empty. See the [design document policy](POLICIES.md#agreeing-to-a-design). | The diagnostic's own message, such as `service "intake" has no specification file at docs/design/intake.md` |
+| `dependencies_unavailable` | Highbay could not verify the saved comparison of the current proposal's committed Go manifests. | `Highbay couldn’t read the dependency comparison…` or `Highbay couldn’t verify the saved dependency comparison…` |
 | `missing_flow_or_example` | The system declares no Goa service or has no finished flow. With a baseline, a proposal must change a service, a finished flow, or an example on a finished flow. Affected services need coverage as described below. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
 | `skeptic_running` | The proposal owes an independent review. The review appears on its own or alongside `architecture_choice`. | `The current proposal still needs a Skeptic review.` |
 
@@ -3593,7 +3609,7 @@ requirements, comparison baseline, or effective Decision choices needs a new
 review. An adjacent summary edit or a proven link to an existing finding can
 reuse the current review when the reviewed inputs are unchanged.
 
-**Agree without review** sets `waive_skeptic: true` and sends the proposal's
+**Agree without the Skeptic’s review** sets `waive_skeptic: true` and sends the proposal's
 `agreement.review_id` as `waive_review_id`. Highbay refuses a review ID sent
 without an explicit waiver. Omit both fields for ordinary Agreement.
 When the proposal shows `architecture_choice` and an assigned review is the
@@ -3704,6 +3720,7 @@ source files, and step-through data.
 | `decision_answers` | The user's answers to Decisions on this revision (see [`answer_decisions`](#answer_decisions)). |
 | `skeptic_status`, `skeptic_findings` | The Skeptic's review of this revision; always `did_not_run` and empty for `repository_head`. |
 | `agreement` | Present only for a `proposal`: `state` (`ready`, `skeptic_running` or `blocked`) and the `blockers` of the [agreement gate](#agreement-gate), in the order `confirm_intent` checks them. |
+| `dependency_changes` | For the project owner reading the current proposal, `compared` names the root Go manifests changed by the proposal. An empty list means the comparison found no changes. `unavailable` gives the recovery for a comparison Highbay could not verify. Its `can_retry` field says whether the owner can retry on the same proposal after any restoration the reason names. |
 | `based_on`, `agreed_predecessors` | The earlier requests this design was made on, at the exact revisions Highbay recorded with it, in design order. `agreed_predecessors` lists the leading ones whose current agreement keeps the commitments of the recorded revision. It stops at the first earlier request without such an agreement. |
 | `trace_ticks` | The step-through moments of each flow, branch and example: the steps that fire together, with the container, relationships, contract and example value each one uses. |
 | `service_contracts` | Per service: transports, Areas, owned state, methods, agents and agent tools, Pulse events and jobs, the client packages it uses, and its `docs/design/<svc>.md`. |
@@ -3856,6 +3873,17 @@ The file read refuses paths outside the command's scope. Both reads refuse a
 superseded proposal, an earlier selection that is no longer part of the active
 design, or a different repository module. Working-tree edits do not change the
 result.
+
+#### `get_proposal_dependency_file`
+
+The project owner sends
+`GET /changes/{change_id}/revisions/{request_revision}/dependency-file`
+with a `file` listed in the current proposal's `dependency_changes`.
+Highbay returns the project's committed version, the proposed version and
+their patch. An unchanged file returns `not_found`. A superseded proposal
+returns `conflict`. An `unavailable` response states whether to restore the
+original project commit and its manifests, retry the read, or ask the
+Architect to publish a proposal with a new comparison.
 
 #### `list_proposal_import_files`
 
@@ -4457,7 +4485,29 @@ current in the recorded history, changes nothing. Otherwise, unless a
     `go.mod` requires (`The project requires <module> <version>; the draft
     requires <version>.`), or has different `replace` directives (`The project
     and draft go.mod have differing replace directives; correct the draft's
-    replacements.`).
+    replacements.`);
+  - the project committed a change to another `go.mod` setting and the draft
+    doesn't hold it: the `go` version, `toolchain`, `godebug`, `exclude`,
+    `retract` (with its reason), `tool`, `ignore`, or the module's
+    `Deprecated:` notice (`Keep the project's tool example.com/lint line in
+    go.mod.`, or `The project removed its <line> line; remove the <line> line
+    from the draft.`). A draft may keep a `go` version above the project's, and
+    may omit a redundant `toolchain` line, as described for
+    [`update_dependencies`](#update_dependencies). The proposal's `go.mod`
+    comparison shows both. Other comments are not checked and appear only in
+    that comparison;
+  - the project's committed Go settings leave a toolchain choice the design
+    check cannot load read-only. Examples include `toolchain default`, a
+    toolchain without a patch number that is no newer than the draft's `go`
+    version, or an older custom toolchain that remains when the project raises
+    its `go` version. The entry's `folder` is `project_folder`. The user
+    deletes the line or chooses a replacement, then commits `go.mod`. A
+    standard replacement must be newer than the Go version given in the
+    correction. A custom replacement can match it. Deleting an older line the
+    project's `go` version already overrides keeps its current selection.
+    Changing or deleting `toolchain default` can allow Go to switch toolchains.
+    After the user commits, the Architect removes any leftover copy of a
+    deleted line or copies the replacement into the draft before refreshing.
 
 The Architect fixes entries whose `folder` is `draft_folder` inside the result's
 `draft_folder`. For an entry whose `folder` is `project_folder`, it tells the
@@ -5041,11 +5091,27 @@ reason and finish setup before a Builder can continue updating dependencies.
 The new base may only add runtime requirements. Highbay refuses, with
 `unprocessable`, a change of the module path; a removed or lowered `go`
 directive (raising it is allowed); a changed `toolchain`, `godebug`,
-`exclude`, `retract`, `tool` or `ignore` directive; a removed or downgraded
+`exclude`, `retract`, `tool` or `ignore` directive, including a `retract`
+reason; a changed `Deprecated:` notice on the module; a removed or downgraded
 requirement (another service may use it); an added, changed or duplicate
 `replace`; a change to the design's own module versions
 (`update_dependencies may add runtime libraries only and cannot alter design/framework module versions (DesignDeps changed). Ask the Architect to revise the Change Card if design dependencies must change`);
 or a change to generated contract files.
+
+Only a redundant `toolchain` line may disappear: a standard, complete version
+such as `go1.27.2` that is older than the resulting `go` version, or names
+exactly that version. For example, with Go 1.27.3,
+`go list -mod=mod` deletes `toolchain go1.27.2` from a module on `go 1.27.3`
+when it adds a dependency. Go selects the same toolchain either way, so Highbay
+accepts the deletion. Highbay refuses any other missing or changed line,
+including `toolchain default`, a custom name such as `go1.27.3-corp`, and a
+version without a patch number such as `go1.27`.
+
+Highbay also refuses to raise the `go` version above a custom toolchain the
+project uses, even if the line stays, because Go would then select a standard
+toolchain. For example, `go 1.27.3` overrides `toolchain go1.27.2-corp`. The
+Builder must use dependency versions that work with that toolchain. Only the
+user can choose a newer one, for a later build after this one closes.
 
 #### `read_check_output`
 
@@ -6243,7 +6309,9 @@ target preparation when it restarts.
 `ready_agreements` in the order shown. Each entry names a change and its exact
 agreed revision. Send `base.kind: no_open_build` to start, with optional worker
 choices, or `base.kind: current_target` with the latest accepted `target_id`
-to add to an open build.
+to add to an open build. The workspace list determines the order you can
+submit. Add checks compatibility with the selected build's project source and
+dependencies.
 
 The server checks that the selected design still incorporates the earlier
 agreements and saves the full new target before preparing its branches and
@@ -6252,6 +6320,30 @@ target, its setup outcome and whether work is paused. A stale request returns
 `target_changed` (409) with the current target when one exists. The owner can
 review it without confirming the agreement again. Unreconciled designs return
 `unprocessable` (422).
+
+When adding to a build with a prepared base, Highbay checks the project and
+Builder dependencies against the group's last agreement before saving a
+target. If the build's project `go.mod` is incompatible, Add to build
+returns `design_changed_outside` (409). The owner can reopen the current
+Build and its files, and find the selected agreements under Waiting requests.
+If Highbay cannot read the dependency files, the owner can retry.
+
+An agreement that changes an existing program can be built only on the project
+history where the owner reviewed that program. If the project was switched to
+an unrelated branch, starting a build returns `conflict` (409), even when the
+files match, and saves nothing. [`resume_build`](#set_build_paused) does the
+same for a paused build. After switching back to a branch that contains the
+reviewed commit, repeat the action. An open build keeps the commit it started
+from, so an agreement reviewed on another history waits until that build is
+merged or dropped.
+
+A separate drawing review is built by itself on the original branch at
+its approved commit and keeps that commit's manifest files. Starting or
+resuming it on another checkout returns `conflict` (409) with the required
+branch and commit. The request saves no target and leaves any paused
+Build available. The original proposal's **Architecture review** shows
+how to continue on the current checkout if the original branch has
+advanced. [Drawing review and pause](HOW_IT_WORKS.md#what-a-build-adds).
 
 During first use, a new build starts only from a commit whose first-use
 checks pass when the build is saved. Otherwise the call returns
@@ -6272,7 +6364,7 @@ compares it with the latest accepted target, including one still in setup.
 | Action | Request | Result |
 | --- | --- | --- |
 | `pause_build` | `POST /build/target/{target_id}/pause` | Paused target progress and any attached workers still running. Highbay stops managed workers and keeps their working copies. |
-| `resume_build` | `POST /build/target/{target_id}/resume` | Resumed progress. If the project moved and the design still applies, Highbay accepts a successor for the new project commit. |
+| `resume_build` | `POST /build/target/{target_id}/resume` | Resumed progress. If the project moved, Highbay checks the agreed design and any conflicting project dependency edits before accepting a successor. A dependency conflict returns `conflict` (409) with the file and commit and leaves the build paused. |
 | `finish_build_setup` | `POST /build/target/{target_id}/finish-setup` | Progress on the same target after retrying its saved preparation. |
 | `start_build_workers` | `POST /build/target/{target_id}/start-workers` | Target progress after starting missing workers for the ready build. |
 | `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | What this request did to the open build, decided when Highbay saved it: `ended` (no earlier agreement stayed, so the build ended and kept its working copies and commits), `stays_open` (the build keeps its earlier agreements; this does not say whether its agents are working), or `unchanged` (the agreement was waiting or already set aside). A refusal means nothing was saved. The page reads the workspace again for the requests and builds shown now. |
@@ -6326,11 +6418,13 @@ order:
   and nothing after a fault or a lost or unreadable reply.
 - A declared refusal shows the server's message and opens nothing.
 
-If an earlier target or dependency update stopped during setup, adding or
-setting aside an agreement saves the new selection and keeps the stopped step
-and its reason on the latest target. Resuming a paused build or restarting
-Highbay leaves that work stopped. After addressing the reason, use
-`finish_build_setup` with the latest accepted target ID.
+During setup, Add can accept an Agreement that uses the pinned project's
+`go.mod`. If the Agreement needs the staged dependency comparison, Add
+asks the owner to try again after setup finishes and leaves the target
+unchanged. If setup stopped, **Retry build setup** runs the preparation
+again. Adding a compatible Agreement or setting one aside keeps the stopped
+step and its reason on the latest target. Resuming a paused Build or restarting
+Highbay leaves that setup stopped.
 
 Setup stops if the working copy's folder is missing and Git still has its
 registration. That registration may contain staged work or still belong to

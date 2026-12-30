@@ -713,18 +713,30 @@ if (!input.keep) {
   expect(changed.doc.activeElement === staleDiscard && changed.text(draftCard + " .unsent-answer-words") === words,
     "the reader was no longer showing the original draft at Discard");
   changed.win.localStorage.setItem(key, replacement);
-  staleDiscard.click();
-  expect(changed.win.localStorage.getItem(key) === replacement, "discard removed or changed the replacement bytes");
-  await until(() => {
+  const redraw = (tab) => {
+    for (const hidden of [true, false]) {
+      Object.defineProperty(tab.doc, "hidden", { configurable: true, value: hidden });
+      Object.defineProperty(tab.doc, "visibilityState", { configurable: true, value: hidden ? "hidden" : "visible" });
+      tab.doc.dispatchEvent(new tab.win.Event("visibilitychange"));
+    }
+  };
+  const keptNewerDraft = () => {
     const status = originalArticle.querySelector('[role="status"]');
-    return status?.isConnected && status.textContent === "The newer draft is still saved." &&
-      !status.closest('[hidden], [aria-hidden="true"]') && changed.win.getComputedStyle(status).display !== "none";
-  }, "the original article did not show that the newer draft was kept while refresh was held");
-  const earlierProposal = changed.$(draftCard + " a");
-  expect(earlierProposal?.textContent === "Read the earlier proposal" && changed.doc.activeElement === earlierProposal,
-    "discard did not return focus to the earlier proposal link");
-  expect(!changed.$(draftCard + " .unsent-answer-words") && !changed.$(draftCard + ' [role="alert"]') &&
-    !sendDraft(changed) && !answerButton(changed, "Discard draft"), "discard left the old words or actions available");
+    const earlierProposal = originalArticle.querySelector("a");
+    return originalArticle.isConnected && status?.textContent === "The newer draft is still saved." &&
+      !status.closest('[hidden], [aria-hidden="true"]') && changed.win.getComputedStyle(status).display !== "none" &&
+      changed.text(draftCard + " .unsent-answer-words") === replacementWords && !changed.$(draftCard + ' [role="alert"]') &&
+      sendDraft(changed)?.disabled === false && answerButton(changed, "Discard draft")?.disabled === false &&
+      earlierProposal?.textContent === "Read the earlier proposal" && changed.doc.activeElement === earlierProposal;
+  };
+  // The page can redraw in the same moment as the click, and again later.
+  staleDiscard.click();
+  redraw(changed);
+  expect(changed.win.localStorage.getItem(key) === replacement, "discard removed or changed the replacement bytes");
+  await until(keptNewerDraft, "the refused Discard did not show the kept draft, its notice and the earlier proposal link");
+  redraw(changed);
+  await new Promise((resolve) => changed.win.requestAnimationFrame(() => changed.win.requestAnimationFrame(resolve)));
+  expect(keptNewerDraft(), "a redraw lost the kept draft, its notice or the reader's focus");
   const sentDraft = (tab) => tab.sent("POST", postPath).length > 0 || tab.sent("POST", path).length > 0;
   expect(changed.win.localStorage.getItem(key) === replacement && !sentDraft(changed),
     "discard changed the newer draft or posted it");
@@ -736,9 +748,8 @@ if (!input.keep) {
     await control(origin, "act", { key: "revise-again" });
     await control(origin, "release", { key: "GET /change-updates" });
     latestTitle = "Make delivery updates clearer";
-    await until(() => changed.text("main h1") === latestTitle && current.text("main h1") === latestTitle &&
-      changed.text(draftCard + " .unsent-answer-words") === replacementWords,
-      "refreshing the proposal did not show the newer draft");
+    await until(() => changed.text("main h1") === latestTitle && current.text("main h1") === latestTitle && keptNewerDraft(),
+      "refreshing the proposal lost the newer draft, its notice or the reader's focus");
     expect(changed.win.localStorage.getItem(key) === replacement && !sentDraft(changed),
       "refreshing changed the replacement bytes or posted the draft");
   }
@@ -764,6 +775,22 @@ if (!input.keep) {
   const accepted = sending.sent("POST", postPath);
   expect(accepted.length === 1 && accepted[0].body.text === replacementWords && sending.win.localStorage.getItem(key) === latest,
     "delivery changed the newer draft, changed the sent words, or posted twice");
+  // The draft changes and returns to the same words while they are being sent.
+  await control(origin, "hold", { key: postKey });
+  sendDraft(sending).click();
+  await control(origin, "wait-held", { key: postKey });
+  for (const [saved, shown] of [[replacement, replacementWords], [latest, latestWords]]) {
+    sending.win.localStorage.setItem(key, saved);
+    redraw(sending);
+    await until(() => sending.text(draftCard + " .unsent-answer-words") === shown && sendDraft(sending)?.disabled === false,
+      "a draft saved during delivery did not become the one to act on");
+  }
+  await control(origin, "release", { key: postKey });
+  await until(() => sending.sent("POST", postPath).filter(({ status }) => status === 201).length === 2,
+    "the second message was not accepted");
+  await new Promise((resolve) => sending.win.requestAnimationFrame(() => sending.win.requestAnimationFrame(resolve)));
+  expect(sending.win.localStorage.getItem(key) === latest && sending.text(draftCard + " .unsent-answer-words") === latestWords &&
+    sendDraft(sending)?.disabled === false, "a late answer settled a draft saved after the message was sent");
   sending.close();
 
   const restoreAfterDiscard = denyRemoval(current);
@@ -992,13 +1019,13 @@ await until(() => page.win.location.search.includes("view=document") && page.$("
 page.win.history.back();
 await until(() => designDoc() && page.win.document.activeElement === designDoc(),
   "Back did not restore focus to the Design doc link on the decision");
-const early = await until(() => page.$$("main button").find((button) => button.textContent === "Agree without review"),
+const early = await until(() => page.$$("main button").find((button) => button.textContent === "Agree without the Skeptic’s review"),
   "the proposal did not offer early agreement");
 early.click();
 const dialog = () => page.$('#workspace-agree-early[open]');
 const wait = await until(() => dialog()?.querySelector('.highbay-modal-footer [data-primary-action="true"]'),
   "the early agreement confirmation did not open");
-expect(dialog().textContent.includes("Start the build without a completed review?"), "the confirmation did not name the review and the build");
+expect(dialog().textContent.includes("Start the build without the Skeptic’s review?"), "the confirmation did not name the review and the build");
 expect(wait.textContent === "Back to proposal", "the default action did not return to the design");
 wait.click();
 await until(() => !dialog(), "waiting left the dialog open");
@@ -2171,6 +2198,8 @@ page.close();
 
 // TestViewsPageDecisionStepperArrowsRespectOpenPreviewDialog checks that
 // moving within the phone preview leaves the question and answer untouched.
+// On a wide page it also checks that another option opens in a new diagram, so
+// a box dragged for one option does not shape the next.
 func TestViewsPageDecisionStepperArrowsRespectOpenPreviewDialog(t *testing.T) {
 	t.Parallel()
 
@@ -2185,6 +2214,9 @@ func TestViewsPageDecisionStepperArrowsRespectOpenPreviewDialog(t *testing.T) {
 		]}]},
 		"views":{"containerViews":[{"key":"services","softwareSystemId":"sys-1","elements":[{"id":"c-intake"},{"id":"c-commander"}],"relationships":[]}]}
 	}`
+	eval.Decisions[1].Options[1].Deltas = []*genhighbay.StudioProposedDelta{
+		{Op: "adds_container", Target: "key_vault", ContainerKind: new("store")},
+	}
 	opID := seedStudioRefreshOp(t, cp, pageOwner, "41111111111111111111111111111111", "stepper-arrows-v1", eval)
 	card, err := proposeWithBriefFixture(t, cp, guide, "Verify stepper arrow shortcut scoping", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-stepper-arrows",
@@ -2218,6 +2250,31 @@ await until(() => page.$("#workspace-decision-preview[open]") === null, "Back to
 await until(() => page.win.document.activeElement === preview, "the preview did not restore trigger focus");
 expect(page.requests.every(({ method, path }) => method !== "POST" || !path.includes("/decisions/")),
   "preview and arrow movement must not send an answer");
+
+const wide = await openPage(origin, { search: page.win.location.search, storage: page.win.localStorage });
 page.close();
+const previews = await until(() => {
+  const found = wide.$$(".ui-question-option button[aria-expanded]");
+  return found.length === 2 && found;
+}, "the wide page did not offer a preview for each option");
+previews[0].click();
+const first = await until(() => wide.$(".decision-preview-body .mdl-viewer"), "the first preview did not open");
+const fullArchHref = wide.$(".decision-preview-body a[href*='view=architecture']")?.getAttribute("href") || "";
+expect(fullArchHref.includes("diagram=services") && !fullArchHref.includes("highbay-option-"),
+  "Open full Architecture must point to a real Architecture view, not a preview-only option key: " + fullArchHref);
+await until(() => wide.win.document.activeElement?.textContent.trim() === "Back to flow", "opening the preview did not focus Back to flow");
+wide.type(wide.$(".ui-question-card textarea"), "Ask the security team.");
+await until(() => wide.$(".ui-question-card textarea").value === "Ask the security team.", "the draft was not kept");
+expect(wide.$(".decision-preview-body .mdl-viewer") === first, "drafting an answer replaced the open diagram");
+previews[1].focus();
+previews[1].click();
+await until(() => wide.text(".decision-preview-body .overview-status").includes("Two-person hardware key quorum"),
+  "the second preview did not open");
+expect(!first.isConnected && wide.$(".decision-preview-body .mdl-viewer") !== null,
+  "the second option was drawn in the first option's diagram");
+await new Promise((done) => wide.win.requestAnimationFrame(() => wide.win.requestAnimationFrame(done)));
+expect(wide.win.document.activeElement === previews[1], "switching the preview moved keyboard focus");
+expect(wide.$(".ui-question-card textarea").value === "Ask the security team.", "switching the preview lost the draft");
+wide.close();
 `)
 }

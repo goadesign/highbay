@@ -317,8 +317,8 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 		}},
 	})
 	require.NoError(t, err)
-	revision, err := computeRevisionWithArchitecture(
-		record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil,
+	revision, err := computeCanonicalRevisionWithEvidence(
+		record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil, nil,
 		record.architectureReview.revisionIdentity(record.baselineCommit),
 	)
 	require.NoError(t, err)
@@ -1106,8 +1106,8 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	// The card saved by a successful revision supplies a new proposal ID.
 	// The old authorization remains recorded but no longer owns a task.
 	resumed.card.Summary = "Report orders using the reviewed drawings"
-	resumed.card.RequestRevision, err = computeRevisionWithArchitecture(
-		resumed.card, resumed.owner, resumed.designCommit, resumed.designDeps, resumed.stories, nil,
+	resumed.card.RequestRevision, err = computeCanonicalRevisionWithEvidence(
+		resumed.card, resumed.owner, resumed.designCommit, resumed.designDeps, resumed.stories, nil, nil,
 		resumed.architectureReview.revisionIdentity(resumed.baselineCommit),
 	)
 	require.NoError(t, err)
@@ -1157,6 +1157,41 @@ func saveDrawingReviewRun(t *testing.T, cp *ControlPlane, finished finishedBuild
 		},
 		State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: report},
 	})
+}
+
+// TestCheckArchitectureRepairDesignAcrossModelVersions confirms the forwarding
+// repair guard admits a drawing-only repair when a newer supported Model adds
+// derived impliedBy provenance and refuses an authored property change.
+func TestCheckArchitectureRepairDesignAcrossModelVersions(t *testing.T) {
+	t.Parallel()
+	const template = `{"model":{"people":[{"id":"operator","relationships":[%s]}],"softwareSystems":[
+		{"id":"dispatch","containers":[{"id":"intake","serviceName":"intake","technology":"Go"}]}]},
+		"views":{"systemContextViews":[%s],"containerViews":[
+		{"key":"services","softwareSystemId":"dispatch","elements":[{"id":"operator"},{"id":"intake"}],
+		"relationships":[{"id":"operator-intake"}]}]}}`
+	const call = `{"id":"operator-intake","sourceId":"operator","destinationId":"intake",
+		"description":"Submits a dispatch request","technology":"HTTPS","transport":"http"}`
+	const callWithPerm = `{"id":"operator-intake","sourceId":"operator","destinationId":"intake",
+		"description":"Submits a dispatch request","technology":"HTTPS","transport":"http","properties":{"permission":"admin"}}`
+	const impliedV1174 = `{"id":"operator-dispatch","sourceId":"operator","destinationId":"dispatch",
+		"description":"Submits a dispatch request","technology":"HTTPS"}`
+	const impliedV1175 = `{"id":"operator-dispatch","sourceId":"operator","destinationId":"dispatch",
+		"description":"Submits a dispatch request","technology":"HTTPS","impliedBy":["operator-intake"]}`
+	const contextView = `{"key":"dispatch-context","softwareSystemId":"dispatch",
+		"elements":[{"id":"operator"},{"id":"dispatch"}],"relationships":[{"id":"operator-dispatch"}]}`
+	evalOf := func(rels, ctxView string) *designeval.SystemEvaluation {
+		return &designeval.SystemEvaluation{
+			Outcome:          designeval.OutcomeSucceeded,
+			ModelJSON:        fmt.Sprintf(template, rels, ctxView),
+			ServiceContracts: []*genhighbay.StudioServiceContract{{ServiceKey: "intake"}},
+			Bindings:         designeval.CrossLayerBindings{ServiceContainers: map[string]string{"intake": "intake"}},
+		}
+	}
+	before := evalOf(call+","+impliedV1174, "")
+	repaired := evalOf(call+","+impliedV1175, contextView)
+	changedPerm := evalOf(callWithPerm+","+impliedV1175, contextView)
+	require.NoError(t, checkArchitectureRepairDesign(before, repaired, 0))
+	assertRefusalSays(t, checkArchitectureRepairDesign(before, changedPerm, 0), "unprocessable", "preserve the existing interactions")
 }
 
 // assertWorkspaceDrawingReview checks that Work can reopen the same revision

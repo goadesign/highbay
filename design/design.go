@@ -261,10 +261,10 @@ var ConfirmIntentPayload = Type("ConfirmIntentPayload", func() {
 	Attribute("request_revision", String, "Reviewed CP1 request_revision digest being confirmed.")
 	Attribute("answers", MapOf(String, String), "Selected resolution per ambiguity question ID. Answer every current question, and give each value exactly as one string from that question's options, character for character. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide first (send_team_message with a revise_answers context); the user confirms the revision that implements it.")
 	Attribute("examples", ArrayOf(AcceptanceExample), "The complete example table. For a Studio change, send the saved revision's exact table, which may be empty when its examples are on Story flows. To change it, request a design change and review the revised proposal before Agreement. For other changes, include any examples you edited or added. Keep an existing example's id and give a new example a unique, non-blank id.")
-	Attribute("waive_skeptic", Boolean, "When true, Agree without review waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running; already-landed needs_decision findings are never waived.", func() {
+	Attribute("waive_skeptic", Boolean, "When true, waives an unstarted or still-running Skeptic pass and records skeptic_status as waived_while_running. Findings that already need the person's decision still block Agreement.", func() {
 		Default(false)
 	})
-	Attribute("waive_review_id", ReviewID, "Required with waive_skeptic. The current review_id shown for the proposal when the person chose Agree without review.")
+	Attribute("waive_review_id", ReviewID, "Required with waive_skeptic. The current review_id shown for the proposal whose Skeptic review the person chooses to waive.")
 	Attribute("keep_architecture", KeepProposalArchitecture, "The owner's explicit choice to keep the architecture with this proposal. Send only when the named proposal offers the choice.")
 	Required("change_id", "request_revision", "answers", "examples")
 })
@@ -846,6 +846,7 @@ var _ = Service("highbay", func() {
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "request_revision names neither the card's revision nor a waiting proposal's, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.")
 		Error("unprocessable", ErrorResult, "The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.")
+		Error("unavailable", ErrorResult, "Highbay temporarily could not read the saved dependency comparison. No agreement was saved. The current proposal shows how to retry the comparison.")
 		Tool("confirm_intent", "Confirm or refine Checkpoint 1 ambiguity answers and example checks for the card's current request_revision, or adopt a waiting proposed revision by naming its request_revision with answers to its questions. A decision that no option expresses, or an option other than a question's draft_option, goes to the guide, which records it with revise_change; the user then confirms the resulting revision.")
 		HTTP(func() {
 			POST("/changes/confirm")
@@ -853,6 +854,7 @@ var _ = Service("highbay", func() {
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
+			Response("unavailable", StatusServiceUnavailable)
 		})
 	})
 

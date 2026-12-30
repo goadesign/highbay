@@ -523,15 +523,13 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		c.mu.RUnlock()
 		return nil, err
 	}
-	showProgramFiles := true
-	if isLatest && subjectKind == "proposal" && workflow != nil && workflow.Services != nil &&
-		len(workflow.Services.AdoptedPrograms) != 0 {
-		if _, err := c.revisionProgramGrants(record.owner, targetRev, workflow.Services); err != nil {
-			if !expectedRequestRefusal(err) {
-				c.mu.RUnlock()
-				return nil, err
-			}
-			showProgramFiles = false
+	reviewsPrograms := isLatest && subjectKind == "proposal"
+	var programs agreementPrograms
+	if reviewsPrograms {
+		programs, err = c.bindAgreementPrograms(record.owner, targetRev, workflow)
+		if err != nil {
+			c.mu.RUnlock()
+			return nil, err
 		}
 	}
 	targetRev.evaluation.workflow = workflow
@@ -549,6 +547,10 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		baseline, err = c.studioComparisonBaseline(ctx, record, targetRev, adopting)
 	}
 	c.mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	programs, err = c.checkAgreementPrograms(ctx, programs, targetRev)
 	if err != nil {
 		return nil, err
 	}
@@ -641,9 +643,9 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			res.DefectsToRecheck = nonNilSlice(openDefectIDs(res.SkepticFindings))
 		}
 	}
-	if !showProgramFiles {
+	if reviewsPrograms {
 		res.NewServiceCode = slices.DeleteFunc(res.NewServiceCode, func(placement *genhighbay.ServicePlacement) bool {
-			return placement.AdoptedCommandFileCount != nil
+			return placement.AdoptedCommandFileCount != nil && !programs.shows(placement.ServiceKey)
 		})
 	}
 	// Every card view (proposal, confirmed, or historical) shows the same
@@ -660,6 +662,26 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		res.RefreshState = storyRefreshStateSucceeded
 	}
 	if subjectKind == "proposal" && !historical {
+		var dependencyBlocker *genhighbay.StudioAgreementBlocker
+		if isLatest && targetRev.reviewsDependencies() {
+			review, err := c.readProposalDependencyChanges(ctx, wsDir, targetRev)
+			if err != nil {
+				recordProposalComparisonError(ctx, err, "read proposal dependency comparison")
+				failure := dependencyComparisonFailure(targetRev, err)
+				dependencyBlocker = dependencyComparisonBlocker(failure)
+				if principal.Kind == CallerUser {
+					res.DependencyChanges = genhighbay.NewDependencyChangesUnavailable(failure)
+				}
+			} else if principal.Kind == CallerUser {
+				files := make([]genhighbay.DependencyFile, 0, len(review.Files))
+				for _, file := range review.Files {
+					files = append(files, file.Name)
+				}
+				res.DependencyChanges = genhighbay.NewDependencyChangesCompared(
+					&genhighbay.ComparedDependencies{Files: files},
+				)
+			}
+		}
 		res.ProposalArchitecture = proposalArchitecture
 		res.Agreement = computeAgreementFromWorkflow(
 			targetRev,
@@ -669,7 +691,8 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			serviceChanges,
 			res.RefreshState,
 			res.Diagnostics,
-			cmp.Or(architectureBlocker, record.designUpdateAgreementBlocker(), record.agreedObligationBlocker()),
+			cmp.Or(architectureBlocker, record.designUpdateAgreementBlocker(), record.agreedObligationBlocker(), programs.blocker()),
+			dependencyBlocker,
 		)
 	}
 	populateStudioSnapshotChanges(res, targetRev, baseline.comparedWith, baseline.projectCommit, baseline.evaluation, baselineAuthored)

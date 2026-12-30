@@ -462,7 +462,9 @@ export function DecisionImpactRail({
       {preview.impactLines.length === 0 ? null : (
         <ul className="decision-impact-list">{preview.impactLines.map((line, index) => <li key={index}>{line}</li>)}</ul>
       )}
+      {/* The viewer keeps boxes where a person drags them. Another option starts from a fresh layout. */}
       <DesignDiagram
+        key={JSON.stringify([decision?.key, option?.label])}
         embedded
         scope="Option impact preview"
         snapshot={snapshot}
@@ -476,16 +478,18 @@ export function DecisionImpactRail({
         diffMarks={preview.diffMarks}
         highlightedKeys={preview.highlightedKeys.size > 0 ? preview.highlightedKeys : undefined}
       />
-      <WorkspaceLink
-        variant="quiet"
-        address={designAddress({ kind: "architecture", viewKey: preview.viewKey })}
-        onNavigate={(address) => {
-          onClosePreview();
-          onNavigate(address);
-        }}
-      >
-        Open full Architecture <Icon name="arrow" />
-      </WorkspaceLink>
+      {preview.architectureViewKey === undefined ? null : (
+        <WorkspaceLink
+          variant="quiet"
+          address={designAddress({ kind: "architecture", viewKey: preview.architectureViewKey })}
+          onNavigate={(address) => {
+            onClosePreview();
+            onNavigate(address);
+          }}
+        >
+          Open full Architecture <Icon name="arrow" />
+        </WorkspaceLink>
+      )}
     </div>
   ) : null;
 

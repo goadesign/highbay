@@ -71,7 +71,20 @@ walk.close();
 // keeps the earlier unfinished flow out of the current agreement decision.
 func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
 	t.Parallel()
-	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{"go.mod": "module example.com/studio\n"})
+	productionBuildGit(t, repo, "init", "--initial-branch=main")
+	productionBuildGit(t, repo, "add", "--", "go.mod")
+	productionBuildGit(t, repo, "commit", "-m", "Commit the incident project manifest")
+	projectCommit := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	cp := pageControlPlane(t, Options{
+		WorkspaceDir: repo,
+		Team:         &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}},
+	})
+	// The saved comparison uses the manifest in the same commit as the baseline evaluation.
+	require.NoError(t, cp.cards.saveMadeFrom(madeFromRecord{
+		Write: 1, Start: madeFromStart{Write: 1, ProjectCommit: projectCommit},
+	}))
 	baseline, evaluation := baseStudioSystemEval(), baseStudioSystemEval()
 	baseline.Decisions, evaluation.Decisions = nil, nil
 	finished := evaluation.Flows[0]
@@ -104,9 +117,6 @@ func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
 	stored, found, err := cp.cards.load(card.ChangeID)
 	if err == nil && found {
 		stored.baselineEval = baseline
-		if stored.madeFrom.projectCommit() == "" {
-			stored.madeFrom.Start.ProjectCommit = strings.Repeat("a", 40)
-		}
 		stored.baselineCommit = stored.madeFrom.projectCommit()
 		stored.skepticStatus = skepticStatusRunning
 		err = cp.cards.save(stored)
@@ -124,6 +134,11 @@ func TestViewsPageExplainsUnfinishedFlowTests(t *testing.T) {
 			Markdown: "# Incident response\n\nThe incident lead decides whether to roll back.\n", IdempotencyKey: "rollback-wording",
 		})
 		assert.NoError(t, err)
+		workspace, err := cp.GetWorkspace(asCaller(pageOwner, CallerUser))
+		if assert.NoError(t, err) && assert.Len(t, workspace.Designing, 1) {
+			assert.Equal(t, card.RequestRevision, derefStr(workspace.Designing[0].RequestRevision))
+			assert.Empty(t, workspace.ReadyProposals)
+		}
 	})
 	server.act("revise-request-subjects", func() {
 		revisedEval, renamed := *evaluation, *finished
@@ -185,7 +200,7 @@ expect(unfinishedBox.value === "", "a shared title and example key opened the ot
 page.type(unfinishedBox, unfinishedWords);
 const showExcluded = () => page.$('.proposal-agreement-coverage button[aria-expanded]');
 expect(showExcluded()?.textContent === "2 unfinished flows", "agreement did not summarize the changed unfinished flows");
-const early = page.$$('main button').find((button) => button.textContent === "Agree without review");
+const early = page.$$('main button').find((button) => button.textContent === "Agree without the Skeptic’s review");
 early.click();
 const modal = await until(() => page.$('#workspace-agree-early[open]'), "the early agreement dialog did not open");
 const modalFlows = modal.querySelector('.proposal-agreement-coverage button[aria-expanded]');

@@ -154,6 +154,7 @@ type Endpoints struct {
 	GetRevisionRepositoryDocument   goa.Endpoint
 	ListProposalCommandFiles        goa.Endpoint
 	GetProposalCommandFile          goa.Endpoint
+	GetProposalDependencyFile       goa.Endpoint
 	StartArchitectureRepair         goa.Endpoint
 	AbandonArchitectureRepair       goa.Endpoint
 	ContinueAfterArchitectureRepair goa.Endpoint
@@ -336,6 +337,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetRevisionRepositoryDocument:   NewGetRevisionRepositoryDocumentEndpoint(s),
 		ListProposalCommandFiles:        NewListProposalCommandFilesEndpoint(s),
 		GetProposalCommandFile:          NewGetProposalCommandFileEndpoint(s),
+		GetProposalDependencyFile:       NewGetProposalDependencyFileEndpoint(s),
 		StartArchitectureRepair:         NewStartArchitectureRepairEndpoint(s),
 		AbandonArchitectureRepair:       NewAbandonArchitectureRepairEndpoint(s),
 		ContinueAfterArchitectureRepair: NewContinueAfterArchitectureRepairEndpoint(s),
@@ -508,6 +510,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetRevisionRepositoryDocument = m(e.GetRevisionRepositoryDocument)
 	e.ListProposalCommandFiles = m(e.ListProposalCommandFiles)
 	e.GetProposalCommandFile = m(e.GetProposalCommandFile)
+	e.GetProposalDependencyFile = m(e.GetProposalDependencyFile)
 	e.StartArchitectureRepair = m(e.StartArchitectureRepair)
 	e.AbandonArchitectureRepair = m(e.AbandonArchitectureRepair)
 	e.ContinueAfterArchitectureRepair = m(e.ContinueAfterArchitectureRepair)
@@ -1764,6 +1767,15 @@ func NewGetProposalCommandFileEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*GetProposalCommandFilePayload)
 		return s.GetProposalCommandFile(ctx, p)
+	}
+}
+
+// NewGetProposalDependencyFileEndpoint returns an endpoint function that calls
+// the method "get_proposal_dependency_file" of service "highbay".
+func NewGetProposalDependencyFileEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetProposalDependencyFilePayload)
+		return s.GetProposalDependencyFile(ctx, p)
 	}
 }
 

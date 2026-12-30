@@ -27,6 +27,8 @@ type (
 		separateRepair genhighbay.SeparateArchitectureRepair
 		// architectureChoice is an owner action on a proposal waiting for Agreement.
 		architectureChoice string
+		// reviewDependencies sends the owner to the proposal to read its comparison.
+		reviewDependencies bool
 	}
 
 	// proposalQuestion is one open question of a proposal, keyed the way Needs
@@ -407,7 +409,7 @@ func (c *ControlPlane) appendProposalRequests(
 			}),
 		})
 	}
-	if request.architectureChoice != "" && deferral == nil {
+	if (request.architectureChoice != "" || request.reviewDependencies) && deferral == nil {
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestProposal(proposal),
 		})
@@ -586,6 +588,16 @@ func (c *ControlPlane) proposalRequest(
 	if opState == storyRefreshStateRunning || opState == storyRefreshStateFailed {
 		return request, nil
 	}
+	c.mu.RLock()
+	programs, err := c.bindAgreementPrograms(record.owner, revision, workflow)
+	c.mu.RUnlock()
+	if err != nil {
+		return request, err
+	}
+	programs, err = c.checkAgreementPrograms(ctx, programs, revision)
+	if err != nil {
+		return request, err
+	}
 	if workflow != nil {
 		refreshState, diagnostics := effectiveWorkflowRefreshState(workflow, revision.designCommit != "", "", nil)
 		revision.evaluation.workflow = workflow
@@ -601,17 +613,29 @@ func (c *ControlPlane) proposalRequest(
 		}
 		diagnostics = agreementDesignDiagnostics(baseline, workflow, serviceChanges, diagnostics)
 		revision.skepticFindings = record.skepticFindingsOnRevision(revision, revision.skepticFindings)
+		var dependencyBlocker *genhighbay.StudioAgreementBlocker
+		if revision.needsDependencyComparison() {
+			dependencyBlocker = dependencyComparisonBlocker(dependencyComparisonFailure(revision, errProposalDependencyBasis))
+		}
 		readiness := computeAgreementFromWorkflow(
 			revision, workflow, assessment, baseline, serviceChanges,
-			refreshState, diagnostics, nil,
+			refreshState, diagnostics, programs.blocker(), dependencyBlocker,
 		)
 		request.agreementState = readiness.State
-		for _, blocker := range readiness.Blockers {
-			if blocker.Kind == "architecture_choice" {
-				request.architectureChoice = blocker.Message
-				break
+		// An existing program holds Agree whatever the owner chooses about the
+		// architecture, so its step replaces that choice.
+		if programs.refusal != "" {
+			request.architectureChoice = programs.ownerStep(readiness)
+		} else {
+			for _, blocker := range readiness.Blockers {
+				if blocker.Kind == "architecture_choice" {
+					request.architectureChoice = blocker.Message
+					break
+				}
 			}
 		}
+		request.reviewDependencies = dependencyBlocker != nil && len(request.questions) == 0 &&
+			request.reviewRecovery == nil && request.architectureChoice == ""
 		return request, nil
 	}
 	request.agreementState = "ready"

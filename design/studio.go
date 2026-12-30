@@ -164,6 +164,7 @@ var RevisionOption = Type("RevisionOption", func() {
 	Description("A decision option and whether the displayed revision implements it.")
 	Extend(StudioDecisionOption)
 	Attribute("in_draft", Boolean, "True when this revision implements the choice. Highbay derives this from the applied answer, or a sole option with no structural change before there is an applied answer. The Architect does not set this field.")
+	Attribute("diagram_view_key", String, "Exact Model container view showing the elements and existing calls needed to preview this option, with SoftwareSystemID naming the sole service-owning system when unambiguous. Omitted when the option has no bound or proposed Model elements to draw. Highbay derives this field on read.", func() { MinLength(1) })
 	Required("in_draft")
 })
 
@@ -591,6 +592,13 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("skeptic_findings", ArrayOf(SkepticFinding), "Server-owned Skeptic findings.")
 	Attribute("defects_to_recheck", ArrayOf(String), "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.")
 	Attribute("agreement", StudioAgreementReadiness, "Server-evaluated Agreement gate readiness, present if and only if subject_kind is proposal.")
+	OneOf("dependency_changes", "For the project owner, the dependency comparison on the selected proposal or the reason it is unavailable. Absent outside a saved Studio proposal.", func() {
+		TypeName("DependencyChanges")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("compared", ComparedDependencies)
+		Attribute("unavailable", UnavailableDependencyComparison)
+	})
 	Attribute("proposal_architecture", ProposalArchitecture, "The reviewed architecture evidence for a proposal adopting a committed project.")
 	Attribute("trace_ticks", ArrayOf(TraceTick), "Compiled Step-through TraceTicks across Flows, Branches, and Examples.")
 	Attribute("service_contracts", ArrayOf(StudioServiceContract), "Per-service Contract Sheet summaries.")
@@ -767,6 +775,7 @@ func studioMethods() {
 	repositoryDocumentMethod()
 	revisionRepositoryDocumentMethod()
 	proposalCommandFileMethods()
+	proposalDependencyFileMethod()
 	proposalArchitectureMethods()
 
 	Method("get_studio_snapshot", func() {

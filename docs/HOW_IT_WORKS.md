@@ -462,8 +462,8 @@ remove the question or ask the Architect to restore your earlier choice.
 
 **Agree and build** also agrees each earlier proposal the design builds on,
 in order, when they are all ready. Otherwise the agreement lists what it waits
-for. When an earlier request changed after this design,
-**Request this update** asks the Architect to build on its current version.
+for. When an earlier request changed after this design, the agreement says so
+and links to that request's current version.
 When a request you already agreed to follows one you have not, **Agree first**
 names the request to agree to on its own. This proposal's agreement then
 includes both. **Already agreed** opens the agreement you made, even when a
@@ -607,9 +607,9 @@ reports that status without asking you to reconnect or retry.
 If the Architect changes what the design does, Highbay starts a review of the
 updated proposal before Agreement. The Skeptic may need to recheck a repair
 that passed on an earlier proposal to verify it still works in the updated
-design. If the review is still owed and the other checks pass, choose **Agree
-without review** to accept the current proposal. A defect that still needs a
-passed recheck prevents you from agreeing. When the Skeptic identifies a choice
+design. If the review is still owed and the other checks pass, choose
+**Agree without the Skeptic’s review** to accept the current proposal. A defect
+that still needs a passed recheck prevents you from agreeing. When the Skeptic identifies a choice
 only you can make, the Architect links a question for you to answer. After Highbay
 accepts a review or recheck, the Skeptic posts a short outcome in Project
 channel when connected. See [the agreement gate](REFERENCE.md#agreement-gate).
@@ -697,12 +697,22 @@ or **Design doc** to read more about the design. Back returns to the link you
 opened and its place on the same revision. On the last flow of the current
 proposal, use the Agreement controls to decide what to build.
 
+When a proposal changes `go.mod` or adds checksums to `go.sum`, choose the link
+beside Agreement that names the changed files, such as **View go.mod changes**.
+The comparison shows the versions in the project commit the Architect worked
+from and the changes the proposal asks you to
+accept. When Highbay cannot read that commit or its dependency files, restore
+them in the project checkout, then select **Try again** on the proposal. If you
+commit a different `go.mod` after the proposal, Highbay may ask the Architect
+to update the same request and propose a revision before you can build from
+that commit.
+
 If Highbay marks the review **Review incomplete**, open the proposal
 from **Needs you** or **Work**. **Overview** shows how to connect the
 current Skeptic or offers **Retry review** for that revision. While the
 Skeptic reviews, **Needs you** shows the questions and other actions that
-still need you. If **Agree without review** is available, you can choose it
-on the proposal. Repairs that need a Skeptic recheck still block Agreement.
+still need you. If **Agree without the Skeptic’s review** is available, you can
+choose it on the proposal. Repairs that need a Skeptic recheck still block Agreement.
 
 Use **Download SVG** to export the selected diagram from an agreed design.
 Architecture exports use the arrangement saved with that version.
@@ -748,6 +758,8 @@ channel, or **Discard draft** to remove the draft. The post quotes the question
 and links to the proposal you answered. Highbay notifies the Architect and
 anyone you mention in your answer, then opens the confirmed post in Project
 channel.
+If you saved a newer version of the draft in another tab, **Discard draft** keeps
+it and shows its words, so you can send or discard that version.
 If the browser cannot clear the draft after a confirmed send, the page shows
 the result and offers **Discard draft** again. Check Project channel before
 sending again if delivery was unconfirmed or the draft reappears after reopening.
@@ -843,8 +855,26 @@ verification suite, that suite supplies its scenarios. See
 
 **Pause** stops the workers Highbay started and keeps their work. If a worker
 is still running in your own terminal, Highbay shows it so you can stop it
-there. **Resume** continues from the saved work. If setup stopped halfway,
-**Retry build setup** retries the same accepted target.
+there. **Resume build** continues from the saved work. If a newer project
+commit conflicts with the Build's dependencies, Build stays paused and
+names the project commit it can use. Save any uncommitted project edits
+before checking out a local branch at that commit, then select **Resume
+build** to continue with the same working copies. Later commits stay on
+their branch.
+
+A separate drawing review starts and resumes only on its original branch at
+the approved commit. Save your project edits before returning to that
+checkout if the branch still points to that commit. If the branch has
+advanced, you can keep working on your current checkout. Open **Architecture
+review** on the original proposal to see the approved branch and commit.
+Before a Build starts, **Abandon drawing review** closes the separate
+review and keeps the Architect's draft. If the review is
+already in a paused Build, you can leave it paused to keep the active Build.
+To end it, choose **Set aside** in Build, then **Abandon drawing review** on the
+original proposal. The working copies and their edits remain available.
+
+If setup stopped halfway, **Retry build setup** retries the same accepted
+target.
 
 If Highbay can't prepare the Tester's required tests, Build says what failed
 and what to fix first, such as downloading the test module's dependencies on

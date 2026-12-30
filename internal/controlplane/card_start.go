@@ -16,6 +16,10 @@ import (
 const cardKeepsImports = "A request with a proposal or agreement can only keep the imports this check found. " +
 	"To fix them first, choose Fix imports first in Discover."
 
+// cardKeepsDesign refuses the same Start when no imports await review.
+const cardKeepsDesign = "A request with a proposal or agreement can’t start a separate migration first. " +
+	"Open its design to use the current commit."
+
 // admitCardStart admits the person's Start of brief, a request that already
 // has a Change Card, proposed or agreed, only when cardStarts allows it: in
 // first use and outside a migration. setFirstUseScope then refuses the Start,

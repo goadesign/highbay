@@ -5040,6 +5040,57 @@ func BuildGetProposalCommandFilePayload(highbayGetProposalCommandFileChangeID *s
 	return v, nil
 }
 
+// BuildGetProposalDependencyFilePayload builds the payload for the highbay
+// get_proposal_dependency_file endpoint from CLI flags.
+func BuildGetProposalDependencyFilePayload(highbayGetProposalDependencyFileChangeID *string, highbayGetProposalDependencyFileRequestRevision *string, highbayGetProposalDependencyFileFile *string) (*highbay.GetProposalDependencyFilePayload, error) {
+	var err error
+	var changeID string
+	{
+		if highbayGetProposalDependencyFileChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayGetProposalDependencyFileChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var requestRevision string
+	{
+		if highbayGetProposalDependencyFileRequestRevision == nil {
+			return nil, fmt.Errorf("missing required flag --request-revision")
+		}
+		requestRevision = *highbayGetProposalDependencyFileRequestRevision
+		if utf8.RuneCountInString(requestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("request_revision", requestRevision, utf8.RuneCountInString(requestRevision), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var file string
+	{
+		if highbayGetProposalDependencyFileFile == nil {
+			return nil, fmt.Errorf("missing required flag --file")
+		}
+		file = *highbayGetProposalDependencyFileFile
+		if !(file == "go.mod" || file == "go.sum") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("file", file, []any{"go.mod", "go.sum"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetProposalDependencyFilePayload{}
+	v.ChangeID = changeID
+	v.RequestRevision = requestRevision
+	v.File = highbay.DependencyFile(file)
+
+	return v, nil
+}
+
 // BuildStartArchitectureRepairPayload builds the payload for the highbay
 // start_architecture_repair endpoint from CLI flags.
 func BuildStartArchitectureRepairPayload(highbayStartArchitectureRepairBody *string, highbayStartArchitectureRepairChangeID *string) (*highbay.StartArchitectureRepairPayload, error) {

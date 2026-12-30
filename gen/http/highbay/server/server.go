@@ -158,6 +158,7 @@ type Server struct {
 	GetRevisionRepositoryDocument   http.Handler
 	ListProposalCommandFiles        http.Handler
 	GetProposalCommandFile          http.Handler
+	GetProposalDependencyFile       http.Handler
 	StartArchitectureRepair         http.Handler
 	AbandonArchitectureRepair       http.Handler
 	ContinueAfterArchitectureRepair http.Handler
@@ -356,6 +357,7 @@ func New(
 			{"GetRevisionRepositoryDocument", "GET", "/changes/{change_id}/studio/repository-document"},
 			{"ListProposalCommandFiles", "GET", "/changes/{change_id}/revisions/{request_revision}/command-files"},
 			{"GetProposalCommandFile", "GET", "/changes/{change_id}/revisions/{request_revision}/command-file"},
+			{"GetProposalDependencyFile", "GET", "/changes/{change_id}/revisions/{request_revision}/dependency-file"},
 			{"StartArchitectureRepair", "POST", "/changes/{change_id}/architecture-repair"},
 			{"AbandonArchitectureRepair", "POST", "/changes/{change_id}/architecture-repair/abandon"},
 			{"ContinueAfterArchitectureRepair", "POST", "/changes/{change_id}/architecture-repair/continue"},
@@ -521,6 +523,7 @@ func New(
 		GetRevisionRepositoryDocument:   NewGetRevisionRepositoryDocumentHandler(e.GetRevisionRepositoryDocument, mux, decoder, encoder, errhandler, formatter),
 		ListProposalCommandFiles:        NewListProposalCommandFilesHandler(e.ListProposalCommandFiles, mux, decoder, encoder, errhandler, formatter),
 		GetProposalCommandFile:          NewGetProposalCommandFileHandler(e.GetProposalCommandFile, mux, decoder, encoder, errhandler, formatter),
+		GetProposalDependencyFile:       NewGetProposalDependencyFileHandler(e.GetProposalDependencyFile, mux, decoder, encoder, errhandler, formatter),
 		StartArchitectureRepair:         NewStartArchitectureRepairHandler(e.StartArchitectureRepair, mux, decoder, encoder, errhandler, formatter),
 		AbandonArchitectureRepair:       NewAbandonArchitectureRepairHandler(e.AbandonArchitectureRepair, mux, decoder, encoder, errhandler, formatter),
 		ContinueAfterArchitectureRepair: NewContinueAfterArchitectureRepairHandler(e.ContinueAfterArchitectureRepair, mux, decoder, encoder, errhandler, formatter),
@@ -693,6 +696,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetRevisionRepositoryDocument = m(s.GetRevisionRepositoryDocument)
 	s.ListProposalCommandFiles = m(s.ListProposalCommandFiles)
 	s.GetProposalCommandFile = m(s.GetProposalCommandFile)
+	s.GetProposalDependencyFile = m(s.GetProposalDependencyFile)
 	s.StartArchitectureRepair = m(s.StartArchitectureRepair)
 	s.AbandonArchitectureRepair = m(s.AbandonArchitectureRepair)
 	s.ContinueAfterArchitectureRepair = m(s.ContinueAfterArchitectureRepair)
@@ -864,6 +868,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetRevisionRepositoryDocumentHandler(mux, h.GetRevisionRepositoryDocument)
 	MountListProposalCommandFilesHandler(mux, h.ListProposalCommandFiles)
 	MountGetProposalCommandFileHandler(mux, h.GetProposalCommandFile)
+	MountGetProposalDependencyFileHandler(mux, h.GetProposalDependencyFile)
 	MountStartArchitectureRepairHandler(mux, h.StartArchitectureRepair)
 	MountAbandonArchitectureRepairHandler(mux, h.AbandonArchitectureRepair)
 	MountContinueAfterArchitectureRepairHandler(mux, h.ContinueAfterArchitectureRepair)
@@ -8132,6 +8137,60 @@ func NewGetProposalCommandFileHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get_proposal_command_file")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetProposalDependencyFileHandler configures the mux to serve the
+// "highbay" service "get_proposal_dependency_file" endpoint.
+func MountGetProposalDependencyFileHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/changes/{change_id}/revisions/{request_revision}/dependency-file", f)
+}
+
+// NewGetProposalDependencyFileHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "get_proposal_dependency_file"
+// endpoint.
+func NewGetProposalDependencyFileHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetProposalDependencyFileRequest(mux, decoder)
+		encodeResponse = EncodeGetProposalDependencyFileResponse(encoder)
+		encodeError    = EncodeGetProposalDependencyFileError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_proposal_dependency_file")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

@@ -23,6 +23,12 @@ type (
 	// request failed for a reason other than its input, for the span summary
 	// cp1SafeFaultSummary writes.
 	cp1FaultStage uint8
+
+	// agreementChecks holds the two Git checks for the exact proposal the owner selected.
+	agreementChecks struct {
+		programs     agreementPrograms
+		dependencies agreementDependencyCheck
+	}
 )
 
 const (
@@ -66,8 +72,15 @@ func (c *ControlPlane) ConfirmIntent(ctx context.Context, p *genhighbay.ConfirmI
 	if p == nil || strings.TrimSpace(p.ChangeID) == "" || strings.TrimSpace(p.RequestRevision) == "" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("change_id and request_revision are required"))
 	}
+	c.initGate.RLock()
 	wsDir, wsDev, wsIno := c.currentWorkspaceTarget()
-	record, changed, err := c.confirm(ctx, principal, p, wsDir, wsDev, wsIno)
+	checks, err := c.readAgreementChecks(ctx, principal.ID, p.ChangeID, p.RequestRevision, wsDir)
+	if err != nil {
+		c.initGate.RUnlock()
+		return nil, err
+	}
+	record, changed, err := c.confirm(ctx, principal, p, checks, wsDir, wsDev, wsIno)
+	c.initGate.RUnlock()
 	if err != nil {
 		return nil, err
 	}
@@ -494,11 +507,51 @@ func cp1SafeFaultSummary(revise bool, stage cp1FaultStage) string {
 	}
 }
 
+// readAgreementChecks captures the selected proposal while holding the card
+// lock, then compares its immutable Git inputs without holding that lock.
+func (c *ControlPlane) readAgreementChecks(
+	ctx context.Context, owner, changeID, requestRevision, workspace string,
+) (agreementChecks, error) {
+	c.mu.RLock()
+	record, err := c.ownedCardWorkflow(owner, changeID)
+	if err != nil {
+		c.mu.RUnlock()
+		return agreementChecks{}, err
+	}
+	selected, err := studioRevisionAt(&record, &requestRevision)
+	if err != nil || !selected.isLatest || selected.subjectKind != "proposal" {
+		c.mu.RUnlock()
+		return agreementChecks{}, nil
+	}
+	revision := selected.revision
+	workflow, err := record.revisionWorkflow(revision)
+	if err != nil {
+		c.mu.RUnlock()
+		return agreementChecks{}, err
+	}
+	programs, err := c.bindAgreementPrograms(owner, revision, workflow)
+	c.mu.RUnlock()
+	if err != nil {
+		return agreementChecks{}, err
+	}
+	programs, err = c.checkAgreementPrograms(ctx, programs, revision)
+	if err != nil {
+		return agreementChecks{}, err
+	}
+	checks := agreementChecks{programs: programs}
+	if revision.reviewsDependencies() {
+		checks.dependencies = c.checkAgreementDependencies(ctx, workspace, revision, record.designCommit)
+	}
+	return checks, nil
+}
+
 // confirm saves the exact agreement while holding the Change Card lock.
+// checked holds the Git results, which apply only to the same saved inputs.
 func (c *ControlPlane) confirm(
 	ctx context.Context,
 	principal Principal,
 	p *genhighbay.ConfirmIntentPayload,
+	checked agreementChecks,
 	wsDir string,
 	wsDev, wsIno uint64,
 ) (storedChangeCard, bool, error) {
@@ -549,6 +602,15 @@ func (c *ControlPlane) confirm(
 		return storedChangeCard{}, false, err
 	}
 	base.evaluation.workflow = workflow
+	if adopting || record.card.Status != StatusConfirmed {
+		programs, err := c.bindAgreementPrograms(record.owner, base, workflow)
+		if err != nil {
+			return storedChangeCard{}, false, err
+		}
+		if err := checked.programs.admit(programs); err != nil {
+			return storedChangeCard{}, false, err
+		}
+	}
 	baseline, err := c.studioAgreementBaseline(ctx, record, base, adopting)
 	if err != nil {
 		return storedChangeCard{}, false, err
@@ -569,7 +631,7 @@ func (c *ControlPlane) confirm(
 	}
 	if p.WaiveReviewID != nil && !p.WaiveSkeptic {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(
-			"waive_review_id requires an explicit waiver. Choose Agree without review or submit Agreement without a waiver.",
+			"waive_review_id requires an explicit waiver. Choose Agree without the Skeptic’s review or omit the review ID.",
 		))
 	}
 	forAgreement := base
@@ -627,8 +689,16 @@ func (c *ControlPlane) confirm(
 	}
 	if p.WaiveSkeptic && (p.WaiveReviewID == nil || string(*p.WaiveReviewID) != base.skepticPass.ReviewID) {
 		return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
-			"the requested waiver does not match the proposal's current review. Reopen the proposal before agreeing without review.",
+			"the requested waiver does not match the proposal's current review. Reopen the proposal before agreeing without the Skeptic’s review.",
 		))
+	}
+	if existing.Status == StatusNeedsConfirmation && base.reviewsDependencies() {
+		review, keepsPrior, err := checked.dependencies.admit(base, record.designCommit, baseline.recoversDroppedAgreement)
+		if err != nil {
+			return storedChangeCard{}, false, err
+		}
+		base.dependencyReview = review
+		baseline.recoversDroppedAgreement = keepsPrior
 	}
 	if err := validateAmbiguityAnswers(existing.Ambiguities, p.Answers); err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
@@ -761,6 +831,7 @@ func (c *ControlPlane) confirm(
 		store:                c.cards,
 		designCommit:         base.designCommit,
 		designDeps:           maps.Clone(base.designDeps),
+		dependencyReview:     base.dependencyReview,
 		stories:              cloneStorySummaries(base.stories),
 		architecture:         base.architecture,
 		architectureDigest:   base.architectureDigest,

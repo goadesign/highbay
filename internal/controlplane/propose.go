@@ -109,7 +109,14 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 			return nil, err
 		}
 	}
-	authored, _ := splitAuthoredAndManifests(snapshot.files, snapshot.entryDir)
+	authored, manifests := splitAuthoredAndManifests(snapshot.files, snapshot.entryDir)
+	var dependencyReview *savedDependencyReview
+	if snapshot.systemEval != nil && snapshot.madeFrom != nil {
+		dependencyReview, err = compareProposalDependencies(ctx, c.currentWorkspaceDir(), snapshot.madeFrom, manifests)
+		if err != nil {
+			return nil, genhighbay.MakeUnprocessable(err)
+		}
+	}
 
 	var baselineCommit string
 	var baselineDesign preparedDesignCommit
@@ -134,6 +141,17 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	preparedArchitecture, err := c.prepareProposalArchitecture(
 		ctx, architectureTarget, baselineEval, originalRules, nil, snapshot,
 	)
+	if err != nil {
+		return nil, err
+	}
+
+	c.mu.RLock()
+	work, err := c.cards.classifyArchitectureBrief(brief, storedChangeCard{})
+	c.mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	snapshot.permission, err = c.readProposalPermission(ctx, brief, work, card.BasedOn, snapshot, true)
 	if err != nil {
 		return nil, err
 	}
@@ -226,9 +244,10 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		card.SkepticStatus = new(skepticStatus)
 		card.SkepticFindings = []*genhighbay.SkepticFinding{}
 	}
-	rev, err := computeRevisionWithArchitecture(
+	rev, err := computeCanonicalRevisionWithEvidence(
 		card, principal.ID, designCommit, snapshot.designDeps,
-		canonicalStorySummariesFromItems(card.Stories), nil, architectureReview.revisionIdentity(baselineCommit),
+		canonicalStorySummariesFromItems(card.Stories), nil, dependencyReview,
+		architectureReview.revisionIdentity(baselineCommit),
 	)
 	if err != nil {
 		unlockLocks()
@@ -255,6 +274,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		owner:                principal.ID,
 		designCommit:         designCommit,
 		designDeps:           snapshot.designDeps,
+		dependencyReview:     dependencyReview,
 		stories:              snapshot.stories,
 		architecture:         snapshot.architecture,
 		systemEval:           snapshot.systemEval,

@@ -560,12 +560,12 @@ expect(page.doc.body.textContent.includes("The independent review is incomplete.
 
 if (input.defects > 0) {
   expect(page.doc.body.textContent.includes("The Skeptic needs to recheck 4 repairs"), "the four repairs were not assigned to the Skeptic");
-  expect(!findButton("Agree without review"), "unproved repairs allowed an early Agreement");
+  expect(!findButton("Agree without the Skeptic’s review"), "unproved repairs allowed an early Agreement");
   findButton("4 review findings").click();
   await until(() => page.doc.body.textContent.includes("The Skeptic needs to recheck this repair."),
     "the review record lost its assigned recheck state");
 } else {
-  expect(findButton("Agree without review"), "the zero-defect proposal lost its explicit waiver");
+  expect(findButton("Agree without the Skeptic’s review"), "the zero-defect proposal lost its explicit waiver");
 }
 const architecture = page.$$('nav[aria-label="Design studio"] a').find((link) => link.textContent === "Architecture");
 expect(architecture, "Architecture was not available");
@@ -626,7 +626,7 @@ expect(page.doc.body.textContent.includes(input.defects > 0
   ? "Waiting for the Skeptic to recheck 4 repairs" : "Waiting for the Skeptic."),
   "the accepted retry gave no progress status");
 if (input.defects === 0) {
-  expect(findButton("Agree without review"), "the waiting proposal lost its explicit waiver");
+  expect(findButton("Agree without the Skeptic’s review"), "the waiting proposal lost its explicit waiver");
 }
 await control(origin, "act", { key: "submit current review" });
 

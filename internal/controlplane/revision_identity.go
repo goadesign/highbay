@@ -61,6 +61,8 @@ type (
 		// DesignDeps is the sorted slice of transitive design dependency digests,
 		// omitted when empty so pre-cutover fixtures retain exact digests.
 		DesignDeps []canonicalDepPair `json:"design_deps,omitempty"`
+		// DependencyReview binds both versions of each visibly changed manifest.
+		DependencyReview *savedDependencyReview `json:"dependency_review,omitempty"`
 		// BasedOn identifies the earlier exact agreements implemented by this design.
 		BasedOn []changeRevision `json:"based_on,omitempty"`
 		// Stories is the ordered slice of evaluated domain Stories adopted for
@@ -113,19 +115,23 @@ func computeCanonicalRevisionWithStories(
 	stories []designeval.StorySummary,
 	decisionAnswers []*genhighbay.DecisionAnswerState,
 ) (string, error) {
-	return computeRevisionWithArchitecture(card, owner, designCommit, designDeps, stories, decisionAnswers, nil)
+	return computeCanonicalRevisionWithEvidence(card, owner, designCommit, designDeps, stories, decisionAnswers, nil, nil)
 }
 
-// computeRevisionWithArchitecture identifies the saved revision and the
-// architecture choice it offers or records, when applicable.
-func computeRevisionWithArchitecture(
+// computeCanonicalRevisionWithEvidence also binds any changed dependency
+// manifest versions and the architecture choice the owner's Agreement covers.
+func computeCanonicalRevisionWithEvidence(
 	card *genhighbay.ChangeCard,
 	owner, designCommit string,
 	designDeps map[string]string,
 	stories []designeval.StorySummary,
 	decisionAnswers []*genhighbay.DecisionAnswerState,
+	dependencyReview *savedDependencyReview,
 	architecture *architectureRevisionIdentity,
 ) (string, error) {
+	if dependencyReview != nil && len(dependencyReview.Files) == 0 {
+		dependencyReview = nil
+	}
 	stories = cloneStorySummaries(stories)
 	// Examples belong to the Studio evaluation, outside the Story summary
 	// hashed in request_revision.
@@ -173,6 +179,7 @@ func computeRevisionWithArchitecture(
 		Prompt:             card.Prompt,
 		DesignCommit:       designCommit,
 		DesignDeps:         deps,
+		DependencyReview:   dependencyReview,
 		BasedOn:            changeRevisions(card.BasedOn),
 		Stories:            stories,
 		Summary:            card.Summary,
@@ -201,7 +208,8 @@ func (record storedChangeCard) confirmedRevisionIdentity(
 	card *genhighbay.ChangeCard, base *storedRevision,
 	choices []*genhighbay.DecisionAnswerState, recoversDroppedAgreement bool,
 ) (string, error) {
-	if recoversDroppedAgreement && base.designCommit != record.designCommit {
+	if recoversDroppedAgreement && base.designCommit != record.designCommit &&
+		sameDependencyReview(base.dependencyReview, record.dependencyReview) {
 		// Compare the card terms independently of the Studio choices. The
 		// recovery gate has already checked the authored files and dependencies.
 		current, err := computeCanonicalRevisionWithStories(
@@ -220,8 +228,8 @@ func (record storedChangeCard) confirmedRevisionIdentity(
 			base.designCommit = record.designCommit
 		}
 	}
-	return computeRevisionWithArchitecture(
-		card, record.owner, base.designCommit, base.designDeps, base.stories, choices,
+	return computeCanonicalRevisionWithEvidence(
+		card, record.owner, base.designCommit, base.designDeps, base.stories, choices, base.dependencyReview,
 		base.architectureReview.revisionIdentity(base.baselineCommit),
 	)
 }

@@ -288,7 +288,7 @@ export function ProjectBuildBand({
           <div className="workspace-actions">
             <WorkspaceLink variant="accent" address={{ kind: "build", focus: "waiting-requests", expectedGroup: ready.key }}
               onNavigate={onNavigate}>
-              {ready.count === 1 ? "Review the ready request in Build" : `Review ${ready.count} ready requests in Build`}
+              {ready.count === 1 ? "Review request in Build" : `Review ${ready.count} requests in Build`}
             </WorkspaceLink>
           </div>
         )}
