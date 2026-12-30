@@ -145454,6 +145454,7 @@ var import_react95 = __toESM(require_react(), 1);
 
 var import_react94 = __toESM(require_react(), 1);
 
+var TRANSPORT_NAMES = { grpc: "gRPC", http: "HTTP", mcp: "MCP" };
 function buildDecisionDiagramPreview(snapshot, decision, option) {
 let topology = parseModelTopology(snapshot.model_json), elements = [], relationships = [], diffMarks = {}, highlighted = /* @__PURE__ */ new Set(), impactLines = [], addedElements = /* @__PURE__ */ new Set(), needsOwner = [], viewKey = option?.diagram_view_key, ownerKey = viewKey === void 0 ? void 0 : topology.systemKeyByView.get(viewKey), boxName = (key) => topology.elementNameByKey.get(key) ?? humanizeIdentifier(key), decisionFlow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key), streams = /* @__PURE__ */ new Map();
 for (let delta of option?.deltas ?? []) {
@@ -145478,6 +145479,7 @@ decisionFlow,
 snapshot,
 streams,
 inDraft: option.in_draft,
+deltas: option.deltas,
 boxName,
 freeKey,
 elements,
@@ -145550,6 +145552,12 @@ if (topology.viewElementKeys.get(key)?.has(elementKey))
 return key;
 return currentViewKey;
 }
+function callArrows(topology, delta) {
+return topology.relationships.filter((arrow4) => arrow4.sourceKey === delta.target && arrow4.destinationKey === delta.detail && delta.operation !== void 0 && arrow4.calls.includes(delta.operation));
+}
+function wholeArrowMark(arrow4, op, deltas) {
+return !arrow4.carriesPulse && arrow4.calls.every((call) => deltas.some((delta) => delta.op === op && delta.target === arrow4.sourceKey && delta.detail === arrow4.destinationKey && delta.operation === call && (op === "removes_call" || delta.transport === arrow4.transport))) ? op === "adds_call" ? "added" : "removed" : "changed";
+}
 function applyDelta(delta, index2, ctx) {
 let {
 topology,
@@ -145558,6 +145566,7 @@ decisionFlow,
 snapshot,
 streams,
 inDraft,
+deltas,
 boxName,
 freeKey,
 elements,
@@ -145594,15 +145603,19 @@ diffMarks[delta.target] = "removed", highlighted.add(delta.target), impactLines.
 break;
 }
 case "adds_call": {
-let dest = delta.detail ?? "";
-if (dest !== "") {
+let dest = delta.detail ?? "", existing = callArrows(topology, delta).filter((arrow4) => arrow4.transport === delta.transport);
+if (existing.length > 0) {
+for (let arrow4 of existing)
+diffMarks[arrow4.key] = wholeArrowMark(arrow4, delta.op, deltas), highlighted.add(arrow4.key);
+highlighted.add(delta.target), highlighted.add(dest);
+} else if (dest !== "") {
 let relKey = freeKey("proposed-call-".concat(index2, "-").concat(delta.target, "-").concat(dest));
 relationships.push({
 key: relKey,
 sourceKey: delta.target,
 destinationKey: dest,
 description: delta.summary ?? delta.operation ?? "Calls",
-technology: delta.transport?.toUpperCase()
+technology: delta.transport === void 0 ? void 0 : TRANSPORT_NAMES[delta.transport]
 }), diffMarks[relKey] = "added", highlighted.add(relKey), highlighted.add(delta.target), highlighted.add(dest);
 } else
 highlighted.add(delta.target);
@@ -145610,14 +145623,22 @@ let opLabel = delta.operation === void 0 ? "" : " (".concat(delta.operation, ")"
 impactLines.push(delta.summary ?? "Adds call ".concat(boxName(delta.target)).concat(destLabel).concat(opLabel));
 break;
 }
-case "changes_call":
+case "changes_call": {
+let dest = delta.detail ?? "", arrows = callArrows(topology, delta), named = arrows.filter((arrow4) => arrow4.transport === delta.transport), transports = [...new Set(arrows.map((arrow4) => arrow4.transport))], changed = named.length > 0 ? named : transports.length === 1 ? arrows : [];
+highlighted.add(delta.target), highlighted.add(dest);
+for (let arrow4 of changed)
+diffMarks[arrow4.key] = "changed", highlighted.add(arrow4.key);
+let today = transports.map((item) => item === void 0 ? "a transport it doesn\u2019t name" : TRANSPORT_NAMES[item] ?? item), call = [delta.operation, delta.transport === void 0 ? void 0 : TRANSPORT_NAMES[delta.transport]].filter((part) => part !== void 0).join(", "), note = arrows.length === 0 ? ". The design doesn\u2019t list this call." : changed.length === 0 ? ". Today the design makes this call over ".concat(new Intl.ListFormat("en").format(today), ".") : "";
+impactLines.push(delta.summary ?? "Changes call ".concat(boxName(delta.target), " \u2192 ").concat(boxName(dest), " (").concat(call, ")").concat(note));
+break;
+}
 case "removes_call": {
-let mark = delta.op === "removes_call" ? "removed" : "changed", dest = delta.detail ?? "";
-highlighted.add(delta.target), dest !== "" && highlighted.add(dest);
-for (let rel of topology.relationships)
-rel.sourceKey === delta.target && (dest === "" || rel.destinationKey === dest) && (diffMarks[rel.key] = mark, highlighted.add(rel.key));
-let verb = mark === "removed" ? "Removes call" : "Changes call", destLabel = dest === "" ? "" : " \u2192 ".concat(boxName(dest));
-impactLines.push(delta.summary ?? "".concat(verb, " ").concat(boxName(delta.target)).concat(destLabel));
+let dest = delta.detail ?? "", arrows = callArrows(topology, delta);
+highlighted.add(delta.target), highlighted.add(dest);
+for (let arrow4 of arrows)
+diffMarks[arrow4.key] = wholeArrowMark(arrow4, delta.op, deltas), highlighted.add(arrow4.key);
+let note = arrows.length === 0 ? ". The design doesn\u2019t list this call." : "";
+impactLines.push(delta.summary ?? "Removes call ".concat(boxName(delta.target), " \u2192 ").concat(boxName(dest), " (").concat(delta.operation, ")").concat(note));
 break;
 }
 case "adds_stream": {
@@ -145663,7 +145684,9 @@ edgeKey !== void 0 && existingKeys.add(edgeKey), edgeID !== void 0 && edgeKey !=
 key: edgeKey,
 sourceId,
 destId,
-description: typeof edge.description == "string" ? edge.description : void 0
+transport: typeof edge.transport == "string" && edge.transport !== "" ? edge.transport : void 0,
+calls: Array.isArray(edge.calls) ? edge.calls.filter((call) => typeof call == "string") : [],
+carriesPulse: [edge.publishes, edge.subscribes, edge.dispatches, edge.processes].some((uses) => Array.isArray(uses) && uses.length > 0)
 });
 }
 };
@@ -145677,12 +145700,11 @@ if (isRecord2(container) && (collect(container), Array.isArray(container.compone
 for (let component of container.components) isRecord2(component) && collect(component);
 }
 }
-for (let rel of rawRels)
+for (let { sourceId, destId, ...rel } of rawRels)
 relationships.push({
-key: rel.key,
-sourceKey: keyByID.get(rel.sourceId) ?? rel.sourceId,
-destinationKey: keyByID.get(rel.destId) ?? rel.destId,
-description: rel.description
+...rel,
+sourceKey: keyByID.get(sourceId) ?? sourceId,
+destinationKey: keyByID.get(destId) ?? destId
 });
 if (isRecord2(design.views)) {
 for (let list2 of Object.values(design.views))

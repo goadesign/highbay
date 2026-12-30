@@ -18108,8 +18108,8 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     model_json: JSON.stringify({
       model: { softwareSystems: [{ id: "shop", name: "Shop", containers: [
         { id: "c1", key: "billing", name: "Web Client", relationships: [
-          { id: "proposed-call-3-billing-orders", key: "reads", sourceId: "c1", destinationId: "c2" },
-          { id: "r2", key: "proposed-call-10-billing-refunds", sourceId: "c1", destinationId: "c2" },
+          { id: "proposed-call-3-billing-orders", key: "reads", sourceId: "c1", destinationId: "c2", transport: "grpc", calls: ["read_bill"] },
+          { id: "r2", key: "proposed-call-10-billing-refunds", sourceId: "c1", destinationId: "c2", transport: "http", calls: ["list_refunds"] },
         ] }, { id: "c2", key: "billing-api", name: "Billing Server" },
       ] }] },
       views: { containerViews: [{ key: "opt", softwareSystemId: "shop", elements: [{ id: "c1" }] }] },
@@ -18129,8 +18129,8 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       { op: "changes_container", target: "billing" },
       { op: "removes_container", target: "billing-api" },
       { op: "adds_call", target: "billing", detail: "orders", transport: "http", operation: "create_order" },
-      { op: "changes_call", target: "billing", detail: "billing-api" },
-      { op: "removes_call", target: "billing", detail: "billing-api" },
+      { op: "changes_call", target: "billing", detail: "billing-api", transport: "grpc", operation: "read_bill" },
+      { op: "removes_call", target: "billing", detail: "billing-api", operation: "list_refunds" },
       { op: "adds_stream", target: "billing", detail: "invoice.sent" },
       { op: "adds_stream", target: "billing", detail: "invoice.paid" },
       { op: "adds_stream", target: "billing-api", detail: "refund.sent" },
@@ -18140,7 +18140,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   });
   assert.deepEqual([...sharedKeys.impactLines], [
     "Adds service Ledger", "Changes Web Client", "Removes Billing Server", "Adds call Web Client → Orders (create_order)",
-    "Changes call Web Client → Billing Server", "Removes call Web Client → Billing Server", "Adds event stream Billing with topics invoice.sent and invoice.paid", "Adds topic refund.sent to event stream Billing Api",
+    "Changes call Web Client → Billing Server (read_bill, gRPC)", "Removes call Web Client → Billing Server (list_refunds)", "Adds event stream Billing with topics invoice.sent and invoice.paid", "Adds topic refund.sent to event stream Billing Api",
     "Moves Invoicing to Web Client", "Adds call Web Client → Refunds",
     "This preview can’t draw the call from Web Client to Orders because Orders isn’t in the model yet.",
     "This preview can’t draw the call from Web Client to Refunds because Refunds isn’t in the model yet.",
@@ -18154,6 +18154,48 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   for (const arrow of sharedKeys.proposed.relationships) {
     assert.ok(!savedArrows.includes(arrow.key), "a new call never takes a saved arrow's key or ID");
     assert.equal(sharedKeys.diffMarks[arrow.key], "added");
+  }
+  // Several arrows can join two boxes, and other boxes can make the same call. Only the arrow that makes the named call is marked.
+  const web = (key, transport, calls, uses = {}) => ({ id: `id-${key}`, key, sourceId: "web", destinationId: "crm", transport, calls, ...uses });
+  const callModel = JSON.stringify({ model: { softwareSystems: [{ id: "shop", name: "Shop", containers: [
+    { id: "web", name: "Web", relationships: [
+      web("reads", "http", ["get_customer"]), web("saves", "http", ["save_note"]),
+      web("finds-http", "http", ["find_order"]), web("finds-grpc", "grpc", ["find_order"]),
+      web("cases", "http", ["open_case", "close_case"]),
+      web("receipts", "http", ["send_receipt"], { publishes: [{ stream: "orders", topics: ["order.paid"] }] }),
+      web("undeclared"), { ...web("reads-ledger", "http", ["get_customer"]), destinationId: "ledger" },
+    ] },
+    { id: "app", name: "App", relationships: [{ ...web("app-reads", "http", ["get_customer"]), sourceId: "app" }] },
+    { id: "crm", name: "CRM" }, { id: "ledger", name: "Ledger" },
+  ] }] } });
+  const change = (operation, transport) => ({ op: "changes_call", target: "web", detail: "crm", operation, transport });
+  const remove = (operation) => ({ op: "removes_call", target: "web", detail: "crm", operation });
+  const add = (operation, transport) => ({ op: "adds_call", target: "web", detail: "crm", operation, transport });
+  for (const [name, deltas, marks, lines, drawn = 0] of [
+    ["the call moves to another transport", [change("get_customer", "grpc")], { reads: "changed" },
+      ["Changes call Web → CRM (get_customer, gRPC)"]],
+    ["the call already uses the named transport beside another", [change("find_order", "grpc")], { "finds-grpc": "changed" },
+      ["Changes call Web → CRM (find_order, gRPC)"]],
+    ["nothing says which of two transports changes", [change("find_order", "mcp")], {},
+      ["Changes call Web → CRM (find_order, MCP). Today the design makes this call over HTTP and gRPC."]],
+    ["the arrow's only call goes", [remove("save_note")], { saves: "removed" }, ["Removes call Web → CRM (save_note)"]],
+    ["another call stays on the arrow", [remove("open_case")], { cases: "changed" }, ["Removes call Web → CRM (open_case)"]],
+    ["every call on the arrow goes", [remove("open_case"), remove("close_case")], { cases: "removed" },
+      ["Removes call Web → CRM (open_case)", "Removes call Web → CRM (close_case)"]],
+    ["events stay on the arrow", [remove("send_receipt")], { receipts: "changed" }, ["Removes call Web → CRM (send_receipt)"]],
+    ["the design has no such call", [remove("merge_customer")], {},
+      ["Removes call Web → CRM (merge_customer). The design doesn’t list this call."]],
+    ["the draft already has the added call", [add("save_note", "http")], { saves: "added" }, ["Adds call Web → CRM (save_note)"]],
+    ["the arrow had another call before the option", [add("open_case", "http"), add("close_case", "grpc")], { cases: "changed" },
+      ["Adds call Web → CRM (open_case)", "Adds call Web → CRM (close_case)"], 1],
+    ["the added call is new on its transport", [add("save_note", "grpc")], {}, ["Adds call Web → CRM (save_note)"], 1],
+  ]) {
+    const preview = deltasMod.buildDecisionDiagramPreview(
+      { ...snap, model_json: callModel }, decision, { label: name, in_draft: false, deltas },
+    );
+    const proposed = new Set([...preview.proposed.relationships].map((arrow) => arrow.key));
+    assert.deepEqual(Object.fromEntries(Object.entries(preview.diffMarks).filter(([key]) => !proposed.has(key))), marks, name);
+    assert.deepEqual([[...preview.impactLines], proposed.size], [lines, drawn], name);
   }
   const topicOnly = (inDraft) => deltasMod.buildDecisionDiagramPreview(
     { ...snap, pulse_streams: [{ key: "svc-billing", topics: {} }] }, decision,

@@ -323,22 +323,10 @@ func optionDiagramScope(
 			}
 		case "changes_container", "removes_container":
 			scope.addNode(index.nodes[delta.Target].id)
-		case "adds_call":
+		case "adds_call", "changes_call", "removes_call":
 			scope.addNode(index.nodes[delta.Target].id)
 			if dest := studioValue(delta.Detail); dest != "" {
 				scope.addNode(index.nodes[dest].id)
-			}
-		case "changes_call", "removes_call":
-			sourceID := index.nodes[delta.Target].id
-			scope.addNode(sourceID)
-			if dest := studioValue(delta.Detail); dest != "" {
-				scope.addNode(index.nodes[dest].id)
-			} else if sourceID != "" {
-				for _, edge := range index.edges {
-					if edge.SourceID == sourceID {
-						scope.addEdge(edge)
-					}
-				}
 			}
 		case "adds_stream":
 			// No contract ties a stream's key to a Model box, so a box with that
