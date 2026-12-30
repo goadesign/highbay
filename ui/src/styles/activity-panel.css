@@ -37,6 +37,9 @@ body:has(#highbay-workspace-view > .workspace-activity-panel) {
   --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-activity-h) - var(--s6));
 }
 
+/* With the Agents panel open the stage scrolls on its own, so its height is the space its panes have. */
+#highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) > main { --stage-avail-h: var(--stage-h); }
+
 #highbay-workspace-view [data-proposal-arrival] {
   scroll-margin-block-end: calc(var(--workspace-activity-h) + var(--s2));
 }

@@ -151,6 +151,10 @@
   --answer-editor-clearance: 0px;
   --activity-panel-w: 384px;
   --select-opening-height: 380px;
+  /* The padding a page keeps below its content. A pane that follows the scroll reaches into it. */
+  --stage-end-space: 48px;
+  /* The stage's own height (stage.tsx), below every header and notice and above the Agents panel. */
+  --stage-h: 100dvh;
   --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
   --dock-default-height: min(300px, 60dvh);
   --dock-preferred-height: initial;

@@ -3,10 +3,6 @@
   --sticky-top: 0px;
 }
 
-#highbay-workspace-view:has(> .ui-dock[data-state="open"]:not([hidden])) > main {
-  --stage-avail-h: calc(100cqb - var(--topbar-h) - var(--workspace-dock-h));
-}
-
 .ui-dock {
   position: relative;
   /* The stage above shrinks first. In a window too short for the stage's

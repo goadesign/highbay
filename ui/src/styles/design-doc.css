@@ -2,13 +2,15 @@
    symbol chips, inline editor, and design updates drawer (ported from DDD design-doc.css). */
 
 .doc-stage {
-  padding: 20px var(--design-tab-inset) 48px;
+  --stage-end-space: 48px;
+  padding: 20px var(--design-tab-inset) var(--stage-end-space);
 }
 
 .doc-nav {
   position: sticky;
   inset-block-start: calc(var(--sticky-top) + 16px);
   max-block-size: calc(var(--stage-avail-h) - 32px);
+  margin-block-end: calc(16px - var(--stage-end-space));
   overflow-y: auto;
   display: grid;
   min-inline-size: 0;
