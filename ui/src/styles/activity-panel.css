@@ -31,8 +31,10 @@ body:has(#highbay-workspace-view > .workspace-activity-panel) {
 }
 
 #highbay-workspace-view > main {
-  /* Keep the last stage content clear of the floating box and its bottom inset. */
+  /* Keep the last stage content clear of the floating box and its bottom inset.
+     Panes that fill the height stop at the same line. */
   margin-block-end: calc(var(--workspace-activity-h) + var(--s6));
+  --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-activity-h) - var(--s6));
 }
 
 #highbay-workspace-view [data-proposal-arrival] {
@@ -673,7 +675,10 @@ body:has(#highbay-workspace-view > .workspace-activity-panel) {
     box-shadow: var(--shadow-dock);
   }
 
-  #highbay-workspace-view > main { margin-block-end: 0; }
+  #highbay-workspace-view > main {
+    margin-block-end: 0;
+    --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-activity-h));
+  }
 }
 
 @media (min-width: 601px) and (width < 1360px) {
