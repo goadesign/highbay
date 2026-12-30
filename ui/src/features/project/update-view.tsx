@@ -214,6 +214,7 @@ export function ReloadDraftDialog({ draft, onClose, onReload }: {
     draft.checkRequest ? "Check whether Highbay saved your last request before you reload." : "",
     draft.words === "" ? "" : "Copy the selected text before reloading.",
     draft.files.length === 0 ? "" : "Attach these files again before sending.",
+    draft.arrangement ? "Your latest diagram arrangement is only kept in this tab. Reloading loses it." : "",
   ].filter(Boolean).join(" ");
   const title = draft.files.length > 0 ? "Reload with selected files?"
     : draft.checkRequest ? "Reload before checking your request?"
@@ -228,14 +229,13 @@ export function ReloadDraftDialog({ draft, onClose, onReload }: {
   }
 
   return (
-    <ModalDialog id="highbay-update-reload-confirmation" open title={title} description={description || undefined}
+    <ModalDialog id="highbay-update-reload-confirmation" open title={title} description={description}
       initialFocus={draft.words === "" ? undefined : draftField}
       onClose={onClose}
       footer={<>
         <Button variant="primary" onClick={onClose}>Keep editing</Button>
         <Button variant="secondary" onClick={onReload}>Reload</Button>
       </>}>
-      {draft.arrangement ? <p>Your latest diagram arrangement is only kept in this tab. Reloading loses it.</p> : null}
       {draft.words === "" ? null : <>
         <CopyRecoveryText label="Unsent text" text={draft.words} fieldRef={draftField} />
         <div className="workspace-actions">

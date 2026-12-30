@@ -614,3 +614,11 @@
 @media (prefers-reduced-motion: reduce) {
   .technical-details .icon { transition: none; }
 }
+
+/* The Reload dialog shows unsent text whole up to a limit, then scrolls it. */
+#highbay-update-reload-confirmation .highbay-modal-body { display: grid; align-content: start; gap: var(--s3); }
+#highbay-update-reload-confirmation .ui-textarea { field-sizing: content; max-block-size: min(10lh, 32dvh); resize: none; }
+
+/* A reload question with no text or files to show is complete in its header. */
+#highbay-update-reload-confirmation .highbay-modal-body:empty { display: none; }
+#highbay-update-reload-confirmation .highbay-modal-body:empty + .highbay-modal-footer { border-block-start: 0; }

@@ -32319,9 +32319,14 @@ test("the reload warning says when a diagram arrangement would be lost", async (
       draft: { words: "", checkRequest: false, ...draft }, onClose: () => {}, onReload: () => {},
     });
     try {
-      const text = rootElement.ownerDocument.body.textContent;
-      assert.ok(text.includes(title), title);
-      assert.equal(text.includes(lost), warns, JSON.stringify(draft));
+      // Assistive technology announces the title and description when the
+      // dialog takes focus, so the loss belongs in the description.
+      const page = rootElement.ownerDocument;
+      const dialog = page.querySelector("dialog");
+      const spoken = (attribute) => page.getElementById(dialog.getAttribute(attribute))?.textContent ?? "";
+      assert.equal(spoken("aria-labelledby"), title);
+      assert.equal(spoken("aria-describedby").includes(lost), warns, JSON.stringify(draft));
+      assert.equal(dialog.textContent.split(lost).length - 1, warns ? 1 : 0, "the dialog repeats the loss");
     } finally { await cleanup(); }
   }
 });

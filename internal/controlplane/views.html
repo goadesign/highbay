@@ -2122,6 +2122,22 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       transition: none;
     }
   }
+  #highbay-update-reload-confirmation .highbay-modal-body {
+    display: grid;
+    align-content: start;
+    gap: var(--s3);
+  }
+  #highbay-update-reload-confirmation .ui-textarea {
+    field-sizing: content;
+    max-block-size: min(10lh, 32dvh);
+    resize: none;
+  }
+  #highbay-update-reload-confirmation .highbay-modal-body:empty {
+    display: none;
+  }
+  #highbay-update-reload-confirmation .highbay-modal-body:empty + .highbay-modal-footer {
+    border-block-start: 0;
+  }
 }
 
 @layer primitives {
@@ -126997,7 +127013,8 @@ function ReloadDraftDialog({ draft, onClose, onReload }) {
 let draftField = (0, import_react35.useRef)(null), [copyStatus, setCopyStatus] = (0, import_react35.useState)(), description = [
 draft.checkRequest ? "Check whether Highbay saved your last request before you reload." : "",
 draft.words === "" ? "" : "Copy the selected text before reloading.",
-draft.files.length === 0 ? "" : "Attach these files again before sending."
+draft.files.length === 0 ? "" : "Attach these files again before sending.",
+draft.arrangement ? "Your latest diagram arrangement is only kept in this tab. Reloading loses it." : ""
 ].filter(Boolean).join(" "), title = draft.files.length > 0 ? "Reload with selected files?" : draft.checkRequest ? "Reload before checking your request?" : draft.words !== "" ? "Reload with unsent text?" : "Reload and lose the diagram arrangement?";
 async function copyDraft(opener) {
 let previousFocus = opener.ownerDocument.activeElement, copied = await writeClipboardText(draft.words);
@@ -127009,7 +127026,7 @@ ModalDialog,
 id: "highbay-update-reload-confirmation",
 open: !0,
 title,
-description: description || void 0,
+description,
 initialFocus: draft.words === "" ? void 0 : draftField,
 onClose,
 footer: /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(import_jsx_runtime58.Fragment, { children: [
@@ -127017,7 +127034,6 @@ footer: /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(import_jsx_runtime58.Frag
 /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(Button, { variant: "secondary", onClick: onReload, children: "Reload" })
 ] }),
 children: [
-draft.arrangement ? /* @__PURE__ */ (0, import_jsx_runtime58.jsx)("p", { children: "Your latest diagram arrangement is only kept in this tab. Reloading loses it." }) : null,
 draft.words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)(import_jsx_runtime58.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(CopyRecoveryText, { label: "Unsent text", text: draft.words, fieldRef: draftField }),
 /* @__PURE__ */ (0, import_jsx_runtime58.jsxs)("div", { className: "workspace-actions", children: [
