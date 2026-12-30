@@ -728,6 +728,7 @@ func TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints(t *testing.T) {
 
 		v0 := findView(t, snapshot.ModelJSON, *opts[0].DiagramViewKey)
 		assert.Equal(t, "orders", v0.SoftwareSystemID)
+		assert.Equal(t, "Option scope", v0.Title, "a view shared by several options must not carry one option's name")
 		assert.ElementsMatch(t, []string{"orders"}, elementIDs(v0))
 		assert.Empty(t, edgeIDs(v0))
 
