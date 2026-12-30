@@ -16400,6 +16400,20 @@ test("the proposal editor settles only the observed draft when a write is refuse
     current_answer: { seen_revision: "current", choice: { type: "custom_answer", value: "Immediately" } } };
   const route = { kind: "change", id: "change", proposal: { revision: "current" } };
   const noop = () => {};
+  const base = {
+    draftScope: "project", showEarlierDrafts: true, changeID: "change", draft: { choice: "", words: "" }, availability: "available",
+    revision: { summary: "Dispatch notices", status: "needs_confirmation", request_revision: "current",
+      earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
+    snapshot: { decisions: [{ key: "when", prompt, assessment: openDecisionAssessment, options: [] }], decision_answers: [],
+      decision_removals: [], flows: [], skeptic_findings: [], diagnostics: [], changes: [],
+      services_views: [], system_context_views: [], landscape_views: [] },
+    designUpdates: [], questionsToAnswer: new Set(["when"]), activeNote: null,
+    agreement: { state: "blocked", prominent: false, availability: "unavailable", buildEffect: "start_build",
+      includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
+      coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "change", revision: "current" } },
+    walkFlows: [], overviewAddress: route,
+    designAddress: () => route, onToggleReview: noop,
+  };
   const storageType = window.Storage.prototype;
   const store = storageType.setItem;
   try {
@@ -16424,19 +16438,7 @@ test("the proposal editor settles only the observed draft when a write is refuse
           await React.act(() => button.click());
         }
         try {
-          const props = {
-            draftScope: "project", showEarlierDrafts: true, changeID: "change", draft: { choice: "", words: "" }, availability: "available",
-            revision: { summary: "Dispatch notices", status: "needs_confirmation", request_revision: "current",
-              earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
-            snapshot: { decisions: [{ key: "when", prompt, assessment: openDecisionAssessment, options: [] }], decision_answers: [],
-              decision_removals: [], flows: [], skeptic_findings: [], diagnostics: [], changes: [],
-              services_views: [], system_context_views: [], landscape_views: [] },
-            designUpdates: [], questionsToAnswer: new Set(["when"]), activeNote: null,
-            agreement: { state: "blocked", prominent: false, availability: "unavailable", buildEffect: "start_build",
-              includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
-              coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "change", revision: "current" } },
-            walkFlows: [], overviewAddress: route,
-            designAddress: () => route, onNavigate: (next) => visits.push(next), onToggleReview: noop,
+          const props = { ...base, onNavigate: (next) => visits.push(next),
             onAnswer: async (_question, answer, _next, submitted) => {
               sent.push(answer.value);
               storageType.setItem = store;
@@ -16483,6 +16485,28 @@ test("the proposal editor settles only the observed draft when a write is refuse
         }
       });
     }
+    await t.test("an open preview has its column to itself", async () => {
+      storage.clear();
+      window.Element.prototype.scrollIntoView = noop;
+      const option = { key: "noon", label: "At noon", description: "", deltas: [{ op: "adds_confirmation", target: "send" }] };
+      const root = createRoot(document.getElementById("root"));
+      const press = (label) => React.act(() => Array.from(document.querySelectorAll("button"))
+        .find((item) => item.textContent.trim() === label).click());
+      const work = () => document.querySelector("#architect-work").closest(".stage-rail, .stage-lead").className;
+      try {
+        await React.act(() => root.render(React.createElement(ProposalView, { ...base, onNavigate: noop,
+          snapshot: { ...base.snapshot, decisions: [{ ...base.snapshot.decisions[0], options: [option] }] },
+          architectWork: React.createElement("div", { id: "architect-work" }, "Updating the design") })));
+        assert.equal(work(), "stage-rail");
+        await press("See what changes");
+        assert.equal(document.querySelector(".stage-rail > .overview-pane") !== null, true);
+        assert.equal(work(), "stage-lead", "the preview would cover the Architect's work as it follows the scroll");
+        await press("Back to flow");
+        assert.equal(work(), "stage-rail");
+      } finally {
+        await React.act(() => root.unmount());
+      }
+    });
   } finally {
     Object.assign(globalThis, previous);
     window.close();

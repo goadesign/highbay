@@ -3252,6 +3252,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .stage-rail:has(> .overview-pane) {
     align-self: stretch;
+    margin-block-end: -56px;
   }
   .section-heading {
     display: flex;
@@ -3416,6 +3417,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .workspace-main[data-layout=split] {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--s7);
+    }
+    .workspace-main[data-layout=split] > .stage-rail {
+      margin-block-end: 0;
     }
     .workspace-main[data-layout=split]:has([data-primary-decision=true]) > .stage-rail {
       order: -1;
@@ -151331,7 +151335,7 @@ return shown2.saveProblem === "clear_storage" || hasProposalAnswerDraft(shown2);
 }), nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key)), activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? questions.find(({ key }) => {
 let shown2 = loadDraft(answerStorage(key));
 return shown2.conflict?.decision_key === key || shown2.saveProblem === "clear_storage";
-})?.key ?? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), questionIdentity = JSON.stringify([changeID, revision.request_revision, activeQuestionKey]), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = !(showInlineStepper && activeQuestion?.agreedObligations !== void 0) && (decisionKey === void 0 || !removingQuestion) ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, questionFlowKey = activeQuestion?.decision?.flow_key, questionFlow = questionFlowKey === void 0 ? void 0 : snapshot.flows.find((item) => item.key === questionFlowKey), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
+})?.key ?? nextQuestion?.key : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key), showInlineStepper = activeQuestionKey !== void 0, activeQuestion = questions.find((item) => item.key === activeQuestionKey), questionIdentity = JSON.stringify([changeID, revision.request_revision, activeQuestionKey]), removingQuestion = activeQuestion?.removal !== void 0 || activeQuestion?.earlierAnswerReview?.change === "removed", readAgreed = !(showInlineStepper && activeQuestion?.agreedObligations !== void 0) && (decisionKey === void 0 || !removingQuestion) ? onOpenAgreed : void 0, previewOption = preview?.decision === activeQuestionKey ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option) : void 0, previewOpen = previewOption !== void 0, previewBeside = previewOpen && !narrow, questionFlowKey = activeQuestion?.decision?.flow_key, questionFlow = questionFlowKey === void 0 ? void 0 : snapshot.flows.find((item) => item.key === questionFlowKey), questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey), followingQuestion = questionIndex < 0 ? void 0 : unanswered[questionIndex + 1], skipQuestion = followingQuestion === void 0 ? void 0 : () => onDecision(followingQuestion.key), version2 = { kind: "proposal", revision: revision.request_revision }, qualifiers = flowTitleQualifiers(snapshot.flows, (item) => item.key), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap(
 (step, index2) => step.assumptions.map((text) => ({ text, flow: entry, step, index: index2 }))
 )), blockers = snapshot.agreement?.blockers ?? [], designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "architecture_evidence" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example"), designCheckBlockers = designChecks.length === 0 ? [] : [
 ...designChecks,
@@ -151940,7 +151944,7 @@ boundary === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)("se
 /* @__PURE__ */ (0, import_jsx_runtime138.jsx)("div", { className: "surface-card", children: boundary })
 ] }),
 receiptNotice === void 0 ? agreementLeads ? null : agreementBlock : questionCard === null ? receiptNotice : null,
-questionRail ? null : architectWork
+questionRail && !previewBeside ? null : architectWork
 ] }),
 detail !== void 0 || reviewOpen ? /* @__PURE__ */ (0, import_jsx_runtime138.jsx)("div", { className: "dp-slot", children: detailPane(previewOpen ? "the architecture impact" : questionRail && questionFlow !== void 0 ? questionFlow.title : "your request") }) : questionRail ? /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)(
 StageRail,
@@ -151964,7 +151968,7 @@ onNavigate,
 fallback: original
 }
 ),
-architectWork
+previewBeside ? null : architectWork
 ]
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(StageRail, { label: "Your request", children: /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)("div", { className: "req-card", children: [
