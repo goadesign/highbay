@@ -503,6 +503,53 @@ func TestSaveCurrentDesignLayoutRefuses(t *testing.T) {
 	}
 }
 
+// TestSaveCurrentDesignLayoutFileLimit saves beside another view whose
+// arrangement makes the merged file exactly as large as Highbay reads, and one
+// byte larger. The refused save leaves a file the page can still draw.
+func TestSaveCurrentDesignLayoutFileLimit(t *testing.T) {
+	t.Parallel()
+	layoutWith := func(padding int) string {
+		return `{"components":{"` + strings.Repeat("a", padding) + `":{"x":1,"y":2}}}`
+	}
+	for _, tc := range []struct {
+		name    string
+		size    int
+		refused bool
+	}{
+		{name: "the largest file", size: maxLayoutFileBytes},
+		{name: "one byte more", size: maxLayoutFileBytes + 1, refused: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			base, err := decodeStrictRawObject([]byte(layoutWith(1)))
+			require.NoError(t, err)
+			small, err := marshalPrettyMergedLayout(base, map[string]json.RawMessage{
+				"containers": json.RawMessage(`{"intake":{"x":120,"y":240}}`),
+			})
+			require.NoError(t, err)
+			f := newLayoutSaveFixture(t, layoutWith(1+tc.size-len(small)))
+			before := f.read(t)
+
+			_, err = f.cp.SaveCurrentDesignLayout(f.ctx, f.shown(t))
+			if tc.refused {
+				assertServiceError(t, err, "unprocessable")
+				assert.ErrorContains(t, err, "diagram/layout.json would be larger than 1 MiB")
+				assert.True(t, before == f.read(t), "the refused save changed the layout file")
+				assert.Empty(t, productionBuildGit(t, f.repo, "status", "--porcelain"))
+			} else {
+				require.NoError(t, err)
+				assert.Len(t, f.read(t), tc.size)
+			}
+
+			// The page can draw the file, and a smaller arrangement saves.
+			next := f.shown(t)
+			next.ViewLayoutJSON = `{"intake":{"x":7,"y":8}}`
+			_, err = f.cp.SaveCurrentDesignLayout(f.ctx, next)
+			require.NoError(t, err)
+		})
+	}
+}
+
 // TestSaveCurrentDesignLayoutConcurrentChanges changes the project between a
 // save's checks and its write. The other change stays, and the save reports
 // where it kept a second one. It sets package hooks, so it is not parallel.

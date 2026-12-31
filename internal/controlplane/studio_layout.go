@@ -172,6 +172,7 @@ func (c *ControlPlane) SaveDiagramLayout(
 // file is replaced. Git takes no part in that: a Git command can still move
 // HEAD between the last check and the replacement, and the arrangement is then
 // an uncommitted change in the new checkout.
+// A merged file larger than Highbay can read back is refused as well.
 func (c *ControlPlane) SaveCurrentDesignLayout(
 	ctx context.Context,
 	p *genhighbay.SaveCurrentDesignLayoutPayload,
@@ -257,6 +258,15 @@ func (c *ControlPlane) SaveCurrentDesignLayout(
 	merged, err := marshalPrettyMergedLayout(saved, map[string]json.RawMessage{viewKey: viewLayout})
 	if err != nil {
 		return nil, genhighbay.MakeUnprocessable(err)
+	}
+	// Every reader refuses a larger file, so writing one would hide the saved
+	// arrangements and block the next save.
+	if len(merged) > maxLayoutFileBytes {
+		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+			"The layout was not saved: diagram/layout.json would be larger than %d MiB, the most Highbay can read. "+
+				"The file and its other arrangements are unchanged. If it still lists diagrams that the project no longer has, "+
+				"delete those entries, reload Current design to read the smaller file, then save.",
+			maxLayoutFileBytes>>20))
 	}
 	preserved, err := publishDiagramLayout(project, shown, merged, sameCommit)
 	if err != nil {
