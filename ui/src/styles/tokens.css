@@ -134,6 +134,9 @@
   --dp-visibility: visible;
   --workspace-project-width: 760px;
   --workspace-wide-width: 1200px;
+  --workspace-question-width: 1240px;
+  /* The empty space at the right of a question that its option preview takes. */
+  --workspace-question-margin: 0px;
   /* The horizontal inset every design tab's content shares (flows,
      architecture, contracts, Goa source, design doc, stepper) and the
      project header above them, so the tabs cannot drift apart. */

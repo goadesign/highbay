@@ -3,7 +3,7 @@ import type { ModelViewerHandle } from "@goadesign/model-viewer";
 
 export const SEQUENCE_READING_SCALE = 0.75;
 export const C4_READING_SCALE = 0.78;
-export const READABLE_LABEL_SIZE = 12;
+const READABLE_LABEL_SIZE = 12;
 
 const EMBEDDED_PADDING = 6;
 
@@ -85,12 +85,24 @@ function clampFittedOffset(offset: number, minimum: number, maximum: number): nu
   return maximum < minimum ? (minimum + maximum) / 2 : Math.min(maximum, Math.max(minimum, offset));
 }
 
-// smallestDiagramLabel measures element names, relationship labels, and group
-// titles in screen pixels after the viewer lays out the SVG.
-export function smallestDiagramLabel(stage: HTMLElement): number {
-  const labels = stage.querySelectorAll<SVGTextElement>('text[data-field="name"], text[data-field="label"], g.group > text');
+// readingZoomFactor returns how much larger the drawing must be for a person to
+// read all its text, or undefined when names, types, descriptions, calls and
+// system titles are already readable. A small "Added" mark alone is no reason to
+// zoom, because the key and the list of changes say the same. A zoom makes it
+// readable too.
+export function readingZoomFactor(stage: HTMLElement): number | undefined {
+  const text = smallestTextSize(stage, 'g.node text, text[data-field="label"], g.group > text');
+  if (text >= READABLE_LABEL_SIZE) return undefined;
+  const marks = smallestTextSize(stage, "g:is(.mdl-badge, .mdl-diff-mark) text");
+  // A tenth of a pixel leaves room for rounding in the browser's SVG scale.
+  return (READABLE_LABEL_SIZE + 0.1) / Math.min(text, marks);
+}
+
+// smallestTextSize measures the matching text in screen pixels after the viewer
+// lays out the SVG. Nothing to measure is never too small.
+function smallestTextSize(stage: HTMLElement, selector: string): number {
   let smallest = Infinity;
-  for (const label of Array.from(labels)) {
+  for (const label of Array.from(stage.querySelectorAll<SVGTextElement>(selector))) {
     if (!label.textContent?.trim()) continue;
     const glyph = label.querySelector("tspan") ?? label;
     const transform = glyph.getScreenCTM();
@@ -152,7 +164,8 @@ export function newDiagramInteractionMark(current: DiagramInteractionMarks, prio
 
 // readingArea starts on the selected service, affected path, or a complete
 // connection at reading scale. An embedded preview without a selection or path
-// starts on its changes, and an option's preview always does. Large layouts remain scrollable around it.
+// starts on its changes. An option's preview does so too, and keeps doing so
+// when the person selects a part of the change. Large layouts remain scrollable around it.
 function readingArea(
   drawing: SVGGraphicsElement, sequence: boolean, width: number, height: number,
   embedded?: { minScale: number; drawingBox: DiagramBox },
@@ -169,8 +182,7 @@ function readingArea(
     return { focus: diagramBounds(world, [first]), context: diagramBounds(world, [first, ...endpoints]) };
   }
   const { selected, highlighted } = diagramInteractionMarks(drawing);
-  if (embedded !== undefined && selected.length === 0 &&
-    (highlighted.length === 0 || inOptionPreview(drawing))) {
+  if (embedded !== undefined && (inOptionPreview(drawing) || selected.length + highlighted.length === 0)) {
     const area = changedReadingArea(drawing, world, { width, height }, embedded.minScale, embedded.drawingBox);
     if (area !== undefined) return area;
   }
@@ -255,12 +267,15 @@ function spatialConnectionArea(
 
 // changedReadingArea frames an embedded preview's change at the largest scale
 // that keeps its text readable. It tries the whole drawing, then every change,
-// then the first change. Each change keeps both ends of its calls and the title
-// of the boundary drawn around each end. When the shapes don't fit, it keeps
-// their names and types, then leaves out the arrow, and in the smallest frames
-// the types too. An option can name a call without marking it as changed, and
-// that highlighted call then counts as the change here. Without either it tries
-// only the whole drawing. It returns undefined when none of these fit.
+// then the selected or first change. Each change keeps both ends of its calls
+// and the title of the boundary drawn around each end. When that doesn't fit,
+// titles that tell the ends apart matter more than whole shapes, and the title
+// of one boundary around both ends matters less. When the shapes don't fit
+// either, it keeps their names and types, then leaves out the arrow, and in the
+// smallest frames the types too. An option can name a call without marking it
+// as changed, and that highlighted call then counts as the change here. Without
+// either it tries only the whole drawing. It returns undefined when none of
+// these fit.
 function changedReadingArea(
   drawing: SVGGraphicsElement, world: DOMMatrix, frame: { width: number; height: number },
   minScale: number, drawingBox: DiagramBox,
@@ -287,7 +302,8 @@ export function changeReadingHeight(stage: HTMLElement, drawing: SVGGraphicsElem
 }
 
 // changeContexts lists what changedReadingArea tries to show, from the whole
-// drawing to the names and call text of the first change.
+// drawing to the names and call text of the selected change, or of the first
+// one. It lists nothing when the selection is not part of the change.
 function changeContexts(drawing: SVGGraphicsElement, world: DOMMatrix, drawingBox: DiagramBox): DiagramBox[] {
   const marked = drawing.querySelectorAll(
     ":is(g.node, g.edge):is(.mdl-proposed, .mdl-diff-added, .mdl-diff-changed, .mdl-diff-removed)",
@@ -297,22 +313,34 @@ function changeContexts(drawing: SVGGraphicsElement, world: DOMMatrix, drawingBo
     edge, ends: ["data-from", "data-to"].flatMap(attribute => diagramParticipant(drawing, edge, attribute) ?? []),
   })).filter(({ edge, ends }) => changed.has(edge) || ends.some(end => changed.has(end)));
   const loose = [...changed].filter(part => part.matches("g.node") && !calls.some(({ ends }) => ends.includes(part)));
-  const frameParts = (edges: Element[], nodes: Element[]) => {
+  const frameParts = (framed: typeof calls, others: Element[]) => {
+    const edges = framed.map(({ edge }) => edge);
+    const nodes = [...framed.flatMap(({ ends }) => ends), ...others];
     const titles = nodes.flatMap(node => boundaryTitle(drawing, node) ?? []);
+    // Titles tell the ends of a call apart unless one boundary holds both.
+    const crossesBoundary = framed.some(({ ends }) => new Set(ends.map(end => boundaryTitle(drawing, end))).size > 1);
     const badges = nodes.flatMap(node => diagramBadges(drawing, node));
     return [
       [...edges, ...nodes, ...badges, ...titles],
-      [...edges, ...nodes.flatMap(diagramWords), ...badges, ...titles],
+      ...(crossesBoundary ? [[...edges, ...nodes.flatMap(diagramWords), ...badges, ...titles]] : []),
+      [...edges, ...nodes, ...badges],
+      [...edges, ...nodes.flatMap(diagramWords), ...badges],
       [...edges.map(diagramLabel), ...nodes.flatMap(diagramWords)],
       [...edges.map(diagramLabel), ...nodes.map(diagramLabel)],
     ];
   };
-  const first = calls.find(({ edge }) => changed.has(edge)) ?? calls[0];
+  const { selected } = diagramInteractionMarks(drawing);
+  const selectedCall = calls.find(({ edge }) => selected.includes(edge)) ??
+    calls.find(({ ends }) => ends.some(end => selected.includes(end)));
+  const selectedNode = loose.find(node => selected.includes(node));
+  if (selected.length > 0 && selectedCall === undefined && selectedNode === undefined) return [];
+  const first = selectedNode !== undefined ? undefined
+    : selectedCall ?? calls.find(({ edge }) => changed.has(edge)) ?? calls[0];
   return changed.size === 0 ? [drawingBox] : [
     drawingBox,
     ...[
-      ...frameParts(calls.map(({ edge }) => edge), [...calls.flatMap(({ ends }) => ends), ...loose]),
-      ...(first === undefined ? frameParts([], loose.slice(0, 1)) : frameParts([first.edge], first.ends)),
+      ...frameParts(calls, loose),
+      ...(first === undefined ? frameParts([], selectedNode === undefined ? loose.slice(0, 1) : [selectedNode]) : frameParts([first], [])),
     ].map(parts => diagramBounds(world, parts)),
   ];
 }
@@ -357,6 +385,15 @@ function diagramWords(node: Element): Element[] {
   const name = diagramLabel(node);
   const type = name.nextElementSibling;
   return type?.matches("text:not([data-field])") ? [name, type] : [name];
+}
+
+// callEndNames returns the names of the two boxes a call runs between.
+export function callEndNames(call: Element): Element[] {
+  const drawing = call.closest<SVGGraphicsElement>("svg");
+  return drawing === null ? [] : ["data-from", "data-to"].flatMap(attribute => {
+    const end = diagramParticipant(drawing, call, attribute);
+    return end === null ? [] : [diagramLabel(end)];
+  });
 }
 
 // diagramParticipant resolves Model's endpoints within the owning SVG.
@@ -568,7 +605,7 @@ export function computeCenteredZoomLayout(params: {
 // scroll area has a size. It includes the scrollbars, which can take up space
 // only while the drawing overflows, so a fit from a zoomed view matches a fit
 // without scrollbars.
-export function diagramFrameSize(stage: HTMLElement, scroller: HTMLElement | null) {
+function diagramFrameSize(stage: HTMLElement, scroller: HTMLElement | null) {
   if (scroller === null || scroller.offsetWidth <= 0 || scroller.offsetHeight <= 0) {
     return { width: stage.clientWidth, height: stage.clientHeight };
   }
@@ -578,6 +615,11 @@ export function diagramFrameSize(stage: HTMLElement, scroller: HTMLElement | nul
     width: scroller.offsetWidth - border("left") - border("right"),
     height: scroller.offsetHeight - border("top") - border("bottom"),
   };
+}
+
+// fittedDiagramView returns the drawing's frame and how far it is scrolled.
+export function fittedDiagramView(stage: HTMLElement, scroller: HTMLElement | null) {
+  return { ...diagramFrameSize(stage, scroller), left: scroller?.scrollLeft ?? 0, top: scroller?.scrollTop ?? 0 };
 }
 
 // readDiagramCanvas returns the active SVG, g.zoom element, real content bounds,
@@ -724,6 +766,9 @@ export function fitDiagramCentered(
   applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
 }
 
+// refitDiagramOnResize lays the drawing out again for its new frame. The scroll
+// is where the view stood in the previous frame: once the frame changes, the
+// browser can move the view, even through sizes that last only one layout.
 export function refitDiagramOnResize(
   stage: HTMLElement,
   scroller: HTMLElement | null,

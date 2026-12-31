@@ -1,0 +1,208 @@
+/* The frame around every stage: its layouts, lead, rail, headings and the space
+   beside a question (ui/stage.tsx). Layouts follow the "workspace" container
+   (frame.css), so a docked panel narrows them like a narrower window. */
+.workspace-main {
+  width: min(100%, 700px);
+  margin-inline: auto;
+  --stage-end-space: 72px;
+  padding: 56px var(--s7) var(--stage-end-space);
+}
+
+.workspace-main[data-layout="project"] {
+  width: min(100%, var(--workspace-project-width));
+  display: grid;
+  align-content: start;
+  gap: 28px;
+}
+
+.workspace-main[data-layout="project"]:has([data-repository-discover]) {
+  --workspace-project-width: 896px;
+  gap: var(--s5);
+  padding-block-start: clamp(var(--s3), 4.9dvh, calc(var(--s7) + var(--s2)));
+}
+
+.workspace-main[data-layout="split"] {
+  width: min(100%, 1200px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 372px;
+  column-gap: 64px;
+  row-gap: var(--s5);
+  align-content: start;
+  align-items: start;
+}
+.workspace-main[data-layout="split"]:where([data-question]) {
+  width: calc(min(100%, var(--workspace-question-width)) + var(--workspace-question-margin));
+  padding-block-start: var(--s5);
+  grid-template-columns: minmax(0, 1fr) calc(clamp(372px, 34cqi, 440px) + var(--workspace-question-margin));
+  column-gap: clamp(32px, 4cqi, 48px);
+  --overview-pane-top-offset: calc(var(--change-header-block-size) + var(--s5) - 2px);
+}
+
+.workspace-main[data-layout="overview"] { width: min(100%, 1520px); padding: 0; }
+.workspace-main[data-layout="wide"] { width: min(100%, var(--workspace-wide-width)); }
+
+/* Build arranges its list and detail by the width its stage has, which a
+   docked side pane or the Agents panel narrows without changing the window
+   (build.css). */
+.workspace-main[data-view="build"] { container: build / inline-size; }
+.workspace-main[data-layout="recovery"] { padding-top: clamp(32px, 9vh, 84px); }
+
+.stage-lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  min-inline-size: 0;
+}
+
+.stage-lead > p[role="alert"] {
+  overflow-wrap: anywhere;
+}
+
+/* A saved approval may leave only the agreement in Overview. Keep it in the reading column. */
+.workspace-main[data-view="verdict"] > .stage-lead:empty {
+  display: none;
+}
+
+.stage-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-inline-size: 0;
+}
+
+/* An option's preview stays in view to the end of the page, over the padding there. */
+.stage-rail:has(> .overview-pane) { align-self: stretch; margin-block-end: calc(16px - var(--stage-end-space)); }
+
+/* The page grows to the right for it, so the question beside it doesn't move. */
+.workspace-main[data-question]:has(> .stage-rail > .overview-pane[data-preview="decision"]) {
+  --workspace-question-margin: max(0px, (100cqi - var(--workspace-question-width)) / 2);
+  margin-inline-end: 0;
+}
+
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s1) var(--s4);
+}
+
+.section-heading > :is(h2, h3) { margin: 0; }
+
+.stage-eyebrow {
+  margin: 0 !important;
+  font: 600 11.5px/1.2 var(--font) !important;
+  letter-spacing: 0.07em !important;
+  text-transform: uppercase;
+  color: var(--faint) !important;
+}
+
+.stage-subtitle {
+  font-size: 16.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  max-inline-size: 40em;
+  text-wrap: pretty;
+}
+
+.workspace-main h1 {
+  margin: 0;
+  color: var(--text);
+  font: 650 clamp(24px, 3cqi, 31px)/1.16 var(--font);
+  letter-spacing: -0.024em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.workspace-main:not([data-layout="split"]):not([data-layout="overview"]) > h1 {
+  margin-block-end: var(--s5);
+}
+
+/* The Discover, request, Design and repository review headings take
+   focus when the page moves it there, for example after the pressed button
+   disappears. The ring follows the words, shows only for keyboard focus and
+   uses the accent color, not the browser's full-width default box. */
+.discover-opening h1[tabindex="-1"],
+.workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"],
+.design-studio-lead h1[tabindex="-1"],
+.adoption-card h2[tabindex="-1"],
+.adoption-blockers :is(h1, h2)[tabindex="-1"],
+.repair-card h2[tabindex="-1"] {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}
+
+.discover-opening h1[tabindex="-1"]:focus:not(:focus-visible),
+.workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible),
+.design-studio-lead h1[tabindex="-1"]:focus:not(:focus-visible),
+.ui-question-card h2[tabindex="-1"]:focus:not(:focus-visible),
+.adoption-card h2[tabindex="-1"]:focus:not(:focus-visible),
+.adoption-card .workspace-error[tabindex="-1"]:focus:not(:focus-visible),
+.adoption-blockers :is(h1, h2)[tabindex="-1"]:focus:not(:focus-visible),
+.repair-card h2[tabindex="-1"]:focus:not(:focus-visible),
+#build-stage-detail h2[tabindex="-1"]:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.discover-opening h1[tabindex="-1"]:focus-visible,
+.workspace-main[data-view="brief"] .stage-lead > h1[tabindex="-1"]:focus-visible,
+.design-studio-lead h1[tabindex="-1"]:focus-visible,
+.ui-question-card h2[tabindex="-1"]:focus-visible,
+.adoption-card h2[tabindex="-1"]:focus-visible,
+.adoption-card .workspace-error[tabindex="-1"]:focus-visible,
+.adoption-blockers :is(h1, h2)[tabindex="-1"]:focus-visible,
+.repair-card h2[tabindex="-1"]:focus-visible,
+#build-stage-detail h2[tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: var(--s1);
+  border-radius: var(--s1);
+}
+
+.workspace-main h2 {
+  margin: 0 0 10px;
+  font-size: 16.5px;
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+}
+
+.workspace-main p {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+@container workspace (max-width: 1080px) {
+  .workspace-main:not([data-layout="overview"]) { padding-inline: clamp(14px, 4cqi, 34px); }
+}
+
+@container workspace (max-width: 1040px) {
+  .workspace-main:not([data-layout="overview"]) { --stage-end-space: 56px; padding-block: clamp(var(--s3), 3.9dvh, var(--s7)) var(--stage-end-space); }
+}
+
+@media (max-width: 480px) {
+  .workspace-main[data-view="build"] { padding-block-start: var(--s2); }
+  .workspace-main[data-layout="project"]:has([data-repository-discover]) { padding-block-start: var(--s5); }
+}
+
+@container workspace (861px <= width <= 1040px) {
+  .workspace-main[data-layout="split"]:where(:not([data-question])) {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 28px;
+  }
+
+  /* A question's previews open in a dialog in this window, so it doesn't keep a wider column for them. */
+  @media (max-width: 900px) {
+    .workspace-main[data-layout="split"] {
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 28px;
+    }
+  }
+}
+
+@container workspace (max-width: 860px) {
+  .workspace-main[data-layout="split"] { grid-template-columns: minmax(0, 1fr); gap: var(--s7); }
+  .workspace-main[data-layout="split"] > .stage-rail { margin-block-end: 0; }
+  .workspace-main[data-layout="split"]:has([data-primary-decision="true"]) > .stage-rail { order: -1; }
+  .workspace-main[data-question]:has(> .stage-rail[aria-label="Submitted request"]) { row-gap: var(--s4); }
+  .workspace-main[data-question] > .stage-rail[aria-label="Submitted request"] { order: -1; }
+}

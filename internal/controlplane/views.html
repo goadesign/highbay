@@ -712,6 +712,8 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     --dp-visibility: visible;
     --workspace-project-width: 760px;
     --workspace-wide-width: 1200px;
+    --workspace-question-width: 1240px;
+    --workspace-question-margin: 0px;
     --design-tab-inset: clamp(16px, 3cqi, 40px);
     --workspace-dock-h: 0px;
     --workspace-dock-w: 0px;
@@ -3224,153 +3226,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     display: inline-block;
     flex: none;
   }
-  .workspace-main {
-    width: min(100%, 700px);
-    margin-inline: auto;
-    --stage-end-space: 72px;
-    padding: 56px var(--s7) var(--stage-end-space);
-  }
-  .workspace-main[data-layout=project] {
-    width: min(100%, var(--workspace-project-width));
-    display: grid;
-    align-content: start;
-    gap: 28px;
-  }
-  .workspace-main[data-layout=project]:has([data-repository-discover]) {
-    --workspace-project-width: 896px;
-    gap: var(--s5);
-    padding-block-start: clamp(var(--s3), 4.9dvh, calc(var(--s7) + var(--s2)));
-  }
-  .workspace-main[data-layout=split] {
-    width: min(100%, 1200px);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 372px;
-    column-gap: 64px;
-    row-gap: var(--s5);
-    align-content: start;
-    align-items: start;
-  }
-  .workspace-main[data-layout=split]:where([data-question]) {
-    width: min(100%, 1240px);
-    padding-block-start: var(--s5);
-    grid-template-columns: minmax(0, 1fr) clamp(372px, 34cqi, 440px);
-    column-gap: clamp(32px, 4cqi, 48px);
-    --overview-pane-top-offset: calc(var(--change-header-block-size) + var(--s5) - 2px);
-  }
-  .workspace-main[data-layout=overview] {
-    width: min(100%, 1520px);
-    padding: 0;
-  }
-  .workspace-main[data-layout=wide] {
-    width: min(100%, var(--workspace-wide-width));
-  }
-  .workspace-main[data-view=build] {
-    container: build / inline-size;
-  }
-  .workspace-main[data-layout=recovery] {
-    padding-top: clamp(32px, 9vh, 84px);
-  }
-  .stage-lead {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s5);
-    min-inline-size: 0;
-  }
-  .stage-lead > p[role=alert] {
-    overflow-wrap: anywhere;
-  }
-  .workspace-main[data-view=verdict] > .stage-lead:empty {
-    display: none;
-  }
-  .stage-rail {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s4);
-    min-inline-size: 0;
-  }
-  .stage-rail:has(> .overview-pane) {
-    align-self: stretch;
-    margin-block-end: calc(16px - var(--stage-end-space));
-  }
-  .section-heading {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: var(--s1) var(--s4);
-  }
-  .section-heading > :is(h2, h3) {
-    margin: 0;
-  }
-  .stage-eyebrow {
-    margin: 0 !important;
-    font: 600 11.5px/1.2 var(--font) !important;
-    letter-spacing: .07em !important;
-    text-transform: uppercase;
-    color: var(--faint) !important;
-  }
-  .stage-subtitle {
-    font-size: 16.5px;
-    line-height: 1.55;
-    color: var(--muted);
-    max-inline-size: 40em;
-    text-wrap: pretty;
-  }
-  .workspace-main h1 {
-    margin: 0;
-    color: var(--text);
-    font: 650 clamp(24px, 3cqi, 31px)/1.16 var(--font);
-    letter-spacing: -.024em;
-    text-wrap: balance;
-    overflow-wrap: break-word;
-  }
-  .workspace-main:not([data-layout=split]):not([data-layout=overview]) > h1 {
-    margin-block-end: var(--s5);
-  }
-  .discover-opening h1[tabindex="-1"],
-  .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"],
-  .design-studio-lead h1[tabindex="-1"],
-  .adoption-card h2[tabindex="-1"],
-  .adoption-blockers :is(h1, h2)[tabindex="-1"],
-  .repair-card h2[tabindex="-1"] {
-    inline-size: fit-content;
-    max-inline-size: 100%;
-  }
-  .discover-opening h1[tabindex="-1"]:focus:not(:focus-visible),
-  .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible),
-  .design-studio-lead h1[tabindex="-1"]:focus:not(:focus-visible),
-  .ui-question-card h2[tabindex="-1"]:focus:not(:focus-visible),
-  .adoption-card h2[tabindex="-1"]:focus:not(:focus-visible),
-  .adoption-card .workspace-error[tabindex="-1"]:focus:not(:focus-visible),
-  .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus:not(:focus-visible),
-  .repair-card h2[tabindex="-1"]:focus:not(:focus-visible),
-  #build-stage-detail h2[tabindex="-1"]:focus:not(:focus-visible) {
-    outline: none;
-  }
-  .discover-opening h1[tabindex="-1"]:focus-visible,
-  .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus-visible,
-  .design-studio-lead h1[tabindex="-1"]:focus-visible,
-  .ui-question-card h2[tabindex="-1"]:focus-visible,
-  .adoption-card h2[tabindex="-1"]:focus-visible,
-  .adoption-card .workspace-error[tabindex="-1"]:focus-visible,
-  .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus-visible,
-  .repair-card h2[tabindex="-1"]:focus-visible,
-  #build-stage-detail h2[tabindex="-1"]:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: var(--s1);
-    border-radius: var(--s1);
-  }
-  .workspace-main h2 {
-    margin: 0 0 10px;
-    font-size: 16.5px;
-    line-height: 1.3;
-    font-weight: 650;
-    letter-spacing: -.012em;
-  }
-  .workspace-main p {
-    margin: 0;
-    overflow-wrap: break-word;
-  }
   .workspace-actions {
     display: flex;
     align-items: center;
@@ -3418,31 +3273,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       gap: 8px;
     }
   }
-  @container workspace (max-width: 1080px) {
-    .workspace-main:not([data-layout=overview]) {
-      padding-inline: clamp(14px, 4cqi, 34px);
-    }
-  }
-  @container workspace (max-width: 1040px) {
-    .workspace-main:not([data-layout=overview]) {
-      --stage-end-space: 56px;
-      padding-block: clamp(var(--s3), 3.9dvh, var(--s7)) var(--stage-end-space);
-    }
-  }
-  @media (max-width: 480px) {
-    .workspace-main[data-view=build] {
-      padding-block-start: var(--s2);
-    }
-    .workspace-main[data-layout=project]:has([data-repository-discover]) {
-      padding-block-start: var(--s5);
-    }
-  }
-  @container workspace (861px <= width <= 1040px) {
-    .workspace-main[data-layout=split] {
-      grid-template-columns: minmax(0, 1fr) 280px;
-      gap: 28px;
-    }
-  }
   @media (max-width: 960px) {
     .workspace-bar {
       padding: 6px 12px;
@@ -3453,24 +3283,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     }
     .change-header {
       padding: 6px 12px;
-    }
-  }
-  @container workspace (max-width: 860px) {
-    .workspace-main[data-layout=split] {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--s7);
-    }
-    .workspace-main[data-layout=split] > .stage-rail {
-      margin-block-end: 0;
-    }
-    .workspace-main[data-layout=split]:has([data-primary-decision=true]) > .stage-rail {
-      order: -1;
-    }
-    .workspace-main[data-question]:has(> .stage-rail[aria-label="Submitted request"]) {
-      row-gap: var(--s4);
-    }
-    .workspace-main[data-question] > .stage-rail[aria-label="Submitted request"] {
-      order: -1;
     }
   }
   @media (max-width: 680px) {
@@ -3603,6 +3415,209 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       padding: 0 5px;
       gap: 4px;
       font-size: 12px;
+    }
+  }
+}
+
+@layer frame {
+  .workspace-main {
+    width: min(100%, 700px);
+    margin-inline: auto;
+    --stage-end-space: 72px;
+    padding: 56px var(--s7) var(--stage-end-space);
+  }
+  .workspace-main[data-layout=project] {
+    width: min(100%, var(--workspace-project-width));
+    display: grid;
+    align-content: start;
+    gap: 28px;
+  }
+  .workspace-main[data-layout=project]:has([data-repository-discover]) {
+    --workspace-project-width: 896px;
+    gap: var(--s5);
+    padding-block-start: clamp(var(--s3), 4.9dvh, calc(var(--s7) + var(--s2)));
+  }
+  .workspace-main[data-layout=split] {
+    width: min(100%, 1200px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 372px;
+    column-gap: 64px;
+    row-gap: var(--s5);
+    align-content: start;
+    align-items: start;
+  }
+  .workspace-main[data-layout=split]:where([data-question]) {
+    width: calc(min(100%, var(--workspace-question-width)) + var(--workspace-question-margin));
+    padding-block-start: var(--s5);
+    grid-template-columns: minmax(0, 1fr) calc(clamp(372px, 34cqi, 440px) + var(--workspace-question-margin));
+    column-gap: clamp(32px, 4cqi, 48px);
+    --overview-pane-top-offset: calc(var(--change-header-block-size) + var(--s5) - 2px);
+  }
+  .workspace-main[data-layout=overview] {
+    width: min(100%, 1520px);
+    padding: 0;
+  }
+  .workspace-main[data-layout=wide] {
+    width: min(100%, var(--workspace-wide-width));
+  }
+  .workspace-main[data-view=build] {
+    container: build / inline-size;
+  }
+  .workspace-main[data-layout=recovery] {
+    padding-top: clamp(32px, 9vh, 84px);
+  }
+  .stage-lead {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s5);
+    min-inline-size: 0;
+  }
+  .stage-lead > p[role=alert] {
+    overflow-wrap: anywhere;
+  }
+  .workspace-main[data-view=verdict] > .stage-lead:empty {
+    display: none;
+  }
+  .stage-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s4);
+    min-inline-size: 0;
+  }
+  .stage-rail:has(> .overview-pane) {
+    align-self: stretch;
+    margin-block-end: calc(16px - var(--stage-end-space));
+  }
+  .workspace-main[data-question]:has(> .stage-rail > .overview-pane[data-preview=decision]) {
+    --workspace-question-margin: max(0px, (100cqi - var(--workspace-question-width)) / 2);
+    margin-inline-end: 0;
+  }
+  .section-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--s1) var(--s4);
+  }
+  .section-heading > :is(h2, h3) {
+    margin: 0;
+  }
+  .stage-eyebrow {
+    margin: 0 !important;
+    font: 600 11.5px/1.2 var(--font) !important;
+    letter-spacing: .07em !important;
+    text-transform: uppercase;
+    color: var(--faint) !important;
+  }
+  .stage-subtitle {
+    font-size: 16.5px;
+    line-height: 1.55;
+    color: var(--muted);
+    max-inline-size: 40em;
+    text-wrap: pretty;
+  }
+  .workspace-main h1 {
+    margin: 0;
+    color: var(--text);
+    font: 650 clamp(24px, 3cqi, 31px)/1.16 var(--font);
+    letter-spacing: -.024em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+  .workspace-main:not([data-layout=split]):not([data-layout=overview]) > h1 {
+    margin-block-end: var(--s5);
+  }
+  .discover-opening h1[tabindex="-1"],
+  .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"],
+  .design-studio-lead h1[tabindex="-1"],
+  .adoption-card h2[tabindex="-1"],
+  .adoption-blockers :is(h1, h2)[tabindex="-1"],
+  .repair-card h2[tabindex="-1"] {
+    inline-size: fit-content;
+    max-inline-size: 100%;
+  }
+  .discover-opening h1[tabindex="-1"]:focus:not(:focus-visible),
+  .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus:not(:focus-visible),
+  .design-studio-lead h1[tabindex="-1"]:focus:not(:focus-visible),
+  .ui-question-card h2[tabindex="-1"]:focus:not(:focus-visible),
+  .adoption-card h2[tabindex="-1"]:focus:not(:focus-visible),
+  .adoption-card .workspace-error[tabindex="-1"]:focus:not(:focus-visible),
+  .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus:not(:focus-visible),
+  .repair-card h2[tabindex="-1"]:focus:not(:focus-visible),
+  #build-stage-detail h2[tabindex="-1"]:focus:not(:focus-visible) {
+    outline: none;
+  }
+  .discover-opening h1[tabindex="-1"]:focus-visible,
+  .workspace-main[data-view=brief] .stage-lead > h1[tabindex="-1"]:focus-visible,
+  .design-studio-lead h1[tabindex="-1"]:focus-visible,
+  .ui-question-card h2[tabindex="-1"]:focus-visible,
+  .adoption-card h2[tabindex="-1"]:focus-visible,
+  .adoption-card .workspace-error[tabindex="-1"]:focus-visible,
+  .adoption-blockers :is(h1, h2)[tabindex="-1"]:focus-visible,
+  .repair-card h2[tabindex="-1"]:focus-visible,
+  #build-stage-detail h2[tabindex="-1"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: var(--s1);
+    border-radius: var(--s1);
+  }
+  .workspace-main h2 {
+    margin: 0 0 10px;
+    font-size: 16.5px;
+    line-height: 1.3;
+    font-weight: 650;
+    letter-spacing: -.012em;
+  }
+  .workspace-main p {
+    margin: 0;
+    overflow-wrap: break-word;
+  }
+  @container workspace (max-width: 1080px) {
+    .workspace-main:not([data-layout=overview]) {
+      padding-inline: clamp(14px, 4cqi, 34px);
+    }
+  }
+  @container workspace (max-width: 1040px) {
+    .workspace-main:not([data-layout=overview]) {
+      --stage-end-space: 56px;
+      padding-block: clamp(var(--s3), 3.9dvh, var(--s7)) var(--stage-end-space);
+    }
+  }
+  @media (max-width: 480px) {
+    .workspace-main[data-view=build] {
+      padding-block-start: var(--s2);
+    }
+    .workspace-main[data-layout=project]:has([data-repository-discover]) {
+      padding-block-start: var(--s5);
+    }
+  }
+  @container workspace (861px <= width <= 1040px) {
+    .workspace-main[data-layout=split]:where(:not([data-question])) {
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 28px;
+    }
+    @media (max-width: 900px) {
+      .workspace-main[data-layout=split] {
+        grid-template-columns: minmax(0, 1fr) 280px;
+        gap: 28px;
+      }
+    }
+  }
+  @container workspace (max-width: 860px) {
+    .workspace-main[data-layout=split] {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s7);
+    }
+    .workspace-main[data-layout=split] > .stage-rail {
+      margin-block-end: 0;
+    }
+    .workspace-main[data-layout=split]:has([data-primary-decision=true]) > .stage-rail {
+      order: -1;
+    }
+    .workspace-main[data-question]:has(> .stage-rail[aria-label="Submitted request"]) {
+      row-gap: var(--s4);
+    }
+    .workspace-main[data-question] > .stage-rail[aria-label="Submitted request"] {
+      order: -1;
     }
   }
 }
@@ -7311,7 +7326,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .decision-preview-body[data-pane=rail] > .ui-design-diagram:not([data-maximized=true]) > .ui-diagram-canvas {
     flex: 0 1 auto;
-    min-block-size: 0;
+    min-block-size: max(240px, var(--diagram-reading-height));
     display: flex;
     flex-direction: column;
   }
@@ -7353,7 +7368,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   @container (orientation: landscape) {
     #workspace-decision-preview .highbay-modal-surface {
       display: grid;
-      grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 2fr);
+      grid-template: auto auto minmax(0, auto) minmax(auto, 1fr) auto / minmax(0, 1fr) minmax(0, 2fr);
       gap: 10px 20px;
       padding: 10px 16px;
     }
@@ -7361,7 +7376,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       padding: 0;
       border: 0;
     }
-    #workspace-decision-preview :is(.highbay-modal-body, .decision-preview-body) {
+    #workspace-decision-preview :is(.highbay-modal-body, .decision-preview-body, .ui-design-diagram:not([data-maximized=true])) {
       display: contents;
     }
     #workspace-decision-preview .overview-status {
@@ -7370,10 +7385,23 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     #workspace-decision-preview .decision-impact-list {
       grid-row: 3;
       align-content: start;
+      padding-block: 5px;
+      padding-inline-end: 5px;
       overflow-y: auto;
     }
     #workspace-decision-preview .ui-design-diagram:not([data-maximized=true]) {
-      grid-area: 1 / 2 / -1 / 3;
+      > .ui-diagram-canvas {
+        grid-area: 1 / 2 / 5 / 3;
+      }
+      > .model-legend-space {
+        grid-area: 5 / 2;
+      }
+      > .diagram-card {
+        grid-area: 4 / 1 / 6 / 2;
+        display: grid;
+        min-block-size: 9rem;
+        margin-block: 0;
+      }
     }
   }
   .decision-impact-list {
@@ -7385,6 +7413,14 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 13px;
     line-height: 1.35;
     overflow-wrap: anywhere;
+  }
+  .decision-impact-reason {
+    margin: 0;
+  }
+  .decision-impact-list [aria-pressed=true] {
+    color: var(--text);
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 2px;
   }
   .decision-rail-head {
     display: flex;
@@ -94138,6 +94174,10 @@ i3 !== void 0 && e2.set(i3, r2);
 return e2;
 }
 
+var import_react19 = __toESM(require_react(), 1), AgreedDiagramExportContext = (0, import_react19.createContext)(void 0);
+
+var import_react21 = __toESM(require_react(), 1);
+
 var MODEL_ITEM_KINDS = {
 people: "Person",
 softwareSystems: "System",
@@ -94157,13 +94197,13 @@ let pending = [{ item: design.model, baseKind: "Item" }], all = [];
 for (; pending.length > 0; ) {
 let entry = pending.pop();
 if (entry === void 0) break;
-let { item, baseKind } = entry;
+let { item } = entry;
 all.push(entry);
 for (let [collection, kind] of Object.entries(MODEL_ITEM_KINDS)) {
 let records = item[collection];
 if (Array.isArray(records))
 for (let record2 of records)
-isRecord(record2) && pending.push({ item: record2, baseKind: kind });
+isRecord(record2) && pending.push({ item: record2, baseKind: kind, system: kind === "System" ? record2 : entry.system });
 }
 }
 return all;
@@ -94180,12 +94220,6 @@ function isRecord(value) {
 return typeof value == "object" && value !== null && !Array.isArray(value);
 }
 
-var import_react19 = __toESM(require_react(), 1), AgreedDiagramExportContext = (0, import_react19.createContext)(void 0);
-
-var import_react21 = __toESM(require_react(), 1);
-
-var import_react20 = __toESM(require_react(), 1);
-
 function sameDiagramViewport(left, right) {
 return left.prevWidth === right.prevWidth && left.prevHeight === right.prevHeight && left.curScale === right.curScale && left.curTx === right.curTx && left.curTy === right.curTy && left.curScrollLeft === right.curScrollLeft && left.curScrollTop === right.curScrollTop;
 }
@@ -94195,9 +94229,15 @@ return max2 <= 0 ? 0 : Math.min(max2, Math.max(0, Math.round(value)));
 function clampFittedOffset(offset4, minimum, maximum) {
 return maximum < minimum ? (minimum + maximum) / 2 : Math.min(maximum, Math.max(minimum, offset4));
 }
-function smallestDiagramLabel(stage) {
-let labels = stage.querySelectorAll('text[data-field="name"], text[data-field="label"], g.group > text'), smallest = 1 / 0;
-for (let label of Array.from(labels)) {
+function readingZoomFactor(stage) {
+let text = smallestTextSize(stage, 'g.node text, text[data-field="label"], g.group > text');
+if (text >= 12) return;
+let marks = smallestTextSize(stage, "g:is(.mdl-badge, .mdl-diff-mark) text");
+return (12 + 0.1) / Math.min(text, marks);
+}
+function smallestTextSize(stage, selector) {
+let smallest = 1 / 0;
+for (let label of Array.from(stage.querySelectorAll(selector))) {
 if (!label.textContent?.trim()) continue;
 let glyph = label.querySelector("tspan") ?? label, transform2 = glyph.getScreenCTM();
 if (transform2 === null) continue;
@@ -94247,7 +94287,7 @@ return name == null ? [] : [name];
 return { focus: diagramBounds(world, [first2]), context: diagramBounds(world, [first2, ...endpoints]) };
 }
 let { selected, highlighted } = diagramInteractionMarks(drawing);
-if (embedded !== void 0 && selected.length === 0 && (highlighted.length === 0 || inOptionPreview(drawing))) {
+if (embedded !== void 0 && (inOptionPreview(drawing) || selected.length + highlighted.length === 0)) {
 let area = changedReadingArea(drawing, world, { width, height }, embedded.minScale, embedded.drawingBox);
 if (area !== void 0) return area;
 }
@@ -94318,20 +94358,24 @@ let marked = drawing.querySelectorAll(
 ), changed = new Set(marked.length === 0 && inOptionPreview(drawing) ? diagramInteractionMarks(drawing).highlighted : marked), calls = [...drawing.querySelectorAll("g.edges > g.edge")].map((edge) => ({
 edge,
 ends: ["data-from", "data-to"].flatMap((attribute) => diagramParticipant(drawing, edge, attribute) ?? [])
-})).filter(({ edge, ends }) => changed.has(edge) || ends.some((end) => changed.has(end))), loose = [...changed].filter((part) => part.matches("g.node") && !calls.some(({ ends }) => ends.includes(part))), frameParts = (edges, nodes) => {
-let titles = nodes.flatMap((node2) => boundaryTitle(drawing, node2) ?? []), badges = nodes.flatMap((node2) => diagramBadges(drawing, node2));
+})).filter(({ edge, ends }) => changed.has(edge) || ends.some((end) => changed.has(end))), loose = [...changed].filter((part) => part.matches("g.node") && !calls.some(({ ends }) => ends.includes(part))), frameParts = (framed, others) => {
+let edges = framed.map(({ edge }) => edge), nodes = [...framed.flatMap(({ ends }) => ends), ...others], titles = nodes.flatMap((node2) => boundaryTitle(drawing, node2) ?? []), crossesBoundary = framed.some(({ ends }) => new Set(ends.map((end) => boundaryTitle(drawing, end))).size > 1), badges = nodes.flatMap((node2) => diagramBadges(drawing, node2));
 return [
 [...edges, ...nodes, ...badges, ...titles],
-[...edges, ...nodes.flatMap(diagramWords), ...badges, ...titles],
+...crossesBoundary ? [[...edges, ...nodes.flatMap(diagramWords), ...badges, ...titles]] : [],
+[...edges, ...nodes, ...badges],
+[...edges, ...nodes.flatMap(diagramWords), ...badges],
 [...edges.map(diagramLabel), ...nodes.flatMap(diagramWords)],
 [...edges.map(diagramLabel), ...nodes.map(diagramLabel)]
 ];
-}, first = calls.find(({ edge }) => changed.has(edge)) ?? calls[0];
+}, { selected } = diagramInteractionMarks(drawing), selectedCall = calls.find(({ edge }) => selected.includes(edge)) ?? calls.find(({ ends }) => ends.some((end) => selected.includes(end))), selectedNode = loose.find((node2) => selected.includes(node2));
+if (selected.length > 0 && selectedCall === void 0 && selectedNode === void 0) return [];
+let first = selectedNode !== void 0 ? void 0 : selectedCall ?? calls.find(({ edge }) => changed.has(edge)) ?? calls[0];
 return changed.size === 0 ? [drawingBox] : [
 drawingBox,
 ...[
-...frameParts(calls.map(({ edge }) => edge), [...calls.flatMap(({ ends }) => ends), ...loose]),
-...first === void 0 ? frameParts([], loose.slice(0, 1)) : frameParts([first.edge], first.ends)
+...frameParts(calls, loose),
+...first === void 0 ? frameParts([], selectedNode === void 0 ? loose.slice(0, 1) : [selectedNode]) : frameParts([first], [])
 ].map((parts) => diagramBounds(world, parts))
 ];
 }
@@ -94358,6 +94402,13 @@ return part.querySelector('text[data-field="name"], text[data-field="label"]') ?
 function diagramWords(node2) {
 let name = diagramLabel(node2), type = name.nextElementSibling;
 return type?.matches("text:not([data-field])") ? [name, type] : [name];
+}
+function callEndNames(call) {
+let drawing = call.closest("svg");
+return drawing === null ? [] : ["data-from", "data-to"].flatMap((attribute) => {
+let end = diagramParticipant(drawing, call, attribute);
+return end === null ? [] : [diagramLabel(end)];
+});
 }
 function diagramParticipant(drawing, edge, attribute) {
 let prefix = edge.id.match(/^g\d+-/)?.[0], key = edge.getAttribute(attribute);
@@ -94452,6 +94503,9 @@ return {
 width: scroller.offsetWidth - border("left") - border("right"),
 height: scroller.offsetHeight - border("top") - border("bottom")
 };
+}
+function fittedDiagramView(stage, scroller) {
+return { ...diagramFrameSize(stage, scroller), left: scroller?.scrollLeft ?? 0, top: scroller?.scrollTop ?? 0 };
 }
 function readDiagramCanvas(stage, scroller) {
 let svg = stage.querySelector("svg"), drawing = svg?.querySelector("g.zoom");
@@ -94568,6 +94622,7 @@ anchor: anchor2
 return layout === void 0 ? !1 : (applyDiagramLayout(stage, scroller, svg, drawing, layout), !0);
 }
 
+var import_react20 = __toESM(require_react(), 1);
 var DIAGRAM_CARD_WIDTH = 300, DIAGRAM_CARD_OFFSET = 12, CARD_COLUMN = { width: 320, share: 0.44, gap: 8 }, SHORTEST_DIAGRAM_CARD = 160, STANDARD_BOX = { width: 280, height: 180 }, useClientLayoutEffect = typeof window > "u" ? import_react20.useEffect : import_react20.useLayoutEffect;
 function useDiagramRoom(stageRef, { embedded, maximized, overlayOpen, ready }) {
 let narrowWindow = useNarrowViewport(), [measured, setMeasured] = (0, import_react20.useState)();
@@ -94683,21 +94738,21 @@ let page = host.closest("main")?.getBoundingClientRect() ?? frame, header = docu
 return host.closest('[data-maximized="true"]') !== null || frame.bottom <= screenTop || frame.top >= end ? { top: frame.top, bottom: frame.bottom, end: frame.bottom } : { top: Math.max(screenTop, Math.min(frame.top, end - shortest)), bottom: Math.min(frame.bottom, end), end };
 }
 function diagramSelection(snapshot, key, proposed) {
-let proposedBox = proposed?.elements.find((item) => item.key === key);
+let all = modelItems(snapshot.model_json), proposedBox = proposed?.elements.find((item) => item.key === key);
 if (proposedBox !== void 0) {
-let { kind = "Proposed item", name, description, technology } = proposedBox;
-return { origin: "proposed", itemKey: key, record: { kind, name, description, technology } };
+let { kind = "Proposed item", name, description, technology } = proposedBox, place = proposedPlace(all, proposedBox), system = place?.inside ? systemName(place.system) : void 0;
+return { origin: "proposed", itemKey: key, record: { kind, name, description, technology, system } };
 }
-let all = modelItems(snapshot.model_json), namesByID = /* @__PURE__ */ new Map(), keysByID = /* @__PURE__ */ new Map();
+let namesByID = /* @__PURE__ */ new Map(), keysByID = /* @__PURE__ */ new Map();
 for (let { item, baseKind } of all)
 baseKind !== "Relationship" && typeof item.id == "string" && (typeof item.name == "string" && namesByID.set(item.id, item.name), keysByID.set(item.id, typeof item.key == "string" && item.key !== "" ? item.key : item.id));
 let proposedArrow = proposed?.relationships.find((item) => item.key === key);
 if (proposedArrow !== void 0) {
 let end = (endKey) => {
 let added = proposed?.elements.find((item) => item.key === endKey);
-if (added !== void 0) return { name: added.name };
+if (added !== void 0) return { name: added.name, place: proposedPlace(all, added) };
 let id = [...keysByID].find(([, itemKey]) => itemKey === endKey)?.[0];
-return id === void 0 ? { name: endKey } : { key: endKey, name: namesByID.get(id) ?? endKey };
+return id === void 0 ? { name: endKey } : { key: endKey, name: namesByID.get(id) ?? endKey, place: savedPlace(all, id) };
 }, from = end(proposedArrow.sourceKey), to = end(proposedArrow.destinationKey);
 return {
 origin: "proposed",
@@ -94709,7 +94764,8 @@ technology: proposedArrow.technology,
 fromKey: from.key,
 fromName: from.name,
 toKey: to.key,
-toName: to.name
+toName: to.name,
+systems: callSystems(from.place, to.place)
 }
 };
 }
@@ -94722,12 +94778,30 @@ record: record2,
 service: serviceContractForElement(snapshot.service_contracts, key)
 };
 }
+function savedPlace(all, id) {
+let box = id === void 0 ? void 0 : all.find((entry) => entry.baseKind !== "Relationship" && entry.item.id === id);
+return box?.system === void 0 ? void 0 : { system: box.system, inside: box.system !== box.item };
+}
+function proposedPlace(all, box) {
+if (box.tags?.includes("External")) return { system: { name: box.name }, inside: !1 };
+let { parentKey } = box, system = parentKey === void 0 ? void 0 : all.find((entry) => entry.baseKind === "System" && (entry.item.key === parentKey || entry.item.id === parentKey))?.item;
+return system === void 0 ? void 0 : { system, inside: !0 };
+}
+function callSystems(from, to) {
+if (from === void 0 || to === void 0 || !from.inside && !to.inside) return;
+let caller = systemName(from.system), destination = systemName(to.system);
+if (!(caller === void 0 || destination === void 0))
+return from.system === to.system ? [caller] : [caller, destination];
+}
+function systemName(system) {
+return typeof system?.name == "string" && system.name !== "" ? system.name : void 0;
+}
 function boxContract(snapshot, key, name) {
 let service = serviceContractForElement(snapshot.service_contracts, key);
 return service === void 0 ? void 0 : { serviceKey: service.service_key, name: name ?? service.service_key };
 }
 function savedRecord(all, namesByID, keysByID, key) {
-for (let { item, baseKind } of all) {
+for (let { item, baseKind, system } of all) {
 if ((item.key ?? item.id) !== key) continue;
 if (baseKind === "Relationship") {
 let fromID = typeof item.sourceId == "string" ? item.sourceId : void 0, toID = typeof item.destinationId == "string" ? item.destinationId : void 0;
@@ -94739,6 +94813,7 @@ fromKey: fromID === void 0 ? void 0 : keysByID.get(fromID) ?? fromID,
 fromName: fromID === void 0 ? void 0 : namesByID.get(fromID) ?? fromID,
 toKey: toID === void 0 ? void 0 : keysByID.get(toID) ?? toID,
 toName: toID === void 0 ? void 0 : namesByID.get(toID) ?? toID,
+systems: callSystems(savedPlace(all, fromID), savedPlace(all, toID)),
 actions: readRelationshipActions(item)
 };
 }
@@ -94769,6 +94844,7 @@ kind: baseKind === "Person" ? baseKind : tags.includes("External") ? "Outside sy
 name: typeof item.name == "string" ? item.name : void 0,
 description: typeof item.description == "string" ? item.description : void 0,
 technology: typeof item.technology == "string" ? item.technology : void 0,
+system: system === item ? void 0 : systemName(system),
 outgoing,
 incoming
 };
@@ -94957,16 +95033,16 @@ let item = selectedPart(stage);
 if (!stage || !item) return;
 let layout = shownDetailsLayout(stage), shares = sharesRoom(layout);
 if (shares && !card) return;
-let instead = layout === "instead" && card?.querySelector('.diagram-card-panel[data-state="open"]') != null, cover = stage.closest('dialog, [data-maximized="true"]'), topbar = cover === null ? document.querySelector(".workspace-top")?.getBoundingClientRect().bottom ?? 0 : 0, page = stage.closest("main");
+let instead = layout === "instead" && card?.querySelector('.diagram-card-panel[data-state="open"]') != null, cover = stage.closest('dialog, [data-maximized="true"]'), topbar = cover === null ? document.querySelector(".workspace-top")?.getBoundingClientRect().bottom ?? 0 : 0, page = stage.closest("main"), call = item.closest("g.edge"), withEnds = call === null ? [item] : [item, ...callEndNames(call)];
 for (let around = item.parentElement; around !== null; around = around === cover ? null : around.parentElement) {
 if (!/auto|scroll/.test(window.getComputedStyle(around).overflow)) continue;
 let frame = around.getBoundingClientRect();
 if (stage.contains(around)) {
 if (instead) continue;
-let seen = shares || cover !== null || page === null ? frame : { top: Math.max(frame.top, topbar, page.getBoundingClientRect().top), bottom: Math.min(frame.bottom, screenEnd(page.getBoundingClientRect())) }, { top: top2, bottom: bottom2 } = seen.top < seen.bottom ? seen : frame, rows = item.getBoundingClientRect();
-around.scrollTop += scrollIntoRoom(item, rows.top, rows.bottom, top2, bottom2);
-let box = item.getBoundingClientRect(), zoom = stage.querySelector(".mdl-zoom")?.getBoundingClientRect(), right = zoom !== void 0 && zoom.top < box.bottom && zoom.bottom > box.top ? Math.min(frame.right, zoom.left) : frame.right;
-around.scrollLeft += box.right - box.left > right - frame.left ? (box.left + box.right - frame.left - right) / 2 : scrollIntoRoom(item, box.left, box.right, frame.left, right);
+let seen = shares || cover !== null || page === null ? frame : { top: Math.max(frame.top, topbar, page.getBoundingClientRect().top), bottom: Math.min(frame.bottom, screenEnd(page.getBoundingClientRect())) }, { top: top2, bottom: bottom2 } = seen.top < seen.bottom ? seen : frame, rows = shownExtent(withEnds, "top", "bottom", bottom2 - top2);
+around.scrollTop += scrollIntoRoom(item, rows.first, rows.last, top2, bottom2);
+let box = item.getBoundingClientRect(), zoom = stage.querySelector(".mdl-zoom")?.getBoundingClientRect(), right = zoom !== void 0 && zoom.top < box.bottom && zoom.bottom > box.top ? Math.min(frame.right, zoom.left) : frame.right, columns = shownExtent(withEnds, "left", "right", right - frame.left);
+around.scrollLeft += columns.last - columns.first > right - frame.left ? (columns.first + columns.last - frame.left - right) / 2 : scrollIntoRoom(item, columns.first, columns.last, frame.left, right);
 continue;
 }
 let roomTop = Math.max(frame.top, topbar), pageEnd = cover === null ? screenEnd(frame) : Math.min(window.innerHeight, frame.bottom);
@@ -95013,6 +95089,10 @@ return typeof value != "string" || value.trim() === "" ? [] : value.split(",").m
 function selectedPart(stage) {
 let selected = stage?.querySelector("g.node.selected") ?? stage?.querySelector("g.edge.mdl-selected") ?? null;
 return selected?.matches(".edge") ? selected.querySelector('text[data-field="label"]') ?? selected : selected;
+}
+function shownExtent(parts, start, end, room) {
+let boxes = parts.map((part) => part.getBoundingClientRect()), first = Math.min(...boxes.map((box) => box[start])), last = Math.max(...boxes.map((box) => box[end]));
+return last - first <= room ? { first, last } : { first: boxes[0][start], last: boxes[0][end] };
 }
 function selectionShows(stage, scroller, before) {
 let item = selectedPart(stage)?.getBoundingClientRect();
@@ -95287,13 +95367,18 @@ event.defaultPrevented || event.key !== "Escape" || isBehindDialog(stageRef.curr
 };
 return document.addEventListener("keydown", onKeyDown), () => document.removeEventListener("keydown", onKeyDown);
 }, [open2]);
-let details2 = selected.origin === "proposed" ? proposedDetails(selected.record, snapshot, address, onNavigate) : savedDetails(selected, snapshot, showSource, address, onNavigate), { kindLabel, titleText, displayLabel, metaLine } = details2, diffMeta = diffMark === void 0 ? void 0 : DIFF_MARK_META.find((item) => item.mark === diffMark), hasFooter = details2.links !== void 0 || onAskSelection !== void 0, heading = /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "diagram-card-heading", children: [
+let details2 = selected.origin === "proposed" ? proposedDetails(selected.record, snapshot, address, onNavigate) : savedDetails(selected, snapshot, showSource, address, onNavigate), { kindLabel, titleText, displayLabel, metaLine } = details2, diffMeta = diffMark === void 0 ? void 0 : DIFF_MARK_META.find((item) => item.mark === diffMark), systems = recordSystems(selected.record), hasFooter = details2.links !== void 0 || onAskSelection !== void 0, heading = /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "diagram-card-heading", children: [
 /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "diagram-card-tags", children: [
 /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("span", { children: kindLabel }),
 diffMeta === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Badge, { variant: diffMeta.variant, children: diffMeta.label })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("h3", { children: details2.titleIsKey ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("code", { children: titleText }) : titleText }),
-metaLine === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { className: "diagram-card-meta", children: metaLine })
+metaLine === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { className: "diagram-card-meta", children: metaLine }),
+systems.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("p", { className: "diagram-card-meta", children: [
+systems.length === 1 ? "System" : "Systems",
+": ",
+systems.join(" \u2192 ")
+] })
 ] }), headingScrolls = layout === "instead";
 return /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(
 "div",
@@ -95350,6 +95435,9 @@ onAskSelection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)
 ]
 }
 );
+}
+function recordSystems(record2) {
+return isRelationshipRecord(record2) ? record2.systems ?? [] : record2.system === void 0 ? [] : [record2.system];
 }
 function followDetails(content) {
 if (!content?.parentElement) return;
@@ -95628,8 +95716,7 @@ flow.diagram_view_key === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime
 };
 }
 
-var import_jsx_runtime41 = __toESM(require_jsx_runtime(), 1), import_react23 = __toESM(require_react(), 1);
-var CONTROL_STRIP_HEIGHT = 39, UNREADABLE_VIEW = { legend: { roles: [], edges: [], marks: [] }, hasSavedDrawing: !1 }, LEGEND_ROLES = [
+var LEGEND_ROLES = [
 { tag: "Person", label: "Person", shape: "person", bg: "var(--diagram-person-bg)", stroke: "var(--diagram-person-stroke)" },
 { tag: "Software System", label: "This system", shape: "rounded", bg: "var(--diagram-system-bg)", stroke: "var(--diagram-system-stroke)" },
 { tag: "Container", label: "Container", shape: "rounded", bg: "var(--diagram-service-bg)", stroke: "var(--diagram-service-stroke)" },
@@ -95637,8 +95724,9 @@ var CONTROL_STRIP_HEIGHT = 39, UNREADABLE_VIEW = { legend: { roles: [], edges: [
 { tag: "Event stream", label: "Event stream", shape: "pipe", bg: "var(--diagram-stream-bg)", stroke: "var(--diagram-stream-stroke)" },
 { tag: "External", label: "Outside system", shape: "box", bg: "var(--diagram-external-bg)", stroke: "var(--diagram-external-stroke)" }
 ], LEGEND_EDGES = [
-{ tag: "Relationship", label: "Calls", stroke: "var(--diagram-rel-stroke)", dashed: !1 },
-{ tag: "Async", label: "Publishes or subscribes", stroke: "var(--diagram-async-stroke)", dashed: !0 }
+{ tag: "Relationship", label: "Calls", stroke: "var(--diagram-rel-stroke)" },
+{ tag: "Async", label: "Publishes or subscribes", stroke: "var(--diagram-async-stroke)", dash: "3 2" },
+{ tag: "Proposed", label: "Proposed call", stroke: "var(--success)", dash: "4 2" }
 ], ROLE_SILHOUETTES = {
 box: "M2 2H14V10H2Z",
 rounded: "M4 2H12Q14 2 14 4V8Q14 10 12 10H4Q2 10 2 8V4Q2 2 4 2Z",
@@ -95646,6 +95734,26 @@ person: "M6 3A2 2 0 1 0 10 3A2 2 0 1 0 6 3M3 11Q3 7 8 7T13 11Z",
 cylinder: "M3 3Q8 0 13 3V9Q8 12 3 9Z M3 3Q8 6 13 3",
 pipe: "M3 2H12Q16 6 12 10H3Q0 6 3 2Z M12 2Q9 6 12 10"
 };
+function diagramLegendData(items) {
+let roles = /* @__PURE__ */ new Set(), edges = /* @__PURE__ */ new Set(), marks = /* @__PURE__ */ new Set(), proposedAddedMark = !1;
+for (let item of items) {
+let tags = splitTags(item.tags);
+if (item.kind === "node") {
+let role = tags.filter((tag) => LEGEND_ROLES.some((known) => known.tag === tag)).at(-1);
+role !== void 0 && roles.add(role), proposedAddedMark || (proposedAddedMark = item.proposed && item.diffMark === "added");
+} else item.kind === "relationship" && (item.proposed ? edges.add("Proposed") : item.diffMark === void 0 && edges.add(tags.includes("Async") ? "Async" : "Relationship"));
+item.diffMark !== void 0 && !(item.kind === "relationship" && item.proposed) && marks.add(item.diffMark);
+}
+return {
+roles: LEGEND_ROLES.filter(({ tag }) => roles.has(tag)),
+edges: LEGEND_EDGES.filter(({ tag }) => edges.has(tag)),
+marks: DIFF_MARK_META.map(({ mark }) => mark).filter((mark) => marks.has(mark)),
+proposedAddedMark
+};
+}
+
+var import_jsx_runtime41 = __toESM(require_jsx_runtime(), 1), import_react23 = __toESM(require_react(), 1);
+var CONTROL_STRIP_HEIGHT = 39;
 function DesignDiagram(props) {
 return /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
 FittedDiagram,
@@ -95675,6 +95783,7 @@ selection,
 focusSelection,
 arrangement,
 overlayOpen = !1,
+onDrawnItems,
 ...props
 }) {
 let exportAgreed = (0, import_react22.useContext)(AgreedDiagramExportContext), drawsAgreement = snapshot.subject_kind === "confirmed" && props.proposed === void 0;
@@ -95686,14 +95795,16 @@ return lastView.current = { ...lastView.current, left, top }, result;
 }, []), revealSelection = (0, import_react22.useCallback)(
 () => moveView(() => keepSelectionInView(host.current, cardSlot.current)),
 [moveView]
-), viewTransition = (0, import_react22.useRef)({}), resizeViewport = (0, import_react22.useRef)(void 0), [fullDetails, setFullDetails] = (0, import_react22.useState)(!0), [maximized, setMaximized] = (0, import_react22.useState)(!1), maximizePresence = usePresence2(maximized, backdrop), [ready, setReady] = (0, import_react22.useState)(!1), [smallLabels, setSmallLabels] = (0, import_react22.useState)(!1), [exporting, setExporting] = (0, import_react22.useState)(!1), [resetting, setResetting] = (0, import_react22.useState)(!1), [exportError, setExportError] = (0, import_react22.useState)(null), [previewKey, setPreviewKey] = (0, import_react22.useState)(), selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, selected = selectedKey === void 0 ? void 0 : diagramSelection(snapshot, selectedKey, props.proposed), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, detailsLayout2 = useDiagramRoom(host, {
+), viewTransition = (0, import_react22.useRef)({}), scrolledPanes = (0, import_react22.useRef)([]), resizeViewport = (0, import_react22.useRef)(void 0), [fullDetails, setFullDetails] = (0, import_react22.useState)(!0), [maximized, setMaximized] = (0, import_react22.useState)(!1), maximizePresence = usePresence2(maximized, backdrop), [ready, setReady] = (0, import_react22.useState)(!1), [drawnItems, setDrawnItems] = (0, import_react22.useState)(null), reportDrawnItems = (0, import_react22.useCallback)((items) => {
+setDrawnItems(items), onDrawnItems?.(items);
+}, [onDrawnItems]), [smallLabels, setSmallLabels] = (0, import_react22.useState)(!1), [exporting, setExporting] = (0, import_react22.useState)(!1), [resetting, setResetting] = (0, import_react22.useState)(!1), [exportError, setExportError] = (0, import_react22.useState)(null), [previewKey, setPreviewKey] = (0, import_react22.useState)(), selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, selected = selectedKey === void 0 ? void 0 : diagramSelection(snapshot, selectedKey, props.proposed), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, detailsLayout2 = useDiagramRoom(host, {
 embedded: effectiveEmbedded,
 maximized,
 overlayOpen,
 ready
-}), caption = header === void 0 || maximized ? scope : header.caption, actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost", compact = !sequence && !arrangement?.editing && !fullDetails, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, view = (0, import_react22.useMemo)(
-() => sequence ? void 0 : readDiagramView(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
-[sequence, snapshot.model_json, props.viewKey, props.diffMarks, props.proposed]
+}), caption = header === void 0 || maximized ? scope : header.caption, actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost", compact = !sequence && !arrangement?.editing && !fullDetails, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, legend = (0, import_react22.useMemo)(
+() => sequence || drawnItems === null ? void 0 : diagramLegendData(drawnItems),
+[sequence, drawnItems]
 ), effectiveHighlightedKeys = (0, import_react22.useMemo)(() => {
 if (props.highlightedKeys === void 0 || props.diffMarks === void 0) return props.highlightedKeys;
 let filtered = /* @__PURE__ */ new Set();
@@ -95714,7 +95825,16 @@ viewTransition.current = next ? { inline: position, pending: position } : {
 pending: position !== void 0 && expanded !== void 0 && sameDiagramViewport(position, expanded) ? inline3 : position
 };
 }
-setMaximized(next), next || window.requestAnimationFrame(() => maximizeButton.current?.focus({ preventScroll: !0 }));
+if (next) {
+let panes = [];
+for (let pane = figure.current?.parentElement ?? null; pane !== null; pane = pane.parentElement)
+pane.scrollTop > 0 && panes.push({ pane, top: pane.scrollTop });
+scrolledPanes.current = panes;
+}
+setMaximized(next), next || window.requestAnimationFrame(() => {
+for (let { pane, top } of scrolledPanes.current) pane.scrollTop = top;
+maximizeButton.current?.focus({ preventScroll: !0 });
+});
 }, []);
 (0, import_react22.useEffect)(() => {
 if (!maximized) return;
@@ -95752,14 +95872,14 @@ factor,
 panned.current,
 sequence,
 anchor2
-)) ? !1 : (userZoomed.current = !0, fitWhole.current = !1, setSmallLabels(smallestDiagramLabel(stage) < 12), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage), !0);
+)) ? !1 : (userZoomed.current = !0, fitWhole.current = !1, setSmallLabels(readingZoomFactor(stage) !== void 0), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage), !0);
 }, [sequence, effectiveEmbedded]), zoomToReadLabels = () => {
 let stage = host.current;
 if (stage === null) return;
-let smallest = smallestDiagramLabel(stage);
-if (smallest >= 12) return;
+let factor = readingZoomFactor(stage);
+if (factor === void 0) return;
 let startsSequence = sequence && !userZoomed.current && !panned.current, anchor2 = readingZoomAnchor(stage, startsSequence);
-applyZoom((12 + 0.1) / smallest, anchor2) && stage.querySelector(".mdl-zoom-whole")?.focus({ preventScroll: !0 });
+applyZoom(factor, anchor2) && stage.querySelector(".mdl-zoom-whole")?.focus({ preventScroll: !0 });
 };
 (0, import_react22.useEffect)(() => {
 let stage = host.current;
@@ -95776,7 +95896,7 @@ diagram !== null && (panned.current = !1, userZoomed.current = !1, fitWhole.curr
 sequence,
 fitWhole: !0,
 embedded
-})), setSmallLabels(smallestDiagramLabel(stage) < 12), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage));
+})), setSmallLabels(readingZoomFactor(stage) !== void 0), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage));
 }, onClickCapture = (event) => {
 if (!(event.target instanceof Element)) return;
 let button = event.target.closest(".mdl-zoom-in, .mdl-zoom-out, .mdl-zoom-whole");
@@ -95796,43 +95916,51 @@ stage.removeEventListener("pointerdown", onPointerDown, !0), window.removeEventL
 let stage = host.current;
 if (stage === null) return;
 panned.current = !1, userZoomed.current = !1;
-let opening = !0, sized = typeof ResizeObserver > "u", priorMarks = diagramInteractionMarks(stage), shownKey = priorMarks.selected.length > 0 ? observedKey.current : void 0, shownDrawing = stage.querySelector("svg"), measure = () => {
+let opening = !0, sized = typeof ResizeObserver > "u", priorMarks = diagramInteractionMarks(stage), shownKey = priorMarks.selected.length > 0 ? observedKey.current : void 0, shownDrawing = stage.querySelector("svg"), reserveReadingHeight = () => {
+let drawing = stage.querySelector("svg g.zoom");
+if (!embedded || sequence || !(drawing instanceof SVGGraphicsElement) || typeof drawing.getBBox != "function") return;
+let reading = changeReadingHeight(stage, drawing, drawing.getBBox());
+reading === void 0 ? figure.current?.style.removeProperty("--diagram-reading-height") : figure.current?.style.setProperty("--diagram-reading-height", "".concat(reading + CONTROL_STRIP_HEIGHT, "px"));
+}, measure = () => {
 let diagram = viewer.current;
 if (diagram === null || stage.querySelector(".mdl-zoom") === null) return;
 let readingSpatially = !sequence && !fitWhole.current, marks = diagramInteractionMarks(stage), picture = stage.querySelector("svg");
 observedKey.current === shownKey && picture === shownDrawing && (marks.selected = priorMarks.selected);
 let addedMark = readingSpatially ? newDiagramInteractionMark(marks, priorMarks) : void 0, framed = opening;
-if (opening) {
+if (!opening && (addedMark !== void 0 || marks.selected.length === 0 && priorMarks.selected.length > 0) && reserveReadingHeight(), opening) {
 let drawing = stage.querySelector("svg g.zoom"), viewport = scroller.current !== null && scroller.current.clientWidth > 0 && scroller.current.clientHeight > 0 ? scroller.current : stage, hasBox = !1, hasRealBBox = !1;
 if (drawing instanceof SVGGraphicsElement && typeof drawing.getBBox == "function") {
 hasRealBBox = !0;
 try {
 let box = drawing.getBBox();
-if (box.height > 0 && box.width > 0)
-if (hasBox = !0, stage.style.setProperty("--diagram-aspect", String(box.width / box.height)), sequence)
-stage.style.setProperty("--sequence-content-height", "".concat(Math.ceil(box.height * 0.75), "px"));
-else {
-stage.style.setProperty("--diagram-natural-height", "".concat(Math.ceil(box.height * 0.78) + 56, "px"));
-let reading = embedded ? changeReadingHeight(stage, drawing, box) : void 0;
-reading !== void 0 && stage.style.setProperty("--diagram-reading-height", "".concat(reading + CONTROL_STRIP_HEIGHT, "px"));
-}
+box.height > 0 && box.width > 0 && (hasBox = !0, stage.style.setProperty("--diagram-aspect", String(box.width / box.height)), sequence ? stage.style.setProperty("--sequence-content-height", "".concat(Math.ceil(box.height * 0.75), "px")) : stage.style.setProperty("--diagram-natural-height", "".concat(Math.ceil(box.height * 0.78) + 56, "px")));
 } catch {
 hasRealBBox = !1;
 }
 }
 if (hasRealBBox && (!sized || !hasBox || viewport.clientWidth <= 0 || viewport.clientHeight <= 0))
 return;
-opening = !1, openResizeObserver?.disconnect(), openResizeObserver = void 0, moveView(() => fitDiagramCentered(stage, scroller.current, diagram, {
+opening = !1, hasBox && reserveReadingHeight(), openResizeObserver?.disconnect(), openResizeObserver = void 0, moveView(() => fitDiagramCentered(stage, scroller.current, diagram, {
 sequence,
 fitWhole: fitWhole.current,
 embedded
 })), setReady(!0);
-} else addedMark !== void 0 && (marks.selected.length === 0 || picture !== shownDrawing) && (panned.current || userZoomed.current ? moveView(() => revealDiagramMark(stage, scroller.current, addedMark)) : moveView(() => fitDiagramCentered(stage, scroller.current, diagram, {
+} else addedMark !== void 0 && (marks.selected.length === 0 || picture !== shownDrawing) && (panned.current || userZoomed.current ? moveView(() => revealDiagramMark(stage, scroller.current, addedMark)) : (fitDiagramCentered(stage, scroller.current, diagram, {
 sequence,
 fitWhole: !1,
 embedded
-})));
-marks.selected.length > 0 && readingSpatially && (framed || addedMark !== void 0) && revealSelection(), priorMarks = marks, (marks.selected.length > 0 || observedKey.current === void 0) && (shownKey = observedKey.current), shownDrawing = picture, setSmallLabels(smallestDiagramLabel(stage) < 12), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage);
+}), lastView.current = fittedDiagramView(stage, scroller.current)));
+if (marks.selected.length > 0 && readingSpatially && (framed || addedMark !== void 0)) {
+let before = readDiagramViewport(stage, scroller.current);
+before !== void 0 && fittedDiagramView(stage, scroller.current).height < lastView.current.height - 1 && (refitDiagramOnResize(stage, scroller.current, before, {
+sequence,
+fitWhole: !1,
+userZoomed: userZoomed.current,
+hasPanned: !0,
+embedded
+}), lastView.current = fittedDiagramView(stage, scroller.current)), revealSelection();
+}
+priorMarks = marks, marks.selected.length > 0 == (observedKey.current !== void 0) && (shownKey = observedKey.current), shownDrawing = picture, setSmallLabels(readingZoomFactor(stage) !== void 0), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage);
 }, observer = new MutationObserver(measure);
 observer.observe(stage, { subtree: !0, childList: !0, attributes: !0, attributeFilter: ["transform", "class"] });
 let openResizeObserver;
@@ -95851,23 +95979,23 @@ observedKey.current = selectedKey, measureDiagram.current?.();
 if (!ready) return;
 let stage = host.current;
 if (stage === null) return;
-let place = () => ({ left: scroller.current?.scrollLeft ?? 0, top: scroller.current?.scrollTop ?? 0 });
-lastView.current = { ...diagramFrameSize(stage, scroller.current), ...place() };
+lastView.current = fittedDiagramView(stage, scroller.current);
 let isLastSize = ({ width, height }) => Math.abs(width - lastView.current.width) < 2 && Math.abs(height - lastView.current.height) < 2, keepPlace = () => {
-isLastSize(diagramFrameSize(stage, scroller.current)) && (lastView.current = { ...lastView.current, ...place() });
+let view = fittedDiagramView(stage, scroller.current);
+isLastSize(view) && (lastView.current = view);
 }, frame = 0, handleResize = () => {
-let size4 = diagramFrameSize(stage, scroller.current), view2 = viewTransition.current;
-if (size4.width <= 0 || size4.height <= 0 || view2.pending === void 0 && isLastSize(size4)) return;
-let before = view2.pending ?? viewBeforeResize(stage, scroller.current, lastView.current);
+let size4 = fittedDiagramView(stage, scroller.current), view = viewTransition.current;
+if (size4.width <= 0 || size4.height <= 0 || view.pending === void 0 && isLastSize(size4)) return;
+let before = view.pending ?? viewBeforeResize(stage, scroller.current, lastView.current);
 if (before === void 0) return;
-let followsSelection = view2.pending === void 0 && !sequence && selectionShows(stage, scroller.current, before);
+let followsSelection = view.pending === void 0 && !sequence && selectionShows(stage, scroller.current, before);
 refitDiagramOnResize(stage, scroller.current, before, {
 sequence,
 fitWhole: fitWhole.current,
 userZoomed: userZoomed.current,
 hasPanned: panned.current,
 embedded
-}), view2.pending !== void 0 && view2.inline !== void 0 && (view2.expanded = readDiagramViewport(stage, scroller.current)), view2.pending = void 0, followsSelection && keepSelectionInView(stage, cardSlot.current), lastView.current = { ...size4, ...place() }, setSmallLabels(smallestDiagramLabel(stage) < 12), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage);
+}), view.pending !== void 0 && view.inline !== void 0 && (view.expanded = readDiagramViewport(stage, scroller.current)), view.pending = void 0, followsSelection && keepSelectionInView(stage, cardSlot.current), lastView.current = fittedDiagramView(stage, scroller.current), setSmallLabels(readingZoomFactor(stage) !== void 0), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage);
 }, scheduleResize = () => {
 frame !== 0 && window.cancelAnimationFrame(frame), frame = window.requestAnimationFrame(() => {
 frame = 0, handleResize();
@@ -95912,7 +96040,7 @@ setResetting(!1);
 }
 }
 }
-let proposes = props.proposed !== void 0 && props.proposed.elements.length + props.proposed.relationships.length > 0, exportsSavedOnly = proposes || props.proposed !== void 0 && Object.keys(props.diffMarks ?? {}).length > 0, downloadable = view === void 0 || !exportsSavedOnly || view.hasSavedDrawing;
+let exportsSavedOnly = props.proposed !== void 0 && props.proposed.elements.length + props.proposed.relationships.length + Object.keys(props.diffMarks ?? {}).length > 0, downloadable = !exportsSavedOnly || drawnItems === null || drawnItems.some(({ proposed }) => !proposed);
 async function download() {
 setExportError(null), setExporting(!0);
 try {
@@ -95959,7 +96087,7 @@ focusSelection,
 refitDiagram,
 onClear: () => select(void 0)
 }
-) : null, legendSpace = sequence ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div", { className: "model-legend-space", "data-embedded": effectiveEmbedded ? "true" : void 0, children: view === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(DiagramLegend, { legend: view.legend, embedded: effectiveEmbedded, proposes }) }), keyInStrip = embedded && maximized;
+) : null, legendSpace = sequence ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div", { className: "model-legend-space", "data-embedded": effectiveEmbedded ? "true" : void 0, children: legend === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(DiagramLegend, { legend, embedded: effectiveEmbedded }) }), keyInStrip = embedded && maximized;
 return /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(import_jsx_runtime41.Fragment, { children: [
 maximizePresence.mounted ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
 "div",
@@ -96044,9 +96172,10 @@ nameOnly: compact,
 selectedKey: selectedKey ?? null,
 onSelect: chooseInDiagram,
 minimumMarkedStrokeWidth: 1.5,
+onDrawnItems: sequence ? void 0 : reportDrawnItems,
 layoutJson: useArrangement ? arrangement.saved : void 0,
-onSaveLayout: captureArrangement === void 0 ? void 0 : (view2, layout) => {
-captureArrangement(view2, JSON.stringify(layout));
+onSaveLayout: captureArrangement === void 0 ? void 0 : (view, layout) => {
+captureArrangement(view, JSON.stringify(layout));
 }
 }
 )
@@ -96071,7 +96200,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Icon, { name: "maximize"
 effectiveEmbedded ? null : selectionCard,
 effectiveEmbedded || keyInStrip ? null : legendSpace
 ] }),
-effectiveEmbedded ? legendSpace : null,
+effectiveEmbedded && !keyInStrip ? legendSpace : null,
 exportError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { role: "alert", children: exportError }),
 effectiveEmbedded ? selectionCard : null
 ]
@@ -96079,8 +96208,8 @@ effectiveEmbedded ? selectionCard : null
 )
 ] });
 }
-function DiagramLegend({ legend, embedded, proposes }) {
-let dashes = { added: proposes ? "4 2.5" : void 0, changed: "4.5 2.25", removed: "1.5 2" };
+function DiagramLegend({ legend, embedded }) {
+let dashes = { added: legend.proposedAddedMark ? "4 2.5" : void 0, changed: "4.5 2.25", removed: "1.5 2" };
 return legend.roles.length === 0 && legend.edges.length === 0 && legend.marks.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("ul", { className: "model-legend", "aria-label": "Diagram key", "data-embedded": embedded ? "true" : void 0, children: [
 legend.roles.map((role) => /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("svg", { viewBox: "0 0 16 12", width: "16", height: "12", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("path", { d: ROLE_SILHOUETTES[role.shape], fill: role.bg, stroke: role.stroke }) }),
@@ -96088,7 +96217,16 @@ role.label
 ] }, role.tag)),
 legend.edges.map((edge) => /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("li", { children: [
 /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("svg", { viewBox: "0 0 20 12", width: "20", height: "12", "aria-hidden": "true", children: [
-/* @__PURE__ */ (0, import_jsx_runtime41.jsx)("path", { d: "M1 6H15", fill: "none", stroke: edge.stroke, strokeDasharray: edge.dashed ? "3 2" : void 0 }),
+/* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
+"path",
+{
+d: "M1 6H15",
+fill: "none",
+stroke: edge.stroke,
+strokeWidth: edge.tag === "Proposed" ? "1.6" : void 0,
+strokeDasharray: edge.dash
+}
+),
 /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("path", { d: "M15 3L19 6L15 9Z", fill: edge.stroke, stroke: edge.stroke })
 ] }),
 edge.label
@@ -96109,86 +96247,6 @@ label
 ] });
 }
 var ZOOM_STEP_FACTOR = 1.2;
-function readDiagramView(json2, viewKey, diffMarks, proposed) {
-let design;
-try {
-design = JSON.parse(json2);
-} catch {
-return UNREADABLE_VIEW;
-}
-if (!isRecord(design) || !isRecord(design.model) || !isRecord(design.views))
-return UNREADABLE_VIEW;
-let elementsByID = /* @__PURE__ */ new Map(), relationshipsByID = /* @__PURE__ */ new Map(), collectElement = (item) => {
-if (typeof item.id == "string" && elementsByID.set(item.id, item), Array.isArray(item.relationships))
-for (let edge of item.relationships)
-isRecord(edge) && typeof edge.id == "string" && relationshipsByID.set(edge.id, edge);
-};
-if (Array.isArray(design.model.people))
-for (let person of design.model.people) isRecord(person) && collectElement(person);
-if (Array.isArray(design.model.softwareSystems)) {
-for (let system of design.model.softwareSystems)
-if (isRecord(system) && (collectElement(system), Array.isArray(system.containers))) {
-for (let container of system.containers)
-if (isRecord(container) && (collectElement(container), Array.isArray(container.components)))
-for (let component of container.components) isRecord(component) && collectElement(component);
-}
-}
-let activeView;
-for (let list2 of Object.values(design.views))
-if (Array.isArray(list2)) {
-for (let entry of list2)
-if (isRecord(entry) && entry.key === viewKey) {
-activeView = entry;
-break;
-}
-if (activeView !== void 0) break;
-}
-if (activeView === void 0) return UNREADABLE_VIEW;
-let roleSet = new Set(LEGEND_ROLES.map((role) => role.tag)), presentRoles = /* @__PURE__ */ new Set(), visibleKeys = /* @__PURE__ */ new Set();
-if (Array.isArray(activeView.elements))
-for (let ref of activeView.elements) {
-if (!isRecord(ref) || typeof ref.id != "string") continue;
-let element = elementsByID.get(ref.id);
-if (element === void 0) continue;
-visibleKeys.add(typeof element.key == "string" && element.key !== "" ? element.key : ref.id);
-let tags = splitTags(element.tags), matched;
-for (let tag of tags) roleSet.has(tag) && (matched = tag);
-matched !== void 0 && presentRoles.add(matched);
-}
-let hasSavedDrawing = visibleKeys.size > 0;
-if (proposed !== void 0) {
-for (let el2 of proposed.elements) {
-visibleKeys.add(el2.key);
-for (let tag of el2.tags ?? [])
-roleSet.has(tag) && presentRoles.add(tag);
-}
-for (let rel of proposed.relationships)
-visibleKeys.add(rel.key);
-}
-let presentEdges = /* @__PURE__ */ new Set();
-if (Array.isArray(activeView.relationships))
-for (let ref of activeView.relationships) {
-if (!isRecord(ref) || typeof ref.id != "string") continue;
-let edge = relationshipsByID.get(ref.id);
-if (edge === void 0) continue;
-visibleKeys.add(typeof edge.key == "string" && edge.key !== "" ? edge.key : ref.id);
-let tags = splitTags(edge.tags);
-presentEdges.add(tags.includes("Async") ? "Async" : "Relationship");
-}
-(proposed?.relationships.length ?? 0) > 0 && presentEdges.add("Relationship");
-let presentMarks = /* @__PURE__ */ new Set();
-if (diffMarks !== void 0)
-for (let [key, mark] of Object.entries(diffMarks))
-visibleKeys.has(key) && (mark === "added" || mark === "changed" || mark === "removed") && presentMarks.add(mark);
-return {
-legend: {
-roles: LEGEND_ROLES.filter((role) => presentRoles.has(role.tag)),
-edges: LEGEND_EDGES.filter((edge) => presentEdges.has(edge.tag)),
-marks: DIFF_MARK_META.map(({ mark }) => mark).filter((mark) => presentMarks.has(mark))
-},
-hasSavedDrawing
-};
-}
 
 var import_jsx_runtime42 = __toESM(require_jsx_runtime(), 1);
 function createDesignMarkdownResolvers({
@@ -146708,7 +146766,7 @@ kind: "Event stream",
 tags: ["Event stream"],
 description: "".concat(stream.topics.length === 1 ? "Topic" : "Topics", " ").concat(stream.topics.join(", ")),
 parentKey: ownerKey
-}), diffMarks[key] = "added", referenced.add(key);
+}), diffMarks[key] = "added", referenced.add(key), stream.line !== void 0 && (stream.line.key = key);
 }
 if (elements.length === 0 && relationships.length === 0 && Object.keys(diffMarks).length === 0)
 for (let key of referenced) highlighted.add(key);
@@ -146726,18 +146784,15 @@ return keys !== void 0 && referencedExisting.some((item) => keys.has(item));
 }) ?? ownerArchitectureView ?? architectureCandidates[0];
 if (ownerKey === void 0 && needsOwner.length > 0) {
 let names = new Intl.ListFormat("en").format(needsOwner);
-impactLines.push("This preview can\u2019t show which system ".concat(names, " ").concat(needsOwner.length === 1 ? "belongs" : "belong", " to."));
+impactLines.push({ text: "This preview can\u2019t show which system ".concat(names, " ").concat(needsOwner.length === 1 ? "belongs" : "belong", " to.") });
 }
-let drawnKeys = viewKey === void 0 ? void 0 : topology.viewElementKeys.get(viewKey), endpointAvailable = (key) => addedElements.has(key) || (drawnKeys !== void 0 ? drawnKeys.has(key) : topology.existingKeys.has(key));
-for (let rel of relationships) {
-let missingKeys = [rel.sourceKey, rel.destinationKey].filter((key, index2, list2) => !endpointAvailable(key) && list2.indexOf(key) === index2);
-if (missingKeys.length === 0) continue;
-let missing = missingKeys.map(boxName), missingText = new Intl.ListFormat("en").format(missing), verb = missing.length === 1 ? "isn\u2019t" : "aren\u2019t", where = missingKeys.some((key) => !topology.existingKeys.has(key)) ? "in the model yet" : "in this preview";
-impactLines.push(
-"This preview can\u2019t draw the call from ".concat(boxName(rel.sourceKey), " to ").concat(boxName(rel.destinationKey), " because ").concat(missingText, " ").concat(verb, " ").concat(where, ".")
-);
-}
-let hasStructuralImpact = elements.length > 0 || relationships.length > 0 || Object.keys(diffMarks).length > 0 || impactLines.length > 0;
+let callEnd = (name) => {
+let key = topology.elementNameByKey.has(name) ? name : topology.keyByID.get(name) ?? name;
+return { key, name: boxName(key), known: topology.elementNameByKey.has(key), added: addedElements.has(key) };
+}, proposedCalls = relationships.map((rel) => ({
+key: rel.key,
+ends: [callEnd(rel.sourceKey), callEnd(rel.destinationKey)]
+})), hasStructuralImpact = elements.length > 0 || relationships.length > 0 || Object.keys(diffMarks).length > 0 || impactLines.length > 0;
 return {
 viewKey,
 architectureViewKey,
@@ -146745,8 +146800,18 @@ proposed: { elements, relationships },
 diffMarks,
 highlightedKeys: highlighted,
 impactLines,
+proposedCalls,
 hasStructuralImpact
 };
+}
+function undrawnCallReason({ key: callKey, ends }, drawn) {
+if (drawn?.some(({ kind, key }) => kind === "relationship" && key === callKey) === !0) return;
+let boxes = new Set(drawn?.filter(({ kind }) => kind === "node" || kind === "boundary").map(({ key }) => key)), missing = ends.filter(({ key, added }, index2) => !added && !boxes.has(key) && (index2 === 0 || key !== ends[0].key)), unknown2 = missing.filter(({ known }) => !known).map(({ name }) => name), elsewhere = missing.filter(({ known }) => known).map(({ name }) => name), list2 = new Intl.ListFormat("en"), reasons = [];
+if (unknown2.length > 0 && reasons.push("".concat(list2.format(unknown2), " ").concat(unknown2.length === 1 ? "isn\u2019t" : "aren\u2019t", " in the architecture, and this option doesn\u2019t add ").concat(unknown2.length === 1 ? "it" : "them", ".")), elsewhere.length > 0) {
+let place = drawn === void 0 ? "in the architecture, without a diagram view for this option" : "elsewhere in the architecture";
+reasons.push("".concat(list2.format(elsewhere), " ").concat(elsewhere.length === 1 ? "is" : "are", " ").concat(place, "."));
+}
+return reasons.length === 0 ? drawn === void 0 ? "No diagram for this call." : "Not in this diagram." : "".concat(drawn === void 0 ? "No diagram" : "Not in this diagram", ": ").concat(reasons.join(" "));
 }
 function findContainingViewKey(modelJSON, currentViewKey, candidateViewKeys, elementKey) {
 let topology = parseModelTopology(modelJSON);
@@ -146762,6 +146827,9 @@ return topology.relationships.filter((arrow4) => arrow4.sourceKey === delta.targ
 }
 function wholeArrowMark(arrow4, op, deltas) {
 return !arrow4.carriesPulse && arrow4.calls.every((call) => deltas.some((delta) => delta.op === op && delta.target === arrow4.sourceKey && delta.detail === arrow4.destinationKey && delta.operation === call && (op === "removes_call" || delta.transport === arrow4.transport))) ? op === "adds_call" ? "added" : "removed" : "changed";
+}
+function onlyKey(arrows) {
+return arrows.length === 1 ? arrows[0]?.key : void 0;
 }
 function applyDelta(delta, index2, ctx) {
 let {
@@ -146796,26 +146864,27 @@ description: delta.summary,
 parentKey: internal ? ownerKey : void 0
 });
 }
-diffMarks[delta.target] = "added", referenced.add(delta.target), impactLines.push(delta.summary ?? "Adds ".concat(noun, " ").concat(name));
+diffMarks[delta.target] = "added", referenced.add(delta.target), impactLines.push({ text: delta.summary ?? "Adds ".concat(noun, " ").concat(name), key: delta.target });
 break;
 }
 case "changes_container": {
-diffMarks[delta.target] = "changed", referenced.add(delta.target), impactLines.push(delta.summary ?? "Changes ".concat(boxName(delta.target)));
+diffMarks[delta.target] = "changed", referenced.add(delta.target), impactLines.push({ text: delta.summary ?? "Changes ".concat(boxName(delta.target)), key: delta.target });
 break;
 }
 case "removes_container": {
-diffMarks[delta.target] = "removed", referenced.add(delta.target), impactLines.push(delta.summary ?? "Removes ".concat(boxName(delta.target)));
+diffMarks[delta.target] = "removed", referenced.add(delta.target), impactLines.push({ text: delta.summary ?? "Removes ".concat(boxName(delta.target)), key: delta.target });
 break;
 }
 case "adds_call": {
-let dest = delta.detail ?? "", existing = callArrows(topology, delta).filter((arrow4) => arrow4.transport === delta.transport);
+let dest = delta.detail ?? "", callKey, existing = callArrows(topology, delta).filter((arrow4) => arrow4.transport === delta.transport);
 if (existing.length > 0) {
+callKey = onlyKey(existing);
 for (let arrow4 of existing)
 diffMarks[arrow4.key] = wholeArrowMark(arrow4, delta.op, deltas), referenced.add(arrow4.key);
 referenced.add(delta.target), referenced.add(dest);
 } else if (dest !== "") {
 let relKey = freeKey("proposed-call-".concat(index2, "-").concat(delta.target, "-").concat(dest));
-relationships.push({
+callKey = relKey, relationships.push({
 key: relKey,
 sourceKey: delta.target,
 destinationKey: dest,
@@ -146825,7 +146894,7 @@ technology: delta.transport === void 0 ? void 0 : TRANSPORT_NAMES[delta.transpor
 } else
 referenced.add(delta.target);
 let opLabel = delta.operation === void 0 ? "" : " (".concat(delta.operation, ")"), destLabel = dest === "" ? "" : " \u2192 ".concat(boxName(dest));
-impactLines.push(delta.summary ?? "Adds call ".concat(boxName(delta.target)).concat(destLabel).concat(opLabel));
+impactLines.push({ text: delta.summary ?? "Adds call ".concat(boxName(delta.target)).concat(destLabel).concat(opLabel), key: callKey });
 break;
 }
 case "changes_call": {
@@ -146834,7 +146903,7 @@ referenced.add(delta.target), referenced.add(dest);
 for (let arrow4 of changed) diffMarks[arrow4.key] = "changed";
 for (let arrow4 of arrows) referenced.add(arrow4.key);
 let today = transports.map((item) => item === void 0 ? "a transport it doesn\u2019t name" : TRANSPORT_NAMES[item] ?? item), call = [delta.operation, delta.transport === void 0 ? void 0 : TRANSPORT_NAMES[delta.transport]].filter((part) => part !== void 0).join(", "), note = arrows.length === 0 ? ". The design doesn\u2019t list this call." : changed.length === 0 ? ". Today the design makes this call over ".concat(new Intl.ListFormat("en").format(today), ".") : "";
-impactLines.push(delta.summary ?? "Changes call ".concat(boxName(delta.target), " \u2192 ").concat(boxName(dest), " (").concat(call, ")").concat(note));
+impactLines.push({ text: delta.summary ?? "Changes call ".concat(boxName(delta.target), " \u2192 ").concat(boxName(dest), " (").concat(call, ")").concat(note), key: onlyKey(changed.length > 0 ? changed : arrows) });
 break;
 }
 case "removes_call": {
@@ -146843,29 +146912,29 @@ referenced.add(delta.target), referenced.add(dest);
 for (let arrow4 of arrows)
 diffMarks[arrow4.key] = wholeArrowMark(arrow4, delta.op, deltas), referenced.add(arrow4.key);
 let note = arrows.length === 0 ? ". The design doesn\u2019t list this call." : "";
-impactLines.push(delta.summary ?? "Removes call ".concat(boxName(delta.target), " \u2192 ").concat(boxName(dest), " (").concat(delta.operation, ")").concat(note));
+impactLines.push({ text: delta.summary ?? "Removes call ".concat(boxName(delta.target), " \u2192 ").concat(boxName(dest), " (").concat(delta.operation, ")").concat(note), key: onlyKey(arrows) });
 break;
 }
 case "adds_stream": {
 let added = streams.get(delta.target);
 if (added?.first !== delta) break;
 let topics = "".concat(added.topics.length === 1 ? "topic" : "topics", " ").concat(new Intl.ListFormat("en").format(added.topics)), name = humanizeIdentifier(delta.target);
-impactLines.push(added.declared ? inDraft ? "Includes ".concat(topics, " on event stream ").concat(name) : "Adds ".concat(topics, " to event stream ").concat(name) : "Adds event stream ".concat(name, " with ").concat(topics));
+added.line = { text: added.declared ? inDraft ? "Includes ".concat(topics, " on event stream ").concat(name) : "Adds ".concat(topics, " to event stream ").concat(name) : "Adds event stream ".concat(name, " with ").concat(topics) }, impactLines.push(added.line);
 break;
 }
 case "adds_confirmation": {
 let step = decisionFlow?.steps.find((item) => item.key === delta.target);
 if (step !== void 0) {
 let area = step.area_key === void 0 ? void 0 : snapshot.areas.find((item) => item.key === step.area_key);
-area?.container_key !== void 0 && (diffMarks[area.container_key] = diffMarks[area.container_key] ?? "changed", referenced.add(area.container_key)), impactLines.push(delta.summary ?? "Asks for confirmation before \u201C".concat(step.summary, "\u201D"));
+area?.container_key !== void 0 && (diffMarks[area.container_key] = diffMarks[area.container_key] ?? "changed", referenced.add(area.container_key)), impactLines.push({ text: delta.summary ?? "Asks for confirmation before \u201C".concat(step.summary, "\u201D") });
 return;
 }
-impactLines.push(delta.summary ?? "Asks for confirmation before a new step, \u201C".concat(humanizeIdentifier(delta.target), "\u201D"));
+impactLines.push({ text: delta.summary ?? "Asks for confirmation before a new step, \u201C".concat(humanizeIdentifier(delta.target), "\u201D") });
 break;
 }
 case "moves_area": {
 let dest = delta.detail, areaTitle = (snapshot.areas ?? []).find((item) => item.key === delta.target)?.title ?? humanizeIdentifier(delta.target);
-dest !== void 0 && dest !== "" && (diffMarks[dest] = diffMarks[dest] ?? "changed", referenced.add(dest)), impactLines.push(delta.summary ?? "Moves ".concat(areaTitle, " to ").concat(dest === void 0 ? "another service" : boxName(dest)));
+dest !== void 0 && dest !== "" && (diffMarks[dest] = diffMarks[dest] ?? "changed", referenced.add(dest)), impactLines.push({ text: delta.summary ?? "Moves ".concat(areaTitle, " to ").concat(dest === void 0 ? "another service" : boxName(dest)), key: dest });
 break;
 }
 }
@@ -151574,28 +151643,33 @@ fallback
 let preview = (0, import_react103.useMemo)(
 () => decision === void 0 ? void 0 : buildDecisionDiagramPreview(snapshot, decision, option),
 [snapshot, decision, option]
-), drawing = JSON.stringify([decision?.key, option?.label]), closeRef = (0, import_react103.useRef)(null), canShowPreview = previewOpen && preview !== void 0 && (preview.viewKey !== void 0 || preview.impactLines.length > 0), wordsOnlyRef = (0, import_react103.useRef)(!1);
+), drawing = JSON.stringify([decision?.key, option?.label]), [chosen, setChosen] = (0, import_react103.useState)(), selectedKey = chosen?.drawing === drawing ? chosen.key : void 0, select = (key) => setChosen({ drawing, key }), [drawnItems, setDrawnItems] = (0, import_react103.useState)(null), closeRef = (0, import_react103.useRef)(null), canShowPreview = previewOpen && preview !== void 0 && (preview.viewKey !== void 0 || preview.impactLines.length > 0);
+!previewOpen && chosen !== void 0 && setChosen(void 0);
+let wordsOnlyRef = (0, import_react103.useRef)(!1);
 canShowPreview && (wordsOnlyRef.current = preview.viewKey === void 0);
 let wordsOnly = wordsOnlyRef.current;
 (0, import_react103.useEffect)(() => {
 canShowPreview && !inSheet && window.requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: !0 }));
 }, [canShowPreview, inSheet]);
-let railRef = (0, import_react103.useRef)(null), openedRef = (0, import_react103.useRef)(!1);
+let railRef = (0, import_react103.useRef)(null), openedRef = (0, import_react103.useRef)(void 0);
 (0, import_react103.useLayoutEffect)(() => {
 let rail = railRef.current;
 if (rail === null) {
-openedRef.current = !1;
+openedRef.current = void 0;
 return;
 }
+if (selectedKey !== void 0) return;
 let measure = (opening) => {
-rail.querySelector(".diagram-card-head") === null && (rail.scrollHeight <= rail.clientHeight + 1 && rail.scrollWidth <= rail.clientWidth + 1 || onLeaveRail(opening || rail.contains(document.activeElement)));
+if (rail.querySelector(".diagram-card") !== null || !opening && !rail.contains(document.activeElement)) return;
+let lead = rail.closest("main")?.querySelector(":scope > .stage-lead");
+!(opening && lead instanceof HTMLElement && rail.getBoundingClientRect().left < lead.getBoundingClientRect().right) && rail.scrollHeight <= rail.clientHeight + 1 && rail.scrollWidth <= rail.clientWidth + 1 || onLeaveRail();
 };
-if (measure(!openedRef.current), openedRef.current = !0, typeof ResizeObserver > "u") return;
+if (measure(openedRef.current !== drawing), openedRef.current = drawing, typeof ResizeObserver > "u") return;
 let observer = new ResizeObserver(() => measure(!1));
 observer.observe(rail);
 let stage = rail.querySelector(".ui-design-diagram-stage");
 return stage !== null && observer.observe(stage), () => observer.disconnect();
-}, [canShowPreview, inSheet, drawing, onLeaveRail]), (0, import_react103.useEffect)(() => {
+}, [canShowPreview, inSheet, selectedKey, drawing, onLeaveRail]), (0, import_react103.useEffect)(() => {
 if (!canShowPreview || inSheet) return;
 let onKeyDown = (event) => {
 event.defaultPrevented || event.key !== "Escape" || document.querySelector("dialog[open], [role=menu][data-state=open]") !== null || (event.preventDefault(), onClosePreview());
@@ -151609,12 +151683,33 @@ option.no_structural_change ? /* @__PURE__ */ (0, import_jsx_runtime136.jsxs)(im
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime136.jsx)(Badge, { variant: "accent", children: "No structural change" })
 ] }) : null
-] }), previewBody = canShowPreview ? /* @__PURE__ */ (0, import_jsx_runtime136.jsxs)("div", { className: "decision-preview-body", "data-pane": inSheet ? "sheet" : "rail", children: [
+] }), undrawnReason = (key) => {
+let call = key === void 0 ? void 0 : preview?.proposedCalls.find((item) => item.key === key);
+if (!(call === void 0 || preview?.viewKey !== void 0 && drawnItems === null))
+return undrawnCallReason(call, preview?.viewKey === void 0 ? void 0 : drawnItems ?? void 0);
+}, previewBody = canShowPreview ? /* @__PURE__ */ (0, import_jsx_runtime136.jsxs)("div", { className: "decision-preview-body", "data-pane": inSheet ? "sheet" : "rail", children: [
 inSheet ? previewed : null,
-preview.impactLines.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime136.jsx)("ul", { className: "decision-impact-list", children: preview.impactLines.map((line, index2) => /* @__PURE__ */ (0, import_jsx_runtime136.jsx)("li", { children: line }, index2)) }),
+preview.impactLines.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime136.jsx)("ul", { className: "decision-impact-list", children: preview.impactLines.map(({ text, key }, index2) => {
+let reason = undrawnReason(key);
+return /* @__PURE__ */ (0, import_jsx_runtime136.jsxs)("li", { children: [
+key === void 0 || drawnItems?.some((item) => item.key === key) !== !0 ? text : /* @__PURE__ */ (0, import_jsx_runtime136.jsx)(
+LinkButton,
+{
+variant: "text",
+"aria-pressed": key === selectedKey,
+title: key === selectedKey ? "Clear selection" : "Show in the diagram",
+onClick: () => select(key === selectedKey ? void 0 : key),
+children: text
+}
+),
+reason === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime136.jsx)("p", { className: "decision-impact-reason", children: reason })
+] }, index2);
+}) }),
 preview.viewKey === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime136.jsx)(
 DesignDiagram,
 {
+selection: { key: selectedKey, onChange: select },
+onDrawnItems: setDrawnItems,
 embedded: !0,
 embeddedAction: preview.architectureViewKey === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime136.jsx)(
 WorkspaceLink,
@@ -152655,8 +152750,8 @@ reviewOpen || (reviewOpener.current = event.currentTarget, setDetail(void 0)), o
 }, [inlineDrafts, setInlineDrafts] = (0, import_react107.useState)({}), [answerEdit, setAnswerEdit] = (0, import_react107.useState)(), [preview, setPreview] = (0, import_react107.useState)(), previewTriggerRef = (0, import_react107.useRef)(null), answerField = (0, import_react107.useRef)(null), keepEditingOnNarrow = (0, import_react107.useCallback)((narrow2) => {
 let editor = answerField.current;
 narrow2 && editor !== null && editor.ownerDocument.activeElement === editor && setPreview(void 0), narrow2 || setPreview((current) => current && { ...current, outgrewRail: !1 });
-}, []), narrow = useNarrowViewport(keepEditingOnNarrow), leaveRail = (0, import_react107.useCallback)((reading) => {
-setPreview((current) => reading && current !== void 0 ? { ...current, outgrewRail: !0 } : void 0);
+}, []), narrow = useNarrowViewport(keepEditingOnNarrow), leaveRail = (0, import_react107.useCallback)(() => {
+setPreview((current) => current && { ...current, outgrewRail: !0 });
 }, []), submittedRequest = /* @__PURE__ */ (0, import_jsx_runtime141.jsx)(
 LinkButton,
 {

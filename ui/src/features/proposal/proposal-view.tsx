@@ -176,11 +176,9 @@ export function ProposalView({
     if (!narrow) setPreview((current) => current && { ...current, outgrewRail: false });
   }, []);
   const narrow = useNarrowViewport(keepEditingOnNarrow);
-  // The rail can lose the space the preview needs, for example when Agents
-  // opens. A person reading the preview continues in the sheet. For anyone
-  // working elsewhere, the preview closes instead of covering that work.
-  const leaveRail = useCallback((reading: boolean) => {
-    setPreview((current) => reading && current !== undefined ? { ...current, outgrewRail: true } : undefined);
+  // The rail can lack the space the preview needs, for example while Agents is open.
+  const leaveRail = useCallback(() => {
+    setPreview((current) => current && { ...current, outgrewRail: true });
   }, []);
 
   const submittedRequest = (

@@ -206,6 +206,18 @@ To run one scenario with `TestUXScenariosInBrowser`, unset
 from `go env GOCACHE`. The Go subtest filter applies after the browser driver
 has already run the configured scenarios.
 
+To run one nested page test, name both its parent and the test:
+
+```sh
+node --test \
+  --test-name-pattern='^Project channel and live workspace rows preserve reading and focus$' \
+  --test-name-pattern='^the diagram key and missing-call reasons follow what the viewer drew$' \
+  ui/build_test.mjs </dev/null
+```
+
+Check that the output lists the nested test. A filter that leaves it out can
+still pass, because only the parent ran.
+
 To review the real UI interactively without LLMs or Docker, run:
 `go run ./internal/uxplayer/cmd/uxpreview --scenario <name> --open`
 (`build-turn-pause`, `verify-repair-recovery`, `identity-wake-spoof`,
@@ -228,7 +240,7 @@ To review the real UI interactively without LLMs or Docker, run:
   `highbay-workspace-` for the workspace page's root, status, and view IDs.
 - All CSS lives in `src/styles/`, split by layer and surface (`reset.css`,
   `tokens.css`, `primitives.css`, `controls.css`, `dock.css`, `review.css`, `diagram.css`,
-  `diagram-card.css`, `frame.css`, `attention.css`, `overview.css`, `walk.css`, `project.css`,
+  `diagram-card.css`, `frame.css`, `stage.css`, `attention.css`, `overview.css`, `walk.css`, `project.css`,
   `design-doc.css`, `design-updates.css`, `delivery.css`, `verdict.css`,
   `team.css`, `models.css`, `live-work.css`),
   with each stylesheet kept under 750 lines and imported with an
