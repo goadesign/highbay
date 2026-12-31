@@ -44769,7 +44769,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       await React.act(async () => root.render(React.createElement(ProjectHome, {
         workspace: makeWorkspace({
           designing: [{ change_id: "chg-deps", summary: "Add refund ledger", state: "proposal", request_revision: rev1, actions: { notice: "none", plan: false, start: false } }],
-          waiting: [{ request: { type: "proposal", value: { change_id: "chg-deps", summary: "Add refund ledger", request_revision: rev1 } } }],
+          waiting: [{ request: { type: "question", value: { change_id: "chg-deps", summary: "Add refund ledger", request_revision: rev1, decision_key: "q-1", prompt: "Which ledger?" } } }],
         }),
         adoptionFirst: false, adoptionPanel: null, composer: null, build: null, setAside: null, mergeChecks: [],
         onNavigate: (addr) => workNavs.push(addr), onRetry() {},

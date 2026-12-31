@@ -1114,7 +1114,8 @@ func TestViewsPageDeclinesOnlyTheWaitingProposal(t *testing.T) {
 		"change": first.ChangeID, "revision": newer.ProposedRevision.RequestRevision, "agreed": agreed.RequestRevision,
 	}, `
 const page = await openPage(origin, { link: input.link });
-const row = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the change was not listed");
+const row = await until(() => page.$('section[aria-label="Requests and designs"] a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]'),
+  "the change was not listed");
 row.click();
 await until(() => page.text("main h1") === "Ask before large refunds", "the waiting proposal did not open");
 const decline = await until(() => page.$$("main button").find((button) => button.textContent === "Decline proposal"),
