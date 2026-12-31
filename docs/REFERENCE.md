@@ -6130,8 +6130,8 @@ handlers while Git reads or merges the candidate. Unused filter or driver
 definitions, external configuration includes, installed filesystem hooks, and
 commit signing remain supported.
 
-A Git settings refusal leaves the branch and tracked files unchanged. Review
-the source named in the refusal. For example, `git rev-parse --git-path
+Highbay checks these settings before it writes to the branch or tracked files.
+Review the source named in the refusal. For example, `git rev-parse --git-path
 info/attributes` locates the local attributes file. If you do not need its
 rules, move it out of Git's search path and retry from the review.
 For hooks, `git rev-parse --git-path hooks` locates the hooks directory.
