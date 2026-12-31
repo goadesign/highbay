@@ -13,6 +13,10 @@ import (
 	"go.opentelemetry.io/otel"
 )
 
+// changedRepositoryApproval tells the owner how to inspect a replacement
+// repair, dependency update, or cleanup before retrying approval.
+const changedRepositoryApproval = "The version you reviewed changed. Choose Review files before approving."
+
 // ApproveTestRepair applies only the checked candidate the owner inspected.
 // A saved merging record lets restart distinguish before and after Git changed.
 func (c *ControlPlane) ApproveTestRepair(
@@ -223,7 +227,7 @@ func (repair testRepairRecord) requireReviewedChanges(ctx context.Context) error
 		return genhighbay.MakeUnprocessable(errors.New(
 			"the saved repair file list does not match the checked commit; discard it and start again"))
 	}
-	return nil
+	return reviewedCommitError(repair.checkChangedAttributes(ctx, repair.Candidate.Commit, actual))
 }
 
 // admitRepairApproval stores the owner's decision before any Git write.
@@ -242,7 +246,7 @@ func (c *ControlPlane) admitRepairApproval(
 	}
 	if repair.Candidate == nil || repair.Candidate.Commit != p.CandidateCommit ||
 		repair.Candidate.CandidateCheck == nil || repair.Candidate.CandidateCheck.OpID != p.CheckOpID {
-		return testRepairRecord{}, false, genhighbay.MakeConflict(errors.New("the checked fix changed; open the repair diff again"))
+		return testRepairRecord{}, false, genhighbay.MakeConflict(errors.New(changedRepositoryApproval))
 	}
 	if repair.State == "merged" || repair.State == "merging" {
 		return repair, repair.State == "merging", nil
@@ -254,7 +258,6 @@ func (c *ControlPlane) admitRepairApproval(
 		return testRepairRecord{}, false, err
 	}
 	repair.State, repair.Message = "merging", ""
-	repair.ApplyRefusal = nil
 	if err := c.cards.saveTestRepair(repair); err != nil {
 		return testRepairRecord{}, false, err
 	}
@@ -362,7 +365,6 @@ func (c *ControlPlane) applyTestRepair(
 	// still merging and repeats the cleanup for the same landed commit.
 	notice := c.cleanUpMergedCheckout(ctx, repair.checkout(c.cards.dir), commit)
 	repair.State, repair.Message = "merged", notice
-	repair.ApplyRefusal = nil
 	c.mu.Lock()
 	err = c.cards.saveTestRepair(repair)
 	c.mu.Unlock()
@@ -541,7 +543,6 @@ func (c *ControlPlane) admitRepairDiscard(id genhighbay.TestRepairID) (testRepai
 	case "discarded", "discarding":
 	default:
 		repair.State, repair.Message = "discarding", ""
-		repair.ApplyRefusal = nil
 		err := c.cards.saveTestRepair(repair)
 		if !savePublished(err) {
 			return testRepairRecord{}, nil, err

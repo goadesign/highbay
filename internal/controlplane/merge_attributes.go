@@ -14,9 +14,12 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+// repositoryAttributeName is the filename Git reads in each directory.
+const repositoryAttributeName = ".gitattributes"
+
 // repositoryAttributeFiles selects nested attribute paths without excluding
 // ignored files. The case-insensitive match also covers case-insensitive disks.
-const repositoryAttributeFiles = ":(glob,icase)**/.gitattributes"
+const repositoryAttributeFiles = ":(glob,icase)**/" + repositoryAttributeName
 
 // metadataAttributeRule accepts plain patterns followed by documented GitHub
 // Linguist attributes. These attributes label files without changing Git's
@@ -125,16 +128,23 @@ func checkCommitAttributes(ctx context.Context, repo string, commits []string) e
 			if name == "" {
 				continue
 			}
-			data, regular, err := readGitBlob(ctx, repo, commit, name)
+			supported, err := supportedCommittedAttributeFile(ctx, repo, commit, name)
 			if err != nil {
 				return err
 			}
-			if !regular || !metadataAttributes(string(data)) {
+			if !supported {
 				return refuseRepositoryAttributes(fmt.Sprintf("%q in commit %s", name, commit))
 			}
 		}
 	}
 	return nil
+}
+
+// supportedCommittedAttributeFile checks the exact tree entry of an attribute
+// file a candidate contains. A link, submodule, or unsupported rule is refused.
+func supportedCommittedAttributeFile(ctx context.Context, repo, commit, name string) (bool, error) {
+	data, regular, err := readGitBlob(ctx, repo, commit, name)
+	return regular && metadataAttributes(string(data)), err
 }
 
 // refuseRepositoryAttributes identifies the copy Git can read and describes

@@ -13324,7 +13324,7 @@ test("repository writes stay pending until the workspace read settles", async ()
   vm.runInNewContext(built.outputFiles[0].text, { module, exports: module.exports });
   const { createAdoptionController, workspaceAfterDiscard } = module.exports;
   const accepted = { ok: true, result: { reason: { type: "dependency_floor" } } };
-  const stale = { ok: false, kind: "server", status: 409, message: "The checked commit changed." };
+  const stale = { ok: false, kind: "server", status: 409, message: "The version you reviewed changed. Choose Review files before approving." };
   const lost = { ok: false, kind: "network", status: 0, message: "The server did not answer." };
   const actions = [
     ["runBaseline", "commit"],
@@ -13350,8 +13350,8 @@ test("repository writes stay pending until the workspace read settles", async ()
       const controller = createAdoptionController({
         closeReference: () => {},
         getCheckedReviews: () => ({
-          repair: { repair_id: "repair", candidate: { candidate_check: { op_id: "check" } } },
-          cleanup: { cleanup_id: "cleanup", candidate: { module_check: { op_id: "check" } } },
+          repair: { repair_id: "repair", candidate: { commit: "candidate", candidate_check: { op_id: "new-check" } } },
+          cleanup: { cleanup_id: "cleanup", candidate: { commit: "candidate", module_check: { op_id: "new-check" } } },
         }),
         request: async () => {
           writes++;
@@ -13375,6 +13375,12 @@ test("repository writes stay pending until the workspace read settles", async ()
       assert.equal(writes, 1, `${action} is still disabled while reading after ${result.kind ?? "acceptance"}`);
       read.resolve(result.ok);
       await Promise.all([done, duplicate]);
+      if (result === stale && action === "approveTestRepair") {
+        assert.equal(controller.state.repair.error, stale.message);
+      }
+      if (result === stale && action === "approveLegacyCleanup") {
+        assert.equal(controller.state.cleanup.error, stale.message);
+      }
       await controller[action](...args);
       assert.equal(writes, 2, `${action} can recover once reading ends`);
     }

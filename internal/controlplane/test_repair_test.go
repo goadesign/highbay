@@ -447,7 +447,20 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	adoptionTestGit(t, worktree, "rm", "outside.txt")
 	writeTree(t, assignment.Folder, map[string]string{
 		"service.go": "package service\n\nconst repaired = true\n", "go.mod": candidateManifest,
+		"testdata/.gitattributes": "*.txt -text\n",
 	})
+	adoptionTestGit(t, worktree, "add", "backend/service.go", "backend/go.mod", "backend/testdata/.gitattributes")
+	adoptionTestGit(t, worktree, "commit", "--amend", "-m", "Repair with a checkout rule")
+	_, err = cp.CheckTestRepair(worker)
+	require.ErrorContains(t, err, `"testdata/.gitattributes"`)
+	assertServiceError(t, err, "unprocessable")
+	assert.Contains(t, err.Error(), "Amend the repair commit")
+	assignmentAfterRefusal, err := cp.GetTestRepairAssignment(worker)
+	require.NoError(t, err)
+	assert.EqualValues(t, "working", assignmentAfterRefusal.Progress.State)
+	assert.Nil(t, assignmentAfterRefusal.Progress.CandidateCheck)
+	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	adoptionTestGit(t, worktree, "rm", "backend/testdata/.gitattributes")
 	adoptionTestGit(t, worktree, "add", "backend/service.go", "backend/go.mod")
 	adoptionTestGit(t, worktree, "commit", "--amend", "-m", "Repair production only")
 	unchangedTests.Store(true)
@@ -829,7 +842,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "earlier commit or check")
 	_, err = cp.ApproveTestRepair(user, approval)
-	require.ErrorContains(t, err, "checked fix changed")
+	assertServiceError(t, err, "conflict")
+	require.ErrorContains(t, err, "The version you reviewed changed. Choose Review files before approving.")
 	approval.CandidateCommit = genhighbay.RepositoryCommit(adoptionTestGit(t, worktree, "rev-parse", "HEAD"))
 	currentDiff, err := cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{RepairID: started.RepairID})
 	require.NoError(t, err)
@@ -918,6 +932,52 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	ready, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Nil(t, ready.TestRepair.Message, "an unrelated error from the earlier review is not a Git refusal")
+
+	// An already saved review may have reached approval with a checkout rule.
+	// Its evidence stays readable, but it must not stop the worker or write Git.
+	writeTree(t, assignment.Folder, map[string]string{"testdata/.GITATTRIBUTES": "*.txt -text\n"})
+	adoptionTestGit(t, worktree, "add", "backend/testdata/.GITATTRIBUTES")
+	adoptionTestGit(t, worktree, "commit", "--amend", "-m", "Previously reviewed checkout rule")
+	oldReview := checkedCandidate
+	oldReview.Commit = genhighbay.RepositoryCommit(adoptionTestGit(t, worktree, "rev-parse", "HEAD"))
+	oldReview.ChangedFiles, err = isolatedCommitChanges(t.Context(), repo, "backend", base, oldReview.Commit)
+	require.NoError(t, err)
+	oldCheck := *oldReview.CandidateCheck
+	oldCheck.OpID = newOperationID()
+	oldReview.CandidateCheck = &oldCheck
+	oldEvidence := filepath.Join(cp.checkWorkDir, oldCheck.OpID)
+	require.NoError(t, os.Mkdir(oldEvidence, 0o700))
+	require.NoError(t, captureRepositoryDiff(t.Context(), repo, string(base), string(oldReview.Commit),
+		openTestEvidenceRoot(t, oldEvidence)))
+	cp.mu.Lock()
+	checked.Candidate = &oldReview
+	saveOldReview := cp.cards.saveTestRepair(checked)
+	cp.mu.Unlock()
+	require.NoError(t, saveOldReview)
+	oldReviewView, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	oldApproval, ok := oldReviewView.TestRepair.Approval.AsUnavailable()
+	require.True(t, ok)
+	assert.Contains(t, oldApproval.Reason, `"testdata/.GITATTRIBUTES"`)
+	assert.Contains(t, oldApproval.Reason, "discard it and start again")
+	assert.True(t, oldReviewView.TestRepair.DiffAvailable)
+	oldDiff, err := cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{RepairID: started.RepairID})
+	require.NoError(t, err)
+	assert.Equal(t, oldReview.Commit, oldDiff.CandidateCommit)
+	assert.Equal(t, oldCheck.OpID, oldDiff.CheckOpID)
+	oldApply := *approval
+	oldApply.CandidateCommit = oldReview.Commit
+	oldApply.CheckOpID = oldCheck.OpID
+	_, err = cp.ApproveTestRepair(user, &oldApply)
+	require.ErrorContains(t, err, oldApproval.Reason)
+	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	adoptionTestGit(t, worktree, "switch", "-C", checked.branch(), string(approval.CandidateCommit))
+	cp.mu.Lock()
+	checked.Candidate = &checkedCandidate
+	restoreReview := cp.cards.saveTestRepair(checked)
+	cp.mu.Unlock()
+	require.NoError(t, restoreReview)
+
 	attributes := filepath.Join(repo, ".git", "info", "attributes")
 	require.NoError(t, os.WriteFile(attributes, nil, 0o600))
 	refusal := postRepositoryApproval(t, cp, user, genhighbayhttp.ApproveTestRepairHighbayPath(string(approval.RepairID)),

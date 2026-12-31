@@ -145,7 +145,6 @@ func (repair testRepairRecord) withCandidateCheck(
 	commit genhighbay.RepositoryCommit, changes []*genhighbay.RepairFileChange,
 ) testRepairRecord {
 	repair.State, repair.Message = "checking", ""
-	repair.ApplyRefusal = nil
 	repair.DesignOutput = nil
 	repair.Candidate = &genhighbay.RepairCandidate{
 		Commit: commit, ChangedFiles: changes,

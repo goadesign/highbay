@@ -45,9 +45,22 @@ func prepareMergeComparison(
 		return mergeComparison{}, err
 	}
 	if err := checkMergeGitSettings(ctx, repo, append([]string{baseCommit}, commits...)); err != nil {
-		return mergeComparison{}, err
+		return mergeComparison{}, featureMergeSettingsRefusal(err)
 	}
 	return compareMergedProject(ctx, repo, prefix, branch, baseCommit, scratch, commits, evidence, layouts)
+}
+
+// featureMergeSettingsRefusal explains the Git option for feature changes in
+// both the preview and the merge. Repair and cleanup require their own checks.
+func featureMergeSettingsRefusal(err error) error {
+	failure := mergeSettingsConflict(err)
+	if failure == nil {
+		return err
+	}
+	return genhighbay.MakeMergeConflict(fmt.Errorf(
+		"%s You can merge the checked commits with Git yourself. That leaves out the change's saved diagram arrangements and review summary.",
+		failure.Message,
+	))
 }
 
 // compareMergedProject takes the destination and commits already resolved by

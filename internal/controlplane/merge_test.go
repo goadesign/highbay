@@ -386,7 +386,12 @@ func TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree(t *testi
 			result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 			requireMergeRefusal(t, err, "merge_conflict", tc.detail)
 			assert.Contains(t, err.Error(), tc.requirement)
-			assert.NotContains(t, err.Error(), "manually")
+			assert.Contains(t, err.Error(), "You can merge the checked commits with Git yourself")
+			if tc.name == "default merge driver" {
+				_, reviewErr := f.cp.PrepareMergeReview(f.ctx, &genhighbay.PrepareMergeReviewPayload{RunID: f.payload.RunID})
+				requireMergeRefusal(t, reviewErr, "merge_conflict", tc.requirement)
+				assert.Contains(t, reviewErr.Error(), "You can merge the checked commits with Git yourself")
+			}
 			assert.NotContains(t, err.Error(), marker)
 			assert.Nil(t, result)
 			assert.Empty(t, f.team.stopped)

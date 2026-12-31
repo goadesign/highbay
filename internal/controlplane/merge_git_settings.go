@@ -54,12 +54,21 @@ func checkMergeGitSettings(ctx context.Context, repo string, commits []string) e
 // refusedRepositoryApply maps a known Git-settings block before the write to
 // the conflict declared by the checked repair and cleanup approvals.
 func refusedRepositoryApply(err error, checkOpID string) (*repositoryApplyRefusal, error) {
-	failure, ok := requestErrorOwner(err).(*goa.ServiceError)
-	if !ok || failure.Name != "merge_conflict" {
+	failure := mergeSettingsConflict(err)
+	if failure == nil {
 		return nil, err
 	}
 	refusal := genhighbay.MakeConflict(fmt.Errorf("The checked commit wasn't applied. %s", failure.Message))
 	return &repositoryApplyRefusal{CheckOpID: checkOpID, Message: refusal.Message}, refusal
+}
+
+// mergeSettingsConflict recognizes the settings guard's named refusal while
+// leaving Git read failures to their owning operation.
+func mergeSettingsConflict(err error) *goa.ServiceError {
+	if failure, ok := requestErrorOwner(err).(*goa.ServiceError); ok && failure.Name == "merge_conflict" {
+		return failure
+	}
+	return nil
 }
 
 // forCheck returns the refusal only for the review it stopped.

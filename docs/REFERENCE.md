@@ -2239,7 +2239,10 @@ commit may import it but not change it, and it may not add or edit a nested
 `go.mod` or any `go.work`. A case-insensitive disk such as APFS treats
 `Go.Mod`, or an `é` written as `e` plus a combining accent, as the same name,
 so these file names and the directories leading to them match in any letter
-case and either Unicode spelling. When `candidate_commit` contains a regular
+case and either Unicode spelling. A new or changed `.gitattributes` file may
+contain only [supported GitHub Linguist labels](#repository-attribute-rules).
+Highbay returns `unprocessable` with the file name so the worker can amend the
+commit and check it again. When `candidate_commit` contains a regular
 `gen/highbay_imports.json`, the server scans service sources on the exported
 candidate snapshot (never on the hybrid original-test proof tree) and writes any
 `Service import "<file>": <message>` lines at the start of `candidate_check`'s
@@ -6086,17 +6089,19 @@ that it owns the merge. A successful merge stops the workers of that build.
 | `detached_head` (`409`) | Check out the local branch that should receive the result. |
 | `dirty_worktree` (`409`) | Commit or stash the tracked changes named in the refusal. |
 | `working_copy_busy` (`409`) | Finish the other Git or Highbay operation, then retry. |
-| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If `diagram/layout.json` would be larger than 1 MiB, delete entries for diagrams the project no longer has, commit, and review the changes again. If every entry is still used, see [Merge with Git when the arrangement file is full](#merge-with-git-full-layout). For a refusal that names a Git setting, see [Repository attribute rules](#repository-attribute-rules). If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
+| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If `diagram/layout.json` would be larger than 1 MiB, delete entries for diagrams the project no longer has, commit, and review the changes again. If every entry is still used, see [Merge checked commits with Git](#merge-with-git-full-layout). For a refusal that names a Git setting, see [Repository attribute rules](#repository-attribute-rules). If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
 
 <a id="merge-with-git-full-layout"></a>
-##### Merge with Git when the arrangement file is full
+##### Merge checked commits with Git
 
-If every entry in `diagram/layout.json` is still used, Highbay can't add the
-change's arrangements to it. You can merge the checked commits with Git:
+If you need a Git setting that Highbay refuses, or the arrangement file is
+too full to add the change's diagram arrangements, you can merge a feature's
+checked commits with Git.
 
-1. In Validate, choose the link shown with the refusal. **View this result**
-   opens the evidence for the result on the page. **View the last verified
-   result** opens the earlier result that the page offers to merge.
+1. In Validate, open **Evidence & runs** for the result you tried to merge.
+   When the comparison is blocked, **View this result** opens the evidence for
+   the result on the page and **View the last verified result** opens the
+   earlier result that the page offers to merge.
 2. Choose **Copy technical details**. **Build commit** is the code. **Tests
    commit** appears when tests were written for the change. **Evaluator commit**
    appears instead when the project uses its own tests. It identifies those
@@ -6138,10 +6143,18 @@ For hooks, `git rev-parse --git-path hooks` locates the hooks directory.
 Install the hooks your project needs outside the working tree, including
 their symlink targets, then retry.
 
-If an ordinary feature merge requires the existing settings, follow the
-[Git merge steps for checked commits](#merge-with-git-full-layout). For a
-checked baseline test repair, dependency update, or legacy cleanup, retry
-in Highbay from the original branch after resolving the refusal.
+For a feature that needs those settings, follow the [Git merge steps for
+checked commits](#merge-with-git-full-layout). For a baseline test repair,
+dependency update, or legacy cleanup, you can correct a local Git setting and
+retry the same review on its original branch and commit.
+
+If a saved repair or update introduces a rule that Highbay refuses, discard
+the review and start again so the worker can check a different commit. If a
+tracked rule is already in the starting commit, discard the repair or update
+before committing a supported rule on the project branch. Check that new
+starting commit and start the repair or update again if Highbay offers it.
+Legacy cleanup needs the exact migration commit. If a rule in that commit
+blocks cleanup, choose **Discard cleanup**, then **Keep legacy code**.
 
 #### `approve_and_merge`
 

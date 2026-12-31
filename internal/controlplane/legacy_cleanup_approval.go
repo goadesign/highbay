@@ -220,7 +220,7 @@ func (c *ControlPlane) admitLegacyCleanupApproval(
 	cleanup := start.binding.Cleanup
 	if cleanup.Candidate == nil || cleanup.Candidate.Commit != p.CandidateCommit ||
 		cleanup.Candidate.ModuleCheck == nil || cleanup.Candidate.ModuleCheck.OpID != p.CheckOpID {
-		return migrationAuthorization{}, false, genhighbay.MakeConflict(errors.New("the checked cleanup commit changed; open its current changes"))
+		return migrationAuthorization{}, false, genhighbay.MakeConflict(errors.New(changedRepositoryApproval))
 	}
 	if cleanup.State == "merged" || cleanup.State == "merging" {
 		return start, cleanup.State == "merging", nil
@@ -233,7 +233,6 @@ func (c *ControlPlane) admitLegacyCleanupApproval(
 		return migrationAuthorization{}, false, err
 	}
 	cleanup.State, cleanup.Message = "merging", ""
-	cleanup.ApplyRefusal = nil
 	if err := start.save(c.cards); err != nil {
 		return migrationAuthorization{}, false, err
 	}
@@ -280,7 +279,6 @@ func (c *ControlPlane) applyLegacyCleanup(
 	// still merging and repeats the cleanup for the same landed commit.
 	notice := c.cleanUpMergedCheckout(ctx, cleanup.checkout(c.cards.dir, migration), commit)
 	cleanup.State, cleanup.Commit, cleanup.Message, cleanup.KeptNotice = "merged", commit, "", notice
-	cleanup.ApplyRefusal = nil
 	c.mu.Lock()
 	err = start.save(c.cards)
 	c.mu.Unlock()
@@ -358,7 +356,6 @@ func (c *ControlPlane) admitLegacyCleanupDiscard(id genhighbay.LegacyCleanupID) 
 	}
 	if cleanup.State != "discarded" && cleanup.State != "discarding" {
 		cleanup.State, cleanup.Message = "discarding", ""
-		cleanup.ApplyRefusal = nil
 		if err := start.save(c.cards); err != nil {
 			return migrationAuthorization{}, nil, err
 		}

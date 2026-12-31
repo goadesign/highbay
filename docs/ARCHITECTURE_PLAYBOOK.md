@@ -1321,10 +1321,15 @@ Build reads report state without performing cleanup.
 
 Before a Git worktree read or content merge, the merge owner checks attribute
 and configuration sources. Attribute files, custom default merge drivers,
-command hooks and configuration that candidate commits can replace require
-manual merge. This prevents content handling during a server merge from
-selecting those commands. Unused filter definitions, external configuration
-includes, trusted filesystem hooks and signing keep their existing behavior.
+command hooks and configuration that candidate commits can replace can block a
+server merge. This prevents Git from selecting those commands during a Highbay
+merge. A feature's merge refusal can guide the owner to merge the checked
+commits with Git. A baseline test repair, dependency update, or legacy cleanup
+applies through its saved Highbay review. Test repair checks the attribute
+files the worker adds or changes before it runs the candidate. Approval still
+checks the destination and its local Git settings before writing. Unused filter
+definitions, external configuration includes, trusted filesystem hooks and
+signing keep their existing behavior.
 
 The browser reads `get_workspace` for the saved changes, the agents' state,
 and the requests shown in **Needs you**. The control plane reads them from
