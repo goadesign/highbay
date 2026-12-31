@@ -7188,8 +7188,9 @@ type RevisionOption struct {
 	InDraft bool
 	// Exact Model container view showing the elements and existing calls needed to
 	// preview this option, with SoftwareSystemID naming the sole service-owning
-	// system when unambiguous. Omitted when the option has no bound or proposed
-	// Model elements to draw. Highbay derives this field on read.
+	// system when unambiguous. Omitted when the option declares no structural
+	// change, or changes nothing the Model can draw. Highbay derives this field on
+	// read.
 	DiagramViewKey *string
 	// Short label that says what happens under this choice.
 	Label string
@@ -28057,8 +28058,9 @@ type jsonRevisionOptionTransport struct {
 	InDraft *bool `json:"in_draft"`
 	// Exact Model container view showing the elements and existing calls needed to
 	// preview this option, with SoftwareSystemID naming the sole service-owning
-	// system when unambiguous. Omitted when the option has no bound or proposed
-	// Model elements to draw. Highbay derives this field on read.
+	// system when unambiguous. Omitted when the option declares no structural
+	// change, or changes nothing the Model can draw. Highbay derives this field on
+	// read.
 	DiagramViewKey *string `json:"diagram_view_key,omitempty"`
 	// Short label that says what happens under this choice.
 	Label *string `json:"label"`
@@ -200706,7 +200708,7 @@ func validateRevisionDecisionJSONValue3(path string, value any, description stri
 		case "diagram_view_key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact Model container view showing the elements and existing calls needed to preview this option, with SoftwareSystemID naming the sole service-owning system when unambiguous. Omitted when the option has no bound or proposed Model elements to draw. Highbay derives this field on read.",
+				typed[key], "Exact Model container view showing the elements and existing calls needed to preview this option, with SoftwareSystemID naming the sole service-owning system when unambiguous. Omitted when the option declares no structural change, or changes nothing the Model can draw. Highbay derives this field on read.",
 			); err != nil {
 				return err
 			}

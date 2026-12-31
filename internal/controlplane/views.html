@@ -94750,7 +94750,7 @@ return name == null ? [] : [name];
 return { focus: diagramBounds(world, [first2]), context: diagramBounds(world, [first2, ...endpoints]) };
 }
 let { selected, highlighted } = diagramInteractionMarks(drawing);
-if (embedded !== void 0 && selected.length === 0 && highlighted.length === 0) {
+if (embedded !== void 0 && selected.length === 0 && (highlighted.length === 0 || inOptionPreview(drawing))) {
 let area = changedReadingArea(drawing, world, { width, height }, embedded.minScale, embedded.drawingBox);
 if (area !== void 0) return area;
 }
@@ -94816,9 +94816,9 @@ let words = changeContexts(drawing, world, drawingBox).at(-2);
 return words === void 0 ? void 0 : Math.ceil(words.height * minimumReadableScale(stage, drawing)) + 2 * 6;
 }
 function changeContexts(drawing, world, drawingBox) {
-let changed = new Set(drawing.querySelectorAll(
+let marked = drawing.querySelectorAll(
 ":is(g.node, g.edge):is(.mdl-proposed, .mdl-diff-added, .mdl-diff-changed, .mdl-diff-removed)"
-)), calls = [...drawing.querySelectorAll("g.edges > g.edge")].map((edge) => ({
+), changed = new Set(marked.length === 0 && inOptionPreview(drawing) ? diagramInteractionMarks(drawing).highlighted : marked), calls = [...drawing.querySelectorAll("g.edges > g.edge")].map((edge) => ({
 edge,
 ends: ["data-from", "data-to"].flatMap((attribute) => diagramParticipant(drawing, edge, attribute) ?? [])
 })).filter(({ edge, ends }) => changed.has(edge) || ends.some((end) => changed.has(end))), loose = [...changed].filter((part) => part.matches("g.node") && !calls.some(({ ends }) => ends.includes(part))), frameParts = (edges, nodes) => {
@@ -94837,6 +94837,9 @@ drawingBox,
 ...first === void 0 ? frameParts([], loose.slice(0, 1)) : frameParts([first.edge], first.ends)
 ].map((parts) => diagramBounds(world, parts))
 ];
+}
+function inOptionPreview(drawing) {
+return drawing.closest('[data-option-preview="true"]') !== null;
 }
 function boundaryTitle(drawing, node2) {
 let box = node2.getBoundingClientRect(), x2 = box.left + box.width / 2, y2 = box.top + box.height / 2;
@@ -95076,7 +95079,7 @@ return layout === void 0 ? !1 : (applyDiagramLayout(stage, scroller, svg, drawin
 }
 
 var import_jsx_runtime38 = __toESM(require_jsx_runtime(), 1), import_react21 = __toESM(require_react(), 1);
-var CONTROL_STRIP_HEIGHT = 39, useClientLayoutEffect = typeof window > "u" ? import_react20.useEffect : import_react20.useLayoutEffect, LEGEND_ROLES = [
+var CONTROL_STRIP_HEIGHT = 39, useClientLayoutEffect = typeof window > "u" ? import_react20.useEffect : import_react20.useLayoutEffect, UNREADABLE_VIEW = { legend: { roles: [], edges: [], marks: [] }, hasSavedDrawing: !1 }, LEGEND_ROLES = [
 { tag: "Person", label: "Person", shape: "person", bg: "var(--diagram-person-bg)", stroke: "var(--diagram-person-stroke)" },
 { tag: "Software System", label: "This system", shape: "rounded", bg: "var(--diagram-system-bg)", stroke: "var(--diagram-system-stroke)" },
 { tag: "Container", label: "Service", shape: "rounded", bg: "var(--diagram-service-bg)", stroke: "var(--diagram-service-stroke)" },
@@ -95147,8 +95150,8 @@ return observer?.observe(stage), observer?.observe(pane), () => {
 window.removeEventListener("resize", measure), observer?.disconnect();
 };
 }, [overlayOpen]);
-let selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, record2 = selectedKey === void 0 ? void 0 : selectionRecord(snapshot.model_json, selectedKey, props.proposed), savedKey = record2?.origin === "proposed" ? void 0 : selectedKey, service = savedKey === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === savedKey) ?? snapshot.service_contracts.find((item) => item.service_key === savedKey), stream = savedKey === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === savedKey), pool = savedKey === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === savedKey), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, caption = header === void 0 || maximized ? scope : header.caption, actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost", compact = !sequence && !arrangement?.editing && !fullDetails, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, legend = (0, import_react20.useMemo)(
-() => sequence ? void 0 : diagramLegendData(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
+let selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, record2 = selectedKey === void 0 ? void 0 : selectionRecord(snapshot.model_json, selectedKey, props.proposed), savedKey = record2?.origin === "proposed" ? void 0 : selectedKey, service = savedKey === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === savedKey) ?? snapshot.service_contracts.find((item) => item.service_key === savedKey), stream = savedKey === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === savedKey), pool = savedKey === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === savedKey), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, caption = header === void 0 || maximized ? scope : header.caption, actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost", compact = !sequence && !arrangement?.editing && !fullDetails, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, view = (0, import_react20.useMemo)(
+() => sequence ? void 0 : readDiagramView(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
 [sequence, snapshot.model_json, props.viewKey, props.diffMarks, props.proposed]
 ), effectiveHighlightedKeys = (0, import_react20.useMemo)(() => {
 if (props.highlightedKeys === void 0 || props.diffMarks === void 0) return props.highlightedKeys;
@@ -95156,11 +95159,7 @@ let filtered = /* @__PURE__ */ new Set();
 for (let key of props.highlightedKeys)
 props.diffMarks[key] === void 0 && filtered.add(key);
 return filtered.size > 0 ? filtered : void 0;
-}, [props.highlightedKeys, props.diffMarks]), observedEmbedded = (0, import_react20.useRef)(effectiveEmbedded);
-useClientLayoutEffect(() => {
-observedEmbedded.current = effectiveEmbedded;
-}, [effectiveEmbedded]);
-let hasSelection = selectedKey !== void 0 && (record2 !== void 0 || service !== void 0 || stream !== void 0 || pool !== void 0), selectedDiffMark = selectedKey === void 0 ? void 0 : props.diffMarks?.[selectedKey], selectionPresence = usePresence2(hasSelection, cardSlot), observedKey = (0, import_react20.useRef)(selectedKey), measureDiagram = (0, import_react20.useRef)(void 0), cardDetails = hasSelection ? { itemKey: selectedKey, record: record2, service, stream, pool, diffMark: selectedDiffMark } : void 0, lastCardDetails = (0, import_react20.useRef)(cardDetails);
+}, [props.highlightedKeys, props.diffMarks]), hasSelection = selectedKey !== void 0 && (record2 !== void 0 || service !== void 0 || stream !== void 0 || pool !== void 0), selectedDiffMark = selectedKey === void 0 ? void 0 : props.diffMarks?.[selectedKey], selectionPresence = usePresence2(hasSelection, cardSlot), observedKey = (0, import_react20.useRef)(selectedKey), measureDiagram = (0, import_react20.useRef)(void 0), cardDetails = hasSelection ? { itemKey: selectedKey, record: record2, service, stream, pool, diffMark: selectedDiffMark } : void 0, lastCardDetails = (0, import_react20.useRef)(cardDetails);
 useClientLayoutEffect(() => {
 cardDetails !== void 0 && (lastCardDetails.current = cardDetails);
 }, [cardDetails]);
@@ -95324,8 +95323,8 @@ if (!ready) return;
 let stage = host.current;
 if (stage === null) return;
 let { width: lastWidth, height: lastHeight } = diagramFrameSize(stage, scroller.current), frame = 0, handleResize = () => {
-let { width, height } = diagramFrameSize(stage, scroller.current), view = viewTransition.current;
-if (width <= 0 || height <= 0 || view.pending === void 0 && Math.abs(width - lastWidth) < 2 && Math.abs(height - lastHeight) < 2) return;
+let { width, height } = diagramFrameSize(stage, scroller.current), view2 = viewTransition.current;
+if (width <= 0 || height <= 0 || view2.pending === void 0 && Math.abs(width - lastWidth) < 2 && Math.abs(height - lastHeight) < 2) return;
 let prevWidth = lastWidth, prevHeight = lastHeight;
 lastWidth = width, lastHeight = height, refitDiagramOnResize(stage, scroller.current, {
 prevWidth,
@@ -95336,8 +95335,8 @@ userZoomed: userZoomed.current,
 hasPanned: panned.current,
 insetRight: viewportInsetRight,
 embedded,
-before: view.pending
-}), view.pending !== void 0 && view.inline !== void 0 && (view.expanded = readDiagramViewport(stage, scroller.current)), view.pending = void 0, setSmallLabels(smallestDiagramLabel(stage) < 12), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
+before: view2.pending
+}), view2.pending !== void 0 && view2.inline !== void 0 && (view2.expanded = readDiagramViewport(stage, scroller.current)), view2.pending = void 0, setSmallLabels(smallestDiagramLabel(stage) < 12), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
 }, scheduleResize = () => {
 frame !== 0 && window.cancelAnimationFrame(frame), frame = window.requestAnimationFrame(() => {
 frame = 0, handleResize();
@@ -95376,7 +95375,7 @@ setResetting(!1);
 }
 }
 }
-let proposes = props.proposed !== void 0 && props.proposed.elements.length + props.proposed.relationships.length > 0, exportsSavedOnly = proposes || props.proposed !== void 0 && Object.keys(props.diffMarks ?? {}).length > 0;
+let proposes = props.proposed !== void 0 && props.proposed.elements.length + props.proposed.relationships.length > 0, exportsSavedOnly = proposes || props.proposed !== void 0 && Object.keys(props.diffMarks ?? {}).length > 0, downloadable = view === void 0 || !exportsSavedOnly || view.hasSavedDrawing;
 async function download() {
 setExportError(null), setExporting(!0);
 try {
@@ -95425,7 +95424,7 @@ onClear: () => {
 setMobileSheetOpen(!1), select(void 0);
 }
 }
-) : null, legendSpace = sequence ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "model-legend-space", "data-embedded": effectiveEmbedded ? "true" : void 0, children: legend === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(DiagramLegend, { legend, embedded: effectiveEmbedded, proposes }) }), keyInStrip = embedded && maximized;
+) : null, legendSpace = sequence ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "model-legend-space", "data-embedded": effectiveEmbedded ? "true" : void 0, children: view === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(DiagramLegend, { legend: view.legend, embedded: effectiveEmbedded, proposes }) }), keyInStrip = embedded && maximized;
 return /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(import_jsx_runtime38.Fragment, { children: [
 maximizePresence.mounted ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(
 "div",
@@ -95458,7 +95457,7 @@ useArrangement && arrangement.editing ? /* @__PURE__ */ (0, import_jsx_runtime38
 sequence || arrangement?.editing ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { variant: actionVariant, onClick: () => {
 setReady(!1), setFullDetails(compact);
 }, children: compact ? "Full details" : "Compact" }),
-/* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { variant: actionVariant, disabled: !ready || exporting, onClick: () => void download(), children: exporting ? "Preparing SVG\u2026" : exportsSavedOnly ? "Download SVG without proposed changes" : "Download SVG" }),
+downloadable ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { variant: actionVariant, disabled: !ready || exporting, onClick: () => void download(), children: exporting ? "Preparing SVG\u2026" : exportsSavedOnly ? "Download SVG without proposed changes" : "Download SVG" }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(
 Button,
 {
@@ -95485,6 +95484,7 @@ ref: host,
 "data-model-compact": compact ? "true" : void 0,
 "data-embedded": effectiveEmbedded ? "true" : void 0,
 "data-control-strip": embedded ? "true" : void 0,
+"data-option-preview": props.proposed === void 0 ? void 0 : "true",
 "data-diagram-ready": ready ? "true" : void 0,
 "data-diagram-full": fullDiagram ? "true" : void 0,
 "data-diagram-presentation": props.presentation,
@@ -95510,8 +95510,8 @@ selectedKey: selectedKey ?? null,
 onSelect: chooseInDiagram,
 minimumMarkedStrokeWidth: 1.5,
 layoutJson: useArrangement ? arrangement.saved : void 0,
-onSaveLayout: captureArrangement === void 0 ? void 0 : (view, layout) => {
-captureArrangement(view, JSON.stringify(layout));
+onSaveLayout: captureArrangement === void 0 ? void 0 : (view2, layout) => {
+captureArrangement(view2, JSON.stringify(layout));
 }
 }
 )
@@ -95573,15 +95573,15 @@ label
 ] });
 }
 var ZOOM_STEP_FACTOR = 1.2;
-function diagramLegendData(json2, viewKey, diffMarks, proposed) {
+function readDiagramView(json2, viewKey, diffMarks, proposed) {
 let design;
 try {
 design = JSON.parse(json2);
 } catch {
-return { roles: [], edges: [], marks: [] };
+return UNREADABLE_VIEW;
 }
 if (!isRecord(design) || !isRecord(design.model) || !isRecord(design.views))
-return { roles: [], edges: [], marks: [] };
+return UNREADABLE_VIEW;
 let elementsByID = /* @__PURE__ */ new Map(), relationshipsByID = /* @__PURE__ */ new Map(), collectElement = (item) => {
 if (typeof item.id == "string" && elementsByID.set(item.id, item), Array.isArray(item.relationships))
 for (let edge of item.relationships)
@@ -95607,7 +95607,7 @@ break;
 }
 if (activeView !== void 0) break;
 }
-if (activeView === void 0) return { roles: [], edges: [], marks: [] };
+if (activeView === void 0) return UNREADABLE_VIEW;
 let roleSet = new Set(LEGEND_ROLES.map((role) => role.tag)), presentRoles = /* @__PURE__ */ new Set(), visibleKeys = /* @__PURE__ */ new Set();
 if (Array.isArray(activeView.elements))
 for (let ref of activeView.elements) {
@@ -95619,6 +95619,7 @@ let tags = splitTags(element.tags), matched;
 for (let tag of tags) roleSet.has(tag) && (matched = tag);
 matched !== void 0 && presentRoles.add(matched);
 }
+let hasSavedDrawing = visibleKeys.size > 0;
 if (proposed !== void 0) {
 for (let el2 of proposed.elements) {
 visibleKeys.add(el2.key);
@@ -95644,9 +95645,12 @@ if (diffMarks !== void 0)
 for (let [key, mark] of Object.entries(diffMarks))
 visibleKeys.has(key) && (mark === "added" || mark === "changed" || mark === "removed") && presentMarks.add(mark);
 return {
+legend: {
 roles: LEGEND_ROLES.filter((role) => presentRoles.has(role.tag)),
 edges: LEGEND_EDGES.filter((edge) => presentEdges.has(edge.tag)),
 marks: DIFF_MARK_META.map(({ mark }) => mark).filter((mark) => presentMarks.has(mark))
+},
+hasSavedDrawing
 };
 }
 
@@ -146087,13 +146091,8 @@ description: "".concat(stream.topics.length === 1 ? "Topic" : "Topics", " ").con
 parentKey: ownerKey
 }), diffMarks[key] = "added", referenced.add(key);
 }
-if (elements.length === 0 && relationships.length === 0 && Object.keys(diffMarks).length === 0) {
-if (referenced.size === 0) {
-let flow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key), step = decision.step_key === void 0 ? void 0 : flow?.steps.find((item) => item.key === decision.step_key), area = step?.area_key === void 0 ? void 0 : (snapshot.areas ?? []).find((item) => item.key === step.area_key);
-area?.container_key !== void 0 && referenced.add(area.container_key);
-}
+if (elements.length === 0 && relationships.length === 0 && Object.keys(diffMarks).length === 0)
 for (let key of referenced) highlighted.add(key);
-}
 let architectureCandidates = [
 snapshot.proposal_view_key,
 ...snapshot.services_views.map((view) => view.view_key),
@@ -146211,10 +146210,10 @@ impactLines.push(delta.summary ?? "Adds call ".concat(boxName(delta.target)).con
 break;
 }
 case "changes_call": {
-let dest = delta.detail ?? "", arrows = callArrows(topology, delta), named = arrows.filter((arrow4) => arrow4.transport === delta.transport), transports = [...new Set(arrows.map((arrow4) => arrow4.transport))], changed = named.length > 0 ? named : transports.length === 1 ? arrows : [];
+let dest = delta.detail ?? "", arrows = callArrows(topology, delta), changed = arrows.filter((arrow4) => arrow4.transport === delta.transport), transports = [...new Set(arrows.map((arrow4) => arrow4.transport))];
 referenced.add(delta.target), referenced.add(dest);
-for (let arrow4 of changed)
-diffMarks[arrow4.key] = "changed", referenced.add(arrow4.key);
+for (let arrow4 of changed) diffMarks[arrow4.key] = "changed";
+for (let arrow4 of arrows) referenced.add(arrow4.key);
 let today = transports.map((item) => item === void 0 ? "a transport it doesn\u2019t name" : TRANSPORT_NAMES[item] ?? item), call = [delta.operation, delta.transport === void 0 ? void 0 : TRANSPORT_NAMES[delta.transport]].filter((part) => part !== void 0).join(", "), note = arrows.length === 0 ? ". The design doesn\u2019t list this call." : changed.length === 0 ? ". Today the design makes this call over ".concat(new Intl.ListFormat("en").format(today), ".") : "";
 impactLines.push(delta.summary ?? "Changes call ".concat(boxName(delta.target), " \u2192 ").concat(boxName(dest), " (").concat(call, ")").concat(note));
 break;

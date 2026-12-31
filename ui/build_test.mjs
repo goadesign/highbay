@@ -17931,7 +17931,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     prompt: "How should failed payments retry?",
     architect_view: "A dedicated worker isolates retry traffic from checkout.",
     options: [
-      { label: "Inline retry", no_structural_change: true, in_draft: true, diagram_view_key: "view-core", deltas: [] },
+      { label: "Inline retry", no_structural_change: true, in_draft: true, deltas: [] },
       {
         label: "Async retry worker",
         no_structural_change: false,
@@ -18020,13 +18020,6 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   };
 
   // 1. buildDecisionDiagramPreview projects every structural delta onto proposed overlays, diffMarks, and impact lines.
-  const noChangePreview = deltasMod.buildDecisionDiagramPreview(snap, decision, decision.options[0]);
-  assert.equal(noChangePreview.hasStructuralImpact, false, "no_structural_change option has no structural delta overlay");
-  assert.equal(noChangePreview.viewKey, "view-core");
-  assert.equal(noChangePreview.architectureViewKey, "view-core");
-  assert.ok(noChangePreview.highlightedKeys.has("svc-orders"),
-    "no_structural_change keeps blue context highlight on the decision's owning service");
-
   const deltaPreview = deltasMod.buildDecisionDiagramPreview(snap, decision, decision.options[1]);
   assert.equal(deltaPreview.hasStructuralImpact, true, "option with deltas reports structural impact");
   assert.equal(deltaPreview.viewKey, "view-billing", "preview uses the server-derived option diagram_view_key");
@@ -18212,20 +18205,23 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   const change = (operation, transport) => ({ op: "changes_call", target: "web", detail: "crm", operation, transport });
   const remove = (operation) => ({ op: "removes_call", target: "web", detail: "crm", operation });
   const add = (operation, transport) => ({ op: "adds_call", target: "web", detail: "crm", operation, transport });
-  for (const [name, deltas, marks, lines, drawn = 0] of [
-    ["the call moves to another transport", [change("get_customer", "grpc")], { reads: "changed" },
-      ["Changes call Web → CRM (get_customer, gRPC)"]],
+  for (const [name, deltas, marks, lines, drawn = 0, highlighted = []] of [
+    ["the design makes the call only over another transport", [change("get_customer", "grpc")], {},
+      ["Changes call Web → CRM (get_customer, gRPC). Today the design makes this call over HTTP."], 0, ["crm", "reads", "web"]],
+    ["the design makes the call over the named transport", [change("get_customer", "http")], { reads: "changed" },
+      ["Changes call Web → CRM (get_customer, HTTP)"]],
     ["the call already uses the named transport beside another", [change("find_order", "grpc")], { "finds-grpc": "changed" },
       ["Changes call Web → CRM (find_order, gRPC)"]],
     ["nothing says which of two transports changes", [change("find_order", "mcp")], {},
-      ["Changes call Web → CRM (find_order, MCP). Today the design makes this call over HTTP and gRPC."]],
+      ["Changes call Web → CRM (find_order, MCP). Today the design makes this call over HTTP and gRPC."],
+      0, ["crm", "finds-grpc", "finds-http", "web"]],
     ["the arrow's only call goes", [remove("save_note")], { saves: "removed" }, ["Removes call Web → CRM (save_note)"]],
     ["another call stays on the arrow", [remove("open_case")], { cases: "changed" }, ["Removes call Web → CRM (open_case)"]],
     ["every call on the arrow goes", [remove("open_case"), remove("close_case")], { cases: "removed" },
       ["Removes call Web → CRM (open_case)", "Removes call Web → CRM (close_case)"]],
     ["events stay on the arrow", [remove("send_receipt")], { receipts: "changed" }, ["Removes call Web → CRM (send_receipt)"]],
     ["the design has no such call", [remove("merge_customer")], {},
-      ["Removes call Web → CRM (merge_customer). The design doesn’t list this call."]],
+      ["Removes call Web → CRM (merge_customer). The design doesn’t list this call."], 0, ["crm", "web"]],
     ["the draft already has the added call", [add("save_note", "http")], { saves: "added" }, ["Adds call Web → CRM (save_note)"]],
     ["the arrow had another call before the option", [add("open_case", "http"), add("close_case", "grpc")], { cases: "changed" },
       ["Adds call Web → CRM (open_case)", "Adds call Web → CRM (close_case)"], 1],
@@ -18236,7 +18232,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     );
     const proposed = new Set([...preview.proposed.relationships].map((arrow) => arrow.key));
     assert.deepEqual(Object.fromEntries(Object.entries(preview.diffMarks).filter(([key]) => !proposed.has(key))), marks, name);
-    assert.deepEqual([[...preview.impactLines], proposed.size], [lines, drawn], name);
+    assert.deepEqual([[...preview.impactLines], proposed.size, [...preview.highlightedKeys].sort()], [lines, drawn, highlighted], name);
   }
   const topicOnly = (inDraft) => deltasMod.buildDecisionDiagramPreview(
     { ...snap, pulse_streams: [{ key: "svc-billing", topics: {} }] }, decision,
@@ -26103,14 +26099,14 @@ test("Project channel and live workspace rows preserve reading and focus", async
         label: "Add Mailer", in_draft: false, no_structural_change: false, diagram_view_key: "opt",
         deltas: [{ op: "adds_container", target: "mailer", container_kind: "service" }],
       };
-      function Harness() {
+      function Harness({ shown = snapshot }) {
         const [open, setOpen] = React.useState(true);
         return React.createElement("div", null,
           React.createElement("textarea", { id: "answer", onKeyDown: (event) => {
             if (event.key === "Escape" && event.target.value !== "") event.preventDefault();
           } }),
           React.createElement(DecisionImpactRail, {
-            snapshot, option, decision: { key: "d", prompt: "Which?", options: [option] }, questionFlow: undefined, inSheet: false,
+            snapshot: shown, option, decision: { key: "d", prompt: "Which?", options: [option] }, questionFlow: undefined, inSheet: false,
             previewOpen: open, onClosePreview: () => setOpen(false),
             designAddress: (design) => ({ kind: "change", id: "chg-1", proposal: { revision: "r1", design } }),
             onNavigate: () => {}, fallback: React.createElement("p", { id: "flow" }, "The flow"),
@@ -26129,6 +26125,11 @@ test("Project channel and live workspace rows preserve reading and focus", async
       assert.ok(host.querySelector('[data-control-strip="true"] > .model-legend-space') !== null, "the maximized key shares the row of the controls");
       assert.match(host.querySelector(".ui-diagram-head").textContent, /Download SVG without proposed changes/,
         "the download says that the file leaves out the proposal");
+      const emptyView = { ...snapshot, model_json: snapshot.model_json.replace('"elements":[{"id":"api"}]', '"elements":[]') };
+      React.act(() => root.render(React.createElement(Harness, { key: "escape-layers", shown: emptyView })));
+      assert.ok(host.querySelector('[data-maximized="true"]') !== null, "an option that adds everything it shows can still be maximized");
+      assert.equal(host.querySelector(".ui-diagram-head").textContent.includes("Download"), false, "a saved drawing with nothing in it has no download");
+      React.act(() => root.render(React.createElement(Harness, { key: "escape-layers" })));
       pressEscape();
       assert.ok(host.querySelector('[data-maximized="true"]') === null, "Escape restores the diagram first");
       assert.ok(host.querySelector("#flow") === null, "restoring the diagram keeps the preview open");
@@ -26725,6 +26726,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     "Orders title, Order API, call arrow, Archive title, and Archive Store all sit cleanly inside the desktop viewport");
   // At the least height it asks for, both names, the call's text and the type under the lower name stay in view.
   cHeight = layoutMod.changeReadingHeight(cStage, cDrawing, cDrawing.getBBox());
+  const leastHeight = cHeight;
   assert.ok(cHeight < 300, `the least height keeps the smallest readable scale, got ${cHeight}`);
   layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
     { sequence: false, fitWhole: false, embedded: true });
@@ -26738,6 +26740,22 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
     { sequence: false, fitWhole: false, embedded: true });
   assert.equal(layoutMod.changeReadingHeight(cStage, cDrawing, cDrawing.getBBox()), undefined, "without a change the drawing asks for no height");
+  const named = cStage.querySelectorAll("g.node, g.edge");
+  named.forEach((part) => part.classList.add("mdl-highlighted"));
+  assert.equal(layoutMod.changeReadingHeight(cStage, cDrawing, cDrawing.getBBox()), undefined, "a path picked in the design asks for no height");
+  cStage.dataset.optionPreview = "true";
+  assert.equal(layoutMod.changeReadingHeight(cStage, cDrawing, cDrawing.getBBox()), leastHeight,
+    "a call the option names without a mark gets the room of a changed call");
+  cHeight = leastHeight;
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const namedScale = Number(cDrawing.getAttribute("transform").match(/-?[\d.]+/g)[2]);
+  assert.equal(namedScale, shortScale, "the named call opens at the scale that shows both its ends");
+  delete cStage.dataset.optionPreview;
+  named.forEach((part) => part.classList.remove("mdl-highlighted"));
+  cHeight = 460;
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
   assert.equal(cStage.dataset.scrollY, undefined, "a preview that changes nothing in the drawing still opens on all of it when it fits");
   // Scrollbars that take up space show only while the drawing overflows. Going back to the whole drawing leaves none.
   Object.defineProperties(cScroll, {

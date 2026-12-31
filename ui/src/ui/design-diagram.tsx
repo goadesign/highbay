@@ -81,6 +81,15 @@ interface LegendData {
   readonly marks: readonly DiffMarkKind[];
 }
 
+// DiagramViewFacts is what one read of the active Model view tells the page.
+interface DiagramViewFacts {
+  readonly legend: LegendData;
+  // True when the saved view holds a box, so a file without proposed changes shows something.
+  readonly hasSavedDrawing: boolean;
+}
+
+const UNREADABLE_VIEW: DiagramViewFacts = { legend: { roles: [], edges: [], marks: [] }, hasSavedDrawing: false };
+
 // Legend role order and silhouettes mirror the DDD design-board palette.
 const LEGEND_ROLES: readonly LegendRoleSpec[] = [
   { tag: "Person", label: "Person", shape: "person", bg: "var(--diagram-person-bg)", stroke: "var(--diagram-person-stroke)" },
@@ -199,8 +208,9 @@ function FittedDiagram({
   const fullDiagram = !effectiveEmbedded && !sequence;
   const useArrangement = !sequence && !compact && arrangement !== undefined;
   const captureArrangement = useArrangement ? arrangement.onChange : undefined;
-  const legend = useMemo(
-    () => sequence ? undefined : diagramLegendData(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
+  // A sequence has no key and no proposed changes, so nothing needs its view.
+  const view = useMemo(
+    () => sequence ? undefined : readDiagramView(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
     [sequence, snapshot.model_json, props.viewKey, props.diffMarks, props.proposed],
   );
   // Keep diff marks (green/amber/red) intact when a flow or context highlight
@@ -214,12 +224,6 @@ function FittedDiagram({
     }
     return filtered.size > 0 ? filtered : undefined;
   }, [props.highlightedKeys, props.diffMarks]);
-  // Keep the framing mode in a ref so toggling Maximize or refreshing an identical
-  // drawing updates how refits frame the canvas without resetting explicit zoom/pan.
-  const observedEmbedded = useRef(effectiveEmbedded);
-  useClientLayoutEffect(() => {
-    observedEmbedded.current = effectiveEmbedded;
-  }, [effectiveEmbedded]);
   const hasSelection = selectedKey !== undefined && (record !== undefined || service !== undefined || stream !== undefined || pool !== undefined);
   const selectedDiffMark = selectedKey === undefined ? undefined : props.diffMarks?.[selectedKey];
   const selectionPresence = usePresence(hasSelection, cardSlot);
@@ -658,6 +662,8 @@ function FittedDiagram({
   // Model exports an option's saved drawing, without what it adds, changes or removes.
   const exportsSavedOnly = proposes ||
     props.proposed !== undefined && Object.keys(props.diffMarks ?? {}).length > 0;
+  // An option that only adds can have nothing in its saved drawing to download.
+  const downloadable = view === undefined || !exportsSavedOnly || view.hasSavedDrawing;
 
   async function download() {
     setExportError(null);
@@ -720,7 +726,7 @@ function FittedDiagram({
   ) : null;
   const legendSpace = sequence ? null : (
     <div className="model-legend-space" data-embedded={effectiveEmbedded ? "true" : undefined}>
-      {legend === undefined ? null : <DiagramLegend legend={legend} embedded={effectiveEmbedded} proposes={proposes} />}
+      {view === undefined ? null : <DiagramLegend legend={view.legend} embedded={effectiveEmbedded} proposes={proposes} />}
     </div>
   );
   // Maximized, the control strip has room for the key, and the drawing gets the key's row.
@@ -759,9 +765,9 @@ function FittedDiagram({
                   setFullDetails(compact);
                 }}>{compact ? "Full details" : "Compact"}</Button>
               )}
-              <Button variant={actionVariant} disabled={!ready || exporting} onClick={() => void download()}>
+              {downloadable ? <Button variant={actionVariant} disabled={!ready || exporting} onClick={() => void download()}>
                 {exporting ? "Preparing SVG…" : exportsSavedOnly ? "Download SVG without proposed changes" : "Download SVG"}
-              </Button>
+              </Button> : null}
               <Button
                 ref={maximizeButton}
                 variant={actionVariant}
@@ -783,6 +789,7 @@ function FittedDiagram({
             data-model-compact={compact ? "true" : undefined}
             data-embedded={effectiveEmbedded ? "true" : undefined}
             data-control-strip={embedded ? "true" : undefined}
+            data-option-preview={props.proposed === undefined ? undefined : "true"}
             data-diagram-ready={ready ? "true" : undefined}
             data-diagram-full={fullDiagram ? "true" : undefined}
             data-diagram-presentation={props.presentation}
@@ -871,22 +878,23 @@ function DiagramLegend({ legend, embedded, proposes }: { legend: LegendData; emb
 
 const ZOOM_STEP_FACTOR = 1.2;
 
-// diagramLegendData inspects the active Model view so the legend lists only the
-// element kinds, relationship types, and diff marks actually visible on screen.
-function diagramLegendData(
+// readDiagramView inspects the active Model view so the legend lists only the
+// element kinds, relationship types, and diff marks actually visible on screen,
+// and the page knows whether the saved view has anything to download.
+function readDiagramView(
   json: string,
   viewKey: string,
   diffMarks: ModelViewerProps["diffMarks"],
   proposed?: ModelViewerProps["proposed"],
-): LegendData {
+): DiagramViewFacts {
   let design: unknown;
   try {
     design = JSON.parse(json);
   } catch {
-    return { roles: [], edges: [], marks: [] };
+    return UNREADABLE_VIEW;
   }
   if (!isRecord(design) || !isRecord(design.model) || !isRecord(design.views)) {
-    return { roles: [], edges: [], marks: [] };
+    return UNREADABLE_VIEW;
   }
   const elementsByID = new Map<string, Record<string, unknown>>();
   const relationshipsByID = new Map<string, Record<string, unknown>>();
@@ -927,7 +935,7 @@ function diagramLegendData(
     }
     if (activeView !== undefined) break;
   }
-  if (activeView === undefined) return { roles: [], edges: [], marks: [] };
+  if (activeView === undefined) return UNREADABLE_VIEW;
 
   const roleSet = new Set(LEGEND_ROLES.map((role) => role.tag));
   const presentRoles = new Set<string>();
@@ -944,6 +952,7 @@ function diagramLegendData(
       if (matched !== undefined) presentRoles.add(matched);
     }
   }
+  const hasSavedDrawing = visibleKeys.size > 0;
   if (proposed !== undefined) {
     for (const el of proposed.elements) {
       visibleKeys.add(el.key);
@@ -978,8 +987,11 @@ function diagramLegendData(
     }
   }
   return {
-    roles: LEGEND_ROLES.filter((role) => presentRoles.has(role.tag)),
-    edges: LEGEND_EDGES.filter((edge) => presentEdges.has(edge.tag)),
-    marks: DIFF_MARK_META.map(({ mark }) => mark).filter((mark) => presentMarks.has(mark)),
+    legend: {
+      roles: LEGEND_ROLES.filter((role) => presentRoles.has(role.tag)),
+      edges: LEGEND_EDGES.filter((edge) => presentEdges.has(edge.tag)),
+      marks: DIFF_MARK_META.map(({ mark }) => mark).filter((mark) => presentMarks.has(mark)),
+    },
+    hasSavedDrawing,
   };
 }
