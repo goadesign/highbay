@@ -152,7 +152,7 @@ export function newDiagramInteractionMark(current: DiagramInteractionMarks, prio
 
 // readingArea starts on the selected service, affected path, or a complete
 // connection at reading scale. An embedded preview without a selection or path
-// starts on its changes. Large layouts remain scrollable around it.
+// starts on its changes, and an option's preview always does. Large layouts remain scrollable around it.
 function readingArea(
   drawing: SVGGraphicsElement, sequence: boolean, width: number, height: number,
   embedded?: { minScale: number; drawingBox: DiagramBox },
@@ -169,7 +169,8 @@ function readingArea(
     return { focus: diagramBounds(world, [first]), context: diagramBounds(world, [first, ...endpoints]) };
   }
   const { selected, highlighted } = diagramInteractionMarks(drawing);
-  if (embedded !== undefined && selected.length === 0 && highlighted.length === 0) {
+  if (embedded !== undefined && selected.length === 0 &&
+    (highlighted.length === 0 || inOptionPreview(drawing))) {
     const area = changedReadingArea(drawing, world, { width, height }, embedded.minScale, embedded.drawingBox);
     if (area !== undefined) return area;
   }
@@ -257,8 +258,9 @@ function spatialConnectionArea(
 // then the first change. Each change keeps both ends of its calls and the title
 // of the boundary drawn around each end. When the shapes don't fit, it keeps
 // their names and types, then leaves out the arrow, and in the smallest frames
-// the types too. Without a change it tries only the whole drawing. It returns
-// undefined when none of these fit.
+// the types too. An option can name a call without marking it as changed, and
+// that highlighted call then counts as the change here. Without either it tries
+// only the whole drawing. It returns undefined when none of these fit.
 function changedReadingArea(
   drawing: SVGGraphicsElement, world: DOMMatrix, frame: { width: number; height: number },
   minScale: number, drawingBox: DiagramBox,
@@ -287,9 +289,10 @@ export function changeReadingHeight(stage: HTMLElement, drawing: SVGGraphicsElem
 // changeContexts lists what changedReadingArea tries to show, from the whole
 // drawing to the names and call text of the first change.
 function changeContexts(drawing: SVGGraphicsElement, world: DOMMatrix, drawingBox: DiagramBox): DiagramBox[] {
-  const changed = new Set(drawing.querySelectorAll(
+  const marked = drawing.querySelectorAll(
     ":is(g.node, g.edge):is(.mdl-proposed, .mdl-diff-added, .mdl-diff-changed, .mdl-diff-removed)",
-  ));
+  );
+  const changed = new Set(marked.length === 0 && inOptionPreview(drawing) ? diagramInteractionMarks(drawing).highlighted : marked);
   const calls = [...drawing.querySelectorAll("g.edges > g.edge")].map(edge => ({
     edge, ends: ["data-from", "data-to"].flatMap(attribute => diagramParticipant(drawing, edge, attribute) ?? []),
   })).filter(({ edge, ends }) => changed.has(edge) || ends.some(end => changed.has(end)));
@@ -312,6 +315,12 @@ function changeContexts(drawing: SVGGraphicsElement, world: DOMMatrix, drawingBo
       ...(first === undefined ? frameParts([], loose.slice(0, 1)) : frameParts([first.edge], first.ends)),
     ].map(parts => diagramBounds(world, parts)),
   ];
+}
+
+// inOptionPreview reports whether drawing previews one option of a question,
+// where a highlight is what the option touches and not a path the person picked.
+function inOptionPreview(drawing: Element): boolean {
+  return drawing.closest('[data-option-preview="true"]') !== null;
 }
 
 // boundaryTitle returns the title of the innermost boundary drawn around node.

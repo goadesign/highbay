@@ -858,9 +858,9 @@ func TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints(t *testing.T) {
 		assert.Empty(t, elementIDs(v1), "ambiguous both-new option must not pull in arbitrary existing systems")
 	})
 
-	// 4. No-structural-change reuses genuine flow context or leaves DiagramViewKey
-	//    nil; unresolved missing endpoints never fabricate a view.
-	t.Run("no-structural-change flow context and missing endpoints", func(t *testing.T) {
+	// 4. An option with no structural change has nothing to preview, and missing
+	//    endpoints never fabricate a view.
+	t.Run("no structural change and missing endpoints", func(t *testing.T) {
 		t.Parallel()
 		stepKey := "step_1"
 		snapshot := &genhighbay.StudioSnapshot{
@@ -870,7 +870,6 @@ func TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints(t *testing.T) {
 			Areas:        []*genhighbay.StudioArea{{Key: "area_orders", ContainerKey: new("order_api")}},
 			Flows: []*genhighbay.StudioFlow{
 				{Key: "bound_flow", Steps: []*genhighbay.StudioFlowStep{{Key: stepKey, AreaKey: new("area_orders")}}},
-				{Key: "unbound_flow", Steps: []*genhighbay.StudioFlowStep{{Key: "step_unbound"}}},
 			},
 			Decisions: []*genhighbay.RevisionDecision{
 				{
@@ -885,21 +884,12 @@ func TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints(t *testing.T) {
 						},
 					},
 				},
-				{
-					Key: "dec_unbound", FlowKey: "unbound_flow", Prompt: "Unbound question?",
-					Options: []*genhighbay.RevisionOption{
-						{Label: "Plain choice", NoStructuralChange: true},
-					},
-				},
 			},
 		}
 		require.NoError(t, PopulateStudioDiagramViews(snapshot))
-		vBound := findView(t, snapshot.ModelJSON, studioValue(snapshot.Decisions[0].Options[0].DiagramViewKey))
-		assert.Equal(t, "orders", vBound.SoftwareSystemID)
-		assert.ElementsMatch(t, []string{"order_api"}, elementIDs(vBound))
-
+		assert.Nil(t, snapshot.Decisions[0].Options[0].DiagramViewKey, "an option with no structural change has no preview")
+		assert.NotContains(t, snapshot.ModelJSON, "Option scope")
 		assert.Nil(t, snapshot.Decisions[0].Options[1].DiagramViewKey, "unresolved endpoints must leave DiagramViewKey nil")
-		assert.Nil(t, snapshot.Decisions[1].Options[0].DiagramViewKey, "unbound no-structural-change option must leave DiagramViewKey nil")
 	})
 
 	// 5. Models without a Views section still emit option previews when drawable

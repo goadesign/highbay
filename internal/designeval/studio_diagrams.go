@@ -206,7 +206,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 		snapshot.ProposalViewKey = &key
 		syntheticViews[syntheticContainerViewSignature(systemID, proposal)] = key
 	}
-	addedOptionViews := populateOptionDiagramViews(snapshot, &design, index, paths, systemID, syntheticViews)
+	addedOptionViews := populateOptionDiagramViews(snapshot, &design, index, systemID, syntheticViews)
 	if originalViewsNil && snapshot.ProposalViewKey == nil && len(views.DynamicViews) == authoredDynamicViews && !addedOptionViews {
 		return nil
 	}
@@ -228,7 +228,6 @@ func populateOptionDiagramViews(
 	snapshot *genhighbay.StudioSnapshot,
 	design *mdl.Design,
 	index studioDiagramIndex,
-	paths map[string]map[string][]*genhighbay.TraceTick,
 	systemID string,
 	syntheticViews map[string]string,
 ) bool {
@@ -257,7 +256,7 @@ func populateOptionDiagramViews(
 			option := *originalOption
 			option.DiagramViewKey = nil
 			scope, drawable := optionDiagramScope(
-				originalDecision, originalOption, index, areas, flows, snapshot.PulseStreams, paths, nodeSystem, systemID,
+				originalDecision, originalOption, index, areas, flows, snapshot.PulseStreams, nodeSystem, systemID,
 			)
 			if drawable {
 				sig := syntheticContainerViewSignature(systemID, scope)
@@ -309,19 +308,10 @@ func optionDiagramScope(
 	areas map[string]string,
 	flows map[string]*genhighbay.StudioFlow,
 	streams []*genhighbay.StudioPulseStream,
-	paths map[string]map[string][]*genhighbay.TraceTick,
 	nodeSystem map[string]string,
 	systemID string,
 ) (studioDiagramMembership, bool) {
 	scope := studioDiagramMembership{nodes: map[string]bool{}, edges: map[string]bool{}}
-	if len(option.Deltas) == 0 {
-		// Reuse genuine flow/step context for no-structural-change options;
-		// leave DiagramViewKey absent when no bound model participant exists.
-		seedDecisionFlowContext(decision, index, areas, flows, paths, scope)
-		addEdgesBetween(scope, index.edges)
-		return scope, len(scope.nodes) > 0
-	}
-
 	addsNew := false
 	addsInternal := false
 	for _, delta := range option.Deltas {
@@ -378,68 +368,6 @@ func optionDiagramScope(
 		scope.addNode(systemID)
 	}
 	return scope, len(scope.nodes) > 0 || addsNew
-}
-
-// seedDecisionFlowContext seeds bound C4 participants and traversed edges from
-// the decision's anchored step or owning flow.
-func seedDecisionFlowContext(
-	decision *genhighbay.RevisionDecision,
-	index studioDiagramIndex,
-	areas map[string]string,
-	flows map[string]*genhighbay.StudioFlow,
-	paths map[string]map[string][]*genhighbay.TraceTick,
-	scope studioDiagramMembership,
-) {
-	flow := flows[decision.FlowKey]
-	if flow == nil {
-		return
-	}
-	stepKey := studioValue(decision.StepKey)
-	if stepKey != "" {
-		if step := findStudioStep(flow, stepKey); step != nil {
-			scope.addNode(index.nodes[areas[studioValue(step.AreaKey)]].id)
-			if len(scope.nodes) == 0 {
-				scope.addNode(index.nodes[studioValue(step.ActorKey)].id)
-			}
-		}
-		for _, ticks := range paths[flow.Key] {
-			for _, tick := range ticks {
-				for _, cue := range tick.Steps {
-					if cue.StepKey != stepKey {
-						continue
-					}
-					scope.addNode(index.nodes[studioValue(cue.ContainerKey)].id)
-					for _, edgeKey := range cue.C4EdgeKeys {
-						if edge := index.edges[edgeKey]; edge != nil {
-							scope.addEdge(edge)
-						}
-					}
-				}
-			}
-		}
-		if len(scope.nodes) > 0 {
-			return
-		}
-	}
-	for _, ticks := range paths[flow.Key] {
-		for _, tick := range ticks {
-			for _, cue := range tick.Steps {
-				scope.addNode(index.nodes[studioValue(cue.ContainerKey)].id)
-				for _, edgeKey := range cue.C4EdgeKeys {
-					if edge := index.edges[edgeKey]; edge != nil {
-						scope.addEdge(edge)
-					}
-				}
-			}
-		}
-	}
-	if len(scope.nodes) > 0 {
-		return
-	}
-	for _, step := range flow.Steps {
-		scope.addNode(index.nodes[areas[studioValue(step.AreaKey)]].id)
-		scope.addNode(index.nodes[studioValue(step.ActorKey)].id)
-	}
 }
 
 // findStudioStep locates a flow step by key.

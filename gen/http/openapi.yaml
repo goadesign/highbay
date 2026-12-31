@@ -66829,7 +66829,7 @@ definitions:
                       transport: grpc
             diagram_view_key:
                 type: string
-                description: Exact Model container view showing the elements and existing calls needed to preview this option, with SoftwareSystemID naming the sole service-owning system when unambiguous. Omitted when the option has no bound or proposed Model elements to draw. Highbay derives this field on read.
+                description: Exact Model container view showing the elements and existing calls needed to preview this option, with SoftwareSystemID naming the sole service-owning system when unambiguous. Omitted when the option declares no structural change, or changes nothing the Model can draw. Highbay derives this field on read.
                 example: i77
                 minLength: 1
             draft:

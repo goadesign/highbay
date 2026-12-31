@@ -152,15 +152,8 @@ export function buildDecisionDiagramPreview(
     referenced.add(key);
   }
 
-  // Without a change in the drawing, highlight what the option touches, or else
-  // the service whose step the question is about.
+  // Without a change in the drawing, highlight what the option touches.
   if (elements.length === 0 && relationships.length === 0 && Object.keys(diffMarks).length === 0) {
-    if (referenced.size === 0) {
-      const flow = (snapshot.flows ?? []).find((item) => item.key === decision.flow_key);
-      const step = decision.step_key === undefined ? undefined : flow?.steps.find((item) => item.key === decision.step_key);
-      const area = step?.area_key === undefined ? undefined : (snapshot.areas ?? []).find((item) => item.key === step.area_key);
-      if (area?.container_key !== undefined) referenced.add(area.container_key);
-    }
     for (const key of referenced) highlighted.add(key);
   }
 
@@ -356,17 +349,14 @@ function applyDelta(
     case "changes_call": {
       const dest = delta.detail ?? "";
       const arrows = callArrows(topology, delta);
-      const named = arrows.filter((arrow) => arrow.transport === delta.transport);
+      // The change names the transport the call has afterwards. An arrow that uses
+      // another transport can stay as it is, so it is only referenced, never marked.
+      const changed = arrows.filter((arrow) => arrow.transport === delta.transport);
       const transports = [...new Set(arrows.map((arrow) => arrow.transport))];
-      // The named transport is the one the call has afterwards. When the design
-      // makes the call in several other ways, nothing says which of them changes.
-      const changed = named.length > 0 ? named : transports.length === 1 ? arrows : [];
       referenced.add(delta.target);
       referenced.add(dest);
-      for (const arrow of changed) {
-        diffMarks[arrow.key] = "changed";
-        referenced.add(arrow.key);
-      }
+      for (const arrow of changed) diffMarks[arrow.key] = "changed";
+      for (const arrow of arrows) referenced.add(arrow.key);
       const today = transports.map((item) => item === undefined ? "a transport it doesn’t name" : TRANSPORT_NAMES[item] ?? item);
       const call = [delta.operation, delta.transport === undefined ? undefined : TRANSPORT_NAMES[delta.transport]]
         .filter((part) => part !== undefined).join(", ");
