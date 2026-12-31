@@ -752,7 +752,7 @@ func committedToolchainProblem(before, after, draft *modfile.File) string {
 		(!version.IsValid(name) || compareGoVersions(name, goVersion) >= 0) {
 		return ""
 	}
-	if keepsToolchainChoice(after, &modfile.File{Go: &modfile.Go{Version: goVersion}}) {
+	if redundantToolchain(name, goVersion) {
 		return ""
 	}
 
@@ -778,7 +778,8 @@ func committedToolchainProblem(before, after, draft *modfile.File) string {
 // between two commits that the draft does not hold. Settings the project left
 // alone stay the draft's own choice. A draft may keep a Go version above the
 // project's, which a dependency can require. The proposal's go.mod comparison
-// shows that version before Agreement.
+// shows that version before Agreement. The draft must hold no toolchain line
+// that its go line makes redundant, even when the project's go.mod has one.
 func committedModuleProblems(before, after, draft *modfile.File) []string {
 	var problems []string
 	keep := func(text string) {
@@ -789,17 +790,37 @@ func committedModuleProblems(before, after, draft *modfile.File) []string {
 			"The project removed its %s line; remove the %s line from the draft.", old, drafted,
 		))
 	}
-	if after.Go != nil && (before.Go == nil || before.Go.Version != after.Go.Version) &&
-		(draft.Go == nil || compareGoVersions(draft.Go.Version, after.Go.Version) < 0) {
-		keep("go " + after.Go.Version)
+	// resultGo is the draft's go version once the guide follows this result.
+	var resultGo string
+	if draft.Go != nil {
+		resultGo = draft.Go.Version
 	}
-	if old, current := toolchainName(before), toolchainName(after); old != current &&
-		!keepsToolchainChoice(after, draft) {
-		if current == "" {
-			remove("toolchain "+old, "toolchain "+toolchainName(draft))
-		} else {
-			keep("toolchain " + current)
+	projectChangedGo := after.Go != nil && (before.Go == nil || before.Go.Version != after.Go.Version)
+	if projectChangedGo && (draft.Go == nil || compareGoVersions(draft.Go.Version, after.Go.Version) < 0) {
+		keep("go " + after.Go.Version)
+		resultGo = after.Go.Version
+	}
+	oldToolchain, toolchain, draftToolchain := toolchainName(before), toolchainName(after), toolchainName(draft)
+	resultToolchain := draftToolchain
+	if oldToolchain != toolchain && !keepsToolchainChoice(after, draft) {
+		resultToolchain = toolchain
+	}
+	switch {
+	case (projectChangedGo || oldToolchain != toolchain) && redundantToolchain(resultToolchain, resultGo):
+		// The go line alone selects this toolchain. Go would delete the line,
+		// so the read-only design check refuses a draft that holds it.
+		if draftToolchain != "" {
+			problems = append(problems, fmt.Sprintf(
+				"With go %s, a toolchain %s line has no effect and the design check can't load it. "+
+					"Remove the toolchain %s line from the draft; don't replace it.",
+				resultGo, resultToolchain, draftToolchain,
+			))
 		}
+	case resultToolchain == draftToolchain:
+	case toolchain == "":
+		remove("toolchain "+oldToolchain, "toolchain "+draftToolchain)
+	default:
+		keep("toolchain " + toolchain)
 	}
 	// A version range can be retracted more than once, with different reasons.
 	directives := func(file *modfile.File) map[string]string {
