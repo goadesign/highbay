@@ -5594,7 +5594,9 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
     if ((await until(tab, `(() => {
       const sheet = document.querySelector('.diagram-card-panel[data-state="open"]');
       const bar = ${surface};
-      return Boolean(sheet && bar && sheet.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top + 1);
+      // A sheet that is still sliding in can pass the panel's edge on its way.
+      return Boolean(sheet && bar && sheet.getAnimations().length === 0 &&
+        sheet.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top + 1);
     })()`)).timed_out) {
       throw new Error(`The selected diagram item's sheet did not open above ${label}`);
     }
@@ -5647,6 +5649,24 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   }
 
   await openDetailsAbove(panel, "the activity panel at 390px");
+  // When Agents opens over the details on a shorter phone, they still show two
+  // lines of text and Close.
+  await evaluate(tab, `document.getElementById("highbay-dock-close")?.click(), true`);
+  if ((await until(tab, `(${panel}) === null`)).timed_out) throw new Error("The activity panel did not close at 390px");
+  await setViewport(tab, 390, 667, true);
+  await evaluate(tab, `document.getElementById("highbay-agents-toggle")?.click(), true`);
+  if ((await until(tab, `(() => {
+    const agents = ${panel};
+    const sheet = document.querySelector('.diagram-card-panel[data-state="open"]');
+    if (!agents || !sheet || agents.getAnimations().length + sheet.getAnimations().length > 0) return false;
+    const text = sheet.querySelector(".diagram-card-content").getBoundingClientRect();
+    const close = sheet.querySelector('[aria-label="Close diagram details"]');
+    const bounds = close.getBoundingClientRect();
+    return Boolean(text.height >= 40 && text.bottom <= agents.getBoundingClientRect().top + 1 &&
+      close.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)));
+  })()`)).timed_out) {
+    throw new Error("The diagram details did not keep two lines of text and Close above the activity panel at 390x667");
+  }
 }
 
 // checkCenteredModalSelectMotion verifies that a Radix Select inside a centered

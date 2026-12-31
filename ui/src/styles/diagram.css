@@ -442,16 +442,16 @@ main[data-section="architecture"] .ui-design-diagram:not([data-maximized="true"]
   grid-column: 1 / -1;
 }
 
-/* Details that open instead of the drawing get all of that room, and at least the
-   height they are useful at. The drawing and its key keep their size, out of
-   sight and reach, so closing the details shows the same view. */
+/* Details that open instead of the drawing get all of that room and end above
+   Agents. Longer text scrolls inside them. The drawing and its key keep their
+   size, out of sight and reach, so closing the details shows the same view. */
 .ui-design-diagram[data-details-layout="instead"] > .ui-diagram-canvas:has(> .diagram-card > .diagram-card-panel[data-state="open"]) {
   overflow: clip;
   overflow-clip-margin: 4px;
 }
 
 .ui-design-diagram[data-details-layout="instead"]:not([data-maximized="true"]) > .ui-diagram-canvas:has(> .diagram-card > .diagram-card-panel[data-state="open"]) {
-  block-size: max(160px, calc(var(--diagram-room) - var(--s2)));
+  block-size: calc(var(--diagram-room) - var(--s2));
 }
 
 .ui-design-diagram[data-details-layout="instead"] > .ui-diagram-canvas:has(> .diagram-card > .diagram-card-panel[data-state="open"]) > :is(.ui-design-diagram-stage, .model-legend-space) {

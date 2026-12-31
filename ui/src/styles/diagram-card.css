@@ -94,6 +94,9 @@
   flex: 1 1 auto;
   min-block-size: 0;
   overflow-y: auto;
+  /* The text keeps its scroll position when Agents opens or closes and the
+     details change their layout. The browser's own correction moves it. */
+  overflow-anchor: none;
   /* A link that takes the keyboard focus stops above the arrow. */
   scroll-padding-block-end: 34px;
   display: grid;
@@ -300,10 +303,15 @@ dialog :is([data-details-layout="below"], [data-details-layout="beside"], [data-
   max-block-size: none;
 }
 
-/* That room can be a few lines high, so the heading takes one of them. */
+/* That room can be two lines high. The heading takes one line and scrolls with
+   the text, and Close stays in the corner, in a column no text uses. */
 [data-details-layout="instead"] .diagram-card-head {
-  align-items: center;
-  padding-block: 3px;
+  position: absolute;
+  z-index: 1;
+  inset: 3px 3px auto auto;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 [data-details-layout="instead"] .diagram-card-heading {
@@ -315,6 +323,17 @@ dialog :is([data-details-layout="below"], [data-details-layout="beside"], [data-
 
 [data-details-layout="instead"] .diagram-card-heading h3 {
   margin: 0;
+}
+
+[data-details-layout="instead"] .diagram-card-content {
+  scroll-padding-block-end: 20px;
+  padding-block: 6px;
+  padding-inline-end: 56px;
+}
+
+[data-details-layout="instead"] .diagram-card-panel > .ui-scroll-cue {
+  block-size: 20px;
+  margin-block-start: -20px;
 }
 
 [data-details-layout="over"] .diagram-card {

@@ -155,6 +155,22 @@ export function DiagramSelectionCard({
   const { kindLabel, titleText, displayLabel, metaLine } = details;
   const diffMeta = diffMark === undefined ? undefined : DIFF_MARK_META.find((item) => item.mark === diffMark);
   const hasFooter = details.links !== undefined || onAskSelection !== undefined;
+  const heading = (
+    <div className="diagram-card-heading">
+      <div className="diagram-card-tags">
+        <span>{kindLabel}</span>
+        {diffMeta === undefined ? null : <Badge variant={diffMeta.variant}>{diffMeta.label}</Badge>}
+      </div>
+      <h3>
+        {details.titleIsKey ? <code>{titleText}</code> : titleText}
+      </h3>
+      {metaLine === undefined ? null : <p className="diagram-card-meta">{metaLine}</p>}
+    </div>
+  );
+  // Details that open instead of the drawing can have two lines of room, so
+  // their heading scrolls with the text. The same element scrolls everywhere,
+  // which keeps the reader's place when the layout changes.
+  const headingScrolls = layout === "instead";
 
   return (
     <div
@@ -190,16 +206,7 @@ export function DiagramSelectionCard({
           tabIndex={-1}
         >
           <header className="diagram-card-head">
-            <div className="diagram-card-heading">
-              <div className="diagram-card-tags">
-                <span>{kindLabel}</span>
-                {diffMeta === undefined ? null : <Badge variant={diffMeta.variant}>{diffMeta.label}</Badge>}
-              </div>
-              <h3>
-                {details.titleIsKey ? <code>{titleText}</code> : titleText}
-              </h3>
-              {metaLine === undefined ? null : <p className="diagram-card-meta">{metaLine}</p>}
-            </div>
+            {headingScrolls ? null : heading}
             <div className="diagram-card-close">
               <Button variant="ghost" aria-label="Close diagram details" title="Close" onClick={dismiss}>
                 <Icon name="close" />
@@ -207,6 +214,7 @@ export function DiagramSelectionCard({
             </div>
           </header>
           <div className="diagram-card-content" role="group" aria-label={`${displayLabel} details`} ref={markDetailsBelow}>
+            {headingScrolls ? heading : null}
             {details.body}
 
             {hasFooter ? (

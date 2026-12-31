@@ -140,12 +140,18 @@ function FittedDiagram({
   // lastView is the diagram's last handled size and where the person stood in it.
   // The browser can move the scroll in a resized frame before that is reported.
   const lastView = useRef({ width: 0, height: 0, left: 0, top: 0 });
-  // Bringing the selected item into view gives the person a new place.
-  const revealSelection = useCallback(() => {
-    keepSelectionInView(host.current, cardSlot.current);
+  // moveView makes every move the page itself makes, such as a zoom, and records
+  // where it leaves the person. The browser reports the scroll only later, when the
+  // same action can already have resized the diagram.
+  const moveView = useCallback(<Result,>(move: () => Result): Result => {
+    const result = move();
     const { scrollLeft: left = 0, scrollTop: top = 0 } = scroller.current ?? {};
     lastView.current = { ...lastView.current, left, top };
+    return result;
   }, []);
+  const revealSelection = useCallback(
+    () => moveView(() => keepSelectionInView(host.current, cardSlot.current)), [moveView],
+  );
   const viewTransition = useRef<{
     inline?: DiagramViewportPosition;
     expanded?: DiagramViewportPosition;
@@ -277,15 +283,15 @@ function FittedDiagram({
     const stage = host.current;
     const diagram = viewer.current;
     if (!ready || stage === null || diagram === null) return;
-    fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: fitWhole.current, embedded });
+    moveView(() => fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: fitWhole.current, embedded }));
     if (stage.dataset.embedded === undefined && cardSlot.current !== null) placeDiagramCard(cardSlot.current, stage);
   }, [ready, sequence, compact]);
 
   const applyZoom = useCallback((factor: number, anchor?: DiagramZoomAnchor) => {
     const stage = host.current;
-    if (stage === null || !zoomDiagramCentered(
+    if (stage === null || !moveView(() => zoomDiagramCentered(
       stage, scroller.current, factor, panned.current, sequence, anchor,
-    )) return false;
+    ))) return false;
     userZoomed.current = true;
     fitWhole.current = false;
     setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE);
@@ -330,9 +336,9 @@ function FittedDiagram({
       panned.current = false;
       userZoomed.current = false;
       fitWhole.current = true;
-      fitDiagramCentered(stage, scroller.current, diagram, {
+      moveView(() => fitDiagramCentered(stage, scroller.current, diagram, {
         sequence, fitWhole: true, embedded,
-      });
+      }));
       setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE);
       if (!effectiveEmbedded && cardSlot.current !== null) placeDiagramCard(cardSlot.current, stage);
     };
@@ -453,19 +459,19 @@ function FittedDiagram({
         openResizeObserver?.disconnect();
         openResizeObserver = undefined;
         // Read the updated stage size and fit before the reader can zoom.
-        fitDiagramCentered(stage, scroller.current, diagram, {
+        moveView(() => fitDiagramCentered(stage, scroller.current, diagram, {
           sequence, fitWhole: fitWhole.current,
           embedded,
-        });
+        }));
         setReady(true);
       } else if (addedMark !== undefined && (marks.selected.length === 0 || picture !== shownDrawing)) {
         if (panned.current || userZoomed.current) {
-          revealDiagramMark(stage, scroller.current, addedMark);
+          moveView(() => revealDiagramMark(stage, scroller.current, addedMark));
         } else {
-          fitDiagramCentered(stage, scroller.current, diagram, {
+          moveView(() => fitDiagramCentered(stage, scroller.current, diagram, {
             sequence, fitWhole: false,
             embedded,
-          });
+          }));
         }
       }
       if (marks.selected.length > 0 && readingSpatially && (framed || addedMark !== undefined)) {

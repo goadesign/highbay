@@ -32350,7 +32350,7 @@ async function renderInspectComponent(entry, exportName, props, options = {}) {
   const bundle = buildSync({
     ...(typeof entry === "string" ? { entryPoints: [path.join(dirname, entry)] } : { stdin: { ...entry, resolveDir: dirname } }),
     bundle: true, platform: "node", format: "cjs", write: false,
-    external: ["react", "react/jsx-runtime", "@goadesign/model-viewer"],
+    external: ["react", "react-dom", "react/jsx-runtime", "@goadesign/model-viewer"],
   });
   const module = { exports: {} };
   vm.runInNewContext(bundle.outputFiles[0].text, {
@@ -33786,7 +33786,7 @@ test("diagram details open on screen, off the zoom buttons and the selected item
     '<section class="workspace-activity-panel"></section></div>');
   const built = buildSync({
     entryPoints: [path.join(dirname, "src/ui/diagram-card-data.ts")],
-    bundle: true, format: "cjs", platform: "node", write: false, external: ["react", "react/jsx-runtime"],
+    bundle: true, format: "cjs", platform: "node", write: false, external: ["react", "react-dom", "react/jsx-runtime"],
   });
   const mod = { exports: {} };
   vm.runInNewContext(built.outputFiles[0].text, {
@@ -34085,6 +34085,28 @@ test("diagram details float only where the diagram has room beside a box, and st
       assert.equal(figure.querySelector(".diagram-card-panel") === panel && panel.contains(document.activeElement), true,
         `the details lost their place at ${width}x${height}`);
     }
+    // The room shrinks before the details change their layout and grows after it, so
+    // they never get tall enough to lose the reader's place. The same element
+    // scrolls in both layouts, and only details that replace the drawing scroll
+    // their heading.
+    const text = panel.querySelector(".diagram-card-content");
+    const setProperty = area.style.setProperty.bind(area.style);
+    let rooms = [];
+    area.style.setProperty = (name, value) => {
+      setProperty(name, value);
+      const now = `${figure.dataset.detailsLayout} ${value}`;
+      if (name === "--diagram-room" && rooms.at(-1) !== now) rooms.push(now);
+    };
+    for (const [width, height, layout, order] of [
+      [240, 266, "instead", ["below 266px", "instead 266px"]], [464, 768, "below", ["instead 266px", "below 768px"]],
+    ]) {
+      rooms = [];
+      await resize(width, height);
+      assert.deepEqual(rooms, order, `the room changed out of step with the details at ${width}x${height}`);
+      assert.deepEqual([panel.querySelector(".diagram-card-content") === text, text.querySelector("h3") !== null],
+        [true, layout === "instead"], `the details' text or heading moved at ${width}x${height}`);
+    }
+    delete area.style.setProperty;
     // Details that take the drawing's place take the keyboard focus it had, and
     // closing them leads back to it, with the item still selected.
     figure.querySelector(".mdl-viewer").tabIndex = 0;
@@ -34237,6 +34259,31 @@ test("diagram details float only where the diagram has room beside a box, and st
     scrolled();
     await resize(700);
     assert.deepEqual([frame.scrollLeft, frame.scrollTop], [288, 174], "a selected box at the end of the drawing as the screen turns");
+
+    // Zoom and Fit move the view themselves. "Zoom to read labels" comes or goes
+    // with them, which can resize the drawing before that scroll is reported.
+    box.getBoundingClientRect = () => ({ left: 100, right: 380, top: 100, bottom: 240, height: 140, width: 280 });
+    const press = (key) => act(async () => stage.dispatchEvent(new document.defaultView.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    const view = () => [stage.querySelector("g.zoom").getAttribute("transform"), frame.scrollLeft, frame.scrollTop];
+    for (const key of ["+", "-", "0"]) {
+      await press("0");
+      for (let i = 0; i < 4; i++) await press("+");
+      frame.scrollLeft = 40;
+      frame.scrollTop = 60;
+      scrolled();
+      await press(key);
+      const before = view();
+      tall -= 10;
+      await resize(690);
+      if (key === "0") {
+        const resized = view();
+        await press("0");
+        assert.deepEqual(resized, view(), "a drawing that shows whole still does after a resize");
+      }
+      tall += 10;
+      await resize(700);
+      assert.deepEqual(view(), before, `the view after ${key} survives a resize`);
+    }
     pane.remove();
   } finally { await cleanup(); }
 });

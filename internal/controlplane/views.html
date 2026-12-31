@@ -5669,7 +5669,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     overflow-clip-margin: 4px;
   }
   .ui-design-diagram[data-details-layout=instead]:not([data-maximized=true]) > .ui-diagram-canvas:has(> .diagram-card > .diagram-card-panel[data-state=open]) {
-    block-size: max(160px, calc(var(--diagram-room) - var(--s2)));
+    block-size: calc(var(--diagram-room) - var(--s2));
   }
   .ui-design-diagram[data-details-layout=instead] > .ui-diagram-canvas:has(> .diagram-card > .diagram-card-panel[data-state=open]) > :is(.ui-design-diagram-stage, .model-legend-space) {
     visibility: hidden;
@@ -5789,6 +5789,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex: 1 1 auto;
     min-block-size: 0;
     overflow-y: auto;
+    overflow-anchor: none;
     scroll-padding-block-end: 34px;
     display: grid;
     align-content: start;
@@ -5957,8 +5958,12 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     max-block-size: none;
   }
   [data-details-layout=instead] .diagram-card-head {
-    align-items: center;
-    padding-block: 3px;
+    position: absolute;
+    z-index: 1;
+    inset: 3px 3px auto auto;
+    padding: 0;
+    border: 0;
+    background: none;
   }
   [data-details-layout=instead] .diagram-card-heading {
     display: flex;
@@ -5968,6 +5973,15 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   [data-details-layout=instead] .diagram-card-heading h3 {
     margin: 0;
+  }
+  [data-details-layout=instead] .diagram-card-content {
+    scroll-padding-block-end: 20px;
+    padding-block: 6px;
+    padding-inline-end: 56px;
+  }
+  [data-details-layout=instead] .diagram-card-panel > .ui-scroll-cue {
+    block-size: 20px;
+    margin-block-start: -20px;
   }
   [data-details-layout=over] .diagram-card {
     position: absolute;
@@ -39872,7 +39886,7 @@ return _coercedDate(ZodDate, params);
 
 external_exports.config({ jitless: !0 });
 
-var import_react_dom4 = __toESM(require_react_dom(), 1);
+var import_react_dom5 = __toESM(require_react_dom(), 1);
 
 var needsYouLabel = "Needs you";
 function isConfigurableAgentRole(role) {
@@ -94033,7 +94047,7 @@ var import_react19 = __toESM(require_react(), 1), AgreedDiagramExportContext = (
 
 var import_react21 = __toESM(require_react(), 1);
 
-var import_react20 = __toESM(require_react(), 1);
+var import_react20 = __toESM(require_react(), 1), import_react_dom3 = __toESM(require_react_dom(), 1);
 
 function sameDiagramViewport(left, right) {
 return left.prevWidth === right.prevWidth && left.prevHeight === right.prevHeight && left.curScale === right.curScale && left.curTx === right.curTx && left.curTy === right.curTy && left.curScrollLeft === right.curScrollLeft && left.curScrollTop === right.curScrollTop;
@@ -94423,17 +94437,21 @@ let narrowWindow = useNarrowViewport(), [measured, setMeasured] = (0, import_rea
 return useClientLayoutEffect(() => {
 let area = stageRef.current?.parentElement, figure = area?.parentElement;
 if (!area || !figure) return;
-let page = area.closest("main"), pane = overlayOpen ? area.ownerDocument.querySelector('.dp[data-place="overlay"]') : null, measure = () => {
+let page = area.closest("main"), pane = overlayOpen ? area.ownerDocument.querySelector('.dp[data-place="overlay"]') : null, room = Number.POSITIVE_INFINITY, setRoom = (height) => {
+room = height, area.style.setProperty("--diagram-room", "".concat(height, "px"));
+}, measure = (show) => {
 if (area.clientWidth === 0) return;
 figure.style.setProperty("--diagram-pane-inset", "".concat(coveredWidth(figure, pane), "px"));
-let { top, end } = pageRoom(page), height = maximized ? area.clientHeight : end - top;
-area.style.setProperty("--diagram-room", "".concat(height, "px")), setMeasured(embedded ? void 0 : detailsLayout(area, area.clientWidth, height));
+let { top, end } = pageRoom(page), height = maximized ? area.clientHeight : end - top, layout = embedded ? void 0 : detailsLayout(area, area.clientWidth, height);
+setRoom(Math.min(room, height)), show(() => setMeasured(layout)), setRoom(height);
 };
-measure(), window.addEventListener("resize", measure);
-let observer = typeof ResizeObserver > "u" ? null : new ResizeObserver(measure);
+measure((change) => change());
+let resized = () => measure(import_react_dom3.flushSync);
+window.addEventListener("resize", resized);
+let observer = typeof ResizeObserver > "u" ? null : new ResizeObserver(resized);
 for (let part of [area, page, pane]) part !== null && observer?.observe(part);
 return () => {
-window.removeEventListener("resize", measure), observer?.disconnect();
+window.removeEventListener("resize", resized), observer?.disconnect();
 };
 }, [stageRef, embedded, maximized, overlayOpen, ready]), (embedded ? void 0 : measured) ?? (narrowWindow ? "below" : embedded ? "inline" : "over");
 }
@@ -95136,7 +95154,14 @@ event.defaultPrevented || event.key !== "Escape" || isBehindDialog(stageRef.curr
 };
 return document.addEventListener("keydown", onKeyDown), () => document.removeEventListener("keydown", onKeyDown);
 }, [open2]);
-let details2 = selected.origin === "proposed" ? proposedDetails(selected.record, snapshot, address, onNavigate) : savedDetails(selected, snapshot, showSource, address, onNavigate), { kindLabel, titleText, displayLabel, metaLine } = details2, diffMeta = diffMark === void 0 ? void 0 : DIFF_MARK_META.find((item) => item.mark === diffMark), hasFooter = details2.links !== void 0 || onAskSelection !== void 0;
+let details2 = selected.origin === "proposed" ? proposedDetails(selected.record, snapshot, address, onNavigate) : savedDetails(selected, snapshot, showSource, address, onNavigate), { kindLabel, titleText, displayLabel, metaLine } = details2, diffMeta = diffMark === void 0 ? void 0 : DIFF_MARK_META.find((item) => item.mark === diffMark), hasFooter = details2.links !== void 0 || onAskSelection !== void 0, heading = /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "diagram-card-heading", children: [
+/* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "diagram-card-tags", children: [
+/* @__PURE__ */ (0, import_jsx_runtime40.jsx)("span", { children: kindLabel }),
+diffMeta === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Badge, { variant: diffMeta.variant, children: diffMeta.label })
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime40.jsx)("h3", { children: details2.titleIsKey ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("code", { children: titleText }) : titleText }),
+metaLine === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { className: "diagram-card-meta", children: metaLine })
+] }), headingScrolls = layout === "instead";
 return /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(
 "div",
 {
@@ -95174,17 +95199,11 @@ inert: !open2 || !showPanel,
 tabIndex: -1,
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("header", { className: "diagram-card-head", children: [
-/* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "diagram-card-heading", children: [
-/* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "diagram-card-tags", children: [
-/* @__PURE__ */ (0, import_jsx_runtime40.jsx)("span", { children: kindLabel }),
-diffMeta === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Badge, { variant: diffMeta.variant, children: diffMeta.label })
-] }),
-/* @__PURE__ */ (0, import_jsx_runtime40.jsx)("h3", { children: details2.titleIsKey ? /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("code", { children: titleText }) : titleText }),
-metaLine === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { className: "diagram-card-meta", children: metaLine })
-] }),
+headingScrolls ? null : heading,
 /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("div", { className: "diagram-card-close", children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { variant: "ghost", "aria-label": "Close diagram details", title: "Close", onClick: dismiss, children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Icon, { name: "close" }) }) })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "diagram-card-content", role: "group", "aria-label": "".concat(displayLabel, " details"), ref: markDetailsBelow, children: [
+headingScrolls ? heading : null,
 details2.body,
 hasFooter ? /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("footer", { children: [
 details2.links,
@@ -95525,11 +95544,13 @@ overlayOpen = !1,
 let exportAgreed = (0, import_react22.useContext)(AgreedDiagramExportContext), drawsAgreement = snapshot.subject_kind === "confirmed" && props.proposed === void 0;
 if (drawsAgreement && exportAgreed === void 0)
 throw new Error("An agreed design's diagram requires AgreedDiagramExportContext");
-let figure = (0, import_react22.useRef)(null), host = (0, import_react22.useRef)(null), scroller = (0, import_react22.useRef)(null), viewer = (0, import_react22.useRef)(null), cardSlot = (0, import_react22.useRef)(null), backdrop = (0, import_react22.useRef)(null), maximizeButton = (0, import_react22.useRef)(null), panned = (0, import_react22.useRef)(!1), userZoomed = (0, import_react22.useRef)(!1), fitWhole = (0, import_react22.useRef)(!1), lastView = (0, import_react22.useRef)({ width: 0, height: 0, left: 0, top: 0 }), revealSelection = (0, import_react22.useCallback)(() => {
-keepSelectionInView(host.current, cardSlot.current);
-let { scrollLeft: left = 0, scrollTop: top = 0 } = scroller.current ?? {};
-lastView.current = { ...lastView.current, left, top };
-}, []), viewTransition = (0, import_react22.useRef)({}), resizeViewport = (0, import_react22.useRef)(void 0), [fullDetails, setFullDetails] = (0, import_react22.useState)(!0), [maximized, setMaximized] = (0, import_react22.useState)(!1), maximizePresence = usePresence2(maximized, backdrop), [ready, setReady] = (0, import_react22.useState)(!1), [smallLabels, setSmallLabels] = (0, import_react22.useState)(!1), [exporting, setExporting] = (0, import_react22.useState)(!1), [resetting, setResetting] = (0, import_react22.useState)(!1), [exportError, setExportError] = (0, import_react22.useState)(null), [previewKey, setPreviewKey] = (0, import_react22.useState)(), selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, selected = selectedKey === void 0 ? void 0 : diagramSelection(snapshot, selectedKey, props.proposed), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, detailsLayout2 = useDiagramRoom(host, {
+let figure = (0, import_react22.useRef)(null), host = (0, import_react22.useRef)(null), scroller = (0, import_react22.useRef)(null), viewer = (0, import_react22.useRef)(null), cardSlot = (0, import_react22.useRef)(null), backdrop = (0, import_react22.useRef)(null), maximizeButton = (0, import_react22.useRef)(null), panned = (0, import_react22.useRef)(!1), userZoomed = (0, import_react22.useRef)(!1), fitWhole = (0, import_react22.useRef)(!1), lastView = (0, import_react22.useRef)({ width: 0, height: 0, left: 0, top: 0 }), moveView = (0, import_react22.useCallback)((move) => {
+let result = move(), { scrollLeft: left = 0, scrollTop: top = 0 } = scroller.current ?? {};
+return lastView.current = { ...lastView.current, left, top }, result;
+}, []), revealSelection = (0, import_react22.useCallback)(
+() => moveView(() => keepSelectionInView(host.current, cardSlot.current)),
+[moveView]
+), viewTransition = (0, import_react22.useRef)({}), resizeViewport = (0, import_react22.useRef)(void 0), [fullDetails, setFullDetails] = (0, import_react22.useState)(!0), [maximized, setMaximized] = (0, import_react22.useState)(!1), maximizePresence = usePresence2(maximized, backdrop), [ready, setReady] = (0, import_react22.useState)(!1), [smallLabels, setSmallLabels] = (0, import_react22.useState)(!1), [exporting, setExporting] = (0, import_react22.useState)(!1), [resetting, setResetting] = (0, import_react22.useState)(!1), [exportError, setExportError] = (0, import_react22.useState)(null), [previewKey, setPreviewKey] = (0, import_react22.useState)(), selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, selected = selectedKey === void 0 ? void 0 : diagramSelection(snapshot, selectedKey, props.proposed), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, detailsLayout2 = useDiagramRoom(host, {
 embedded: effectiveEmbedded,
 maximized,
 overlayOpen,
@@ -95584,18 +95605,18 @@ window.cancelAnimationFrame(focusFrame), document.removeEventListener("keydown",
 ready && resizeViewport.current?.();
 }, [maximized, overlayOpen, ready]), useClientLayoutEffect(() => {
 let stage = host.current, diagram = viewer.current;
-!ready || stage === null || diagram === null || (fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: fitWhole.current, embedded }), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage));
+!ready || stage === null || diagram === null || (moveView(() => fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: fitWhole.current, embedded })), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage));
 }, [ready, sequence, compact]);
 let applyZoom = (0, import_react22.useCallback)((factor, anchor2) => {
 let stage = host.current;
-return stage === null || !zoomDiagramCentered(
+return stage === null || !moveView(() => zoomDiagramCentered(
 stage,
 scroller.current,
 factor,
 panned.current,
 sequence,
 anchor2
-) ? !1 : (userZoomed.current = !0, fitWhole.current = !1, setSmallLabels(smallestDiagramLabel(stage) < 12), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage), !0);
+)) ? !1 : (userZoomed.current = !0, fitWhole.current = !1, setSmallLabels(smallestDiagramLabel(stage) < 12), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage), !0);
 }, [sequence, effectiveEmbedded]), zoomToReadLabels = () => {
 let stage = host.current;
 if (stage === null) return;
@@ -95615,11 +95636,11 @@ dragOrigin !== null && Math.hypot(event.clientX - dragOrigin.x, event.clientY - 
 dragOrigin = null;
 }, applyWhole = () => {
 let diagram = viewer.current;
-diagram !== null && (panned.current = !1, userZoomed.current = !1, fitWhole.current = !0, fitDiagramCentered(stage, scroller.current, diagram, {
+diagram !== null && (panned.current = !1, userZoomed.current = !1, fitWhole.current = !0, moveView(() => fitDiagramCentered(stage, scroller.current, diagram, {
 sequence,
 fitWhole: !0,
 embedded
-}), setSmallLabels(smallestDiagramLabel(stage) < 12), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage));
+})), setSmallLabels(smallestDiagramLabel(stage) < 12), !effectiveEmbedded && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage));
 }, onClickCapture = (event) => {
 if (!(event.target instanceof Element)) return;
 let button = event.target.closest(".mdl-zoom-in, .mdl-zoom-out, .mdl-zoom-whole");
@@ -95665,16 +95686,16 @@ hasRealBBox = !1;
 }
 if (hasRealBBox && (!sized || !hasBox || viewport.clientWidth <= 0 || viewport.clientHeight <= 0))
 return;
-opening = !1, openResizeObserver?.disconnect(), openResizeObserver = void 0, fitDiagramCentered(stage, scroller.current, diagram, {
+opening = !1, openResizeObserver?.disconnect(), openResizeObserver = void 0, moveView(() => fitDiagramCentered(stage, scroller.current, diagram, {
 sequence,
 fitWhole: fitWhole.current,
 embedded
-}), setReady(!0);
-} else addedMark !== void 0 && (marks.selected.length === 0 || picture !== shownDrawing) && (panned.current || userZoomed.current ? revealDiagramMark(stage, scroller.current, addedMark) : fitDiagramCentered(stage, scroller.current, diagram, {
+})), setReady(!0);
+} else addedMark !== void 0 && (marks.selected.length === 0 || picture !== shownDrawing) && (panned.current || userZoomed.current ? moveView(() => revealDiagramMark(stage, scroller.current, addedMark)) : moveView(() => fitDiagramCentered(stage, scroller.current, diagram, {
 sequence,
 fitWhole: !1,
 embedded
-}));
+})));
 marks.selected.length > 0 && readingSpatially && (framed || addedMark !== void 0) && revealSelection(), priorMarks = marks, (marks.selected.length > 0 || observedKey.current === void 0) && (shownKey = observedKey.current), shownDrawing = picture, setSmallLabels(smallestDiagramLabel(stage) < 12), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage);
 }, observer = new MutationObserver(measure);
 observer.observe(stage, { subtree: !0, childList: !0, attributes: !0, attributeFilter: ["transform", "class"] });
@@ -132695,7 +132716,7 @@ watched && settled.kind === "set_aside" && (state.opening = void 0), watched && 
 return { state, open: open2, close, withdraw, dismissNotice, send: send2, observe, outcome, shownNotices };
 }
 
-var import_react_dom3 = __toESM(require_react_dom(), 1);
+var import_react_dom4 = __toESM(require_react_dom(), 1);
 
 function parseStrategySelection(value) {
 return value === "adopt_with_request" || value === "migrate_first" ? value : void 0;
@@ -134788,7 +134809,7 @@ if (announcement !== void 0 && host.announceStatus(announcement), step !== "fix_
 host.onBriefAccepted(brief);
 return;
 }
-(0, import_react_dom3.flushSync)(() => host.onBriefAccepted(brief));
+(0, import_react_dom4.flushSync)(() => host.onBriefAccepted(brief));
 let heading = document.getElementById("highbay-saved-request");
 heading?.dataset.changeId === brief.change_id && heading.focus();
 }
@@ -154861,7 +154882,7 @@ followRequest = null, controller.signal.aborted && !document.hidden && follow();
 function render(preserveScroll = !1) {
 let mergedDesign = currentDesign.state.snapshot, sessionState = sessionCtrl.state, { status: sessionStatus, session } = sessionState, briefState = brief.state;
 root.dataset.session = sessionStatus;
-let actionAvailability = sessionCtrl.actionAvailability(reconnecting, readError?.workspaceReplaced === !0), writeAvailability = workspaceWriteAvailability(actionAvailability, sessionState.buildChanged), disabled = actionAvailability !== "available", { key: answerKey, value: questionDraft } = readAddressedProposalAnswer(draftScope, address, answerDraft), unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft), channelFiles = agents.state.channelFiles, reloadInBar = sessionStatus === "active" && sessionState.buildChanged && workspace !== null && session !== null, shownSubjectError = address.kind === "project-design" ? currentDesign.state.error : subjectError, designReload = designReloadNotice(shownSubjectError, reloadInBar), noticesPortal = (0, import_react_dom4.createPortal)(/* @__PURE__ */ (0, import_jsx_runtime146.jsx)(
+let actionAvailability = sessionCtrl.actionAvailability(reconnecting, readError?.workspaceReplaced === !0), writeAvailability = workspaceWriteAvailability(actionAvailability, sessionState.buildChanged), disabled = actionAvailability !== "available", { key: answerKey, value: questionDraft } = readAddressedProposalAnswer(draftScope, address, answerDraft), unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft), channelFiles = agents.state.channelFiles, reloadInBar = sessionStatus === "active" && sessionState.buildChanged && workspace !== null && session !== null, shownSubjectError = address.kind === "project-design" ? currentDesign.state.error : subjectError, designReload = designReloadNotice(shownSubjectError, reloadInBar), noticesPortal = (0, import_react_dom5.createPortal)(/* @__PURE__ */ (0, import_jsx_runtime146.jsx)(
 WorkspaceNotices,
 {
 sessionStatus,
