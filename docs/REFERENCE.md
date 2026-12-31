@@ -4248,14 +4248,17 @@ stay as they are. The file can already have uncommitted changes when the snapsho
 them, so a person can save again without committing first. Other changed files
 do not matter. Highbay does not commit: the user commits the file.
 
-A refused save leaves the file as the last program wrote it. The exception is a
-`conflict` that says Highbay could not put another program's version back: the
-file then has your arrangement, and the message names the file with the other
-version.
+When a save is refused because another program changed `diagram/layout.json`,
+the file has that program's version, or is gone if the program deleted it. If
+the program changed the file more than once during the save, the `conflict` can
+name a second file with another version. Either file can have the newer one, so
+compare them before you save again. One `conflict` says that Highbay could not
+put the other version back. In that case, `diagram/layout.json` has your
+arrangement, and the named file has the other version.
 
 | Refusal | When |
 | --- | --- |
-| `conflict` (`409`) | The project moved to another commit, or `diagram/layout.json` changed, after the diagram was drawn. When another program changed the file more than once during the save, one version can end up in a separate file, usually `diagram/layout.json.conflict-<id>`. The message names it. Highbay never deletes that file. |
+| `conflict` (`409`) | The project moved to another commit, or `diagram/layout.json` changed, after the diagram was drawn. When another program changed the file more than once during the save, one version can end up in a separate file, usually `diagram/layout.json.conflict-<id>`. The message names it, and the file stays there until you remove it. |
 | `working_copy_busy` (`409`) | A Git merge, rebase, cherry-pick or revert waits to be finished or aborted, or Highbay is updating the project folder. |
 | `unprocessable` (`422`) | `diagram/layout.json` is deleted in the project folder but still in Git, is ignored by Git, or is a link or another kind of file. Or the file with this arrangement would be larger than 1 MiB, the most Highbay can read. If it still lists diagrams that the project no longer has, delete those entries and read the snapshot again before you save again. Also a blank `view_key`, an invalid layout, or a server that is stopping. |
 

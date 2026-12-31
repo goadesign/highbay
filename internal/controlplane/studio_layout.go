@@ -843,11 +843,13 @@ func publishDiagramLayout(
 }
 
 // rollbackExchangedLayoutFile undoes a swap that displaced a version of
-// diagram/layout.json nobody had read, now at tmpName. It swaps that version
-// back only while "layout.json" is still our staged file. If another program
-// has replaced or deleted "layout.json" since, that stays, and the displaced
-// version gets a visible name instead. It returns the path of any version that
-// is no longer at "layout.json". Only our own staged file is ever deleted.
+// diagram/layout.json nobody had read, now at tmpName. It first checks that
+// "layout.json" is still our staged file. If another program has replaced or
+// deleted it, that stays, and the displaced version gets a visible name.
+// Otherwise it tries one swap back. A version written between the check and
+// the swap leaves "layout.json" for the visible name, although it is newer
+// than the version put back. It returns the path of any version that is no
+// longer at "layout.json". Only our own staged file is ever deleted.
 func rollbackExchangedLayoutFile(dirFD int, tmpName string, staged expectedDiagramLayoutTarget) (string, error) {
 	if !layoutEntryMatches(dirFD, "layout.json", staged) {
 		return preserveDisplacedLayoutFile(dirFD, tmpName), nil
