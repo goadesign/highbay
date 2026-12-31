@@ -3,6 +3,7 @@
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,6 +22,7 @@ import testTerminalCopy from "./testing/terminal_copy.cjs";
 import testWaitingChannel from "./testing/waiting_channel.cjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
+const requirePageTestDependency = createRequire(import.meta.url);
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
 const openDecisionAssessment = { standing: { kind: "open" } };
 const noFindingFiles = { type: "none", value: {} };
@@ -34,6 +36,14 @@ const standardError = {
   name: "conflict", id: "test-conflict", message: "The request was refused.",
   fault: false, temporary: false, timeout: false,
 };
+
+// createRoot loads the browser renderer only after the mounted test has installed its own DOM.
+function createRoot(container) {
+  const page = container.ownerDocument;
+  assert.equal(globalThis.document, page, "install the fixture document before mounting React");
+  assert.equal(globalThis.window, page.defaultView, "install the fixture window before mounting React");
+  return requirePageTestDependency("react-dom/client").createRoot(container);
+}
 
 // serverReply is the outcome the page's transport returns for a declared
 // server error: the HTTP status, the decoded ServerError body and its message.
@@ -6832,7 +6842,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   // its card moves above without moving the repository card, so the output's
   // opener keeps the focus and the output pane can return to it.
   {
-    const { createRoot } = uiRequire("react-dom/client");
     const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views", pretendToBeVisual: true });
     const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node,
       IS_REACT_ACT_ENVIRONMENT: true, queueMicrotask, AbortController,
@@ -8865,7 +8874,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     // Interactive JSDOM proof: in-page Back after another tab saved "feature",
     // stale layout link when another tab saved "migration", and normal vs
     // modified click on Review a separate migration.
-    const { createRoot } = uiRequire("react-dom/client");
     const dom = new JSDOM("<!doctype html><html><body><div id=\"root\"></div></body></html>", {
       url: "http://localhost/views?discover=import-fixes",
     });
@@ -8965,7 +8973,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
 
   await t.test("initial Discover boundary review enforces evidence-first order, unowned priority, scoped consent, reload, check change, and keyboard return", async () => {
-    const { createRoot } = uiRequire("react-dom/client");
     const dom = new JSDOM("<!doctype html><html><body><div id=\"root\"></div></body></html>", {
       url: "http://localhost/views",
     });
@@ -9808,7 +9815,6 @@ test("a migration ready to plan offers Request migration plan once on Discover a
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const startCommit = "0123456789abcdef0123456789abcdef01234567";
   const standalone = {
@@ -9985,7 +9991,6 @@ test("a migration ready to plan offers Request migration plan once on Discover a
 test("Button keeps the person's place: a reconnect or their own request ignores every press, and only a lasting reason disables", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
   const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
@@ -10544,7 +10549,6 @@ test("each Set aside press has one record that its confirmation and its notice s
 test("Set aside asks one fixed question about the request it names once, and an option no longer offered leaves only Close", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
   const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
@@ -10664,7 +10668,6 @@ test("Set aside asks one fixed question about the request it names once, and an 
 test("Set aside notices share one card that lists them on request and keeps focus with the notice it acts on", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div><button id='outside'>Outside</button>", { url: "http://localhost/views" });
   const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
@@ -10934,7 +10937,6 @@ test("Check again and Validate's next steps follow the current build's latest at
 test("a failed verdict keeps Set aside, named by its run, while a request title is unread, and through a reconnect", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
   // JSDOM omits HTMLDialogElement.showModal/close; emulate open state and close events.
@@ -11117,7 +11119,6 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
 test("Work's build band keeps Start build and Set aside through a reconnect and sends nothing until a fresh read", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
   const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
@@ -11179,7 +11180,6 @@ test("Work's build band keeps Start build and Set aside through a reconnect and 
 test("a verdict's merge decisions, Check again and Set aside keep focus through a reconnect and run once after a fresh read", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
   window.HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
@@ -11300,35 +11300,46 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
 test("a change request or correction keeps Send focused through a reconnect, and an outstanding send is busy", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
-  const { JSDOM } = require("jsdom");
-  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
+  const { JSDOM, VirtualConsole } = require("jsdom");
+  const errors = [];
+  const virtualConsole = new VirtualConsole().sendTo(console);
+  virtualConsole.on("jsdomError", (error) => errors.push(error));
+  const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views", virtualConsole });
   const runtime = { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
     queueMicrotask };
   const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, runtime);
   const root = createRoot(window.document.getElementById("root"));
-  // React can load before jsdom and select its legacy focus event shim; jsdom has no scrolling.
-  window.HTMLElement.prototype.attachEvent = () => {};
-  window.HTMLElement.prototype.detachEvent = () => {};
+  // jsdom does not scroll elements into view.
   window.HTMLElement.prototype.scrollIntoView = () => {};
   try {
     const { RowRequest } = bundleChannelModule("src/ui/design-review.tsx", new Map(), runtime);
     const sent = [];
+    let words = "Refund in two days.";
     const render = (props) => React.act(() => root.render(React.createElement(RowRequest, {
-      words: "Refund in two days.", intent: "correction", saving: false, availability: "available", error: null,
-      onWords() {}, onCancel() {}, onSend: () => sent.push("send"), ...props,
+      words, intent: "correction", saving: false, availability: "available", error: null,
+      onWords: (next) => { words = next; }, onCancel() {}, onSend: () => sent.push("send"), ...props,
     })));
     await render({});
     const save = window.document.querySelector("button[type=submit]");
     const field = window.document.querySelector("textarea");
-    save.focus();
+    const edited = "Refund in three days.";
+    const { set } = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value");
+    await React.act(() => {
+      field.focus();
+      set.call(field, edited);
+      field.dispatchEvent(new window.InputEvent("input", { bubbles: true }));
+      save.focus();
+    });
+    assert.deepEqual(errors.map((error) => error.message), [], "focusing and leaving the editor raises no unhandled error");
+    assert.equal(words, edited, "React reports the native input event to the owner");
     for (const [props, label, busy] of [
       [{ availability: "reconnecting" }, "Save correction", null],
       [{ availability: "reconnecting", saving: true }, "Saving…", "true"],
       [{ intent: "request", saving: true }, "Sending…", "true"],
     ]) {
       await render(props);
+      assert.equal(field.value, edited);
       // A press, Enter's implicit submit and Command+Enter in the field send nothing.
       await React.act(() => save.click());
       await React.act(() => save.form.requestSubmit());
@@ -11343,6 +11354,7 @@ test("a change request or correction keeps Send focused through a reconnect, and
     await render({});
     await React.act(() => save.form.requestSubmit());
     assert.deepEqual(sent, ["send"], "after the fresh read, one submit sends");
+    assert.deepEqual(errors.map((error) => error.message), []);
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -11353,7 +11365,6 @@ test("a change request or correction keeps Send focused through a reconnect, and
 test("saved request actions keep focus during reconnect and recover after a reread removes an action", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const commit = "a".repeat(40);
   const adoption = {
@@ -11959,7 +11970,6 @@ test("the check notice keeps the latest action's answer until the next action", 
 test("a Restart pressed from the keyboard leaves the focus on its check's notice", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<!doctype html><button id='other'>Other work</button><div id='root'></div>", {
     url: "http://localhost/", pretendToBeVisual: true,
@@ -12072,7 +12082,6 @@ test("a Restart pressed from the keyboard leaves the focus on its check's notice
 test("Discover's opening states a stopped check's hold beside the step each view offers", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
   const { window } = dom;
@@ -12205,7 +12214,6 @@ test("Discover's opening states a stopped check's hold beside the step each view
 test("the focus a Stop dropped reaches Restart once Restart can take it", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<!doctype html><button id='other'>Other work</button><div id='root'></div>", {
     url: "http://localhost/", pretendToBeVisual: true,
@@ -12303,7 +12311,6 @@ test("the focus a Stop dropped reaches Restart once Restart can take it", async 
 test("live check contact transitions update Activity once without heartbeat churn or focus loss", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><button id='other'>Other work</button><div id='root'></div>", {
     url: "http://localhost/", pretendToBeVisual: true,
@@ -13585,7 +13592,6 @@ test("full check output follows cursors and aborts when another check opens", as
 test("FailedBaselinePreview shows outage alert, retains focus while retrying, and focuses recovered test", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
   const { window } = dom;
@@ -13949,6 +13955,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
             className: "mdl-viewer",
             "data-stub-name-only": String(Boolean(props.nameOnly)),
             "data-stub-view": props.viewKey,
+            "data-stub-highlighted": props.highlightedKeys ? [...props.highlightedKeys].sort().join(",") : "",
           })
         ),
       };
@@ -14024,6 +14031,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     viewKey: "services",
     snapshot: snapshotBase,
     diffMarks: { api: "added", db: "changed" },
+    highlightedKeys: new Set(["operator", "api", "db"]),
     address: addr,
     onNavigate: () => {},
   }));
@@ -14040,19 +14048,32 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.ok(fullHtml.includes("+ Added"), "legend must include visible Added diff mark");
   assert.ok(fullHtml.includes("~ Changed"), "legend must include visible Changed diff mark");
   assert.equal(fullHtml.includes("Removed"), false, "legend must omit absent Removed diff mark");
-
+  assert.ok(fullHtml.includes('data-stub-highlighted="operator"'),
+    "mixed flow highlight and diff marks must keep blue highlight only on unchanged items without painting over green/amber diffs");
   const embeddedHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
     scope: "Preview",
     viewKey: "services",
     embedded: true,
     snapshot: snapshotBase,
-    diffMarks: { api: "added" },
+    diffMarks: { mailer: "added", api: "changed", db: "removed" },
+    proposed: { elements: [{ key: "mailer", name: "Mailer", kind: "container" }], relationships: [] },
     address: addr,
     onNavigate: () => {},
   }));
+  assert.deepEqual([...embeddedHtml.matchAll(/data-model-mark="(\w+)".*?stroke-dasharray="([^"]+)"/g)].map((mark) => mark.slice(1)),
+    [["added", "4 2.5"], ["changed", "4.5 2.25"], ["removed", "1.5 2"]], "the key draws each mark's line as the picture does");
   assert.equal(embeddedHtml.includes('data-model-compact="true"'), false, "embedded spatial diagram starts with full details");
   assert.ok(embeddedHtml.includes('data-embedded="true"'), "embedded diagram must set data-embedded");
   assert.equal(embeddedHtml.includes("Calls"), true, "embedded preview legend includes Calls arrow when edges exist");
+
+  // Model leaves an option's changes out of the file, but a revised design's own changes are in it.
+  for (const [proposed, label] of [[{ elements: [], relationships: [] }, "Download SVG without proposed changes"], [undefined, "Download SVG"]]) {
+    const changedHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
+      scope: "Changed", viewKey: "services", snapshot: snapshotBase, diffMarks: { api: "changed" }, proposed,
+      address: addr, onNavigate: () => {},
+    }));
+    assert.ok(changedHtml.includes(`>${label}</button>`), `the download says ${label}`);
+  }
 
   const seqHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
     scope: "Sequence",
@@ -14062,7 +14083,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     address: addr,
     onNavigate: () => {},
   }));
-  assert.equal(seqHtml.includes('class="model-legend"'), false, "sequence diagram must omit spatial legend");
+  assert.equal(seqHtml.includes('class="model-legend-space"'), false, "sequence diagram must omit spatial legend");
 
   // 2. TerminalPane renders escape hint inside its single top label bar with no duplicate Close button.
   const termHtml = renderToStaticMarkup(React.createElement(TerminalPane, {
@@ -16286,7 +16307,6 @@ test("discard restores focus to the live proposal question or its heading", () =
 test("an occupied saved answer gives one History recovery message and allows an explicit retry", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views" });
   const document = window.document;
@@ -16381,7 +16401,6 @@ test("an occupied saved answer gives one History recovery message and allows an 
 test("the proposal editor settles only the observed draft when a write is refused", async (t) => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const { window } = new JSDOM("<div id='root'></div>", { url: "http://localhost/views", pretendToBeVisual: true });
   const { document, localStorage: storage } = window;
@@ -16400,6 +16419,20 @@ test("the proposal editor settles only the observed draft when a write is refuse
     current_answer: { seen_revision: "current", choice: { type: "custom_answer", value: "Immediately" } } };
   const route = { kind: "change", id: "change", proposal: { revision: "current" } };
   const noop = () => {};
+  const base = {
+    draftScope: "project", showEarlierDrafts: true, changeID: "change", draft: { choice: "", words: "" }, availability: "available",
+    revision: { summary: "Dispatch notices", status: "needs_confirmation", request_revision: "current",
+      earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
+    snapshot: { decisions: [{ key: "when", prompt, assessment: openDecisionAssessment, options: [] }], decision_answers: [],
+      decision_removals: [], flows: [], skeptic_findings: [], diagnostics: [], changes: [],
+      services_views: [], system_context_views: [], landscape_views: [] },
+    designUpdates: [], questionsToAnswer: new Set(["when"]), activeNote: null,
+    agreement: { state: "blocked", prominent: false, availability: "unavailable", buildEffect: "start_build",
+      includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
+      coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "change", revision: "current" } },
+    walkFlows: [], overviewAddress: route,
+    designAddress: () => route, onToggleReview: noop,
+  };
   const storageType = window.Storage.prototype;
   const store = storageType.setItem;
   try {
@@ -16424,19 +16457,7 @@ test("the proposal editor settles only the observed draft when a write is refuse
           await React.act(() => button.click());
         }
         try {
-          const props = {
-            draftScope: "project", showEarlierDrafts: true, changeID: "change", draft: { choice: "", words: "" }, availability: "available",
-            revision: { summary: "Dispatch notices", status: "needs_confirmation", request_revision: "current",
-              earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
-            snapshot: { decisions: [{ key: "when", prompt, assessment: openDecisionAssessment, options: [] }], decision_answers: [],
-              decision_removals: [], flows: [], skeptic_findings: [], diagnostics: [], changes: [],
-              services_views: [], system_context_views: [], landscape_views: [] },
-            designUpdates: [], questionsToAnswer: new Set(["when"]), activeNote: null,
-            agreement: { state: "blocked", prominent: false, availability: "unavailable", buildEffect: "start_build",
-              includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
-              coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "change", revision: "current" } },
-            walkFlows: [], overviewAddress: route,
-            designAddress: () => route, onNavigate: (next) => visits.push(next), onToggleReview: noop,
+          const props = { ...base, onNavigate: (next) => visits.push(next),
             onAnswer: async (_question, answer, _next, submitted) => {
               sent.push(answer.value);
               storageType.setItem = store;
@@ -16455,13 +16476,10 @@ test("the proposal editor settles only the observed draft when a write is refuse
           const sentWords = earlier ? field.value : "Send the notice tomorrow.";
           if (!earlier) {
             const { set } = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value");
-            field.attachEvent = () => {};
-            field.detachEvent = () => {};
             await React.act(() => {
               field.focus();
               set.call(field, sentWords);
               field.dispatchEvent(new window.Event("input", { bubbles: true }));
-              field.dispatchEvent(new window.KeyboardEvent("keyup", { bubbles: true }));
             });
             const warning = otherTab === "replace before send" ? /This draft changed elsewhere/ : /This browser couldn’t save this draft/;
             assert.match(document.querySelector(".ui-question-box [role=alert]").textContent, warning);
@@ -16483,6 +16501,28 @@ test("the proposal editor settles only the observed draft when a write is refuse
         }
       });
     }
+    await t.test("an open preview has its column to itself", async () => {
+      storage.clear();
+      window.Element.prototype.scrollIntoView = noop;
+      const option = { key: "noon", label: "At noon", description: "", deltas: [{ op: "adds_confirmation", target: "send" }] };
+      const root = createRoot(document.getElementById("root"));
+      const press = (label) => React.act(() => Array.from(document.querySelectorAll("button"))
+        .find((item) => item.textContent.trim() === label).click());
+      const work = () => document.querySelector("#architect-work").closest(".stage-rail, .stage-lead").className;
+      try {
+        await React.act(() => root.render(React.createElement(ProposalView, { ...base, onNavigate: noop,
+          snapshot: { ...base.snapshot, decisions: [{ ...base.snapshot.decisions[0], options: [option] }] },
+          architectWork: React.createElement("div", { id: "architect-work" }, "Updating the design") })));
+        assert.equal(work(), "stage-rail");
+        await press("See what changes");
+        assert.equal(document.querySelector(".stage-rail > .overview-pane") !== null, true);
+        assert.equal(work(), "stage-lead", "the preview would cover the Architect's work as it follows the scroll");
+        await press("Back to flow");
+        assert.equal(work(), "stage-rail");
+      } finally {
+        await React.act(() => root.unmount());
+      }
+    });
   } finally {
     Object.assign(globalThis, previous);
     window.close();
@@ -16957,7 +16997,6 @@ test("the Agents box hands its focus to Activity's tab and leaves an editor's fo
 test("Activity focuses a reply receipt when it renders without taking focus from other work", async (t) => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<button>Other work</button><div id='root'></div>", { url: "http://localhost/" });
   const { window } = dom;
@@ -17025,9 +17064,6 @@ test("Activity focuses a reply receipt when it renders without taking focus from
         agents.setAgentMessageWords(agents.state.agentComposerKey, posted.text);
         await commit();
         const field = container.querySelector("[data-current-question] textarea");
-        // React may load before jsdom, which selects its legacy focus-event polyfill.
-        field.attachEvent = () => {};
-        field.detachEvent = () => {};
         field.focus();
         assert.ok(document.activeElement === field, "the reply editor owns focus before submit");
         await React.act(() => field.dispatchEvent(new window.KeyboardEvent("keydown", {
@@ -17088,7 +17124,6 @@ test("Activity focuses a reply receipt when it renders without taking focus from
 test("a flow title starts the reader at that flow's heading and All flows returns to that flow's title", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<div id='root'></div>", { url: "http://localhost/" });
   const { window } = dom;
@@ -17165,7 +17200,6 @@ test("a flow title starts the reader at that flow's heading and All flows return
 test("adopted programs share one files pane that pages, opens a file, and returns to the opened row", async () => {
   const require = createRequire(path.join(dirname, "package.json"));
   const React = require("react");
-  const { createRoot } = require("react-dom/client");
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<!doctype html><button id='other'>Other work</button><div id='root'></div>", {
     url: "http://localhost/", pretendToBeVisual: true,
@@ -17354,7 +17388,6 @@ test("adopted programs share one files pane that pages, opens a file, and return
 test("a Builder assignment update keeps focus with the failed check or the person's other work", async (t) => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const { window } = new JSDOM("<button id='other'>Other work</button><div id='root'></div>", {
     url: "http://localhost/views", pretendToBeVisual: true,
@@ -17363,9 +17396,6 @@ test("a Builder assignment update keeps focus with the failed check or the perso
   const globals = { window, document, IS_REACT_ACT_ENVIRONMENT: true };
   const previous = Object.fromEntries(Object.keys(globals).map(key => [key, globalThis[key]]));
   Object.assign(globalThis, globals);
-  // React can load before jsdom and select its legacy focus event shim.
-  window.HTMLElement.prototype.attachEvent = () => {};
-  window.HTMLElement.prototype.detachEvent = () => {};
 
   const original = { handle: "builder-1", service_key: "loans", generation: "1".repeat(64) };
   const replacement = { ...original, generation: "2".repeat(64) };
@@ -17701,7 +17731,6 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
   const localRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = localRequire("jsdom");
   const React = localRequire("react");
-  const { createRoot } = localRequire("react-dom/client");
   const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
   const { document, localStorage } = window;
   window.HTMLElement.prototype.scrollIntoView = () => {};
@@ -17902,7 +17931,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     prompt: "How should failed payments retry?",
     architect_view: "A dedicated worker isolates retry traffic from checkout.",
     options: [
-      { label: "Inline retry", no_structural_change: true, in_draft: true, diagram_view_key: "view-core", deltas: [] },
+      { label: "Inline retry", no_structural_change: true, in_draft: true, deltas: [] },
       {
         label: "Async retry worker",
         no_structural_change: false,
@@ -17991,15 +18020,12 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   };
 
   // 1. buildDecisionDiagramPreview projects every structural delta onto proposed overlays, diffMarks, and impact lines.
-  const noChangePreview = deltasMod.buildDecisionDiagramPreview(snap, decision, decision.options[0]);
-  assert.equal(noChangePreview.hasStructuralImpact, false, "no_structural_change option has no structural delta overlay");
-  assert.equal(noChangePreview.viewKey, "view-core");
-  assert.equal(noChangePreview.architectureViewKey, "view-core");
-
   const deltaPreview = deltasMod.buildDecisionDiagramPreview(snap, decision, decision.options[1]);
   assert.equal(deltaPreview.hasStructuralImpact, true, "option with deltas reports structural impact");
   assert.equal(deltaPreview.viewKey, "view-billing", "preview uses the server-derived option diagram_view_key");
-  assert.equal(deltaPreview.architectureViewKey, "view-billing", "Open full Architecture picks the real view covering all existing endpoints");
+  assert.equal(deltaPreview.architectureViewKey, "view-billing", "Open Architecture picks the real view covering all existing endpoints");
+  assert.equal(deltaPreview.highlightedKeys.size, 0,
+    "structural delta previews omit highlightedKeys so blue highlight never paints over green/amber/red diff marks");
   assert.ok(deltaPreview.proposed.elements.some((el) => el.key === "svc-retry-worker"), "adds_container creates proposed element");
   assert.ok(deltaPreview.proposed.elements.some((el) => el.key === "stream-payment-failed"), "adds_stream creates proposed stream element");
   assert.ok(deltaPreview.proposed.relationships.some((rel) => rel.sourceKey === "svc-orders" && rel.destinationKey === "svc-retry-worker"),
@@ -18009,6 +18035,14 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.equal(deltaPreview.diffMarks["svc-orders"], "changed", "adds_confirmation marks owning container as changed");
   assert.ok(deltaPreview.impactLines.some((line) => line.includes("Adds background retry worker")));
   assert.ok(deltaPreview.impactLines.some((line) => line.includes("Charge customer card")));
+  const authored = ["Adds Audit service.", "Order API calls Audit", "Order API calls Audit"];
+  assert.deepEqual([...deltasMod.buildDecisionDiagramPreview(snap, decision, {
+    ...decision.options[1], diagram_view_key: "view-core", deltas: [
+      { op: "adds_container", target: "svc-audit", summary: authored[0] },
+      { op: "adds_call", target: "svc-orders", detail: "svc-audit", operation: "RecordAudit", summary: authored[1] },
+      { op: "adds_call", target: "svc-orders", detail: "svc-audit", operation: "RetryAudit", summary: authored[2] },
+    ],
+  }).impactLines], authored, "the author's summaries appear exactly as written, without an added system or method");
 
   // A new box belongs to the system the server names on the option's diagram_view_key,
   // even when proposal_view_key is absent (Story-only proposal). An added outside system
@@ -18043,7 +18077,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     architectureViewKey: "view-billing",
     parents: { "svc-retry-worker": "sys-1", "stream-payment-failed": "sys-1", "ext-mail": null },
     unspecified: [],
-  }, "Story-only option preserves known owner even when proposal_view_key is absent, and Open full Architecture stays on a real view");
+  }, "Story-only option preserves known owner even when proposal_view_key is absent, and Open Architecture stays on a real view");
   assert.deepEqual(
     { parents: owners(undefined).parents, unspecified: owners(undefined).unspecified },
     unowned,
@@ -18075,7 +18109,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       deltas: [{ op: "adds_container", target: "svc-mailer", container_kind: "service" }],
     },
   );
-  assert.equal(isolatedInOrders.architectureViewKey, "view-core", "Open full Architecture prefers the owning system's real Services view");
+  assert.equal(isolatedInOrders.architectureViewKey, "view-core", "Open Architecture prefers the owning system's real Services view");
   assert.deepEqual(
     owners(undefined, { ...withOutside, deltas: [{ op: "adds_container", target: "svc-mailer", container_kind: "service" }] }).unspecified,
     ["This preview can’t show which system Mailer belongs to."],
@@ -18097,11 +18131,116 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       deltas: [{ op: "adds_call", target: "svc-orders", detail: "svc-missing" }],
     },
   );
-  assert.equal(missingEndpoint.architectureViewKey, undefined, "Open full Architecture is omitted when Architecture has no views");
+  assert.equal(missingEndpoint.architectureViewKey, undefined, "Open Architecture is omitted when Architecture has no views");
   assert.ok(
     missingEndpoint.impactLines.some((line) => line.includes("This preview can’t draw the call from Orders API to Missing because Missing isn’t in the model yet.")),
     "missing call endpoint produces an explicit preview message instead of silent omission",
   );
+  // A box, a Goa service and an area can share a key. The words name the box the change refers to.
+  const sharedKeys = deltasMod.buildDecisionDiagramPreview({
+    ...snap,
+    model_json: JSON.stringify({
+      model: { softwareSystems: [{ id: "shop", name: "Shop", containers: [
+        { id: "c1", key: "billing", name: "Web Client", relationships: [
+          { id: "proposed-call-3-billing-orders", key: "reads", sourceId: "c1", destinationId: "c2", transport: "grpc", calls: ["read_bill"] },
+          { id: "r2", key: "proposed-call-10-billing-refunds", sourceId: "c1", destinationId: "c2", transport: "http", calls: ["list_refunds"] },
+        ] }, { id: "c2", key: "billing-api", name: "Billing Server" },
+      ] }] },
+      views: { containerViews: [{ key: "opt", softwareSystemId: "shop", elements: [{ id: "c1" }] }] },
+    }),
+    service_contracts: [
+      { service_key: "billing", container_key: "billing-api", title: "Billing API" },
+      { service_key: "ledger", container_key: "billing-api", title: "Ledger API" },
+    ],
+    areas: [
+      { key: "billing", title: "Invoicing", container_key: "billing-api" }, { key: "orders", title: "Order intake", container_key: "billing-api" },
+    ],
+    pulse_streams: [{ key: "billing-api", topics: {} }],
+  }, decision, {
+    label: "Shared keys", diagram_view_key: "opt",
+    deltas: [
+      { op: "adds_container", target: "ledger", container_kind: "service" },
+      { op: "changes_container", target: "billing" },
+      { op: "removes_container", target: "billing-api" },
+      { op: "adds_call", target: "billing", detail: "orders", transport: "http", operation: "create_order" },
+      { op: "changes_call", target: "billing", detail: "billing-api", transport: "grpc", operation: "read_bill" },
+      { op: "removes_call", target: "billing", detail: "billing-api", operation: "list_refunds" },
+      { op: "adds_stream", target: "billing", detail: "invoice.sent" },
+      { op: "adds_stream", target: "billing", detail: "invoice.paid" },
+      { op: "adds_stream", target: "billing-api", detail: "refund.sent" },
+      { op: "moves_area", target: "billing", detail: "billing" },
+      { op: "adds_call", target: "billing", detail: "refunds" },
+    ],
+  });
+  assert.deepEqual([...sharedKeys.impactLines], [
+    "Adds service Ledger", "Changes Web Client", "Removes Billing Server", "Adds call Web Client → Orders (create_order)",
+    "Changes call Web Client → Billing Server (read_bill, gRPC)", "Removes call Web Client → Billing Server (list_refunds)", "Adds event stream Billing with topics invoice.sent and invoice.paid", "Adds topic refund.sent to event stream Billing Api",
+    "Moves Invoicing to Web Client", "Adds call Web Client → Refunds",
+    "This preview can’t draw the call from Web Client to Orders because Orders isn’t in the model yet.",
+    "This preview can’t draw the call from Web Client to Refunds because Refunds isn’t in the model yet.",
+  ]);
+  assert.deepEqual([...sharedKeys.proposed.elements].map((element) => element.name), ["Ledger", "Billing"]);
+  const streamBox = sharedKeys.proposed.elements[1];
+  assert.ok(!["billing", "billing-api", "c1", "c2"].includes(streamBox.key), "a new stream never takes another box's key");
+  assert.deepEqual([sharedKeys.diffMarks[streamBox.key], sharedKeys.diffMarks.billing, sharedKeys.diffMarks["billing-api"]], ["added", "changed", "removed"]);
+  const savedArrows = ["proposed-call-3-billing-orders", "reads", "proposed-call-10-billing-refunds"];
+  assert.equal(sharedKeys.proposed.relationships.length, 2);
+  for (const arrow of sharedKeys.proposed.relationships) {
+    assert.ok(!savedArrows.includes(arrow.key), "a new call never takes a saved arrow's key or ID");
+    assert.equal(sharedKeys.diffMarks[arrow.key], "added");
+  }
+  // Several arrows can join two boxes, and other boxes can make the same call. Only the arrow that makes the named call is marked.
+  const web = (key, transport, calls, uses = {}) => ({ id: `id-${key}`, key, sourceId: "web", destinationId: "crm", transport, calls, ...uses });
+  const callModel = JSON.stringify({ model: { softwareSystems: [{ id: "shop", name: "Shop", containers: [
+    { id: "web", name: "Web", relationships: [
+      web("reads", "http", ["get_customer"]), web("saves", "http", ["save_note"]),
+      web("finds-http", "http", ["find_order"]), web("finds-grpc", "grpc", ["find_order"]),
+      web("cases", "http", ["open_case", "close_case"]),
+      web("receipts", "http", ["send_receipt"], { publishes: [{ stream: "orders", topics: ["order.paid"] }] }),
+      web("undeclared"), { ...web("reads-ledger", "http", ["get_customer"]), destinationId: "ledger" },
+    ] },
+    { id: "app", name: "App", relationships: [{ ...web("app-reads", "http", ["get_customer"]), sourceId: "app" }] },
+    { id: "crm", name: "CRM" }, { id: "ledger", name: "Ledger" },
+  ] }] } });
+  const change = (operation, transport) => ({ op: "changes_call", target: "web", detail: "crm", operation, transport });
+  const remove = (operation) => ({ op: "removes_call", target: "web", detail: "crm", operation });
+  const add = (operation, transport) => ({ op: "adds_call", target: "web", detail: "crm", operation, transport });
+  for (const [name, deltas, marks, lines, drawn = 0, highlighted = []] of [
+    ["the design makes the call only over another transport", [change("get_customer", "grpc")], {},
+      ["Changes call Web → CRM (get_customer, gRPC). Today the design makes this call over HTTP."], 0, ["crm", "reads", "web"]],
+    ["the design makes the call over the named transport", [change("get_customer", "http")], { reads: "changed" },
+      ["Changes call Web → CRM (get_customer, HTTP)"]],
+    ["the call already uses the named transport beside another", [change("find_order", "grpc")], { "finds-grpc": "changed" },
+      ["Changes call Web → CRM (find_order, gRPC)"]],
+    ["nothing says which of two transports changes", [change("find_order", "mcp")], {},
+      ["Changes call Web → CRM (find_order, MCP). Today the design makes this call over HTTP and gRPC."],
+      0, ["crm", "finds-grpc", "finds-http", "web"]],
+    ["the arrow's only call goes", [remove("save_note")], { saves: "removed" }, ["Removes call Web → CRM (save_note)"]],
+    ["another call stays on the arrow", [remove("open_case")], { cases: "changed" }, ["Removes call Web → CRM (open_case)"]],
+    ["every call on the arrow goes", [remove("open_case"), remove("close_case")], { cases: "removed" },
+      ["Removes call Web → CRM (open_case)", "Removes call Web → CRM (close_case)"]],
+    ["events stay on the arrow", [remove("send_receipt")], { receipts: "changed" }, ["Removes call Web → CRM (send_receipt)"]],
+    ["the design has no such call", [remove("merge_customer")], {},
+      ["Removes call Web → CRM (merge_customer). The design doesn’t list this call."], 0, ["crm", "web"]],
+    ["the draft already has the added call", [add("save_note", "http")], { saves: "added" }, ["Adds call Web → CRM (save_note)"]],
+    ["the arrow had another call before the option", [add("open_case", "http"), add("close_case", "grpc")], { cases: "changed" },
+      ["Adds call Web → CRM (open_case)", "Adds call Web → CRM (close_case)"], 1],
+    ["the added call is new on its transport", [add("save_note", "grpc")], {}, ["Adds call Web → CRM (save_note)"], 1],
+  ]) {
+    const preview = deltasMod.buildDecisionDiagramPreview(
+      { ...snap, model_json: callModel }, decision, { label: name, in_draft: false, deltas },
+    );
+    const proposed = new Set([...preview.proposed.relationships].map((arrow) => arrow.key));
+    assert.deepEqual(Object.fromEntries(Object.entries(preview.diffMarks).filter(([key]) => !proposed.has(key))), marks, name);
+    assert.deepEqual([[...preview.impactLines], proposed.size, [...preview.highlightedKeys].sort()], [lines, drawn, highlighted], name);
+  }
+  const topicOnly = (inDraft) => deltasMod.buildDecisionDiagramPreview(
+    { ...snap, pulse_streams: [{ key: "svc-billing", topics: {} }] }, decision,
+    { label: "Topic", in_draft: inDraft, deltas: [{ op: "adds_stream", target: "svc-billing", detail: "refund.sent" }] },
+  );
+  assert.deepEqual([topicOnly(false).impactLines[0], topicOnly(true).impactLines[0]],
+    ["Adds topic refund.sent to event stream Billing", "Includes topic refund.sent on event stream Billing"]);
+  assert.equal(topicOnly(false).proposed.elements.length + Object.keys(topicOnly(false).diffMarks).length, 0, "a declared stream is not drawn or marked as new");
   // Repeated step keys across flows resolve adds_confirmation strictly in the decision's owning flow.
   const repeatedStepSnap = {
     ...snap,
@@ -18156,7 +18295,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       `${label}: existing flow without matching step key does not borrow another flow's step owner`);
     assert.ok(
       confirmInAudit.impactLines.every((line) => !line.includes("Confirm card charge") && !line.includes("Confirm order cancel")) &&
-      confirmInAudit.impactLines.some((line) => line.includes("Adds explicit confirmation gate on Confirm")),
+      confirmInAudit.impactLines.some((line) => line === "Asks for confirmation before a new step, “Confirm”"),
       `${label}: fallback impact text must not name another flow's step`,
     );
   }
@@ -18291,7 +18430,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     decision: snap.decisions[0],
     option: { ...snap.decisions[0].options[1], diagram_view_key: "highbay-option-deadbeef" },
     questionFlow: snap.flows[0],
-    narrow: true,
+    inSheet: true,
     previewOpen: true,
     onClosePreview: () => {},
     designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
@@ -18301,12 +18440,44 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.ok(
     mobilePreviewHtml.includes('id="workspace-decision-preview"') &&
     mobilePreviewHtml.includes('data-variant="sheet"') &&
-    mobilePreviewHtml.includes("Back to flow") &&
+    mobilePreviewHtml.includes('data-pane="sheet"') &&
+    !mobilePreviewHtml.includes("Back to flow") &&
+    mobilePreviewHtml.split(">Close</button>").length === 2 &&
     mobilePreviewHtml.includes('data-stub-view="highbay-option-deadbeef"') &&
     mobilePreviewHtml.includes("diagram=view-billing") &&
     !mobilePreviewHtml.includes("diagram=highbay-option-deadbeef"),
-    "DecisionImpactRail previews the option view in a top-layer sheet and Open full Architecture links to a real Architecture view",
+    "DecisionImpactRail previews the option view in a top-layer sheet with one way to close it, and Open Architecture links to a real Architecture view",
   );
+  const desktopPreviewHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionImpactRail, {
+    snapshot: { ...snap, model_json: JSON.stringify(previewOnlyModel) },
+    decision: snap.decisions[0],
+    option: { ...snap.decisions[0].options[1], diagram_view_key: "highbay-option-deadbeef" },
+    questionFlow: snap.flows[0],
+    inSheet: false,
+    previewOpen: true,
+    onClosePreview: () => {},
+    designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    onNavigate: () => {},
+    fallback: null,
+  }));
+  assert.ok(
+    desktopPreviewHtml.includes('data-preview="decision"') && desktopPreviewHtml.includes('data-pane="rail"') &&
+    desktopPreviewHtml.includes('class="ui-diagram-embedded-action"') && desktopPreviewHtml.includes("Open Architecture"),
+    "Desktop DecisionImpactRail uses the flex rail preview framing layout with embedded Open Architecture action",
+  );
+
+  // A change with no place in the diagram opens in the same panel, in words.
+  for (const inSheet of [false, true]) {
+    const wordsOnly = renderToStaticMarkup(React.createElement(stepperMod.DecisionImpactRail, {
+      snapshot: snap, decision: snap.decisions[0],
+      option: { ...snap.decisions[0].options[1], diagram_view_key: undefined, deltas: [{ op: "adds_confirmation", target: "step-charge" }] },
+      questionFlow: snap.flows[0], inSheet, previewOpen: true, onClosePreview: () => {}, onNavigate: () => {}, fallback: null,
+      designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    }));
+    assert.ok(wordsOnly.includes("Asks for confirmation before “Charge customer card”") && !wordsOnly.includes("data-stub-view")
+      && !wordsOnly.includes("Open Architecture"), `words-only changes open without a diagram or its link (in sheet: ${inSheet})`);
+    assert.ok(wordsOnly.includes(inSheet ? 'data-variant="center"' : "Back to flow"), "words alone use the small dialog on a phone");
+  }
 
   // 5. ProposalView uses the shared overview frame with lifted DesignStudioHeader and calm Independent review modal action.
   const reviewProps = {
@@ -20233,7 +20404,6 @@ test("a Set aside menu open when Build becomes unavailable stays open and offers
   const localRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = localRequire("jsdom");
   const React = localRequire("react");
-  const { createRoot } = localRequire("react-dom/client");
   const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
   const { document } = window;
   window.HTMLElement.prototype.scrollIntoView = () => {};
@@ -20524,7 +20694,6 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   const React = uiRequire("react");
   const { createElement } = React;
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
   const testerStatus = {
@@ -21307,7 +21476,6 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
   // when the opener was removed from the DOM before unmount).
   const { JSDOM } = uiRequire("jsdom");
   const ReactDOM = uiRequire("react-dom");
-  const { createRoot } = uiRequire("react-dom/client");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
   const domDialogProto = dom.window.HTMLDialogElement?.prototype ?? dom.window.HTMLElement.prototype;
   if (typeof domDialogProto.showModal !== "function") {
@@ -21548,7 +21716,6 @@ test("unread delivery offers recovery on demand for the current idle recipient",
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { window } = new JSDOM("<!doctype html><div id='root'></div><textarea></textarea>", { pretendToBeVisual: true });
   const { document } = window;
   const runtime = { window, document, IS_REACT_ACT_ENVIRONMENT: true };
@@ -21636,7 +21803,6 @@ test("early agreement closes when the review finishes or its assignment changes"
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
   const { document } = window;
   const runtime = { window, document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
@@ -21963,7 +22129,6 @@ test("earlier requests say what Agree needs and what a failed design read builds
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
   const { document } = window;
   const runtime = { window, document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
@@ -23370,7 +23535,6 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
   //    on either outline arrival or deferred declaration resolution.
   const { JSDOM } = uiRequire("jsdom");
   const ReactDOM = uiRequire("react-dom");
-  const { createRoot } = uiRequire("react-dom/client");
   const dom = new JSDOM("<!doctype html><html><body><div id='highbay-workspace-view'></div></body></html>", { url: "http://localhost/" });
   let observerCallback = null;
   let disconnected = false;
@@ -24456,7 +24620,6 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // 6. Mounted JSDOM click proofs across StageAttentionBanner, NeedsYou, and WorkspaceBuildStage.
   const { JSDOM } = uiRequire("jsdom");
   const ReactDOM = uiRequire("react-dom");
-  const { createRoot } = uiRequire("react-dom/client");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
   class MockPopperRO { observe() {} unobserve() {} disconnect() {} }
   class MockDOMRect {
@@ -25107,7 +25270,6 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const bundleModule = (entry, globals = {}) => {
     const source = typeof entry === "string" ? { entryPoints: [path.join(dirname, entry)] }
@@ -25698,9 +25860,6 @@ test("Project channel and live workspace rows preserve reading and focus", async
       };
       renderMentions([guideRole, builder]);
       const composer = host.querySelector('textarea[aria-label="Message the agents"]');
-      // React loaded before JSDOM and uses its fallback input event setup.
-      composer.attachEvent = () => {};
-      composer.detachEvent = () => {};
       React.act(() => {
         composer.setSelectionRange(1, 1);
         composer.focus();
@@ -25923,6 +26082,102 @@ test("Project channel and live workspace rows preserve reading and focus", async
       assert.equal(reconnectCalls, 1, "recovered DesignUpdates Withdraw request runs on click");
       renderReconnectUpdates("unavailable");
       assert.equal(uBtn("Withdraw request").disabled, true, "lasting unavailability disables DesignUpdates natively");
+    });
+
+    await t.test("Escape closes a maximized option diagram, then its preview, wherever focus is", (escapeTest) => {
+      const { DecisionImpactRail } = bundleModule("src/features/proposal/decision-stepper.tsx", {
+        ...domGlobals, MutationObserver: dom.window.MutationObserver,
+        SVGGraphicsElement: dom.window.SVGGraphicsElement, SVGSVGElement: dom.window.SVGSVGElement,
+      });
+      const snapshot = {
+        change_id: "chg-1", model_json: JSON.stringify({
+          model: { softwareSystems: [{ id: "sys", name: "Orders", containers: [{ id: "api", name: "Order API" }] }] },
+          views: { containerViews: [{ key: "opt", softwareSystemId: "sys", elements: [{ id: "api" }] }] },
+        }),
+        services_views: [], system_context_views: [], landscape_views: [], flows: [], areas: [], service_contracts: [],
+      };
+      const option = {
+        label: "Add Mailer", in_draft: false, no_structural_change: false, diagram_view_key: "opt",
+        deltas: [{ op: "adds_container", target: "mailer", container_kind: "service" }],
+      };
+      function Harness({ shown = snapshot }) {
+        const [open, setOpen] = React.useState(true);
+        return React.createElement("div", null,
+          React.createElement("textarea", { id: "answer", onKeyDown: (event) => {
+            if (event.key === "Escape" && event.target.value !== "") event.preventDefault();
+          } }),
+          React.createElement(DecisionImpactRail, {
+            snapshot: shown, option, decision: { key: "d", prompt: "Which?", options: [option] }, questionFlow: undefined, inSheet: false,
+            previewOpen: open, onClosePreview: () => setOpen(false),
+            designAddress: (design) => ({ kind: "change", id: "chg-1", proposal: { revision: "r1", design } }),
+            onNavigate: () => {}, fallback: React.createElement("p", { id: "flow" }, "The flow"),
+          }));
+      }
+      React.act(() => root.render(React.createElement(Harness, { key: "escape-layers" })));
+      const answer = host.querySelector("#answer");
+      escapeTest.after(() => React.act(() => answer.blur()));
+      const pressEscape = () => React.act(() => {
+        answer.focus();
+        answer.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      });
+      React.act(() => host.querySelector('[aria-label="Maximize diagram"]').click());
+      assert.ok(host.querySelector('[data-maximized="true"]') !== null, "the option diagram opens maximized");
+      assert.ok(host.querySelector('[data-maximized="true"] [data-control-strip="true"]') !== null, "the maximized preview keeps its controls below the drawing");
+      assert.ok(host.querySelector('[data-control-strip="true"] > .model-legend-space') !== null, "the maximized key shares the row of the controls");
+      assert.match(host.querySelector(".ui-diagram-head").textContent, /Download SVG without proposed changes/,
+        "the download says that the file leaves out the proposal");
+      const emptyView = { ...snapshot, model_json: snapshot.model_json.replace('"elements":[{"id":"api"}]', '"elements":[]') };
+      React.act(() => root.render(React.createElement(Harness, { key: "escape-layers", shown: emptyView })));
+      assert.ok(host.querySelector('[data-maximized="true"]') !== null, "an option that adds everything it shows can still be maximized");
+      assert.equal(host.querySelector(".ui-diagram-head").textContent.includes("Download"), false, "a saved drawing with nothing in it has no download");
+      React.act(() => root.render(React.createElement(Harness, { key: "escape-layers" })));
+      pressEscape();
+      assert.ok(host.querySelector('[data-maximized="true"]') === null, "Escape restores the diagram first");
+      assert.ok(host.querySelector("#flow") === null, "restoring the diagram keeps the preview open");
+      answer.value = "draft";
+      pressEscape();
+      assert.ok(host.querySelector("#flow") === null, "a control that uses Escape keeps the preview open");
+      answer.value = "";
+      pressEscape();
+      assert.ok(host.querySelector("#flow") !== null, "the next Escape returns to the flow");
+    });
+
+    await t.test("a preview that needs more than the rail leaves it", () => {
+      const sizes = { scrollHeight: 520, clientHeight: 400, scrollWidth: 280, clientWidth: 280 };
+      const resized = [];
+      const { DecisionImpactRail } = bundleModule("src/features/proposal/decision-stepper.tsx", {
+        ...domGlobals, ResizeObserver: class { constructor(report) { resized.push(report); } observe() {} disconnect() {} },
+      });
+      const measured = Object.keys(sizes).map((name) => [name, Object.getOwnPropertyDescriptor(dom.window.Element.prototype, name)]);
+      for (const [name] of measured) {
+        Object.defineProperty(dom.window.Element.prototype, name, {
+          configurable: true, get() { return this.dataset?.preview === "decision" ? sizes[name] : 0; },
+        });
+      }
+      try {
+        const option = { label: "Ask", in_draft: false, no_structural_change: false, deltas: [{ op: "adds_confirmation", target: "x", summary: "Asks first." }] };
+        const left = [];
+        const show = (key) => React.act(() => root.render(React.createElement(DecisionImpactRail, {
+          key, snapshot: { change_id: "chg-1", model_json: "{}", services_views: [], system_context_views: [], landscape_views: [], flows: [], areas: [] },
+          option, decision: { key: "d", prompt: "Which?", options: [option] }, questionFlow: undefined, inSheet: false,
+          previewOpen: true, onClosePreview: () => {}, onLeaveRail: (reading) => left.push(reading), onNavigate: () => {}, fallback: null,
+          designAddress: (design) => ({ kind: "change", id: "chg-1", proposal: { revision: "r1", design } }),
+        })));
+        show("too-tall");
+        assert.deepEqual(left.splice(0), [true], "a preview that opens without room goes straight to the sheet");
+        sizes.scrollHeight = 400;
+        show("fits");
+        assert.deepEqual(left, [], "a preview that fits stays beside the question");
+        sizes.scrollWidth = 320;
+        dom.window.document.activeElement?.blur();
+        React.act(() => resized.at(-1)());
+        assert.deepEqual(left.splice(0), [false], "losing room reports a person who is working elsewhere");
+        host.querySelector(".decision-rail-head button").focus();
+        React.act(() => resized.at(-1)());
+        assert.deepEqual(left, [true], "losing room reports a person who is reading the preview");
+      } finally {
+        for (const [name, descriptor] of measured) Object.defineProperty(dom.window.Element.prototype, name, descriptor);
+      }
     });
 
     await t.test("DetailPane opens beside the work: heading focus, Escape closes, focus returns to the opener", () => {
@@ -26271,6 +26526,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
       CSS: { escape: (key) => key },
       SVGSVGElement: window.SVGSVGElement,
       SVGGraphicsElement: window.SVGElement,
+      getComputedStyle: window.getComputedStyle.bind(window),
       navigator: { platform: "MacIntel" },
       require(name) {
         if (name === "react") return React;
@@ -26345,6 +26601,193 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   node("pickup").classList.add("selected");
   assert.equal(layoutMod.newDiagramInteractionMark(layoutMod.diagramInteractionMarks(stage), diffOnly), node("pickup"),
     "selecting an already marked change still reveals that service");
+
+  // Embedded option preview framing: call-only across two systems (Orders -> Archive),
+  // duplicate system names spread-out multi-additions,
+  // and long service names keeping >= 12px labels without shrinking when natural scale fits.
+  const pHost = window.document.createElement("div");
+  pHost.innerHTML = `<div id="pstage" data-embedded="true"><div id="pscroll"><svg><g class="zoom">
+    <g class="groups">
+      <g id="g1-sys-billing" class="group" data-box="0 0 360 280">
+        <rect data-box="0 0 360 280"></rect>
+        <text data-box="16 24 54 20" style="font-size:20px">Core</text>
+      </g>
+      <g id="g1-sys-orders" class="group" data-box="400 0 1160 280">
+        <rect data-box="400 0 1160 280"></rect>
+        <text data-box="416 24 54 20" style="font-size:20px">Core</text>
+      </g>
+    </g>
+    <g class="nodes">
+      <g id="g1-billing_api" class="node" data-box="40 100 180 120">
+        <text data-field="name" data-box="70 140 120 22" style="font-size:22px">Billing API</text>
+      </g>
+      <g id="g1-order_api" class="node" data-box="420 100 180 120">
+        <text data-field="name" data-box="450 140 120 22" style="font-size:22px">Order API</text>
+      </g>
+      <g id="g1-proposed:notifier" class="node mdl-proposed" data-box="650 100 210 120">
+        <text data-field="name" data-box="690 140 120 22" style="font-size:22px">Notifier</text>
+      </g>
+      <g id="g1-proposed:relay" class="node mdl-proposed" data-box="1320 100 220 120">
+        <text data-field="name" data-box="1360 140 120 22" style="font-size:22px">Webhook Relay</text>
+      </g>
+    </g>
+    <g class="mdl-overlays">
+      <g class="mdl-badge" data-node="proposed:notifier" data-box="654 86 64 20"></g>
+      <g class="mdl-badge" data-node="proposed:relay" data-box="1324 86 64 20"></g>
+    </g>
+    <g class="edges"></g>
+  </g></svg></div></div>`;
+  const pStage = pHost.querySelector("#pstage");
+  const pScroll = pHost.querySelector("#pscroll");
+  const pDrawing = pStage.querySelector("g.zoom");
+  Object.defineProperties(pStage, { clientWidth: { value: 356 }, clientHeight: { value: 260 } });
+  Object.defineProperties(pScroll, { clientWidth: { value: 356 }, clientHeight: { value: 260 } });
+  pDrawing.getBBox = () => ({ x: 0, y: 0, width: 1600, height: 400 });
+  pDrawing.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+  const setProposalBoxes = (root) => {
+    for (const el of root.querySelectorAll("[data-box]")) {
+      const [l, t, w, h] = el.getAttribute("data-box").split(" ").map(Number);
+      el.getBoundingClientRect = () => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h });
+      el.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+    }
+  };
+  setProposalBoxes(pStage);
+  // 1. Multiple spread-out additions + duplicate "Core" system labels:
+  layoutMod.fitDiagramCentered(pStage, pScroll, { fit: () => assert.fail("expected scrollable SVG") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const [tx1, ty1, sc1] = pDrawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+  assert.ok(sc1 >= 0.6, `multiple additions must keep readable scale, got ${sc1}`);
+  assert.ok(tx1 + 416 * sc1 - pScroll.scrollLeft >= 0 && tx1 + 70 * sc1 - pScroll.scrollLeft < 0,
+    "same label in two systems must frame only the boundary drawn around the change");
+  assert.ok(tx1 + 650 * sc1 - pScroll.scrollLeft >= 0 && tx1 + 860 * sc1 - pScroll.scrollLeft <= 356 &&
+    ty1 + 86 * sc1 - pScroll.scrollTop >= 0 && ty1 + 220 * sc1 - pScroll.scrollTop <= 260,
+    "multiple additions must keep the primary added service and badge inside the viewport");
+
+  // 2. Long service name exceeding stage width keeps labels >= 12px and centers the label.
+  const notifEl = pStage.querySelector("#g1-proposed\\:notifier");
+  notifEl.setAttribute("data-box", "650 100 560 140");
+  notifEl.querySelector("text").setAttribute("data-box", "670 140 310 22");
+  notifEl.querySelector("text").textContent = "Order Confirmation Notification Dispatcher";
+  setProposalBoxes(pStage);
+  layoutMod.fitDiagramCentered(pStage, pScroll, { fit: () => assert.fail("expected scrollable SVG") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const [tx2, , sc2] = pDrawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+  assert.ok(sc2 * 20 >= 12, `long name must keep labels >= 12px, got ${(sc2 * 20).toFixed(2)}px`);
+  assert.ok(tx2 + 670 * sc2 - pScroll.scrollLeft >= 0 && tx2 + 980 * sc2 - pScroll.scrollLeft <= 356,
+    "long service name must keep the added label visible without crowding out the change");
+
+  // 3. Call-only cross-system preview (Order API in Orders -> Archive Store in Archive):
+  //    frames BOTH endpoints, BOTH owner titles, and the full call edge without scrolling on 1440x900 rail.
+  const cHost = window.document.createElement("div");
+  cHost.innerHTML = `<div id="cstage" data-embedded="true"><div id="cscroll"><svg><g class="zoom">
+    <g class="groups">
+      <g id="g2-sys-orders" class="group" data-box="0 0 380 220">
+        <rect data-box="0 0 380 220"></rect>
+        <text data-box="16 24 68 20" style="font-size:20px">Orders</text>
+      </g>
+      <g id="g2-sys-archive" class="group" data-box="0 360 380 220">
+        <rect data-box="0 360 380 220"></rect>
+        <text data-box="16 384 72 20" style="font-size:20px">Archive</text>
+      </g>
+    </g>
+    <g class="nodes">
+      <g id="g2-order_api" class="node" data-box="60 70 260 120">
+        <text data-field="name" data-box="120 120 120 24" style="font-size:24px">Order API</text>
+      </g>
+      <g id="g2-archive_store" class="node" data-box="60 430 260 120">
+        <text data-field="name" data-box="110 480 150 24" style="font-size:24px">Archive Store</text>
+        <text data-box="150 510 70 16" style="font-size:16px">[Service]</text>
+      </g>
+    </g>
+    <g class="edges">
+      <g id="g2-proposed:call" class="edge mdl-proposed mdl-diff-added" data-from="order_api" data-to="archive_store" data-box="110 190 180 240">
+        <text data-field="label" data-box="110 290 180 18" style="font-size:18px">Writes archive record</text>
+      </g>
+    </g>
+  </g></svg></div></div>`;
+  const cStage = cHost.querySelector("#cstage");
+  const cScroll = cHost.querySelector("#cscroll");
+  const cDrawing = cStage.querySelector("g.zoom");
+  let cHeight = 460;
+  for (const frame of [cStage, cScroll]) {
+    Object.defineProperties(frame, {
+      clientWidth: { configurable: true, value: 520 }, clientHeight: { configurable: true, get: () => cHeight },
+    });
+  }
+  cDrawing.getBBox = () => ({ x: 0, y: 0, width: 380, height: 580 });
+  cDrawing.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+  setProposalBoxes(cStage);
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const [, cty, cscale] = cDrawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+  assert.ok(cscale * 18 >= 12 && cscale <= layoutMod.C4_READING_SCALE,
+    `call-only cross-system preview must use comfortable reading scale >= 12px, got scale=${cscale} (${(cscale * 18).toFixed(1)}px)`);
+  assert.equal(cStage.dataset.scrollY, undefined, "Order API -> Archive Store fits vertically without scrolling on desktop rail");
+  assert.ok(cty + 24 * cscale >= 0 && cty + 550 * cscale <= 460,
+    "Orders title, Order API, call arrow, Archive title, and Archive Store all sit cleanly inside the desktop viewport");
+  // At the least height it asks for, both names, the call's text and the type under the lower name stay in view.
+  cHeight = layoutMod.changeReadingHeight(cStage, cDrawing, cDrawing.getBBox());
+  const leastHeight = cHeight;
+  assert.ok(cHeight < 300, `the least height keeps the smallest readable scale, got ${cHeight}`);
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const [, shortTy, shortScale] = cDrawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+  const shortY = (y) => shortTy + y * shortScale - cScroll.scrollTop;
+  assert.ok(shortScale * 18 >= 12 && shortY(120) >= 0 && shortY(526) <= cHeight,
+    `the call reads from ${shortY(120)} to ${shortY(526)} in ${cHeight}px`);
+  cHeight = 460;
+  cStage.querySelector(".mdl-proposed").classList.remove("mdl-proposed", "mdl-diff-added");
+  cDrawing.getBBox = () => ({ x: 0, y: -60, width: 380, height: 640 });
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  assert.equal(layoutMod.changeReadingHeight(cStage, cDrawing, cDrawing.getBBox()), undefined, "without a change the drawing asks for no height");
+  const named = cStage.querySelectorAll("g.node, g.edge");
+  named.forEach((part) => part.classList.add("mdl-highlighted"));
+  assert.equal(layoutMod.changeReadingHeight(cStage, cDrawing, cDrawing.getBBox()), undefined, "a path picked in the design asks for no height");
+  cStage.dataset.optionPreview = "true";
+  assert.equal(layoutMod.changeReadingHeight(cStage, cDrawing, cDrawing.getBBox()), leastHeight,
+    "a call the option names without a mark gets the room of a changed call");
+  cHeight = leastHeight;
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const namedScale = Number(cDrawing.getAttribute("transform").match(/-?[\d.]+/g)[2]);
+  assert.equal(namedScale, shortScale, "the named call opens at the scale that shows both its ends");
+  delete cStage.dataset.optionPreview;
+  named.forEach((part) => part.classList.remove("mdl-highlighted"));
+  cHeight = 460;
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  assert.equal(cStage.dataset.scrollY, undefined, "a preview that changes nothing in the drawing still opens on all of it when it fits");
+  // Scrollbars that take up space show only while the drawing overflows. Going back to the whole drawing leaves none.
+  Object.defineProperties(cScroll, {
+    offsetWidth: { value: 520 }, offsetHeight: { value: 460 },
+    clientWidth: { get: () => cStage.dataset.scrollY === undefined ? 520 : 509 },
+    clientHeight: { get: () => cStage.dataset.scrollX === undefined ? 460 : 449 },
+  });
+  const showWhole = () => {
+    layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+      { sequence: false, fitWhole: true });
+    return cDrawing.getAttribute("transform");
+  };
+  const whole = showWhole();
+  assert.equal(layoutMod.zoomDiagramCentered(cStage, cScroll, 3, false, false), true);
+  assert.ok(cScroll.clientWidth < 520 && cScroll.clientHeight < 460, "the zoomed drawing shows both scrollbars");
+  assert.equal(showWhole(), whole, "Show whole diagram returns to the same fit after zooming in");
+
+  // 4. Focus-outline clearance stays locked on sticky rails and inset on embedded Maximize control.
+  for (const [sheet, selector] of [
+    ["overview.css", ".overview-pane"],
+    ["design-doc.css", ".doc-nav"],
+    ["flows.css", ".fl-rail"],
+    ["contracts.css", ".ct-rail"],
+  ]) {
+    const css = fs.readFileSync(path.join(dirname, "src/styles", sheet), "utf8");
+    assert.ok(css.includes(`${selector} {`) && css.includes("padding: 5px") && css.includes("margin: -5px"),
+      `${sheet} must preserve shared focus clearance on ${selector}`);
+  }
+  const diagramCSS = fs.readFileSync(path.join(dirname, "src/styles/diagram.css"), "utf8");
+  assert.ok(diagramCSS.includes(".ui-diagram-expand .ui-button:focus-visible") && diagramCSS.includes("outline-offset: -2px"),
+    "diagram.css must keep Maximize focus outline inset inside the clipped diagram stage");
   window.close();
   const firstSequenceExchange = {
     focus: { x: 310, y: 75, width: 230, height: 38 },
@@ -26981,7 +27424,6 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
   const esbuild = uiRequire("esbuild");
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id=\"root\"></div></body></html>", {
     url: "http://localhost/views?change=chg-lib",
@@ -28066,9 +28508,6 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
               new dom.window.Event("submit", { bubbles: true, cancelable: true }));
           });
           const askArea = askDlg.querySelector("textarea");
-          // React can load before JSDOM and use its fallback input event setup.
-          askArea.attachEvent = () => {};
-          askArea.detachEvent = () => {};
           assert.equal(askArea.readOnly, false, "Ask the Architect textarea stays editable locally during reconnect");
           assert.equal(askArea.disabled, false);
           askArea.focus();
@@ -28424,13 +28863,10 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           const offlineArea = unsentDlg.querySelector("textarea");
           assert.equal(offlineArea.readOnly, false, "unchecked draft stays locally editable while reconnecting");
           const setTextarea = Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, "value").set;
-          offlineArea.attachEvent = () => {};
-          offlineArea.detachEvent = () => {};
           await React.act(() => {
             offlineArea.focus();
             setTextarea.call(offlineArea, "Use 45 seconds");
             offlineArea.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
-            offlineArea.dispatchEvent(new dom.window.KeyboardEvent("keyup", { bubbles: true }));
           });
           assert.equal(offlineArea.value, "Use 45 seconds", "local edit persists while reconnecting");
           assert.equal(JSON.parse(dom.window.localStorage.getItem(receiptKey)).words, "Use 45 seconds",
@@ -28839,7 +29275,6 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
 
   await t.test("Discover keeps the focused composer before live Requests and designs rows", () => {
     const { BriefComposer } = bundleModule("src/features/brief/brief-composer.tsx");
-    const { createRoot } = uiRequire("react-dom/client");
     const { JSDOM } = uiRequire("jsdom");
     const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/views" });
     const host = dom.window.document.getElementById("root");
@@ -28871,9 +29306,6 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       const field = form.querySelector("textarea");
       const submit = form.querySelector('button[type="submit"]');
       const readiness = host.querySelector('section[aria-label="Repository readiness"]');
-      // React loaded before JSDOM and uses its fallback input event setup.
-      field.attachEvent = () => {};
-      field.detachEvent = () => {};
       field.focus();
       field.setSelectionRange(12, 12);
 
@@ -29926,7 +30358,6 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const ReactDOM = uiRequire("react-dom");
-  const { createRoot } = uiRequire("react-dom/client");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const { JSDOM } = uiRequire("jsdom");
 
@@ -31082,11 +31513,10 @@ function bundleForTest(entry, globals = {}) {
   return module.exports;
 }
 
-test("a saved patch's Raw view shows the loaded text exactly, and Files keeps each path above its lines and opens only exactly named files", () => {
+test("a saved patch's Raw view shows the loaded text exactly, and Files keeps each path above its lines and opens only exactly named files", { timeout: 10000 }, async (t) => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const ReactDOM = uiRequire("react-dom");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
   const built = buildSync({
@@ -31168,8 +31598,14 @@ test("a saved patch's Raw view shows the loaded text exactly, and Files keeps ea
     showFixed("module", String.raw`svc\v2`, ["foo.go"]);
     assert.deepEqual(links(), savedPaths.map((file) => file === String.raw`svc\v2/foo.go` ? "foo.go" : null),
       "a module folder with a backslash comes off its own files only");
-    ReactDOM.flushSync(() => document.querySelector("button[data-patch-file]").click());
+    // The file link takes focus, which queues a selectionchange in jsdom.
+    // Keep this document installed until React has received that event.
+    const selectionChanged = once(document, "selectionchange", { signal: t.signal });
+    const fileLink = document.querySelector("button[data-patch-file]");
+    ReactDOM.flushSync(() => fileLink.click());
+    await selectionChanged;
     assert.deepEqual(opened, ["foo.go"]);
+    assert.equal(document.activeElement, fileLink);
     ReactDOM.flushSync(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);
@@ -31334,10 +31770,9 @@ test("Architecture distinguishes authored diagrams with the same display name", 
 
 // renderInspectComponent mounts one inspect component in jsdom and returns
 // its text and root element; callers unmount through the returned cleanup.
-async function renderInspectComponent(entry, exportName, props) {
+async function renderInspectComponent(entry, exportName, props, options = {}) {
   const uiRequireLocal = createRequire(path.join(dirname, "package.json"));
   const React = uiRequireLocal("react");
-  const { createRoot } = uiRequireLocal("react-dom/client");
   const { JSDOM } = uiRequireLocal("jsdom");
   const dom = new JSDOM("<div id='root'></div>", { pretendToBeVisual: true, url: "http://localhost/" });
   dom.window.HTMLCanvasElement.prototype.getContext = () => null;
@@ -31352,9 +31787,16 @@ async function renderInspectComponent(entry, exportName, props) {
     require(name) {
       if (name === "@goadesign/model-viewer") {
         // Clicking the stand-in selects its one box, as a person does in the drawing.
-        return { ModelViewer: React.forwardRef(({ onSelect }, _ref) => React.createElement("div", {
-          className: "mdl-viewer", onClick: () => onSelect?.("orders-container"),
-        })) };
+        return {
+          ModelViewer: React.forwardRef((viewerProps, ref) => {
+            React.useImperativeHandle(ref, () => ({ fit() {} }));
+            return React.createElement("div", {
+              className: "mdl-viewer",
+              "data-view-key": viewerProps.viewKey ?? "",
+              onClick: () => viewerProps.onSelect?.("orders-container"),
+            }, options.undrawn ? null : React.createElement("div", { className: "mdl-zoom" }));
+          }),
+        };
       }
       return uiRequireLocal(name);
     },
@@ -31362,24 +31804,26 @@ async function renderInspectComponent(entry, exportName, props) {
     queueMicrotask, setTimeout, clearTimeout, setInterval, clearInterval,
     navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement,
     HTMLFormElement: dom.window.HTMLFormElement, SVGElement: dom.window.SVGElement,
+    SVGGraphicsElement: dom.window.SVGGraphicsElement, SVGSVGElement: dom.window.SVGSVGElement,
     DocumentFragment: dom.window.DocumentFragment, MutationObserver: dom.window.MutationObserver,
     Event: dom.window.Event, CustomEvent: dom.window.CustomEvent,
     KeyboardEvent: dom.window.KeyboardEvent, MouseEvent: dom.window.MouseEvent,
     HTMLInputElement: dom.window.HTMLInputElement, HTMLButtonElement: dom.window.HTMLButtonElement,
     HTMLSelectElement: dom.window.HTMLSelectElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
+    CSS: { escape: (key) => key },
     getComputedStyle: dom.window.getComputedStyle?.bind(dom.window),
     Element: dom.window.Element, Node: dom.window.Node,
     requestAnimationFrame: (fn) => setTimeout(fn, 0), cancelAnimationFrame: (id) => clearTimeout(id),
     localStorage: dom.window.localStorage,
     matchMedia: dom.window.matchMedia?.bind(dom.window),
-    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    ResizeObserver: options.ResizeObserver ?? class { observe() {} unobserve() {} disconnect() {} },
     window: dom.window,
   });
   const component = module.exports[exportName];
   assert.equal(typeof component, "function", entry + " exports " + exportName);
   const oldWindow = globalThis.window;
   const oldAct = globalThis.IS_REACT_ACT_ENVIRONMENT;
-  const domGlobals = ["HTMLElement", "HTMLFormElement", "SVGElement", "Element", "Node", "DocumentFragment", "MutationObserver"];
+  const domGlobals = ["document", "HTMLElement", "HTMLFormElement", "SVGElement", "Element", "Node", "DocumentFragment", "MutationObserver"];
   const prevDomGlobals = Object.fromEntries(domGlobals.map((name) => [name, globalThis[name]]));
   globalThis.window = dom.window;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -31407,6 +31851,65 @@ async function renderInspectComponent(entry, exportName, props) {
 
 const inspectAddress = (design) => ({ kind: "project-design", design });
 const noopNavigate = () => {};
+
+test("a proposed diagram item shows the option's facts and never saved facts that share its key", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  const key = "orders-container"; // the item the stand-in viewer selects
+  const service = (service_key, container_key, extra = {}) => ({
+    service_key, container_key, title: `${service_key} title`, description: `saved facts of ${service_key}`, transports: ["http"], area_keys: [],
+    owned_state: [], methods: [], types: [], agents: [], agent_tools: [], publishes: [], subscribes: [], dispatches: [], processes: [], clients: [], ...extra,
+  });
+  const client = (target_key, kind) => ({ target_key, kind, doc_symbol: `${kind}.Client`, operations: ["saved_operation"] });
+  const base = {
+    subject_kind: "proposal", flows: [], areas: [], pulse_pools: [], pulse_streams: [],
+    changes: [{ kind: "service", key, title: "Orders", change: "modified", after: "saved change" }],
+    model_json: JSON.stringify({ model: { softwareSystems: [{ id: "s", name: "Shop", containers: [
+      { id: "w", key: "web", name: "Web Client" }, { id: "b", key: "billing", name: "Billing Server" }, { id: "o", key, name: "Order Desk" },
+    ] }] }, views: {} }),
+    service_contracts: [
+      service(key, "elsewhere"), service("web-api", "web", { clients: [client("billing-api", "http"), client(key, "pulse_stream")] }),
+      service("billing-api", "billing"), service("ledger", "elsewhere"),
+    ],
+  };
+  const box = (kind) => ({ elements: [{ key, name: "New Item", kind, description: "from the option" }], relationships: [] });
+  const arrow = (destinationKey) => ({
+    elements: [{ key: "ledger", name: "New Ledger" }],
+    relationships: [{ key, sourceKey: "web", destinationKey, description: "submit", technology: "HTTP" }],
+  });
+  for (const [label, proposed, want, links] of [
+    ["stream sharing a service's key", box("Event stream"), ["Event stream", "New Item", "from the option"], []],
+    ["outside system sharing a stream's key", box("Outside system"), ["Outside system", "New Item"], []],
+    ["arrow between two saved services", arrow("billing"), ["Web Client → Billing Server", "submit", "HTTP", "Billing Server contract"], ["billing-api"]],
+    ["arrow to a new box sharing a service's key", arrow("ledger"), ["Web Client → New Ledger", "submit", "Web Client contract"], ["web-api"]],
+  ]) {
+    const opened = [];
+    const view = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", {
+      embedded: true, scope: "Preview", viewKey: "main", snapshot: base, proposed, onNavigate: noopNavigate,
+      address: (design) => { opened.push(design); return inspectAddress(design); },
+    });
+    try {
+      await act(async () => view.rootElement.querySelector(".mdl-viewer").click());
+      const card = view.rootElement.querySelector(".diagram-card").textContent;
+      for (const text of want) assert.ok(card.includes(text), `${label}: ${text} in ${card}`);
+      assert.doesNotMatch(card, /saved/, label);
+      assert.deepEqual([...new Set(opened.map((design) => design.serviceKey))], links, label);
+    } finally {
+      await view.cleanup();
+    }
+  }
+  // A box the draft already holds keeps its saved details when the option marks it.
+  const marked = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", {
+    embedded: true, scope: "Preview", viewKey: "main", address: inspectAddress, onNavigate: noopNavigate,
+    snapshot: { ...base, service_contracts: [service("orders", key)] }, proposed: { elements: [], relationships: [] }, diffMarks: { [key]: "added" },
+  });
+  try {
+    await act(async () => marked.rootElement.querySelector(".mdl-viewer").click());
+    const card = marked.rootElement.querySelector(".diagram-card").textContent;
+    for (const text of ["Added", "saved facts of orders", "saved change"]) assert.ok(card.includes(text), text);
+  } finally {
+    await marked.cleanup();
+  }
+});
 
 test("empty flows tab shows one explanation and no search chrome", async () => {
   const snapshot = {
@@ -31622,6 +32125,36 @@ test("arranging continues while the same diagram of the same commit is open", as
       assert.equal(button().textContent, arranging ? "Finish arranging" : "Arrange layout", name);
     } finally { await cleanup(); }
   }
+});
+
+// A sheet opens before its first resize event. The viewer fits its own drawing
+// on that event, at a scale that can be too small to read.
+test("a diagram in an opening sheet keeps the page's readable view", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  const observers = [];
+  const { rootElement, cleanup } = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", {
+    scope: "Option impact preview", viewKey: "services", embedded: true, address: () => ({ kind: "project-design" }), onNavigate: () => {},
+    snapshot: { model_json: "{}", service_contracts: [], request_revision: "", head_commit: "a".repeat(40) },
+  }, {
+    undrawn: true,
+    ResizeObserver: class { constructor(report) { observers.push(report); } observe() {} unobserve() {} disconnect() {} },
+  });
+  try {
+    const document = rootElement.ownerDocument;
+    const viewer = rootElement.querySelector(".mdl-viewer");
+    for (const frame of [viewer.closest(".ui-design-diagram-stage"), viewer.closest(".ui-diagram-scroll")]) {
+      Object.defineProperties(frame, { clientWidth: { value: 352 }, clientHeight: { value: 464 } });
+    }
+    const drawn = document.createElement("template");
+    drawn.innerHTML = '<div class="mdl-zoom"></div><svg><g class="zoom"><g class="node"><text data-field="name">Intake</text></g></g></svg>';
+    const drawing = drawn.content.querySelector("g.zoom");
+    drawing.getBBox = () => ({ x: 40, y: 27, width: 280, height: 504 });
+    for (const part of [drawing, drawn.content.querySelector("text")]) part.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+    await act(async () => viewer.append(drawn.content));
+    drawing.setAttribute("transform", "translate(66, 34) scale(0.6)");
+    await act(async () => { for (const report of [...observers]) report(); });
+    assert.match(drawing.getAttribute("transform"), /scale\(0\.78\)$/, "the drawing opened at the viewer's own scale");
+  } finally { await cleanup(); }
 });
 
 test("contracts empty line follows whether the design was checked", async () => {
@@ -32281,7 +32814,6 @@ test("Check again on a blocked commit says so once its own read still finds the 
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const ReactDOM = uiRequire("react-dom");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
   const built = buildSync({
@@ -32367,7 +32899,6 @@ test("Check again on a blocked commit says so once its own read still finds the 
 test("repository finding pages keep the selected row and refuse replaced evidence", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
   const built = buildSync({
@@ -32443,14 +32974,10 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     assert.deepEqual(availabilityNotes(), [], "an openable page needs no availability note");
     const input = document.querySelector('input[aria-label="Find a path"]');
     const form = input.closest("form");
-    // React can load before JSDOM and use its fallback input event setup.
-    input.attachEvent = () => {};
-    input.detachEvent = () => {};
     const setValue = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set;
     const editSearch = (value) => {
       setValue.call(input, value);
       input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
-      input.dispatchEvent(new dom.window.KeyboardEvent("keyup", { bubbles: true }));
     };
     const submitSearch = () => {
       form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
@@ -32540,8 +33067,6 @@ test("repository finding pages keep the selected row and refuse replaced evidenc
     opener.focus();
     await React.act(async () => root.render(React.createElement(view.exports.AffectedFilesPane, { ...props, key: "reconnect-esc" })));
     const reconnectInput = document.querySelector('input[aria-label="Find a path"]');
-    reconnectInput.attachEvent = () => {};
-    reconnectInput.detachEvent = () => {};
     await React.act(() => {
       reconnectInput.focus();
       setValue.call(reconnectInput, "stale-draft");
@@ -32621,7 +33146,6 @@ test("file path labels keep look-alike names apart in every Build and Discover l
   });
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { pretendToBeVisual: true });
@@ -32874,7 +33398,6 @@ test("a Builder's files pane pages and keeps the live file until the owner opens
   });
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { pretendToBeVisual: true });
   // The server renderer's portal is not needed: the pane renders in place here.
@@ -33121,13 +33644,9 @@ export { WorkspaceReloadContext } from "./src/ui";`,
   });
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { pretendToBeVisual: true });
   dom.window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-  // React can load before JSDOM and use its fallback input event setup.
-  dom.window.HTMLInputElement.prototype.attachEvent = () => {};
-  dom.window.HTMLInputElement.prototype.detachEvent = () => {};
   // The server renderer's portal is not needed: the pane renders in place here.
   const testRequire = (id) => {
     if (id === "react-dom") return { ...uiRequire("react-dom"), createPortal: (node) => node };
@@ -33389,7 +33908,6 @@ export { WorkspaceReloadContext } from "./src/ui";`,
       const { set } = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value");
       set.call(input, value);
       input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
-      input.dispatchEvent(new dom.window.KeyboardEvent("keyup", { bubbles: true }));
     });
     await typeSearch("rate");
     await React.act(async () => paneButton("Search").click());
@@ -33626,7 +34144,6 @@ test("the Agents panel docks at the right at one window width", () => {
 test("ignored collision paths group siblings, page up front, and return focus from trailing turns", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
   const built = buildSync({
@@ -33755,7 +34272,6 @@ test("ignored collision paths group siblings, page up front, and return focus fr
 test("working copy recovery uses tagged roles, names the first exit request when readable, and confirms deleted-copy release", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { JSDOM } = uiRequire("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='highbay-workspace-view' tabindex='-1'><div id='root'></div></div></body></html>", { pretendToBeVisual: true });
   // JSDOM omits HTMLDialogElement.showModal/close; emulate open state and close events.
@@ -34640,7 +35156,6 @@ test("working copy recovery uses tagged roles, names the first exit request when
 test("first-use and saved requests offer Start designing, Plan change and a plan's Retry", async (t) => {
   const { controllerWith, host, uiRequire, workspace: baseWorkspace } = workBriefPage();
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const { JSDOM } = uiRequire("jsdom");
   const built = buildSync({
@@ -34673,8 +35188,6 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
     HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
   });
   const { WorkspaceBriefStage, deliveryRowLabel } = mod.exports;
-  dom.window.HTMLElement.prototype.attachEvent = () => {};
-  dom.window.HTMLElement.prototype.detachEvent = () => {};
   const globals = {
     window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true,
     getComputedStyle: dom.window.getComputedStyle,
@@ -35507,7 +36020,6 @@ function drawingReviewTestPage(extraExports = [], compiledCode = null) {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
   const { window } = dom;
   const { document } = window;
@@ -37241,7 +37753,6 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = uiRequire("jsdom");
   const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
   const { window } = dom;
   const { document } = window;

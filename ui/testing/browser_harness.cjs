@@ -5554,9 +5554,39 @@ async function checkLandscapePicker(tab, captureDirectory) {
   await choose("Services", "services", "Order intake");
 }
 
-// checkArchitectRecoveryAndDiagramShelf opens the single recovery control and
-// then clicks diagram details with the activity sheet still expanded at 390px.
+// checkArchitectRecoveryAndDiagramShelf verifies Show details stays clickable
+// above the folded Agents bar on a short 430x932 viewport, then opens the single
+// recovery control and clicks diagram details with the activity sheet still expanded at 390px.
 async function checkArchitectRecoveryAndDiagramShelf(tab) {
+  const openDetailsAbove = async (surface, label) => {
+    const shelf = await until(tab, `(() => {
+      const bar = ${surface};
+      const shelf = document.querySelector(".diagram-card-shelf");
+      const button = shelf?.querySelector("button");
+      if (!bar || !shelf || !button) return null;
+      const barRect = bar.getBoundingClientRect();
+      const bounds = button.getBoundingClientRect();
+      const x = bounds.left + bounds.width / 2;
+      const y = bounds.top + bounds.height / 2;
+      if (Math.abs(window.innerHeight - barRect.bottom) > 1 ||
+          shelf.getBoundingClientRect().bottom > barRect.top + 1 ||
+          !button.contains(document.elementFromPoint(x, y))) return null;
+      return { x, y };
+    })()`);
+    if (shelf.timed_out) throw new Error(`Show details did not stay clickable above ${label}`);
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await tab.dt.send("Input.dispatchMouseEvent", { ...shelf.value, type, button: "left", clickCount: 1 }, tab.sessionId);
+    }
+    if ((await until(tab, `(() => {
+      const sheet = document.querySelector('.diagram-card-panel[data-state="open"]');
+      const bar = ${surface};
+      return Boolean(sheet && bar && sheet.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top + 1);
+    })()`)).timed_out) {
+      throw new Error(`The selected diagram item's sheet did not open above ${label}`);
+    }
+  };
+
+  await setViewport(tab, 430, 932, true);
   const node = await until(tab, `(() => {
     const item = document.querySelector("figure svg g[data-node], figure svg g.node");
     if (!item) return null;
@@ -5567,6 +5597,14 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   for (const type of ["mousePressed", "mouseReleased"]) {
     await tab.dt.send("Input.dispatchMouseEvent", { ...node.value, type, button: "left", clickCount: 1 }, tab.sessionId);
   }
+  await openDetailsAbove(`document.querySelector(".workspace-activity-panel")`, "the folded Agents bar at 430x932");
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
+  if ((await until(tab, `document.querySelector('.diagram-card-panel[data-state="open"]') === null &&
+    document.querySelector('.diagram-card-shelf') !== null`)).timed_out) {
+    throw new Error("Escape did not return from the sheet to Show details at 430x932");
+  }
+  await setViewport(tab, 390, 844, true);
+
   const panel = `document.querySelector("#highbay-agents[data-state=open][data-tab=activity]")`;
   await evaluate(tab, `document.getElementById("highbay-agents-toggle")?.click(), true`);
   if ((await until(tab, `(() => {
@@ -5594,29 +5632,7 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
     throw new Error("Open activity did not focus the only Architect recovery action");
   }
 
-  const shelf = await until(tab, `(() => {
-    const panel = ${panel};
-    const shelf = document.querySelector(".diagram-card-shelf");
-    const button = shelf?.querySelector("button");
-    if (!panel || !shelf || !button) return null;
-    const bounds = button.getBoundingClientRect();
-    const x = bounds.left + bounds.width / 2;
-    const y = bounds.top + bounds.height / 2;
-    if (shelf.getBoundingClientRect().bottom > panel.getBoundingClientRect().top + 1 ||
-        !button.contains(document.elementFromPoint(x, y))) return null;
-    return { x, y };
-  })()`);
-  if (shelf.timed_out) throw new Error("Show details did not stay clickable above the activity panel at 390px");
-  for (const type of ["mousePressed", "mouseReleased"]) {
-    await tab.dt.send("Input.dispatchMouseEvent", { ...shelf.value, type, button: "left", clickCount: 1 }, tab.sessionId);
-  }
-  if ((await until(tab, `(() => {
-    const sheet = document.querySelector('.diagram-card-panel[data-state="open"]');
-    const activity = ${panel};
-    return sheet && activity && sheet.getBoundingClientRect().bottom <= activity.getBoundingClientRect().top + 1;
-  })()`)).timed_out) {
-    throw new Error("The selected diagram item's sheet did not open above the activity panel");
-  }
+  await openDetailsAbove(panel, "the activity panel at 390px");
 }
 
 // checkCenteredModalSelectMotion verifies that a Radix Select inside a centered

@@ -271,6 +271,10 @@ func TestUpdateDraftLeavesUnloadableToolchainToOwner(t *testing.T) {
 // which the go command can raise or delete while the guide adds a dependency.
 func TestCommittedModuleProblemsForGoVersions(t *testing.T) {
 	t.Parallel()
+	omit := func(redundant, drafted string) string {
+		return "With go 1.27.3, a toolchain " + redundant + " line has no effect and the design check can't load it. " +
+			"Remove the toolchain " + drafted + " line from the draft; don't replace it."
+	}
 	for name, test := range map[string]struct {
 		before, after, draft string
 		want                 []string
@@ -284,6 +288,37 @@ func TestCommittedModuleProblemsForGoVersions(t *testing.T) {
 		"go deleted an older toolchain":  {"go 1.27.0", "go 1.27.0\ntoolchain go1.27.2", "go 1.27.3", nil},
 		"go deleted an equal toolchain":  {"go 1.27.0", "go 1.27.0\ntoolchain go1.27.3", "go 1.27.3", nil},
 		"unchanged toolchain is ignored": {"toolchain go1.28.0", "toolchain go1.28.0\ngo 1.27.3", "go 1.27.3", nil},
+		"project chose the toolchain its go line selects": {
+			"go 1.27.3\ntoolchain go1.27.4", "go 1.27.3\ntoolchain go1.27.3", "go 1.27.3\ntoolchain go1.27.4",
+			[]string{omit("go1.27.3", "go1.27.4")},
+		},
+		"project chose an older toolchain": {
+			"go 1.27.3\ntoolchain go1.27.4", "go 1.27.3\ntoolchain go1.27.2", "go 1.27.3\ntoolchain go1.27.4",
+			[]string{omit("go1.27.2", "go1.27.4")},
+		},
+		"draft already copied a redundant toolchain": {
+			"go 1.27.3\ntoolchain go1.27.4", "go 1.27.3\ntoolchain go1.27.3", "go 1.27.3\ntoolchain go1.27.3",
+			[]string{omit("go1.27.3", "go1.27.3")},
+		},
+		"project raised go to its toolchain": {
+			"go 1.27.2\ntoolchain go1.27.3", "go 1.27.3\ntoolchain go1.27.3", "go 1.27.2\ntoolchain go1.27.3",
+			[]string{"Keep the project's go 1.27.3 line in go.mod.", omit("go1.27.3", "go1.27.3")},
+		},
+		"project raised go and added its toolchain": {
+			"go 1.27.2", "go 1.27.3\ntoolchain go1.27.3", "go 1.27.2",
+			[]string{"Keep the project's go 1.27.3 line in go.mod."},
+		},
+		"draft at the raised go repeats it": {
+			"go 1.27.2", "go 1.27.3", "go 1.27.3\ntoolchain go1.27.3", []string{omit("go1.27.3", "go1.27.3")},
+		},
+		"project raised go below the draft's own toolchain": {
+			"go 1.27.2", "go 1.27.3", "go 1.27.2\ntoolchain go1.27.4",
+			[]string{"Keep the project's go 1.27.3 line in go.mod."},
+		},
+		"toolchain is newer than the draft's go": {
+			"go 1.27.2\ntoolchain go1.27.4", "go 1.27.2\ntoolchain go1.27.3", "go 1.27.2\ntoolchain go1.27.4",
+			[]string{"Keep the project's toolchain go1.27.3 line in go.mod."},
+		},
 		"newer toolchain": {
 			"go 1.27.3", "go 1.27.3\ntoolchain go1.28.0", "go 1.27.3",
 			[]string{"Keep the project's toolchain go1.28.0 line in go.mod."},

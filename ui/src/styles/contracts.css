@@ -2,7 +2,8 @@
    (ported directly from DDD assets/contracts.css). */
 
 .ct-body {
-  padding: 16px var(--design-tab-inset) 48px;
+  --stage-end-space: 48px;
+  padding: 16px var(--design-tab-inset) var(--stage-end-space);
 }
 
 .ct-body code,
@@ -24,7 +25,9 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  padding: 0 4px 8px 0;
+  /* The focus ring of the search field and the items needs 5px inside the list's clipped edge. */
+  margin: -5px -5px calc(16px - var(--stage-end-space));
+  padding: 5px 5px 8px;
 }
 
 .ct-find-wrap {

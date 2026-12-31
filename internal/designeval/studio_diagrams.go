@@ -50,6 +50,11 @@ type (
 	}
 )
 
+// generatedCallGap is the space, in diagram units, on each side of a call's
+// label in the views Highbay generates. Half of Model's default still keeps
+// labels and arrows apart, and lets both ends of a call fit a small preview.
+const generatedCallGap = 40
+
 var (
 	// defaultDiagramRoles defines the C4 role colors and shapes applied to
 	// untagged or unstyled Studio diagrams and exported SVGs.
@@ -197,13 +202,11 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 		}
 		// A container view outlines the system of every container it shows. The
 		// browser reads the owner of new containers from SoftwareSystemID.
-		views.ContainerViews = append(views.ContainerViews, &mdl.ContainerView{
-			ViewProps: scope, SoftwareSystemID: systemID,
-		})
+		addGeneratedContainerView(&design, scope, systemID)
 		snapshot.ProposalViewKey = &key
 		syntheticViews[syntheticContainerViewSignature(systemID, proposal)] = key
 	}
-	addedOptionViews := populateOptionDiagramViews(snapshot, views, index, paths, systemID, syntheticViews)
+	addedOptionViews := populateOptionDiagramViews(snapshot, &design, index, systemID, syntheticViews)
 	if originalViewsNil && snapshot.ProposalViewKey == nil && len(views.DynamicViews) == authoredDynamicViews && !addedOptionViews {
 		return nil
 	}
@@ -223,9 +226,8 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 // endpoint selection in this single server owner without mutating ProposalViewKey.
 func populateOptionDiagramViews(
 	snapshot *genhighbay.StudioSnapshot,
-	views *mdl.Views,
+	design *mdl.Design,
 	index studioDiagramIndex,
-	paths map[string]map[string][]*genhighbay.TraceTick,
 	systemID string,
 	syntheticViews map[string]string,
 ) bool {
@@ -254,22 +256,22 @@ func populateOptionDiagramViews(
 			option := *originalOption
 			option.DiagramViewKey = nil
 			scope, drawable := optionDiagramScope(
-				originalDecision, originalOption, index, areas, flows, paths, nodeSystem, systemID,
+				originalDecision, originalOption, index, areas, flows, snapshot.PulseStreams, nodeSystem, systemID,
 			)
 			if drawable {
 				sig := syntheticContainerViewSignature(systemID, scope)
 				key, exists := syntheticViews[sig]
 				if !exists {
 					key = index.newKey("option", originalDecision.Key+"\x00"+strconv.Itoa(oi))
+					// Several options can share this view, and a downloaded diagram
+					// carries its title, so the title names no single option.
 					props := &mdl.ViewProps{
-						Title: originalOption.Label, Key: key, ElementViews: scope.elements(),
+						Title: "Option scope", Key: key, ElementViews: scope.elements(),
 					}
 					for _, id := range slices.Sorted(maps.Keys(scope.edges)) {
 						props.RelationshipViews = append(props.RelationshipViews, &mdl.RelationshipView{ID: id})
 					}
-					views.ContainerViews = append(views.ContainerViews, &mdl.ContainerView{
-						ViewProps: props, SoftwareSystemID: systemID,
-					})
+					addGeneratedContainerView(design, props, systemID)
 					syntheticViews[sig] = key
 					added = true
 				}
@@ -283,6 +285,19 @@ func populateOptionDiagramViews(
 	return added
 }
 
+// addGeneratedContainerView adds a view Highbay derives from the Model and
+// places its boxes with generatedCallGap. Authored views keep their spacing.
+func addGeneratedContainerView(design *mdl.Design, props *mdl.ViewProps, systemID string) {
+	props.AutoLayout = &mdl.AutoLayout{RankSep: new(generatedCallGap)}
+	if design.LayoutSpacingOverrides == nil {
+		design.LayoutSpacingOverrides = map[string]mdl.LayoutSpacingOverrides{}
+	}
+	design.LayoutSpacingOverrides[props.Key] = mdl.LayoutSpacingOverrides{Rank: true}
+	design.Views.ContainerViews = append(design.Views.ContainerViews, &mdl.ContainerView{
+		ViewProps: props, SoftwareSystemID: systemID,
+	})
+}
+
 // optionDiagramScope selects the exact existing Model elements and edges
 // needed to preview one option, without first-authored-view fallback or
 // blanket neighbor expansion.
@@ -292,19 +307,11 @@ func optionDiagramScope(
 	index studioDiagramIndex,
 	areas map[string]string,
 	flows map[string]*genhighbay.StudioFlow,
-	paths map[string]map[string][]*genhighbay.TraceTick,
+	streams []*genhighbay.StudioPulseStream,
 	nodeSystem map[string]string,
 	systemID string,
 ) (studioDiagramMembership, bool) {
 	scope := studioDiagramMembership{nodes: map[string]bool{}, edges: map[string]bool{}}
-	if len(option.Deltas) == 0 {
-		// Reuse genuine flow/step context for no-structural-change options;
-		// leave DiagramViewKey absent when no bound model participant exists.
-		seedDecisionFlowContext(decision, index, areas, flows, paths, scope)
-		addEdgesBetween(scope, index.edges)
-		return scope, len(scope.nodes) > 0
-	}
-
 	addsNew := false
 	addsInternal := false
 	for _, delta := range option.Deltas {
@@ -320,27 +327,17 @@ func optionDiagramScope(
 			}
 		case "changes_container", "removes_container":
 			scope.addNode(index.nodes[delta.Target].id)
-		case "adds_call":
+		case "adds_call", "changes_call", "removes_call":
 			scope.addNode(index.nodes[delta.Target].id)
 			if dest := studioValue(delta.Detail); dest != "" {
 				scope.addNode(index.nodes[dest].id)
 			}
-		case "changes_call", "removes_call":
-			sourceID := index.nodes[delta.Target].id
-			scope.addNode(sourceID)
-			if dest := studioValue(delta.Detail); dest != "" {
-				scope.addNode(index.nodes[dest].id)
-			} else if sourceID != "" {
-				for _, edge := range index.edges {
-					if edge.SourceID == sourceID {
-						scope.addEdge(edge)
-					}
-				}
-			}
 		case "adds_stream":
-			if node := index.nodes[delta.Target]; node.id != "" {
-				scope.addNode(node.id)
-			} else {
+			// No contract ties a stream's key to a Model box, so a box with that
+			// key stays out. Only a stream the design doesn't declare is drawn.
+			if !slices.ContainsFunc(streams, func(stream *genhighbay.StudioPulseStream) bool {
+				return stream.Key == delta.Target
+			}) {
 				addsNew = true
 				addsInternal = true
 			}
@@ -371,68 +368,6 @@ func optionDiagramScope(
 		scope.addNode(systemID)
 	}
 	return scope, len(scope.nodes) > 0 || addsNew
-}
-
-// seedDecisionFlowContext seeds bound C4 participants and traversed edges from
-// the decision's anchored step or owning flow.
-func seedDecisionFlowContext(
-	decision *genhighbay.RevisionDecision,
-	index studioDiagramIndex,
-	areas map[string]string,
-	flows map[string]*genhighbay.StudioFlow,
-	paths map[string]map[string][]*genhighbay.TraceTick,
-	scope studioDiagramMembership,
-) {
-	flow := flows[decision.FlowKey]
-	if flow == nil {
-		return
-	}
-	stepKey := studioValue(decision.StepKey)
-	if stepKey != "" {
-		if step := findStudioStep(flow, stepKey); step != nil {
-			scope.addNode(index.nodes[areas[studioValue(step.AreaKey)]].id)
-			if len(scope.nodes) == 0 {
-				scope.addNode(index.nodes[studioValue(step.ActorKey)].id)
-			}
-		}
-		for _, ticks := range paths[flow.Key] {
-			for _, tick := range ticks {
-				for _, cue := range tick.Steps {
-					if cue.StepKey != stepKey {
-						continue
-					}
-					scope.addNode(index.nodes[studioValue(cue.ContainerKey)].id)
-					for _, edgeKey := range cue.C4EdgeKeys {
-						if edge := index.edges[edgeKey]; edge != nil {
-							scope.addEdge(edge)
-						}
-					}
-				}
-			}
-		}
-		if len(scope.nodes) > 0 {
-			return
-		}
-	}
-	for _, ticks := range paths[flow.Key] {
-		for _, tick := range ticks {
-			for _, cue := range tick.Steps {
-				scope.addNode(index.nodes[studioValue(cue.ContainerKey)].id)
-				for _, edgeKey := range cue.C4EdgeKeys {
-					if edge := index.edges[edgeKey]; edge != nil {
-						scope.addEdge(edge)
-					}
-				}
-			}
-		}
-	}
-	if len(scope.nodes) > 0 {
-		return
-	}
-	for _, step := range flow.Steps {
-		scope.addNode(index.nodes[areas[studioValue(step.AreaKey)]].id)
-		scope.addNode(index.nodes[studioValue(step.ActorKey)].id)
-	}
 }
 
 // findStudioStep locates a flow step by key.

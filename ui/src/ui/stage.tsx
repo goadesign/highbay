@@ -68,6 +68,21 @@ export function WorkspaceStage({
 }: WorkspaceStageProps) {
   const frame = useRef<HTMLElement>(null);
   const previousMotionKey = useRef(motionKey);
+  // Publish the stage's height for the panes that fill it while the Agents panel
+  // is open (activity-panel.css). Only then does the stage scroll on its own, at a
+  // height its content can't change. Otherwise it's as tall as its content.
+  useLayoutEffect(() => {
+    const element = frame.current;
+    const view = element?.ownerDocument.defaultView;
+    if (element === null || view == null) return;
+    const measure = () => {
+      if (view.getComputedStyle(element).overflowY === "auto") element.style.setProperty("--stage-h", `${element.clientHeight}px`);
+    };
+    measure();
+    const observer = view.ResizeObserver === undefined ? undefined : new view.ResizeObserver(measure);
+    observer?.observe(element);
+    return () => observer?.disconnect();
+  }, []);
   useLayoutEffect(() => {
     if (proposalReadingKey !== undefined) restoreDocumentReadingPlace(frame.current);
   });

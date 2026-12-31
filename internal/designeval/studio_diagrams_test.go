@@ -728,6 +728,7 @@ func TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints(t *testing.T) {
 
 		v0 := findView(t, snapshot.ModelJSON, *opts[0].DiagramViewKey)
 		assert.Equal(t, "orders", v0.SoftwareSystemID)
+		assert.Equal(t, "Option scope", v0.Title, "a view shared by several options must not carry one option's name")
 		assert.ElementsMatch(t, []string{"orders"}, elementIDs(v0))
 		assert.Empty(t, edgeIDs(v0))
 
@@ -784,6 +785,20 @@ func TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints(t *testing.T) {
 			"ProposalViewKey must stay scoped to actual proposal changes without unchosen options")
 
 		opts := snapshot.Decisions[0].Options
+		var design mdl.Design
+		require.NoError(t, json.Unmarshal([]byte(snapshot.ModelJSON), &design))
+		spaced := map[string]mdl.LayoutSpacingOverrides{*snapshot.ProposalViewKey: {Rank: true}}
+		for _, option := range opts {
+			require.NotNil(t, option.DiagramViewKey)
+			spaced[*option.DiagramViewKey] = mdl.LayoutSpacingOverrides{Rank: true}
+		}
+		assert.Equal(t, spaced, design.LayoutSpacingOverrides, "only generated views set their own gap")
+		for key := range spaced {
+			layout := findView(t, snapshot.ModelJSON, key).AutoLayout
+			if assert.NotNil(t, layout, key) && assert.NotNil(t, layout.RankSep, key) {
+				assert.Equal(t, generatedCallGap, *layout.RankSep, key)
+			}
+		}
 		vSplit := findView(t, snapshot.ModelJSON, studioValue(opts[0].DiagramViewKey))
 		assert.Equal(t, "orders", vSplit.SoftwareSystemID)
 		assert.ElementsMatch(t, []string{"order_api", "archive"}, elementIDs(vSplit))
@@ -843,9 +858,9 @@ func TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints(t *testing.T) {
 		assert.Empty(t, elementIDs(v1), "ambiguous both-new option must not pull in arbitrary existing systems")
 	})
 
-	// 4. No-structural-change reuses genuine flow context or leaves DiagramViewKey
-	//    nil; unresolved missing endpoints never fabricate a view.
-	t.Run("no-structural-change flow context and missing endpoints", func(t *testing.T) {
+	// 4. An option with no structural change has nothing to preview, and missing
+	//    endpoints never fabricate a view.
+	t.Run("no structural change and missing endpoints", func(t *testing.T) {
 		t.Parallel()
 		stepKey := "step_1"
 		snapshot := &genhighbay.StudioSnapshot{
@@ -855,7 +870,6 @@ func TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints(t *testing.T) {
 			Areas:        []*genhighbay.StudioArea{{Key: "area_orders", ContainerKey: new("order_api")}},
 			Flows: []*genhighbay.StudioFlow{
 				{Key: "bound_flow", Steps: []*genhighbay.StudioFlowStep{{Key: stepKey, AreaKey: new("area_orders")}}},
-				{Key: "unbound_flow", Steps: []*genhighbay.StudioFlowStep{{Key: "step_unbound"}}},
 			},
 			Decisions: []*genhighbay.RevisionDecision{
 				{
@@ -870,25 +884,42 @@ func TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints(t *testing.T) {
 						},
 					},
 				},
-				{
-					Key: "dec_unbound", FlowKey: "unbound_flow", Prompt: "Unbound question?",
-					Options: []*genhighbay.RevisionOption{
-						{Label: "Plain choice", NoStructuralChange: true},
-					},
-				},
 			},
 		}
 		require.NoError(t, PopulateStudioDiagramViews(snapshot))
-		vBound := findView(t, snapshot.ModelJSON, studioValue(snapshot.Decisions[0].Options[0].DiagramViewKey))
-		assert.Equal(t, "orders", vBound.SoftwareSystemID)
-		assert.ElementsMatch(t, []string{"order_api"}, elementIDs(vBound))
-
+		assert.Nil(t, snapshot.Decisions[0].Options[0].DiagramViewKey, "an option with no structural change has no preview")
+		assert.NotContains(t, snapshot.ModelJSON, "Option scope")
 		assert.Nil(t, snapshot.Decisions[0].Options[1].DiagramViewKey, "unresolved endpoints must leave DiagramViewKey nil")
-		assert.Nil(t, snapshot.Decisions[1].Options[0].DiagramViewKey, "unbound no-structural-change option must leave DiagramViewKey nil")
 	})
 
 	// 5. Models without a Views section still emit option previews when drawable
 	//    and leave ModelJSON unchanged when no option is drawable.
+	t.Run("adds_stream never selects a box by the stream's key", func(t *testing.T) {
+		t.Parallel()
+		topic := func(stream string) *genhighbay.StudioProposedDelta {
+			return &genhighbay.StudioProposedDelta{Op: "adds_stream", Target: stream, Detail: new("order.placed")}
+		}
+		snapshot := &genhighbay.StudioSnapshot{
+			SubjectKind: "proposal", ComparedWith: "none",
+			ModelJSON:    fmt.Sprintf(multiSystemModel, "", "order_api"),
+			PulseStreams: []*genhighbay.StudioPulseStream{{Key: "archive"}},
+			Decisions: []*genhighbay.RevisionDecision{{Key: "events", FlowKey: "none", Prompt: "Which events?", Options: []*genhighbay.RevisionOption{
+				{Label: "New stream", Deltas: []*genhighbay.StudioProposedDelta{topic("billing")}},
+				{Label: "Declared stream", Deltas: []*genhighbay.StudioProposedDelta{topic("archive")}},
+				{Label: "Declared stream and a call", Deltas: []*genhighbay.StudioProposedDelta{
+					topic("archive"), {Op: "adds_call", Target: "order_api", Detail: new("billing")},
+				}},
+			}}},
+		}
+		require.NoError(t, PopulateStudioDiagramViews(snapshot))
+		options := snapshot.Decisions[0].Options
+		assert.Equal(t, []string{"orders"}, elementIDs(findView(t, snapshot.ModelJSON, studioValue(options[0].DiagramViewKey))),
+			"a new stream needs only the system that will hold its box")
+		assert.Nil(t, options[1].DiagramViewKey, "a topic on a declared stream has no box to draw")
+		assert.ElementsMatch(t, []string{"order_api", "billing"},
+			elementIDs(findView(t, snapshot.ModelJSON, studioValue(options[2].DiagramViewKey))))
+	})
+
 	t.Run("nil views emits drawable option preview and leaves undrawable model untouched", func(t *testing.T) {
 		t.Parallel()
 		const noViewsModel = `{"name":"Shop","model":{"softwareSystems":[{"id":"orders","key":"orders","name":"Orders","containers":[{"id":"order_api","key":"order_api","name":"Order API","serviceName":"order_api"}]}]}}`
