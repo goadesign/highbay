@@ -1,13 +1,13 @@
 // Pure Model and StudioSnapshot lookup helpers plus 4-corner desktop collision
 // avoidance for DiagramSelectionCard.
 import type { ModelViewerProps } from "@goadesign/model-viewer";
-import { isRecord, modelItems } from "../domain/model-items";
+import { isRecord, modelItems, type ModelItem } from "../domain/model-items";
 import { serviceContractForElement } from "../domain/service-contracts";
 import type {
   StudioChange, StudioClientPackage, StudioFlow, StudioMethod, StudioPulsePayload, StudioPulsePool,
   StudioPulseStream, StudioServiceContract, StudioSnapshot,
 } from "../types";
-import type { DiagramViewportPosition } from "./diagram-layout";
+import { callEndNames, type DiagramViewportPosition } from "./diagram-layout";
 import {
   DIAGRAM_CARD_OFFSET, pageRoom, screenEnd, sharesRoom, SHORTEST_DIAGRAM_CARD, shownDetailsLayout,
 } from "./diagram-room";
@@ -35,6 +35,8 @@ export interface ElementSelectionRecord {
   readonly name?: string;
   readonly description?: string;
   readonly technology?: string;
+  // system names the software system the item sits in, when the Model says.
+  readonly system?: string;
   readonly outgoing?: readonly SelectionRelation[];
   readonly incoming?: readonly SelectionRelation[];
 }
@@ -87,6 +89,9 @@ export interface RelationshipSelectionRecord {
   readonly fromName?: string;
   readonly toKey?: string;
   readonly toName?: string;
+  // systems names the caller's software system and then the destination's, or the
+  // one both sit in. It is missing unless the Model says for both ends.
+  readonly systems?: readonly string[];
   readonly actions?: RelationshipActions;
 }
 
@@ -246,12 +251,14 @@ export function diagramSelection(
   key: string,
   proposed?: ModelViewerProps["proposed"],
 ): DiagramSelection | undefined {
+  const all = modelItems(snapshot.model_json);
   const proposedBox = proposed?.elements.find((item) => item.key === key);
   if (proposedBox !== undefined) {
     const { kind = "Proposed item", name, description, technology } = proposedBox;
-    return { origin: "proposed", itemKey: key, record: { kind, name, description, technology } };
+    const place = proposedPlace(all, proposedBox);
+    const system = place?.inside ? systemName(place.system) : undefined;
+    return { origin: "proposed", itemKey: key, record: { kind, name, description, technology, system } };
   }
-  const all = modelItems(snapshot.model_json);
   const namesByID = new Map<string, string>();
   const keysByID = new Map<string, string>();
   for (const { item, baseKind } of all) {
@@ -262,11 +269,11 @@ export function diagramSelection(
   }
   const proposedArrow = proposed?.relationships.find((item) => item.key === key);
   if (proposedArrow !== undefined) {
-    const end = (endKey: string): { key?: string; name: string } => {
+    const end = (endKey: string): { key?: string; name: string; place?: SystemPlace } => {
       const added = proposed?.elements.find((item) => item.key === endKey);
-      if (added !== undefined) return { name: added.name };
+      if (added !== undefined) return { name: added.name, place: proposedPlace(all, added) };
       const id = [...keysByID].find(([, itemKey]) => itemKey === endKey)?.[0];
-      return id === undefined ? { name: endKey } : { key: endKey, name: namesByID.get(id) ?? endKey };
+      return id === undefined ? { name: endKey } : { key: endKey, name: namesByID.get(id) ?? endKey, place: savedPlace(all, id) };
     };
     const from = end(proposedArrow.sourceKey);
     const to = end(proposedArrow.destinationKey);
@@ -281,6 +288,7 @@ export function diagramSelection(
         fromName: from.name,
         toKey: to.key,
         toName: to.name,
+        systems: callSystems(from.place, to.place),
       },
     };
   }
@@ -292,6 +300,47 @@ export function diagramSelection(
     record,
     service: serviceContractForElement(snapshot.service_contracts, key),
   };
+}
+
+// SystemPlace is where one end of a call sits: inside a software system, or as a
+// system itself.
+interface SystemPlace {
+  readonly system: Record<string, unknown>;
+  readonly inside: boolean;
+}
+
+// savedPlace finds where the Model puts the box with this ID. A person has none.
+function savedPlace(all: readonly ModelItem[], id: string | undefined): SystemPlace | undefined {
+  const box = id === undefined ? undefined : all.find((entry) => entry.baseKind !== "Relationship" && entry.item.id === id);
+  return box?.system === undefined ? undefined : { system: box.system, inside: box.system !== box.item };
+}
+
+// proposedPlace finds where an option puts a box it adds. An outside system is
+// its own. Any other box without a parent has no known system.
+function proposedPlace(
+  all: readonly ModelItem[],
+  box: NonNullable<ModelViewerProps["proposed"]>["elements"][number],
+): SystemPlace | undefined {
+  if (box.tags?.includes("External")) return { system: { name: box.name }, inside: false };
+  const { parentKey } = box;
+  const system = parentKey === undefined ? undefined : all.find((entry) =>
+    entry.baseKind === "System" && (entry.item.key === parentKey || entry.item.id === parentKey))?.item;
+  return system === undefined ? undefined : { system, inside: true };
+}
+
+// callSystems names the systems a call runs between, or the one it stays in. A
+// call between two systems already names both in its title.
+function callSystems(from: SystemPlace | undefined, to: SystemPlace | undefined): readonly string[] | undefined {
+  if (from === undefined || to === undefined || (!from.inside && !to.inside)) return undefined;
+  const caller = systemName(from.system);
+  const destination = systemName(to.system);
+  if (caller === undefined || destination === undefined) return undefined;
+  return from.system === to.system ? [caller] : [caller, destination];
+}
+
+// systemName reads the authored name of a software system.
+function systemName(system: Record<string, unknown> | undefined): string | undefined {
+  return typeof system?.name === "string" && system.name !== "" ? system.name : undefined;
 }
 
 // boxContract finds the contract of the Goa service bound to a Model box, with
@@ -309,12 +358,12 @@ export function boxContract(
 // savedRecord describes the Model box or arrow with this key. A box also lists
 // the arrows that start or end at it.
 function savedRecord(
-  all: ReturnType<typeof modelItems>,
+  all: readonly ModelItem[],
   namesByID: ReadonlyMap<string, string>,
   keysByID: ReadonlyMap<string, string>,
   key: string,
 ): SelectionRecord | undefined {
-  for (const { item, baseKind } of all) {
+  for (const { item, baseKind, system } of all) {
     if ((item.key ?? item.id) !== key) continue;
     if (baseKind === "Relationship") {
       const fromID = typeof item.sourceId === "string" ? item.sourceId : undefined;
@@ -327,6 +376,7 @@ function savedRecord(
         fromName: fromID === undefined ? undefined : namesByID.get(fromID) ?? fromID,
         toKey: toID === undefined ? undefined : keysByID.get(toID) ?? toID,
         toName: toID === undefined ? undefined : namesByID.get(toID) ?? toID,
+        systems: callSystems(savedPlace(all, fromID), savedPlace(all, toID)),
         actions: readRelationshipActions(item),
       };
     }
@@ -376,6 +426,7 @@ function savedRecord(
       name: typeof item.name === "string" ? item.name : undefined,
       description: typeof item.description === "string" ? item.description : undefined,
       technology: typeof item.technology === "string" ? item.technology : undefined,
+      system: system === item ? undefined : systemName(system),
       outgoing,
       incoming,
     };
@@ -671,7 +722,8 @@ export function collectElementFlows(
 
 // keepSelectionInView scrolls only when the selected item isn't fully on screen,
 // clear of the top bar, the zoom buttons and the Agents box. The diagram moves
-// first, then the page around it, and neither changes the scale. Details below or
+// first, then the page around it, and neither changes the scale. For a call, the
+// diagram also shows the names at both ends when they fit. Details below or
 // beside the diagram take room from it, so the page brings the whole diagram, and
 // its key when that fits too. Details open instead of the diagram come into view
 // themselves, and the diagram behind them keeps its place.
@@ -686,6 +738,8 @@ export function keepSelectionInView(stage: HTMLElement | null, card: HTMLElement
   const cover = stage.closest('dialog, [data-maximized="true"]');
   const topbar = cover === null ? document.querySelector(".workspace-top")?.getBoundingClientRect().bottom ?? 0 : 0;
   const page = stage.closest("main");
+  const call = item.closest("g.edge");
+  const withEnds = call === null ? [item] : [item, ...callEndNames(call)];
   for (let around = item.parentElement; around !== null; around = around === cover ? null : around.parentElement) {
     if (!/auto|scroll/.test(window.getComputedStyle(around).overflow)) continue;
     const frame = around.getBoundingClientRect();
@@ -695,16 +749,17 @@ export function keepSelectionInView(stage: HTMLElement | null, card: HTMLElement
       const seen = shares || cover !== null || page === null ? frame
         : { top: Math.max(frame.top, topbar, page.getBoundingClientRect().top), bottom: Math.min(frame.bottom, screenEnd(page.getBoundingClientRect())) };
       const { top, bottom } = seen.top < seen.bottom ? seen : frame;
-      const rows = item.getBoundingClientRect();
-      around.scrollTop += scrollIntoRoom(item, rows.top, rows.bottom, top, bottom);
+      const rows = shownExtent(withEnds, "top", "bottom", bottom - top);
+      around.scrollTop += scrollIntoRoom(item, rows.first, rows.last, top, bottom);
       const box = item.getBoundingClientRect();
       const zoom = stage.querySelector(".mdl-zoom")?.getBoundingClientRect();
       const besideZoom = zoom !== undefined && zoom.top < box.bottom && zoom.bottom > box.top;
       const right = besideZoom ? Math.min(frame.right, zoom.left) : frame.right;
       // The name is in the middle of a box, so a box wider than the room shows that.
-      around.scrollLeft += box.right - box.left > right - frame.left
-        ? (box.left + box.right - frame.left - right) / 2
-        : scrollIntoRoom(item, box.left, box.right, frame.left, right);
+      const columns = shownExtent(withEnds, "left", "right", right - frame.left);
+      around.scrollLeft += columns.last - columns.first > right - frame.left
+        ? (columns.first + columns.last - frame.left - right) / 2
+        : scrollIntoRoom(item, columns.first, columns.last, frame.left, right);
       continue;
     }
     const roomTop = Math.max(frame.top, topbar);
@@ -795,6 +850,17 @@ export function splitTags(value: unknown): string[] {
 function selectedPart(stage: HTMLElement | null | undefined): Element | null {
   const selected = stage?.querySelector("g.node.selected") ?? stage?.querySelector("g.edge.mdl-selected") ?? null;
   return selected?.matches(".edge") ? selected.querySelector('text[data-field="label"]') ?? selected : selected;
+}
+
+// shownExtent spans all the parts along one axis when they fit the room together,
+// and only the first part otherwise.
+function shownExtent(
+  parts: readonly Element[], start: "top" | "left", end: "bottom" | "right", room: number,
+): { first: number; last: number } {
+  const boxes = parts.map((part) => part.getBoundingClientRect());
+  const first = Math.min(...boxes.map((box) => box[start]));
+  const last = Math.max(...boxes.map((box) => box[end]));
+  return last - first <= room ? { first, last } : { first: boxes[0][start], last: boxes[0][end] };
 }
 
 // selectionShows tells whether the person could see any of the selected item in
