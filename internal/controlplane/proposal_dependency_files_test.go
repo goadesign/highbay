@@ -12,6 +12,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	goa "goa.design/goa/v3/pkg"
 )
 
 // TestProposalDependencyFilesReadPinnedChanges checks that the owner can
@@ -172,8 +173,14 @@ func TestAgreementRecoversAfterDependencyReadFailure(t *testing.T) {
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Answers: map[string]string{},
 		Examples: card.Examples, WaiveSkeptic: true, WaiveReviewID: &reviewID,
 	}
-	verifyRefusalSavedNothing := func(t *testing.T) {
+	// verifyRefusal checks the whole message, so a refusal cannot also carry
+	// a recovery step that outlives the failure.
+	verifyRefusal := func(t *testing.T, err error, name, message string) {
 		t.Helper()
+		var refusal *goa.ServiceError
+		require.ErrorAs(t, err, &refusal)
+		assert.Equal(t, name, refusal.Name)
+		assert.Equal(t, message, refusal.Message)
 		saved := loadMetadataRecord(t, cp, card.ChangeID)
 		assert.Empty(t, saved.agreedRevision())
 		assert.Equal(t, card.RequestRevision, saved.latest().card.RequestRevision)
@@ -187,28 +194,44 @@ func TestAgreementRecoversAfterDependencyReadFailure(t *testing.T) {
 				return err
 			})
 		cancel()
-		assertRefusalSays(t, resume(), "unavailable", dependencyComparisonRetry)
-		verifyRefusalSavedNothing(t)
+		verifyRefusal(t, resume(), "unavailable",
+			"Highbay didn’t save this agreement. It temporarily couldn’t read the dependency comparison.")
 	})
-	t.Run("missing committed dependency file", func(t *testing.T) {
-		record := loadMetadataRecord(t, cp, card.ChangeID)
-		reviewed := record.latest().madeFrom.projectCommit()
-		blob := productionBuildGit(t, repo, "rev-parse", reviewed+":go.mod")
-		object := filepath.Join(repo, ".git", "objects", blob[:2], blob[2:])
-		parked := object + ".parked"
-		require.NoError(t, os.Rename(object, parked))
-		t.Cleanup(func() { assert.NoError(t, os.Rename(parked, object)) })
+	proposed := loadMetadataRecord(t, cp, card.ChangeID).latest()
+	reviewed := proposed.madeFrom.projectCommit()
+	for _, missing := range []struct {
+		name, gitDir, commit string
+		canRetry             bool
+		reason, refusal      string
+	}{
+		{
+			name: "missing committed dependency file", gitDir: filepath.Join(repo, ".git"), commit: reviewed,
+			canRetry: true, reason: "Restore project commit " + reviewed,
+			refusal: "Highbay didn’t save this agreement. It couldn’t read the dependency files at project commit " + reviewed + ".",
+		},
+		{
+			name: "missing saved proposal file", gitDir: filepath.Join(cp.cards.dir, designRepoName), commit: proposed.designCommit,
+			reason:  "Ask the Architect to update the draft and publish a new proposal.",
+			refusal: "Highbay didn’t save this agreement. It couldn’t verify the saved dependency comparison.",
+		},
+	} {
+		t.Run(missing.name, func(t *testing.T) {
+			blob := productionBuildGit(t, missing.gitDir, "rev-parse", missing.commit+":go.mod")
+			object := filepath.Join(missing.gitDir, "objects", blob[:2], blob[2:])
+			parked := object + ".parked"
+			require.NoError(t, os.Rename(object, parked))
+			t.Cleanup(func() { assert.NoError(t, os.Rename(parked, object)) })
 
-		page, err := cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
-		require.NoError(t, err)
-		missing, unavailable := page.DependencyChanges.AsUnavailable()
-		require.True(t, unavailable)
-		assert.True(t, missing.CanRetry)
-		assert.Contains(t, missing.Reason, "Restore project commit "+reviewed)
-		_, err = cp.ConfirmIntent(owner, confirmation)
-		assertRefusalSays(t, err, "unprocessable", missing.Reason)
-		verifyRefusalSavedNothing(t)
-	})
+			page, err := cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
+			require.NoError(t, err)
+			current, unavailable := page.DependencyChanges.AsUnavailable()
+			require.True(t, unavailable)
+			assert.Equal(t, missing.canRetry, current.CanRetry)
+			assert.Contains(t, current.Reason, missing.reason)
+			_, err = cp.ConfirmIntent(owner, confirmation)
+			verifyRefusal(t, err, "unprocessable", missing.refusal)
+		})
+	}
 	page, err := cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
 	require.NoError(t, err)
 	_, compared := page.DependencyChanges.AsCompared()

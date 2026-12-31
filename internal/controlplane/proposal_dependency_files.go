@@ -36,6 +36,16 @@ type savedDependencyReview struct {
 	Files []dependencyFileEvidence `json:"files"`
 }
 
+// dependencyFailure explains why Highbay couldn't verify a proposal's
+// dependency changes.
+type dependencyFailure struct {
+	// cause completes "It …" for one failed attempt. It gives no next step,
+	// so it stays true after the owner recovers.
+	cause string
+	// current tells the owner what to do while the failure lasts.
+	current *genhighbay.UnavailableDependencyComparison
+}
+
 // agreementDependencyCheck holds a proposal's comparison before Agreement
 // takes the card lock. A dropped Build can also reuse an earlier comparison.
 type agreementDependencyCheck struct {
@@ -78,19 +88,30 @@ func (revision storedRevision) needsDependencyComparison() bool {
 	return revision.reviewsDependencies() && (revision.madeFrom == nil || revision.dependencyReview == nil)
 }
 
-// dependencyComparisonFailure tells each reader whether the owner can retry
-// the same proposal after following the reason or needs a fresh proposal.
-func dependencyComparisonFailure(revision storedRevision, err error) *genhighbay.UnavailableDependencyComparison {
+// dependencyComparisonFailure names the cause a refused Agreement reports, and
+// tells each reader of the proposal whether the owner can retry it after
+// following the reason or needs a fresh proposal.
+func dependencyComparisonFailure(revision storedRevision, err error) dependencyFailure {
 	switch {
 	case errors.Is(err, errProposalProjectSource):
-		return &genhighbay.UnavailableDependencyComparison{
-			Reason:   fmt.Sprintf(dependencyComparisonNeedsProjectSource, revision.madeFrom.projectCommit()),
-			CanRetry: true,
+		commit := revision.madeFrom.projectCommit()
+		return dependencyFailure{
+			cause: fmt.Sprintf("couldn’t read the dependency files at project commit %s.", commit),
+			current: &genhighbay.UnavailableDependencyComparison{
+				Reason:   fmt.Sprintf(dependencyComparisonNeedsProjectSource, commit),
+				CanRetry: true,
+			},
 		}
 	case missingProposalComparison(err):
-		return &genhighbay.UnavailableDependencyComparison{Reason: dependencyComparisonNeedsRefresh}
+		return dependencyFailure{
+			cause:   "couldn’t verify the saved dependency comparison.",
+			current: &genhighbay.UnavailableDependencyComparison{Reason: dependencyComparisonNeedsRefresh},
+		}
 	default:
-		return &genhighbay.UnavailableDependencyComparison{Reason: dependencyComparisonRetry, CanRetry: true}
+		return dependencyFailure{
+			cause:   "temporarily couldn’t read the dependency comparison.",
+			current: &genhighbay.UnavailableDependencyComparison{Reason: dependencyComparisonRetry, CanRetry: true},
+		}
 	}
 }
 
@@ -163,11 +184,11 @@ func (c *ControlPlane) GetProposalDependencyFile(
 	names := []genhighbay.DependencyFile{p.File}
 	project, err := readDependencyBasis(ctx, workspace, revision.madeFrom, names)
 	if err != nil {
-		return nil, genhighbay.MakeUnavailable(errors.New(dependencyComparisonFailure(revision, err).Reason))
+		return nil, genhighbay.MakeUnavailable(errors.New(dependencyComparisonFailure(revision, err).current.Reason))
 	}
 	proposed, err := readDependencyManifests(ctx, filepath.Join(c.cards.dir, designRepoName), "", revision.designCommit, names)
 	if err != nil {
-		return nil, genhighbay.MakeUnavailable(errors.New(dependencyComparisonFailure(revision, err).Reason))
+		return nil, genhighbay.MakeUnavailable(errors.New(dependencyComparisonFailure(revision, err).current.Reason))
 	}
 	if _, present := proposed["go.mod"]; p.File == "go.mod" && !present {
 		return nil, genhighbay.MakeUnavailable(errors.New(dependencyComparisonNeedsRefresh))
@@ -258,11 +279,13 @@ func (check agreementDependencyCheck) admit(
 		))
 	}
 	if check.err != nil {
-		reason := errors.New(dependencyComparisonFailure(current, check.err).Reason)
+		// The page keeps this message after the owner recovers, so it reports
+		// only what stopped this attempt. The proposal shows what to do now.
+		refusal := errors.New("Highbay didn’t save this agreement. It " + dependencyComparisonFailure(current, check.err).cause)
 		if missingProposalComparison(check.err) {
-			return nil, false, genhighbay.MakeUnprocessable(reason)
+			return nil, false, genhighbay.MakeUnprocessable(refusal)
 		}
-		return nil, false, genhighbay.MakeUnavailable(reason)
+		return nil, false, genhighbay.MakeUnavailable(refusal)
 	}
 	keepsPrior := recoverPrior && (current.designCommit == priorDesign || check.priorMatchesReview)
 	return check.review, keepsPrior, nil
