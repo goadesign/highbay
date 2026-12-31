@@ -37,7 +37,7 @@ import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
   AgentDiscoveryNotice, Button, DesignMarkdown, ExternalBranchRecoveryLink, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
-  type AgreedDiagramExport, type QuestionDraft,
+  type QuestionDraft,
 } from "./ui";
 import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
@@ -131,7 +131,6 @@ export interface WorkspaceStageBodyProps {
   unsentAnswers: readonly UnsentProposalAnswer[];
   onDraftAnswer: (draft: QuestionDraft, question: string, source?: SubmittedAnswerDraft) => StoredProposalAnswer | undefined;
   historyButton: React.ReactNode;
-  exportAgreed: AgreedDiagramExport;
   request: Transport;
   documentDrafts: ReturnType<typeof keepDocumentDrafts>;
   buildLaunchDraft: { revision: string; choices: AgentModels } | null;
@@ -188,7 +187,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     testFindings, testFindingsError, buildError, buildPress, pendingBuild, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, designReload, proposalError, proposalPending,
-    questionDraft, observeInlineDrafts, unsentAnswers, onDraftAnswer, historyButton, exportAgreed, request,
+    questionDraft, observeInlineDrafts, unsentAnswers, onDraftAnswer, historyButton, request,
     draftScope, visit, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onDeferProposal, onUpdateProposal, requestActions, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
@@ -542,7 +541,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       return <WalkView changeID={address.id} revision={revision} saved earlier={!earlierProposal}
         overviewAddress={{ kind: "change", id: address.id, proposal: earlierProposal ? { revision, saved: true } : undefined }}
         position={walk} flows={earlierProposal ? proposalWalkFlows(earlierDesign, walk) : earlierDesign.flows} snapshot={earlierDesign}
-        disabled exportAgreed={exportAgreed} onNavigate={(next) => onNavigate(next, selected)}
+        disabled onNavigate={(next) => onNavigate(next, selected)}
         feedback={(row, position, branch) => renderProposalFeedback(address.id, revision, row, false, "unavailable", position, branch)} />;
     }
     const newerRevision = successor?.request_revision ?? card?.request_revision;
@@ -559,7 +558,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         snapshot={selected.earlierDesign}
         position={position}
         historical={!earlierProposal}
-        exportAgreed={exportAgreed}
         subject={{ title, changeID: address.id, revision: address.proposal.revision, saved: true, latestRevision: newerRevision }}
         onNavigate={(next) => onNavigate(next, selected)}
         documentHistory={historyButton}
@@ -770,7 +768,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           notice={revisionNotice} reviewRecovery={reviewRecovery}
           commitStart={commitStart}
           historical={address.proposal.saved === true && !currentDesign}
-          exportAgreed={exportAgreed}
           onQuestion={(position, subject) => companion.openDesignNote(changeID, subject, {
             kind: "inspection",
             revision: requestRevision,
@@ -797,7 +794,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           earlier={earlier}
           overviewAddress={overviewAddress}
           position={walk}
-          exportAgreed={exportAgreed}
           flows={proposalWalkFlows(design.snapshot, walk)}
           snapshot={design.snapshot}
           agreement={!currentDesign || shownVersion.saved ? undefined :

@@ -14,7 +14,7 @@ import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import {
   Badge, Button, DesignCheckLocation, DesignDiagram, DesignStudioHeader, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
-  WorkspaceWriteButton, renderMessageMarkdown, type AgreedDiagramExport,
+  WorkspaceWriteButton, renderMessageMarkdown,
 } from "../../ui";
 import type { Transport } from "../../transport";
 import type { EmbeddedDesignChanges, StudioChange, StudioDesignDiagnostic, StudioSnapshot } from "../../types";
@@ -49,7 +49,6 @@ interface InspectViewProps {
   // suppresses its generic could-not-be-evaluated texts.
   designNotices?: React.ReactNode;
   historical?: boolean;
-  exportAgreed?: AgreedDiagramExport;
   reviewOpen?: boolean;
   activeTabRef?: React.Ref<HTMLAnchorElement>;
 }
@@ -63,7 +62,7 @@ const changeLabels: Record<StudioChange["change"], { label: string; variant: "su
 
 // InspectView keeps project links and proposal links tied to their separate evaluated designs.
 export function InspectView({ snapshot, request, onRefresh, position, subject, openDecisionKeys, layout, onNavigate, onQuestion,
-  documentEditing, documentHistory, notice, designNotices, historical, exportAgreed, onResolveLanding, reviewOpen,
+  documentEditing, documentHistory, notice, designNotices, historical, onResolveLanding, reviewOpen,
   activeTabRef }: InspectViewProps) {
   const saved = historical ? true : subject?.saved;
   // resolved is the tab the reader sees: the addressed tab, or for the
@@ -244,7 +243,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
           {resolved.kind === "architecture" ? (
             <div className="inspect-record">
               <InspectArchitecture snapshot={snapshot} position={resolved} address={address}
-                layout={layout} onNavigate={onNavigate} exportAgreed={exportAgreed}
+                layout={layout} onNavigate={onNavigate}
                 reviewOpen={reviewOpen} />
             </div>
           ) : null}
@@ -255,14 +254,13 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
 }
 
 // InspectArchitecture fits an authored view and provides DDD's single-row View / Find / Arrange toolbar.
-function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, exportAgreed, embedded = false, reviewOpen = false }: {
+function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, embedded = false, reviewOpen = false }: {
   snapshot: StudioSnapshot;
   position: Extract<DesignPosition, { kind: "architecture" }>;
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   highlighted?: ReadonlySet<string>;
   layout?: DiagramLayoutEditor;
-  exportAgreed?: AgreedDiagramExport;
   embedded?: boolean;
   reviewOpen?: boolean;
 }) {
@@ -533,7 +531,6 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
           showSource={!embedded && Object.keys(snapshot.design_docs.source_files).some((file) => file.endsWith(".go"))}
           address={address}
           onNavigate={onNavigate}
-          exportAgreed={exportAgreed}
           arrangement={{
             saved: drawnLayout,
             editing,

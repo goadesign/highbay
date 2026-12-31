@@ -532,12 +532,19 @@ replaced or ambiguous post-publication workspace fails closed while preserving
 its saved record and staging directory.
 
 When the bound folder already has a Git repository, the existing-repository
-publisher records the Git directory identity, the selected branch and the
-starter commit before updating the branch. For a branch with no commits, it
-creates the ref only while it is absent, then checks out the starter. On
-restart, it checks the recorded branch and index, fills any missing starter
-files without overwriting existing paths, and writes the workspace identity
-once the checkout is complete.
+inspection checks Git's existing attribute sources before building the
+starter. Before saving pending setup, the publisher repeats that inspection
+and checks the prepared commits. A refusal at either check leaves the
+branch and pending state untouched. To begin publication, Highbay records the
+Git directory identity, the selected branch and the starter commit. For a
+branch with no commits it creates the ref only while it is absent, then
+checks out the starter. Publication rechecks the attribute sources and exact
+commits before checking out files. After a refusal, startup resumes from
+the same record, checks the branch and index, and fills missing starter files
+without overwriting existing paths. Once checkout completes, it writes the
+workspace identity and finalizes the record. If the branch or working tree
+changed concurrently, Highbay preserves those changes and returns a
+`conflict` with the recovery action for the saved state.
 
 `highbay verification set` and `highbay promotion set` validate a settings file and copy it into the state folder. The server reads both at start, so a change applies when Highbay is started again.
 

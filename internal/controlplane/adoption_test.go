@@ -23,6 +23,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goahttp "goa.design/goa/v3/http"
+	goa "goa.design/goa/v3/pkg"
 )
 
 // TestWorkspaceReportsOutsideServiceDesignPackages verifies the HTTP workspace
@@ -608,7 +609,7 @@ func TestInitOnCommittedDocumentation(t *testing.T) {
 				})
 			})
 			_, err = initInPlaceForTest(cp)
-			require.ErrorContains(t, err, "commit the working tree changes")
+			require.ErrorContains(t, err, "commit only documentation changes")
 			assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 			require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("Original"), 0o600))
 			cp.initStepHook = func(step string) {
@@ -625,6 +626,29 @@ func TestInitOnCommittedDocumentation(t *testing.T) {
 			require.True(t, present)
 			require.NotNil(t, pending.ExistingStarter)
 			require.NoError(t, cp.Close())
+			require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("Staged notes"), 0o600))
+			adoptionTestGit(t, root, "add", "README.md")
+			staged := adoptionTestGit(t, root, "ls-files", "--stage")
+			err = reopenStarterErr(t, opts)
+			require.ErrorContains(t, err, "without making a commit")
+			assert.ErrorContains(t, err, "Restart Highbay to finish the pending setup")
+			assert.Equal(t, staged, adoptionTestGit(t, root, "ls-files", "--stage"))
+			require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("Original"), 0o600))
+			adoptionTestGit(t, root, "add", "README.md")
+			if point == "after_wal" {
+				tree := adoptionTestGit(t, root, "rev-parse", "HEAD^{tree}")
+				other := adoptionTestGit(t, root, "commit-tree", tree, "-p", original, "-m", "Another commit")
+				adoptionTestGit(t, root, "merge", "--no-ff", "--no-commit", other)
+				require.Empty(t, adoptionTestGit(t, root, "status", "--porcelain"))
+				err = reopenStarterErr(t, opts)
+				require.ErrorContains(t, err, "Git operation is in progress")
+				assert.ErrorContains(t, err, "Preserve any work it holds")
+				assert.ErrorContains(t, err, "only if the branch and its commit stay unchanged")
+				assert.Equal(t, other, adoptionTestGit(t, root, "rev-parse", "MERGE_HEAD"))
+				assert.Equal(t, original, adoptionTestGit(t, root, "rev-parse", "HEAD"))
+				assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+				adoptionTestGit(t, root, "merge", "--abort")
+			}
 			reopened := newControlPlane(t, opts)
 			final, present, err := reopened.readWorkspaceRecord()
 			require.NoError(t, err)
@@ -707,6 +731,28 @@ func TestInitOnUnbornRepository(t *testing.T) {
 					assert.NoFileExists(t, filepath.Join(root, "go.sum"))
 				}
 				require.NoError(t, cp.Close())
+				if tc.point == "after_wal" {
+					collision := filepath.Join(root, "go.mod")
+					require.NoError(t, os.WriteFile(collision, []byte("module example.com/preserved\n"), 0o600))
+					err := reopenStarterErr(t, opts)
+					require.ErrorContains(t, err, `The starter would replace "go.mod".`)
+					assert.ErrorContains(t, err, "Restart Highbay to finish the pending setup")
+					assert.NoFileExists(t, filepath.Join(root, ".git", "refs", "heads", "source"))
+					assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+					words, err := os.ReadFile(collision)
+					require.NoError(t, err)
+					assert.Equal(t, "module example.com/preserved\n", string(words))
+					require.NoError(t, os.Rename(collision, filepath.Join(t.TempDir(), "go.mod")))
+				}
+				if tc.point == "after_unborn_ref" {
+					attrPath := writeInertStarterAttributes(t, root)
+					assertStarterAttrConflict(
+						t, reopenStarterErr(t, opts),
+						"Pending starter checkout stopped after updating the branch.",
+						"Restart Highbay to finish the pending setup",
+					)
+					require.NoError(t, os.Remove(attrPath))
+				}
 				cp = newControlPlane(t, opts)
 				assert.Equal(t, pending.ExistingStarter.Commit, adoptionTestGit(t, root, "rev-parse", "HEAD"))
 			}
@@ -750,7 +796,7 @@ func TestUnbornRepositoryStarterCollision(t *testing.T) {
 	require.NoError(t, os.WriteFile(second, []byte("My project instructions\n"), 0o600))
 	cp := newControlPlane(t, opts)
 	_, err := initInPlaceForTest(cp)
-	require.EqualError(t, err, `The starter would replace ".gitignore", "docs/design/index.md". Move or rename the existing paths, then initialize again.`)
+	require.EqualError(t, err, `The starter would replace ".gitignore", "docs/design/index.md". Move or rename the existing paths. Run init_project again when ready.`)
 	assert.True(t, isConflictError(err))
 	assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 	assert.NoFileExists(t, filepath.Join(root, ".git", "refs", "heads", "source"))
@@ -785,7 +831,8 @@ func TestUnbornRepositoryStagingBlocksInitialization(t *testing.T) {
 	require.Len(t, view.Adoption.Repository.Findings, 1)
 	finding := view.Adoption.Repository.Findings[0]
 	assert.Equal(t, "blocker", finding.Severity)
-	assert.Contains(t, finding.Detail, "Commit or unstage")
+	assert.Contains(t, finding.Detail, "Unstage files you want to keep")
+	assert.Contains(t, finding.Detail, "commit only documentation")
 	_, err = initInPlaceForTest(cp)
 	require.ErrorContains(t, err, finding.Detail)
 	assert.Equal(t, staged, adoptionTestGit(t, root, "ls-files", "--stage"))
@@ -906,6 +953,265 @@ func TestUnbornRepositoryRefusesConcurrentGitWork(t *testing.T) {
 			assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 		})
 	}
+}
+
+// TestInitOnExistingRepoGitAttributes locks existing-repo starter refusal,
+// direct HTTP conflict mapping, retry vs restart recovery, and external-edit
+// checks when inert local Git attribute rules block checkout.
+func TestInitOnExistingRepoGitAttributes(t *testing.T) {
+	t.Parallel()
+	newStarterRepo := func(t *testing.T, committed bool) (Options, string) {
+		t.Helper()
+		opts := inPlaceInitOptions(t)
+		opts.ObserveWorkspace = ObserveLocalWorkspace
+		opts.InitRunner = runInitWithRealGit
+		root := opts.WorkspaceDir
+		adoptionTestGit(t, root, "init", "--initial-branch=source")
+		if !committed {
+			return opts, ""
+		}
+		require.NoError(t, os.Mkdir(filepath.Join(root, "docs"), 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(root, "docs", "notes.md"), []byte("Notes"), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("Original"), 0o600))
+		adoptionTestGit(t, root, "add", "docs/notes.md", "README.md")
+		adoptionTestGit(t, root, "commit", "-m", "Documentation")
+		return opts, adoptionTestGit(t, root, "rev-parse", "HEAD")
+	}
+	postInitHTTP := func(t *testing.T, cp *ControlPlane, ownerID string) (int, goahttp.ErrorResponse) {
+		t.Helper()
+		handler := NewHTTPHandler(cp, func(*http.Request) (Principal, error) {
+			return Principal{ID: ownerID, CallerID: "guide", Kind: CallerGuide}, nil
+		})
+		req := httptest.NewRequest(http.MethodPost, "/workspace/init",
+			strings.NewReader(`{"dir":".","module_path":"example.com/shop"}`))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		var resp goahttp.ErrorResponse
+		if rec.Code != http.StatusOK {
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp), "body=%s", rec.Body.String())
+			t.Logf("POST /workspace/init -> HTTP %d (%s): %s", rec.Code, resp.Name, resp.Message)
+		}
+		return rec.Code, resp
+	}
+
+	for _, tc := range []struct {
+		name              string
+		committed         bool
+		viaHTTP           bool
+		untracked         bool
+		duringPreparation bool
+	}{
+		{name: "initial/unborn"},
+		{name: "initial/committed_http", committed: true, viaHTTP: true},
+		{name: "initial/untracked_attributes", untracked: true},
+		{name: "attributes_added_during_preparation", duringPreparation: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			opts, original := newStarterRepo(t, tc.committed)
+			root := opts.WorkspaceDir
+			var attrPath string
+			if tc.untracked {
+				attrPath = filepath.Join(root, ".gitattributes")
+				require.NoError(t, os.WriteFile(attrPath, []byte("docs/** linguist-documentation\n"), 0o600))
+			} else if !tc.duringPreparation {
+				attrPath = writeInertStarterAttributes(t, root)
+			}
+			var preparationCommands int
+			opts.InitRunner = func(ctx context.Context, dir, logPath string, args ...string) error {
+				preparationCommands++
+				if attrPath == "" {
+					attrPath = writeInertStarterAttributes(t, root)
+				}
+				return runInitWithRealGit(ctx, dir, logPath, args...)
+			}
+			cp := newControlPlane(t, opts)
+			if tc.viaHTTP {
+				code, resp := postInitHTTP(t, cp, opts.Team.Owner)
+				assert.Equal(t, http.StatusConflict, code)
+				assert.Equal(t, "conflict", resp.Name)
+				assert.Contains(t, resp.Message, "info/attributes")
+				assert.Contains(t, resp.Message, "Starter setup stopped before updating the branch.")
+				assert.Contains(t, resp.Message, "Run init_project again when ready.")
+				assert.NotContains(t, resp.Message, "and retry")
+			} else if tc.untracked {
+				_, err := initInPlaceForTest(cp)
+				require.True(t, isConflictError(err), "expected a starter conflict, got %v", err)
+				assert.ErrorContains(t, err, `untracked attributes file ".gitattributes"`)
+				assert.ErrorContains(t, err, "Move it out of the working tree.")
+				assert.ErrorContains(t, err, "Run init_project again when ready.")
+			} else {
+				_, err := initInPlaceForTest(cp)
+				assertStarterAttrConflict(
+					t, err,
+					"Starter setup stopped before updating the branch.",
+					"Run init_project again when ready.",
+				)
+			}
+			if tc.duringPreparation {
+				assert.Positive(t, preparationCommands)
+			} else {
+				assert.Zero(t, preparationCommands)
+			}
+			assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+			assert.NoFileExists(t, filepath.Join(root, "go.mod"))
+			if tc.committed {
+				assert.Equal(t, original, adoptionTestGit(t, root, "rev-parse", "HEAD"))
+			} else {
+				assert.NoFileExists(t, filepath.Join(root, ".git", "refs", "heads", "source"))
+				assert.Empty(t, adoptionTestGit(t, root, "ls-files", "--stage"))
+			}
+			require.NoError(t, cp.Close())
+			reopened := newControlPlane(t, opts)
+			require.NoError(t, os.Remove(attrPath))
+			if tc.viaHTTP {
+				code, _ := postInitHTTP(t, reopened, opts.Team.Owner)
+				assert.Equal(t, http.StatusOK, code)
+			} else {
+				_, err := initInPlaceForTest(reopened)
+				require.NoError(t, err)
+			}
+			assert.FileExists(t, filepath.Join(root, "go.mod"))
+			if tc.committed {
+				assert.Equal(t, original, adoptionTestGit(t, root, "rev-parse", "HEAD^"))
+				assert.Equal(t, "Notes", adoptionTestGit(t, root, "show", "HEAD:docs/notes.md"))
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		name           string
+		committed      bool
+		externalCommit bool
+	}{
+		{name: "late_after_wal/unborn"},
+		{name: "late_after_wal/committed", committed: true},
+		{name: "late_after_wal/committed_external_commit", committed: true, externalCommit: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			opts, original := newStarterRepo(t, tc.committed)
+			root := opts.WorkspaceDir
+			cp := newControlPlane(t, opts)
+			var attrPath string
+			cp.initStepHook = func(step string) {
+				if step == "after_wal" {
+					attrPath = writeInertStarterAttributes(t, root)
+				}
+			}
+			if tc.committed && !tc.externalCommit {
+				code, resp := postInitHTTP(t, cp, opts.Team.Owner)
+				require.NotEmpty(t, attrPath)
+				assert.Equal(t, http.StatusConflict, code)
+				assert.Equal(t, "conflict", resp.Name)
+				assert.Contains(t, resp.Message, "info/attributes")
+				assert.Contains(t, resp.Message, "Pending starter setup stopped before updating the branch.")
+				assert.Contains(t, resp.Message, "Restart Highbay to finish the pending setup")
+				assert.NotContains(t, resp.Message, "and retry")
+			} else {
+				_, err := initInPlaceForTest(cp)
+				require.NotEmpty(t, attrPath)
+				assertStarterAttrConflict(
+					t, err,
+					"Pending starter setup stopped before updating the branch.",
+					"Restart Highbay to finish the pending setup",
+				)
+			}
+			assert.NoFileExists(t, filepath.Join(root, "go.mod"))
+			if tc.committed && !tc.externalCommit {
+				assert.Equal(t, original, adoptionTestGit(t, root, "rev-parse", "HEAD"))
+				code, resp := postInitHTTP(t, cp, opts.Team.Owner)
+				assert.Equal(t, http.StatusConflict, code)
+				assert.Equal(t, "conflict", resp.Name)
+				assert.Contains(t, resp.Message, "pending starter setup")
+				assert.Contains(t, resp.Message, "only if the branch and its commit stay unchanged")
+				assert.Contains(t, resp.Message, "inspect the branch before continuing")
+			}
+			require.NoError(t, cp.Close())
+			assertStarterAttrConflict(
+				t, reopenStarterErr(t, opts),
+				"Pending starter setup stopped before updating the branch.",
+				"Restart Highbay to finish the pending setup",
+			)
+			require.NoError(t, os.Remove(attrPath))
+			if tc.externalCommit {
+				require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("User update"), 0o600))
+				adoptionTestGit(t, root, "add", "README.md")
+				adoptionTestGit(t, root, "commit", "-m", "User update")
+				userCommit := adoptionTestGit(t, root, "rev-parse", "HEAD")
+				var svc *goa.ServiceError
+				require.ErrorAs(t, reopenStarterErr(t, opts), &svc)
+				assert.Equal(t, "conflict", svc.GoaErrorName())
+				assert.Contains(t, svc.Message, "Git branch changed")
+				assert.Equal(t, userCommit, adoptionTestGit(t, root, "rev-parse", "HEAD"))
+				assert.Equal(t, "User update", adoptionTestGit(t, root, "show", "HEAD:README.md"))
+				assert.NoFileExists(t, filepath.Join(root, "go.mod"))
+				return
+			}
+			recovered := newControlPlane(t, opts)
+			final, present, err := recovered.readWorkspaceRecord()
+			require.NoError(t, err)
+			require.True(t, present)
+			assert.Nil(t, final.ExistingStarter)
+			assert.FileExists(t, filepath.Join(root, "go.mod"))
+			if tc.committed {
+				assert.Equal(t, original, adoptionTestGit(t, root, "rev-parse", "HEAD^"))
+			}
+		})
+	}
+
+	t.Run("preserves_non_attribute_errors", func(t *testing.T) {
+		t.Parallel()
+		other := errors.New("boom")
+		assert.Same(t, other, starterAttributeConflict(other, "ignored", "ignored"))
+		conflict := genhighbay.MakeConflict(errors.New("existing conflict"))
+		assert.Equal(t, conflict, starterAttributeConflict(conflict, "ignored", "ignored"))
+		mapped := starterAttributeConflict(
+			genhighbay.MakeMergeConflict(errors.New("shared refusal naming info/attributes.")),
+			"Starter setup stopped before updating the branch.",
+			"Run init_project again when ready.",
+		)
+		assertStarterAttrConflict(
+			t, mapped,
+			"Starter setup stopped before updating the branch.",
+			"Run init_project again when ready.",
+		)
+	})
+}
+
+// writeInertStarterAttributes writes an inert local Git attributes file inside
+// root/.git/info/attributes and returns its path.
+func writeInertStarterAttributes(t *testing.T, root string) string {
+	t.Helper()
+	attrPath := filepath.Join(root, ".git", "info", "attributes")
+	require.NoError(t, os.MkdirAll(filepath.Dir(attrPath), 0o700))
+	require.NoError(t, os.WriteFile(attrPath, []byte("# inert test attribute rule\n*.md text\n"), 0o600))
+	return attrPath
+}
+
+// reopenStarterErr reopens opts once and registers cleanup if startup succeeds.
+func reopenStarterErr(t *testing.T, opts Options) error {
+	t.Helper()
+	reopened, err := newControlPlaneFixture(opts)
+	if reopened != nil {
+		t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
+	}
+	return err
+}
+
+// assertStarterAttrConflict unwraps a direct or startup-joined conflict error
+// and checks that it preserves the attribute source alongside branch state and
+// the matching retry or restart recovery action.
+func assertStarterAttrConflict(t *testing.T, err error, branchState, nextAction string) {
+	t.Helper()
+	var svc *goa.ServiceError
+	require.ErrorAs(t, err, &svc, "expected conflict ServiceError, got: %v", err)
+	assert.Equal(t, "conflict", svc.GoaErrorName())
+	assert.Contains(t, svc.Message, "info/attributes")
+	assert.Contains(t, svc.Message, branchState)
+	assert.Contains(t, svc.Message, nextAction)
+	assert.NotContains(t, svc.Message, "and retry")
 }
 
 // runInitWithRealGit exercises starter staging and publication with actual

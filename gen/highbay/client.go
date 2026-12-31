@@ -689,7 +689,7 @@ func (c *Client) HandOverModelSettings(ctx context.Context, p *HandOverModelSett
 
 // InitProject calls the "init_project" endpoint of the "highbay" service.
 // InitProject may return the following errors:
-//   - "conflict" (type *goa.ServiceError): The workspace or target directory is already initialized.
+//   - "conflict" (type *goa.ServiceError): The workspace already holds a project, a pending starter setup, or durable work based on it; the target directory or an existing path cannot be preserved; or repository attribute rules or concurrent branch or working-tree changes stopped starter setup.
 //   - "unprocessable" (type *goa.ServiceError): The module path or child directory name is invalid.
 //   - "not_implemented" (type *goa.ServiceError): This control plane has no exact Highbay module version configured for starter generation.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

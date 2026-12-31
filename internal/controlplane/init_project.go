@@ -176,11 +176,19 @@ func (c *ControlPlane) InitProject(
 			c.activeWorkspaceDir,
 		))
 	}
-	_, hasRecord, err := c.readWorkspaceRecord()
+	wf, hasRecord, err := c.readWorkspaceRecord()
 	if err != nil {
 		return nil, failInitFault(span, "read workspace.json failed", err)
 	}
 	if hasRecord {
+		if wf.ExistingStarter != nil {
+			recordInitRefused(span, "pending_starter_setup")
+			return nil, genhighbay.MakeConflict(fmt.Errorf(
+				"workspace %s has a pending starter setup. Follow any recovery instructions already shown. %s "+
+					"If the branch or its commit has changed, inspect the branch before continuing.",
+				c.initialWorkspaceRoot, restartPendingStarter,
+			))
+		}
 		recordInitRefused(span, "already_initialized")
 		return nil, genhighbay.MakeConflict(fmt.Errorf(
 			"workspace %s is already initialized at %s",
@@ -209,12 +217,14 @@ func (c *ControlPlane) InitProject(
 	}()
 
 	existing, err := inspectExistingStarter(initCtx, c.initialWorkspaceRoot, targetBase, workspaceFD, c.initialWorkspaceDev)
+	refusalReason := "existing_repository_conflict"
 	if err == nil && existing == nil {
 		err = checkWorkspaceUninitialized(initCtx, workspaceFD, c.initialWorkspaceRoot, targetBase)
+		refusalReason = "already_initialized"
 	}
 	if err != nil {
 		if isConflictError(err) {
-			recordInitRefused(span, "already_initialized")
+			recordInitRefused(span, refusalReason)
 			return nil, err
 		}
 		return nil, failInitFault(span, "check workspace uninitialized failed", err)
@@ -400,6 +410,7 @@ func (c *ControlPlane) InitProject(
 		commit, err := c.publishExistingStarter(initCtx, workspaceFD, stageParentFD, stageFD,
 			stageParentDir, stageName, stageDev, stageIno, liveVolID, wsToken, initialCommit, *existing)
 		if isConflictError(err) {
+			recordInitRefused(span, "starter_publication_conflict")
 			return nil, err
 		}
 		if err != nil {
