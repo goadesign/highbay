@@ -13955,6 +13955,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
             className: "mdl-viewer",
             "data-stub-name-only": String(Boolean(props.nameOnly)),
             "data-stub-view": props.viewKey,
+            "data-stub-highlighted": props.highlightedKeys ? [...props.highlightedKeys].sort().join(",") : "",
           })
         ),
       };
@@ -14030,6 +14031,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     viewKey: "services",
     snapshot: snapshotBase,
     diffMarks: { api: "added", db: "changed" },
+    highlightedKeys: new Set(["operator", "api", "db"]),
     address: addr,
     onNavigate: () => {},
   }));
@@ -14046,19 +14048,32 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.ok(fullHtml.includes("+ Added"), "legend must include visible Added diff mark");
   assert.ok(fullHtml.includes("~ Changed"), "legend must include visible Changed diff mark");
   assert.equal(fullHtml.includes("Removed"), false, "legend must omit absent Removed diff mark");
-
+  assert.ok(fullHtml.includes('data-stub-highlighted="operator"'),
+    "mixed flow highlight and diff marks must keep blue highlight only on unchanged items without painting over green/amber diffs");
   const embeddedHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
     scope: "Preview",
     viewKey: "services",
     embedded: true,
     snapshot: snapshotBase,
-    diffMarks: { api: "added" },
+    diffMarks: { mailer: "added", api: "changed", db: "removed" },
+    proposed: { elements: [{ key: "mailer", name: "Mailer", kind: "container" }], relationships: [] },
     address: addr,
     onNavigate: () => {},
   }));
+  assert.deepEqual([...embeddedHtml.matchAll(/data-model-mark="(\w+)".*?stroke-dasharray="([^"]+)"/g)].map((mark) => mark.slice(1)),
+    [["added", "4 2.5"], ["changed", "4.5 2.25"], ["removed", "1.5 2"]], "the key draws each mark's line as the picture does");
   assert.equal(embeddedHtml.includes('data-model-compact="true"'), false, "embedded spatial diagram starts with full details");
   assert.ok(embeddedHtml.includes('data-embedded="true"'), "embedded diagram must set data-embedded");
   assert.equal(embeddedHtml.includes("Calls"), true, "embedded preview legend includes Calls arrow when edges exist");
+
+  // Model leaves an option's changes out of the file, but a revised design's own changes are in it.
+  for (const [proposed, label] of [[{ elements: [], relationships: [] }, "Download SVG without proposed changes"], [undefined, "Download SVG"]]) {
+    const changedHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
+      scope: "Changed", viewKey: "services", snapshot: snapshotBase, diffMarks: { api: "changed" }, proposed,
+      address: addr, onNavigate: () => {},
+    }));
+    assert.ok(changedHtml.includes(`>${label}</button>`), `the download says ${label}`);
+  }
 
   const seqHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
     scope: "Sequence",
@@ -14068,7 +14083,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     address: addr,
     onNavigate: () => {},
   }));
-  assert.equal(seqHtml.includes('class="model-legend"'), false, "sequence diagram must omit spatial legend");
+  assert.equal(seqHtml.includes('class="model-legend-space"'), false, "sequence diagram must omit spatial legend");
 
   // 2. TerminalPane renders escape hint inside its single top label bar with no duplicate Close button.
   const termHtml = renderToStaticMarkup(React.createElement(TerminalPane, {
@@ -18009,11 +18024,15 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.equal(noChangePreview.hasStructuralImpact, false, "no_structural_change option has no structural delta overlay");
   assert.equal(noChangePreview.viewKey, "view-core");
   assert.equal(noChangePreview.architectureViewKey, "view-core");
+  assert.ok(noChangePreview.highlightedKeys.has("svc-orders"),
+    "no_structural_change keeps blue context highlight on the decision's owning service");
 
   const deltaPreview = deltasMod.buildDecisionDiagramPreview(snap, decision, decision.options[1]);
   assert.equal(deltaPreview.hasStructuralImpact, true, "option with deltas reports structural impact");
   assert.equal(deltaPreview.viewKey, "view-billing", "preview uses the server-derived option diagram_view_key");
-  assert.equal(deltaPreview.architectureViewKey, "view-billing", "Open full Architecture picks the real view covering all existing endpoints");
+  assert.equal(deltaPreview.architectureViewKey, "view-billing", "Open Architecture picks the real view covering all existing endpoints");
+  assert.equal(deltaPreview.highlightedKeys.size, 0,
+    "structural delta previews omit highlightedKeys so blue highlight never paints over green/amber/red diff marks");
   assert.ok(deltaPreview.proposed.elements.some((el) => el.key === "svc-retry-worker"), "adds_container creates proposed element");
   assert.ok(deltaPreview.proposed.elements.some((el) => el.key === "stream-payment-failed"), "adds_stream creates proposed stream element");
   assert.ok(deltaPreview.proposed.relationships.some((rel) => rel.sourceKey === "svc-orders" && rel.destinationKey === "svc-retry-worker"),
@@ -18023,6 +18042,14 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.equal(deltaPreview.diffMarks["svc-orders"], "changed", "adds_confirmation marks owning container as changed");
   assert.ok(deltaPreview.impactLines.some((line) => line.includes("Adds background retry worker")));
   assert.ok(deltaPreview.impactLines.some((line) => line.includes("Charge customer card")));
+  const authored = ["Adds Audit service.", "Order API calls Audit", "Order API calls Audit"];
+  assert.deepEqual([...deltasMod.buildDecisionDiagramPreview(snap, decision, {
+    ...decision.options[1], diagram_view_key: "view-core", deltas: [
+      { op: "adds_container", target: "svc-audit", summary: authored[0] },
+      { op: "adds_call", target: "svc-orders", detail: "svc-audit", operation: "RecordAudit", summary: authored[1] },
+      { op: "adds_call", target: "svc-orders", detail: "svc-audit", operation: "RetryAudit", summary: authored[2] },
+    ],
+  }).impactLines], authored, "the author's summaries appear exactly as written, without an added system or method");
 
   // A new box belongs to the system the server names on the option's diagram_view_key,
   // even when proposal_view_key is absent (Story-only proposal). An added outside system
@@ -18057,7 +18084,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     architectureViewKey: "view-billing",
     parents: { "svc-retry-worker": "sys-1", "stream-payment-failed": "sys-1", "ext-mail": null },
     unspecified: [],
-  }, "Story-only option preserves known owner even when proposal_view_key is absent, and Open full Architecture stays on a real view");
+  }, "Story-only option preserves known owner even when proposal_view_key is absent, and Open Architecture stays on a real view");
   assert.deepEqual(
     { parents: owners(undefined).parents, unspecified: owners(undefined).unspecified },
     unowned,
@@ -18089,7 +18116,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       deltas: [{ op: "adds_container", target: "svc-mailer", container_kind: "service" }],
     },
   );
-  assert.equal(isolatedInOrders.architectureViewKey, "view-core", "Open full Architecture prefers the owning system's real Services view");
+  assert.equal(isolatedInOrders.architectureViewKey, "view-core", "Open Architecture prefers the owning system's real Services view");
   assert.deepEqual(
     owners(undefined, { ...withOutside, deltas: [{ op: "adds_container", target: "svc-mailer", container_kind: "service" }] }).unspecified,
     ["This preview can’t show which system Mailer belongs to."],
@@ -18111,7 +18138,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       deltas: [{ op: "adds_call", target: "svc-orders", detail: "svc-missing" }],
     },
   );
-  assert.equal(missingEndpoint.architectureViewKey, undefined, "Open full Architecture is omitted when Architecture has no views");
+  assert.equal(missingEndpoint.architectureViewKey, undefined, "Open Architecture is omitted when Architecture has no views");
   assert.ok(
     missingEndpoint.impactLines.some((line) => line.includes("This preview can’t draw the call from Orders API to Missing because Missing isn’t in the model yet.")),
     "missing call endpoint produces an explicit preview message instead of silent omission",
@@ -18407,7 +18434,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     decision: snap.decisions[0],
     option: { ...snap.decisions[0].options[1], diagram_view_key: "highbay-option-deadbeef" },
     questionFlow: snap.flows[0],
-    narrow: true,
+    inSheet: true,
     previewOpen: true,
     onClosePreview: () => {},
     designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
@@ -18417,24 +18444,43 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.ok(
     mobilePreviewHtml.includes('id="workspace-decision-preview"') &&
     mobilePreviewHtml.includes('data-variant="sheet"') &&
-    mobilePreviewHtml.includes("Back to flow") &&
+    mobilePreviewHtml.includes('data-pane="sheet"') &&
+    !mobilePreviewHtml.includes("Back to flow") &&
+    mobilePreviewHtml.split(">Close</button>").length === 2 &&
     mobilePreviewHtml.includes('data-stub-view="highbay-option-deadbeef"') &&
     mobilePreviewHtml.includes("diagram=view-billing") &&
     !mobilePreviewHtml.includes("diagram=highbay-option-deadbeef"),
-    "DecisionImpactRail previews the option view in a top-layer sheet and Open full Architecture links to a real Architecture view",
+    "DecisionImpactRail previews the option view in a top-layer sheet with one way to close it, and Open Architecture links to a real Architecture view",
+  );
+  const desktopPreviewHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionImpactRail, {
+    snapshot: { ...snap, model_json: JSON.stringify(previewOnlyModel) },
+    decision: snap.decisions[0],
+    option: { ...snap.decisions[0].options[1], diagram_view_key: "highbay-option-deadbeef" },
+    questionFlow: snap.flows[0],
+    inSheet: false,
+    previewOpen: true,
+    onClosePreview: () => {},
+    designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    onNavigate: () => {},
+    fallback: null,
+  }));
+  assert.ok(
+    desktopPreviewHtml.includes('data-preview="decision"') && desktopPreviewHtml.includes('data-pane="rail"') &&
+    desktopPreviewHtml.includes('class="ui-diagram-embedded-action"') && desktopPreviewHtml.includes("Open Architecture"),
+    "Desktop DecisionImpactRail uses the flex rail preview framing layout with embedded Open Architecture action",
   );
 
   // A change with no place in the diagram opens in the same panel, in words.
-  for (const narrow of [false, true]) {
+  for (const inSheet of [false, true]) {
     const wordsOnly = renderToStaticMarkup(React.createElement(stepperMod.DecisionImpactRail, {
       snapshot: snap, decision: snap.decisions[0],
       option: { ...snap.decisions[0].options[1], diagram_view_key: undefined, deltas: [{ op: "adds_confirmation", target: "step-charge" }] },
-      questionFlow: snap.flows[0], narrow, previewOpen: true, onClosePreview: () => {}, onNavigate: () => {}, fallback: null,
+      questionFlow: snap.flows[0], inSheet, previewOpen: true, onClosePreview: () => {}, onNavigate: () => {}, fallback: null,
       designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
     }));
     assert.ok(wordsOnly.includes("Asks for confirmation before “Charge customer card”") && !wordsOnly.includes("data-stub-view")
-      && !wordsOnly.includes("Open full Architecture"), `words-only changes open without a diagram or its link (narrow: ${narrow})`);
-    assert.ok(wordsOnly.includes(narrow ? 'data-variant="center"' : "Back to flow"), "words alone use the small dialog on a phone");
+      && !wordsOnly.includes("Open Architecture"), `words-only changes open without a diagram or its link (in sheet: ${inSheet})`);
+    assert.ok(wordsOnly.includes(inSheet ? 'data-variant="center"' : "Back to flow"), "words alone use the small dialog on a phone");
   }
 
   // 5. ProposalView uses the shared overview frame with lifted DesignStudioHeader and calm Independent review modal action.
@@ -26041,6 +26087,97 @@ test("Project channel and live workspace rows preserve reading and focus", async
       assert.equal(uBtn("Withdraw request").disabled, true, "lasting unavailability disables DesignUpdates natively");
     });
 
+    await t.test("Escape closes a maximized option diagram, then its preview, wherever focus is", (escapeTest) => {
+      const { DecisionImpactRail } = bundleModule("src/features/proposal/decision-stepper.tsx", {
+        ...domGlobals, MutationObserver: dom.window.MutationObserver,
+        SVGGraphicsElement: dom.window.SVGGraphicsElement, SVGSVGElement: dom.window.SVGSVGElement,
+      });
+      const snapshot = {
+        change_id: "chg-1", model_json: JSON.stringify({
+          model: { softwareSystems: [{ id: "sys", name: "Orders", containers: [{ id: "api", name: "Order API" }] }] },
+          views: { containerViews: [{ key: "opt", softwareSystemId: "sys", elements: [{ id: "api" }] }] },
+        }),
+        services_views: [], system_context_views: [], landscape_views: [], flows: [], areas: [], service_contracts: [],
+      };
+      const option = {
+        label: "Add Mailer", in_draft: false, no_structural_change: false, diagram_view_key: "opt",
+        deltas: [{ op: "adds_container", target: "mailer", container_kind: "service" }],
+      };
+      function Harness() {
+        const [open, setOpen] = React.useState(true);
+        return React.createElement("div", null,
+          React.createElement("textarea", { id: "answer", onKeyDown: (event) => {
+            if (event.key === "Escape" && event.target.value !== "") event.preventDefault();
+          } }),
+          React.createElement(DecisionImpactRail, {
+            snapshot, option, decision: { key: "d", prompt: "Which?", options: [option] }, questionFlow: undefined, inSheet: false,
+            previewOpen: open, onClosePreview: () => setOpen(false),
+            designAddress: (design) => ({ kind: "change", id: "chg-1", proposal: { revision: "r1", design } }),
+            onNavigate: () => {}, fallback: React.createElement("p", { id: "flow" }, "The flow"),
+          }));
+      }
+      React.act(() => root.render(React.createElement(Harness, { key: "escape-layers" })));
+      const answer = host.querySelector("#answer");
+      escapeTest.after(() => React.act(() => answer.blur()));
+      const pressEscape = () => React.act(() => {
+        answer.focus();
+        answer.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      });
+      React.act(() => host.querySelector('[aria-label="Maximize diagram"]').click());
+      assert.ok(host.querySelector('[data-maximized="true"]') !== null, "the option diagram opens maximized");
+      assert.ok(host.querySelector('[data-maximized="true"] [data-control-strip="true"]') !== null, "the maximized preview keeps its controls below the drawing");
+      assert.ok(host.querySelector('[data-control-strip="true"] > .model-legend-space') !== null, "the maximized key shares the row of the controls");
+      assert.match(host.querySelector(".ui-diagram-head").textContent, /Download SVG without proposed changes/,
+        "the download says that the file leaves out the proposal");
+      pressEscape();
+      assert.ok(host.querySelector('[data-maximized="true"]') === null, "Escape restores the diagram first");
+      assert.ok(host.querySelector("#flow") === null, "restoring the diagram keeps the preview open");
+      answer.value = "draft";
+      pressEscape();
+      assert.ok(host.querySelector("#flow") === null, "a control that uses Escape keeps the preview open");
+      answer.value = "";
+      pressEscape();
+      assert.ok(host.querySelector("#flow") !== null, "the next Escape returns to the flow");
+    });
+
+    await t.test("a preview that needs more than the rail leaves it", () => {
+      const sizes = { scrollHeight: 520, clientHeight: 400, scrollWidth: 280, clientWidth: 280 };
+      const resized = [];
+      const { DecisionImpactRail } = bundleModule("src/features/proposal/decision-stepper.tsx", {
+        ...domGlobals, ResizeObserver: class { constructor(report) { resized.push(report); } observe() {} disconnect() {} },
+      });
+      const measured = Object.keys(sizes).map((name) => [name, Object.getOwnPropertyDescriptor(dom.window.Element.prototype, name)]);
+      for (const [name] of measured) {
+        Object.defineProperty(dom.window.Element.prototype, name, {
+          configurable: true, get() { return this.dataset?.preview === "decision" ? sizes[name] : 0; },
+        });
+      }
+      try {
+        const option = { label: "Ask", in_draft: false, no_structural_change: false, deltas: [{ op: "adds_confirmation", target: "x", summary: "Asks first." }] };
+        const left = [];
+        const show = (key) => React.act(() => root.render(React.createElement(DecisionImpactRail, {
+          key, snapshot: { change_id: "chg-1", model_json: "{}", services_views: [], system_context_views: [], landscape_views: [], flows: [], areas: [] },
+          option, decision: { key: "d", prompt: "Which?", options: [option] }, questionFlow: undefined, inSheet: false,
+          previewOpen: true, onClosePreview: () => {}, onLeaveRail: (reading) => left.push(reading), onNavigate: () => {}, fallback: null,
+          designAddress: (design) => ({ kind: "change", id: "chg-1", proposal: { revision: "r1", design } }),
+        })));
+        show("too-tall");
+        assert.deepEqual(left.splice(0), [true], "a preview that opens without room goes straight to the sheet");
+        sizes.scrollHeight = 400;
+        show("fits");
+        assert.deepEqual(left, [], "a preview that fits stays beside the question");
+        sizes.scrollWidth = 320;
+        dom.window.document.activeElement?.blur();
+        React.act(() => resized.at(-1)());
+        assert.deepEqual(left.splice(0), [false], "losing room reports a person who is working elsewhere");
+        host.querySelector(".decision-rail-head button").focus();
+        React.act(() => resized.at(-1)());
+        assert.deepEqual(left, [true], "losing room reports a person who is reading the preview");
+      } finally {
+        for (const [name, descriptor] of measured) Object.defineProperty(dom.window.Element.prototype, name, descriptor);
+      }
+    });
+
     await t.test("DetailPane opens beside the work: heading focus, Escape closes, focus returns to the opener", () => {
       const { DetailPane } = bundleModule("src/ui/detail-pane.tsx", domGlobals);
       const pressEscape = () => React.act(() => {
@@ -26387,6 +26524,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
       CSS: { escape: (key) => key },
       SVGSVGElement: window.SVGSVGElement,
       SVGGraphicsElement: window.SVGElement,
+      getComputedStyle: window.getComputedStyle.bind(window),
       navigator: { platform: "MacIntel" },
       require(name) {
         if (name === "react") return React;
@@ -26461,6 +26599,159 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   node("pickup").classList.add("selected");
   assert.equal(layoutMod.newDiagramInteractionMark(layoutMod.diagramInteractionMarks(stage), diffOnly), node("pickup"),
     "selecting an already marked change still reveals that service");
+
+  // Embedded option preview framing: call-only across two systems (Orders -> Archive),
+  // duplicate system names spread-out multi-additions,
+  // and long service names keeping >= 12px labels without shrinking when natural scale fits.
+  const pHost = window.document.createElement("div");
+  pHost.innerHTML = `<div id="pstage" data-embedded="true"><div id="pscroll"><svg><g class="zoom">
+    <g class="groups">
+      <g id="g1-sys-billing" class="group" data-box="0 0 360 280">
+        <rect data-box="0 0 360 280"></rect>
+        <text data-box="16 24 54 20" style="font-size:20px">Core</text>
+      </g>
+      <g id="g1-sys-orders" class="group" data-box="400 0 1160 280">
+        <rect data-box="400 0 1160 280"></rect>
+        <text data-box="416 24 54 20" style="font-size:20px">Core</text>
+      </g>
+    </g>
+    <g class="nodes">
+      <g id="g1-billing_api" class="node" data-box="40 100 180 120">
+        <text data-field="name" data-box="70 140 120 22" style="font-size:22px">Billing API</text>
+      </g>
+      <g id="g1-order_api" class="node" data-box="420 100 180 120">
+        <text data-field="name" data-box="450 140 120 22" style="font-size:22px">Order API</text>
+      </g>
+      <g id="g1-proposed:notifier" class="node mdl-proposed" data-box="650 100 210 120">
+        <text data-field="name" data-box="690 140 120 22" style="font-size:22px">Notifier</text>
+      </g>
+      <g id="g1-proposed:relay" class="node mdl-proposed" data-box="1320 100 220 120">
+        <text data-field="name" data-box="1360 140 120 22" style="font-size:22px">Webhook Relay</text>
+      </g>
+    </g>
+    <g class="mdl-overlays">
+      <g class="mdl-badge" data-node="proposed:notifier" data-box="654 86 64 20"></g>
+      <g class="mdl-badge" data-node="proposed:relay" data-box="1324 86 64 20"></g>
+    </g>
+    <g class="edges"></g>
+  </g></svg></div></div>`;
+  const pStage = pHost.querySelector("#pstage");
+  const pScroll = pHost.querySelector("#pscroll");
+  const pDrawing = pStage.querySelector("g.zoom");
+  Object.defineProperties(pStage, { clientWidth: { value: 356 }, clientHeight: { value: 260 } });
+  Object.defineProperties(pScroll, { clientWidth: { value: 356 }, clientHeight: { value: 260 } });
+  pDrawing.getBBox = () => ({ x: 0, y: 0, width: 1600, height: 400 });
+  pDrawing.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+  const setProposalBoxes = (root) => {
+    for (const el of root.querySelectorAll("[data-box]")) {
+      const [l, t, w, h] = el.getAttribute("data-box").split(" ").map(Number);
+      el.getBoundingClientRect = () => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h });
+      el.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+    }
+  };
+  setProposalBoxes(pStage);
+  // 1. Multiple spread-out additions + duplicate "Core" system labels:
+  layoutMod.fitDiagramCentered(pStage, pScroll, { fit: () => assert.fail("expected scrollable SVG") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const [tx1, ty1, sc1] = pDrawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+  assert.ok(sc1 >= 0.6, `multiple additions must keep readable scale, got ${sc1}`);
+  assert.ok(tx1 + 416 * sc1 - pScroll.scrollLeft >= 0 && tx1 + 70 * sc1 - pScroll.scrollLeft < 0,
+    "same label in two systems must frame only the boundary drawn around the change");
+  assert.ok(tx1 + 650 * sc1 - pScroll.scrollLeft >= 0 && tx1 + 860 * sc1 - pScroll.scrollLeft <= 356 &&
+    ty1 + 86 * sc1 - pScroll.scrollTop >= 0 && ty1 + 220 * sc1 - pScroll.scrollTop <= 260,
+    "multiple additions must keep the primary added service and badge inside the viewport");
+
+  // 2. Long service name exceeding stage width keeps labels >= 12px and centers the label.
+  const notifEl = pStage.querySelector("#g1-proposed\\:notifier");
+  notifEl.setAttribute("data-box", "650 100 560 140");
+  notifEl.querySelector("text").setAttribute("data-box", "670 140 310 22");
+  notifEl.querySelector("text").textContent = "Order Confirmation Notification Dispatcher";
+  setProposalBoxes(pStage);
+  layoutMod.fitDiagramCentered(pStage, pScroll, { fit: () => assert.fail("expected scrollable SVG") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const [tx2, , sc2] = pDrawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+  assert.ok(sc2 * 20 >= 12, `long name must keep labels >= 12px, got ${(sc2 * 20).toFixed(2)}px`);
+  assert.ok(tx2 + 670 * sc2 - pScroll.scrollLeft >= 0 && tx2 + 980 * sc2 - pScroll.scrollLeft <= 356,
+    "long service name must keep the added label visible without crowding out the change");
+
+  // 3. Call-only cross-system preview (Order API in Orders -> Archive Store in Archive):
+  //    frames BOTH endpoints, BOTH owner titles, and the full call edge without scrolling on 1440x900 rail.
+  const cHost = window.document.createElement("div");
+  cHost.innerHTML = `<div id="cstage" data-embedded="true"><div id="cscroll"><svg><g class="zoom">
+    <g class="groups">
+      <g id="g2-sys-orders" class="group" data-box="0 0 380 220">
+        <rect data-box="0 0 380 220"></rect>
+        <text data-box="16 24 68 20" style="font-size:20px">Orders</text>
+      </g>
+      <g id="g2-sys-archive" class="group" data-box="0 360 380 220">
+        <rect data-box="0 360 380 220"></rect>
+        <text data-box="16 384 72 20" style="font-size:20px">Archive</text>
+      </g>
+    </g>
+    <g class="nodes">
+      <g id="g2-order_api" class="node" data-box="60 70 260 120">
+        <text data-field="name" data-box="120 120 120 24" style="font-size:24px">Order API</text>
+      </g>
+      <g id="g2-archive_store" class="node" data-box="60 430 260 120">
+        <text data-field="name" data-box="110 480 150 24" style="font-size:24px">Archive Store</text>
+        <text data-box="150 510 70 16" style="font-size:16px">[Service]</text>
+      </g>
+    </g>
+    <g class="edges">
+      <g id="g2-proposed:call" class="edge mdl-proposed mdl-diff-added" data-from="order_api" data-to="archive_store" data-box="110 190 180 240">
+        <text data-field="label" data-box="110 290 180 18" style="font-size:18px">Writes archive record</text>
+      </g>
+    </g>
+  </g></svg></div></div>`;
+  const cStage = cHost.querySelector("#cstage");
+  const cScroll = cHost.querySelector("#cscroll");
+  const cDrawing = cStage.querySelector("g.zoom");
+  let cHeight = 460;
+  for (const frame of [cStage, cScroll]) {
+    Object.defineProperties(frame, { clientWidth: { value: 520 }, clientHeight: { get: () => cHeight } });
+  }
+  cDrawing.getBBox = () => ({ x: 0, y: 0, width: 380, height: 580 });
+  cDrawing.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+  setProposalBoxes(cStage);
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const [, cty, cscale] = cDrawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+  assert.ok(cscale * 18 >= 12 && cscale <= layoutMod.C4_READING_SCALE,
+    `call-only cross-system preview must use comfortable reading scale >= 12px, got scale=${cscale} (${(cscale * 18).toFixed(1)}px)`);
+  assert.equal(cStage.dataset.scrollY, undefined, "Order API -> Archive Store fits vertically without scrolling on desktop rail");
+  assert.ok(cty + 24 * cscale >= 0 && cty + 550 * cscale <= 460,
+    "Orders title, Order API, call arrow, Archive title, and Archive Store all sit cleanly inside the desktop viewport");
+  // At the least height it asks for, both names, the call's text and the type under the lower name stay in view.
+  cHeight = layoutMod.changeReadingHeight(cStage, cDrawing, cDrawing.getBBox());
+  assert.ok(cHeight < 300, `the least height keeps the smallest readable scale, got ${cHeight}`);
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const [, shortTy, shortScale] = cDrawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+  const shortY = (y) => shortTy + y * shortScale - cScroll.scrollTop;
+  assert.ok(shortScale * 18 >= 12 && shortY(120) >= 0 && shortY(526) <= cHeight,
+    `the call reads from ${shortY(120)} to ${shortY(526)} in ${cHeight}px`);
+  cHeight = 460;
+  cStage.querySelector(".mdl-proposed").classList.remove("mdl-proposed", "mdl-diff-added");
+  cDrawing.getBBox = () => ({ x: 0, y: -60, width: 380, height: 640 });
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  assert.equal(layoutMod.changeReadingHeight(cStage, cDrawing, cDrawing.getBBox()), undefined, "without a change the drawing asks for no height");
+  assert.equal(cStage.dataset.scrollY, undefined, "a preview that changes nothing in the drawing still opens on all of it when it fits");
+
+  // 4. Focus-outline clearance stays locked on sticky rails and inset on embedded Maximize control.
+  for (const [sheet, selector] of [
+    ["overview.css", ".overview-pane"],
+    ["design-doc.css", ".doc-nav"],
+    ["flows.css", ".fl-rail"],
+    ["contracts.css", ".ct-rail"],
+  ]) {
+    const css = fs.readFileSync(path.join(dirname, "src/styles", sheet), "utf8");
+    assert.ok(css.includes(`${selector} {`) && css.includes("padding: 5px") && css.includes("margin: -5px"),
+      `${sheet} must preserve shared focus clearance on ${selector}`);
+  }
+  const diagramCSS = fs.readFileSync(path.join(dirname, "src/styles/diagram.css"), "utf8");
+  assert.ok(diagramCSS.includes(".ui-diagram-expand .ui-button:focus-visible") && diagramCSS.includes("outline-offset: -2px"),
+    "diagram.css must keep Maximize focus outline inset inside the clipped diagram stage");
   window.close();
   const firstSequenceExchange = {
     focus: { x: 310, y: 75, width: 230, height: 38 },
@@ -31509,7 +31800,7 @@ async function renderInspectComponent(entry, exportName, props, options = {}) {
               "data-view-key": viewerProps.viewKey ?? "",
               "data-layout": viewerProps.layoutJson ?? "",
               onClick: () => viewerProps.onSelect?.("orders-container"),
-            }, React.createElement("div", { className: "mdl-zoom" }));
+            }, options.undrawn ? null : React.createElement("div", { className: "mdl-zoom" }));
           }),
         };
       }
@@ -31518,18 +31809,20 @@ async function renderInspectComponent(entry, exportName, props, options = {}) {
     AbortController, document: dom.window.document, URL, URLSearchParams, console, process,
     queueMicrotask, setTimeout, clearTimeout, setInterval, clearInterval,
     navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement,
-    HTMLFormElement: dom.window.HTMLFormElement, SVGElement: dom.window.SVGElement, SVGGraphicsElement: dom.window.SVGGraphicsElement, SVGSVGElement: dom.window.SVGSVGElement,
+    HTMLFormElement: dom.window.HTMLFormElement, SVGElement: dom.window.SVGElement,
+    SVGGraphicsElement: dom.window.SVGGraphicsElement, SVGSVGElement: dom.window.SVGSVGElement,
     DocumentFragment: dom.window.DocumentFragment, MutationObserver: dom.window.MutationObserver,
     Event: dom.window.Event, CustomEvent: dom.window.CustomEvent,
     KeyboardEvent: dom.window.KeyboardEvent, MouseEvent: dom.window.MouseEvent,
     HTMLInputElement: dom.window.HTMLInputElement, HTMLButtonElement: dom.window.HTMLButtonElement,
     HTMLSelectElement: dom.window.HTMLSelectElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
+    CSS: { escape: (key) => key },
     getComputedStyle: dom.window.getComputedStyle?.bind(dom.window),
     Element: dom.window.Element, Node: dom.window.Node,
     requestAnimationFrame: (fn) => setTimeout(fn, 0), cancelAnimationFrame: (id) => clearTimeout(id),
     localStorage: dom.window.localStorage,
     matchMedia: dom.window.matchMedia?.bind(dom.window),
-    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    ResizeObserver: options.ResizeObserver ?? class { observe() {} unobserve() {} disconnect() {} },
     window: dom.window,
   });
   const component = module.exports[exportName];
@@ -32496,6 +32789,36 @@ test("the reload warning says when a diagram arrangement would be lost", async (
       assert.equal(dialog.textContent.split(lost).length - 1, warns ? 1 : 0, "the dialog repeats the loss");
     } finally { await cleanup(); }
   }
+});
+
+// A sheet opens before its first resize event. The viewer fits its own drawing
+// on that event, at a scale that can be too small to read.
+test("a diagram in an opening sheet keeps the page's readable view", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  const observers = [];
+  const { rootElement, cleanup } = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", {
+    scope: "Option impact preview", viewKey: "services", embedded: true, address: () => ({ kind: "project-design" }), onNavigate: () => {},
+    snapshot: { model_json: "{}", service_contracts: [], request_revision: "", head_commit: "a".repeat(40) },
+  }, {
+    undrawn: true,
+    ResizeObserver: class { constructor(report) { observers.push(report); } observe() {} unobserve() {} disconnect() {} },
+  });
+  try {
+    const document = rootElement.ownerDocument;
+    const viewer = rootElement.querySelector(".mdl-viewer");
+    for (const frame of [viewer.closest(".ui-design-diagram-stage"), viewer.closest(".ui-diagram-scroll")]) {
+      Object.defineProperties(frame, { clientWidth: { value: 352 }, clientHeight: { value: 464 } });
+    }
+    const drawn = document.createElement("template");
+    drawn.innerHTML = '<div class="mdl-zoom"></div><svg><g class="zoom"><g class="node"><text data-field="name">Intake</text></g></g></svg>';
+    const drawing = drawn.content.querySelector("g.zoom");
+    drawing.getBBox = () => ({ x: 40, y: 27, width: 280, height: 504 });
+    for (const part of [drawing, drawn.content.querySelector("text")]) part.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+    await act(async () => viewer.append(drawn.content));
+    drawing.setAttribute("transform", "translate(66, 34) scale(0.6)");
+    await act(async () => { for (const report of [...observers]) report(); });
+    assert.match(drawing.getAttribute("transform"), /scale\(0\.78\)$/, "the drawing opened at the viewer's own scale");
+  } finally { await cleanup(); }
 });
 
 test("contracts empty line follows whether the design was checked", async () => {

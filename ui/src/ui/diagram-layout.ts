@@ -3,6 +3,9 @@ import type { ModelViewerHandle } from "@goadesign/model-viewer";
 
 export const SEQUENCE_READING_SCALE = 0.75;
 export const C4_READING_SCALE = 0.78;
+export const READABLE_LABEL_SIZE = 12;
+
+const EMBEDDED_PADDING = 6;
 
 export interface DiagramBox {
   x: number;
@@ -16,6 +19,9 @@ export interface DiagramBox {
 interface DiagramReadingArea {
   focus: DiagramBox;
   context: DiagramBox;
+  // scale overrides C4_READING_SCALE only when an embedded proposal preview
+  // steps down within the measured readable label range to fit change + owner.
+  scale?: number;
 }
 
 // SpatialConnection ranks a call by the intact endpoints and names it can show.
@@ -79,10 +85,10 @@ function clampFittedOffset(offset: number, minimum: number, maximum: number): nu
   return maximum < minimum ? (minimum + maximum) / 2 : Math.min(maximum, Math.max(minimum, offset));
 }
 
-// smallestDiagramLabel measures element names, relationship labels, and step
-// text in screen pixels after the viewer lays out the SVG.
+// smallestDiagramLabel measures element names, relationship labels, and group
+// titles in screen pixels after the viewer lays out the SVG.
 export function smallestDiagramLabel(stage: HTMLElement): number {
-  const labels = stage.querySelectorAll<SVGTextElement>('text[data-field="name"], text[data-field="label"]');
+  const labels = stage.querySelectorAll<SVGTextElement>('text[data-field="name"], text[data-field="label"], g.group > text');
   let smallest = Infinity;
   for (const label of Array.from(labels)) {
     if (!label.textContent?.trim()) continue;
@@ -93,6 +99,27 @@ export function smallestDiagramLabel(stage: HTMLElement): number {
     if (pixels > 0) smallest = Math.min(smallest, pixels);
   }
   return smallest;
+}
+
+// minimumReadableScale derives the lowest SVG scale that keeps every rendered
+// name, edge label, and boundary title at or above READABLE_LABEL_SIZE px.
+function minimumReadableScale(stage: HTMLElement, drawing: SVGGraphicsElement): number {
+  const world = drawing.getScreenCTM();
+  const worldScale = world === null ? 0 : Math.hypot(world.c, world.d);
+  if (worldScale <= 0) return C4_READING_SCALE;
+  const labels = stage.querySelectorAll<SVGTextElement>('text[data-field="name"], text[data-field="label"], g.group > text');
+  let smallestWorld = Infinity;
+  for (const label of Array.from(labels)) {
+    if (!label.textContent?.trim()) continue;
+    const glyph = label.querySelector("tspan") ?? label;
+    const transform = glyph.getScreenCTM();
+    if (transform === null) continue;
+    const localScale = Math.hypot(transform.c, transform.d) / worldScale;
+    const worldPixels = Number.parseFloat(getComputedStyle(glyph).fontSize) * localScale;
+    if (worldPixels > 0) smallestWorld = Math.min(smallestWorld, worldPixels);
+  }
+  if (!Number.isFinite(smallestWorld) || smallestWorld <= 0) return C4_READING_SCALE;
+  return Math.min(C4_READING_SCALE, (READABLE_LABEL_SIZE + 0.1) / smallestWorld);
 }
 
 // spatialDiagramMarks reads the most specific marks Model has rendered.
@@ -124,9 +151,11 @@ export function newDiagramInteractionMark(current: DiagramInteractionMarks, prio
 }
 
 // readingArea starts on the selected service, affected path, or a complete
-// connection at reading scale. Large layouts remain scrollable around it.
+// connection at reading scale. An embedded preview without a selection or path
+// starts on its changes. Large layouts remain scrollable around it.
 function readingArea(
   drawing: SVGGraphicsElement, sequence: boolean, width: number, height: number,
+  embedded?: { minScale: number; drawingBox: DiagramBox },
 ): DiagramReadingArea | undefined {
   const world = drawing.getScreenCTM();
   if (world === null || world.a <= 0 || world.d <= 0) return undefined;
@@ -138,6 +167,11 @@ function readingArea(
       return name == null ? [] : [name];
     });
     return { focus: diagramBounds(world, [first]), context: diagramBounds(world, [first, ...endpoints]) };
+  }
+  const { selected, highlighted } = diagramInteractionMarks(drawing);
+  if (embedded !== undefined && selected.length === 0 && highlighted.length === 0) {
+    const area = changedReadingArea(drawing, world, { width, height }, embedded.minScale, embedded.drawingBox);
+    if (area !== undefined) return area;
   }
   const marks = new Set(spatialDiagramMarks(drawing));
   const connections = [...drawing.querySelectorAll("g.edges > g.edge")].map(edge => ({
@@ -180,11 +214,8 @@ function spatialConnectionArea(
 ): SpatialConnection {
   const call = diagramLabel(edge);
   const members = endpoints.map(node => {
-    const name = diagramLabel(node);
-    const type = name.nextElementSibling;
     const badges = diagramBadges(drawing, node);
-    const words = type?.matches('text:not([data-field])') ? [name, type] : [name];
-    return { node, whole: [node, ...badges], labels: [...words, ...badges] };
+    return { node, whole: [node, ...badges], labels: [...diagramWords(node), ...badges] };
   });
   const selected = members.find(member => member.node === focus);
   const focusLabels = selected?.labels ?? [diagramLabel(focus)];
@@ -221,6 +252,81 @@ function spatialConnectionArea(
   return { area: { focus: focusBounds, context: focusBounds }, wholeEntry: false, wholeEndpoints: 0, endpoints: 0 };
 }
 
+// changedReadingArea frames an embedded preview's change at the largest scale
+// that keeps its text readable. It tries the whole drawing, then every change,
+// then the first change. Each change keeps both ends of its calls and the title
+// of the boundary drawn around each end. When the shapes don't fit, it keeps
+// their names and types, then leaves out the arrow, and in the smallest frames
+// the types too. Without a change it tries only the whole drawing. It returns
+// undefined when none of these fit.
+function changedReadingArea(
+  drawing: SVGGraphicsElement, world: DOMMatrix, frame: { width: number; height: number },
+  minScale: number, drawingBox: DiagramBox,
+): DiagramReadingArea | undefined {
+  for (const context of changeContexts(drawing, world, drawingBox)) {
+    const scale = Math.min(C4_READING_SCALE,
+      (frame.width - 2 * EMBEDDED_PADDING) / context.width, (frame.height - 2 * EMBEDDED_PADDING) / context.height);
+    if (scale >= minScale) return { focus: context, context, scale };
+  }
+  return undefined;
+}
+
+// changeReadingHeight is the least canvas height, in pixels, that shows the
+// first change readably: a call's text, and the name and type of both its ends.
+// It is undefined when the drawing marks no change.
+export function changeReadingHeight(stage: HTMLElement, drawing: SVGGraphicsElement, drawingBox: DiagramBox): number | undefined {
+  const world = drawing.getScreenCTM();
+  if (world === null || world.a <= 0 || world.d <= 0) return undefined;
+  const contexts = changeContexts(drawing, world, drawingBox);
+  // The last context leaves out the types, for frames that can't grow.
+  const words = contexts.at(-2);
+  return words === undefined ? undefined
+    : Math.ceil(words.height * minimumReadableScale(stage, drawing)) + 2 * EMBEDDED_PADDING;
+}
+
+// changeContexts lists what changedReadingArea tries to show, from the whole
+// drawing to the names and call text of the first change.
+function changeContexts(drawing: SVGGraphicsElement, world: DOMMatrix, drawingBox: DiagramBox): DiagramBox[] {
+  const changed = new Set(drawing.querySelectorAll(
+    ":is(g.node, g.edge):is(.mdl-proposed, .mdl-diff-added, .mdl-diff-changed, .mdl-diff-removed)",
+  ));
+  const calls = [...drawing.querySelectorAll("g.edges > g.edge")].map(edge => ({
+    edge, ends: ["data-from", "data-to"].flatMap(attribute => diagramParticipant(drawing, edge, attribute) ?? []),
+  })).filter(({ edge, ends }) => changed.has(edge) || ends.some(end => changed.has(end)));
+  const loose = [...changed].filter(part => part.matches("g.node") && !calls.some(({ ends }) => ends.includes(part)));
+  const frameParts = (edges: Element[], nodes: Element[]) => {
+    const titles = nodes.flatMap(node => boundaryTitle(drawing, node) ?? []);
+    const badges = nodes.flatMap(node => diagramBadges(drawing, node));
+    return [
+      [...edges, ...nodes, ...badges, ...titles],
+      [...edges, ...nodes.flatMap(diagramWords), ...badges, ...titles],
+      [...edges.map(diagramLabel), ...nodes.flatMap(diagramWords)],
+      [...edges.map(diagramLabel), ...nodes.map(diagramLabel)],
+    ];
+  };
+  const first = calls.find(({ edge }) => changed.has(edge)) ?? calls[0];
+  return changed.size === 0 ? [drawingBox] : [
+    drawingBox,
+    ...[
+      ...frameParts(calls.map(({ edge }) => edge), [...calls.flatMap(({ ends }) => ends), ...loose]),
+      ...(first === undefined ? frameParts([], loose.slice(0, 1)) : frameParts([first.edge], first.ends)),
+    ].map(parts => diagramBounds(world, parts)),
+  ];
+}
+
+// boundaryTitle returns the title of the innermost boundary drawn around node.
+function boundaryTitle(drawing: SVGGraphicsElement, node: Element): Element | undefined {
+  const box = node.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  return [...drawing.querySelectorAll("g.groups > g.group")].flatMap(group => {
+    const title = group.querySelector(":scope > text");
+    const bounds = group.querySelector(":scope > rect")?.getBoundingClientRect();
+    return title === null || bounds === undefined || x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom
+      ? [] : [{ title, area: bounds.width * bounds.height }];
+  }).sort((left, right) => left.area - right.area)[0]?.title;
+}
+
 // fitsC4ReadingArea allows one pixel on each side for scroll rounding.
 function fitsC4ReadingArea(box: DiagramBox, frame: { width: number; height: number }): boolean {
   return box.width * C4_READING_SCALE + 2 <= frame.width && box.height * C4_READING_SCALE + 2 <= frame.height;
@@ -235,6 +341,13 @@ function diagramBadges(drawing: SVGGraphicsElement, part: Element): Element[] {
 // diagramLabel supplies the text to keep visible when a shape is too large.
 function diagramLabel(part: Element): Element {
   return part.querySelector('text[data-field="name"], text[data-field="label"]') ?? part;
+}
+
+// diagramWords returns the name of a shape and the type drawn below it.
+function diagramWords(node: Element): Element[] {
+  const name = diagramLabel(node);
+  const type = name.nextElementSibling;
+  return type?.matches("text:not([data-field])") ? [name, type] : [name];
 }
 
 // diagramParticipant resolves Model's endpoints within the owning SVG.
@@ -269,10 +382,12 @@ export function readingZoomAnchor(stage: HTMLElement, insetRight: number, starts
     }
   }
   if (target === undefined) return undefined;
-  const frame = stage.getBoundingClientRect();
-  const x = target.left + target.width / 2 - frame.left - stage.clientLeft;
-  const y = target.top + target.height / 2 - frame.top - stage.clientTop;
-  return x >= 0 && x <= stage.clientWidth - insetRight && y >= 0 && y <= stage.clientHeight
+  const scrollEl = stage.querySelector<HTMLElement>(".ui-diagram-scroll");
+  const viewport = scrollEl !== null && scrollEl.clientWidth > 0 && scrollEl.clientHeight > 0 ? scrollEl : stage;
+  const frame = viewport.getBoundingClientRect();
+  const x = target.left + target.width / 2 - frame.left - viewport.clientLeft;
+  const y = target.top + target.height / 2 - frame.top - viewport.clientTop;
+  return x >= 0 && x <= viewport.clientWidth - insetRight && y >= 0 && y <= viewport.clientHeight
     ? { x, y, source: "reading" }
     : undefined;
 }
@@ -286,16 +401,19 @@ export function computeDiagramFit(params: {
   height: number;
   sequence: boolean;
   fitWhole?: boolean;
+  embedded?: boolean;
   insetRight?: number;
   readingStart?: DiagramReadingArea;
 }): DiagramViewportLayout {
-  const { box, width, height, sequence, fitWhole = false, insetRight = 0, readingStart } = params;
+  const { box, width, height, sequence, fitWhole = false, embedded = false, insetRight = 0, readingStart } = params;
   const fitWidth = insetRight < width ? width - insetRight : width;
-  const padding = Math.min(36, fitWidth / 4, height / 4);
+  const padding = embedded && !sequence
+    ? Math.min(EMBEDDED_PADDING, fitWidth / 8, height / 8)
+    : Math.min(36, fitWidth / 4, height / 4);
   const widthScale = (fitWidth - 2 * padding) / box.width;
   const heightScale = (height - 2 * padding) / box.height;
   const wholeScale = Math.min(widthScale, heightScale);
-  const readingScale = sequence ? SEQUENCE_READING_SCALE : C4_READING_SCALE;
+  const readingScale = sequence ? SEQUENCE_READING_SCALE : (readingStart?.scale ?? C4_READING_SCALE);
   const scale = fitWhole ? Math.min(wholeScale, readingScale) : readingScale;
   const scaledWidth = box.width * scale;
   const scaledHeight = box.height * scale;
@@ -314,7 +432,7 @@ export function computeDiagramFit(params: {
     ? context : readingStart?.focus;
   const startMargin = start === undefined ? 0 : Math.max(0, (fitWidth - start.width * scale) / 2);
   const startX = start === undefined ? 0 : tx + start.x * scale -
-    (sequence ? startMargin : Math.min(24, startMargin));
+    (sequence || readingStart?.scale !== undefined ? startMargin : Math.min(24, startMargin));
   const startY = sequence || start === undefined ? 0 : ty + (start.y + start.height / 2) * scale - height / 2;
   const scrollLeft = scrollX ? clampScroll(startX, canvasWidth - width) : 0;
   const scrollTop = scrollY ? clampScroll(startY, canvasHeight - height) : 0;
@@ -338,6 +456,7 @@ export function computeResizedDiagramState(params: {
   curScrollTop?: number;
   sequence: boolean;
   fitWhole?: boolean;
+  embedded?: boolean;
   userZoomed: boolean;
   hasPanned: boolean;
   insetRight?: number;
@@ -346,12 +465,12 @@ export function computeResizedDiagramState(params: {
 }): DiagramViewportLayout {
   const {
     box, width, height, prevWidth, prevHeight, curScale, curTx, curTy,
-    curScrollLeft, curScrollTop = 0, sequence, fitWhole, userZoomed, hasPanned, insetRight = 0, readingStart,
+    curScrollLeft, curScrollTop = 0, sequence, fitWhole, embedded = false, userZoomed, hasPanned, insetRight = 0, readingStart,
     previousReadingStart = readingStart,
   } = params;
   if (!userZoomed && !hasPanned) {
     const original = computeDiagramFit({
-      box, width: prevWidth, height: prevHeight, sequence, fitWhole, insetRight, readingStart: previousReadingStart,
+      box, width: prevWidth, height: prevHeight, sequence, fitWhole, embedded, insetRight, readingStart: previousReadingStart,
     });
     // Native scrollbars, touch and keyboard can move the view without a
     // drag on the drawing. Keep that position when the stage grows.
@@ -359,7 +478,7 @@ export function computeResizedDiagramState(params: {
     const clampedTop = clampScroll(original.scrollTop, original.canvasHeight - height);
     if ((Math.abs(curScrollLeft - original.scrollLeft) <= 1 || Math.abs(curScrollLeft - clampedLeft) <= 1) &&
       (Math.abs(curScrollTop - original.scrollTop) <= 1 || Math.abs(curScrollTop - clampedTop) <= 1)) {
-      return computeDiagramFit({ box, width, height, sequence, fitWhole, insetRight, readingStart });
+      return computeDiagramFit({ box, width, height, sequence, fitWhole, embedded, insetRight, readingStart });
     }
   }
   const padding = Math.min(36, width / 4, height / 4);
@@ -441,8 +560,9 @@ export function computeCenteredZoomLayout(params: {
 }
 
 // readDiagramCanvas returns the active SVG, g.zoom element, real content bounds,
-// and visible stage viewport dimensions for centered fitting and zooming.
-function readDiagramCanvas(stage: HTMLElement) {
+// and visible drawing viewport dimensions (the scroll region, excluding any
+// reserved control bar) for centered fitting and zooming.
+function readDiagramCanvas(stage: HTMLElement, scroller: HTMLElement | null) {
   const svg = stage.querySelector("svg");
   const drawing = svg?.querySelector("g.zoom");
   if (!(svg instanceof SVGSVGElement) || !(drawing instanceof SVGGraphicsElement)) return undefined;
@@ -452,8 +572,9 @@ function readDiagramCanvas(stage: HTMLElement) {
   } catch {
     return undefined;
   }
-  const width = stage.clientWidth;
-  const height = stage.clientHeight;
+  const viewport = scroller !== null && scroller.clientWidth > 0 && scroller.clientHeight > 0 ? scroller : stage;
+  const width = viewport.clientWidth;
+  const height = viewport.clientHeight;
   if (box.width <= 0 || box.height <= 0 || width <= 0 || height <= 0) return undefined;
   return { svg, drawing, box, width, height };
 }
@@ -506,7 +627,7 @@ function readCurrentTransform(drawing: SVGGraphicsElement) {
 // readDiagramViewport reads the current view while its stage still has the
 // old dimensions. Its scroll values can change once the figure is resized.
 export function readDiagramViewport(stage: HTMLElement, scroller: HTMLElement | null): DiagramViewportPosition | undefined {
-  const canvas = readDiagramCanvas(stage);
+  const canvas = readDiagramCanvas(stage, scroller);
   if (canvas === undefined) return undefined;
   return {
     ...readCurrentTransform(canvas.drawing), prevWidth: canvas.width, prevHeight: canvas.height,
@@ -519,10 +640,11 @@ export function readDiagramViewport(stage: HTMLElement, scroller: HTMLElement | 
 export function revealDiagramMark(stage: HTMLElement, scroller: HTMLElement | null, mark: Element, insetRight: number) {
   if (scroller === null) return;
   const label = diagramLabel(mark);
-  const view = stage.getBoundingClientRect();
+  const viewport = scroller.clientWidth > 0 && scroller.clientHeight > 0 ? scroller : stage;
+  const view = viewport.getBoundingClientRect();
   const bounds = label.getBoundingClientRect();
-  const right = view.left + stage.clientWidth - insetRight;
-  const bottom = view.top + stage.clientHeight;
+  const right = view.left + viewport.clientWidth - insetRight;
+  const bottom = view.top + viewport.clientHeight;
   if (bounds.left < view.left || bounds.right > right) {
     scroller.scrollLeft += (bounds.left + bounds.right - view.left - right) / 2;
   }
@@ -531,28 +653,46 @@ export function revealDiagramMark(stage: HTMLElement, scroller: HTMLElement | nu
   }
 }
 
+// embeddedFrame supplies the readable limit and whole drawing for an inline
+// architecture preview.
+function embeddedFrame(
+  stage: HTMLElement, canvas: { drawing: SVGGraphicsElement; box: DiagramBox },
+  options: { embedded?: boolean; sequence: boolean },
+) {
+  return options.embedded && !options.sequence
+    ? { minScale: minimumReadableScale(stage, canvas.drawing), drawingBox: canvas.box } : undefined;
+}
+
 // fitDiagramCentered frames the real SVG bounds in an opened view or keeps a
 // scrollable, readable scale in an inline preview.
 export function fitDiagramCentered(
   stage: HTMLElement,
   scroller: HTMLElement | null,
   diagram: ModelViewerHandle,
-  options: { sequence: boolean; fitWhole: boolean; insetRight?: number },
+  options: {
+    sequence: boolean;
+    fitWhole: boolean;
+    insetRight?: number;
+    embedded?: boolean;
+  },
 ) {
-  const canvas = readDiagramCanvas(stage);
+  const canvas = readDiagramCanvas(stage, scroller);
   if (canvas === undefined) {
     diagram.fit();
     return;
   }
+  const embedded = embeddedFrame(stage, canvas, options);
   const layout = computeDiagramFit({
     box: canvas.box,
     width: canvas.width,
     height: canvas.height,
     sequence: options.sequence,
     fitWhole: options.fitWhole,
+    embedded: options.embedded,
     insetRight: options.insetRight,
     readingStart: options.fitWhole ? undefined : readingArea(
       canvas.drawing, options.sequence, canvas.width - (options.insetRight ?? 0), canvas.height,
+      embedded,
     ),
   });
   applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
@@ -569,15 +709,17 @@ export function refitDiagramOnResize(
     userZoomed: boolean;
     hasPanned: boolean;
     insetRight?: number;
+    embedded?: boolean;
     before?: DiagramViewportPosition;
   },
 ) {
-  const canvas = readDiagramCanvas(stage);
+  const canvas = readDiagramCanvas(stage, scroller);
   if (canvas === undefined) return;
   const before = options.before ?? {
     ...readCurrentTransform(canvas.drawing), prevWidth: options.prevWidth, prevHeight: options.prevHeight,
     curScrollLeft: scroller?.scrollLeft ?? 0, curScrollTop: scroller?.scrollTop ?? 0,
   };
+  const embedded = embeddedFrame(stage, canvas, options);
   const layout = computeResizedDiagramState({
     ...before,
     box: canvas.box,
@@ -585,14 +727,15 @@ export function refitDiagramOnResize(
     height: canvas.height,
     sequence: options.sequence,
     fitWhole: options.fitWhole,
+    embedded: options.embedded,
     userZoomed: options.userZoomed,
     hasPanned: options.hasPanned,
     insetRight: options.insetRight,
     readingStart: options.fitWhole ? undefined : readingArea(
-      canvas.drawing, options.sequence, canvas.width - (options.insetRight ?? 0), canvas.height,
+      canvas.drawing, options.sequence, canvas.width - (options.insetRight ?? 0), canvas.height, embedded,
     ),
     previousReadingStart: options.fitWhole || options.sequence || options.userZoomed || options.hasPanned ? undefined
-      : readingArea(canvas.drawing, false, before.prevWidth - (options.insetRight ?? 0), before.prevHeight),
+      : readingArea(canvas.drawing, false, before.prevWidth - (options.insetRight ?? 0), before.prevHeight, embedded),
   });
   applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
 }
@@ -610,7 +753,7 @@ export function zoomDiagramCentered(
   anchor?: DiagramZoomAnchor,
   insetRight = 0,
 ): boolean {
-  const canvas = readDiagramCanvas(stage);
+  const canvas = readDiagramCanvas(stage, scroller);
   if (canvas === undefined) return false;
   const { svg, drawing, box, width, height } = canvas;
   const { curScale, curTx, curTy } = readCurrentTransform(drawing);

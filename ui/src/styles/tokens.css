@@ -58,6 +58,9 @@
   --diagram-stream-stroke: light-dark(#7e5bef, #a78bfa);
   --diagram-rel-stroke: light-dark(#5b6b82, #8b9db5);
   --diagram-async-stroke: light-dark(#6d52b8, #a78bfa);
+  --diagram-natural-height: 360px;
+  --diagram-reading-height: 240px;
+  --overview-pane-top-offset: 24px;
   --term-bg: #0b1220;
   --term-text: #dbe4f0;
   --term-dim: #94a3b8;

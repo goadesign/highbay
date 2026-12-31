@@ -11,8 +11,8 @@ import {
   type DiagramSnapshot, type DiffMarkKind,
 } from "./diagram-card";
 import {
-  SEQUENCE_READING_SCALE, computeCenteredZoomLayout,
-  computeDiagramFit, computeResizedDiagramState, diagramInteractionMarks, fitDiagramCentered,
+  C4_READING_SCALE, READABLE_LABEL_SIZE, SEQUENCE_READING_SCALE, computeCenteredZoomLayout,
+  changeReadingHeight, computeDiagramFit, computeResizedDiagramState, diagramInteractionMarks, fitDiagramCentered,
   newDiagramInteractionMark, readDiagramViewport, readingZoomAnchor, refitDiagramOnResize,
   revealDiagramMark, sameDiagramViewport, smallestDiagramLabel, zoomDiagramCentered,
   type DiagramViewportPosition, type DiagramZoomAnchor,
@@ -22,6 +22,10 @@ import { usePresence } from "./motion";
 import { Button, LinkButton } from "./primitives";
 
 export { computeCenteredZoomLayout, computeDiagramFit, computeResizedDiagramState };
+
+// CONTROL_STRIP_HEIGHT is the row of controls below an embedded drawing, with
+// its line and the stage's borders.
+const CONTROL_STRIP_HEIGHT = 39;
 
 const useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -35,6 +39,7 @@ interface DesignDiagramProps extends Pick<ModelViewerProps,
   scope: string;
   viewKey: string;
   embedded?: boolean;
+  embeddedAction?: React.ReactNode;
   header?: { caption: string | null; actionVariant: "ghost" | "secondary" };
   headerControls?: React.ReactNode;
   snapshot: DiagramSnapshot;
@@ -99,8 +104,6 @@ const ROLE_SILHOUETTES: Readonly<Record<RoleShape, string>> = {
   pipe: "M3 2H12Q16 6 12 10H3Q0 6 3 2Z M12 2Q9 6 12 10",
 };
 
-const READABLE_LABEL_SIZE = 12;
-
 // DesignDiagram fits the named scope on entry and keeps its chosen form as
 // the person pans, zooms, maximizes, or selects a part of the design.
 export function DesignDiagram(props: DesignDiagramProps) {
@@ -112,7 +115,7 @@ export function DesignDiagram(props: DesignDiagramProps) {
 }
 
 function FittedDiagram({
-  scope, embedded = false, header, headerControls, snapshot, address, onNavigate,
+  scope, embedded = false, embeddedAction, header, headerControls, snapshot, address, onNavigate,
   onAskSelection, selection, focusSelection, arrangement, exportAgreed, overlayOpen = false, ...props
 }: DesignDiagramProps) {
   const figure = useRef<HTMLElement | null>(null);
@@ -200,6 +203,23 @@ function FittedDiagram({
     () => sequence ? undefined : diagramLegendData(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
     [sequence, snapshot.model_json, props.viewKey, props.diffMarks, props.proposed],
   );
+  // Keep diff marks (green/amber/red) intact when a flow or context highlight
+  // touches both changed and unchanged elements, since ModelViewer's
+  // .mdl-highlighted CSS rule overrides .mdl-diff-* stroke color.
+  const effectiveHighlightedKeys = useMemo(() => {
+    if (props.highlightedKeys === undefined || props.diffMarks === undefined) return props.highlightedKeys;
+    const filtered = new Set<string>();
+    for (const key of props.highlightedKeys) {
+      if (props.diffMarks[key] === undefined) filtered.add(key);
+    }
+    return filtered.size > 0 ? filtered : undefined;
+  }, [props.highlightedKeys, props.diffMarks]);
+  // Keep the framing mode in a ref so toggling Maximize or refreshing an identical
+  // drawing updates how refits frame the canvas without resetting explicit zoom/pan.
+  const observedEmbedded = useRef(effectiveEmbedded);
+  useClientLayoutEffect(() => {
+    observedEmbedded.current = effectiveEmbedded;
+  }, [effectiveEmbedded]);
   const hasSelection = selectedKey !== undefined && (record !== undefined || service !== undefined || stream !== undefined || pool !== undefined);
   const selectedDiffMark = selectedKey === undefined ? undefined : props.diffMarks?.[selectedKey];
   const selectionPresence = usePresence(hasSelection, cardSlot);
@@ -284,8 +304,11 @@ function FittedDiagram({
     const stage = host.current;
     const diagram = viewer.current;
     if (stage === null || diagram === null) return;
-    fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: fitWhole.current, insetRight: viewportInsetRight });
-    if (!effectiveEmbedded && cardSlot.current !== null) {
+    fitDiagramCentered(stage, scroller.current, diagram, {
+      sequence, fitWhole: fitWhole.current, insetRight: viewportInsetRight,
+      embedded,
+    });
+    if (stage.dataset.embedded === undefined && cardSlot.current !== null) {
       placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
     }
   }, [viewportInsetRight, ready, sequence, compact]);
@@ -339,7 +362,9 @@ function FittedDiagram({
       panned.current = false;
       userZoomed.current = false;
       fitWhole.current = true;
-      fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: true, insetRight: viewportInsetRight });
+      fitDiagramCentered(stage, scroller.current, diagram, {
+        sequence, fitWhole: true, insetRight: viewportInsetRight, embedded,
+      });
       setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE);
       if (!effectiveEmbedded && cardSlot.current !== null) placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
     };
@@ -376,9 +401,10 @@ function FittedDiagram({
       event.preventDefault();
       event.stopPropagation();
       const factor = event.deltaY < 0 ? ZOOM_STEP_FACTOR : 1 / ZOOM_STEP_FACTOR;
-      const rect = stage.getBoundingClientRect();
+      const viewport = scroller.current ?? stage;
+      const rect = viewport.getBoundingClientRect();
       applyZoom(factor, event.deltaY < 0
-        ? { x: event.clientX - rect.left - stage.clientLeft, y: event.clientY - rect.top - stage.clientTop, source: "wheel" }
+        ? { x: event.clientX - rect.left - viewport.clientLeft, y: event.clientY - rect.top - viewport.clientTop, source: "wheel" }
         : undefined);
     };
     stage.addEventListener("pointerdown", onPointerDown, true);
@@ -405,6 +431,7 @@ function FittedDiagram({
     panned.current = false;
     userZoomed.current = false;
     let opening = true;
+    let sized = typeof ResizeObserver === "undefined";
     let priorMarks = diagramInteractionMarks(stage);
     let shownKey = observedKey.current;
     let shownDrawing = stage.querySelector("svg");
@@ -421,31 +448,55 @@ function FittedDiagram({
       const addedMark = readingSpatially ? newDiagramInteractionMark(marks, priorMarks) : undefined;
       const insetRight = observedInsetRight.current;
       if (opening) {
-        opening = false;
         const drawing = stage.querySelector("svg g.zoom");
-        if (drawing instanceof SVGGraphicsElement) {
+        const viewport = scroller.current !== null && scroller.current.clientWidth > 0 && scroller.current.clientHeight > 0
+          ? scroller.current : stage;
+        let hasBox = false;
+        let hasRealBBox = false;
+        if (drawing instanceof SVGGraphicsElement && typeof drawing.getBBox === "function") {
+          hasRealBBox = true;
           try {
             const box = drawing.getBBox();
             if (box.height > 0 && box.width > 0) {
+              hasBox = true;
               stage.style.setProperty("--diagram-aspect", String(box.width / box.height));
               if (sequence) {
                 stage.style.setProperty("--sequence-content-height", `${Math.ceil(box.height * SEQUENCE_READING_SCALE)}px`);
+              } else {
+                stage.style.setProperty("--diagram-natural-height", `${Math.ceil(box.height * C4_READING_SCALE) + 56}px`);
+                const reading = embedded ? changeReadingHeight(stage, drawing, box) : undefined;
+                if (reading !== undefined) stage.style.setProperty("--diagram-reading-height", `${reading + CONTROL_STRIP_HEIGHT}px`);
               }
             }
           } catch {
             // Detached or headless SVG environments skip getBBox sizing.
+            hasRealBBox = false;
           }
         }
+        // Wait until both the SVG drawing and its visible viewport (e.g. a
+        // newly opened mobile sheet dialog) have real dimensions before
+        // completing the initial fit. The viewer fits its own drawing when its
+        // first size arrives, so the page fits after that same resize event.
+        if (hasRealBBox && (!sized || !hasBox || viewport.clientWidth <= 0 || viewport.clientHeight <= 0)) {
+          return;
+        }
+        opening = false;
+        openResizeObserver?.disconnect();
+        openResizeObserver = undefined;
         // Read the updated stage size and fit before the reader can zoom.
         fitDiagramCentered(stage, scroller.current, diagram, {
           sequence, fitWhole: fitWhole.current, insetRight,
+          embedded,
         });
         setReady(true);
       } else if (addedMark !== undefined) {
         if (panned.current || userZoomed.current) {
           revealDiagramMark(stage, scroller.current, addedMark, insetRight);
         } else {
-          fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: false, insetRight });
+          fitDiagramCentered(stage, scroller.current, diagram, {
+            sequence, fitWhole: false, insetRight,
+            embedded,
+          });
         }
       }
       priorMarks = marks;
@@ -458,10 +509,19 @@ function FittedDiagram({
     };
     const observer = new MutationObserver(measure);
     observer.observe(stage, { subtree: true, childList: true, attributes: true, attributeFilter: ["transform", "class"] });
+    let openResizeObserver: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== "undefined") {
+      openResizeObserver = new ResizeObserver(() => {
+        sized = stage.clientWidth > 0 && stage.clientHeight > 0;
+        if (opening) measure();
+      });
+      openResizeObserver.observe(stage);
+    }
     measureDiagram.current = measure;
     measure();
     return () => {
       measureDiagram.current = undefined;
+      openResizeObserver?.disconnect();
       observer.disconnect();
     };
   }, [sequence, snapshot.model_json, compact]);
@@ -491,12 +551,14 @@ function FittedDiagram({
     if (!ready) return;
     const stage = host.current;
     if (stage === null) return;
-    let lastWidth = stage.clientWidth;
-    let lastHeight = stage.clientHeight;
+    const viewport = scroller.current ?? stage;
+    let lastWidth = viewport.clientWidth;
+    let lastHeight = viewport.clientHeight;
     let frame = 0;
     const handleResize = () => {
-      const width = stage.clientWidth;
-      const height = stage.clientHeight;
+      const target = scroller.current ?? stage;
+      const width = target.clientWidth;
+      const height = target.clientHeight;
       const view = viewTransition.current;
       if (width <= 0 || height <= 0) return;
       if (view.pending === undefined && Math.abs(width - lastWidth) < 2 && Math.abs(height - lastHeight) < 2) return;
@@ -512,6 +574,7 @@ function FittedDiagram({
         userZoomed: userZoomed.current,
         hasPanned: panned.current,
         insetRight: viewportInsetRight,
+        embedded,
         before: view.pending,
       });
       if (view.pending !== undefined && view.inline !== undefined) {
@@ -594,6 +657,12 @@ function FittedDiagram({
     }
   }
 
+  const proposes = props.proposed !== undefined &&
+    props.proposed.elements.length + props.proposed.relationships.length > 0;
+  // Model exports an option's saved drawing, without what it adds, changes or removes.
+  const exportsSavedOnly = proposes ||
+    props.proposed !== undefined && Object.keys(props.diffMarks ?? {}).length > 0;
+
   async function download() {
     setExportError(null);
     setExporting(true);
@@ -653,6 +722,13 @@ function FittedDiagram({
       }}
     />
   ) : null;
+  const legendSpace = sequence ? null : (
+    <div className="model-legend-space" data-embedded={effectiveEmbedded ? "true" : undefined}>
+      {legend === undefined ? null : <DiagramLegend legend={legend} embedded={effectiveEmbedded} proposes={proposes} />}
+    </div>
+  );
+  // Maximized, the control strip has room for the key, and the drawing gets the key's row.
+  const keyInStrip = embedded && maximized;
   return (
     <>
       {maximizePresence.mounted ? (
@@ -688,7 +764,7 @@ function FittedDiagram({
                 }}>{compact ? "Full details" : "Compact"}</Button>
               )}
               <Button variant={actionVariant} disabled={!ready || exporting} onClick={() => void download()}>
-                {exporting ? "Preparing SVG…" : "Download SVG"}
+                {exporting ? "Preparing SVG…" : exportsSavedOnly ? "Download SVG without proposed changes" : "Download SVG"}
               </Button>
               <Button
                 ref={maximizeButton}
@@ -710,12 +786,14 @@ function FittedDiagram({
             ref={host}
             data-model-compact={compact ? "true" : undefined}
             data-embedded={effectiveEmbedded ? "true" : undefined}
+            data-control-strip={embedded ? "true" : undefined}
+            data-diagram-ready={ready ? "true" : undefined}
             data-diagram-full={fullDiagram ? "true" : undefined}
             data-diagram-presentation={props.presentation}
           >
             <div className="ui-diagram-scroll" ref={scroller}
               role="region" aria-label={sequence ? "Scroll sequence" : "Scroll diagram"}>
-              <ModelViewer {...props} modelJson={snapshot.model_json} key={compact ? "names" : "details"} ref={viewer} icons={false} nameOnly={compact}
+              <ModelViewer {...props} highlightedKeys={effectiveHighlightedKeys} modelJson={snapshot.model_json} key={compact ? "names" : "details"} ref={viewer} icons={false} nameOnly={compact}
                 selectedKey={selectedKey ?? null} onSelect={chooseInDiagram}
                 minimumMarkedStrokeWidth={1.5}
                 layoutJson={useArrangement ? arrangement.saved : undefined}
@@ -723,6 +801,10 @@ function FittedDiagram({
                   captureArrangement(view, JSON.stringify(layout));
                 }} />
             </div>
+            {keyInStrip ? legendSpace : null}
+            {effectiveEmbedded && embeddedAction !== undefined ? (
+              <div className="ui-diagram-embedded-action">{embeddedAction}</div>
+            ) : null}
             {effectiveEmbedded ? (
               <div className="ui-diagram-expand">
                 <Button
@@ -739,7 +821,7 @@ function FittedDiagram({
           </div>
           {effectiveEmbedded ? null : selectionCard}
         </div>
-        {legend !== undefined ? <DiagramLegend legend={legend} embedded={effectiveEmbedded} /> : null}
+        {keyInStrip ? null : legendSpace}
         {exportError === null ? null : <p role="alert">{exportError}</p>}
         {effectiveEmbedded ? selectionCard : null}
       </figure>
@@ -749,7 +831,9 @@ function FittedDiagram({
 
 // DiagramLegend renders miniature C4 role, arrow, and diff swatches for only the
 // visual types present in the currently displayed diagram view.
-function DiagramLegend({ legend, embedded }: { legend: LegendData; embedded: boolean }) {
+function DiagramLegend({ legend, embedded, proposes }: { legend: LegendData; embedded: boolean; proposes: boolean }) {
+  // The same line styles as the drawing, where a proposed addition is dashed.
+  const dashes = { added: proposes ? "4 2.5" : undefined, changed: "4.5 2.25", removed: "1.5 2" };
   if (legend.roles.length === 0 && legend.edges.length === 0 && legend.marks.length === 0) {
     return null;
   }
@@ -778,7 +862,7 @@ function DiagramLegend({ legend, embedded }: { legend: LegendData; embedded: boo
             <>
               <svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true">
                 <path d="M1 1H15V11H1Z" fill="none" stroke="currentColor" strokeWidth="1.5"
-                  strokeDasharray={mark === "changed" ? "4.5 2.25" : undefined} />
+                  strokeDasharray={dashes[mark]} />
               </svg>
               {label}
             </>

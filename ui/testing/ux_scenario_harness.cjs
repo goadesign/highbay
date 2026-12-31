@@ -8276,7 +8276,7 @@ async function checkDecisionPreviewResize(tab, wide, narrow, theme, captureDir) 
     throw new Error("answer-receipt: the wide preview did not receive focus");
   }
   // On a short window the options scroll. The preview stays below the top bar, even at the end of the page.
-  await setViewportAndTheme(tab, { width: wide.width, height: 480 }, theme);
+  await setViewportAndTheme(tab, { width: wide.width, height: 600 }, theme);
   const scrolled = await evaluate(tab, `(() => {
     const before = (${trigger}).getBoundingClientRect().top;
     document.body.scrollTop = document.body.scrollHeight;

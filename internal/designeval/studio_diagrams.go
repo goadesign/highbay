@@ -50,6 +50,11 @@ type (
 	}
 )
 
+// generatedCallGap is the space, in diagram units, on each side of a call's
+// label in the views Highbay generates. Half of Model's default still keeps
+// labels and arrows apart, and lets both ends of a call fit a small preview.
+const generatedCallGap = 40
+
 var (
 	// defaultDiagramRoles defines the C4 role colors and shapes applied to
 	// untagged or unstyled Studio diagrams and exported SVGs.
@@ -197,13 +202,11 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 		}
 		// A container view outlines the system of every container it shows. The
 		// browser reads the owner of new containers from SoftwareSystemID.
-		views.ContainerViews = append(views.ContainerViews, &mdl.ContainerView{
-			ViewProps: scope, SoftwareSystemID: systemID,
-		})
+		addGeneratedContainerView(&design, scope, systemID)
 		snapshot.ProposalViewKey = &key
 		syntheticViews[syntheticContainerViewSignature(systemID, proposal)] = key
 	}
-	addedOptionViews := populateOptionDiagramViews(snapshot, views, index, paths, systemID, syntheticViews)
+	addedOptionViews := populateOptionDiagramViews(snapshot, &design, index, paths, systemID, syntheticViews)
 	if originalViewsNil && snapshot.ProposalViewKey == nil && len(views.DynamicViews) == authoredDynamicViews && !addedOptionViews {
 		return nil
 	}
@@ -223,7 +226,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 // endpoint selection in this single server owner without mutating ProposalViewKey.
 func populateOptionDiagramViews(
 	snapshot *genhighbay.StudioSnapshot,
-	views *mdl.Views,
+	design *mdl.Design,
 	index studioDiagramIndex,
 	paths map[string]map[string][]*genhighbay.TraceTick,
 	systemID string,
@@ -269,9 +272,7 @@ func populateOptionDiagramViews(
 					for _, id := range slices.Sorted(maps.Keys(scope.edges)) {
 						props.RelationshipViews = append(props.RelationshipViews, &mdl.RelationshipView{ID: id})
 					}
-					views.ContainerViews = append(views.ContainerViews, &mdl.ContainerView{
-						ViewProps: props, SoftwareSystemID: systemID,
-					})
+					addGeneratedContainerView(design, props, systemID)
 					syntheticViews[sig] = key
 					added = true
 				}
@@ -283,6 +284,19 @@ func populateOptionDiagramViews(
 	}
 	snapshot.Decisions = renderedDecisions
 	return added
+}
+
+// addGeneratedContainerView adds a view Highbay derives from the Model and
+// places its boxes with generatedCallGap. Authored views keep their spacing.
+func addGeneratedContainerView(design *mdl.Design, props *mdl.ViewProps, systemID string) {
+	props.AutoLayout = &mdl.AutoLayout{RankSep: new(generatedCallGap)}
+	if design.LayoutSpacingOverrides == nil {
+		design.LayoutSpacingOverrides = map[string]mdl.LayoutSpacingOverrides{}
+	}
+	design.LayoutSpacingOverrides[props.Key] = mdl.LayoutSpacingOverrides{Rank: true}
+	design.Views.ContainerViews = append(design.Views.ContainerViews, &mdl.ContainerView{
+		ViewProps: props, SoftwareSystemID: systemID,
+	})
 }
 
 // optionDiagramScope selects the exact existing Model elements and edges

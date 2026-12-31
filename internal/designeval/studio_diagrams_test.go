@@ -785,6 +785,20 @@ func TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints(t *testing.T) {
 			"ProposalViewKey must stay scoped to actual proposal changes without unchosen options")
 
 		opts := snapshot.Decisions[0].Options
+		var design mdl.Design
+		require.NoError(t, json.Unmarshal([]byte(snapshot.ModelJSON), &design))
+		spaced := map[string]mdl.LayoutSpacingOverrides{*snapshot.ProposalViewKey: {Rank: true}}
+		for _, option := range opts {
+			require.NotNil(t, option.DiagramViewKey)
+			spaced[*option.DiagramViewKey] = mdl.LayoutSpacingOverrides{Rank: true}
+		}
+		assert.Equal(t, spaced, design.LayoutSpacingOverrides, "only generated views set their own gap")
+		for key := range spaced {
+			layout := findView(t, snapshot.ModelJSON, key).AutoLayout
+			if assert.NotNil(t, layout, key) && assert.NotNil(t, layout.RankSep, key) {
+				assert.Equal(t, generatedCallGap, *layout.RankSep, key)
+			}
+		}
 		vSplit := findView(t, snapshot.ModelJSON, studioValue(opts[0].DiagramViewKey))
 		assert.Equal(t, "orders", vSplit.SoftwareSystemID)
 		assert.ElementsMatch(t, []string{"order_api", "archive"}, elementIDs(vSplit))
