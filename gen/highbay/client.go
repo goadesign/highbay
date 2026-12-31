@@ -2917,7 +2917,7 @@ func (c *Client) RecordDissentResponse(ctx context.Context, p *RecordDissentResp
 // service.
 // SaveDiagramLayout may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
-//   - "unprocessable" (type *goa.ServiceError): view_key or ViewLayout entries (coordinates, bend points, or deleted flags) are invalid, or diagram/layout.json would be larger than Highbay can read.
+//   - "unprocessable" (type *goa.ServiceError): view_key or ViewLayout entries (coordinates, bend points, or deleted flags) are invalid, or the card's layouts alone would be too large for a diagram/layout.json that Highbay can read.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) SaveDiagramLayout(ctx context.Context, p *SaveDiagramLayoutPayload) (res *SaveDiagramLayoutResult, err error) {

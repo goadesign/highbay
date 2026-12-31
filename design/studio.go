@@ -969,7 +969,7 @@ func studioMethods() {
 		Payload(SaveDiagramLayoutPayload)
 		Result(SaveDiagramLayoutResult)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
-		Error("unprocessable", ErrorResult, "view_key or ViewLayout entries (coordinates, bend points, or deleted flags) are invalid, or diagram/layout.json would be larger than Highbay can read.")
+		Error("unprocessable", ErrorResult, "view_key or ViewLayout entries (coordinates, bend points, or deleted flags) are invalid, or the card's layouts alone would be too large for a diagram/layout.json that Highbay can read.")
 		HTTP(func() {
 			POST("/studio/layout")
 			Response(StatusOK)

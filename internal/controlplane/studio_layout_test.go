@@ -1057,8 +1057,8 @@ func TestMergeDiagramViewLayouts(t *testing.T) {
 }
 
 // TestSaveDiagramLayoutFileLimit checks that a change never keeps arrangements
-// that merging could not write, and that a change can be shortened one diagram
-// at a time after the project's own file grows.
+// that no merge could write, whatever the project's own file holds, and that an
+// empty arrangement removes a diagram from the change.
 func TestSaveDiagramLayoutFileLimit(t *testing.T) {
 	t.Parallel()
 	f := newMergeFixture(t, "evaluator", "")
@@ -1085,21 +1085,20 @@ func TestSaveDiagramLayoutFileLimit(t *testing.T) {
 	assert.ErrorContains(t, err, "with this change's arrangements alone, diagram/layout.json would be larger than 1 MiB")
 	assert.Equal(t, before, saved(), "a refused save changed the change's arrangements")
 
-	// Two diagrams of a third each fit, until the project's file takes most of the room.
-	third := maxLayoutFileBytes / 3
-	require.NoError(t, save("containers", view(third)))
-	require.NoError(t, save("components", view(third)))
+	// The project's own file doesn't limit what a change can save. The person
+	// still reads both, and an empty arrangement leaves the project's alone.
 	require.NoError(t, os.MkdirAll(filepath.Join(f.repo, "diagram"), 0o700))
-	f.write(t, "diagram/layout.json", `{"landscape":`+view(maxLayoutFileBytes-100)+"}\n")
+	f.write(t, "diagram/layout.json", `{"landscape":`+view(largest-100)+"}\n")
 	productionBuildGit(t, f.repo, "add", "diagram/layout.json")
 	productionBuildGit(t, f.repo, "commit", "-m", "Arrange the project's diagrams")
-	before = saved()
-	err = save("containers", view(third+1))
-	assertServiceError(t, err, "unprocessable")
-	assert.ErrorContains(t, err, "with the project's arrangements, diagram/layout.json would be larger than 1 MiB")
-	assert.Equal(t, before, saved())
-	require.NoError(t, save("containers", `{}`), "the first of two reductions")
-	require.NoError(t, save("components", `{}`), "the second reduction")
+	require.NoError(t, save("containers", view(largest)))
+	snapshot, err := f.cp.GetStudioSnapshot(f.ctx, &genhighbay.GetStudioSnapshotPayload{ChangeID: &f.payload.ChangeID})
+	require.NoError(t, err)
+	var shown map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(snapshot.LayoutJSON), &shown))
+	assert.Len(t, shown, 2)
+	require.NoError(t, save("containers", `{}`))
+	assert.Empty(t, saved(), "an empty arrangement stayed on the card")
 }
 
 // TestMergeChangeSynthesizesDiagramLayoutCommit verifies that per-card C4
@@ -1194,6 +1193,13 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 			ChangeID: f.payload.ChangeID, ViewKey: "containers", ViewLayoutJSON: `{"intake":{"x":200,"y":300}}`,
 		})
 		require.NoError(t, err)
+		// A view saved and then emptied leaves nothing for the merge to write.
+		for _, layout := range []string{`{"intake":{"x":1,"y":1}}`, `{}`} {
+			_, err = f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
+				ChangeID: f.payload.ChangeID, ViewKey: "components", ViewLayoutJSON: layout,
+			})
+			require.NoError(t, err)
+		}
 		commit := func(content string) string {
 			t.Helper()
 			f.write(t, "diagram/layout.json", content)

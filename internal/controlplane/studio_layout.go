@@ -103,7 +103,10 @@ var (
 
 // SaveDiagramLayout saves the arrangement of p.ViewKey on the caller's Change
 // Card and returns the project's layout with the card's arrangements over it.
-// It refuses an arrangement that merging the change could not write.
+// An empty arrangement removes the view from the card. The card's arrangements
+// must fit alone in a file Highbay can read, so that a merge that is too large
+// can always proceed once the project's own file is shorter. The merge itself
+// checks the combined file.
 func (c *ControlPlane) SaveDiagramLayout(
 	ctx context.Context,
 	p *genhighbay.SaveDiagramLayoutPayload,
@@ -159,8 +162,18 @@ func (c *ControlPlane) SaveDiagramLayout(
 	if layouts == nil {
 		layouts = make(map[string]json.RawMessage, 1)
 	}
-	layouts[viewKey] = viewLayout
-	if err := checkChangeLayoutSize(projectLayout, record.diagramLayouts, layouts); err != nil {
+	if string(viewLayout) == "{}" {
+		delete(layouts, viewKey)
+	} else {
+		layouts[viewKey] = viewLayout
+	}
+	if _, err := marshalPrettyMergedLayout(nil, layouts); err != nil {
+		if errors.Is(err, errDiagramLayoutTooLarge) {
+			return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
+				"The layout was not saved: with this change's arrangements alone, %w. "+
+					"The change keeps the arrangements it had. Move fewer items in this diagram, or save {} for another diagram "+
+					"of this change to use the project's positions there, then save this one.", err))
+		}
 		return nil, err
 	}
 	record.diagramLayouts = layouts
@@ -557,35 +570,6 @@ func marshalPrettyMergedLayout(base, override map[string]json.RawMessage) ([]byt
 		return nil, errDiagramLayoutTooLarge
 	}
 	return raw, nil
-}
-
-// checkChangeLayoutSize refuses to replace a change's saved arrangements with
-// layouts that merging could not write over project. The arrangements must
-// always fit alone, so that shortening the project's file makes any merge
-// possible. When the project's file has grown since the last save, a save that
-// shortens the change's own arrangements is still accepted.
-func checkChangeLayoutSize(project, saved, layouts map[string]json.RawMessage) error {
-	own, err := marshalPrettyMergedLayout(nil, layouts)
-	if errors.Is(err, errDiagramLayoutTooLarge) {
-		return genhighbay.MakeUnprocessable(fmt.Errorf(
-			"The layout was not saved: with this change's arrangements alone, %w. "+
-				"The change keeps the arrangements it had. Save {} for a diagram to use the project's positions there, then save this one.", err))
-	}
-	if err != nil {
-		return err
-	}
-	_, err = marshalPrettyMergedLayout(project, layouts)
-	if !errors.Is(err, errDiagramLayoutTooLarge) {
-		return err
-	}
-	before, beforeErr := marshalPrettyMergedLayout(nil, saved)
-	if beforeErr == nil && len(own) < len(before) {
-		return nil
-	}
-	return genhighbay.MakeUnprocessable(fmt.Errorf(
-		"The layout was not saved: with the project's arrangements, %w. "+
-			"The change keeps the arrangements it had. Delete entries for diagrams the project no longer has from the file and commit it, "+
-			"or save {} for a diagram of this change to use the project's positions there.", err))
 }
 
 // mergeDiagramViewLayouts merges override onto base key-by-key across both

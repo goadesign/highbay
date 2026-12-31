@@ -253,14 +253,16 @@ but that is not a supported upgrade, and recovery actions added since are not
 offered for such records. For example, a failure to prepare the Tester's
 tests saved before v0.5.0 shows its reason without **Prepare tests again**.
 
-One such record needs care. If you agreed to a newer version of a change before
-v0.5.0, and then merge the earlier version with v0.5.0, that merge writes no
-diagram arrangement: the project's `diagram/layout.json` stays as it is. The
-earlier agreement still opens with its arrangement. To keep an arrangement
-saved on that change with [`save_diagram_layout`](#save_diagram_layout), open
-the earlier agreement before you start separate state, copy the diagram's
-entries from the snapshot's `layout_json` into `diagram/layout.json`, and
-commit the file.
+One such record needs care. Suppose you agreed to a newer version of a change
+before v0.5.0, and then merge the earlier version with v0.5.0 or later. That
+merge writes none of the positions saved on the change with
+[`save_diagram_layout`](#save_diagram_layout), because the older record doesn't
+tell them apart from the project's own. The project's `diagram/layout.json`
+stays as it is. Before you change versions, keep the earlier executable with
+its project state, and note which boxes and routes you want to keep. After the
+merge, arrange those again in **Current design** and choose **Save layout**.
+Don't copy the agreed drawing over the project's file: it also holds older
+positions of diagrams you may have arranged since.
 
 Keep project state with the Highbay build that wrote it if that build saved
 finalized Studio choices before agreement IDs included them. This version
@@ -4214,7 +4216,8 @@ The layout replaces that view's layout on the card; merging the change commits
 it (see [`merge_change`](#merge_change)). A merge writes only the positions,
 bend points and deleted routes saved on the card, and keeps the project's other
 positions. Agreeing to a newer version keeps the layouts saved until then with
-the earlier version. Send `{}` to remove a view's layout from the card.
+the earlier version. Send `{}` to remove a view's layout from the card, which leaves
+the project's positions for that view unchanged.
 `layout_json` is the repository's `diagram/layout.json` with the card's layouts
 merged in, view by view and element by element.
 
@@ -4222,7 +4225,7 @@ merged in, view by view and element by element.
 | --- | --- |
 | `not_found` (`404`) | `change_id` names no card. |
 | `forbidden` (`403`) | The card belongs to another owner. |
-| `unprocessable` (`422`) | A blank `view_key`, or a layout that is not a JSON object of finite coordinates, bend-point lists and boolean deleted flags (`invalid view_layout_json for view "<view>": …`). Also a layout that would make `diagram/layout.json` larger than 1 MiB, the most Highbay can read. The card keeps the layouts it had, and the message says what to shorten. |
+| `unprocessable` (`422`) | A blank `view_key`, or a layout that is not a JSON object of finite coordinates, bend-point lists and boolean deleted flags (`invalid view_layout_json for view "<view>": …`). Also a layout with which the card's layouts alone would make a `diagram/layout.json` larger than 1 MiB, the most Highbay can read. The card keeps the layouts it had. |
 
 #### `save_current_design_layout`
 
