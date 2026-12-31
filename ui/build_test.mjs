@@ -17853,6 +17853,16 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
   };
   const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", env.storage, runtime);
   const { designNoteSaveNotice, pendingAttemptKey, pendingAttemptPrefix } = bundleChannelModule("src/domain/design-note-storage.ts", env.storage, runtime);
+  const { createWorkspaceDraftRecovery } = bundleChannelModule("src/workspace-draft-recovery.ts", env.storage, runtime);
+  const wrapRecovery = (companion) => createWorkspaceDraftRecovery({
+    draftScope: "original",
+    brief: { hasUnsavedDraft: () => false, briefDraftAtRisk: () => ({ words: "", checkRequest: false }), state: { files: [] } },
+    agents: { hasUnsavedDraft: () => false, channelTextAtRisk: () => "", activityTextAtRisk: () => [], state: { channelFiles: [] } },
+    companion,
+    documents: { unsent: () => [], documentTextAtRisk: () => [] },
+    proposal: () => ({ address: { kind: "project-design" }, revision: undefined, focused: null }),
+    reload() {}, render() {},
+  });
   const revision = "a".repeat(64);
   const requestContext = { kind: "proposal_feedback", mode: "request", revision, target: ["flow", "notify-sender"] };
   const askContext = {
@@ -18050,6 +18060,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
   await t.test("storage-blocked first send offers Cancel or Send anyway, protects in-tab retry, and never prompts questions", async () => {
     const s = freshScenario();
     const tab = s.controller();
+    const recovery = wrapRecovery(tab);
     s.setFailWrites(true);
     s.open(tab);
     tab.draftDesignNote("Unbacked send text");
@@ -18065,6 +18076,12 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     assert.equal(s.sent[0].payload.idempotency_key, stagedID);
     assert.match(tab.state.designNote.error, /keep this tab open to retry without creating a duplicate/i);
     assert.equal(tab.designNoteTextAtRisk(), "Unbacked send text");
+    assert.equal(recovery.unsaved(), true);
+    // Clearing the textarea after an unbacked send still triggers native beforeunload risk.
+    tab.draftDesignNote("");
+    assert.equal(tab.designNoteTextAtRisk(), "Unbacked send text");
+    assert.equal(recovery.unsaved(), true, "native beforeunload stays true after clearing textarea with unbacked send");
+    tab.draftDesignNote("Unbacked send text");
     assert.equal(tab.closeDesignNote(), false, "unconfirmed in-tab send protects closing");
     tab.closeDesignNote("keep");
     s.setReply(() => ({ ok: true, result: { update_id: "u-in-tab", status: { state: "pending" } } }));
@@ -18072,10 +18089,41 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     assert.equal(s.sent[1].payload.idempotency_key, stagedID, "in-tab retry reuses the unbacked UUID");
     assert.equal(tab.state.designNote, null);
     assert.equal(tab.designNoteTextAtRisk(), "");
+    assert.equal(recovery.unsaved(), false);
     s.open(tab, askContext);
     tab.draftDesignNote("Question while storage blocked");
     await tab.sendDesignNote();
     assert.equal(s.sent.at(-1).op, "send_team_message", "questions never show unbacked retry prompt");
+
+    // Blocker #2: while Tab A's Send anyway prompt is open, Tab B sends the same
+    // W with durable K2 and loses the reply; Tab A's Send anyway re-resolves K2.
+    const s2 = freshScenario();
+    const tabA = s2.controller(), tabB = s2.controller();
+    s2.setFailWrites(true);
+    const key2 = s2.open(tabA);
+    tabA.draftDesignNote("Shared blocked wording");
+    await tabA.sendDesignNote();
+    const reservedK1 = tabA.state.designNote.unbackedConfirm.id;
+    s2.setFailWrites(false);
+    s2.open(tabB);
+    tabB.draftDesignNote("Shared blocked wording");
+    const serverRows = new Set();
+    s2.setReply((payload) => {
+      serverRows.add(payload.idempotency_key);
+      return { ok: false, kind: "network", status: 0, message: "Lost reply" };
+    });
+    await tabB.sendDesignNote();
+    const durableK2 = s2.sent.at(-1).payload.idempotency_key;
+    assert.notEqual(durableK2, reservedK1);
+    s2.setFailWrites(true);
+    tabA.designNoteStorageChanged(pendingAttemptKey("original", key2, durableK2));
+    s2.setReply((payload) => {
+      serverRows.add(payload.idempotency_key);
+      return { ok: true, result: { update_id: "u-shared-k2", status: { state: "pending" } } };
+    });
+    await tabA.sendDesignNote({ allowUnbacked: true });
+    assert.equal(s2.sent.at(-1).payload.idempotency_key, durableK2, "Send anyway re-resolves Tab B's durable K2 instead of sending K1");
+    assert.equal(serverRows.size, 1, "only one server request row is queued across both tabs");
   });
 
   await t.test("server-supplied replacement baseline cancels and switches cleanly without hiding edits, conflicts, or unbacked sends", async () => {
@@ -18146,6 +18194,11 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     assert.equal(t1.state.designNote.saveProblem, "changed");
     assert.equal(t1.designNoteTextAtRisk(), "Tab 1 edited replacement");
     assert.equal(t1.closeDesignNote(), false);
+    // Blocker #3: clicking Replace correction again on the same open editor keeps unsaved edits instead of reloading storage/baseline.
+    assert.equal(t1.openDesignNote("orders", "Notify customers", replaceCtx, savedServerWords), true);
+    assert.equal(t1.state.designNote.words, "Tab 1 edited replacement", "same-key reopen preserves unsaved replacement edits");
+    assert.equal(t1.state.designNote.saveProblem, "changed");
+    assert.equal(t1.state.designNote.closingUnsaved, false, "same-key reopen returns cleanly to editing this note");
     // Reopening loads Tab 2's saved browser draft; if overwritten externally, that loaded draft is protected.
     const t3 = sConflict.controller();
     sConflict.open(t3, replaceCtx, savedServerWords);
@@ -18171,7 +18224,11 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     s.open(reloaded);
     assert.equal(reloaded.state.designNote.words, "W1 written last on old tab");
 
-    // 2. Identical words across tabs reuse one pending entry; applied replay clears without new-work notice.
+    // 2. Identical words across tabs reuse one pending entry:
+    //    (a) applied replay clears without new-work notice;
+    //    (b) Blocker #1: Tab A loses reply for K1, Tab B replays K1 (still pending) and removes K1 from storage,
+    //        then Tab A retries Send and still reuses K1 -> 1 server row;
+    //    (c) Tab B removes K1 while Tab A saves W2 -> Tab A treats K1 as tab-only risk on reload/leave until replayed.
     const s2 = freshScenario();
     const t1 = s2.controller(), t2 = s2.controller();
     const k2 = s2.open(t1);
@@ -18187,6 +18244,59 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     assert.equal(t2.state.sentProposalRequest, null);
     assert.equal(s2.announcements.at(-1), "This earlier change request was already included in a newer proposal.");
     assert.equal(s2.storage.has(k2), false);
+
+    const s2b = freshScenario();
+    const ta = s2b.controller(), tb = s2b.controller();
+    const serverPending = new Map();
+    const k2b = s2b.open(ta);
+    ta.draftDesignNote("Shared pending wording");
+    s2b.setReply((payload) => {
+      serverPending.set(payload.idempotency_key, payload.text);
+      return { ok: false, kind: "network", status: 0, message: "Connection dropped" };
+    });
+    await ta.sendDesignNote();
+    const k1Pending = s2b.sent.at(-1).payload.idempotency_key;
+    s2b.open(tb);
+    s2b.setReply((payload) => {
+      serverPending.set(payload.idempotency_key, payload.text);
+      return { ok: true, result: { update_id: "u-pending-1", status: { state: "pending" } } };
+    });
+    await tb.sendDesignNote();
+    assert.equal(s2b.sent.at(-1).payload.idempotency_key, k1Pending);
+    assert.equal(s2b.storage.has(pendingAttemptKey("original", k2b, k1Pending)), false);
+    assert.equal(s2b.storage.has(k2b), false);
+    ta.designNoteStorageChanged(pendingAttemptKey("original", k2b, k1Pending));
+    ta.designNoteStorageChanged(k2b);
+    await ta.sendDesignNote();
+    assert.equal(s2b.sent.at(-1).payload.idempotency_key, k1Pending, "Tab A retains K1 after Tab B removes the shared storage key");
+    assert.equal(serverPending.size, 1, "server holds exactly one pending request row");
+    assert.equal(ta.state.designNote, null, "Tab A closes cleanly once K1 receives its definitive server reply");
+
+    const s2c = freshScenario();
+    const ta2 = s2c.controller(), tb2 = s2c.controller();
+    const recA2 = wrapRecovery(ta2);
+    const k2c = s2c.open(ta2);
+    ta2.draftDesignNote("Original W1");
+    s2c.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Connection dropped" }));
+    await ta2.sendDesignNote();
+    const k1Deleted = s2c.sent.at(-1).payload.idempotency_key;
+    s2c.open(tb2);
+    tb2.dismissPendingDesignNoteAttempt(tb2.state.designNote.pendingAttempts[0]);
+    assert.equal(s2c.storage.has(pendingAttemptKey("original", k2c, k1Deleted)), false);
+    ta2.designNoteStorageChanged(pendingAttemptKey("original", k2c, k1Deleted));
+    ta2.draftDesignNote("Different saved W2");
+    assert.equal(s2c.storage.get(k2c), "Different saved W2");
+    assert.equal(ta2.state.designNote.pendingAttempts.some((a) => a.id === k1Deleted && !a.durable), true,
+      "after peer removes K1 from storage, Tab A derives K1 as tab-only");
+    assert.equal(ta2.designNoteTextAtRisk(), "Original W1");
+    assert.equal(recA2.unsaved(), true, "reload/beforeunload protects unstored K1 even when W2 is saved");
+    assert.equal(ta2.closeDesignNote(), false, "close guard protects unstored K1");
+    ta2.closeDesignNote("keep");
+    s2c.setReply(() => ({ ok: true, result: { update_id: "u-after-dismiss", status: { state: "pending" } } }));
+    await ta2.sendDesignNote({ attempt: ta2.state.designNote.pendingAttempts[0] });
+    assert.equal(s2c.sent.at(-1).payload.idempotency_key, k1Deleted, "explicit retry still reuses K1");
+    assert.equal(ta2.state.designNote.words, "Different saved W2");
+    assert.equal(ta2.designNoteTextAtRisk(), "");
 
     // 3. Late cancelled reply never resurrects an externally cleared slot.
     const s3 = freshScenario();
@@ -18578,6 +18688,25 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
       nextReply = () => ({ ok: false, kind: "network", status: 0, message: "Connection dropped" });
       await React.act(async () => { button("Send anyway").click(); await Promise.resolve(); });
       assert.equal(sentPayloads.length, sendsBeforeUnbacked + 1);
+      // Copy unsent text covers BOTH current draft W3 and unbacked earlier W2 when they differ, and W2 when textarea is empty.
+      companion.draftDesignNote("Row 2 newer unsaved W3");
+      React.act(() => button("Cancel").click());
+      await React.act(async () => button("Copy unsent text").click());
+      assert.equal(copied.at(-1), "Row 2 newer unsaved W3\n\nRow 2 edited wording W2",
+        "Copy unsent text includes both the current draft and the unbacked earlier request");
+      React.act(() => button("Keep editing").click());
+      companion.draftDesignNote("");
+      React.act(() => button("Cancel").click());
+      await React.act(async () => button("Copy unsent text").click());
+      assert.equal(copied.at(-1), "Row 2 edited wording W2",
+        "Copy unsent text copies the unbacked earlier request even after clearing the textarea");
+      React.act(() => button("Keep editing").click());
+      // Re-opening the same row preserves unsaved edits and refocuses the textarea without a separate tick.
+      companion.draftDesignNote("Row 2 unsaved keep-focus W4");
+      button("Cancel").focus();
+      assert.equal(companion.openDesignNote("orders", "Confirm billing", row2Context), true);
+      assert.equal(host.querySelector("textarea").value, "Row 2 unsaved keep-focus W4");
+      assert.equal(document.activeElement, host.querySelector("textarea"), "same-key reopen refocuses the live textarea");
       companion.openDesignNote("orders", "Notify customers", row1Context);
       assert.match(host.textContent, /earlier request wasn’t confirmed and isn’t saved in this browser/i);
       React.act(() => button("Switch without saving").click());

@@ -56,7 +56,7 @@ export function createWorkspaceDraftRecovery(host: {
   function unsaved(): boolean {
     const { brief, agents, companion, documents } = host;
     const { address, focused } = host.proposal();
-    return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 ||
+    return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || companion.hasUnsentDesignNote() ||
       companion.hasTabOnlyDiagramDraft() || hasUnsentProposalDraft(host.draftScope, address, focused) ||
       proposalTextAtRisk().length > 0 || documents.unsent().length > 0;
   }

@@ -34,6 +34,23 @@ export function designNoteDeciding(
   return Boolean(note?.closingUnsaved || note?.unbackedConfirm !== undefined);
 }
 
+// designNoteGuardWords collects every distinct non-empty text that closing or
+// switching could drop: visible draft words plus any memory-only unconfirmed
+// send, so Copy unsent text covers both when they differ or the box is empty.
+export function designNoteGuardWords(
+  words: string,
+  pendingAttempts?: readonly { readonly words: string; readonly durable: boolean }[],
+): string {
+  const parts: string[] = [];
+  if (words !== "") parts.push(words);
+  for (const attempt of pendingAttempts ?? []) {
+    if (!attempt.durable && attempt.words !== "" && !parts.includes(attempt.words)) {
+      parts.push(attempt.words);
+    }
+  }
+  return parts.join("\n\n");
+}
+
 // canSubmitDesignNote is the single submit rule shared by inline RowRequest,
 // modal #workspace-design-note, and companion.sendDesignNote.
 export function canSubmitDesignNote(options: {

@@ -24,7 +24,7 @@ import {
   Select, TerminalPane, Textarea, WorkspaceReloadContext, WorkspaceWriteButton, finishLiveLayout, useAgentsWaiting, useFocusOnRemoval,
 } from "./ui";
 import { activeRepositoryChecks, baselineEvidenceForOperation } from "./domain/adoption";
-import { canSubmitDesignNote, designNoteDeciding } from "./domain/design-note";
+import { canSubmitDesignNote, designNoteDeciding, designNoteGuardWords } from "./domain/design-note";
 import { designNoteSaveNotice } from "./domain/design-note-storage";
 import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import { displayFilePath } from "./domain/file-paths";
@@ -584,7 +584,7 @@ export function WorkspaceOverlays({
                 ? <p className="row-request-help">{designNote.error}</p>
                 : <p role="alert" className="workspace-error">{designNote.error}</p>}
               {designNote.closingUnsaved ? (
-                <DesignNoteCloseGuard words={designNote.words} switching={designNote.pendingOpen !== undefined}
+                <DesignNoteCloseGuard words={designNoteGuardWords(designNote.words, designNote.pendingAttempts)} switching={designNote.pendingOpen !== undefined}
                   unconfirmedSend={designNote.pendingAttempts?.some((attempt) => !attempt.durable) ?? false} isCorrection={designNote.context.kind === "correction"} focusKey={designNote.closePromptTick}
                   onKeep={() => {
                     companion.closeDesignNote("keep");

@@ -4,7 +4,7 @@ import React, { useContext, useEffect, useId, useMemo, useRef, useState } from "
 import { writeClipboardText } from "./clipboard-recovery";
 import { ProjectChannelAudience } from "./project-channel-audience";
 import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion } from "../domain/corrections";
-import { canSubmitDesignNote, designNoteDeciding } from "../domain/design-note";
+import { canSubmitDesignNote, designNoteDeciding, designNoteGuardWords } from "../domain/design-note";
 import {
   parsePendingAttemptKey, readDesignNoteWords, removePendingAttemptKeyIfUnchanged, type PendingDesignNoteAttempt,
 } from "../domain/design-note-storage";
@@ -325,9 +325,10 @@ export function RowRequest({
     : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
 
   useEffect(() => {
+    if (deciding) return;
     textareaRef.current?.focus();
     (formRef.current ?? textareaRef.current)?.scrollIntoView({ block: "nearest" });
-  }, []);
+  }, [closePromptTick]);
 
   return (
     <form
@@ -385,7 +386,7 @@ export function RowRequest({
       )}
       {closingUnsaved ? (
         <DesignNoteCloseGuard
-          words={words !== "" ? words : (pendingAttempts?.find((attempt) => !attempt.durable)?.words ?? "")}
+          words={designNoteGuardWords(words, pendingAttempts)}
           switching={switchingUnsaved}
           unconfirmedSend={hasUnconfirmedInMemory}
           isCorrection={isCorrection}

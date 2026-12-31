@@ -213,6 +213,13 @@ export function savePendingDesignNoteAttempt(scope: string, addressKey: string, 
   return saveStoredValue(pendingAttemptKey(scope, addressKey, id), words);
 }
 
+// isPendingDesignNoteAttemptStored reports whether reloading this tab can
+// currently restore attempt id from browser storage.
+export function isPendingDesignNoteAttemptStored(scope: string, addressKey: string, id: string): boolean {
+  const current = readRawSlot(pendingAttemptKey(scope, addressKey, id));
+  return current.status === "ok" && current.raw !== "";
+}
+
 // removePendingDesignNoteAttempt atomically deletes only this attempt's entry
 // once the server returns a definitive outcome/refusal or the person dismisses it.
 export function removePendingDesignNoteAttempt(scope: string, addressKey: string, id: string): boolean {

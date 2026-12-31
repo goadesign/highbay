@@ -96113,6 +96113,10 @@ return attempts.sort((a2, b3) => a2.id.localeCompare(b3.id)), attempts;
 function savePendingDesignNoteAttempt(scope, addressKey, id, words) {
 return saveStoredValue(pendingAttemptKey(scope, addressKey, id), words);
 }
+function isPendingDesignNoteAttemptStored(scope, addressKey, id) {
+let current = readRawSlot(pendingAttemptKey(scope, addressKey, id));
+return current.status === "ok" && current.raw !== "";
+}
 function removePendingDesignNoteAttempt(scope, addressKey, id) {
 let key = pendingAttemptKey(scope, addressKey, id), current = readRawSlot(key);
 return current.status === "missing" ? !0 : current.status === "blocked" ? !1 : saveStoredValue(key, null);
@@ -96266,6 +96270,13 @@ return context.kind === "correction" || context.kind === "proposal_feedback" && 
 }
 function designNoteDeciding(note) {
 return !!(note?.closingUnsaved || note?.unbackedConfirm !== void 0);
+}
+function designNoteGuardWords(words, pendingAttempts) {
+let parts = [];
+words !== "" && parts.push(words);
+for (let attempt of pendingAttempts ?? [])
+!attempt.durable && attempt.words !== "" && !parts.includes(attempt.words) && parts.push(attempt.words);
+return parts.join("\n\n");
 }
 function canSubmitDesignNote(options) {
 return options.saving || !options.available || options.blockedReason || options.closingUnsaved || options.unbackedConfirm !== void 0 && !options.allowUnbacked ? !1 : options.words.trim() !== "";
@@ -96552,8 +96563,8 @@ closingUnsaved,
 unbackedConfirm
 }), isCorrection = intent === "correction" || intent === "replacement", otherPendingAttempts = (pendingAttempts ?? []).filter((attempt) => attempt.words !== words), hasUnconfirmedInMemory = pendingAttempts?.some((attempt) => !attempt.durable) ?? !1, guidance = intent === "request" ? "".concat(help === void 0 ? "" : help + " ", "If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.") : help ?? (intent === void 0 ? "Sends your note to the Architect. A revised proposal comes back for review." : void 0);
 return (0, import_react25.useEffect)(() => {
-textareaRef.current?.focus(), (formRef.current ?? textareaRef.current)?.scrollIntoView({ block: "nearest" });
-}, []), /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(
+deciding || (textareaRef.current?.focus(), (formRef.current ?? textareaRef.current)?.scrollIntoView({ block: "nearest" }));
+}, [closePromptTick]), /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(
 "form",
 {
 ref: formRef,
@@ -96593,7 +96604,7 @@ error62 === null ? null : deciding ? /* @__PURE__ */ (0, import_jsx_runtime41.js
 closingUnsaved ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
 DesignNoteCloseGuard,
 {
-words: words !== "" ? words : pendingAttempts?.find((attempt) => !attempt.durable)?.words ?? "",
+words: designNoteGuardWords(words, pendingAttempts),
 switching: switchingUnsaved,
 unconfirmedSend: hasUnconfirmedInMemory,
 isCorrection,
@@ -135508,7 +135519,7 @@ return inMemoryPendingByKey.get(key) ?? [];
 }
 function rememberInMemoryAttempt(key, attempt) {
 let list2 = inMemoryPendingByKey.get(key) ?? [];
-list2.some((item) => item.id === attempt.id) || inMemoryPendingByKey.set(key, [...list2, attempt]);
+list2.some((item) => item.id === attempt.id) || inMemoryPendingByKey.set(key, [...list2, { id: attempt.id, words: attempt.words }]);
 }
 function forgetInMemoryAttempt(key, id) {
 let list2 = inMemoryPendingByKey.get(key);
@@ -135520,11 +135531,17 @@ function retireAttemptID(key, id) {
 let set2 = retiredIDsByKey.get(key);
 set2 === void 0 && (set2 = /* @__PURE__ */ new Set(), retiredIDsByKey.set(key, set2)), set2.add(id);
 }
+function liveUnstoredAttempts(key) {
+let retired = retiredIDsByKey.get(key), unstored = [];
+for (let item of inMemoryPendingFor(key))
+!retired?.has(item.id) && !isPendingDesignNoteAttemptStored(host.draftScope, key, item.id) && unstored.push({ id: item.id, words: item.words, durable: !1 });
+return unstored;
+}
 function pendingAttemptsFor(key, context) {
 if (!isIdempotentDesignNote(context)) return [];
 let retired = retiredIDsByKey.get(key), durable = readPendingDesignNoteAttempts(host.draftScope, key, retired), seen = new Set(durable.map((item) => item.id)), merged = [...durable];
 for (let item of inMemoryPendingFor(key))
-!seen.has(item.id) && !retired?.has(item.id) && merged.push(item);
+!seen.has(item.id) && !retired?.has(item.id) && merged.push({ id: item.id, words: item.words, durable: !1 });
 return merged;
 }
 function clearLayoutSession() {
@@ -135559,7 +135576,9 @@ return state.trialCommit === candidateCommit && ((updated.ok || updated.status =
 function openDesignNote(changeID, subject, context, initialWords = "") {
 if (state.sendingDesignNote) return !1;
 let key = designNoteAddressKey(host.draftScope, changeID, subject, context), current = state.designNote;
-if (current !== null && current.key !== key && isDesignNoteAtRisk(current.key, current.words, inMemoryPendingFor(current.key), current.initialWords))
+if (current !== null && current.key === key)
+return state.designNote = current.unbackedConfirm !== void 0 ? { ...current, closePromptTick: (current.closePromptTick ?? 0) + 1 } : { ...current, closingUnsaved: !1, pendingOpen: void 0, closePromptTick: (current.closePromptTick ?? 0) + 1 }, host.render(), !0;
+if (current !== null && isDesignNoteAtRisk(current.key, current.words, liveUnstoredAttempts(current.key), current.initialWords))
 return state.designNote = {
 ...current,
 closingUnsaved: !0,
@@ -135603,7 +135622,7 @@ if (note === null) return !0;
 if (state.sendingDesignNote) return !1;
 if (action === "keep")
 return state.designNote = { ...note, closingUnsaved: !1, pendingOpen: void 0, unbackedConfirm: void 0 }, host.render(), !1;
-if (action !== "confirm" && isDesignNoteAtRisk(note.key, note.words, inMemoryPendingFor(note.key), note.initialWords))
+if (action !== "confirm" && isDesignNoteAtRisk(note.key, note.words, liveUnstoredAttempts(note.key), note.initialWords))
 return state.designNote = {
 ...note,
 closingUnsaved: !0,
@@ -135628,12 +135647,23 @@ pendingAttempts: remaining,
 saveProblem: removed ? note.saveProblem : "storage"
 }, host.render();
 }
+function hasTabOnlyDesignNoteRisk() {
+let note = state.designNote;
+if (note !== null && !isDesignNoteDraftSaved(note.key, note.words, note.initialWords)) return !0;
+for (let key of inMemoryPendingByKey.keys())
+if (liveUnstoredAttempts(key).length > 0) return !0;
+return !1;
+}
+function hasUnsentDesignNote() {
+let note = state.designNote;
+return note !== null && note.words !== "" && note.words !== note.initialWords ? !0 : hasTabOnlyDesignNoteRisk();
+}
 function designNoteTextAtRisk() {
 let parts = [], note = state.designNote;
 note !== null && !isDesignNoteDraftSaved(note.key, note.words, note.initialWords) && parts.push(note.words);
-for (let attempts of inMemoryPendingByKey.values())
-for (let attempt of attempts)
-!attempt.durable && !parts.includes(attempt.words) && parts.push(attempt.words);
+for (let key of inMemoryPendingByKey.keys())
+for (let attempt of liveUnstoredAttempts(key))
+attempt.words !== "" && !parts.includes(attempt.words) && parts.push(attempt.words);
 return parts.join("\n\n");
 }
 function designNoteStorageChanged(changedKey) {
@@ -135690,28 +135720,30 @@ if (context.kind === "proposal_feedback" && proposalTarget === void 0) return;
 let attempt;
 if (options?.attempt !== void 0)
 attempt = options.attempt;
-else if (options?.allowUnbacked && note.unbackedConfirm !== void 0)
-attempt = { id: note.unbackedConfirm.id, words: note.unbackedConfirm.words, durable: !1 }, rememberInMemoryAttempt(note.key, attempt);
 else {
-let liveAttempts = pendingAttemptsFor(note.key, context), matching = liveAttempts.find((item) => item.words === note.words);
+let targetWords = options?.allowUnbacked && note.unbackedConfirm !== void 0 ? note.unbackedConfirm.words : note.words, liveAttempts = pendingAttemptsFor(note.key, context), matching = liveAttempts.find((item) => item.words === targetWords);
 if (matching !== void 0)
 attempt = matching;
-else {
+else if (options?.allowUnbacked && note.unbackedConfirm !== void 0) {
+let id = note.unbackedConfirm.id, durable = savePendingDesignNoteAttempt(host.draftScope, note.key, id, targetWords);
+attempt = { id, words: targetWords, durable };
+} else {
 let id = crypto.randomUUID();
-if (!savePendingDesignNoteAttempt(host.draftScope, note.key, id, note.words)) {
+if (!savePendingDesignNoteAttempt(host.draftScope, note.key, id, targetWords)) {
 state.designNote = {
 ...note,
 pendingAttempts: liveAttempts,
-unbackedConfirm: { id, words: note.words },
+unbackedConfirm: { id, words: targetWords },
 error: null,
 errorHint: void 0,
 closePromptTick: (note.closePromptTick ?? 0) + 1
 }, host.render();
 return;
 }
-attempt = { id, words: note.words, durable: !0 };
+attempt = { id, words: targetWords, durable: !0 };
 }
 }
+rememberInMemoryAttempt(note.key, attempt);
 let openSeq = noteOpenSeq, sendSeq = ++noteSendSeq, retryingOtherText = attempt.words !== note.words, sendingNote = {
 ...note,
 error: null,
@@ -135754,7 +135786,8 @@ applyFailedOutcome(sendingNote, context, attempt, result, "History", openSeq), r
 return host.render(), savedID;
 }
 function settleAttempt(key, attempt) {
-if (forgetInMemoryAttempt(key, attempt.id), !attempt.durable) return !0;
+if (forgetInMemoryAttempt(key, attempt.id), !isPendingDesignNoteAttemptStored(host.draftScope, key, attempt.id))
+return retireAttemptID(key, attempt.id), !0;
 let removed = removePendingDesignNoteAttempt(host.draftScope, key, attempt.id);
 return removed || retireAttemptID(key, attempt.id), removed;
 }
@@ -135811,7 +135844,7 @@ if (current === null || !sameInFlightNote(current, sendingNote, openSeq)) {
 current !== null && current.key === sendingNote.key && (state.designNote = { ...current, pendingAttempts: remaining });
 return;
 }
-let message = unconfirmed && !attempt.durable ? "".concat(result.message, " Keep this tab open to retry without creating a duplicate, or check ").concat(whereToCheck, " before sending from another tab.") : result.message;
+let unstored = !isPendingDesignNoteAttemptStored(host.draftScope, sendingNote.key, attempt.id), message = unconfirmed && unstored ? "".concat(result.message, " Keep this tab open to retry without creating a duplicate, or check ").concat(whereToCheck, " before sending from another tab.") : result.message;
 state.designNote = { ...current, pendingAttempts: remaining, error: message, errorHint: void 0 };
 }
 function showDesignUpdates(changeID, updateID) {
@@ -135934,6 +135967,8 @@ draftDesignNote,
 closeDesignNote,
 cancelUnbackedSend,
 dismissPendingDesignNoteAttempt,
+hasTabOnlyDesignNoteRisk,
+hasUnsentDesignNote,
 designNoteTextAtRisk,
 designNoteStorageChanged,
 sendDesignNote,
@@ -136008,7 +136043,7 @@ return [...unsent.filter((answer) => !atRisk.some(({ key }) => key === answer.ke
 }
 function unsaved() {
 let { brief, agents, companion, documents } = host, { address, focused } = host.proposal();
-return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 || companion.hasTabOnlyDiagramDraft() || hasUnsentProposalDraft(host.draftScope, address, focused) || proposalTextAtRisk().length > 0 || documents.unsent().length > 0;
+return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || companion.hasUnsentDesignNote() || companion.hasTabOnlyDiagramDraft() || hasUnsentProposalDraft(host.draftScope, address, focused) || proposalTextAtRisk().length > 0 || documents.unsent().length > 0;
 }
 function collect() {
 let { brief, agents, companion, documents } = host, request = brief.briefDraftAtRisk(), words = [
@@ -142941,7 +142976,7 @@ designNote.error === null ? null : designNote.closingUnsaved ? /* @__PURE__ */ (
 designNote.closingUnsaved ? /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
 DesignNoteCloseGuard,
 {
-words: designNote.words,
+words: designNoteGuardWords(designNote.words, designNote.pendingAttempts),
 switching: designNote.pendingOpen !== void 0,
 unconfirmedSend: designNote.pendingAttempts?.some((attempt) => !attempt.durable) ?? !1,
 isCorrection: designNote.context.kind === "correction",

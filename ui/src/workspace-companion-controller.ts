@@ -12,8 +12,8 @@ import {
 } from "./domain/design-note";
 import {
   clearLegacyRetrySlot, clearSavedDesignNoteDraft, editDesignNoteDraft, isDesignNoteAtRisk,
-  isDesignNoteDraftSaved, legacyPublishedRetryKey, openDesignNoteDraft, pendingAttemptPrefix,
-  readPendingDesignNoteAttempts, removePendingDesignNoteAttempt, savePendingDesignNoteAttempt,
+  isDesignNoteDraftSaved, isPendingDesignNoteAttemptStored, legacyPublishedRetryKey, openDesignNoteDraft,
+  pendingAttemptPrefix, readPendingDesignNoteAttempts, removePendingDesignNoteAttempt, savePendingDesignNoteAttempt,
   type PendingDesignNoteAttempt,
 } from "./domain/design-note-storage";
 import { replyUnconfirmed } from "./transport";
@@ -88,10 +88,10 @@ export function createCompanionController(host: CompanionControllerHost) {
   const layouts = keepDiagramLayouts(host.draftScope);
   // refusedSaves counts the layout saves the server refused.
   let refusedSaves = 0;
-  // inMemoryPendingByKey retains unconfirmed sends that could not be written to
-  // browser storage after the person chose Send anyway, so in-tab retries still
-  // reuse the same UUID and leaving/switching still warns.
-  const inMemoryPendingByKey = new Map<string, PendingDesignNoteAttempt[]>();
+  // inMemoryPendingByKey retains every unconfirmed send this tab initiated
+  // until this tab receives a definitive server reply or explicit dismissal,
+  // deriving recoverability live from browser storage rather than send time.
+  const inMemoryPendingByKey = new Map<string, { readonly id: string; readonly words: string }[]>();
   // retiredIDsByKey tracks settled IDs whose storage removal failed so they are
   // never shown again or reused for a deliberate new send.
   const retiredIDsByKey = new Map<string, Set<string>>();
@@ -100,14 +100,14 @@ export function createCompanionController(host: CompanionControllerHost) {
   let noteOpenSeq = 0;
   let noteSendSeq = 0;
 
-  function inMemoryPendingFor(key: string): readonly PendingDesignNoteAttempt[] {
+  function inMemoryPendingFor(key: string): readonly { readonly id: string; readonly words: string }[] {
     return inMemoryPendingByKey.get(key) ?? [];
   }
 
-  function rememberInMemoryAttempt(key: string, attempt: PendingDesignNoteAttempt) {
+  function rememberInMemoryAttempt(key: string, attempt: { readonly id: string; readonly words: string }) {
     const list = inMemoryPendingByKey.get(key) ?? [];
     if (!list.some((item) => item.id === attempt.id)) {
-      inMemoryPendingByKey.set(key, [...list, attempt]);
+      inMemoryPendingByKey.set(key, [...list, { id: attempt.id, words: attempt.words }]);
     }
   }
 
@@ -128,6 +128,20 @@ export function createCompanionController(host: CompanionControllerHost) {
     set.add(id);
   }
 
+  // liveUnstoredAttempts returns attempts this tab owns whose retry key is not
+  // currently present in browser storage, so reload/close protection reflects
+  // what can actually be restored right now.
+  function liveUnstoredAttempts(key: string): PendingDesignNoteAttempt[] {
+    const retired = retiredIDsByKey.get(key);
+    const unstored: PendingDesignNoteAttempt[] = [];
+    for (const item of inMemoryPendingFor(key)) {
+      if (!retired?.has(item.id) && !isPendingDesignNoteAttemptStored(host.draftScope, key, item.id)) {
+        unstored.push({ id: item.id, words: item.words, durable: false });
+      }
+    }
+    return unstored;
+  }
+
   function pendingAttemptsFor(key: string, context: DesignNoteContext): PendingDesignNoteAttempt[] {
     if (!isIdempotentDesignNote(context)) return [];
     const retired = retiredIDsByKey.get(key);
@@ -135,7 +149,9 @@ export function createCompanionController(host: CompanionControllerHost) {
     const seen = new Set(durable.map((item) => item.id));
     const merged = [...durable];
     for (const item of inMemoryPendingFor(key)) {
-      if (!seen.has(item.id) && !retired?.has(item.id)) merged.push(item);
+      if (!seen.has(item.id) && !retired?.has(item.id)) {
+        merged.push({ id: item.id, words: item.words, durable: false });
+      }
     }
     return merged;
   }
@@ -250,8 +266,18 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (state.sendingDesignNote) return false;
     const key = designNoteAddressKey(host.draftScope, changeID, subject, context);
     const current = state.designNote;
-    if (current !== null && current.key !== key &&
-      isDesignNoteAtRisk(current.key, current.words, inMemoryPendingFor(current.key), current.initialWords)) {
+    if (current !== null && current.key === key) {
+      // Keep the already-open editor and any unsaved edits intact instead of
+      // re-reading storage/baseline; bump closePromptTick so the live textarea
+      // (or Cancel when unbackedConfirm is open) is revealed and focused.
+      state.designNote = current.unbackedConfirm !== undefined
+        ? { ...current, closePromptTick: (current.closePromptTick ?? 0) + 1 }
+        : { ...current, closingUnsaved: false, pendingOpen: undefined, closePromptTick: (current.closePromptTick ?? 0) + 1 };
+      host.render();
+      return true;
+    }
+    if (current !== null &&
+      isDesignNoteAtRisk(current.key, current.words, liveUnstoredAttempts(current.key), current.initialWords)) {
       state.designNote = {
         ...current, closingUnsaved: true, unbackedConfirm: undefined,
         pendingOpen: { changeID, subject, context, initialWords },
@@ -298,7 +324,7 @@ export function createCompanionController(host: CompanionControllerHost) {
       host.render();
       return false;
     }
-    if (action !== "confirm" && isDesignNoteAtRisk(note.key, note.words, inMemoryPendingFor(note.key), note.initialWords)) {
+    if (action !== "confirm" && isDesignNoteAtRisk(note.key, note.words, liveUnstoredAttempts(note.key), note.initialWords)) {
       state.designNote = {
         ...note, closingUnsaved: true, pendingOpen: undefined, unbackedConfirm: undefined,
         closePromptTick: (note.closePromptTick ?? 0) + 1,
@@ -337,16 +363,36 @@ export function createCompanionController(host: CompanionControllerHost) {
     host.render();
   }
 
-  // A reload can lose unsaved words or any unconfirmed in-tab-only send.
+  // hasTabOnlyDesignNoteRisk reports whether reloading or closing this tab
+  // would lose unsaved draft words or an unconfirmed send not currently stored
+  // in browser storage (kept distinct from copyable text).
+  function hasTabOnlyDesignNoteRisk(): boolean {
+    const note = state.designNote;
+    if (note !== null && !isDesignNoteDraftSaved(note.key, note.words, note.initialWords)) return true;
+    for (const key of inMemoryPendingByKey.keys()) {
+      if (liveUnstoredAttempts(key).length > 0) return true;
+    }
+    return false;
+  }
+
+  // hasUnsentDesignNote reports whether native page-leave confirmation should
+  // fire for unsent typed words or any tab-only design-note risk.
+  function hasUnsentDesignNote(): boolean {
+    const note = state.designNote;
+    if (note !== null && note.words !== "" && note.words !== note.initialWords) return true;
+    return hasTabOnlyDesignNoteRisk();
+  }
+
+  // A reload can lose unsaved words or any unconfirmed attempt not currently in storage.
   function designNoteTextAtRisk(): string {
     const parts: string[] = [];
     const note = state.designNote;
     if (note !== null && !isDesignNoteDraftSaved(note.key, note.words, note.initialWords)) {
       parts.push(note.words);
     }
-    for (const attempts of inMemoryPendingByKey.values()) {
-      for (const attempt of attempts) {
-        if (!attempt.durable && !parts.includes(attempt.words)) parts.push(attempt.words);
+    for (const key of inMemoryPendingByKey.keys()) {
+      for (const attempt of liveUnstoredAttempts(key)) {
+        if (attempt.words !== "" && !parts.includes(attempt.words)) parts.push(attempt.words);
       }
     }
     return parts.join("\n\n");
@@ -455,27 +501,31 @@ export function createCompanionController(host: CompanionControllerHost) {
     let attempt: PendingDesignNoteAttempt;
     if (options?.attempt !== undefined) {
       attempt = options.attempt;
-    } else if (options?.allowUnbacked && note.unbackedConfirm !== undefined) {
-      attempt = { id: note.unbackedConfirm.id, words: note.unbackedConfirm.words, durable: false };
-      rememberInMemoryAttempt(note.key, attempt);
     } else {
+      const targetWords = options?.allowUnbacked && note.unbackedConfirm !== undefined
+        ? note.unbackedConfirm.words : note.words;
       const liveAttempts = pendingAttemptsFor(note.key, context);
-      const matching = liveAttempts.find((item) => item.words === note.words);
+      const matching = liveAttempts.find((item) => item.words === targetWords);
       if (matching !== undefined) {
         attempt = matching;
+      } else if (options?.allowUnbacked && note.unbackedConfirm !== undefined) {
+        const id = note.unbackedConfirm.id;
+        const durable = savePendingDesignNoteAttempt(host.draftScope, note.key, id, targetWords);
+        attempt = { id, words: targetWords, durable };
       } else {
         const id = crypto.randomUUID();
-        if (!savePendingDesignNoteAttempt(host.draftScope, note.key, id, note.words)) {
+        if (!savePendingDesignNoteAttempt(host.draftScope, note.key, id, targetWords)) {
           state.designNote = {
-            ...note, pendingAttempts: liveAttempts, unbackedConfirm: { id, words: note.words },
+            ...note, pendingAttempts: liveAttempts, unbackedConfirm: { id, words: targetWords },
             error: null, errorHint: undefined, closePromptTick: (note.closePromptTick ?? 0) + 1,
           };
           host.render();
           return undefined;
         }
-        attempt = { id, words: note.words, durable: true };
+        attempt = { id, words: targetWords, durable: true };
       }
     }
+    rememberInMemoryAttempt(note.key, attempt);
 
     const openSeq = noteOpenSeq;
     const sendSeq = ++noteSendSeq;
@@ -533,7 +583,10 @@ export function createCompanionController(host: CompanionControllerHost) {
 
   function settleAttempt(key: string, attempt: PendingDesignNoteAttempt): boolean {
     forgetInMemoryAttempt(key, attempt.id);
-    if (!attempt.durable) return true;
+    if (!isPendingDesignNoteAttemptStored(host.draftScope, key, attempt.id)) {
+      retireAttemptID(key, attempt.id);
+      return true;
+    }
     const removed = removePendingDesignNoteAttempt(host.draftScope, key, attempt.id);
     if (!removed) retireAttemptID(key, attempt.id);
     return removed;
@@ -612,7 +665,8 @@ export function createCompanionController(host: CompanionControllerHost) {
       }
       return;
     }
-    const message = unconfirmed && !attempt.durable
+    const unstored = !isPendingDesignNoteAttemptStored(host.draftScope, sendingNote.key, attempt.id);
+    const message = unconfirmed && unstored
       ? `${result.message} Keep this tab open to retry without creating a duplicate, or check ${whereToCheck} before sending from another tab.`
       : result.message;
     state.designNote = { ...current, pendingAttempts: remaining, error: message, errorHint: undefined };
@@ -849,6 +903,8 @@ export function createCompanionController(host: CompanionControllerHost) {
     closeDesignNote,
     cancelUnbackedSend,
     dismissPendingDesignNoteAttempt,
+    hasTabOnlyDesignNoteRisk,
+    hasUnsentDesignNote,
     designNoteTextAtRisk,
     designNoteStorageChanged,
     sendDesignNote,
