@@ -95,9 +95,9 @@ export function proposalOverviewPlacement({
     if (walkPath !== undefined && walkPath.example === undefined) {
       return { kind: "navigate", address: walkAddress({ kind: "flow", flowKey: target[1] }) };
     }
-    return { kind: "unavailable", reason: "That flow’s change box isn’t editable in this view." };
+    return { kind: "unavailable", reason: "That flow isn’t editable in this view." };
   }
-  return { kind: "unavailable", reason: "That item isn’t editable on this proposal view." };
+  return { kind: "unavailable", reason: "That item isn’t editable in this view." };
 }
 
 // proposalPreviewSelectionForOpen resolves the active case-pill selection that

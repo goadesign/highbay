@@ -378,6 +378,9 @@ export function WorkspaceDesignNoteModal({
       : designNote?.context.kind === "correction"
         ? (unconfirmedCount > 1 ? "Unconfirmed corrections" : "Unconfirmed correction")
         : (unconfirmedCount > 1 ? "Unconfirmed requests" : "Unconfirmed request");
+  const subjectTitle = designNote?.context.kind === "inspection" ? undefined
+    : unconfirmedCount === 0 ? "Draft subject"
+      : designNote?.context.kind === "correction" ? "Correction subject" : "Request subject";
 
   return (
     <ModalDialog
@@ -400,15 +403,15 @@ export function WorkspaceDesignNoteModal({
         <div onKeyDown={onKeyDown}>
           {/* The quoted passage or contract is part of the message the person sends. */}
           <figure className="document-question-included">
-            <figcaption id="workspace-design-note-included" className="overview-status">
-              {designNote.context.kind !== "inspection"
-                ? (unconfirmedCount === 0 ? "Unsaved draft on another view"
-                  : designNote.context.kind === "correction" ? "Correction on another view" : "Request on another view")
-                : designNote.context.position.kind === "document"
+            {designNote.context.kind !== "inspection" ? null : (
+              <figcaption id="workspace-design-note-included" className="overview-status">
+                {designNote.context.position.kind === "document"
                   ? "Selected passage, included with your message" : "Selected contract, included with your message"}
-            </figcaption>
+              </figcaption>
+            )}
             <blockquote className="document-question-quote message-markdown-quote" tabIndex={0}
-              aria-labelledby="workspace-design-note-included">{designNote.subject}</blockquote>
+              aria-labelledby={designNote.context.kind === "inspection" ? "workspace-design-note-included" : undefined}
+              aria-label={subjectTitle}>{designNote.subject}</blockquote>
           </figure>
           <span id="proposal-update-dialog-status" className="highbay-visually-hidden" role="status" />
           {newerProposal === undefined ? null : (

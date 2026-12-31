@@ -18891,7 +18891,7 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     inAct(() => button("Switch without saving").click());
     assert.equal(companion.state.designNote.key, publishedKey, "unavailable destination keeps Row 1 open");
     assert.equal(companion.state.designNote.words, "Tab 1 unsaved wording", "unavailable destination preserves unsaved Draft A");
-    assert.match(host.textContent, /isn’t editable in this view/i, "unavailable destination explains refusal");
+    assert.match(host.textContent, /Couldn’t switch to “Confirm billing”\. That item isn’t editable in this view\./, "unavailable destination names the failed switch target clearly");
     assert.equal(companion.state.designNote.closeGuard?.pendingOpen, undefined, "stopped switch clears dead pending target");
     row2Available = true;
     renderEditor();
@@ -19626,7 +19626,7 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     assert.equal(sends, 0);
 
     // 5b. Same mounted ProposalFlows in BOTH directions & BOTH outcomes:
-    // (i) step -> All flows -> Keep editing; (ii) flow in All flows -> open flow steps -> step request -> Keep editing (#1521);
+    // (i) step -> All flows -> Keep editing; (ii) flow in All flows -> open flow steps -> step request -> Keep editing;
     // (iii) confirmed Switch without saving in both list->step and step->list directions even after same-page move.
     discardOpenNote();
     stageMode = "flows";
@@ -19651,7 +19651,7 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     inAct(() => btn(document.getElementById("workspace-design-note"), "Keep editing").click());
     assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true, "ProposalFlows reveals Flow 2 step after Flow 1");
     assert.equal(document.activeElement.value, "Flow 2 step unsaved");
-    // Opposite direction (#1521): flow-level note in All flows -> open flow steps -> request change on step -> Keep editing -> returns to All flows!
+    // Opposite direction: flow-level note in All flows -> open flow steps -> request change on step -> Keep editing -> returns to All flows.
     discardOpenNote();
     inAct(() => btn(host, "All flows").click());
     inAct(() => host.querySelector('button[aria-label="Request a change to Changed flow"]').click());
@@ -19689,7 +19689,7 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     assert.equal(sends, 0);
 
     // 5c. Walk Step 1 -> Step 2 (Request & Ask) through real WalkView + WorkspaceProposalFeedback ->
-    // Back with switch guard -> Switch without saving navigates to Step 2 and commits via committed slot ref (#1523/#1524/#1543).
+    // Back with switch guard -> Switch without saving navigates to Step 2 and commits via committed slot ref.
     discardOpenNote();
     const walkStep1 = { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "flow-changed", tick: 0 } } };
     const walkStep2 = { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "flow-changed", tick: 1 } } };
@@ -19754,7 +19754,7 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     renderAll();
     inAct(() => btn(document.body, "Switch without saving").click());
     assert.equal(companion.state.designNote?.words, "Protected draft before stale switch", "load failure stops switch without discarding draft");
-    assert.match(document.body.textContent ?? "", /confirm that item is still editable/i);
+    assert.match(document.body.textContent ?? "", /Couldn’t switch to “.*”\. Can’t confirm that item is still editable from this view\./);
     subjectLoadFailed = false;
     selected = savedSelected;
     // Live Discover BriefView replacement receipt: pending commits via real BriefView slot; applied refuses and preserves A!
@@ -19808,7 +19808,7 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     selected = { ...savedSelected, card: savedCard, design: savedDesign };
     workspaceSummary = { designing: [], ready_proposals: [{ change_id: "chg-1", request_revision: "rev-1" }] };
 
-    // 5c-bis (Sol #1536): Ready proposal with staged answer -> tab-only Walk draft A -> request whole-flow change
+    // 5c-bis. Ready proposal with staged answer -> tab-only Walk draft A -> request whole-flow change
     // to unchanged flow B (evaluated example, no main trace) from in-progress Overview -> Tab 2 clears staged answer
     // so ready Overview excludes flow B -> confirm Switch without saving MUST preserve A (never discard before B mounts),
     // show flow B's explanation, Copy text, Keep editing (returns to Walk A), and independent Close without saving!
@@ -19839,7 +19839,9 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     assert.ok(flowBModal?.hasAttribute("open"), "Flow B unavailable switch keeps A's modal open");
     assert.equal(companion.state.designNote?.words, "Walk draft A preserved across Flow B switch", "Flow B switch NEVER discards Walk draft A");
     assert.equal(companion.state.designNote?.closeGuard?.pendingOpen, undefined, "stopped Flow B switch clears dead pendingOpen");
-    assert.match(flowBModal.textContent ?? "", /flow’s change box isn’t editable in this view/i, "shows Flow B owner stop reason");
+    assert.match(flowBModal.textContent ?? "", /Couldn’t switch to “Unchanged flow”\. That flow isn’t editable in this view\./, "shows Flow B owner stop reason naming the other flow");
+    assert.doesNotMatch(flowBModal.textContent ?? "", /change box|On another view/i, "omits internal change box jargon and view-location filler");
+    assert.equal(flowBModal.querySelector("blockquote")?.getAttribute("aria-label"), "Draft subject", "cross-view draft quote keeps an accessible title");
     assert.ok(btn(flowBModal, "Copy text"), "keeps Copy text on stopped Flow B switch");
     assert.ok(btn(flowBModal, "Close without saving"), "keeps independent explicit Close without saving");
     navigations.length = 0;
@@ -19849,7 +19851,7 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     assert.equal(document.activeElement.value, "Walk draft A preserved across Flow B switch");
     assert.equal(sends, 0);
 
-    // 5c-ter (Sol #1538 #2): Raw Walk route reevaluation changes default case (case-a -> case-b) while step s1 survives ->
+    // 5c-ter. Raw Walk route reevaluation changes default case (case-a -> case-b) while step s1 survives ->
     // WorkspaceProposalFeedback rejects Ask switch AND Keep editing because context.location no longer matches resolved location!
     discardOpenNote();
     const rawWalkStep1 = { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "flow-changed", tick: 0 } } };
@@ -19924,7 +19926,7 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     assert.deepEqual(structuredClone(companion.state.designNote?.context.target), ["example", "flow-changed", "case-a"]);
     assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true);
 
-    // 5c-quater (@baylead #1543): Live loss growth, user navigation cancellation, and stale completion during async cross-route load!
+    // 5c-quater. Live loss growth, user navigation cancellation, and stale completion during async cross-route load.
     discardOpenNote();
     address = walkStep1;
     stageMode = "walk";
@@ -20026,8 +20028,8 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
       "once destination arrives, switch commits cleanly onto Overview scope");
     assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true);
 
-    // 5d. Sol #1525 / #1527: Walk-ready Overview example draft + restored storage + staged answer flips Overview
-    // to in-progress (read-only Examples) -> Keep editing routes to exact Walk example preserving BOTH drafts + Back after return!
+    // 5d. Walk-ready Overview example draft + restored storage + staged answer flips Overview
+    // to in-progress (read-only Examples) -> Keep editing routes to exact Walk example preserving BOTH drafts + Back after return.
     discardOpenNote();
     address = overviewAddr;
     stageMode = "proposal";
@@ -20091,9 +20093,9 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true);
     assert.equal(document.activeElement.value, "Step draft before preview flip");
     assert.equal(sends, 0);
-    // 5e (@baylead #1553): Active whole-flow request for an off-preview flow stays open in ProposalFlows
+    // 5e. Active whole-flow request for an off-preview flow stays open in ProposalFlows
     // when a staged answer clears (staying on Overview AND returning via Keep editing from Contracts),
-    // has no effect on another change or revision, and restores ProposalPreview cleanly on close!
+    // has no effect on another change or revision, and restores ProposalPreview cleanly on close.
     discardOpenNote();
     blockWrites = false;
     editProposalAnswer(proposalAnswerEditTarget(answerKey, readProposalAnswer(answerKey)), { choice: "custom", words: "Staged before unchanged flow edit" }, "Rollout policy?");
@@ -31739,7 +31741,9 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           await renderAsk("available", { address: contractsAddr, card: liveCard, changes: [liveCard] });
           const switchRetryDlg = dom.window.document.getElementById("workspace-design-note");
           assert.match(switchRetryDlg.textContent, /Unconfirmed request/);
-          assert.match(switchRetryDlg.textContent, /Request on another view/);
+          assert.equal(switchRetryDlg.querySelector("figcaption") === null, true, "cross-view recovery modal omits filler caption");
+          assert.equal(switchRetryDlg.querySelector("blockquote")?.getAttribute("aria-label"), "Request subject", "cross-view request quote keeps an accessible title");
+          assert.doesNotMatch(switchRetryDlg.textContent, /On another view|Request on another view|Unsaved draft on another view/, "cross-view recovery omits filler and repeated title caption");
           assert.match(switchRetryDlg.textContent, /Unbacked inline request/, "modal shows the unconfirmed request text even when draft box is empty");
           assert.equal(switchRetryDlg.querySelector("textarea") === null, true, "cross-view recovery modal does not render a second editable textarea");
           assert.match(switchRetryDlg.textContent, /The Highbay server did not answer\./, "meaningful error stays accessible in modal guard");

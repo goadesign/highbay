@@ -136409,8 +136409,8 @@ return openDesignNote(next.changeID, next.subject, next.context, next.initialWor
 function stopDesignNoteSwitch(fromKey, resolvingSwitch, reason) {
 let note = state.designNote;
 if (note === null || state.sendingDesignNote || note.key !== fromKey || note.closeGuard?.resolvingSwitch !== resolvingSwitch) return !1;
-let loss = closeLossFor(note, liveUnstoredAttempts(note.key));
-return setCloseGuard(note, reason === void 0 ? { loss } : { loss, stopReason: reason });
+let loss = closeLossFor(note, liveUnstoredAttempts(note.key)), target = note.closeGuard.pendingOpen?.subject.trim(), stopReason = reason === void 0 ? void 0 : target ? "Couldn\u2019t switch to \u201C".concat(target, "\u201D. ").concat(reason) : "Couldn\u2019t switch. ".concat(reason);
+return setCloseGuard(note, stopReason === void 0 ? { loss } : { loss, stopReason });
 }
 function cancelUnbackedSend() {
 let note = state.designNote;
@@ -143604,7 +143604,7 @@ requestReveal(target, currentAddressURL, workspaceURL(returnAddress)), navigateF
 function onKeyDown(event) {
 event.nativeEvent.isComposing || event.key !== "Escape" || sending || (event.preventDefault(), event.stopPropagation(), designNote?.closeGuard !== void 0 ? keepEditing() : companion.closeDesignNote());
 }
-let title = designNote?.context.kind === "inspection" ? "Ask the Architect" : unconfirmedCount === 0 ? "Unsaved draft" : designNote?.context.kind === "correction" ? unconfirmedCount > 1 ? "Unconfirmed corrections" : "Unconfirmed correction" : unconfirmedCount > 1 ? "Unconfirmed requests" : "Unconfirmed request";
+let title = designNote?.context.kind === "inspection" ? "Ask the Architect" : unconfirmedCount === 0 ? "Unsaved draft" : designNote?.context.kind === "correction" ? unconfirmedCount > 1 ? "Unconfirmed corrections" : "Unconfirmed correction" : unconfirmedCount > 1 ? "Unconfirmed requests" : "Unconfirmed request", subjectTitle = designNote?.context.kind === "inspection" ? void 0 : unconfirmedCount === 0 ? "Draft subject" : designNote?.context.kind === "correction" ? "Correction subject" : "Request subject";
 return /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(
 ModalDialog,
 {
@@ -143630,13 +143630,14 @@ children: sending ? "Sending\u2026" : "Send to Architect"
 ),
 children: open2 ? /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("div", { onKeyDown, children: [
 /* @__PURE__ */ (0, import_jsx_runtime108.jsxs)("figure", { className: "document-question-included", children: [
-/* @__PURE__ */ (0, import_jsx_runtime108.jsx)("figcaption", { id: "workspace-design-note-included", className: "overview-status", children: designNote.context.kind !== "inspection" ? unconfirmedCount === 0 ? "Unsaved draft on another view" : designNote.context.kind === "correction" ? "Correction on another view" : "Request on another view" : designNote.context.position.kind === "document" ? "Selected passage, included with your message" : "Selected contract, included with your message" }),
+designNote.context.kind !== "inspection" ? null : /* @__PURE__ */ (0, import_jsx_runtime108.jsx)("figcaption", { id: "workspace-design-note-included", className: "overview-status", children: designNote.context.position.kind === "document" ? "Selected passage, included with your message" : "Selected contract, included with your message" }),
 /* @__PURE__ */ (0, import_jsx_runtime108.jsx)(
 "blockquote",
 {
 className: "document-question-quote message-markdown-quote",
 tabIndex: 0,
-"aria-labelledby": "workspace-design-note-included",
+"aria-labelledby": designNote.context.kind === "inspection" ? "workspace-design-note-included" : void 0,
+"aria-label": subjectTitle,
 children: designNote.subject
 }
 )
@@ -153120,9 +153121,9 @@ if (!showPreview) return { kind: "flows_list" };
 if (walkFlows.some((item) => item.key === target[1])) return { kind: "preview_flow" };
 }
 let walkPath = designPath(flow, snapshot.trace_ticks, void 0);
-return walkPath !== void 0 && walkPath.example === void 0 ? { kind: "navigate", address: walkAddress({ kind: "flow", flowKey: target[1] }) } : { kind: "unavailable", reason: "That flow\u2019s change box isn\u2019t editable in this view." };
+return walkPath !== void 0 && walkPath.example === void 0 ? { kind: "navigate", address: walkAddress({ kind: "flow", flowKey: target[1] }) } : { kind: "unavailable", reason: "That flow isn\u2019t editable in this view." };
 }
-return { kind: "unavailable", reason: "That item isn\u2019t editable on this proposal view." };
+return { kind: "unavailable", reason: "That item isn\u2019t editable in this view." };
 }
 function proposalPreviewSelectionForOpen(flows, isOpen, resolvingTarget) {
 if (resolvingTarget?.context.kind === "proposal_feedback" && resolvingTarget.context.target[0] === "example") {

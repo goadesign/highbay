@@ -398,7 +398,10 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (note === null || state.sendingDesignNote || note.key !== fromKey ||
       note.closeGuard?.resolvingSwitch !== resolvingSwitch) return false;
     const loss = closeLossFor(note, liveUnstoredAttempts(note.key));
-    return setCloseGuard(note, reason === undefined ? { loss } : { loss, stopReason: reason });
+    const target = note.closeGuard.pendingOpen?.subject.trim();
+    const stopReason = reason === undefined ? undefined
+      : target ? `Couldn’t switch to “${target}”. ${reason}` : `Couldn’t switch. ${reason}`;
+    return setCloseGuard(note, stopReason === undefined ? { loss } : { loss, stopReason });
   }
 
   // cancelUnbackedSend dismisses the storage-blocked send confirmation without sending.
