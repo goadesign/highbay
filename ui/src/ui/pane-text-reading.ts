@@ -1,4 +1,4 @@
-// Keep the visible source fragment in the pane when wrapped text reflows.
+// Keep the text a person is reading in its pane when wrapped text reflows.
 
 // TextPlace remembers one laid-out fragment and its distance from the visible top.
 export interface TextPlace {
@@ -33,8 +33,31 @@ export function restoreTextPlace(place: TextPlace, pane: HTMLElement, top: numbe
   pane.scrollTop += line.top - top - inset;
 }
 
-// SourcePlace belongs to one source block at the last measured pane size.
-interface SourcePlace extends TextPlace {
+// firstWholeLine is the start of the first line that the top of the pane doesn't
+// cut. Text that wraps again moves its words between lines, and this one stays.
+function firstWholeLine(pane: HTMLElement, { left, top, bottom }: DOMRect): TextPlace | null {
+  const x = left + Number.parseFloat(getComputedStyle(pane).paddingInlineStart) + 1;
+  const place = textAtPoint(x, top + 5, top, bottom);
+  if (place === null || place.inset > -2) return place;
+  return textAtPoint(x, place.line.getBoundingClientRect().bottom + 5, top, bottom) ?? place;
+}
+
+// textAfterHeading is the first text after a heading that is still in view, even
+// when that text is below the pane. Another layout can keep the heading above the
+// text, so the heading itself holds no place.
+function textAfterHeading(heading: Element | null, { top }: DOMRect): TextPlace | null {
+  const next = heading?.nextElementSibling;
+  if (heading === null || next == null || heading.getBoundingClientRect().bottom <= top) return null;
+  const node = document.createTreeWalker(next, NodeFilter.SHOW_TEXT).nextNode();
+  if (!(node instanceof Text) || node.length === 0) return null;
+  const line = document.createRange();
+  line.setStart(node, 0);
+  line.setEnd(node, 1);
+  return { line, inset: line.getBoundingClientRect().top - top };
+}
+
+// BlockPlace belongs to one block of text at the last measured pane size.
+interface BlockPlace extends TextPlace {
   source: HTMLElement;
   width: number;
   height: number;
@@ -44,24 +67,44 @@ interface SourcePlace extends TextPlace {
 // preservePaneSource follows the selected source in a single-file pane. The
 // source can stay mounted while Agents covers the pane and its layout is absent.
 export function preservePaneSource(pane: HTMLElement): () => void {
-  let reading: SourcePlace | null = null;
-  const sameSize = (place: SourcePlace) => place.width === place.source.clientWidth && place.height === pane.clientHeight;
-  const sourceContains = (place: SourcePlace) => pane.contains(place.source) && place.source.clientWidth > 0 &&
+  return preserveText(pane, (text) => text.closest("pre.source-code"), ({ left, top, bottom }) =>
+    textAtPoint(left + pane.clientWidth / 2, top + 5, top, bottom));
+}
+
+// preservePaneProse does the same for the paragraphs and lists of a pane that
+// scrolls its own text. heading selects a heading that scrolls with that text in
+// some of the pane's layouts and stays above it in the others.
+export function preservePaneProse(pane: HTMLElement, heading: string): () => void {
+  return preserveText(pane, (text) => pane.contains(text) ? pane : null, (viewport) =>
+    textAfterHeading(pane.querySelector(heading), viewport) ?? firstWholeLine(pane, viewport));
+}
+
+// preserveText holds the text that sample finds at the top of the pane while the
+// pane changes its size and layout. When a larger pane can't scroll that far, the
+// text returns to the top once the pane is smaller again. blockOf finds the block
+// that an element's text belongs to.
+function preserveText(
+  pane: HTMLElement,
+  blockOf: (text: Element) => Element | null,
+  sample: (viewport: DOMRect) => TextPlace | null,
+): () => void {
+  let reading: BlockPlace | null = null;
+  const sameSize = (place: BlockPlace) => place.width === place.source.clientWidth && place.height === pane.clientHeight;
+  const sourceContains = (place: BlockPlace) => pane.contains(place.source) && place.source.clientWidth > 0 &&
     !place.line.collapsed && place.source.contains(place.line.commonAncestorContainer);
   const remember = () => {
     // An unmeasured pane has no visible character to sample.
     if (pane.clientWidth === 0 || pane.clientHeight === 0) return;
     // Keep the same character through layout and the scroll it causes.
-    // After a real scroll, sample the newly visible source instead.
+    // After a real scroll, sample the newly visible text instead.
     if (reading !== null && sourceContains(reading) &&
         (!sameSize(reading) || pane.scrollTop === reading.scrollTop || getComputedStyle(pane).visibility !== "visible")) return;
     reading = null;
     if (pane.scrollTop <= 0) return;
-    const viewport = pane.getBoundingClientRect();
-    const x = viewport.left + pane.clientWidth / 2;
-    const place = textAtPoint(x, viewport.top + 5, viewport.top, viewport.bottom);
+    const place = sample(pane.getBoundingClientRect());
     if (place === null) return;
-    const source = place.line.startContainer.parentElement?.closest("pre.source-code");
+    const text = place.line.startContainer.parentElement;
+    const source = text === null ? null : blockOf(text);
     if (!(source instanceof HTMLElement) || !pane.contains(source)) return;
     reading = { ...place, source, width: source.clientWidth, height: pane.clientHeight, scrollTop: pane.scrollTop };
   };
@@ -79,7 +122,7 @@ export function preservePaneSource(pane: HTMLElement): () => void {
   const userScroll = (event: Event) => {
     if (event instanceof KeyboardEvent &&
         (!readingScrollKeys.has(event.key) || !(event.target === pane ||
-          (event.target instanceof Element && event.target.closest("pre.source-code") !== null)))) return;
+          (event.target instanceof Element && blockOf(event.target) !== null)))) return;
     if (event instanceof PointerEvent && event.target !== pane) return;
     if (reading !== null && !sameSize(reading)) reading = null;
   };

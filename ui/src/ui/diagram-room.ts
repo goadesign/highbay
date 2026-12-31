@@ -2,7 +2,6 @@
 // item. One measurement decides that for the stylesheet and for the code that
 // places details and scrolls to the item, so they always agree.
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
-import { flushSync } from "react-dom";
 import { C4_READING_SCALE } from "./diagram-layout";
 import { useNarrowViewport } from "./stage";
 
@@ -55,33 +54,23 @@ export function useDiagramRoom(stageRef: RefObject<HTMLElement | null>, { embedd
     if (!area || !figure) return;
     const page = area.closest("main");
     const pane = overlayOpen ? area.ownerDocument.querySelector<HTMLElement>('.dp[data-place="overlay"]') : null;
-    let room = Number.POSITIVE_INFINITY;
-    const setRoom = (height: number) => {
-      room = height;
-      area.style.setProperty("--diagram-room", `${height}px`);
-    };
-    const measure = (show: (change: () => void) => void) => {
+    const measure = () => {
       if (area.clientWidth === 0) return;
       figure.style.setProperty("--diagram-pane-inset", `${coveredWidth(figure, pane)}px`);
       const { top, end } = pageRoom(page);
       // A maximized diagram fills the window below its toolbar, not the page.
       const height = maximized ? area.clientHeight : end - top;
-      const layout = embedded ? undefined : detailsLayout(area, area.clientWidth, height);
-      // Details that fill the room must not get the taller of the two rooms while
-      // the layout changes: the browser would cut the reader's place short.
-      setRoom(Math.min(room, height));
-      show(() => setMeasured(layout));
-      setRoom(height);
+      area.style.setProperty("--diagram-room", `${height}px`);
+      setMeasured(embedded ? undefined : detailsLayout(area, area.clientWidth, height));
     };
-    measure((change) => change());
-    const resized = () => measure(flushSync);
-    window.addEventListener("resize", resized);
+    measure();
+    window.addEventListener("resize", measure);
     // Agents taking or returning its place resizes the page and hides or shows
     // the pane, without resizing the window.
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resized);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     for (const part of [area, page, pane]) if (part !== null) observer?.observe(part);
     return () => {
-      window.removeEventListener("resize", resized);
+      window.removeEventListener("resize", measure);
       observer?.disconnect();
     };
   }, [stageRef, embedded, maximized, overlayOpen, ready]);

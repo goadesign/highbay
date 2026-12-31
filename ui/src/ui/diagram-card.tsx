@@ -19,6 +19,7 @@ import { sharesRoom, useClientLayoutEffect, type DetailsLayout } from "./diagram
 import { isBehindDialog } from "./dialog";
 import { Icon } from "./icon";
 import { usePresence } from "./motion";
+import { preservePaneProse } from "./pane-text-reading";
 import { Badge, Button, LinkButton } from "./primitives";
 import { markMoreBelow, ScrollCue } from "./scroll-cue";
 import { WorkspaceLink } from "./workspace-bar";
@@ -54,12 +55,10 @@ export function DiagramSelectionCard({
   const [expanded, setExpanded] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
   const showButtonRef = useRef<HTMLButtonElement | null>(null);
-  const openedFromShelfRef = useRef(false);
   const lastFocusedTokenRef = useRef(0);
 
   useEffect(() => {
     setExpanded(false);
-    openedFromShelfRef.current = false;
   }, [itemKey]);
 
   // Details the person has seen stay open when the diagram narrows, as when
@@ -118,10 +117,10 @@ export function DiagramSelectionCard({
     }
   }, [layout, showPanel, stageRef]);
 
+  // Close and Escape take one step back: from open details to the selected item's
+  // row, where there is one, and then from the item to the drawing.
   const dismiss = () => {
-    // Details that took the drawing's place always lead back to it.
-    if (shares && (openedFromShelfRef.current || layout === "instead")) {
-      openedFromShelfRef.current = false;
+    if (shares && expanded) {
       setExpanded(false);
       window.requestAnimationFrame(() => showButtonRef.current?.focus({ preventScroll: true }));
       return;
@@ -168,8 +167,7 @@ export function DiagramSelectionCard({
     </div>
   );
   // Details that open instead of the drawing can have two lines of room, so
-  // their heading scrolls with the text. The same element scrolls everywhere,
-  // which keeps the reader's place when the layout changes.
+  // their heading scrolls with the text.
   const headingScrolls = layout === "instead";
 
   return (
@@ -187,7 +185,6 @@ export function DiagramSelectionCard({
             variant="secondary"
             aria-expanded={expanded}
             onClick={() => {
-              openedFromShelfRef.current = true;
               setExpanded(true);
               window.requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: true }));
             }}
@@ -213,7 +210,7 @@ export function DiagramSelectionCard({
               </Button>
             </div>
           </header>
-          <div className="diagram-card-content" role="group" aria-label={`${displayLabel} details`} ref={markDetailsBelow}>
+          <div key={itemKey} className="diagram-card-content" role="group" aria-label={`${displayLabel} details`} ref={followDetails}>
             {headingScrolls ? heading : null}
             {details.body}
 
@@ -235,12 +232,19 @@ export function DiagramSelectionCard({
   );
 }
 
-// markDetailsBelow shows the panel's cue while its details continue below. Details
-// that scroll are a Tab stop, so the arrow keys can scroll them. Details that stop
-// scrolling while they have the keyboard focus keep it.
-function markDetailsBelow(content: HTMLDivElement | null) {
+// followDetails shows the panel's cue while its details continue below, and keeps
+// the text a person is reading in view when Agents or the window changes the room.
+// Details that scroll are a Tab stop, so the arrow keys can scroll them. Details
+// that stop scrolling while they have the keyboard focus keep it. Each item has its
+// own element, so another item's details start at the beginning.
+function followDetails(content: HTMLDivElement | null) {
   if (!content?.parentElement) return;
-  return markMoreBelow(content.parentElement, content, (scrolls) => { content.tabIndex = scrolls ? 0 : -1; });
+  const unmark = markMoreBelow(content.parentElement, content, (scrolls) => { content.tabIndex = scrolls ? 0 : -1; });
+  const release = preservePaneProse(content, ".diagram-card-heading");
+  return () => {
+    unmark();
+    release();
+  };
 }
 
 // CardDetails is what the card frame shows for one selected item.

@@ -5789,7 +5789,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex: 1 1 auto;
     min-block-size: 0;
     overflow-y: auto;
-    overflow-anchor: none;
     scroll-padding-block-end: 34px;
     display: grid;
     align-content: start;
@@ -39886,7 +39885,7 @@ return _coercedDate(ZodDate, params);
 
 external_exports.config({ jitless: !0 });
 
-var import_react_dom5 = __toESM(require_react_dom(), 1);
+var import_react_dom4 = __toESM(require_react_dom(), 1);
 
 var needsYouLabel = "Needs you";
 function isConfigurableAgentRole(role) {
@@ -48688,12 +48687,30 @@ function restoreTextPlace(place, pane, top, bottom) {
 let line = place.line.getBoundingClientRect(), inset = Math.min(place.inset, bottom - top - line.height);
 pane.scrollTop += line.top - top - inset;
 }
+function firstWholeLine(pane, { left, top, bottom }) {
+let x2 = left + Number.parseFloat(getComputedStyle(pane).paddingInlineStart) + 1, place = textAtPoint(x2, top + 5, top, bottom);
+return place === null || place.inset > -2 ? place : textAtPoint(x2, place.line.getBoundingClientRect().bottom + 5, top, bottom) ?? place;
+}
+function textAfterHeading(heading, { top }) {
+let next = heading?.nextElementSibling;
+if (heading === null || next == null || heading.getBoundingClientRect().bottom <= top) return null;
+let node2 = document.createTreeWalker(next, NodeFilter.SHOW_TEXT).nextNode();
+if (!(node2 instanceof Text) || node2.length === 0) return null;
+let line = document.createRange();
+return line.setStart(node2, 0), line.setEnd(node2, 1), { line, inset: line.getBoundingClientRect().top - top };
+}
 function preservePaneSource(pane) {
+return preserveText(pane, (text) => text.closest("pre.source-code"), ({ left, top, bottom }) => textAtPoint(left + pane.clientWidth / 2, top + 5, top, bottom));
+}
+function preservePaneProse(pane, heading) {
+return preserveText(pane, (text) => pane.contains(text) ? pane : null, (viewport) => textAfterHeading(pane.querySelector(heading), viewport) ?? firstWholeLine(pane, viewport));
+}
+function preserveText(pane, blockOf, sample) {
 let reading = null, sameSize = (place) => place.width === place.source.clientWidth && place.height === pane.clientHeight, sourceContains = (place) => pane.contains(place.source) && place.source.clientWidth > 0 && !place.line.collapsed && place.source.contains(place.line.commonAncestorContainer), remember = () => {
 if (pane.clientWidth === 0 || pane.clientHeight === 0 || reading !== null && sourceContains(reading) && (!sameSize(reading) || pane.scrollTop === reading.scrollTop || getComputedStyle(pane).visibility !== "visible") || (reading = null, pane.scrollTop <= 0)) return;
-let viewport = pane.getBoundingClientRect(), x2 = viewport.left + pane.clientWidth / 2, place = textAtPoint(x2, viewport.top + 5, viewport.top, viewport.bottom);
+let place = sample(pane.getBoundingClientRect());
 if (place === null) return;
-let source = place.line.startContainer.parentElement?.closest("pre.source-code");
+let text = place.line.startContainer.parentElement, source = text === null ? null : blockOf(text);
 !(source instanceof HTMLElement) || !pane.contains(source) || (reading = { ...place, source, width: source.clientWidth, height: pane.clientHeight, scrollTop: pane.scrollTop });
 }, resized = () => {
 if (pane.clientWidth > 0 && pane.clientHeight > 0 && reading !== null && sourceContains(reading) && !sameSize(reading)) {
@@ -48702,7 +48719,7 @@ restoreTextPlace(reading, pane, top, bottom), reading.width = reading.source.cli
 }
 remember();
 }, userScroll = (event) => {
-event instanceof KeyboardEvent && (!readingScrollKeys.has(event.key) || !(event.target === pane || event.target instanceof Element && event.target.closest("pre.source-code") !== null)) || event instanceof PointerEvent && event.target !== pane || reading !== null && !sameSize(reading) && (reading = null);
+event instanceof KeyboardEvent && (!readingScrollKeys.has(event.key) || !(event.target === pane || event.target instanceof Element && blockOf(event.target) !== null)) || event instanceof PointerEvent && event.target !== pane || reading !== null && !sameSize(reading) && (reading = null);
 }, observer = new ResizeObserver(resized);
 observer.observe(pane), pane.addEventListener("scroll", remember, { passive: !0 });
 for (let input2 of readingScrollInputs) pane.addEventListener(input2, userScroll, { capture: !0, passive: !0 });
@@ -94047,7 +94064,7 @@ var import_react19 = __toESM(require_react(), 1), AgreedDiagramExportContext = (
 
 var import_react21 = __toESM(require_react(), 1);
 
-var import_react20 = __toESM(require_react(), 1), import_react_dom3 = __toESM(require_react_dom(), 1);
+var import_react20 = __toESM(require_react(), 1);
 
 function sameDiagramViewport(left, right) {
 return left.prevWidth === right.prevWidth && left.prevHeight === right.prevHeight && left.curScale === right.curScale && left.curTx === right.curTx && left.curTy === right.curTy && left.curScrollLeft === right.curScrollLeft && left.curScrollTop === right.curScrollTop;
@@ -94437,21 +94454,17 @@ let narrowWindow = useNarrowViewport(), [measured, setMeasured] = (0, import_rea
 return useClientLayoutEffect(() => {
 let area = stageRef.current?.parentElement, figure = area?.parentElement;
 if (!area || !figure) return;
-let page = area.closest("main"), pane = overlayOpen ? area.ownerDocument.querySelector('.dp[data-place="overlay"]') : null, room = Number.POSITIVE_INFINITY, setRoom = (height) => {
-room = height, area.style.setProperty("--diagram-room", "".concat(height, "px"));
-}, measure = (show) => {
+let page = area.closest("main"), pane = overlayOpen ? area.ownerDocument.querySelector('.dp[data-place="overlay"]') : null, measure = () => {
 if (area.clientWidth === 0) return;
 figure.style.setProperty("--diagram-pane-inset", "".concat(coveredWidth(figure, pane), "px"));
-let { top, end } = pageRoom(page), height = maximized ? area.clientHeight : end - top, layout = embedded ? void 0 : detailsLayout(area, area.clientWidth, height);
-setRoom(Math.min(room, height)), show(() => setMeasured(layout)), setRoom(height);
+let { top, end } = pageRoom(page), height = maximized ? area.clientHeight : end - top;
+area.style.setProperty("--diagram-room", "".concat(height, "px")), setMeasured(embedded ? void 0 : detailsLayout(area, area.clientWidth, height));
 };
-measure((change) => change());
-let resized = () => measure(import_react_dom3.flushSync);
-window.addEventListener("resize", resized);
-let observer = typeof ResizeObserver > "u" ? null : new ResizeObserver(resized);
+measure(), window.addEventListener("resize", measure);
+let observer = typeof ResizeObserver > "u" ? null : new ResizeObserver(measure);
 for (let part of [area, page, pane]) part !== null && observer?.observe(part);
 return () => {
-window.removeEventListener("resize", resized), observer?.disconnect();
+window.removeEventListener("resize", measure), observer?.disconnect();
 };
 }, [stageRef, embedded, maximized, overlayOpen, ready]), (embedded ? void 0 : measured) ?? (narrowWindow ? "below" : embedded ? "inline" : "over");
 }
@@ -95108,9 +95121,9 @@ focusSelection,
 refitDiagram,
 onClear
 }) {
-let { itemKey } = selected, shares = sharesRoom(layout), [expanded, setExpanded] = (0, import_react21.useState)(!1), panelRef = (0, import_react21.useRef)(null), showButtonRef = (0, import_react21.useRef)(null), openedFromShelfRef = (0, import_react21.useRef)(!1), lastFocusedTokenRef = (0, import_react21.useRef)(0);
+let { itemKey } = selected, shares = sharesRoom(layout), [expanded, setExpanded] = (0, import_react21.useState)(!1), panelRef = (0, import_react21.useRef)(null), showButtonRef = (0, import_react21.useRef)(null), lastFocusedTokenRef = (0, import_react21.useRef)(0);
 (0, import_react21.useEffect)(() => {
-setExpanded(!1), openedFromShelfRef.current = !1;
+setExpanded(!1);
 }, [itemKey]), (0, import_react21.useEffect)(() => {
 if (shares) return;
 let frame = window.requestAnimationFrame(() => setExpanded(!0));
@@ -95139,8 +95152,8 @@ window.cancelAnimationFrame(frame), window.removeEventListener("resize", align),
 layout === "instead" && showPanel && stageRef.current?.contains(document.activeElement) && panelRef.current?.focus({ preventScroll: !0 });
 }, [layout, showPanel, stageRef]);
 let dismiss = () => {
-if (shares && (openedFromShelfRef.current || layout === "instead")) {
-openedFromShelfRef.current = !1, setExpanded(!1), window.requestAnimationFrame(() => showButtonRef.current?.focus({ preventScroll: !0 }));
+if (shares && expanded) {
+setExpanded(!1), window.requestAnimationFrame(() => showButtonRef.current?.focus({ preventScroll: !0 }));
 return;
 }
 onClear(), focusSelection?.onReturnFocus?.() || window.requestAnimationFrame(() => {
@@ -95182,7 +95195,7 @@ ref: showButtonRef,
 variant: "secondary",
 "aria-expanded": expanded,
 onClick: () => {
-openedFromShelfRef.current = !0, setExpanded(!0), window.requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: !0 }));
+setExpanded(!0), window.requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: !0 }));
 },
 children: "Show details"
 }
@@ -95202,14 +95215,14 @@ children: [
 headingScrolls ? null : heading,
 /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("div", { className: "diagram-card-close", children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { variant: "ghost", "aria-label": "Close diagram details", title: "Close", onClick: dismiss, children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Icon, { name: "close" }) }) })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "diagram-card-content", role: "group", "aria-label": "".concat(displayLabel, " details"), ref: markDetailsBelow, children: [
+/* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "diagram-card-content", role: "group", "aria-label": "".concat(displayLabel, " details"), ref: followDetails, children: [
 headingScrolls ? heading : null,
 details2.body,
 hasFooter ? /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("footer", { children: [
 details2.links,
 onAskSelection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(LinkButton, { variant: "text", onClick: () => onAskSelection("".concat(kindLabel, ": ").concat(displayLabel)), children: "Ask Architect" })
 ] }) : null
-] }),
+] }, itemKey),
 /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(ScrollCue, {})
 ]
 }
@@ -95218,11 +95231,14 @@ onAskSelection === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)
 }
 );
 }
-function markDetailsBelow(content) {
-if (content?.parentElement)
-return markMoreBelow(content.parentElement, content, (scrolls) => {
+function followDetails(content) {
+if (!content?.parentElement) return;
+let unmark = markMoreBelow(content.parentElement, content, (scrolls) => {
 content.tabIndex = scrolls ? 0 : -1;
-});
+}), release = preservePaneProse(content, ".diagram-card-heading");
+return () => {
+unmark(), release();
+};
 }
 function proposedDetails(record2, snapshot, address, onNavigate) {
 let arrow4 = isRelationshipRecord(record2) ? record2 : void 0, title = isRelationshipRecord(record2) ? record2.fromName !== void 0 && record2.toName !== void 0 ? "".concat(record2.fromName, " \u2192 ").concat(record2.toName) : record2.kind : record2.name ?? record2.kind, linked = boxContract(snapshot, arrow4?.toKey, arrow4?.toName) ?? boxContract(snapshot, arrow4?.fromKey, arrow4?.fromName);
@@ -132716,7 +132732,7 @@ watched && settled.kind === "set_aside" && (state.opening = void 0), watched && 
 return { state, open: open2, close, withdraw, dismissNotice, send: send2, observe, outcome, shownNotices };
 }
 
-var import_react_dom4 = __toESM(require_react_dom(), 1);
+var import_react_dom3 = __toESM(require_react_dom(), 1);
 
 function parseStrategySelection(value) {
 return value === "adopt_with_request" || value === "migrate_first" ? value : void 0;
@@ -134809,7 +134825,7 @@ if (announcement !== void 0 && host.announceStatus(announcement), step !== "fix_
 host.onBriefAccepted(brief);
 return;
 }
-(0, import_react_dom4.flushSync)(() => host.onBriefAccepted(brief));
+(0, import_react_dom3.flushSync)(() => host.onBriefAccepted(brief));
 let heading = document.getElementById("highbay-saved-request");
 heading?.dataset.changeId === brief.change_id && heading.focus();
 }
@@ -154882,7 +154898,7 @@ followRequest = null, controller.signal.aborted && !document.hidden && follow();
 function render(preserveScroll = !1) {
 let mergedDesign = currentDesign.state.snapshot, sessionState = sessionCtrl.state, { status: sessionStatus, session } = sessionState, briefState = brief.state;
 root.dataset.session = sessionStatus;
-let actionAvailability = sessionCtrl.actionAvailability(reconnecting, readError?.workspaceReplaced === !0), writeAvailability = workspaceWriteAvailability(actionAvailability, sessionState.buildChanged), disabled = actionAvailability !== "available", { key: answerKey, value: questionDraft } = readAddressedProposalAnswer(draftScope, address, answerDraft), unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft), channelFiles = agents.state.channelFiles, reloadInBar = sessionStatus === "active" && sessionState.buildChanged && workspace !== null && session !== null, shownSubjectError = address.kind === "project-design" ? currentDesign.state.error : subjectError, designReload = designReloadNotice(shownSubjectError, reloadInBar), noticesPortal = (0, import_react_dom5.createPortal)(/* @__PURE__ */ (0, import_jsx_runtime146.jsx)(
+let actionAvailability = sessionCtrl.actionAvailability(reconnecting, readError?.workspaceReplaced === !0), writeAvailability = workspaceWriteAvailability(actionAvailability, sessionState.buildChanged), disabled = actionAvailability !== "available", { key: answerKey, value: questionDraft } = readAddressedProposalAnswer(draftScope, address, answerDraft), unsentAnswers = unsentProposalAnswers(draftScope, address, answerDraft), channelFiles = agents.state.channelFiles, reloadInBar = sessionStatus === "active" && sessionState.buildChanged && workspace !== null && session !== null, shownSubjectError = address.kind === "project-design" ? currentDesign.state.error : subjectError, designReload = designReloadNotice(shownSubjectError, reloadInBar), noticesPortal = (0, import_react_dom4.createPortal)(/* @__PURE__ */ (0, import_jsx_runtime146.jsx)(
 WorkspaceNotices,
 {
 sessionStatus,

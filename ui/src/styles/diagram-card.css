@@ -94,9 +94,6 @@
   flex: 1 1 auto;
   min-block-size: 0;
   overflow-y: auto;
-  /* The text keeps its scroll position when Agents opens or closes and the
-     details change their layout. The browser's own correction moves it. */
-  overflow-anchor: none;
   /* A link that takes the keyboard focus stops above the arrow. */
   scroll-padding-block-end: 34px;
   display: grid;

@@ -5667,6 +5667,43 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   })()`)).timed_out) {
     throw new Error("The diagram details did not keep two lines of text and Close above the activity panel at 390x667");
   }
+
+  // The first whole line stays at the top while Agents closes and opens again,
+  // although the details move, change their height and pin their heading.
+  const details = `document.querySelector('.diagram-card-panel[data-state="open"] .diagram-card-content')`;
+  const lineTop = `(window.highbayDetailsLine.getBoundingClientRect().top - (${details}).getBoundingClientRect().top)`;
+  const read = await evaluate(tab, `(() => {
+    const text = ${details};
+    const description = text.querySelector(".diagram-card-heading")?.nextElementSibling?.firstChild;
+    if (!(description instanceof Text)) return null;
+    const line = window.highbayDetailsLine = document.createRange();
+    line.setStart(description, 0);
+    line.setEnd(description, 1);
+    const start = line.getBoundingClientRect();
+    // Leave the description's first lines above the details, and cut none.
+    while (line.endOffset < description.length && line.getBoundingClientRect().top < start.top + 2 * start.height) {
+      line.setEnd(description, line.endOffset + 1);
+      line.setStart(description, line.endOffset - 1);
+    }
+    text.scrollTop += ${lineTop};
+    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve({
+      top: ${lineTop}, words: description.data.slice(line.startOffset, line.startOffset + 30),
+    }))));
+  })()`);
+  if (read === null) throw new Error("The diagram details had no scrolled text to read at 390x667");
+  for (const [button, open] of [["highbay-dock-close", false], ["highbay-agents-toggle", true]]) {
+    await evaluate(tab, `document.getElementById("${button}")?.click(), true`);
+    // The details take the diagram's place only while Agents is open.
+    if ((await until(tab, `((${panel}) !== null) === ${open} && (${details}).scrollHeight > (${details}).clientHeight + 1 &&
+      ((${details}).closest("figure").dataset.detailsLayout === "instead") === ${open} &&
+      (${details}).closest(".diagram-card-panel").getAnimations().length === 0`)).timed_out) {
+      throw new Error(`The diagram details did not change their place when the activity panel ${open ? "opened" : "closed"} at 390x667`);
+    }
+    const now = await evaluate(tab, `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(${lineTop}))))`);
+    if (Math.abs(now - read.top) > 1) {
+      throw new Error(`"${read.words}" moved from ${read.top}px to ${now}px when the activity panel ${open ? "opened" : "closed"} at 390x667`);
+    }
+  }
 }
 
 // checkCenteredModalSelectMotion verifies that a Radix Select inside a centered

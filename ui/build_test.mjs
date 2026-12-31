@@ -32350,7 +32350,7 @@ async function renderInspectComponent(entry, exportName, props, options = {}) {
   const bundle = buildSync({
     ...(typeof entry === "string" ? { entryPoints: [path.join(dirname, entry)] } : { stdin: { ...entry, resolveDir: dirname } }),
     bundle: true, platform: "node", format: "cjs", write: false,
-    external: ["react", "react-dom", "react/jsx-runtime", "@goadesign/model-viewer"],
+    external: ["react", "react/jsx-runtime", "@goadesign/model-viewer"],
   });
   const module = { exports: {} };
   vm.runInNewContext(bundle.outputFiles[0].text, {
@@ -33786,7 +33786,7 @@ test("diagram details open on screen, off the zoom buttons and the selected item
     '<section class="workspace-activity-panel"></section></div>');
   const built = buildSync({
     entryPoints: [path.join(dirname, "src/ui/diagram-card-data.ts")],
-    bundle: true, format: "cjs", platform: "node", write: false, external: ["react", "react-dom", "react/jsx-runtime"],
+    bundle: true, format: "cjs", platform: "node", write: false, external: ["react", "react/jsx-runtime"],
   });
   const mod = { exports: {} };
   vm.runInNewContext(built.outputFiles[0].text, {
@@ -33866,14 +33866,16 @@ test("diagram details open on screen, off the zoom buttons and the selected item
 test("diagram details scroll from the keyboard and show an arrow only while more of them lies below", async () => {
   const { act } = createRequire(path.join(dirname, "package.json"))("react");
   const sized = new Map();
-  const { rootElement, cleanup } = await renderInspectComponent("src/ui/diagram-card.tsx", "DiagramSelectionCard", {
+  const selected = (itemKey) => ({ origin: "proposed", itemKey, record: { kind: "Container", name: itemKey, description: "Keeps every order." } });
+  const props = {
+    open: true, slotRef: { current: null }, refitDiagram: () => {},
     layout: "over", diffMark: undefined, stageRef: { current: null }, onNavigate: () => {}, onClear: () => {},
-    address: () => ({ kind: "project-design" }),
-    selected: { origin: "proposed", itemKey: "log", record: { kind: "Container", name: "Event log", description: "Keeps every order." } },
+    address: () => ({ kind: "project-design" }), selected: selected("log"),
     snapshot: { subject_kind: "agreed", service_contracts: [], pulse_streams: [], pulse_pools: [], flows: [], changes: [], trace_ticks: [] },
-  }, { ResizeObserver: class {
+  };
+  const { rootElement, rerender, cleanup } = await renderInspectComponent("src/ui/diagram-card.tsx", "DiagramSelectionCard", props, { ResizeObserver: class {
     constructor(report) { this.report = report; }
-    observe(element) { sized.set(element, this.report); }
+    observe(element) { sized.set(element, [...sized.get(element) ?? [], this.report]); }
     disconnect() {}
   } });
   try {
@@ -33884,7 +33886,7 @@ test("diagram details scroll from the keyboard and show an arrow only while more
       content.getBoundingClientRect = () => ({ top: 0, bottom: 90 });
       Object.defineProperties(content, { clientHeight: { value: 90, configurable: true }, scrollHeight: { value: Math.max(90, Math.round(height + 12)), configurable: true } });
       content.lastElementChild.getBoundingClientRect = () => ({ top: 0, bottom: height - content.scrollTop });
-      await act(async () => sized.get(content)?.());
+      await act(async () => { for (const report of sized.get(content) ?? []) report(); });
     };
     for (const [height, more, tabIndex] of [[78, false, -1], [90.4, false, 0], [250, true, 0]]) {
       await size(height);
@@ -33895,6 +33897,8 @@ test("diagram details scroll from the keyboard and show an arrow only while more
       await act(async () => { content.dispatchEvent(new rootElement.ownerDocument.defaultView.Event("scroll")); });
       assert.deepEqual([cue(), content.tabIndex], [more, 0], `the arrow or the Tab stop is wrong ${scrollTop}px down`);
     }
+    await rerender({ ...props, selected: selected("ledger") });
+    assert.equal(rootElement.querySelector(".diagram-card-content").scrollTop, 0, "another item's details start where the last ones were left");
   } finally {
     await cleanup();
   }
@@ -34085,28 +34089,6 @@ test("diagram details float only where the diagram has room beside a box, and st
       assert.equal(figure.querySelector(".diagram-card-panel") === panel && panel.contains(document.activeElement), true,
         `the details lost their place at ${width}x${height}`);
     }
-    // The room shrinks before the details change their layout and grows after it, so
-    // they never get tall enough to lose the reader's place. The same element
-    // scrolls in both layouts, and only details that replace the drawing scroll
-    // their heading.
-    const text = panel.querySelector(".diagram-card-content");
-    const setProperty = area.style.setProperty.bind(area.style);
-    let rooms = [];
-    area.style.setProperty = (name, value) => {
-      setProperty(name, value);
-      const now = `${figure.dataset.detailsLayout} ${value}`;
-      if (name === "--diagram-room" && rooms.at(-1) !== now) rooms.push(now);
-    };
-    for (const [width, height, layout, order] of [
-      [240, 266, "instead", ["below 266px", "instead 266px"]], [464, 768, "below", ["instead 266px", "below 768px"]],
-    ]) {
-      rooms = [];
-      await resize(width, height);
-      assert.deepEqual(rooms, order, `the room changed out of step with the details at ${width}x${height}`);
-      assert.deepEqual([panel.querySelector(".diagram-card-content") === text, text.querySelector("h3") !== null],
-        [true, layout === "instead"], `the details' text or heading moved at ${width}x${height}`);
-    }
-    delete area.style.setProperty;
     // Details that take the drawing's place take the keyboard focus it had, and
     // closing them leads back to it, with the item still selected.
     figure.querySelector(".mdl-viewer").tabIndex = 0;
@@ -34158,8 +34140,39 @@ test("diagram details float only where the diagram has room beside a box, and st
       assert.equal(figure.dataset.detailsLayout, layout, `maximized details with ${height}px below the toolbar`);
     }
     key.remove();
-    await maximize();
     await resize(1024);
+    // Each Escape takes one step back: from the details to the selected item, from
+    // the item to the drawing, and from the maximized diagram to the page. Details
+    // that were open before the diagram narrowed take the same steps.
+    const escape = async () => {
+      await act(async () => document.dispatchEvent(new document.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+      await settle();
+    };
+    const focused = () => document.activeElement.getAttribute("aria-label") ?? (document.activeElement.textContent || document.activeElement.className);
+    const cases = [[240, 159, "instead"], [828, 500, "beside"], [828, 1200, "below"]].flatMap((room) => [[...room, 1024], [...room, room[0]]]);
+    await escape();
+    for (const [width, height, layout, chosenAt] of [...cases, [1024, 1200, "over", 1024]]) {
+      Object.defineProperty(area, "clientHeight", { value: height, configurable: true });
+      if (figure.dataset.maximized !== "true") await maximize();
+      await resize(chosenAt);
+      await choose();
+      await resize(width);
+      await act(async () => figure.querySelector(".diagram-card-shelf button")?.click());
+      await settle();
+      assert.deepEqual(shown(), [layout, true, false], `open maximized details at ${width}x${height}`);
+      const steps = [];
+      for (let presses = 0; presses < (layout === "over" ? 2 : 3); presses += 1) {
+        await escape();
+        steps.push([...shown(), figure.dataset.maximized === "true", focused()]);
+      }
+      assert.deepEqual(steps.map((step) => step.slice(1)), [
+        ...layout === "over" ? [] : [[false, true, true, "Show details"]],
+        [false, false, true, "mdl-viewer"], [false, false, false, "Maximize diagram"],
+      ], `Escape from details ${layout} the drawing, chosen at ${chosenAt}px`);
+    }
+    delete area.clientHeight;
+    await resize(1024);
+    await choose();
     assert.equal(figure.dataset.detailsLayout, "over");
 
     const pane = document.createElement("aside");
