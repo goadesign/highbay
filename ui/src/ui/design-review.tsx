@@ -85,6 +85,8 @@ export interface RowRequestProps {
   saveNotice?: string;
   // closingUnsaved protects visible words that aren't saved in browser storage on Cancel/Escape or switch.
   closingUnsaved?: boolean;
+  // closingDraftUnsaved reports whether visible draft words are also unsaved alongside unconfirmed copies.
+  closingDraftUnsaved?: boolean;
   // switchingUnsaved adapts the close guard copy when the person clicked another editor target.
   switchingUnsaved?: boolean;
   // closePromptTick refocuses Keep editing when another close, switch, or unbacked-send prompt fires.
@@ -102,14 +104,15 @@ export interface RowRequestProps {
   onCancelUnbacked?: () => void;
 }
 
-// DesignNoteCloseGuard lets the person copy unsaved text or confirm closing
-// or switching without touching another tab's saved draft in browser storage.
+// DesignNoteCloseGuard lets the person copy text or confirm closing or
+// switching without touching another tab's saved draft in browser storage.
 export function DesignNoteCloseGuard({
-  words, switching, unconfirmedSend, isCorrection, focusKey, onKeep, onDiscardClose,
+  words, switching, unconfirmedCount = 0, unsavedDraft, isCorrection, focusKey, onKeep, onDiscardClose,
 }: {
   words: string;
   switching?: boolean;
-  unconfirmedSend?: boolean;
+  unconfirmedCount?: number;
+  unsavedDraft?: boolean;
   isCorrection?: boolean;
   focusKey?: number;
   onKeep: () => void;
@@ -125,19 +128,35 @@ export function DesignNoteCloseGuard({
     const copied = await writeClipboardText(words);
     setCopyStatus({ words, message: copied ? "Copied." : "Couldn’t copy. Select and copy the text above." });
   }
+  const verb = switching ? "Switching" : "Closing";
+  const noun = isCorrection ? "correction" : "request";
+  const plural = isCorrection ? "corrections" : "requests";
+  const where = isCorrection ? "saved corrections" : "History";
+  const many = unconfirmedCount > 1;
   return (
     <>
       <p className="row-request-help" role="status">
-        {unconfirmedSend ? (
-          <><strong>Your earlier {isCorrection ? "correction" : "request"} wasn’t confirmed and isn’t saved in this browser.</strong> Retry it before {switching ? "switching" : "closing"}, or copy the text.</>
+        {unconfirmedCount > 0 ? (
+          <>
+            <strong>
+              Highbay couldn’t confirm {many ? `${unconfirmedCount} ${plural}` : `your ${noun}`}
+              {unsavedDraft ? ", and your current draft isn’t saved in this browser." : "."}
+            </strong>{" "}
+            {verb} discards {unsavedDraft ? "your unsaved draft and " : ""}{many ? "their copies" : "the copy"} in this tab.{" "}
+            It won’t cancel {many ? `${plural}` : `a ${noun}`} already received. Check {where} before sending again.
+          </>
         ) : (
           <><strong>These words aren’t saved in this browser.</strong> Copy them before {switching ? "switching" : "closing"}.</>
         )}
       </p>
       <div className="row-request-actions">
         <Button ref={keepButton} variant="secondary" type="button" onClick={onKeep}>Keep editing</Button>
-        {words === "" ? null : <Button variant="secondary" type="button" onClick={() => void copyUnsent()}>Copy unsent text</Button>}
-        <Button variant="ghost" type="button" onClick={onDiscardClose}>{switching ? "Switch without saving" : "Close without saving"}</Button>
+        {words === "" ? null : <Button variant="secondary" type="button" onClick={() => void copyUnsent()}>Copy text</Button>}
+        <Button variant="ghost" type="button" onClick={onDiscardClose}>
+          {unconfirmedCount > 0
+            ? (switching ? "Switch and discard" : "Close and discard")
+            : (switching ? "Switch without saving" : "Close without saving")}
+        </Button>
         {copyStatus?.words === words ? <span role="status">{copyStatus.message}</span> : null}
       </div>
     </>
@@ -285,7 +304,7 @@ export function EarlierCorrectionDrafts({
             {pendingEntry === null ? null : (
               <p className="overview-status">
                 Check {isDiscoverPending ? "saved corrections" : "History"} first. Another tab may still be sending this{" "}
-                {isDiscoverPending ? "correction" : "request"}. Deleting a copy only removes it from this browser.
+                {isDiscoverPending ? "correction" : "request"}. Deleting a saved copy only removes it from this browser.
               </p>
             )}
             {reading.words === null ? <p className="overview-status">This draft is no longer available.</p> : (
@@ -301,7 +320,7 @@ export function EarlierCorrectionDrafts({
 // RowRequest renders DDD's inline request box directly beneath a clicked row.
 export function RowRequest({
   words, help,
-  intent, saving, availability, error, errorHint, saveNotice, closingUnsaved, switchingUnsaved, closePromptTick,
+  intent, saving, availability, error, errorHint, saveNotice, closingUnsaved, closingDraftUnsaved, switchingUnsaved, closePromptTick,
   pendingAttempts, unbackedConfirm, onWords, onCancel, onSend, onRetryAttempt, onDismissAttempt, onSendUnbacked, onCancelUnbacked,
 }: RowRequestProps) {
   const fieldID = useId();
@@ -319,7 +338,7 @@ export function RowRequest({
   });
   const isCorrection = intent === "correction" || intent === "replacement";
   const otherPendingAttempts = (pendingAttempts ?? []).filter((attempt) => attempt.words !== words);
-  const hasUnconfirmedInMemory = pendingAttempts?.some((attempt) => !attempt.durable) ?? false;
+  const unconfirmedCount = pendingAttempts?.filter((attempt) => !attempt.durable).length ?? 0;
   const guidance = intent === "request"
     ? `${help === undefined ? "" : help + " "}If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.`
     : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
@@ -388,7 +407,8 @@ export function RowRequest({
         <DesignNoteCloseGuard
           words={designNoteGuardWords(words, pendingAttempts)}
           switching={switchingUnsaved}
-          unconfirmedSend={hasUnconfirmedInMemory}
+          unconfirmedCount={unconfirmedCount}
+          unsavedDraft={closingDraftUnsaved}
           isCorrection={isCorrection}
           focusKey={closePromptTick}
           onKeep={() => {
@@ -427,6 +447,14 @@ export function RowRequest({
           </div>
           {otherPendingAttempts.length === 0 ? null : (() => {
             const listHelpID = `${fieldID}-pending-help`;
+            const hasDurable = otherPendingAttempts.some((attempt) => attempt.durable);
+            const hasTabOnly = otherPendingAttempts.some((attempt) => !attempt.durable);
+            const itemNoun = isCorrection ? "correction" : "request";
+            const removeNote = hasDurable && hasTabOnly
+              ? `Deleting a saved copy or discarding a local copy only removes it locally and won’t cancel a ${itemNoun} already received.`
+              : hasTabOnly
+                ? `Discarding a local copy only removes it from this tab and won’t cancel a ${itemNoun} already received.`
+                : "Deleting a saved copy only removes it from this browser.";
             const visibleAttempts = otherPendingAttempts.slice(0, 2);
             const overflowAttempts = otherPendingAttempts.slice(2);
             const renderAttempt = (attempt: PendingDesignNoteAttempt, index: number) => {
@@ -442,7 +470,7 @@ export function RowRequest({
                     {onDismissAttempt === undefined ? null : (
                       <Button variant="ghost" type="button" disabled={saving}
                         aria-describedby={`${wordsID} ${listHelpID}`} onClick={() => onDismissAttempt(attempt)}>
-                        Delete saved copy
+                        {attempt.durable ? "Delete saved copy" : "Discard local copy"}
                       </Button>
                     )}
                   </div>
@@ -457,7 +485,7 @@ export function RowRequest({
                 <p className="row-request-label">Earlier {noun}</p>
                 <p id={listHelpID} role="status" className="row-request-help">
                   Check {isCorrection ? "saved corrections" : "History"} first. Another tab may still be sending a{" "}
-                  {isCorrection ? "correction" : "request"}. Retrying keeps your current draft. Deleting a copy only removes it from this browser.
+                  {isCorrection ? "correction" : "request"}. Retrying keeps your current draft. {removeNote}
                 </p>
                 {visibleAttempts.map((attempt, index) => renderAttempt(attempt, index))}
                 {overflowAttempts.length === 0 ? null : (

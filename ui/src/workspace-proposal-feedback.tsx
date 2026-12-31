@@ -40,7 +40,7 @@ export function WorkspaceProposalFeedback({
     ? {
       key: designNote.key, mode: designNote.context.mode, words: designNote.words, error: designNote.error,
       errorHint: designNote.errorHint, saveNotice: designNoteSaveNotice(designNote), closingUnsaved: designNote.closingUnsaved,
-      switchingUnsaved: designNote.pendingOpen !== undefined, closePromptTick: designNote.closePromptTick,
+      closingDraftUnsaved: designNote.closingDraftUnsaved, switchingUnsaved: designNote.pendingOpen !== undefined, closePromptTick: designNote.closePromptTick,
       pendingAttempts: designNote.pendingAttempts, unbackedConfirm: designNote.unbackedConfirm,
     } : undefined;
   const threads = hasProposalQuestions(draftScope, team, changeID)

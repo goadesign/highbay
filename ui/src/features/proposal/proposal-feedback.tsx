@@ -16,6 +16,7 @@ interface ProposalFeedbackProps {
     errorHint?: string;
     saveNotice?: string;
     closingUnsaved?: boolean;
+    closingDraftUnsaved?: boolean;
     switchingUnsaved?: boolean;
     closePromptTick?: number;
     pendingAttempts?: readonly PendingDesignNoteAttempt[];
@@ -71,7 +72,7 @@ export function ProposalFeedback({
         ? `About the “${branch}” branch.` : "This request applies to the whole flow."}
       saving={saving} availability={editable ? availability : "unavailable"} error={editor.error}
       errorHint={editor.errorHint} saveNotice={editor.saveNotice} closingUnsaved={editor.closingUnsaved}
-      switchingUnsaved={editor.switchingUnsaved} closePromptTick={editor.closePromptTick}
+      closingDraftUnsaved={editor.closingDraftUnsaved} switchingUnsaved={editor.switchingUnsaved} closePromptTick={editor.closePromptTick}
       pendingAttempts={editor.pendingAttempts} unbackedConfirm={editor.unbackedConfirm}
       onWords={onWords} onCancel={cancel} onSend={onSend}
       onRetryAttempt={onRetryAttempt} onDismissAttempt={onDismissAttempt} onSendUnbacked={onSendUnbacked} onCancelUnbacked={onCancelUnbacked} />}

@@ -18089,7 +18089,8 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     s.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost reply" }));
     await tab.sendDesignNote({ allowUnbacked: true });
     assert.equal(s.sent[0].payload.idempotency_key, stagedID);
-    assert.match(tab.state.designNote.error, /keep this tab open to retry without creating a duplicate/i);
+    assert.equal(tab.state.designNote.error, "Lost reply");
+    assert.match(tab.state.designNote.errorHint ?? "", /keep this tab open to retry without creating a duplicate/i);
     assert.equal(tab.designNoteTextAtRisk(), "Unbacked send text");
     assert.equal(recovery.unsaved(), true);
     // Clearing the textarea after an unbacked send still triggers native beforeunload risk.
@@ -18109,6 +18110,103 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     tab.draftDesignNote("Question while storage blocked");
     await tab.sendDesignNote();
     assert.equal(s.sent.at(-1).op, "send_team_message", "questions never show unbacked retry prompt");
+
+    // Fully unavailable storage (reads + writes throw): never-saved tab-only
+    // attempt can be explicitly dropped via dismiss or confirmed close/switch with zero
+    // phantom post-close warning, while Keep editing, word edits, ordinary close, and
+    // mixed durable attempts stay preserved and stale guards recheck before confirming.
+    const sFullBlock = freshScenario();
+    const fbTab = sFullBlock.controller();
+    const fbRec = wrapRecovery(fbTab);
+    sFullBlock.setFailReads(true);
+    sFullBlock.setFailWrites(true);
+    sFullBlock.open(fbTab);
+    fbTab.draftDesignNote("Fully blocked unbacked W1");
+    await fbTab.sendDesignNote();
+    sFullBlock.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost reply" }));
+    await fbTab.sendDesignNote({ allowUnbacked: true });
+    const neverSavedID = sFullBlock.sent.at(-1).payload.idempotency_key;
+    // Word change and cancelled discard preserve K.
+    fbTab.draftDesignNote("Edited while blocked W2");
+    assert.equal(fbTab.state.designNote.pendingAttempts.some((a) => a.id === neverSavedID && !a.durable), true);
+    assert.equal(fbTab.closeDesignNote(), false);
+    fbTab.closeDesignNote("keep");
+    assert.equal(fbTab.state.designNote.pendingAttempts.some((a) => a.id === neverSavedID), true, "Keep editing preserves tab-only K");
+    // Explicit dismiss on a never-saved tab-only send succeeds even when reads throw.
+    fbTab.dismissPendingDesignNoteAttempt(fbTab.state.designNote.pendingAttempts.find((a) => a.id === neverSavedID));
+    assert.equal(fbTab.state.designNote.error, null, "never-saved tab-only dismiss succeeds under read-blocked storage");
+    assert.deepEqual(structuredClone(fbTab.state.designNote.pendingAttempts), []);
+    fbTab.draftDesignNote("");
+    assert.equal(fbRec.unsaved(), false, "no phantom beforeunload after dismissing never-saved attempt");
+    // Confirmed close drops a never-saved tab-only retry cleanly with zero phantom warning after close.
+    fbTab.draftDesignNote("Second fully blocked W3");
+    await fbTab.sendDesignNote();
+    await fbTab.sendDesignNote({ allowUnbacked: true });
+    assert.equal(fbTab.closeDesignNote(), false);
+    assert.equal(fbTab.closeDesignNote("confirm"), true, "confirmed close drops never-saved retry");
+    assert.equal(fbTab.state.designNote, null);
+    assert.equal(fbTab.designNoteTextAtRisk(), "", "no phantom reload text after confirmed close");
+    assert.equal(fbRec.unsaved(), false, "no phantom beforeunload after confirmed close");
+    // Settling a never-saved retry under fully blocked storage never retires its ID in retiredIDsByKey.
+    const fbKey = sFullBlock.open(fbTab);
+    fbTab.draftDesignNote("Third fully blocked W4");
+    await fbTab.sendDesignNote();
+    await fbTab.sendDesignNote({ allowUnbacked: true });
+    const settledNeverSavedID = sFullBlock.sent.at(-1).payload.idempotency_key;
+    sFullBlock.setReply(() => ({ ok: true, result: { update_id: "u-fb-settled", status: { state: "pending" } } }));
+    await fbTab.sendDesignNote();
+    assert.equal(fbTab.state.designNote, null);
+    sFullBlock.setFailReads(false);
+    sFullBlock.setFailWrites(false);
+    sFullBlock.storage.set(pendingAttemptKey("original", fbKey, settledNeverSavedID), "Third fully blocked W4");
+    sFullBlock.open(fbTab);
+    assert.equal(fbTab.state.designNote.pendingAttempts.some((a) => a.id === settledNeverSavedID), true,
+      "settling a never-saved retry never added its ID to retiredIDsByKey");
+    fbTab.dismissPendingDesignNoteAttempt(fbTab.state.designNote.pendingAttempts.find((a) => a.id === settledNeverSavedID));
+    assert.equal(fbTab.closeDesignNote(), true);
+
+    // Mixed attempts (durable K_saved + never-saved K_tab) & stale-guard live recheck.
+    const sMix = freshScenario();
+    const mixTab = sMix.controller();
+    const mixRec = wrapRecovery(mixTab);
+    const otherRowCtx = { kind: "proposal_feedback", mode: "request", revision, target: ["scope"] };
+    const otherKey = sMix.open(mixTab, otherRowCtx);
+    mixTab.draftDesignNote("Other row saved draft");
+    assert.equal(mixTab.closeDesignNote(), true);
+    const mixKey = sMix.open(mixTab);
+    mixTab.draftDesignNote("Durable W1");
+    sMix.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost reply" }));
+    await mixTab.sendDesignNote();
+    const kSaved = sMix.sent.at(-1).payload.idempotency_key;
+    // Ordinary close preserves durable K_saved in both storage and memory.
+    assert.equal(mixTab.closeDesignNote(), true, "ordinary close succeeds when durable K_saved is stored");
+    assert.equal(sMix.storage.get(pendingAttemptKey("original", mixKey, kSaved)), "Durable W1");
+    sMix.open(mixTab);
+    // Add a second never-saved K_tab under blocked writes while K_saved remains durable.
+    sMix.setFailWrites(true);
+    mixTab.draftDesignNote("Unbacked W2");
+    await mixTab.sendDesignNote();
+    await mixTab.sendDesignNote({ allowUnbacked: true });
+    const kTab = sMix.sent.at(-1).payload.idempotency_key;
+    sMix.setFailWrites(false);
+    // Open close guard when ONLY K_tab is unstored; then delete K_saved externally before confirm!
+    assert.equal(mixTab.closeDesignNote(), false);
+    sMix.storage.delete(pendingAttemptKey("original", mixKey, kSaved));
+    assert.equal(mixTab.closeDesignNote("confirm"), false,
+      "confirm rechecks live unstored attempts and re-prompts when K_saved also lost its storage copy");
+    // Restore K_saved in storage so ONLY K_tab is unstored; open guard & confirm drops ONLY K_tab.
+    sMix.storage.set(pendingAttemptKey("original", mixKey, kSaved), "Durable W1");
+    mixTab.closeDesignNote("keep");
+    mixTab.draftDesignNote("Saved W3");
+    assert.equal(mixTab.closeDesignNote(), false);
+    assert.equal(mixTab.closeDesignNote("confirm"), true);
+    assert.equal(mixTab.state.designNote, null);
+    assert.equal(sMix.storage.get(pendingAttemptKey("original", mixKey, kSaved)), "Durable W1", "confirmed close never deletes shared durable attempt");
+    assert.equal(sMix.storage.get(otherKey), "Other row saved draft", "confirmed close never discards another editor's draft");
+    assert.equal(mixRec.unsaved(), false, "no phantom warning when only durable K_saved remains");
+    sMix.open(mixTab);
+    assert.deepEqual(structuredClone(mixTab.state.designNote.pendingAttempts.map((a) => a.id)), [kSaved],
+      "reopening still shows durable K_saved and no dropped K_tab");
 
     // Blocker #2: while Tab A's Send anyway prompt is open, Tab B sends the same
     // W with durable K2 and loses the reply; Tab A's Send anyway re-resolves K2.
@@ -18534,7 +18632,7 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     copied.push(words);
   } } };
   const { RowRequest } = bundleChannelModule("src/ui/design-review.tsx", new Map(), { ...runtime, navigator });
-  const { designNoteSaveNotice } = bundleChannelModule("src/domain/design-note-storage.ts", new Map(), runtime);
+  const { designNoteSaveNotice, pendingAttemptKey } = bundleChannelModule("src/domain/design-note-storage.ts", new Map(), runtime);
   let uuidCounter = 0;
   const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", new Map(), {
     ...runtime, crypto: { randomUUID: () => `live-id-${++uuidCounter}` },
@@ -18554,6 +18652,7 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
       errorHint: note.errorHint,
       saveNotice: designNoteSaveNotice(note),
       closingUnsaved: note.closingUnsaved,
+      closingDraftUnsaved: note.closingDraftUnsaved,
       switchingUnsaved: note.pendingOpen !== undefined,
       closePromptTick: note.closePromptTick,
       pendingAttempts: note.pendingAttempts,
@@ -18613,16 +18712,16 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     // 1. Close guard: replaces Send/Cancel, demotes alert, blocks keyboard/submit after copy failure, restores on Keep editing.
     React.act(() => button("Cancel").click());
     assert.equal(document.activeElement, button("Keep editing"));
-    assert.equal(button("Send change request"), undefined);
+    assert.equal(Boolean(button("Send change request")), false);
     assert.equal(host.textContent.match(/aren’t saved/gi)?.length, 1);
     assert.equal(host.querySelector('[role="alert"]'), null);
     assert.doesNotMatch(host.textContent, /Choose Send change request again/i);
     failCopy = true;
-    await React.act(async () => button("Copy unsent text").click());
+    await React.act(async () => button("Copy text").click());
     assert.match(host.textContent, /Couldn’t copy\. Select and copy the text above\./);
     await tryBlockedSubmits();
     failCopy = false;
-    await React.act(async () => button("Copy unsent text").click());
+    await React.act(async () => button("Copy text").click());
     assert.deepEqual(copied, ["Tab 1 unsaved wording"]);
     assert.match(host.textContent, /Copied\./);
     React.act(() => button("Keep editing").click());
@@ -18658,7 +18757,7 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     await React.act(async () => { button("Send change request").click(); await Promise.resolve(); });
     assert.equal(sentPayloads.length, sendsBeforeLost + 1);
     const lostID = sentPayloads.at(-1).idempotency_key;
-    assert.equal(button("Retry earlier request"), undefined, "zero duplicate Retry control when text matches");
+    assert.equal(Boolean(button("Retry earlier request")), false, "zero duplicate Retry control when text matches");
     companion.draftDesignNote("Row 2 edited wording W2");
     assert.match(host.textContent, /Earlier request/);
     assert.match(host.textContent, /Row 2 saved wording/);
@@ -18669,7 +18768,7 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     assert.equal(sentPayloads.at(-1).idempotency_key, lostID);
     assert.equal(sentPayloads.at(-1).text, "Row 2 saved wording");
     assert.equal(host.querySelector("textarea").value, "Row 2 edited wording W2");
-    assert.equal(button("Retry earlier request"), undefined);
+    assert.equal(Boolean(button("Retry earlier request")), false);
     // Explicit Delete saved copy removes an unconfirmed earlier attempt with zero RPCs while preserving current draft.
     nextReply = () => ({ ok: false, kind: "network", status: 0, message: "Connection dropped" });
     await React.act(async () => { button("Send change request").click(); await Promise.resolve(); });
@@ -18677,7 +18776,7 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     const sendsBeforeDeleteCopy = sentPayloads.length;
     React.act(() => button("Delete saved copy").click());
     assert.equal(sentPayloads.length, sendsBeforeDeleteCopy, "Delete saved copy sends zero RPCs");
-    assert.equal(button("Retry earlier request"), undefined, "Delete saved copy removes only the deleted attempt");
+    assert.equal(Boolean(button("Retry earlier request")), false, "Delete saved copy removes only the deleted attempt");
     assert.equal(host.querySelector("textarea").value, "Row 2 third draft W3", "Delete saved copy preserves current draft");
     companion.draftDesignNote("Row 2 edited wording W2");
 
@@ -18703,19 +18802,47 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
       nextReply = () => ({ ok: false, kind: "network", status: 0, message: "Connection dropped" });
       await React.act(async () => { button("Send anyway").click(); await Promise.resolve(); });
       assert.equal(sentPayloads.length, sendsBeforeUnbacked + 1);
-      // Copy unsent text covers BOTH current draft W3 and unbacked earlier W2 when they differ, and W2 when textarea is empty.
-      companion.draftDesignNote("Row 2 newer unsaved W3");
+      // Right after lost reply: editing state shows error + retry hint; close guard keeps error without repeating retry hint.
+      assert.match(host.textContent, /Connection dropped/);
+      assert.match(host.textContent, /Keep this tab open to retry without creating a duplicate/);
       React.act(() => button("Cancel").click());
-      await React.act(async () => button("Copy unsent text").click());
+      assert.match(host.textContent, /Connection dropped/, "meaningful connection error stays accessible during close guard");
+      assert.doesNotMatch(host.textContent, /Keep this tab open to retry/, "close guard does not repeat prior retry guidance");
+      assert.match(host.textContent, /Highbay couldn’t confirm your request\. Closing discards the copy in this tab\. It won’t cancel a request already received\. Check History before sending again\./);
+      assert.ok(button("Close and discard"));
+      React.act(() => button("Keep editing").click());
+      // Copy text covers BOTH current draft W3 and unbacked earlier W2 when they differ, and W2 when textarea is empty.
+      companion.draftDesignNote("Row 2 newer unsaved W3");
+      assert.ok(button("Discard local copy"), "in-tab unbacked attempt uses Discard local copy rather than Delete saved copy");
+      assert.equal(Boolean(button("Delete saved copy")), false);
+      assert.match(host.textContent, /Discarding a local copy only removes it from this tab and won’t cancel a request already received\./);
+      // Mixed durable + tab-only list distinguishes Delete saved copy from Discard local copy and explains both honestly.
+      const mixedDurableKey = pendingAttemptKey("sample", companion.state.designNote.key, "durable-mixed-id");
+      originalSetItem.call(localStorage, mixedDurableKey, "Row 2 earlier durable W0");
+      React.act(() => companion.designNoteStorageChanged(mixedDurableKey));
+      assert.ok(button("Delete saved copy"), "durable attempt in mixed list uses Delete saved copy");
+      assert.ok(button("Discard local copy"), "tab-only attempt in mixed list uses Discard local copy");
+      assert.match(host.textContent, /Deleting a saved copy or discarding a local copy only removes it locally and won’t cancel a request already received\./);
+      localStorage.removeItem(mixedDurableKey);
+      React.act(() => companion.designNoteStorageChanged(mixedDurableKey));
+      React.act(() => button("Cancel").click());
+      assert.match(host.textContent, /Highbay couldn’t confirm your request, and your current draft isn’t saved in this browser\. Closing discards your unsaved draft and the copy in this tab\. It won’t cancel a request already received\. Check History before sending again\./);
+      assert.ok(button("Close and discard"));
+      await React.act(async () => button("Copy text").click());
       assert.equal(copied.at(-1), "Row 2 newer unsaved W3\n\nRow 2 edited wording W2",
-        "Copy unsent text includes both the current draft and the unbacked earlier request");
+        "Copy text includes both the current draft and the unbacked earlier request");
       React.act(() => button("Keep editing").click());
       companion.draftDesignNote("");
       React.act(() => button("Cancel").click());
-      await React.act(async () => button("Copy unsent text").click());
+      assert.match(host.textContent, /Highbay couldn’t confirm your request\. Closing discards the copy in this tab\. It won’t cancel a request already received\. Check History before sending again\./);
+      await React.act(async () => button("Copy text").click());
       assert.equal(copied.at(-1), "Row 2 edited wording W2",
-        "Copy unsent text copies the unbacked earlier request even after clearing the textarea");
+        "Copy text copies the unbacked earlier request even after clearing the textarea");
       React.act(() => button("Keep editing").click());
+      // Second unbacked attempt covers plural copy + unsaved edits on switch.
+      companion.draftDesignNote("Row 2 second unbacked W3b");
+      await React.act(async () => { button("Send change request").click(); await Promise.resolve(); });
+      await React.act(async () => { button("Send anyway").click(); await Promise.resolve(); });
       // Re-opening the same row preserves unsaved edits and refocuses the textarea without a separate tick.
       companion.draftDesignNote("Row 2 unsaved keep-focus W4");
       button("Cancel").focus();
@@ -18723,8 +18850,8 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
       assert.equal(host.querySelector("textarea").value, "Row 2 unsaved keep-focus W4");
       assert.equal(document.activeElement, host.querySelector("textarea"), "same-key reopen refocuses the live textarea");
       companion.openDesignNote("orders", "Notify customers", row1Context);
-      assert.match(host.textContent, /earlier request wasn’t confirmed and isn’t saved in this browser/i);
-      React.act(() => button("Switch without saving").click());
+      assert.match(host.textContent, /Highbay couldn’t confirm 2 requests, and your current draft isn’t saved in this browser\. Switching discards your unsaved draft and their copies in this tab\. It won’t cancel requests already received\. Check History before sending again\./);
+      React.act(() => button("Switch and discard").click());
     } finally {
       window.Storage.prototype.setItem = originalSetItem;
     }
@@ -29471,6 +29598,43 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           });
           assert.equal(noteSends, sendsBeforeModalGuard + 1,
             "Keep editing in Ask the Architect modal restores deliberate Cmd+Enter send");
+          // Switching from an inline unbacked send into Ask the Architect renders clear unconfirmed-request recovery copy.
+          noteCompanion.state.designNote = {
+            key: "highbay.orders.proposal-request:orders",
+            changeID: "chg-1", subject: "Notify customers",
+            context: { kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["scope"] },
+            words: "", initialWords: "", error: "The Highbay server did not answer.",
+            errorHint: "Keep this tab open to retry without creating a duplicate, or check History before sending from another tab.",
+            closingUnsaved: true, closingDraftUnsaved: false,
+            pendingAttempts: [{ id: "tab-only-1", words: "Unbacked inline request", durable: false }],
+            pendingOpen: {
+              changeID: "chg-1", subject: "Orders service", initialWords: "",
+              context: { kind: "inspection", revision: "rev-1", position: { kind: "document", file: "docs/orders.md" } },
+            },
+          };
+          await renderAsk("available");
+          const switchRetryDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.match(switchRetryDlg.textContent, /Unconfirmed request/);
+          assert.match(switchRetryDlg.textContent, /Request on another view/);
+          assert.match(switchRetryDlg.textContent, /The Highbay server did not answer\./, "meaningful error stays accessible in modal guard");
+          assert.doesNotMatch(switchRetryDlg.textContent, /Keep this tab open to retry/, "modal guard omits repeated retry guidance");
+          assert.match(switchRetryDlg.textContent, /Highbay couldn’t confirm your request\. Switching discards the copy in this tab\. It won’t cancel a request already received\. Check History before sending again\./);
+          assert.equal(switchRetryDlg.querySelector("#workspace-design-note-audience"), null, "cross-view change-request guard hides Project channel audience notice");
+          assert.ok(btnNamed(switchRetryDlg, "Copy text"), "modal switch guard offers Copy text even when textarea is empty");
+          assert.ok(btnNamed(switchRetryDlg, "Switch and discard"), "modal switch guard uses Switch and discard");
+          // Correction variant uses saved corrections wording.
+          noteCompanion.state.designNote = {
+            ...noteCompanion.state.designNote,
+            context: { kind: "correction", version: { kind: "discover", revision: 1 }, target: ["scope"] },
+            pendingAttempts: [
+              { id: "tab-c-1", words: "Unbacked correction 1", durable: false },
+              { id: "tab-c-2", words: "Unbacked correction 2", durable: false },
+            ],
+          };
+          await renderAsk("available");
+          const corrDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.match(corrDlg.textContent, /Unconfirmed corrections/);
+          assert.match(corrDlg.textContent, /Highbay couldn’t confirm 2 corrections\. Switching discards their copies in this tab\. It won’t cancel corrections already received\. Check saved corrections before sending again\./);
 
           // 6. Models sheet pauses server-immediate controls without dropping
           //    focus, keeps local model drafts editable with explicit Save

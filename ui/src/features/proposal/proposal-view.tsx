@@ -346,7 +346,7 @@ export function ProposalView({
         words={current.words}
         saving={sendingNote} availability={availability}
         error={current.error} errorHint={current.errorHint} saveNotice={designNoteSaveNotice(current)}
-        closingUnsaved={current.closingUnsaved} switchingUnsaved={current.pendingOpen !== undefined} closePromptTick={current.closePromptTick}
+        closingUnsaved={current.closingUnsaved} closingDraftUnsaved={current.closingDraftUnsaved} switchingUnsaved={current.pendingOpen !== undefined} closePromptTick={current.closePromptTick}
         pendingAttempts={current.pendingAttempts} unbackedConfirm={current.unbackedConfirm}
         onWords={onDraftNote}
         onCancel={onCancelNote}

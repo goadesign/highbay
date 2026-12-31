@@ -65,6 +65,12 @@ export interface DesignNoteDraft extends DesignNoteStorageState {
   unbackedConfirm?: UnbackedDesignNoteSend;
   // closingUnsaved asks the person to copy or confirm before closing or switching away from unsaved words.
   closingUnsaved?: boolean;
+  // closingUnbackedIDs snapshots the exact unstored attempt IDs shown when the
+  // close/switch guard opened so confirmation rechecks live before dropping retries.
+  closingUnbackedIDs?: readonly string[];
+  // closingDraftUnsaved records whether visible draft words are also unsaved and
+  // distinct from every unconfirmed tab-only attempt when the guard opened.
+  closingDraftUnsaved?: boolean;
   // pendingOpen names the target editor to open immediately if the person confirms switching.
   pendingOpen?: PendingDesignNoteOpen;
   // closePromptTick increments on every close, switch, or unbacked-send prompt so focus moves to the safe button.

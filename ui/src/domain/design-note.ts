@@ -36,7 +36,7 @@ export function designNoteDeciding(
 
 // designNoteGuardWords collects every distinct non-empty text that closing or
 // switching could drop: visible draft words plus any memory-only unconfirmed
-// send, so Copy unsent text covers both when they differ or the box is empty.
+// send, so Copy text covers both when they differ or the box is empty.
 export function designNoteGuardWords(
   words: string,
   pendingAttempts?: readonly { readonly words: string; readonly durable: boolean }[],
