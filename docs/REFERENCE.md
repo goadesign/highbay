@@ -6103,8 +6103,9 @@ change's arrangements to it. You can merge the checked commits with Git:
 A merge with Git adds neither the change's arrangements nor the review summary
 that Highbay writes when it merges. In **Current design**, each save writes the
 whole file again, indented, and the result must fit in 1 MiB. So even moving a
-box the file already lists can be refused. A refused save leaves the file as it
-was. Make room in the file, then save again.
+box the file already lists can be refused. If the rewritten file would exceed
+1 MiB, Highbay leaves the existing file untouched. Make room and reload
+**Current design** before saving again.
 
 ##### Repository attribute rules
 
