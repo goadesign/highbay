@@ -228,7 +228,7 @@ To review the real UI interactively without LLMs or Docker, run:
   `highbay-workspace-` for the workspace page's root, status, and view IDs.
 - All CSS lives in `src/styles/`, split by layer and surface (`reset.css`,
   `tokens.css`, `primitives.css`, `controls.css`, `dock.css`, `review.css`, `diagram.css`,
-  `frame.css`, `attention.css`, `overview.css`, `walk.css`, `project.css`,
+  `diagram-card.css`, `frame.css`, `attention.css`, `overview.css`, `walk.css`, `project.css`,
   `design-doc.css`, `design-updates.css`, `delivery.css`, `verdict.css`,
   `team.css`, `models.css`, `live-work.css`),
   with each stylesheet kept under 750 lines and imported with an
@@ -296,6 +296,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `FileReviewVersions` | Switch between one file's Diff, Before, and After views with keyboard-operable tabs and the shared file renderers. |
 | `CheckLogText` | Show received check output in one reading region. Keep the visible text in place through wrapping changes. End in the whole log follows pages already arriving. End inside a named test reaches the last line received for that view. |
 | `preservePaneSource` | Keep the visible source text in place when its scroll area resizes. Call it after restoring a saved position or opening a marked line, and dispose it when the file or excerpt changes. |
+| `preservePaneProse` | Keep the first whole line of paragraphs and lists in place when their scroll area changes its size or layout. Name the heading that scrolls with the text in some layouts only, and dispose it when the item changes. |
 | `TechnicalDetails` | Keep a program's own output for a failure the person did not cause behind a closed toggle, in monospace. Place it after the view's recovery actions; a refusal written for the person stays visible instead. |
 | `tokenizeSource` | Split Go source into lines of comment, string, number, keyword, and identifier tokens with their byte columns. |
 | `patchLines` | Read unified diff text, a whole patch or one file's hunks, into `SourceCode` lines with each line's role. Lines inside a hunk are read by the hunk header's line counts, never by their text, so an added line that reads `+++ b/x` keeps its mark and no hunk line is taken for a file header. |

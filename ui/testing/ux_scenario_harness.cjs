@@ -2006,7 +2006,7 @@ async function closeWorkspacePicker(tab) {
 
 // checkPickerEnd verifies keyboard access to a new choice below the opening height.
 async function checkPickerEnd(tab) {
-  const cue = 'document.querySelector(".ui-select-scroll-cue")';
+  const cue = 'document.querySelector(".ui-select-content > .ui-scroll-cue")';
   const announced = await until(tab, `getComputedStyle(${cue}).visibility === "visible"`);
   if (announced.timed_out) {
     const geometry = await evaluate(tab, `(() => {
@@ -8022,6 +8022,18 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
         throw new Error(`answer-receipt: the review overlay did not take the right side from Agents at ${viewport.width}px`);
       }
       const before = await checkOverlayGeometry(`at ${viewport.width}px`);
+      // The diagram, its toolbar and its zoom buttons end before the review.
+      const underReview = `(() => {
+        const figure = document.querySelector('main .ui-design-diagram');
+        const review = document.querySelector('.dp[data-place="overlay"]').getBoundingClientRect();
+        return [figure.querySelector('.ui-design-diagram-stage'), ...figure.querySelectorAll('button')]
+          .filter((part) => part.getClientRects().length > 0 && part.getBoundingClientRect().right > review.left)
+          .map((part) => part.matches('button') ? part.getAttribute('aria-label') || part.textContent.trim() : 'the drawing');
+      })()`;
+      if ((await until(tab, `${underReview}.length === 0`)).timed_out) {
+        throw new Error(`answer-receipt: the review covers parts of the diagram at ${viewport.width}px: ` +
+          JSON.stringify(await evaluate(tab, underReview)));
+      }
       if (viewport.width === 1280 && before.dockTop !== undefined) {
         const gripReady = await until(tab, `${visibleGrip} !== null`);
         if (!gripReady.timed_out) {

@@ -1,12 +1,15 @@
 /* Architecture C4 diagrams: full-height unclipped viewport, DDD role palette
    variables, compact non-bold titles, 4-corner collision-avoiding selection card
-   with mobile bottom sheet, and dynamic SVG legend. */
+   with details below the diagram on narrow windows, and dynamic SVG legend. */
 
 .ui-design-diagram {
   display: grid;
   gap: var(--s2);
   margin: 0;
   min-inline-size: 0;
+  /* End just before a pane over the page, so the pane covers no part of the
+     drawing and no button. */
+  padding-inline-end: calc(var(--diagram-pane-inset) + min(var(--diagram-pane-inset), var(--s2)));
 }
 
 .ui-diagram-head {
@@ -367,6 +370,10 @@ main[data-section="architecture"] .ui-design-diagram:not([data-maximized="true"]
   min-block-size: 18px;
 }
 
+.ui-diagram-canvas > .model-legend-space {
+  margin-block-start: var(--s2);
+}
+
 .model-legend {
   display: flex;
   flex-wrap: wrap;
@@ -406,282 +413,54 @@ main[data-section="architecture"] .ui-design-diagram:not([data-maximized="true"]
   color: var(--danger);
 }
 
-/* DDD .diagram-card floating 4-corner panel + mobile shelf/sheet */
-.diagram-card {
-  min-inline-size: 0;
+/* While details are open there, the diagram, the details and the whole key share
+   the room the page has, --diagram-room. Details take what they need and the
+   diagram takes the rest, at least --diagram-item-room, which the page measures
+   from the selected item and the zoom buttons. */
+.ui-design-diagram:is([data-details-layout="below"], [data-details-layout="beside"]):not([data-maximized="true"]) > .ui-diagram-canvas:has(> .diagram-card > .diagram-card-panel[data-state="open"]) {
+  block-size: max(calc(var(--diagram-item-room) + var(--s2) + var(--diagram-key-room)), calc(var(--diagram-room) - var(--s2)));
 }
 
-.diagram-card[data-state="closing"] {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 140ms var(--ease-accel);
+.ui-design-diagram:is([data-details-layout="below"], [data-details-layout="beside"]):not([data-maximized="true"]) > .ui-diagram-canvas:has(> .diagram-card > .diagram-card-panel[data-state="open"]) > .ui-design-diagram-stage {
+  /* The flow page sets a height of its own, which gives way to this. */
+  min-block-size: 100%;
+  max-block-size: 100%;
 }
 
-.diagram-card[data-diagram-card-presentation="inline"] {
-  margin-block: var(--s3);
-}
-
-.diagram-card-panel {
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-card);
-  transition: transform var(--dur-medium) var(--ease-decel), opacity var(--dur-medium) var(--ease-standard);
-}
-
-.diagram-card-panel[data-state="closing"] {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-out));
-  transition: transform 140ms var(--ease-accel), opacity 140ms var(--ease-standard);
-}
-
-@starting-style {
-  .diagram-card-panel[data-state="open"] {
-    opacity: 0;
-    transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
-  }
-}
-
-.diagram-card-panel:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.diagram-card[data-diagram-card-presentation="architecture"] .diagram-card-panel {
-  max-block-size: calc(100dvh - 170px);
-}
-
-.diagram-card-head {
-  flex: none;
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 9px;
-  padding: 12px 14px;
-  border-block-end: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.diagram-card-heading {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.diagram-card-heading h3 {
-  margin: 3px 0;
-  color: var(--text);
-  font: 650 16px/1.3 var(--font);
-}
-
-.diagram-card-tags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 8px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.diagram-card-meta {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.diagram-card-close {
-  flex: none;
-}
-
-.diagram-card-content {
-  flex: 1 1 auto;
-  min-block-size: 0;
-  overflow-y: auto;
+.ui-design-diagram[data-details-layout="below"] > .ui-diagram-canvas:has(> .diagram-card > .diagram-card-panel[data-state="open"]) {
   display: grid;
-  align-content: start;
-  gap: 11px;
-  padding: 12px 14px;
-  color: var(--text);
-  font-size: 13.5px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
+  grid-template-rows: minmax(var(--diagram-item-room), 1fr) minmax(0, auto) auto;
 }
 
-/* An item the option says nothing more about needs only its name. */
-.diagram-card-content:empty {
-  display: none;
-}
-.diagram-card-head:has(+ .diagram-card-content:empty) {
-  border-block-end: 0;
-}
-
-.diagram-card-content :is(h4, p, ul) {
-  margin: 0;
-}
-
-.diagram-card-content h4 {
-  margin-block-end: 5px;
-  font: 650 12.5px/1.3 var(--font);
-  color: var(--muted);
-}
-
-.diagram-card-content ul {
-  list-style: none;
+.ui-design-diagram[data-details-layout="beside"] > .ui-diagram-canvas:has(> .diagram-card > .diagram-card-panel[data-state="open"]) {
   display: grid;
-  gap: 6px;
-  padding-inline-start: 0;
+  grid-template: minmax(var(--diagram-item-room), 1fr) auto / minmax(0, 1fr) min(320px, 44%);
+  column-gap: var(--s2);
 }
 
-.diagram-card-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
+.ui-design-diagram[data-details-layout="beside"] > .ui-diagram-canvas:has(> .diagram-card > .diagram-card-panel[data-state="open"]) > .model-legend-space {
+  grid-column: 1 / -1;
 }
 
-.diagram-card-item-desc {
-  margin-block-start: 2px;
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.4;
+/* Details that open instead of the drawing get all of that room and end above
+   Agents. Longer text scrolls inside them. The drawing and its key keep their
+   size, out of sight and reach, so closing the details shows the same view. */
+.ui-design-diagram[data-details-layout="instead"] > .ui-diagram-canvas:has(> .diagram-card > .diagram-card-panel[data-state="open"]) {
+  overflow: clip;
+  overflow-clip-margin: 4px;
 }
 
-.diagram-card-inline-detail {
-  color: var(--muted);
-  font-size: 12.5px;
+.ui-design-diagram[data-details-layout="instead"]:not([data-maximized="true"]) > .ui-diagram-canvas:has(> .diagram-card > .diagram-card-panel[data-state="open"]) {
+  block-size: calc(var(--diagram-room) - var(--s2));
 }
 
-.diagram-card-more {
-  margin-block-start: 6px;
-  font-size: 13px;
-}
-
-.diagram-card-trace {
-  display: inline-flex;
-  align-items: center;
-  block-size: 18px;
-  padding-inline: 7px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-pill);
-  color: var(--muted);
-  font: 500 11px/1 var(--font);
-}
-
-.diagram-card-content .workspace-link {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.diagram-card-content .workspace-link:hover {
-  background: transparent;
-  color: var(--accent);
-}
-
-.diagram-card-content .workspace-link:has(.diagram-card-trace) {
-  text-decoration: none;
-}
-
-.diagram-card-content footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 12px;
-  padding-block-start: 8px;
-  border-block-start: 1px solid var(--border);
-}
-
-.diagram-card-shelf {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 10px;
-  min-block-size: 44px;
-  margin-block-start: var(--s2);
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.diagram-card-selection {
-  overflow-wrap: anywhere;
-  color: var(--text);
-  font-weight: 500;
+.ui-design-diagram[data-details-layout="instead"] > .ui-diagram-canvas:has(> .diagram-card > .diagram-card-panel[data-state="open"]) > :is(.ui-design-diagram-stage, .model-legend-space) {
+  visibility: hidden;
 }
 
 @media (max-width: 900px) {
-  #highbay-workspace-view:has(> :is(.workspace-activity-panel, .ui-dock[data-state="open"]:not([hidden])))
-    .ui-design-diagram:not([data-maximized="true"]) .diagram-card-shelf {
-    position: fixed;
-    inset: auto 0 calc(var(--workspace-activity-h) + var(--workspace-dock-h));
-    z-index: 25;
-    margin-block-start: 0;
-  }
-
-  .diagram-card[data-state="closing"] {
-    transition: opacity var(--dur-panel-exit) var(--ease-standard);
-  }
-  .ui-design-diagram[data-mobile-sheet-open="true"] {
-    padding-block-end: 50dvh;
-  }
-  .diagram-card[data-diagram-card-presentation] .diagram-card-panel {
-    position: fixed;
-    inset: auto 0 calc(var(--workspace-activity-h) + var(--workspace-dock-h));
-    z-index: 25;
-    max-block-size: min(46dvh, calc(100dvh - var(--topbar-h) - var(--workspace-activity-h) - var(--workspace-dock-h)));
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-    box-shadow: var(--shadow-lg);
-    transition: transform var(--dur-panel) var(--ease-decel), opacity var(--dur-panel) var(--ease-standard);
-  }
-
-  .diagram-card[data-diagram-card-presentation] .diagram-card-panel[data-state="closing"] {
-    transform: translateY(100%);
-    transition: transform var(--dur-panel-exit) var(--ease-accel), opacity var(--dur-panel-exit) var(--ease-standard);
-  }
-
-  @starting-style {
-    .diagram-card[data-diagram-card-presentation] .diagram-card-panel[data-state="open"] {
-      opacity: 0;
-      transform: translateY(100%);
-    }
-  }
-}
-
-@media (min-width: 901px) {
-  .diagram-card[data-diagram-card-floating="true"] {
-    position: absolute;
-    z-index: 4;
-    inset-block-start: var(--diagram-card-y, 48px);
-    inset-inline-start: var(--diagram-card-x, auto);
-    inset-inline-end: 12px;
-    inline-size: min(300px, calc(100% - 24px));
-    pointer-events: none;
-  }
-  .diagram-card[data-diagram-card-floating="true"] .diagram-card-panel {
-    max-block-size: min(52dvh, 440px);
-    box-shadow: var(--shadow-lg);
-    pointer-events: auto;
-  }
-  .diagram-card[data-state="closing"] .diagram-card-panel { pointer-events: none; }
-  .ui-design-diagram[data-maximized="true"] .diagram-card[data-diagram-card-floating="true"] .diagram-card-panel {
-    max-block-size: calc(100dvh - 210px);
-  }
-  .diagram-card[data-diagram-card-floating="true"][data-placement="below"] {
-    position: static;
-    inline-size: auto;
-    margin-block-start: var(--s3);
-  }
-  .diagram-card[data-diagram-card-floating="true"][data-placement="below"] .diagram-card-panel {
-    max-block-size: none;
+  .ui-diagram-canvas > .model-legend-space {
+    padding-block-end: var(--s1);
   }
 }
 

@@ -14079,6 +14079,13 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     subject_kind: "proposal",
     change_id: "chg-1",
     request_revision: "rev-1",
+    flows: [],
+    pulse_streams: [],
+    pulse_pools: [],
+    design_docs: { files: [], has_modular_index: false, service_docs: {}, decision_docs: {}, refs: [], markdown_files: {}, source_files: {} },
+    areas: [],
+    changes: [],
+    trace_ticks: [],
   };
   const addr = (design) => ({ kind: "project-design", design });
   const fullHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
@@ -14093,7 +14100,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.ok(fullHtml.includes('class="model-legend"'), "spatial diagram must render Diagram key legend");
   assert.ok(fullHtml.includes('data-diagram-full="true"'), "full Architecture diagram must set data-diagram-full");
   assert.ok(fullHtml.includes(">Person<"), "legend must include visible Person role");
-  assert.ok(fullHtml.includes(">Service<"), "legend must include visible Service role");
+  assert.ok(fullHtml.includes(">Container<"), "the key names the generic container swatch");
+  assert.equal(fullHtml.includes(">Service<"), false, "an unbound model does not add a Service entry to the key");
   assert.ok(fullHtml.includes(">State store<"), "legend must include visible State store role");
   assert.ok(fullHtml.includes(">Event stream<"), "legend must include visible Event stream role");
   assert.ok(fullHtml.includes(">Outside system<"), "legend must include visible Outside system role");
@@ -14468,28 +14476,6 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   reviewState.forSelection(liveAddress, firstDesign, false).onToggleReview();
   assert.equal(reviewState.forSelection(liveAddress, firstDesign, true).reviewOpen, false,
     "leaving Design closes the review even when Build shows the same change");
-  // A pane docked over the canvas insets the fit centre by half the pane
-  // width without changing scale: the diagram pans left, never shrinks.
-  // computeDiagramFit and computeCenteredZoomLayout come from the entry bundle above.
-  const fitBox = { x: 0, y: 0, width: 400, height: 200 };
-  const plainFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false });
-  const insetFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false, insetRight: 432 });
-  assert.equal(insetFit.scrollX, false);
-  assert.equal(insetFit.scale, plainFit.scale);
-  assert.equal(insetFit.tx, plainFit.tx - 216);
-  const wideBox = { x: 0, y: 0, width: 2400, height: 400 };
-  const fitBesideReview = computeDiagramFit({
-    box: wideBox, width: 1600, height: 800, sequence: false, fitWhole: true, insetRight: 432,
-  });
-  assert.ok(fitBesideReview.tx > 0 && fitBesideReview.tx + wideBox.width * fitBesideReview.scale <= 1600 - 432,
-    "the whole drawing fits in the space beside the review pane");
-  const zoomParams = {
-    box: fitBox, width: 1600, height: 800, curScale: 1, curTx: 600, curTy: 300,
-    curScrollLeft: 0, curScrollTop: 0, factor: 1.5, hasPanned: false, sequence: false,
-  };
-  const zoomed = computeCenteredZoomLayout(zoomParams);
-  const zoomedInset = computeCenteredZoomLayout({ ...zoomParams, insetRight: 432 });
-  assert.equal(zoomedInset.tx, zoomed.tx - 216);
   const waitingProps = {
     ...proposalBaseProps,
     snapshot: {
@@ -17990,7 +17976,9 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
         in_draft: false,
         diagram_view_key: "view-billing",
         deltas: [
-          { op: "adds_container", target: "svc-retry-worker", container_kind: "worker", summary: "Adds background retry worker" },
+          { op: "adds_container", target: "svc-retry-worker", container_kind: "service", summary: "Adds background retry worker" },
+          { op: "adds_container", target: "agent-reviewer", container_kind: "agent" },
+          { op: "adds_container", target: "receipt-gateway", container_kind: "mcp" },
           { op: "adds_call", target: "svc-orders", detail: "svc-retry-worker", transport: "grpc", operation: "EnqueueRetry" },
           { op: "adds_stream", target: "stream-payment-failed", detail: "payments.failed" },
           { op: "adds_confirmation", target: "step-charge" },
@@ -18065,6 +18053,8 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     decision_removals: [],
     decision_answers: [],
     changes: [],
+    pulse_streams: [],
+    pulse_pools: [],
     trace_ticks: [],
     design_docs: { files: [], markdown_files: {}, service_docs: {} },
     goa_sources: [],
@@ -18078,7 +18068,10 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.equal(deltaPreview.architectureViewKey, "view-billing", "Open Architecture picks the real view covering all existing endpoints");
   assert.equal(deltaPreview.highlightedKeys.size, 0,
     "structural delta previews omit highlightedKeys so blue highlight never paints over green/amber/red diff marks");
-  assert.ok(deltaPreview.proposed.elements.some((el) => el.key === "svc-retry-worker"), "adds_container creates proposed element");
+  assert.equal(deltaPreview.proposed.elements.find((el) => el.key === "svc-retry-worker")?.kind, "Service",
+    "an explicit service proposal names its declared kind");
+  assert.equal(deltaPreview.proposed.elements.find((el) => el.key === "agent-reviewer")?.kind, "Agent");
+  assert.equal(deltaPreview.proposed.elements.find((el) => el.key === "receipt-gateway")?.kind, "MCP server");
   assert.ok(deltaPreview.proposed.elements.some((el) => el.key === "stream-payment-failed"), "adds_stream creates proposed stream element");
   assert.ok(deltaPreview.proposed.relationships.some((rel) => rel.sourceKey === "svc-orders" && rel.destinationKey === "svc-retry-worker"),
     "adds_call creates proposed relationship");
@@ -18121,13 +18114,18 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     };
   };
   const unowned = {
-    parents: { "svc-retry-worker": null, "stream-payment-failed": null, "ext-mail": null },
-    unspecified: ["This preview can’t show which system Retry Worker and Payment Failed belong to."],
+    parents: {
+      "svc-retry-worker": null, "agent-reviewer": null, "receipt-gateway": null, "stream-payment-failed": null, "ext-mail": null,
+    },
+    unspecified: ["This preview can’t show which system Retry Worker, Reviewer, Receipt Gateway, and Payment Failed belong to."],
   };
   assert.deepEqual(owners("opt-orders"), {
     viewKey: "opt-orders",
     architectureViewKey: "view-billing",
-    parents: { "svc-retry-worker": "sys-1", "stream-payment-failed": "sys-1", "ext-mail": null },
+    parents: {
+      "svc-retry-worker": "sys-1", "agent-reviewer": "sys-1", "receipt-gateway": "sys-1",
+      "stream-payment-failed": "sys-1", "ext-mail": null,
+    },
     unspecified: [],
   }, "Story-only option preserves known owner even when proposal_view_key is absent, and Open Architecture stays on a real view");
   assert.deepEqual(
@@ -18651,7 +18649,8 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.equal((correctionsHtml.match(/class="row-request"/g) ?? []).length, 1,
     "the identical title opens a composer only under the addressed flow");
 
-  // 6. DesignDiagram exposes Reset layout while arranging and renders DDD .diagram-card on desktop + mobile shelf <900px.
+  // 6. DesignDiagram exposes Reset layout while arranging and renders DDD .diagram-card on desktop + mobile shelf <900px,
+  // which stand in until the diagram's own room is measured.
   narrowViewport = false;
   const diagramHtml = renderToStaticMarkup(React.createElement(uiMod.DesignDiagram, {
     scope: "Core services",
@@ -19364,9 +19363,15 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { JSDOM } = uiRequire("jsdom");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const built = buildSync({
-    entryPoints: [path.join(dirname, "src/ui/design-diagram.tsx")],
+    stdin: { contents: `
+      export { addressFromURL } from "./src/domain/journey.ts";
+      export { ContractsView } from "./src/features/inspect/contracts-view.tsx";
+      export { DesignDiagram, computeCenteredZoomLayout } from "./src/ui/design-diagram.tsx";
+      export { createDesignMarkdownResolvers } from "./src/ui/design-markdown.tsx";
+    `, resolveDir: dirname, loader: "tsx" },
     bundle: true,
     format: "cjs",
     platform: "node",
@@ -19388,7 +19393,7 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
       return uiRequire(name);
     },
   });
-  const { DesignDiagram } = mod.exports;
+  const { addressFromURL, ContractsView, DesignDiagram, createDesignMarkdownResolvers } = mod.exports;
 
   const modelJSON = JSON.stringify({
     model: {
@@ -19403,30 +19408,47 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
             {
               id: "c1", key: "orders", name: "Orders", description: "Accepts customer orders.", technology: "Go, Goa v3", tags: "Element,Container",
               relationships: [
-                { id: "r1", key: "orders/billing", sourceId: "c1", destinationId: "c2", description: "Authorizes payment", technology: "gRPC", tags: "Relationship" },
-                { id: "r2", key: "orders/order_events", sourceId: "c1", destinationId: "c3", description: "Publishes order lifecycle events", technology: "Pulse", tags: "Relationship,Async" },
-                { id: "r4", key: "orders/settlement_jobs", sourceId: "c1", destinationId: "c4", description: "Dispatches nightly settlement jobs", technology: "Pulse", tags: "Relationship,Async" },
+                { id: "r1", key: "orders/billing", sourceId: "c1", destinationId: "c2", description: "Authorizes payment", technology: "gRPC", tags: "Relationship", transport: "grpc", calls: ["authorize"] },
+                { id: "r2", key: "orders/order_events", sourceId: "c1", destinationId: "c3", description: "Publishes order lifecycle events", technology: "Pulse", tags: "Relationship,Async", publishes: [{ stream: "order_events", topics: ["order.created"] }] },
+                {
+                  id: "r2b", key: "orders/order_events_sub", sourceId: "c1", destinationId: "c3", description: "Cancels and watches orders", technology: "Pulse", tags: "Relationship,Async",
+                  publishes: [{ stream: "order_events", topics: ["order.cancelled"] }, { stream: "draft_stream", topics: ["draft.pending"] }],
+                  subscribes: [{ stream: "order_events" }],
+                },
+                { id: "r4", key: "orders/settlement_jobs", sourceId: "c1", destinationId: "c4", description: "Dispatches nightly settlement jobs", technology: "Pulse", tags: "Relationship,Async", dispatches: [{ pool: "settlement_jobs", jobs: ["settle_batch"] }] },
+                { id: "r5a", key: "orders/audit_login", sourceId: "c1", destinationId: "ext2", description: "Writes login events", technology: "HTTPS", tags: "Relationship" },
+                { id: "r5b", key: "orders/audit_payout", sourceId: "c1", destinationId: "ext2", description: "Writes payout events", technology: "HTTPS", tags: "Relationship" },
+                { id: "r6", key: "orders/mail_receipt", sourceId: "c1", destinationId: "ext3", description: "Sends order receipts", technology: "HTTPS", tags: "Relationship" },
+                { id: "r5", key: "orders/web-client", sourceId: "c1", destinationId: "c5", description: "Shows checkout updates", tags: "Relationship" },
               ],
             },
             {
               id: "c2", key: "billing", name: "Billing", description: "Captures card payments.", technology: "Go, Goa v3", tags: "Element,Container",
               relationships: [
-                { id: "r3", key: "billing/payments", sourceId: "c2", destinationId: "ext1", description: "Charges customer cards", technology: "HTTPS", tags: "Relationship" },
+                { id: "r3", key: "billing/payments_auth", sourceId: "c2", destinationId: "ext1", description: "Authorizes customer cards", technology: "HTTPS", tags: "Relationship", transport: "http", calls: ["Authorize"] },
+                { id: "r3b", key: "billing/payments_cap", sourceId: "c2", destinationId: "ext1", description: "Captures settled charges", technology: "HTTPS", tags: "Relationship", transport: "http", calls: ["Capture"] },
               ],
             },
             { id: "c3", key: "order_events", name: "order_events", description: "Order lifecycle stream.", tags: "Element,Container,Event stream" },
             { id: "c4", key: "settlement_jobs", name: "settlement_jobs", description: "Nightly settlement jobs.", tags: "Element,Container,State store" },
+            {
+              id: "c5", key: "web-client", name: "Web Client", tags: "Element,Container,Service",
+              components: [{ id: "c6", key: "receipt-template", name: "Receipt template", tags: "Element,Component" }],
+            },
           ],
         },
         { id: "ext1", key: "payments", name: "Payments", description: "External payment processor.", tags: "Element,Software System,External" },
+        { id: "ext2", key: "audit", name: "Audit", description: "External audit log.", tags: "Element,Software System,External" },
+        { id: "ext3", key: "mail", name: "Mailer", description: "External email service.", tags: "Element,Software System,External" },
       ],
     },
     views: {
       containerViews: [{
         key: "services",
-        elements: [{ id: "p1" }, { id: "c1" }, { id: "c2" }, { id: "c3" }, { id: "c4" }, { id: "ext1" }],
-        relationships: [{ id: "r-shopper" }, { id: "r1" }, { id: "r2" }, { id: "r3" }, { id: "r4" }],
+        elements: [{ id: "p1" }, { id: "c1" }, { id: "c2" }, { id: "c3" }, { id: "c4" }, { id: "c5" }, { id: "ext1" }, { id: "ext2" }, { id: "ext3" }],
+        relationships: [{ id: "r-shopper" }, { id: "r1" }, { id: "r2" }, { id: "r2b" }, { id: "r3" }, { id: "r3b" }, { id: "r4" }, { id: "r5a" }, { id: "r5b" }, { id: "r6" }],
       }],
+      componentViews: [{ key: "web-components", containerId: "c5", elements: [{ id: "c6" }], relationships: [] }],
     },
   });
 
@@ -19482,7 +19504,7 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
     trace_ticks: [{
       flow_key: "place_order",
       tick_index: 1,
-      steps: [{ step_key: "s-auth", area_key: "area-orders", container_key: "orders", c4_edge_keys: ["orders/billing", "billing/payments"] }],
+      steps: [{ step_key: "s-auth", area_key: "area-orders", container_key: "orders", c4_edge_keys: ["orders/billing", "billing/payments_auth", "orders/order_events"] }],
     }],
     pulse_streams: [{
       key: "order_events",
@@ -19490,7 +19512,10 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
       max_len: 1000,
       unbounded: false,
       types: [],
-      topics: { "order.created": { type_name: "OrderCreated", description: "Emitted on accepted orders." } },
+      topics: {
+        "order.created": { type_name: "OrderCreated", description: "Emitted on accepted orders." },
+        "order.cancelled": { type_name: "OrderCancelled", description: "Emitted when an order is cancelled." },
+      },
     }],
     pulse_pools: [{
       key: "settlement_jobs",
@@ -19521,14 +19546,21 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
         types: [],
         agents: [{ agent_id: "order_advisor", max_tool_calls: 6, max_execution_seconds: 30, max_recovery_turns: 2 }],
         agent_tools: [{ id: "t1", name: "lookup_order", toolset: "orders", description: "Looks up an order.", args_schema: "{}", return_schema: "{}", requires_confirmation: false, bounded_result: true }],
-        publishes: [{ stream_key: "order_events", topic: "order.created" }],
-        subscribes: [],
+        publishes: [
+          { stream_key: "order_events", topic: "order.created" },
+          { stream_key: "order_events", topic: "order.cancelled" },
+        ],
+        subscribes: [
+          { stream_key: "order_events", topic: "order.cancelled" },
+        ],
         dispatches: [{ pool_key: "settlement_jobs", job_type: "settle_batch" }],
         processes: [],
         clients: [
           { caller_service: "orders", target_key: "billing", kind: "grpc", package_name: "billing", doc_symbol: "orders->billing", operations: ["authorize"] },
-          { caller_service: "orders", target_key: "order_events", kind: "pulse_stream", package_name: "order_events", doc_symbol: "orders->order_events", operations: ["order.created"] },
+          { caller_service: "orders", target_key: "order_events", kind: "pulse_stream", package_name: "order_events", doc_symbol: "orders->order_events", operations: ["order.created", "order.cancelled"] },
           { caller_service: "orders", target_key: "settlement_jobs", kind: "pulse_pool", package_name: "settlement_jobs", doc_symbol: "orders->settlement_jobs", operations: ["settle_batch"] },
+          { caller_service: "orders", target_key: "audit", kind: "external", package_name: "audit", doc_symbol: "orders->audit", operations: [] },
+          { caller_service: "orders", target_key: "mail", kind: "external", package_name: "mail", doc_symbol: "orders->mail", operations: [] },
         ],
       },
       {
@@ -19578,6 +19610,7 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
 
   // 1. Service card: In this proposal, Owns, Methods (badges + descriptions + clickable all-N link), Called by, Calls, Events, Jobs, Agents, Flows + Maximize.
   const ordersHtml = renderFor("orders");
+  assert.ok(ordersHtml.includes('class="diagram-card-tags"><span>Service</span>'), "the bound Orders contract is a Service");
   assert.ok(ordersHtml.includes("aria-label=\"Maximize diagram\""), "Diagram header renders Maximize control");
   assert.ok(ordersHtml.includes("In this proposal") && ordersHtml.includes("Captures split shipments per warehouse."));
   assert.ok(ordersHtml.includes("<h4>Owns</h4>") && ordersHtml.includes("Customer orders, Line items"));
@@ -19585,10 +19618,176 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
   assert.ok(ordersHtml.includes("All 7 methods in Contracts"), "overflow methods link to Contracts");
   assert.ok(ordersHtml.includes("<h4>Called by</h4>") && ordersHtml.includes("Shopper"));
   assert.ok(ordersHtml.includes("<h4>Calls</h4>") && ordersHtml.includes("billing") && ordersHtml.includes("authorize"));
-  assert.ok(ordersHtml.includes("<h4>Events</h4>") && ordersHtml.includes("order_events/order.created"));
+  assert.ok(ordersHtml.includes("<h4>Events</h4>") && ordersHtml.includes("Publishes and subscribes to") && ordersHtml.includes("order_events/order.created"));
+  assert.equal((ordersHtml.match(/order_events\/order\.cancelled/g) ?? []).length, 1,
+    "Service card links a published-and-subscribed topic once under its merged role");
+  assert.equal((ordersHtml.match(/order_events\/order\.created/g) ?? []).length, 1,
+    "Service card keeps publish-only topic in its own group without duplicating links");
   assert.ok(ordersHtml.includes("<h4>Jobs</h4>") && ordersHtml.includes("settlement_jobs/settle_batch"));
   assert.ok(ordersHtml.includes("<h4>Agents</h4>") && ordersHtml.includes("order_advisor") && ordersHtml.includes("1 tool"));
   assert.ok(ordersHtml.includes("<h4>Flows</h4>") && ordersHtml.includes("Place an order") && ordersHtml.includes(">Trace<"));
+  assert.ok(ordersHtml.includes("Sends order receipts"), "single empty-operations outgoing arrow still describes its client package");
+  assert.equal(ordersHtml.includes("Writes login events"), false,
+    "multiple empty-operations outgoing arrows must not borrow the first arrow's description");
+
+  const [ordersContract, billingContract] = snapshot.service_contracts;
+  const sharedName = {
+    ...snapshot,
+      service_contracts: [ordersContract, { ...billingContract, service_key: "web-client" }],
+  };
+  const clientHtml = renderFor("web-client", { snapshot: sharedName });
+  assert.ok(clientHtml.includes('class="diagram-card-tags"><span>Container</span>') && clientHtml.includes("<h3>Web Client</h3>"),
+    "an author's style tag and another container's service name do not make Web Client a Service");
+  // Architecture selects Model items only. A key that names just a Goa service,
+  // stream or pool selects nothing, and Contracts still opens the draft service.
+  const [orderEvents] = snapshot.pulse_streams, [settlementJobs] = snapshot.pulse_pools;
+  const unboundSnapshot = {
+    ...snapshot,
+    service_contracts: [ordersContract, { ...billingContract, service_key: "refunds", title: "Refunds", container_key: undefined }],
+    pulse_streams: [{ ...orderEvents, key: "refund_events" }],
+    pulse_pools: [{ ...settlementJobs, key: "refund_jobs" }],
+  };
+  for (const key of ["refunds", "refund_events", "refund_jobs"]) {
+    assert.equal(renderFor(key, { snapshot: unboundSnapshot }).includes("diagram-card-panel"), false,
+      `${key} has no box, so the diagram shows no details for it`);
+  }
+  // A change's key is unique only within its kind.
+  const proposalLines = (key, changes) => {
+    const [, section = ""] = renderFor(key, { snapshot: { ...sharedName, changes } }).split("<h4>In this proposal</h4>");
+    return changes.map((change) => change.after).filter((line) => section.includes(line));
+  };
+  const sharedKeyChanges = [
+    { kind: "container", key: "web-client", change: "changed", title: "Web Client", after: "Shows refund progress." },
+    { kind: "service", key: "web-client", change: "changed", title: "Billing", after: "Refunds a payment." },
+    { kind: "method", key: "refund", parent_key: "web-client", change: "added", title: "refund", after: "Adds the refund call." },
+  ];
+  assert.deepEqual(proposalLines("web-client", sharedKeyChanges), ["Shows refund progress."],
+    "Web Client shows only its own change");
+  assert.deepEqual(proposalLines("billing", sharedKeyChanges), ["Refunds a payment.", "Adds the refund call."],
+    "Billing shows only its service's changes");
+  const componentHtml = renderFor("receipt-template", { viewKey: "web-components" });
+  assert.ok(componentHtml.includes('class="diagram-card-tags"><span>Component</span>') && componentHtml.includes("<h3>Receipt template</h3>"),
+    "a selected component keeps its own Model type");
+
+  const crossedModel = JSON.parse(modelJSON);
+  const [{ containers: [ordersNode, billingNode, , , webNode] }] = crossedModel.model.softwareSystems;
+  ordersNode.serviceName = "payments";
+  billingNode.serviceName = "web-client";
+  billingNode.relationships.push({
+    id: "billing-orders", key: "billing/orders", sourceId: "c2", destinationId: "c1",
+    description: "Records the payment on the order.", transport: "http", calls: ["op_1"], tags: "Relationship",
+  });
+  webNode.relationships = [
+    { id: "web-orders", key: "web/orders", sourceId: "c5", destinationId: "c1",
+      description: "Submits new web orders.", transport: "http", calls: ["op_1"], tags: "Relationship" },
+    { id: "web-order-status", key: "web/order-status", sourceId: "c5", destinationId: "c1",
+      description: "Shows queued status instead.", tags: "Relationship" },
+    { id: "web-payments", key: "web/payments", sourceId: "c5", destinationId: "ext1",
+      description: "Opens the payment site.", tags: "Relationship" },
+  ];
+  const [crossedView] = crossedModel.views.containerViews;
+  crossedView.relationships.push(...[
+    "r5", "billing-orders", "web-orders", "web-order-status", "web-payments",
+  ].map((id) => ({ id })));
+  const [firstMethod, ...otherMethods] = ordersContract.methods;
+  const paymentClientSymbol = "@client:web-client.payments";
+  const crossed = {
+    ...sharedName,
+    model_json: JSON.stringify(crossedModel),
+    service_contracts: [{
+      ...ordersContract, service_key: "payments",
+      clients: ordersContract.clients.map((client) => ({ ...client, caller_service: "payments" })),
+      methods: [{
+        ...firstMethod,
+        callers: [
+          { caller_key: "web-client", relationship_key: "web/orders" },
+          { caller_key: "billing", service_key: "web-client", relationship_key: "billing/orders" },
+        ],
+      }, ...otherMethods],
+    }, {
+      ...sharedName.service_contracts[1],
+      clients: billingContract.clients.map((client) => ({
+        ...client, caller_service: "web-client", doc_symbol: paymentClientSymbol,
+      })),
+    }],
+  };
+  const readMarkup = (html) => {
+    const window = new JSDOM().window;
+    try {
+      return new window.DOMParser().parseFromString(html, "text/html");
+    } finally { window.close(); }
+  };
+  const readRows = (selected, heading, snapshot = crossed) =>
+    [...readMarkup(renderFor(selected, { snapshot })).querySelectorAll(".diagram-card-panel h4")]
+      .find((item) => item.textContent === heading).parentElement.querySelectorAll("li");
+  const [webCaller, billingCaller] = readRows("orders", "Called by");
+  assert.equal(webCaller?.querySelector("strong")?.textContent, "Web Client", "the unbound caller uses its own Model display name");
+  assert.equal(webCaller.querySelector("a") === null, true, "the web client cannot link to the identically named service");
+  assert.equal(webCaller.querySelector(".diagram-card-inline-detail")?.textContent.trim(), "— Submits new web orders.",
+    "the declared relationship supplies the description even when another arrow has the same source");
+  const billingLink = billingCaller?.querySelector("a");
+  assert.equal(billingLink !== undefined && billingLink !== null, true, "the second caller retains its service link");
+  assert.equal(billingLink.textContent, "Billing contract", "the caller link names its diagram peer and destination");
+  assert.ok(billingCaller.textContent.includes("Records the payment on the order."));
+  assert.equal(billingCaller.querySelector("code")?.textContent, "web-client", "the Goa service ID remains copyable");
+  assert.equal([...readRows("orders", "Called by")].some((row) => row.querySelector("strong")?.textContent === "Shopper"), true,
+    "an incoming arrow without a declared method still names its caller");
+  const callerAddress = addressFromURL(new URL(billingLink.href, "http://localhost").search);
+  const renderContracts = (snapshot, position) => readMarkup(renderToStaticMarkup(React.createElement(ContractsView, {
+    snapshot, position,
+    address: (position) => ({ kind: "change", id: "chg-orders", proposal: { revision: "rev-1", design: position } }),
+    onNavigate: () => {},
+  })));
+  assert.equal(renderContracts(unboundSnapshot, { kind: "contracts", serviceKey: "refunds" }).querySelector(".ct-view h2 code")?.textContent,
+    "refunds", "Contracts opens a draft service that has no box");
+  const contractDoc = renderContracts(crossed, callerAddress.proposal.design);
+  assert.equal(contractDoc.querySelector(".ct-view h2 code")?.textContent, "web-client");
+  assert.match(contractDoc.querySelector(".ct-view h2")?.textContent, /Billing/, "the Contracts address opens Billing's own contract");
+  assert.equal(contractDoc.querySelector(".ct-clients a[href*='service=payments']") === null, true,
+    "the external payment client cannot link to the unrelated payments service");
+  assert.match(contractDoc.querySelector(".ct-clients dt")?.textContent, /^Payments/, "the client uses the outside system's authored name");
+
+  const orderMethod = { kind: "contracts", serviceKey: "payments", exposure: firstMethod.exposure_key };
+  const declaredCalls = (doc) => [...doc.querySelectorAll(".ct-callers a")].map((link) => [
+    link.textContent.trim(), new URL(link.href, "http://localhost").searchParams.get("element"),
+  ]);
+  const methodDoc = renderContracts(crossed, orderMethod);
+  assert.equal(methodDoc.querySelector(".ct-callers")?.parentElement.querySelector("h3")?.textContent, "Declared calls in Architecture");
+  assert.deepEqual(declaredCalls(methodDoc), [
+    ["Web Client · Submits new web orders.", "web/orders"],
+    ["Billing · Records the payment on the order.", "billing/orders"],
+  ], "the method names each caller and links its own declared relationship");
+
+  const [commerce] = crossedModel.model.softwareSystems;
+  commerce.containers = commerce.containers.filter((node) => node.id !== webNode.id);
+  crossedModel.model.softwareSystems.push({
+    id: "s-portal", key: "portal", name: "Customer Portal", tags: "Element,Software System",
+    containers: [{ ...webNode, name: "Billing", relationships: webNode.relationships.map((rel) =>
+      rel.key === "web/orders" ? { ...rel, description: "Records the payment on the order." } : rel) }],
+  });
+  const duplicateNames = { ...crossed, model_json: JSON.stringify(crossedModel) };
+  assert.deepEqual(declaredCalls(renderContracts(duplicateNames, orderMethod)), [
+    ["Billing · Records the payment on the order. · web/orders", "web/orders"],
+    ["Billing · Records the payment on the order. · billing/orders", "billing/orders"],
+  ], "even identically named callers with identical descriptions have distinct links");
+  const repeatedNames = [...readRows("orders", "Called by", duplicateNames)].filter((row) => row.textContent.includes("Billing"));
+  assert.deepEqual(repeatedNames.map((row) => [...row.querySelectorAll("code")].at(-1)?.textContent), ["web-client", "billing"],
+    "the diagram distinguishes identically named peers by their own Model IDs");
+
+  const webDestination = [...readRows("orders", "Calls")].find((item) => item.textContent.includes("Shows checkout updates"));
+  assert.equal(webDestination?.querySelector("strong")?.textContent, "Web Client");
+  assert.equal(webDestination.querySelector("a") === null, true, "a Model-only outgoing arrow has no service link");
+  const paymentIncoming = [...readRows("payments", "How flows use it")].find((item) => item.textContent.includes("Opens the payment site"));
+  assert.equal(paymentIncoming?.querySelector("strong")?.textContent, "Web Client",
+    "the outside system shows both callers when their service and Model keys collide");
+  const webArrow = readMarkup(renderFor("web/payments", { snapshot: crossed }));
+  assert.equal([...webArrow.querySelectorAll(".diagram-card-panel a")].some((link) => link.getAttribute("href").includes("contracts")), false,
+    "the unbound arrow cannot borrow either endpoint's identically named service");
+  const resolver = createDesignMarkdownResolvers({
+    snapshot: crossed, address: (position) => ({ kind: "project-design", design: position }), onNavigate: () => {},
+  });
+  const clientChip = readMarkup(renderToStaticMarkup(resolver.symbol("client", paymentClientSymbol, "payment-client")));
+  assert.equal(clientChip.querySelector("a") === null, true, "the client symbol cannot open the contract of an unrelated payments service");
 
   // 2. Service-to-service relationship card: Calls (method + badge + desc), Flow steps that use it, Open in Contracts.
   const relHtml = renderFor("orders/billing");
@@ -19597,26 +19796,94 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
   assert.ok(relHtml.includes("<h4>Flow steps that use it</h4>") && relHtml.includes("Step 2. Authorize payment"));
   assert.ok(relHtml.includes("Open in Contracts"));
 
-  // 3. External relationship card: client operations + flow steps.
-  const extRelHtml = renderFor("billing/payments");
-  assert.ok(extRelHtml.includes("<h4>Calls</h4>") && extRelHtml.includes("<code>Authorize</code>") && extRelHtml.includes("<code>Capture</code>"));
-  assert.ok(extRelHtml.includes("<h4>Flow steps that use it</h4>"));
+  // 3. External relationship cards sharing one coalesced client package keep per-arrow operations and exact trace_ticks flow steps.
+  const authRelHtml = renderFor("billing/payments_auth");
+  assert.ok(authRelHtml.includes("<h4>Calls</h4>") && authRelHtml.includes("<code>Authorize</code>"));
+  assert.equal(authRelHtml.includes("<code>Capture</code>"), false, "Authorizes arrow must not leak Captures from coalesced client package");
+  assert.ok(authRelHtml.includes("<h4>Flow steps that use it</h4>") && authRelHtml.includes("Step 2. Authorize payment"));
+  assert.ok(authRelHtml.includes('service=billing">Billing contract'), "an arrow to an outside system names the service whose contract opens");
 
-  // 4. Event stream card: Topics + Publisher and subscriber + Open in Contracts.
+  const capRelHtml = renderFor("billing/payments_cap");
+  assert.ok(capRelHtml.includes("<h4>Calls</h4>") && capRelHtml.includes("<code>Capture</code>"));
+  assert.equal(capRelHtml.includes("<code>Authorize</code>"), false, "Captures arrow must not leak Authorizes from coalesced client package");
+  assert.equal(capRelHtml.includes("<h4>Flow steps that use it</h4>"), false, "Captures arrow must not borrow unticked or sibling flow steps");
+
+  // Service and outside-system cards keep the complete coalesced client package operations.
+  const billingHtml = renderFor("billing");
+  assert.ok(billingHtml.includes("<code>Authorize</code>") && billingHtml.includes("<code>Capture</code>"));
+
+  // Proposed arrow must never borrow saved client operations or flow steps.
+  const proposedHtml = renderFor("prop-billing-payments", {
+    proposed: {
+      elements: [],
+      relationships: [{ key: "prop-billing-payments", sourceKey: "billing", destinationKey: "payments", description: "Proposed retry check", technology: "HTTPS" }],
+    },
+  });
+  assert.ok(proposedHtml.includes("Proposed retry check"));
+  assert.equal(proposedHtml.includes("<code>Authorize</code>") || proposedHtml.includes("<code>Capture</code>"), false,
+    "proposed arrow must not borrow saved client operations");
+  assert.equal(proposedHtml.includes("<h4>Flow steps that use it</h4>"), false, "proposed arrow must not borrow saved flow steps");
+
+  // 4. A box shows the stream its arrows use: topics, publishers, subscribers and the stream's contract.
   const streamHtml = renderFor("order_events");
-  assert.ok(streamHtml.includes("<h4>Topics</h4>") && streamHtml.includes("OrderCreated"));
-  assert.ok(streamHtml.includes("Publisher and subscriber") && streamHtml.includes("orders") && streamHtml.includes("billing"));
+  assert.ok(streamHtml.includes("<h4>Event stream</h4>") && streamHtml.includes(">Topics<") && streamHtml.includes("OrderCreated"));
+  assert.ok(streamHtml.includes(">Published by<") && streamHtml.includes(">Subscribed by<") && streamHtml.includes("orders") && streamHtml.includes("billing"));
   assert.ok(streamHtml.includes("service=stream%3Aorder_events"));
 
-  // 5. Job pool card: Jobs + Dispatcher and worker + Open in Contracts.
+  // 5. A box shows the job pool its arrows use: jobs, dispatchers, processors and the pool's contract.
   const poolHtml = renderFor("settlement_jobs");
-  assert.ok(poolHtml.includes("<h4>Jobs</h4>") && poolHtml.includes("SettleBatch"));
-  assert.ok(poolHtml.includes("Dispatcher and worker") && poolHtml.includes("orders") && poolHtml.includes("billing"));
+  assert.ok(poolHtml.includes("<h4>Job pool</h4>") && poolHtml.includes(">Jobs<") && poolHtml.includes("SettleBatch"));
+  assert.ok(poolHtml.includes(">Dispatched by<") && poolHtml.includes(">Processed by<") && poolHtml.includes("orders") && poolHtml.includes("billing"));
   assert.ok(poolHtml.includes("service=pool%3Asettlement_jobs"));
 
-  // 6. Outside system card: How flows use it.
+  // 5b. Only an arrow ties a stream or pool to a box. Here the box the arrows
+  // reach has a key of its own, and an unrelated store has the stream's key.
+  const separateKeys = JSON.parse(modelJSON);
+  const [{ containers: separateBoxes }] = separateKeys.model.softwareSystems;
+  const [separateOrders, , eventLog, , store] = separateBoxes;
+  Object.assign(eventLog, { key: "event_log", name: "Event log" });
+  Object.assign(store, { key: "order_events", name: "Order archive", tags: "Element,Container,State store" });
+  separateOrders.relationships.find((item) => item.key === "orders/settlement_jobs").destinationId = eventLog.id;
+  separateOrders.relationships.push({
+    id: "r7", key: "orders/receipt-template", sourceId: separateOrders.id, destinationId: "c6",
+    description: "Renders and announces receipts", tags: "Relationship", calls: ["Render"], publishes: [{ stream: "order_events" }],
+  });
+  const [limitChange, storeChange] = [
+    { kind: "stream", key: "order_events", title: "order_events", change: "changed", before: "max 500 events", after: "max 1000 events" },
+    { kind: "container", key: "order_events", title: "Order archive", change: "changed", after: "Keeps orders for a year." },
+  ];
+  const separate = { ...snapshot, model_json: JSON.stringify(separateKeys), changes: [limitChange, storeChange] };
+  const panelText = (key) => readMarkup(renderFor(key, { snapshot: separate })).querySelector(".diagram-card-content");
+  const resourceKeys = (panel) => [...panel.querySelectorAll(".diagram-card-row > a")]
+    .map((link) => new URL(link.getAttribute("href"), "http://highbay.test").searchParams.get("service"))
+    .filter((key) => /^(stream|pool):/.test(key));
+  const eventLogPanel = panelText("event_log");
+  assert.deepEqual(resourceKeys(eventLogPanel), ["stream:order_events", "pool:settlement_jobs"],
+    "the box lists once each stream and pool that its arrows use");
+  assert.ok(eventLogPanel.textContent.includes("Changed") && eventLogPanel.textContent.includes("Before: max 500 events"),
+    "the changed stream says what it was before");
+  assert.equal(eventLogPanel.textContent.includes("In this proposal"), false, "a changed stream does not change the box");
+  assert.ok(eventLogPanel.textContent.includes("Place an order"), "the flow that publishes to the stream stays listed");
+  const storePanel = panelText("order_events");
+  assert.deepEqual(["Event stream", "OrderCreated", "max 1000 events", "max 500 events"].filter((text) => storePanel.textContent.includes(text)), [],
+    "a store shows nothing about a stream that only shares its key");
+  assert.ok(storePanel.textContent.includes("Keeps orders for a year."), "the store shows its own change");
+  const ordersCalls = [...panelText("orders").querySelectorAll("h4")].find((heading) => heading.textContent === "Calls").parentElement;
+  assert.deepEqual(["Order archive", "Receipt template", "Event log"].filter((name) => ordersCalls.textContent.includes(name)),
+    ["Order archive", "Receipt template"], "an arrow that only uses a stream or pool is not a call, but one that also calls is");
+  const { designChangePosition, diagramChanges } = bundleForTest("src/domain/design-path.ts");
+  assert.deepEqual({ ...diagramChanges(separate) }, { order_events: "changed" });
+  assert.deepEqual({ ...diagramChanges({ ...separate, changes: [limitChange, { ...limitChange, kind: "pool" }] }) }, {},
+    "a changed stream or pool marks no box");
+  assert.deepEqual(["stream", "pool"].map((kind) => ({ ...designChangePosition({ ...limitChange, kind }) })), [
+    { kind: "contracts", serviceKey: "stream:order_events" }, { kind: "contracts", serviceKey: "pool:order_events" },
+  ]);
+  assert.deepEqual({ ...designChangePosition({ ...limitChange, change: "removed" }) }, { kind: "changes" },
+    "a removed stream stays on Changes, because Contracts no longer holds it");
+
+  // 6. Outside system card: How flows use it (retains coalesced operations).
   const outsideHtml = renderFor("payments");
-  assert.ok(outsideHtml.includes("<h4>How flows use it</h4>") && outsideHtml.includes("billing") && outsideHtml.includes("Authorize"));
+  assert.ok(outsideHtml.includes("<h4>How flows use it</h4>") && outsideHtml.includes("billing") && outsideHtml.includes("Authorize") && outsideHtml.includes("Capture"));
 
   // 7. Person card: Starts flows (only triggered/started flows) + Reaches + non-starting Flows.
   const personHtml = renderFor("shopper");
@@ -19627,19 +19894,71 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
   assert.ok(laterFlowsSection.includes("Resolve short payment"), "later-step participation appears under Flows");
   assert.ok(personHtml.includes("<h4>Reaches</h4>") && personHtml.includes("orders"));
 
-  // 7b. Async relationship cards retain authored Events/Jobs & action even when
-  // production-shaped pulse_stream/pulse_pool client packages are also present.
+  // 7b. Async relationship cards keep only each arrow's own Pulse declarations,
+  // group overlapping verbs into one link per topic/job with the source actor,
+  // expand empty topic lists, and leave undeclared draft streams unlinked.
   const asyncRelHtml = renderFor("orders/order_events");
   assert.ok(asyncRelHtml.includes("Orders → order_events"), "async relationship card names endpoints");
-  assert.ok(asyncRelHtml.includes("<h4>Events</h4>") && asyncRelHtml.includes("Publishes") && asyncRelHtml.includes("order_events/order.created"),
-    "async stream relationship card retains Events and Publishes over flattened pulse_stream client");
+  assert.ok(asyncRelHtml.includes("<h4>Events</h4>") && asyncRelHtml.includes("Orders publishes") && asyncRelHtml.includes("order_events/order.created"),
+    "async stream relationship card names the source actor and retains Events over flattened pulse_stream client");
+  assert.equal(asyncRelHtml.includes("order.cancelled") || asyncRelHtml.includes("Orders subscribes") || asyncRelHtml.includes("and subscribes"), false,
+    "publish-only stream arrow must not leak sibling stream topics or subscribe direction");
   assert.equal(asyncRelHtml.includes("<h4>Calls</h4>"), false, "stream relationship card must not fall back to generic Calls");
+
+  const asyncSubRelHtml = renderFor("orders/order_events_sub");
+  assert.ok(asyncSubRelHtml.includes("Orders publishes and subscribes to") && asyncSubRelHtml.includes("order_events/order.cancelled"),
+    "partial-overlap arrow merges topics present in both publishes and subscribes");
+  assert.ok(asyncSubRelHtml.includes("Orders subscribes to") && asyncSubRelHtml.includes("order_events/order.created"),
+    "empty Pulse topic list expands to all evaluated topics on that stream");
+  assert.equal((asyncSubRelHtml.match(/order_events\/order\.cancelled/g) ?? []).length, 1,
+    "overlapping topic renders exactly one Contracts link");
+  assert.equal((asyncSubRelHtml.match(/order_events\/order\.created/g) ?? []).length, 1,
+    "subscribe-only topic renders exactly one Contracts link");
+  assert.ok(asyncSubRelHtml.includes("Orders publishes") && asyncSubRelHtml.includes("<code>draft_stream/draft.pending</code>"),
+    "undeclared draft stream stays in publish-only group as plain code");
+  assert.equal(asyncSubRelHtml.includes("service=stream%3Adraft_stream"), false, "undeclared draft stream must not link to Contracts");
+  assert.ok(asyncSubRelHtml.includes('service=orders">Orders contract'),
+    "an arrow that uses two streams names its source, even when Contracts holds only one of them");
 
   const poolRelHtml = renderFor("orders/settlement_jobs");
   assert.ok(poolRelHtml.includes("Orders → settlement_jobs"), "pool relationship card names endpoints");
-  assert.ok(poolRelHtml.includes("<h4>Jobs</h4>") && poolRelHtml.includes("Dispatches") && poolRelHtml.includes("settlement_jobs/settle_batch"),
-    "async pool relationship card retains Jobs and Dispatches over flattened pulse_pool client");
+  assert.ok(poolRelHtml.includes("<h4>Jobs</h4>") && poolRelHtml.includes("Orders dispatches") && poolRelHtml.includes("settlement_jobs/settle_batch"),
+    "async pool relationship card names the source actor and retains Jobs over flattened pulse_pool client");
   assert.equal(poolRelHtml.includes("<h4>Calls</h4>"), false, "pool relationship card must not fall back to generic Calls");
+
+  // 7c. An arrow links to the one item it uses, or else names the box whose
+  // contract opens. A box that only shares a stream's or pool's key is neither.
+  const linkedModel = JSON.parse(modelJSON);
+  const [{ containers: [linkedOrders, , , , linkedWeb] }] = linkedModel.model.softwareSystems;
+  const published = [{ stream: "order_events", topics: ["order.created"] }];
+  const dispatched = [{ pool: "settlement_jobs", jobs: ["settle_batch"] }];
+  const linkCases = [
+    ["an arrow that only draws a use of a box named like a stream", linkedOrders, "c3", {}, ["Orders contract", "orders"]],
+    ["an arrow that only draws a use of a box named like a pool", linkedOrders, "c4", {}, ["Orders contract", "orders"]],
+    ["an arrow that declares nothing", linkedOrders, "c2", {}, ["Billing contract", "billing"]],
+    ["one stream", linkedOrders, "c2", { publishes: published }, ["Open in Contracts", "stream:order_events"]],
+    ["one pool", linkedOrders, "c2", { dispatches: dispatched }, ["Open in Contracts", "pool:settlement_jobs"]],
+    ["one declared stream with a topic it doesn't have", linkedOrders, "c2",
+      { publishes: [{ stream: "order_events", topics: ["order.refunded"] }] }, ["Open in Contracts", "stream:order_events"]],
+    ["one undeclared stream", linkedOrders, "c2", { publishes: [{ stream: "draft_stream", topics: ["draft.pending"] }] }, ["Orders contract", "orders"]],
+    ["a stream and a pool, which the arrow's source declares", linkedOrders, "c2",
+      { publishes: published, dispatches: dispatched }, ["Orders contract", "orders"]],
+    ["a stream and a pool from a box without a service", linkedWeb, "c2",
+      { publishes: published, dispatches: dispatched }, undefined],
+  ];
+  linkCases.forEach(([, source, destinationId, actions], index) => {
+    source.relationships = [...source.relationships ?? [], {
+      id: `link-${index}`, key: `link/${index}`, sourceId: source.id, destinationId, description: "Uses it", tags: "Relationship", ...actions,
+    }];
+    linkedModel.views.containerViews[0].relationships.push({ id: `link-${index}` });
+  });
+  const openedLinks = linkCases.map(([label], index) => {
+    const card = readMarkup(renderFor(`link/${index}`, { snapshot: { ...snapshot, model_json: JSON.stringify(linkedModel) } }));
+    return [label, ...[...card.querySelectorAll(".diagram-card-panel footer a")].map((link) => [
+      link.textContent.trim(), new URL(link.getAttribute("href"), "http://highbay.test").searchParams.get("service"),
+    ])];
+  });
+  assert.deepEqual(openedLinks, linkCases.map(([label, , , , want]) => want === undefined ? [label] : [label, want]));
 
   // 8. Embedded diagram also exposes Maximize button, and sequence presentation sets data attribute.
   const embeddedSeqHtml = renderFor("orders", { embedded: true, presentation: "sequence" });
@@ -19689,6 +20008,162 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
   const expectedShortCenterY = 600 / 2 - (10 + 240 / 2) * shortSeq.scale;
   assert.ok(Math.abs(shortSeq.ty - expectedShortCenterY) < 0.01,
     `short sequence must stay vertically centered (${expectedShortCenterY}), got ${shortSeq.ty}`);
+});
+
+test("Incidents diagram arrows isolate sibling calls, Pulse events/jobs, and derived system edges", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/ui/design-diagram.tsx")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod, exports: mod.exports, URL, URLSearchParams,
+    require(name) {
+      if (name === "react") return React;
+      if (name === "react/jsx-runtime") return jsxRuntime;
+      if (name === "@goadesign/model-viewer") {
+        return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+      }
+      return uiRequire(name);
+    },
+  });
+  const { DesignDiagram } = mod.exports;
+
+  const incidentsModelJSON = fs.readFileSync(path.join(dirname, "../examples/incidents/diagram/design.json"), "utf8");
+  const incidentsModel = JSON.parse(incidentsModelJSON);
+  const platform = incidentsModel.model.softwareSystems.find((sys) => sys.key === "incident_platform");
+  const deployCtrl = incidentsModel.model.softwareSystems.find((sys) => sys.key === "deploy_controller");
+  const impliedRollbackEdge = platform.relationships.find((rel) => rel.key === undefined && rel.destinationId === deployCtrl.id);
+  assert.ok(impliedRollbackEdge?.id, "Incidents model includes a derived system-context rollback edge");
+
+  const incidentsSnapshot = {
+    subject_kind: "repository_head",
+    model_json: incidentsModelJSON,
+    areas: [],
+    changes: [],
+    design_docs: { files: [], has_modular_index: false, service_docs: {}, decision_docs: {}, refs: [], markdown_files: {}, source_files: {} },
+    flows: [{
+      key: "auto_triage_and_rollback",
+      title: "Correlate alert spike and gate canary rollback",
+      story: "Live Incident Response",
+      diagram_view_key: "seq-triage",
+      complete: true,
+      decisions: [], branches: [], examples: [],
+      steps: [
+        { key: "agent_triages", kind: "reaction", summary: "Incident Commander inspects bounded error spans and proposes rollback", area_key: "autonomous_mitigation", after: [], assumptions: [], calls: [{ service_key: "intake", operation: "read_error_spans" }], publishes: [], dispatches: [], processes: [], is_outcome: false, requires_confirmation: false },
+        { key: "execute_rollback", kind: "reaction", summary: "Deploy controller rolls back suspect canary after responder confirmation", area_key: "autonomous_mitigation", after: ["agent_triages"], assumptions: [], calls: [], publishes: [{ stream_key: "incident_events", topic: "mitigation.completed" }], dispatches: [], processes: [], is_outcome: true, requires_confirmation: true },
+      ],
+    }],
+    trace_ticks: [
+      { flow_key: "auto_triage_and_rollback", tick_index: 5, steps: [{ step_key: "agent_triages", area_key: "autonomous_mitigation", container_key: "commander", c4_edge_keys: ["read_spans_mcp"] }] },
+      { flow_key: "auto_triage_and_rollback", tick_index: 6, steps: [{ step_key: "execute_rollback", area_key: "autonomous_mitigation", container_key: "commander", c4_edge_keys: ["pub_mitigation_completed"] }] },
+    ],
+    pulse_streams: [{
+      key: "incident_events", description: "Incident lifecycle events.", max_len: 10000, unbounded: false, types: [],
+      topics: {
+        "incident.opened": { type_name: "IncidentOpenedEvent" },
+        "incident.correlated": { type_name: "IncidentCorrelatedEvent" },
+        "mitigation.completed": { type_name: "MitigationCompletedEvent" },
+      },
+    }],
+    pulse_pools: [{
+      key: "diagnostic_jobs", description: "Diagnostic worker pool.", max_queued_jobs: 500, types: [],
+      jobs: { diff_recent_deploy: { type_name: "DiagnosticJobPayload" }, scan_trace_anomalies: { type_name: "DiagnosticJobPayload" } },
+    }],
+    service_contracts: [
+      {
+        service_key: "intake", container_key: "intake", title: "Incident Intake", transports: ["http", "sse", "mcp", "pulse"],
+        area_keys: [], owned_state: [], types: [], agents: [], agent_tools: [], publishes: [], subscribes: [], dispatches: [], processes: [], clients: [],
+        methods: [{
+          name: "read_error_spans", doc_symbol: "intake.read_error_spans", exposure_key: "mcp_tool/read_error_spans", kind: "mcp_tool",
+          description: "Read a bounded page of error spans.", access: [],
+          callers: [{ caller_key: "commander", service_key: "commander", relationship_key: "read_spans_mcp" }],
+          errors: [], wire: { request_fields: [], responses: [] },
+        }],
+      },
+      {
+        service_key: "correlator", container_key: "correlator", title: "Signal Correlator", transports: ["grpc", "pulse"],
+        area_keys: [], owned_state: [], methods: [], types: [], agents: [], agent_tools: [],
+        publishes: [{ stream_key: "incident_events", topic: "incident.correlated" }],
+        subscribes: [{ stream_key: "incident_events", topic: "incident.opened" }],
+        dispatches: [
+          { pool_key: "diagnostic_jobs", job_type: "diff_recent_deploy" },
+          { pool_key: "diagnostic_jobs", job_type: "scan_trace_anomalies" },
+        ],
+        processes: [
+          { pool_key: "diagnostic_jobs", job_type: "diff_recent_deploy" },
+          { pool_key: "diagnostic_jobs", job_type: "scan_trace_anomalies" },
+        ],
+        clients: [],
+      },
+      {
+        service_key: "commander", container_key: "commander", title: "Incident Commander", transports: ["http", "pulse"],
+        area_keys: [], owned_state: [], methods: [], types: [], agents: [], agent_tools: [],
+        publishes: [{ stream_key: "incident_events", topic: "mitigation.completed" }], subscribes: [], dispatches: [], processes: [],
+        clients: [
+          { caller_service: "commander", target_key: "intake", kind: "mcp", package_name: "intake", doc_symbol: "commander->intake", operations: ["read_error_spans"] },
+          { caller_service: "commander", target_key: "deploy_controller", kind: "external", package_name: "deployctrl", doc_symbol: "commander->deployctrl", operations: ["execute_canary_rollback", "pin_feature_flag"] },
+        ],
+      },
+    ],
+  };
+
+  const renderEdge = (selectedKey, viewKey = "containers") => renderToStaticMarkup(React.createElement(DesignDiagram, {
+    scope: "Architecture · Services", snapshot: incidentsSnapshot, viewKey,
+    selection: { key: selectedKey, onChange: () => {} },
+    address: (position) => ({ kind: "project-design", design: position }),
+    onNavigate: () => {},
+  }));
+
+  // 1. Pulse event arrow between commander and intake keeps its mitigation-completed role distinct from reading error spans.
+  const pubHtml = renderEdge("pub_mitigation_completed");
+  assert.ok(pubHtml.includes("<h4>Events</h4>") && pubHtml.includes("Incident Commander publishes") && pubHtml.includes("incident_events/mitigation.completed"));
+  assert.ok(pubHtml.includes('service=stream%3Aincident_events">Open in Contracts'));
+  assert.equal(pubHtml.includes("read_error_spans") || pubHtml.includes("<h4>Calls</h4>"), false,
+    "mitigation-completed Pulse arrow must not leak sibling MCP read_error_spans call");
+  assert.ok(pubHtml.includes("Deploy controller rolls back suspect canary"), "Pulse arrow shows its mitigation-completion step");
+  assert.equal(pubHtml.includes("inspects bounded error spans"), false, "Pulse arrow must not show the error-span reading step");
+
+  // 2. Sibling MCP arrow keeps reading error spans distinct from mitigation completion.
+  const mcpHtml = renderEdge("read_spans_mcp");
+  assert.ok(mcpHtml.includes("<h4>Calls</h4>") && mcpHtml.includes("<code>read_error_spans</code>") && mcpHtml.includes("MCP tool"));
+  assert.equal(mcpHtml.includes("mitigation.completed") || mcpHtml.includes("<h4>Events</h4>"), false);
+  assert.ok(mcpHtml.includes("inspects bounded error spans"), "MCP arrow shows the error-span reading step");
+  assert.equal(mcpHtml.includes("Deploy controller rolls back suspect canary"), false);
+
+  // 3. Multi-kind Pulse arrow and Service card merge identical Dispatches/Processes into one link per job with explicit actor;
+  // disjoint Pulse arrows group each verb under the source actor.
+  const corrHtml = renderEdge("pub_incident_correlated");
+  assert.ok(corrHtml.includes("<h4>Events</h4>") && corrHtml.includes("Signal Correlator publishes") && corrHtml.includes("incident_events/incident.correlated"));
+  assert.ok(corrHtml.includes("<h4>Jobs</h4>") && corrHtml.includes("Signal Correlator dispatches and processes"));
+  assert.equal((corrHtml.match(/diagnostic_jobs\/diff_recent_deploy/g) ?? []).length, 1,
+    "dispatched-and-processed job renders once on the arrow card");
+  assert.equal((corrHtml.match(/diagnostic_jobs\/scan_trace_anomalies/g) ?? []).length, 1,
+    "second dispatched-and-processed job renders once on the arrow card");
+
+  const openedHtml = renderEdge("pub_incident_opened");
+  assert.ok(openedHtml.includes("Incident Intake publishes") && openedHtml.includes("incident_events/incident.opened"));
+  assert.ok(openedHtml.includes("Incident Intake subscribes to") && openedHtml.includes("incident_events/incident.correlated") && openedHtml.includes("incident_events/mitigation.completed"));
+
+  const corrBoxHtml = renderEdge("correlator");
+  assert.ok(corrBoxHtml.includes("<h4>Jobs</h4>") && corrBoxHtml.includes("Dispatches and processes"));
+  assert.equal((corrBoxHtml.match(/diagnostic_jobs\/diff_recent_deploy/g) ?? []).length, 1,
+    "Service card links a dispatched-and-processed job once");
+  assert.equal((corrBoxHtml.match(/diagnostic_jobs\/scan_trace_anomalies/g) ?? []).length, 1,
+    "Service card links the second dispatched-and-processed job once");
+
+  const personHtml = renderEdge("watch_timeline");
+  assert.ok(personHtml.includes("<h4>Calls</h4>") && personHtml.includes("<code>ingest_alert</code>") && personHtml.includes("<code>stream_timeline</code>"));
+  assert.ok(personHtml.includes('service=intake">Incident Intake contract'));
+
+  const impliedHtml = renderEdge(impliedRollbackEdge.id, "landscape");
+  assert.ok(impliedHtml.includes("Incident Platform → Deploy Controller"));
+  assert.equal(impliedHtml.includes("<h4>Calls</h4>") || impliedHtml.includes("<h4>Events</h4>") || impliedHtml.includes("<h4>Flow steps that use it</h4>"), false);
 });
 
 test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa source scrolls matches into upper viewport", () => {
@@ -22544,25 +23019,29 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     ],
   };
   const cardHtml = renderToStaticMarkup(React.createElement(DiagramSelectionCard, {
-    floating: false,
-    itemKey: "svc-orders",
-    record: { kind: "Container", name: "Orders", incoming: [], outgoing: [] },
-    service: ordersService,
-    stream: undefined,
-    pool: undefined,
+    layout: "inline",
+    selected: {
+      origin: "saved", itemKey: "svc-orders", service: ordersService,
+      record: { kind: "Container", name: "Orders", incoming: [], outgoing: [] },
+    },
     diffMark: undefined,
+    slotRef: { current: null },
     stageRef: { current: null },
     snapshot: {
       subject_kind: "agreed",
+      model_json: "",
       service_contracts: [ordersService],
       pulse_streams: [{ key: "order-events", title: "Order events", unbounded: true, max_len: 0, topics: ["order.placed"] }],
       pulse_pools: [],
       flows: [],
       areas: [],
       changes: [],
+      trace_ticks: [],
+      design_docs: { files: [], has_modular_index: false, service_docs: {}, decision_docs: {}, refs: [], markdown_files: {}, source_files: {} },
     },
     address: (position) => ({ kind: "project-design", design: position }),
     onNavigate: () => {},
+    refitDiagram: () => {},
     onClear: () => {},
   }));
   assert.ok(cardHtml.includes("billing") && cardHtml.includes("Charge"), "non-Pulse HTTP client remains in Calls");
@@ -26906,7 +27385,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     height: 350,
     prevWidth: 1360,
     prevHeight: 530,
-    curScale: 0.85,
+    curScale: 0.78,
     curTx: 380,
     curTy: 40,
     curScrollLeft: 0,
@@ -26918,7 +27397,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   const resizedWhole = layoutMod.computeResizedDiagramState({
     box: { x: 0, y: 0, width: 700, height: 900 },
     width: 358, height: 350, prevWidth: 1360, prevHeight: 530,
-    curScale: 0.5, curTx: 380, curTy: 40, curScrollLeft: 0,
+    curScale: (530 - 2 * 36) / 900, curTx: 380, curTy: 40, curScrollLeft: 0,
     sequence: true, fitWhole: true, userZoomed: false, hasPanned: false,
   });
   assert.ok(resizedWhole.scale < 0.5);
@@ -26957,6 +27436,14 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     hasPanned: false,
   });
   assert.equal(resizedZoomedBack.scale, 1.25, "user zoom scale survives desktop->phone->desktop round trip");
+  // The page fitted this drawing smaller before its details opened. The scroll
+  // position alone, zero in both, doesn't make it the first view again.
+  const { scale: opened } = layoutMod.computeDiagramFit({ box: { x: 0, y: 0, width: 300, height: 200 }, width: 800, height: 400, sequence: false });
+  const smaller = layoutMod.computeResizedDiagramState({
+    box: { x: 0, y: 0, width: 300, height: 200 }, width: 500, height: 400, prevWidth: 800, prevHeight: 400,
+    curScale: opened * 0.9, curTx: 260, curTy: 110, curScrollLeft: 0, sequence: false, userZoomed: false, hasPanned: false,
+  });
+  assert.equal(smaller.scale, opened * 0.9, "a shorter or narrower frame keeps the scale the person was reading at");
   assert.equal(resizedZoomedBack.scrollX, false, "returning to wide desktop re-centers without excess horizontal scroll");
 
   // 1b. computeCenteredZoomLayout keeps multi-step button zoom centered with non-negative SVG bounds
@@ -31950,8 +32437,8 @@ test("a proposed diagram item shows the option's facts and never saved facts tha
   });
   const client = (target_key, kind) => ({ target_key, kind, doc_symbol: `${kind}.Client`, operations: ["saved_operation"] });
   const base = {
-    subject_kind: "proposal", flows: [], areas: [], pulse_pools: [], pulse_streams: [],
-    changes: [{ kind: "service", key, title: "Orders", change: "modified", after: "saved change" }],
+    subject_kind: "proposal", flows: [], areas: [], pulse_pools: [], pulse_streams: [], trace_ticks: [], design_docs: { service_docs: {} },
+    changes: [{ kind: "service", key, title: "Orders", change: "changed", after: "saved change" }],
     model_json: JSON.stringify({ model: { softwareSystems: [{ id: "s", name: "Shop", containers: [
       { id: "w", key: "web", name: "Web Client" }, { id: "b", key: "billing", name: "Billing Server" }, { id: "o", key, name: "Order Desk" },
     ] }] }, views: {} }),
@@ -31989,7 +32476,7 @@ test("a proposed diagram item shows the option's facts and never saved facts tha
   // A box the draft already holds keeps its saved details when the option marks it.
   const marked = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", {
     embedded: true, scope: "Preview", viewKey: "main", address: inspectAddress, onNavigate: noopNavigate,
-    snapshot: { ...base, service_contracts: [service("orders", key)] }, proposed: { elements: [], relationships: [] }, diffMarks: { [key]: "added" },
+    snapshot: { ...base, service_contracts: [service("orders", key)], changes: [{ ...base.changes[0], key: "orders" }] }, proposed: { elements: [], relationships: [] }, diffMarks: { [key]: "added" },
   });
   try {
     await act(async () => marked.rootElement.querySelector(".mdl-viewer").click());
@@ -33213,11 +33700,12 @@ test("a diagram moves its view for a new selection or drawing, never for a repai
     snapshot: { model_json: "{}", service_contracts: [], request_revision: "", head_commit: "a".repeat(40) },
     selection: { key, onChange: (next) => chosen.push(next) },
   });
+  const options = { onFit: () => { fits++; } };
   const { rootElement, rerender, cleanup } = await renderInspectComponent(
-    "src/ui/design-diagram.tsx", "DesignDiagram", props("intake"), { onFit: () => { fits++; } });
+    "src/ui/design-diagram.tsx", "DesignDiagram", props("intake"), options);
   try {
     const document = rootElement.ownerDocument;
-    const viewer = rootElement.querySelector(".mdl-viewer");
+    let viewer = rootElement.querySelector(".mdl-viewer");
     const node = (key) => viewer.querySelector('[data-key="' + key + '"]');
     const moves = async (change) => {
       fits = 0;
@@ -33243,16 +33731,211 @@ test("a diagram moves its view for a new selection or drawing, never for a repai
     assert.equal(await moves(() => highlight("intake")), 0, "highlighting the selection again moved the view");
     // A click highlights the service before the page selects it.
     assert.equal(await moves(() => highlight("orders-container")), 0);
-    assert.equal(await moves(() => rerender(props("orders-container"))), 1, "a new selection did not come into view");
-    assert.equal(await moves(() => draw("orders-container")), 1, "a new drawing lost the selection");
     const scroller = viewer.closest(".ui-diagram-scroll");
-    node("orders-container").querySelector("text").getBoundingClientRect = () => ({ left: 700, right: 760, top: 0, bottom: 0 });
+    scroller.style.overflow = "auto";
+    scroller.getBoundingClientRect = () => ({ left: 0, right: 300, top: 0, bottom: 300 });
+    const beyond = (left) => { node("orders-container").getBoundingClientRect = () => ({ left, right: left + 60, top: 0, bottom: 40 }); };
+    beyond(500);
+    assert.equal(await moves(() => rerender(props("orders-container"))), 0, "a new selection refitted the whole drawing");
+    assert.equal(scroller.scrollLeft, 380, "a new selection did not come into view");
+    assert.equal(await moves(() => draw("orders-container")), 1, "a new drawing lost the selection");
+    beyond(280);
+    scroller.scrollLeft = 0;
     assert.equal(await moves(() => viewer.click()), 0);
     assert.deepEqual(chosen, ["orders-container"]);
-    assert.equal(scroller.scrollLeft, 730, "choosing the selected service again did not bring it into view");
+    assert.equal(scroller.scrollLeft, 48, "choosing the selected service again did not bring it into view");
+    scroller.scrollLeft = 0;
+    const compact = [...rootElement.querySelectorAll("button")].find((button) => button.textContent === "Compact");
+    const { act } = createRequire(path.join(dirname, "package.json"))("react");
+    // The new viewer draws with the service already selected.
+    options.onModelViewerMount = () => {
+      viewer = rootElement.querySelector(".mdl-viewer");
+      draw("orders-container");
+      beyond(500);
+    };
+    await act(async () => compact.click());
+    assert.equal(scroller.scrollLeft, 380, "Compact left the selected service out of view");
+    // The viewer can also select the service after it has drawn.
+    scroller.scrollLeft = 0;
+    options.onModelViewerMount = () => {
+      viewer = rootElement.querySelector(".mdl-viewer");
+      draw(undefined);
+      beyond(500);
+    };
+    const full = [...rootElement.querySelectorAll("button")].find((button) => button.textContent === "Full details");
+    await act(async () => full.click());
+    assert.equal(scroller.scrollLeft, 0);
+    await moves(() => highlight("orders-container"));
+    assert.equal(scroller.scrollLeft, 380, "a selection made after the drawing opened stayed out of view");
     assert.equal(await moves(async () => { await rerender(props(undefined)); highlight(null); }), 0);
     assert.equal(await moves(() => highlight("intake")), 0, "moving a service with nothing selected moved the view");
   } finally { await cleanup(); }
+});
+
+// Choosing an item always shows its details, with Close and the zoom buttons in
+// reach. The sizes are those of the Architecture page. While Agents is open, the
+// main area scrolls between the row of project tabs and Agents. Otherwise the
+// whole page scrolls below the header. The stylesheet limits the details to the
+// height placement gives them.
+test("diagram details open on screen, off the zoom buttons and the selected item", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = uiRequire("jsdom");
+  const { window } = new JSDOM('<header class="workspace-top"></header><div id="highbay-workspace-view"><main><figure data-details-layout="over">' +
+    '<div id="stage"><g class="node selected"></g><div class="mdl-zoom"></div></div>' +
+    '<div id="slot"><div class="diagram-card-panel"></div></div></figure></main>' +
+    '<section class="workspace-activity-panel"></section></div>');
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/ui/diagram-card-data.ts")],
+    bundle: true, format: "cjs", platform: "node", write: false, external: ["react", "react/jsx-runtime"],
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod, exports: mod.exports, require: uiRequire, window, document: window.document, HTMLElement: window.HTMLElement,
+  });
+  const { document } = window;
+  const [stage, slot] = ["stage", "slot"].map((id) => document.getElementById(id));
+  const zoom = stage.querySelector(".mdl-zoom");
+  const item = stage.querySelector(".node");
+  const occupy = (element, left, top, width, height) => {
+    element.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height });
+  };
+  const box = [170, 463, 220, 142];
+  for (const {
+    name, size = [1280, 820], main = [97, 1500], agents = 57, diagram = [38, 267, 1203, 454], details = 353, selected = box,
+    maximized = false, itemCovered = false, screen = [97, 763], shown = 160,
+  } of [
+    { name: "short details", details: 71 },
+    { name: "details that fit below the zoom buttons", details: 300 },
+    { name: "tall details, box on the left" },
+    { name: "tall details, box on the right", selected: [889, 463, 220, 142] },
+    { name: "a diagram beside the review", diagram: [38, 267, 823, 454] },
+    { name: "a wide box in a narrower diagram", diagram: [38, 267, 1103, 454], selected: [288, 463, 570, 142], itemCovered: true },
+    { name: "an arrow across the diagram", selected: [98, 480, 1000, 0], itemCovered: true },
+    { name: "a box larger than the diagram", selected: [-200, 200, 1800, 900], itemCovered: true },
+    { name: "narrow window", size: [920, 700], diagram: [28, 267, 865, 380], selected: [300, 463, 220, 142], itemCovered: true, screen: [97, 643] },
+    { name: "short window", size: [1280, 600], diagram: [38, 267, 1203, 380], screen: [97, 543] },
+    { name: "short window with Agents open", size: [1280, 600], main: [97, 506], agents: 0, diagram: [38, 267, 1203, 380], screen: [97, 506] },
+    { name: "the top of the diagram above tall Agents", size: [1280, 600], main: [97, 326], agents: 0, diagram: [38, 267, 1203, 380],
+      screen: [97, 326] },
+    { name: "scrolled under the project tabs with tall Agents", size: [1280, 600], main: [97, 356], agents: 0, diagram: [38, -3, 1203, 380],
+      details: 116, selected: [531, 157, 218, 140], screen: [97, 356] },
+    { name: "page scrolled past the diagram's top", main: [-230, 1173], diagram: [38, -60, 1203, 454], selected: [600, 200, 220, 142],
+      screen: [56, 763] },
+    { name: "the end of the diagram below the header", main: [-530, 873], diagram: [38, -360, 1203, 454], selected: [600, 40, 220, 42],
+      screen: [56, 763], shown: 353 },
+    { name: "the end of the diagram above open Agents", size: [1000, 700], main: [97, 416], agents: 0, diagram: [30, -223, 940, 380],
+      selected: [413, 107, 219, 50], screen: [97, 416], shown: 295 },
+    { name: "very short window", size: [1000, 430], diagram: [30, 267, 940, 380], selected: [600, 300, 220, 142], screen: [97, 373] },
+    { name: "maximized over the header", size: [1280, 600], diagram: [20, 60, 1240, 520], details: 71, selected: [20, 160, 1240, 420],
+      maximized: true, screen: [0, 600] },
+    { name: "page scrolled past the diagram", main: [-700, 703], diagram: [38, -530, 1203, 454], selected: [600, -300, 220, 142],
+      screen: [-530, 0] },
+    { name: "the diagram below the top of tall Agents", size: [1280, 600], main: [97, 240], agents: 0, diagram: [38, 267, 1203, 380],
+      screen: [267, 647] },
+  ]) {
+    window.innerHeight = size[1];
+    document.querySelector("figure").dataset.maximized = String(maximized);
+    const [left, top, width] = diagram;
+    occupy(document.querySelector("header"), 0, 0, size[0], 56);
+    occupy(document.querySelector("main"), 0, main[0], size[0], main[1] - main[0]);
+    occupy(document.querySelector(".workspace-activity-panel"), 0, size[1] - agents, agents === 0 ? 0 : size[0], agents);
+    occupy(stage, ...diagram);
+    occupy(zoom, left + width - 46, top + 13, 34, 98);
+    occupy(item, ...selected);
+    const panel = slot.firstElementChild;
+    const laidOut = () => Math.min(details, 440, Number.parseFloat(slot.style.getPropertyValue("--diagram-card-room")) || Infinity);
+    Object.defineProperties(panel, {
+      offsetWidth: { value: 300, configurable: true }, offsetHeight: { get: laidOut, configurable: true },
+    });
+    // Details open from a slightly smaller size.
+    panel.getBoundingClientRect = () => ({ width: 288, height: laidOut() * 0.96 });
+    mod.exports.placeDiagramCard(slot, stage);
+    const x = left + Number.parseFloat(slot.style.getPropertyValue("--diagram-card-x"));
+    const y = top + Number.parseFloat(slot.style.getPropertyValue("--diagram-card-y"));
+    const height = panel.offsetHeight;
+    assert.ok(x >= left + 12 && x + 300 + 12 <= left + width && y >= screen[0] && y + height <= screen[1],
+      `${name}: the details are too close to an edge or off screen: ${JSON.stringify({ left: x, right: x + 300, top: y, bottom: y + height })}`);
+    assert.ok(height >= Math.min(details, shown), `${name}: the details are only ${height}px high`);
+    const covers = (rect) => rect.right > x && rect.left < x + 300 && rect.bottom > y && rect.top < y + height;
+    assert.equal(covers(zoom.getBoundingClientRect()), false, `${name}: the details cover the zoom buttons`);
+    if (!itemCovered) assert.equal(covers(item.getBoundingClientRect()), false, `${name}: the details cover the selected item`);
+  }
+});
+
+// macOS hides scrollbars, so details cut between two rows look complete.
+test("diagram details scroll from the keyboard and show an arrow only while more of them lies below", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  const sized = new Map();
+  const selected = (itemKey) => ({ origin: "proposed", itemKey, record: { kind: "Container", name: itemKey, description: "Keeps every order." } });
+  const props = {
+    open: true, slotRef: { current: null }, refitDiagram: () => {},
+    layout: "over", diffMark: undefined, stageRef: { current: null }, onNavigate: () => {}, onClear: () => {},
+    address: () => ({ kind: "project-design" }), selected: selected("log"),
+    snapshot: { subject_kind: "agreed", service_contracts: [], pulse_streams: [], pulse_pools: [], flows: [], changes: [], trace_ticks: [] },
+  };
+  const { rootElement, rerender, cleanup } = await renderInspectComponent("src/ui/diagram-card.tsx", "DiagramSelectionCard", props, { ResizeObserver: class {
+    constructor(report) { this.report = report; }
+    observe(element) { sized.set(element, [...sized.get(element) ?? [], this.report]); }
+    disconnect() {}
+  } });
+  try {
+    const content = rootElement.querySelector(".diagram-card-content");
+    const cue = () => rootElement.querySelector("[data-more-below] > .ui-scroll-cue") !== null;
+    // The visible part is 90px high, and height is where the last item ends.
+    const size = async (height) => {
+      content.getBoundingClientRect = () => ({ top: 0, bottom: 90 });
+      Object.defineProperties(content, { clientHeight: { value: 90, configurable: true }, scrollHeight: { value: Math.max(90, Math.round(height + 12)), configurable: true } });
+      content.lastElementChild.getBoundingClientRect = () => ({ top: 0, bottom: height - content.scrollTop });
+      await act(async () => { for (const report of sized.get(content) ?? []) report(); });
+    };
+    for (const [height, more, tabIndex] of [[78, false, -1], [90.4, false, 0], [250, true, 0]]) {
+      await size(height);
+      assert.deepEqual([cue(), content.tabIndex], [more, tabIndex], `the arrow or the Tab stop is wrong for details ${height}px high`);
+    }
+    for (const [scrollTop, more] of [[80, true], [159.5, false], [172, false]]) {
+      content.scrollTop = scrollTop;
+      await act(async () => { content.dispatchEvent(new rootElement.ownerDocument.defaultView.Event("scroll")); });
+      assert.deepEqual([cue(), content.tabIndex], [more, 0], `the arrow or the Tab stop is wrong ${scrollTop}px down`);
+    }
+    await rerender({ ...props, selected: selected("ledger") });
+    assert.equal(rootElement.querySelector(".diagram-card-content").scrollTop, 0, "another item's details start where the last ones were left");
+  } finally {
+    await cleanup();
+  }
+});
+
+// Arrow keys step through a diagram's items, so they must keep reaching it.
+test("choosing an item in a diagram keeps the keyboard there, and opening another view moves it", () => {
+  const history = { state: null, pushState() {}, replaceState() {} };
+  const { createWorkspaceNavigation } = bundleChannelModule("src/workspace-navigation.ts", new Map(), {
+    window: { history, addEventListener() {}, removeEventListener() {} }, HTMLAnchorElement: class {},
+  });
+  const project = (design) => ({ kind: "project-design", design });
+  const change = (design, revision = "r1") => ({ kind: "change", id: "refunds", proposal: { revision, design } });
+  const drawing = (selection, viewKey = "whole") => ({ kind: "architecture", viewKey, selection });
+  for (const { name, from, to, moves } of [
+    { name: "first item of the default diagram", from: project({ kind: "architecture" }), to: project(drawing("orders")), moves: 0 },
+    { name: "next item", from: project(drawing("orders")), to: project(drawing("ledger")), moves: 0 },
+    { name: "no item", from: project(drawing("orders")), to: project(drawing(undefined)), moves: 0 },
+    { name: "next item of a proposal", from: change(drawing("orders")), to: change(drawing("ledger")), moves: 0 },
+    { name: "another diagram", from: project(drawing("orders")), to: project(drawing("refund", "billing")), moves: 1 },
+    { name: "the chosen item again", from: project(drawing("orders")), to: project(drawing("orders")), moves: 0 },
+    { name: "another diagram from the default one", from: project({ kind: "architecture" }), to: project(drawing(undefined, "billing")), moves: 1 },
+    { name: "a contract", from: project(drawing("orders")), to: project({ kind: "contracts", serviceKey: "orders" }), moves: 1 },
+    { name: "an item from a contract", from: project({ kind: "contracts" }), to: project({ kind: "architecture", selection: "orders" }), moves: 1 },
+    { name: "an item of another version", from: change(drawing("orders")), to: change(drawing("ledger"), "r2"), moves: 1 },
+    { name: "the current design's item from a proposal", from: change(drawing("orders")), to: project(drawing("ledger")), moves: 1 },
+  ]) {
+    let address = from;
+    let moved = 0;
+    const idle = () => {};
+    createWorkspaceNavigation({
+      getAddress: () => address, setAddress: (next) => { address = next; }, focusStage: () => { moved++; },
+      getMergedDesign: () => ({}), setSelected: idle, clearAnswerHandoff: idle, setProposalArrival: idle, clearMergeNotice: idle,
+      clearNavigationErrors: idle, clearRequestErrors: idle, resetCompanionSession: idle, render: idle, refresh: idle,
+    }).navigate(to);
+    assert.deepEqual([address, moved], [to, moves], name);
+  }
 });
 
 // The Reload question opens over a page whose diagram still has a selection. On
@@ -33265,6 +33948,7 @@ test("Escape closes a dialog over the diagram before the diagram's selection", a
     snapshot: {
       model_json: JSON.stringify({ model: { softwareSystems: [{ id: "shop", name: "Shop", containers: [{ id: "intake", name: "Intake" }] }] } }),
       service_contracts: [], request_revision: "", head_commit: "a".repeat(40),
+      flows: [], areas: [], changes: [], pulse_streams: [], pulse_pools: [], trace_ticks: [], design_docs: { service_docs: {} },
     },
     selection: { key: "intake", onChange: (next) => chosen.push(next) },
   });
@@ -33345,6 +34029,420 @@ test("a diagram in an opening sheet keeps the page's readable view", async () =>
     await act(async () => { for (const report of [...observers]) report(); });
     assert.match(drawing.getAttribute("transform"), /scale\(0\.78\)$/, "the drawing opened at the viewer's own scale");
   } finally { await cleanup(); }
+});
+
+// The window is 1024px wide throughout. Reference, the review and the flow steps
+// take their width from the diagram alone.
+test("diagram details float only where the diagram has room beside a box, and stay open as it narrows", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  const observers = [];
+  const props = {
+    scope: "Whole system", viewKey: "services", address: () => ({ kind: "project-design" }), onNavigate: () => {},
+    snapshot: {
+      model_json: JSON.stringify({ model: { softwareSystems: [{ id: "shop", name: "Shop", containers: [{ id: "orders-container", name: "Orders" }] }] } }),
+      service_contracts: [], request_revision: "", head_commit: "a".repeat(40),
+      flows: [], areas: [], changes: [], pulse_streams: [], pulse_pools: [], trace_ticks: [], design_docs: { service_docs: {} },
+    },
+  };
+  const { rootElement, rerender, cleanup } = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", props, {
+    undrawn: true,
+    ResizeObserver: class { constructor(report) { observers.push(report); } observe() {} unobserve() {} disconnect() {} },
+  });
+  try {
+    const document = rootElement.ownerDocument;
+    const figure = rootElement.querySelector("figure");
+    const area = figure.querySelector(".ui-diagram-canvas");
+    const { requestAnimationFrame } = document.defaultView;
+    const settle = () => act(async () => { await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });
+    const resize = async (width, height = 768) => {
+      document.defaultView.innerHeight = height;
+      // The figure ends at the review, so the drawing is that much narrower.
+      const covered = () => Number.parseFloat(figure.style.getPropertyValue("--diagram-pane-inset")) || 0;
+      Object.defineProperty(area, "clientWidth", { get: () => width - covered(), configurable: true });
+      figure.getBoundingClientRect = () => ({ left: 0, right: width, width });
+      await act(async () => { for (const report of [...observers]) report(); });
+      await settle();
+    };
+    const shown = () => [
+      figure.dataset.detailsLayout,
+      figure.querySelector('.diagram-card-panel[data-state="open"]') !== null,
+      figure.querySelector(".diagram-card-shelf") !== null,
+    ];
+    const choose = async () => {
+      await act(async () => figure.querySelector(".mdl-viewer").click());
+      await settle();
+    };
+
+    await resize(900);
+    await choose();
+    assert.deepEqual(shown(), ["over", true, false], "a wide diagram floats the details");
+    const panel = figure.querySelector(".diagram-card-panel");
+    panel.querySelector("button").focus();
+    // In a short, wide room the drawing is larger beside the details. In a room too
+    // small for a box beside them, details open instead of the drawing.
+    for (const [width, height, layout] of [
+      [464, 768, "below"], [860, 768, "below"], [723, 496, "below"], [828, 383, "beside"], [464, 266, "beside"], [464, 159, "instead"], [240, 266, "instead"],
+      [900, 768, "over"], [464, 768, "below"],
+    ]) {
+      await resize(width, height);
+      assert.deepEqual(shown(), [layout, true, false], `open details at ${width}x${height}`);
+      assert.equal(figure.querySelector(".diagram-card-panel") === panel && panel.contains(document.activeElement), true,
+        `the details lost their place at ${width}x${height}`);
+    }
+    // Details that take the drawing's place take the keyboard focus it had, and
+    // closing them leads back to it, with the item still selected.
+    figure.querySelector(".mdl-viewer").tabIndex = 0;
+    figure.querySelector(".mdl-viewer").focus();
+    assert.equal(panel.contains(document.activeElement), false);
+    await resize(240, 266);
+    assert.deepEqual([...shown(), panel.contains(document.activeElement)], ["instead", true, false, true], "details take over a small drawing");
+    await act(async () => panel.querySelector("button").click());
+    await settle();
+    assert.deepEqual([...shown(), document.activeElement.textContent], ["instead", false, true, "Show details"], "Close leads back to the small drawing");
+    await act(async () => document.activeElement.click());
+    await settle();
+    await resize(464);
+    assert.deepEqual(shown(), ["below", true, false], "details stay open as the drawing gets its room back");
+    for (let closes = 0; closes < 2; closes += 1) {
+      await act(async () => document.dispatchEvent(new document.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      await settle();
+    }
+    assert.deepEqual(shown(), ["below", false, false], "Escape closes the details, then clears the selection");
+    await choose();
+    assert.deepEqual(shown(), ["below", false, true], "an item chosen in a narrow diagram offers Show details");
+
+    // Larger boxes need more room, whatever the zoom or the selection.
+    const drawn = document.createElement("template");
+    drawn.innerHTML = '<div class="mdl-zoom"></div><svg><g class="zoom"><g class="nodes"><g class="node"></g><g class="node"></g></g></g></svg>';
+    const drawing = drawn.content.querySelector(".zoom");
+    Object.setPrototypeOf(drawing, document.defaultView.SVGGraphicsElement.prototype);
+    Object.assign(drawing, { getBBox: () => ({ x: 0, y: 0, width: 2400, height: 900 }), getScreenCTM: () => null });
+    for (const [index, box] of [...drawn.content.querySelectorAll(".node")].entries()) box.getBBox = () => ({ width: [280, 480][index], height: [180, 400][index] });
+    await act(async () => figure.querySelector(".mdl-viewer").append(drawn.content));
+    await resize(1000);
+    assert.equal(figure.dataset.detailsLayout, "below", "details float where they cover the widest box");
+    await resize(700, 480);
+    assert.equal(figure.dataset.detailsLayout, "beside", "details open below a box that leaves them no room");
+    await resize(1024);
+    assert.equal(figure.dataset.detailsLayout, "over");
+
+    // Maximized, the diagram has the window below its toolbar. Its key can be
+    // inside the drawing, beside the zoom buttons.
+    const maximize = () => act(async () => figure.querySelector("[aria-pressed]").click());
+    await maximize();
+    const key = document.createElement("div");
+    key.className = "model-legend-space";
+    key.getBoundingClientRect = () => ({ height: 36 });
+    figure.querySelector(".ui-design-diagram-stage").append(key);
+    for (const [height, layout] of [[555, "beside"], [556, "below"]]) {
+      Object.defineProperty(area, "clientHeight", { value: height, configurable: true });
+      await resize(828);
+      assert.equal(figure.dataset.detailsLayout, layout, `maximized details with ${height}px below the toolbar`);
+    }
+    key.remove();
+    await resize(1024);
+    // Each Escape takes one step back: from the details to the selected item, from
+    // the item to the drawing, and from the maximized diagram to the page. Details
+    // that were open before the diagram narrowed take the same steps.
+    const escape = async () => {
+      await act(async () => document.dispatchEvent(new document.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+      await settle();
+    };
+    const focused = () => document.activeElement.getAttribute("aria-label") ?? (document.activeElement.textContent || document.activeElement.className);
+    const cases = [[240, 159, "instead"], [828, 500, "beside"], [828, 1200, "below"]].flatMap((room) => [[...room, 1024], [...room, room[0]]]);
+    await escape();
+    for (const [width, height, layout, chosenAt] of [...cases, [1024, 1200, "over", 1024]]) {
+      Object.defineProperty(area, "clientHeight", { value: height, configurable: true });
+      if (figure.dataset.maximized !== "true") await maximize();
+      await resize(chosenAt);
+      await choose();
+      await resize(width);
+      await act(async () => figure.querySelector(".diagram-card-shelf button")?.click());
+      await settle();
+      assert.deepEqual(shown(), [layout, true, false], `open maximized details at ${width}x${height}`);
+      const steps = [];
+      for (let presses = 0; presses < (layout === "over" ? 2 : 3); presses += 1) {
+        await escape();
+        steps.push([...shown(), figure.dataset.maximized === "true", focused()]);
+      }
+      assert.deepEqual(steps.map((step) => step.slice(1)), [
+        ...layout === "over" ? [] : [[false, true, true, "Show details"]],
+        [false, false, true, "mdl-viewer"], [false, false, false, "Maximize diagram"],
+      ], `Escape from details ${layout} the drawing, chosen at ${chosenAt}px`);
+    }
+    delete area.clientHeight;
+    await resize(1024);
+    await choose();
+    assert.equal(figure.dataset.detailsLayout, "over");
+
+    const pane = document.createElement("aside");
+    pane.className = "dp";
+    pane.dataset.place = "overlay";
+    pane.getClientRects = () => [{}];
+    // The review is still sliding in, 12px to the right of where it stops.
+    pane.getBoundingClientRect = () => ({ left: 556 });
+    Object.defineProperty(pane, "offsetLeft", { value: 544, configurable: true });
+    document.body.append(pane);
+    await rerender({ ...props, overlayOpen: true });
+    assert.deepEqual([figure.dataset.detailsLayout, figure.style.getPropertyValue("--diagram-pane-inset")], ["below", "480px"],
+      "the diagram and its details end at the review");
+    await rerender({ ...props, overlayOpen: false });
+    assert.deepEqual([figure.dataset.detailsLayout, figure.style.getPropertyValue("--diagram-pane-inset")], ["over", "0px"],
+      "the diagram takes its room back when the review closes");
+
+    // A selected box that the review or the open Agents panel would cut comes
+    // into view. One the person scrolled away from doesn't.
+    await resize(1600);
+    const stage = figure.querySelector(".ui-design-diagram-stage");
+    const frame = stage.querySelector(".ui-diagram-scroll");
+    const box = stage.querySelector(".node");
+    let tall = 500;
+    frame.style.overflow = "auto";
+    // A browser never scrolls past the end of the drawing, even once the frame grows.
+    for (const [at, size, side] of [["scrollLeft", "scrollWidth", "width"], ["scrollTop", "scrollHeight", "height"]]) {
+      let place = 0;
+      Object.defineProperty(frame, size, { get: () => Number(stage.querySelector("svg").getAttribute(side)) });
+      const end = () => Math.max(0, frame[size] - frame[size.replace("scroll", "client")]);
+      Object.defineProperty(frame, at, { get: () => (place = Math.min(place, end())), set: (value) => { place = Math.max(0, Math.min(value, end())); } });
+    }
+    for (const part of [stage, frame]) {
+      Object.defineProperties(part, { clientWidth: { get: () => area.clientWidth }, clientHeight: { get: () => tall } });
+      part.getBoundingClientRect = () => ({ left: 0, right: area.clientWidth, width: area.clientWidth, top: 0, bottom: tall, height: tall });
+    }
+    Object.defineProperty(pane, "offsetLeft", { value: 1120 });
+    const scrolled = () => frame.dispatchEvent(new document.defaultView.Event("scroll"));
+    for (const [name, left, scrollLeft] of [["cut by the review", 900, 68], ["out of view before it opened", 1700, 0]]) {
+      await rerender({ ...props, overlayOpen: false });
+      await resize(1600);
+      frame.scrollLeft = 0;
+      box.getBoundingClientRect = () => ({ left: left - frame.scrollLeft, right: left + 280 - frame.scrollLeft, top: 200, bottom: 340, height: 140, width: 280 });
+      box.setAttribute("class", "node selected");
+      await rerender({ ...props, overlayOpen: true });
+      assert.deepEqual([figure.dataset.detailsLayout, frame.scrollLeft], ["over", scrollLeft], `a selected box ${name}`);
+    }
+    await rerender({ ...props, overlayOpen: false });
+    await resize(1000);
+    box.getBoundingClientRect = () => ({ left: 100, right: 380, top: 200 - frame.scrollTop, bottom: 340 - frame.scrollTop, height: 140, width: 280 });
+    frame.scrollLeft = 0;
+    scrolled();
+    tall = 300;
+    await resize(1000);
+    assert.deepEqual([figure.dataset.detailsLayout, frame.scrollTop], ["below", 48], "a selected box cut as Agents opens");
+
+    // Choosing the selected box again brings it back, and the drawing can shrink
+    // before that scroll is reported.
+    box.getBoundingClientRect = () => ({ left: 100, right: 380, top: 400 - frame.scrollTop, bottom: 540 - frame.scrollTop, height: 140, width: 280 });
+    frame.scrollTop = 0;
+    scrolled();
+    await choose();
+    tall = 260;
+    await resize(1000);
+    const inView = () => {
+      const { top, bottom } = box.getBoundingClientRect();
+      return top >= 0 && bottom <= tall;
+    };
+    assert.ok(inView(), "a box chosen again left the view as the drawing shrank");
+    // Opening a panel can make the frame taller for one layout, which moves the
+    // view to the top, and then shorter.
+    tall = 900;
+    assert.equal(frame.scrollTop, 0);
+    scrolled();
+    tall = 240;
+    await resize(1000);
+    assert.ok(inView(), "a frame that lasts one layout counted as the person scrolling");
+    // Show details brings back a selected box the person had scrolled away from.
+    await act(async () => figure.querySelector(".diagram-card-panel button").click());
+    await settle();
+    await choose();
+    frame.scrollTop = 0;
+    scrolled();
+    assert.equal(inView(), false);
+    await act(async () => [...figure.querySelectorAll("button")].find((button) => button.textContent === "Show details").click());
+    await settle();
+    assert.ok(inView(), "Show details left the selected box out of view");
+
+    // The drawing is 774px tall. A person at its end turns the screen upright. The
+    // middle of the view stays in the middle, or as close as the end allows, and
+    // the selected box comes back from the right edge.
+    box.getBoundingClientRect = () => ({ left: 700 - frame.scrollLeft, right: 980 - frame.scrollLeft, top: 620 - frame.scrollTop, bottom: 760 - frame.scrollTop, height: 140, width: 280 });
+    frame.scrollTop = 474;
+    scrolled();
+    tall = 600;
+    assert.equal(frame.scrollTop, 174);
+    scrolled();
+    await resize(700);
+    assert.deepEqual([frame.scrollLeft, frame.scrollTop], [288, 174], "a selected box at the end of the drawing as the screen turns");
+
+    // Zoom and Fit move the view themselves. "Zoom to read labels" comes or goes
+    // with them, which can resize the drawing before that scroll is reported.
+    box.getBoundingClientRect = () => ({ left: 100, right: 380, top: 100, bottom: 240, height: 140, width: 280 });
+    const press = (key) => act(async () => stage.dispatchEvent(new document.defaultView.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    const view = () => [stage.querySelector("g.zoom").getAttribute("transform"), frame.scrollLeft, frame.scrollTop];
+    for (const key of ["+", "-", "0"]) {
+      await press("0");
+      for (let i = 0; i < 4; i++) await press("+");
+      frame.scrollLeft = 40;
+      frame.scrollTop = 60;
+      scrolled();
+      await press(key);
+      const before = view();
+      tall -= 10;
+      await resize(690);
+      if (key === "0") {
+        const resized = view();
+        await press("0");
+        assert.deepEqual(resized, view(), "a drawing that shows whole still does after a resize");
+      }
+      tall += 10;
+      await resize(700);
+      assert.deepEqual(view(), before, `the view after ${key} survives a resize`);
+    }
+    pane.remove();
+  } finally { await cleanup(); }
+});
+
+test("a selection that is not fully on screen scrolls into the room around it", () => {
+  const { JSDOM } = createRequire(path.join(dirname, "package.json"))("jsdom");
+  const bundle = buildSync({ entryPoints: [path.join(dirname, "src/ui/diagram-card-data.ts")], bundle: true, format: "cjs", write: false });
+  const module = { exports: {} };
+  // The page scrolls in body, and the diagram scrolls inside its own frame.
+  const { window } = new JSDOM(`<body style="overflow: hidden auto"><main>
+    <div id="stage"><div id="frame" style="overflow: auto"><svg><g><text data-field="label"></text></g></svg></div><div class="mdl-zoom"></div></div>
+    <section id="card"></section><div id="key"></div></main><aside class="workspace-activity-panel"></aside></body>`);
+  const { document } = window;
+  new Function("module", "exports", "window", "document", bundle.outputFiles[0].text)(module, module.exports, window, document);
+  const { body } = document;
+  const [stage, frame, card, selected, zoom, legend, agents, main, label] = ["#stage", "#frame", "#card", "g", ".mdl-zoom", "#key", "aside", "main", "text"].map((query) => document.querySelector(query));
+  const at = (element, rows, columns) => {
+    element.getBoundingClientRect = () => {
+      const [[top, bottom], [left, right]] = [rows(), columns()];
+      return { top, bottom, left, right, height: bottom - top };
+    };
+  };
+  const tall = [100, 600];
+  const across = [0, 300];
+  const below = { rows: [400, 700], columns: across };
+  for (const { name, kind = "node selected", wide = false, instead = false, opened = false, whole = false, agentsTop = 600, text, diagram = tall, details = below, controls = [600, 636], page = 800, key, item, sideways = across, scrolled } of [
+    { name: "already in view", item: [150, 290], scrolled: [0, 0, 0] },
+    { name: "partly behind the details", item: [330, 470], scrolled: [0, 0, 78] },
+    { name: "wholly behind the details", item: [430, 570], scrolled: [0, 0, 300] },
+    { name: "below the diagram's frame", item: [700, 840], scrolled: [0, 420, 28] },
+    { name: "left of the diagram's frame", item: [150, 290], sideways: [-40, 180], scrolled: [-48, 0, 0] },
+    { name: "under the zoom controls", controls: [110, 210], item: [150, 290], sideways: [70, 290], scrolled: [38, 0, 0] },
+    { name: "wider than the room beside the zoom controls", controls: [110, 210], item: [150, 290], sideways: [20, 300], scrolled: [30, 0, 0] },
+    { name: "above the controls' own strip", item: [150, 290], sideways: [70, 290], scrolled: [0, 0, 0] },
+    { name: "a box taller than the room", item: [150, 590], scrolled: [0, 0, 150] },
+    { name: "a call taller than the room", kind: "edge mdl-selected", item: [150, 590], scrolled: [0, 0, 170] },
+    { name: "details pushed below the page", page: 300, details: { rows: [310, 370], columns: across }, item: [200, 290], scrolled: [0, 0, 58] },
+    { name: "a diagram that fits shows whole", diagram: [250, 500], item: [260, 400], scrolled: [0, 0, 108] },
+    { name: "the key is cut by the Agents box", diagram: [100, 400], details: { rows: [408, 560], columns: across }, key: [570, 607], item: [150, 290], scrolled: [0, 0, 15] },
+    { name: "the key is hidden below the Agents box", diagram: [250, 500], details: { rows: [508, 562], columns: across }, key: [610, 647], item: [260, 400], scrolled: [0, 0, 55] },
+    { name: "no room for the key", key: [710, 747], item: [150, 290], scrolled: [0, 0, 0] },
+    { name: "details beside the diagram", details: { rows: [150, 400], columns: [310, 500] }, diagram: [150, 400], item: [260, 390], scrolled: [0, 0, 150] },
+    { name: "details instead of the diagram", instead: true, agentsTop: 260, details: { rows: [180, 340], columns: across }, diagram: [180, 560], item: [600, 740], scrolled: [0, 0, 88] },
+    { name: "wide: on screen", wide: true, item: [150, 290], scrolled: [0, 0, 0] },
+    { name: "wide: partly behind a tall Agents panel", wide: true, agentsTop: 346, item: [317, 457], scrolled: [0, 119, 0] },
+    { name: "wide: wholly behind a tall Agents panel", wide: true, agentsTop: 346, item: [500, 640], scrolled: [0, 347, 0] },
+    { name: "wide: the whole drawing fits its frame", wide: true, whole: true, agentsTop: 346, item: [317, 457], scrolled: [0, 0, 119] },
+    { name: "wide: partly past the diagram's right edge", wide: true, item: [150, 290], sideways: [180, 320], scrolled: [28, 0, 0] },
+    { name: "wide: a long call whose label shows", wide: true, kind: "edge mdl-selected", text: [300, 330], item: [50, 900], scrolled: [0, 0, 0] },
+    { name: "wide: maximized over Agents", wide: true, opened: true, agentsTop: 346, diagram: [100, 800], item: [650, 790], scrolled: [0, 0, 0] },
+  ]) {
+    card.innerHTML = instead ? '<div class="diagram-card-panel" data-state="open"></div>' : "";
+    stage.dataset.detailsLayout = instead ? "instead" : wide ? "over" : details.columns[0] > 0 ? "beside" : "below";
+    main.toggleAttribute("data-maximized", opened);
+    if (opened) main.setAttribute("data-maximized", "true");
+    frame.style.overflow = whole ? "hidden" : "auto";
+    if (text === undefined) label.remove(); else selected.append(label);
+    selected.setAttribute("class", kind);
+    legend.className = key === undefined ? "" : "model-legend-space";
+    body.scrollTop = frame.scrollTop = frame.scrollLeft = 0;
+    at(body, () => [0, page], () => across);
+    at(card, () => details.rows, () => details.columns);
+    at(zoom, () => controls, () => [260, 290]);
+    at(legend, () => (key ?? [0, 0]).map((edge) => edge - body.scrollTop), () => across);
+    at(agents, () => [agentsTop, 768], () => across);
+    at(main, () => [0, page].map((edge) => edge - body.scrollTop), () => across);
+    at(label, () => (text ?? [0, 0]).map((edge) => edge - frame.scrollTop - body.scrollTop), () => across);
+    for (const element of [stage, frame]) at(element, () => diagram.map((edge) => edge - body.scrollTop), () => across);
+    at(selected, () => item.map((edge) => edge - frame.scrollTop - body.scrollTop), () => sideways.map((edge) => edge - frame.scrollLeft));
+    module.exports.keepSelectionInView(stage, card);
+    assert.deepEqual([frame.scrollLeft, frame.scrollTop, body.scrollTop], scrolled, name);
+  }
+});
+
+test("a diagram beside open details keeps room for its selected item and the zoom buttons", () => {
+  const { JSDOM } = createRequire(path.join(dirname, "package.json"))("jsdom");
+  const bundle = buildSync({ entryPoints: [path.join(dirname, "src/ui/diagram-card-data.ts")], bundle: true, format: "cjs", write: false });
+  const { window } = new JSDOM(`<header class="workspace-top"></header><main><div id="area">
+    <div id="stage"><svg><g><text data-field="label"></text></g></svg><div class="mdl-zoom"></div></div>
+    <div class="model-legend-space"></div></div></main><aside class="workspace-activity-panel"></aside>`);
+  const { document } = window;
+  window.innerHeight = 700;
+  const module = { exports: {} };
+  new Function("module", "exports", "window", "document", bundle.outputFiles[0].text)(module, module.exports, window, document);
+  const [area, stage, item] = ["#area", "#stage", "g"].map((query) => document.querySelector(query));
+  for (const [query, top, bottom] of [[".workspace-top", 0, 56], ["main", 56, 1200], [".mdl-zoom", 80, 178], [".model-legend-space", 560, 597.4], ["text", 200, 230]]) {
+    document.querySelector(query).getBoundingClientRect = () => ({ top, bottom, height: bottom - top });
+  }
+  for (const [name, kind, tall, agentsTop, room] of [
+    ["the selected box is taller", "node selected", 142.5, 636, "159px"],
+    ["the zoom buttons are taller", "node selected", 60, 636, "114px"],
+    ["a call needs only its label", "edge mdl-selected", 500, 636, "114px"],
+    ["a zoomed box takes half of the page", "node selected", 400, 636, "306px"],
+    ["half of a short page is less than the zoom buttons", "node selected", 142.5, 200, "114px"],
+  ]) {
+    item.setAttribute("class", kind);
+    item.getBoundingClientRect = () => ({ height: tall });
+    document.querySelector("aside").getBoundingClientRect = () => ({ top: agentsTop, width: 390 });
+    module.exports.reserveSelectionRoom(stage);
+    assert.deepEqual([area.style.getPropertyValue("--diagram-item-room"), area.style.getPropertyValue("--diagram-key-room")], [room, "38px"], name);
+  }
+  // Maximized, an option's key shares the strip of the zoom buttons.
+  stage.append(document.querySelector(".model-legend-space"));
+  item.getBoundingClientRect = () => ({ height: 142.5 });
+  document.querySelector("aside").getBoundingClientRect = () => ({ top: 636, width: 390 });
+  module.exports.reserveSelectionRoom(stage);
+  assert.deepEqual([area.style.getPropertyValue("--diagram-item-room"), area.style.getPropertyValue("--diagram-key-room")], ["196px", "0px"], "the key inside the drawing");
+});
+
+test("a shrinking page or diagram brings back only a selection the person could see", () => {
+  const { JSDOM } = createRequire(path.join(dirname, "package.json"))("jsdom");
+  const bundle = buildSync({ entryPoints: [path.join(dirname, "src/ui/diagram-card-data.ts")], bundle: true, format: "cjs", write: false });
+  const { window } = new JSDOM(`<main><figure><div id="diagram"><div id="card"></div></div></figure></main>`);
+  window.innerHeight = 800;
+  const [page, figure, diagram, card] = ["main", "figure", "#diagram", "#card"].map((query) => window.document.querySelector(query));
+  let resized;
+  class ResizeObserver { constructor(report) { resized = report; } observe() {} disconnect() {} }
+  const module = { exports: {} };
+  new Function("module", "exports", "window", "ResizeObserver", bundle.outputFiles[0].text)(module, module.exports, window, ResizeObserver);
+  Object.defineProperty(card, "offsetHeight", { value: 60 });
+  for (const [name, diagramTop, before, after, lost, { width = 400, height = 300, layout = "below" } = {}] of [
+    ["the page still has room", 200, 780, 640, 0],
+    ["the diagram starts below the page", 200, 780, 230, 1],
+    ["the person had scrolled away from it", 760, 780, 640, 0],
+    ["the page reached below the window", 760, 1000, 640, 0],
+    ["the page grew", 200, 230, 780, 0],
+    ["the diagram became narrower", 200, 780, 780, 1, { width: 300 }],
+    ["the diagram became shorter", 200, 780, 700, 0, { height: 160 }],
+    ["details shown instead of the diagram became shorter", 200, 780, 700, 1, { height: 160, layout: "instead" }],
+  ]) {
+    let bottom = before;
+    let calls = 0;
+    page.getBoundingClientRect = () => ({ bottom });
+    // The figure's heading and buttons sit above the diagram.
+    figure.getBoundingClientRect = () => ({ top: diagramTop - 60 });
+    diagram.getBoundingClientRect = () => ({ top: diagramTop });
+    figure.dataset.detailsLayout = layout;
+    Object.defineProperties(diagram, { clientWidth: { value: 400, configurable: true }, clientHeight: { value: 300, configurable: true } });
+    const stop = module.exports.watchCardRoom(card, () => { calls += 1; });
+    bottom = after;
+    Object.defineProperties(diagram, { clientWidth: { value: width, configurable: true }, clientHeight: { value: height, configurable: true } });
+    resized();
+    resized();
+    stop();
+    assert.equal(calls, lost, name);
+  }
 });
 
 test("contracts empty line follows whether the design was checked", async () => {

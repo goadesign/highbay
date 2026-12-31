@@ -38,6 +38,7 @@
   --sequence-content-height: 480px;
   --diagram-card-x: auto;
   --diagram-card-y: 48px;
+  --diagram-card-room: 440px;
   --diagram-system-bg: light-dark(#dfeaff, #172b4d);
   --diagram-system-fg: light-dark(#172554, #eff6ff);
   --diagram-system-stroke: light-dark(#2f64c8, #60a5fa);
@@ -60,6 +61,10 @@
   --diagram-async-stroke: light-dark(#6d52b8, #a78bfa);
   --diagram-natural-height: 360px;
   --diagram-reading-height: 240px;
+  --diagram-item-room: 0px;
+  --diagram-key-room: 0px;
+  --diagram-pane-inset: 0px;
+  --diagram-room: 100dvh;
   --overview-pane-top-offset: 24px;
   --term-bg: #0b1220;
   --term-text: #dbe4f0;

@@ -1,21 +1,23 @@
 // The workspace uses one viewer for proposal, flow, and project diagrams,
 // paired with the DDD 4-corner collision-avoiding selection card, fullscreen
 // maximize/restore, readable sequence sizing, and dynamic SVG legend.
-import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ModelViewer, type ModelViewerHandle, type ModelViewerProps } from "@goadesign/model-viewer";
 import type { DesignPosition, WorkspaceAddress } from "../domain/journey";
+import { isRecord } from "../domain/model-items";
 import { AgreedDiagramExportContext } from "./agreed-diagram-export";
 import {
-  DIFF_MARK_META, DiagramSelectionCard, isRecord, placeDiagramCard, selectionRecord, splitTags,
+  DIFF_MARK_META, DiagramSelectionCard, diagramSelection, keepSelectionInView, placeDiagramCard, selectionShows, splitTags,
   type DiagramSnapshot, type DiffMarkKind,
 } from "./diagram-card";
 import {
   C4_READING_SCALE, READABLE_LABEL_SIZE, SEQUENCE_READING_SCALE, computeCenteredZoomLayout,
   changeReadingHeight, computeDiagramFit, computeResizedDiagramState, diagramFrameSize, diagramInteractionMarks, fitDiagramCentered,
   newDiagramInteractionMark, readDiagramViewport, readingZoomAnchor, refitDiagramOnResize,
-  revealDiagramMark, sameDiagramViewport, smallestDiagramLabel, zoomDiagramCentered,
+  revealDiagramMark, sameDiagramViewport, smallestDiagramLabel, viewBeforeResize, zoomDiagramCentered,
   type DiagramViewportPosition, type DiagramZoomAnchor,
 } from "./diagram-layout";
+import { useClientLayoutEffect, useDiagramRoom } from "./diagram-room";
 import { Icon } from "./icon";
 import { usePresence } from "./motion";
 import { Button, LinkButton } from "./primitives";
@@ -25,8 +27,6 @@ export { computeCenteredZoomLayout, computeDiagramFit, computeResizedDiagramStat
 // CONTROL_STRIP_HEIGHT is the row of controls below an embedded drawing, with
 // its line and the stage's borders.
 const CONTROL_STRIP_HEIGHT = 39;
-
-const useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 interface DesignDiagramProps extends Pick<ModelViewerProps,
   "presentation" | "highlightedKeys" | "diffMarks" | "proposed"> {
@@ -46,8 +46,8 @@ interface DesignDiagramProps extends Pick<ModelViewerProps,
   arrangement?: { saved: string; editing?: boolean; onChange?: (viewKey: string, layoutJson: string) => void };
   // True while the Independent review overlay pane covers the stage's
   // right edge. Fits centre the diagram in the uncovered remainder,
-  // measured from the pane's own rectangle so the pane's CSS width is
-  // the only place that number lives.
+  // measured from the pane's own rectangle (diagram-room.ts) so the pane's
+  // CSS width is the only place that number lives.
   overlayOpen?: boolean;
 }
 
@@ -87,7 +87,7 @@ const UNREADABLE_VIEW: DiagramViewFacts = { legend: { roles: [], edges: [], mark
 const LEGEND_ROLES: readonly LegendRoleSpec[] = [
   { tag: "Person", label: "Person", shape: "person", bg: "var(--diagram-person-bg)", stroke: "var(--diagram-person-stroke)" },
   { tag: "Software System", label: "This system", shape: "rounded", bg: "var(--diagram-system-bg)", stroke: "var(--diagram-system-stroke)" },
-  { tag: "Container", label: "Service", shape: "rounded", bg: "var(--diagram-service-bg)", stroke: "var(--diagram-service-stroke)" },
+  { tag: "Container", label: "Container", shape: "rounded", bg: "var(--diagram-service-bg)", stroke: "var(--diagram-service-stroke)" },
   { tag: "State store", label: "State store", shape: "cylinder", bg: "var(--diagram-store-bg)", stroke: "var(--diagram-store-stroke)" },
   { tag: "Event stream", label: "Event stream", shape: "pipe", bg: "var(--diagram-stream-bg)", stroke: "var(--diagram-stream-stroke)" },
   { tag: "External", label: "Outside system", shape: "box", bg: "var(--diagram-external-bg)", stroke: "var(--diagram-external-stroke)" },
@@ -137,6 +137,21 @@ function FittedDiagram({
   const userZoomed = useRef(false);
   // Fit is an explicit choice. Maximize changes only the viewport.
   const fitWhole = useRef(false);
+  // lastView is the diagram's last handled size and where the person stood in it.
+  // The browser can move the scroll in a resized frame before that is reported.
+  const lastView = useRef({ width: 0, height: 0, left: 0, top: 0 });
+  // moveView makes every move the page itself makes, such as a zoom, and records
+  // where it leaves the person. The browser reports the scroll only later, when the
+  // same action can already have resized the diagram.
+  const moveView = useCallback(<Result,>(move: () => Result): Result => {
+    const result = move();
+    const { scrollLeft: left = 0, scrollTop: top = 0 } = scroller.current ?? {};
+    lastView.current = { ...lastView.current, left, top };
+    return result;
+  }, []);
+  const revealSelection = useCallback(
+    () => moveView(() => keepSelectionInView(host.current, cardSlot.current)), [moveView],
+  );
   const viewTransition = useRef<{
     inline?: DiagramViewportPosition;
     expanded?: DiagramViewportPosition;
@@ -148,58 +163,18 @@ function FittedDiagram({
   const maximizePresence = usePresence(maximized, backdrop);
   const [ready, setReady] = useState(false);
   const [smallLabels, setSmallLabels] = useState(false);
-  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [previewKey, setPreviewKey] = useState<string>();
-  // Width of the stage the Independent review overlay pane covers,
-  // measured from the pane element so its CSS owns the number.
-  const [paneInsetRight, setPaneInsetRight] = useState(0);
-  const viewportInsetRight = overlayOpen ? paneInsetRight : 0;
-  const observedInsetRight = useRef(viewportInsetRight);
-  useClientLayoutEffect(() => {
-    if (!overlayOpen) {
-      setPaneInsetRight(0);
-      return;
-    }
-    const stage = host.current;
-    const pane = stage?.ownerDocument.querySelector<HTMLElement>('.dp[data-place="overlay"]') ?? null;
-    if (stage === null || pane === null) return;
-    const measure = () => {
-      // A hidden review leaves the diagram available. A full-width review
-      // replaces it until the person returns, so there is no part to inset.
-      if (pane.getClientRects().length === 0 || getComputedStyle(pane).visibility !== "visible") {
-        setPaneInsetRight(0);
-        return;
-      }
-      const stageRect = stage.getBoundingClientRect();
-      const visibleWidth = pane.getBoundingClientRect().left - stageRect.left;
-      setPaneInsetRight(visibleWidth > 0 && visibleWidth < stageRect.width ? stageRect.width - visibleWidth : 0);
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    // Agents taking or returning the place hides or shows the pane and
-    // resizes the stage without resizing the window.
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(stage);
-    observer?.observe(pane);
-    return () => {
-      window.removeEventListener("resize", measure);
-      observer?.disconnect();
-    };
-  }, [overlayOpen]);
   const selectedKey = selection === undefined ? previewKey : selection.key;
   const select = selection === undefined ? setPreviewKey : selection.onChange;
-  const record = selectedKey === undefined ? undefined : selectionRecord(snapshot.model_json, selectedKey, props.proposed);
-  const savedKey = record?.origin === "proposed" ? undefined : selectedKey;
-  const service = savedKey === undefined ? undefined :
-    snapshot.service_contracts.find((item) => item.container_key === savedKey) ??
-    snapshot.service_contracts.find((item) => item.service_key === savedKey);
-  const stream = savedKey === undefined ? undefined : snapshot.pulse_streams?.find((item) => item.key === savedKey);
-  const pool = savedKey === undefined ? undefined : snapshot.pulse_pools?.find((item) => item.key === savedKey);
+  const selected = selectedKey === undefined ? undefined : diagramSelection(snapshot, selectedKey, props.proposed);
   const sequence = props.presentation === "sequence";
   const effectiveEmbedded = embedded && !maximized;
+  const detailsLayout = useDiagramRoom(host, {
+    embedded: effectiveEmbedded, maximized, overlayOpen, ready,
+  });
   // The maximized view carries its own caption with the picker behind it.
   const caption = header === undefined || maximized ? scope : header.caption;
   const actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost";
@@ -223,17 +198,20 @@ function FittedDiagram({
     }
     return filtered.size > 0 ? filtered : undefined;
   }, [props.highlightedKeys, props.diffMarks]);
-  const hasSelection = selectedKey !== undefined && (record !== undefined || service !== undefined || stream !== undefined || pool !== undefined);
-  const selectedDiffMark = selectedKey === undefined ? undefined : props.diffMarks?.[selectedKey];
+  const hasSelection = selected !== undefined;
   const selectionPresence = usePresence(hasSelection, cardSlot);
   const observedKey = useRef(selectedKey);
   const measureDiagram = useRef<(() => void) | undefined>(undefined);
-  const cardDetails = hasSelection ? { itemKey: selectedKey, record, service, stream, pool, diffMark: selectedDiffMark } : undefined;
+  const cardDetails = selected === undefined ? undefined : { selected, diffMark: props.diffMarks?.[selected.itemKey] };
   const lastCardDetails = useRef(cardDetails);
   useClientLayoutEffect(() => {
     if (cardDetails !== undefined) lastCardDetails.current = cardDetails;
   }, [cardDetails]);
 
+  const refitDiagram = useCallback(() => {
+    resizeViewport.current?.();
+    revealSelection();
+  }, [revealSelection]);
   const changeMaximized = useCallback((next: boolean) => {
     const stage = host.current;
     if (stage !== null) {
@@ -293,40 +271,33 @@ function FittedDiagram({
     };
   }, [maximized, hasSelection, changeMaximized]);
 
-  // The opened view resizes in place before the next frame is painted.
+  // A maximized diagram, or one that now ends at the open review, resizes in
+  // place before the next frame is painted.
   useClientLayoutEffect(() => {
     if (ready) resizeViewport.current?.();
-  }, [maximized, ready]);
+  }, [maximized, overlayOpen, ready]);
 
-  // A detail pane docked over the canvas (the review over Architecture)
-  // shrinks the visible width: re-centre the fit in what remains, unless the
-  // person has panned or zoomed — their view wins.
+  // The viewer marks a proposal's changes after its first fit. Frame the drawing
+  // around them once it is ready.
   useClientLayoutEffect(() => {
-    observedInsetRight.current = viewportInsetRight;
-    if (!ready || panned.current || userZoomed.current) return;
     const stage = host.current;
     const diagram = viewer.current;
-    if (stage === null || diagram === null) return;
-    fitDiagramCentered(stage, scroller.current, diagram, {
-      sequence, fitWhole: fitWhole.current, insetRight: viewportInsetRight,
-      embedded,
-    });
-    if (stage.dataset.embedded === undefined && cardSlot.current !== null) {
-      placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
-    }
-  }, [viewportInsetRight, ready, sequence, compact]);
+    if (!ready || stage === null || diagram === null) return;
+    moveView(() => fitDiagramCentered(stage, scroller.current, diagram, { sequence, fitWhole: fitWhole.current, embedded }));
+    if (stage.dataset.embedded === undefined && cardSlot.current !== null) placeDiagramCard(cardSlot.current, stage);
+  }, [ready, sequence, compact]);
 
   const applyZoom = useCallback((factor: number, anchor?: DiagramZoomAnchor) => {
     const stage = host.current;
-    if (stage === null || !zoomDiagramCentered(
-      stage, scroller.current, factor, panned.current, sequence, anchor, viewportInsetRight,
-    )) return false;
+    if (stage === null || !moveView(() => zoomDiagramCentered(
+      stage, scroller.current, factor, panned.current, sequence, anchor,
+    ))) return false;
     userZoomed.current = true;
     fitWhole.current = false;
     setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE);
-    if (!effectiveEmbedded && cardSlot.current !== null) placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
+    if (!effectiveEmbedded && cardSlot.current !== null) placeDiagramCard(cardSlot.current, stage);
     return true;
-  }, [sequence, effectiveEmbedded, viewportInsetRight]);
+  }, [sequence, effectiveEmbedded]);
 
   // Enlarge the labels in one step, keeping a visible selected item anchored
   // when possible. Focus the existing return-to-fit control as the link hides.
@@ -336,7 +307,7 @@ function FittedDiagram({
     const smallest = smallestDiagramLabel(stage);
     if (smallest >= READABLE_LABEL_SIZE) return;
     const startsSequence = sequence && !userZoomed.current && !panned.current;
-    const anchor = readingZoomAnchor(stage, viewportInsetRight, startsSequence);
+    const anchor = readingZoomAnchor(stage, startsSequence);
     // A tenth of a pixel leaves room for rounding in the browser's SVG scale.
     if (applyZoom((READABLE_LABEL_SIZE + 0.1) / smallest, anchor)) {
       stage.querySelector<HTMLButtonElement>(".mdl-zoom-whole")?.focus({ preventScroll: true });
@@ -365,11 +336,11 @@ function FittedDiagram({
       panned.current = false;
       userZoomed.current = false;
       fitWhole.current = true;
-      fitDiagramCentered(stage, scroller.current, diagram, {
-        sequence, fitWhole: true, insetRight: viewportInsetRight, embedded,
-      });
+      moveView(() => fitDiagramCentered(stage, scroller.current, diagram, {
+        sequence, fitWhole: true, embedded,
+      }));
       setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE);
-      if (!effectiveEmbedded && cardSlot.current !== null) placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
+      if (!effectiveEmbedded && cardSlot.current !== null) placeDiagramCard(cardSlot.current, stage);
     };
     const onClickCapture = (event: MouseEvent) => {
       if (!(event.target instanceof Element)) return;
@@ -426,7 +397,7 @@ function FittedDiagram({
       stage.removeEventListener("keydown", onKeyDownCapture, true);
       stage.removeEventListener("wheel", onWheelCapture, true);
     };
-  }, [applyZoom, sequence, effectiveEmbedded, viewportInsetRight]);
+  }, [applyZoom, sequence, effectiveEmbedded]);
 
   useEffect(() => {
     const stage = host.current;
@@ -436,7 +407,8 @@ function FittedDiagram({
     let opening = true;
     let sized = typeof ResizeObserver === "undefined";
     let priorMarks = diagramInteractionMarks(stage);
-    let shownKey = observedKey.current;
+    // The viewer can draw before it marks the selection, which then still counts as new.
+    let shownKey = priorMarks.selected.length > 0 ? observedKey.current : undefined;
     let shownDrawing = stage.querySelector("svg");
     const measure = () => {
       const diagram = viewer.current;
@@ -449,7 +421,7 @@ function FittedDiagram({
       // selection, so the view stays where it is.
       if (observedKey.current === shownKey && picture === shownDrawing) marks.selected = priorMarks.selected;
       const addedMark = readingSpatially ? newDiagramInteractionMark(marks, priorMarks) : undefined;
-      const insetRight = observedInsetRight.current;
+      const framed = opening;
       if (opening) {
         const drawing = stage.querySelector("svg g.zoom");
         const viewport = scroller.current !== null && scroller.current.clientWidth > 0 && scroller.current.clientHeight > 0
@@ -487,27 +459,30 @@ function FittedDiagram({
         openResizeObserver?.disconnect();
         openResizeObserver = undefined;
         // Read the updated stage size and fit before the reader can zoom.
-        fitDiagramCentered(stage, scroller.current, diagram, {
-          sequence, fitWhole: fitWhole.current, insetRight,
+        moveView(() => fitDiagramCentered(stage, scroller.current, diagram, {
+          sequence, fitWhole: fitWhole.current,
           embedded,
-        });
+        }));
         setReady(true);
-      } else if (addedMark !== undefined) {
+      } else if (addedMark !== undefined && (marks.selected.length === 0 || picture !== shownDrawing)) {
         if (panned.current || userZoomed.current) {
-          revealDiagramMark(stage, scroller.current, addedMark, insetRight);
+          moveView(() => revealDiagramMark(stage, scroller.current, addedMark));
         } else {
-          fitDiagramCentered(stage, scroller.current, diagram, {
-            sequence, fitWhole: false, insetRight,
+          moveView(() => fitDiagramCentered(stage, scroller.current, diagram, {
+            sequence, fitWhole: false,
             embedded,
-          });
+          }));
         }
+      }
+      if (marks.selected.length > 0 && readingSpatially && (framed || addedMark !== undefined)) {
+        revealSelection();
       }
       priorMarks = marks;
       if (marks.selected.length > 0 || observedKey.current === undefined) shownKey = observedKey.current;
       shownDrawing = picture;
       setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE);
       if (stage.dataset.embedded === undefined && cardSlot.current !== null) {
-        placeDiagramCard(cardSlot.current, stage, insetRight);
+        placeDiagramCard(cardSlot.current, stage);
       }
     };
     const observer = new MutationObserver(measure);
@@ -533,11 +508,8 @@ function FittedDiagram({
   // selection stays the same.
   const chooseInDiagram = (key: string | null) => {
     select(key ?? undefined);
-    const stage = host.current;
-    if (key === null || key !== selectedKey || stage === null || sequence || fitWhole.current) return;
-    const { selected } = diagramInteractionMarks(stage);
-    const mark = selected.find((part) => part.matches("g.node")) ?? selected[0];
-    if (mark !== undefined) revealDiagramMark(stage, scroller.current, mark, viewportInsetRight);
+    if (key === null || key !== selectedKey || sequence || fitWhole.current) return;
+    revealSelection();
   };
 
   // The viewer highlights a pressed service before the page selects it, so the
@@ -554,35 +526,39 @@ function FittedDiagram({
     if (!ready) return;
     const stage = host.current;
     if (stage === null) return;
-    let { width: lastWidth, height: lastHeight } = diagramFrameSize(stage, scroller.current);
+    const place = () => ({ left: scroller.current?.scrollLeft ?? 0, top: scroller.current?.scrollTop ?? 0 });
+    lastView.current = { ...diagramFrameSize(stage, scroller.current), ...place() };
+    const isLastSize = ({ width, height }: { width: number; height: number }) =>
+      Math.abs(width - lastView.current.width) < 2 && Math.abs(height - lastView.current.height) < 2;
+    // The browser also reports a scroll when it pulls one back in a grown diagram.
+    const keepPlace = () => {
+      if (isLastSize(diagramFrameSize(stage, scroller.current))) lastView.current = { ...lastView.current, ...place() };
+    };
     let frame = 0;
     const handleResize = () => {
-      const { width, height } = diagramFrameSize(stage, scroller.current);
+      const size = diagramFrameSize(stage, scroller.current);
       const view = viewTransition.current;
-      if (width <= 0 || height <= 0) return;
-      if (view.pending === undefined && Math.abs(width - lastWidth) < 2 && Math.abs(height - lastHeight) < 2) return;
-      const prevWidth = lastWidth;
-      const prevHeight = lastHeight;
-      lastWidth = width;
-      lastHeight = height;
-      refitDiagramOnResize(stage, scroller.current, {
-        prevWidth,
-        prevHeight,
+      if (size.width <= 0 || size.height <= 0) return;
+      if (view.pending === undefined && isLastSize(size)) return;
+      const before = view.pending ?? viewBeforeResize(stage, scroller.current, lastView.current);
+      if (before === undefined) return;
+      const followsSelection = view.pending === undefined && !sequence && selectionShows(stage, scroller.current, before);
+      refitDiagramOnResize(stage, scroller.current, before, {
         sequence,
         fitWhole: fitWhole.current,
         userZoomed: userZoomed.current,
         hasPanned: panned.current,
-        insetRight: viewportInsetRight,
         embedded,
-        before: view.pending,
       });
       if (view.pending !== undefined && view.inline !== undefined) {
         view.expanded = readDiagramViewport(stage, scroller.current);
       }
       view.pending = undefined;
+      if (followsSelection) keepSelectionInView(stage, cardSlot.current);
+      lastView.current = { ...size, ...place() };
       setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE);
       if (stage.dataset.embedded === undefined && cardSlot.current !== null) {
-        placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
+        placeDiagramCard(cardSlot.current, stage);
       }
     };
     const scheduleResize = () => {
@@ -593,6 +569,8 @@ function FittedDiagram({
       });
     };
     resizeViewport.current = handleResize;
+    const viewport = scroller.current;
+    viewport?.addEventListener("scroll", keepPlace, { passive: true });
     let resizeObserver: ResizeObserver | undefined;
     if (typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(scheduleResize);
@@ -603,17 +581,18 @@ function FittedDiagram({
       resizeViewport.current = undefined;
       if (frame !== 0) window.cancelAnimationFrame(frame);
       resizeObserver?.disconnect();
+      viewport?.removeEventListener("scroll", keepPlace);
       window.removeEventListener("resize", scheduleResize);
     };
-  }, [ready, sequence, compact, viewportInsetRight]);
+  }, [ready, sequence, compact]);
 
-  // Re-place the floating desktop card whenever selection changes or the viewport resizes.
+  // Re-place floating details whenever the selection changes or the diagram's room does.
   useEffect(() => {
-    if (effectiveEmbedded || !hasSelection) return;
+    if (detailsLayout !== "over" || !hasSelection) return;
     const stage = host.current;
     const slot = cardSlot.current;
     if (stage === null || slot === null) return;
-    const reposition = () => placeDiagramCard(slot, stage, viewportInsetRight);
+    const reposition = () => placeDiagramCard(slot, stage);
     reposition();
     const frame = window.requestAnimationFrame(reposition);
     let resizeObserver: ResizeObserver | undefined;
@@ -621,6 +600,9 @@ function FittedDiagram({
       resizeObserver = new ResizeObserver(reposition);
       resizeObserver.observe(stage);
       resizeObserver.observe(slot);
+      // The open Agents panel takes its height from the page's main area.
+      const page = stage.closest("main");
+      if (page !== null) resizeObserver.observe(page);
     }
     const shell = stage.closest("#highbay-workspace-view");
     let activityPanel: Element | null = null;
@@ -644,7 +626,7 @@ function FittedDiagram({
       window.removeEventListener("resize", reposition);
       window.removeEventListener("scroll", reposition, true);
     };
-  }, [effectiveEmbedded, hasSelection, selectedKey, maximized, viewportInsetRight]);
+  }, [detailsLayout, hasSelection, selectedKey, maximized]);
 
   async function resetArrangement() {
     if (viewer.current === null || resetting) return;
@@ -708,7 +690,7 @@ function FittedDiagram({
       {...displayedCard}
       open={hasSelection}
       slotRef={cardSlot}
-      floating={!effectiveEmbedded}
+      layout={detailsLayout}
       snapshot={snapshot}
       stageRef={host}
       showSource={props.showSource}
@@ -716,11 +698,8 @@ function FittedDiagram({
       onNavigate={onNavigate}
       onAskSelection={onAskSelection}
       focusSelection={focusSelection}
-      onMobileSheetChange={setMobileSheetOpen}
-      onClear={() => {
-        setMobileSheetOpen(false);
-        select(undefined);
-      }}
+      refitDiagram={refitDiagram}
+      onClear={() => select(undefined)}
     />
   ) : null;
   const legendSpace = sequence ? null : (
@@ -743,7 +722,7 @@ function FittedDiagram({
         aria-modal={maximized ? "true" : undefined}
         aria-label={scope}
         data-maximized={maximized ? "true" : undefined}
-        data-mobile-sheet-open={mobileSheetOpen ? "true" : undefined}
+        data-details-layout={detailsLayout}
       >
         {effectiveEmbedded ? null : (
           <div className="ui-diagram-head">
@@ -822,8 +801,9 @@ function FittedDiagram({
             ) : null}
           </div>
           {effectiveEmbedded ? null : selectionCard}
+          {effectiveEmbedded || keyInStrip ? null : legendSpace}
         </div>
-        {keyInStrip ? null : legendSpace}
+        {effectiveEmbedded ? legendSpace : null}
         {exportError === null ? null : <p role="alert">{exportError}</p>}
         {effectiveEmbedded ? selectionCard : null}
       </figure>

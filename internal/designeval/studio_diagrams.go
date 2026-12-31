@@ -193,6 +193,7 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	snapshot.Flows = renderedFlows
 
 	proposal.expand(index.edges)
+	proposal.addPulseUses(snapshot.Changes, index.edges)
 	syntheticViews := map[string]string{}
 	if len(proposal.nodes) > 0 {
 		key := index.newKey("proposal", "")
@@ -794,6 +795,7 @@ func proposalDiagramFlows(snapshot *genhighbay.StudioSnapshot) map[string]bool {
 }
 
 // proposalDiagramMembership adds current C4 elements and edges affected directly by a change.
+// A changed stream or job pool has no element of its own. addPulseUses adds its users.
 func proposalDiagramMembership(
 	snapshot *genhighbay.StudioSnapshot, index studioDiagramIndex,
 ) studioDiagramMembership {
@@ -809,7 +811,7 @@ func proposalDiagramMembership(
 	for _, item := range snapshot.Changes {
 		var key string
 		switch item.Kind {
-		case "person", "software_system", "container", "stream", "pool":
+		case "person", "software_system", "container":
 			key = item.Key
 		case "relationship":
 			if edge := index.edges[item.Key]; edge != nil {
@@ -857,6 +859,31 @@ func (scope studioDiagramMembership) expand(edges map[string]*mdl.Relationship) 
 	for _, edge := range edges {
 		if scope.nodes[edge.SourceID] && scope.nodes[edge.DestinationID] {
 			scope.edges[edge.ID] = true
+		}
+	}
+}
+
+// addPulseUses adds the arrows that use a changed stream or job pool, with the
+// elements at their ends. It runs after expand, so a changed limit shows who
+// uses the stream without drawing the other neighbors of each user.
+func (scope studioDiagramMembership) addPulseUses(
+	changes []*genhighbay.StudioChange, edges map[string]*mdl.Relationship,
+) {
+	streams, pools := map[string]bool{}, map[string]bool{}
+	for _, change := range changes {
+		switch change.Kind {
+		case "stream":
+			streams[change.Key] = true
+		case "pool":
+			pools[change.Key] = true
+		}
+	}
+	for _, edge := range edges {
+		for _, use := range pulseUses(edge) {
+			if use.kind == "pulse_stream" && streams[use.key] || use.kind == "pulse_pool" && pools[use.key] {
+				scope.addEdge(edge)
+				scope.edges[edge.ID] = true
+			}
 		}
 	}
 }

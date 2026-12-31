@@ -81,13 +81,28 @@ export function latestFromEarlierProposal(
   return { ...latest, proposal: { revision, design: { kind: design.kind } } };
 }
 
+// choosesDiagramItem reports whether the person chose or cleared an item in the
+// diagram they are reading. The first choice also adds the diagram's name to an
+// address that opened the default diagram.
+function choosesDiagramItem(from: WorkspaceAddress, to: WorkspaceAddress): boolean {
+  const [before, after] = [from, to].map((address) => {
+    if (address.kind === "project-design") return { subject: "", design: address.design };
+    return address.kind === "change" && address.proposal !== undefined
+      ? { subject: `${address.id}:${address.proposal.revision}`, design: address.proposal.design } : undefined;
+  });
+  return before?.design?.kind === "architecture" && after?.design?.kind === "architecture" &&
+    before.subject === after.subject && (before.design.selection ?? after.design.selection) !== undefined &&
+    (before.design.viewKey === undefined || before.design.viewKey === after.design.viewKey);
+}
+
 // createWorkspaceNavigation builds the address-change functions for one
 // views page instance from its host bridge.
 export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
   // navigate moves to a new address with a history push entry. It clears
   // the answer handoff and read errors, swaps the selected change content,
-  // focuses the stage, and refreshes server state unless the move stays
-  // within the already-loaded design or proposal read.
+  // focuses the stage unless the person is still on the same flow or diagram,
+  // and refreshes server state unless the move stays within the already-loaded
+  // design or proposal read.
   function navigate(
     next: WorkspaceAddress, content: SelectedChangeContent | null = null,
     { arrival, comparisonRevision, designUpdateReturn }: WorkspaceNavigationOptions = {},
@@ -122,7 +137,7 @@ export function createWorkspaceNavigation(host: WorkspaceNavigationHost) {
     host.clearNavigationErrors();
     host.clearRequestErrors();
     host.render();
-    if (!sameWalkFlow) host.focusStage();
+    if (!sameWalkFlow && !choosesDiagramItem(address, next)) host.focusStage();
     if (!sameDesignRead && !sameMergedRead) host.refresh();
   }
 

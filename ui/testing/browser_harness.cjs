@@ -5345,6 +5345,20 @@ async function runDiagramExportScenario(dt, input, facts) {
     return window.__diagramStageAnimations;
   })()`);
   if (stageAnimations !== 0) throw new Error("Selecting a diagram node animated the whole stage");
+  // On a phone, the details take their room from the drawing and never cover it.
+  await evaluate(tab, `document.querySelector(".diagram-card-shelf button").click(), true`);
+  if ((await until(tab, `(() => {
+    const figure = document.querySelector('figure[data-maximized="true"]');
+    const panel = figure.querySelector('.diagram-card-panel[data-state="open"]')?.getBoundingClientRect();
+    return panel !== undefined && panel.bottom <= figure.getBoundingClientRect().bottom &&
+      figure.querySelector(".ui-design-diagram-stage").getBoundingClientRect().bottom <= panel.top;
+  })()`)).timed_out) {
+    throw new Error("Phone diagram details covered the maximized diagram");
+  }
+  await evaluate(tab, `document.querySelector('[aria-label="Close diagram details"]').click(), true`);
+  if ((await until(tab, `document.activeElement === document.querySelector(".diagram-card-shelf button")`)).timed_out) {
+    throw new Error("Closing phone diagram details did not return to Show details");
+  }
   await tab.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
   }, tab.sessionId);
@@ -5580,7 +5594,9 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
     if ((await until(tab, `(() => {
       const sheet = document.querySelector('.diagram-card-panel[data-state="open"]');
       const bar = ${surface};
-      return Boolean(sheet && bar && sheet.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top + 1);
+      // A sheet that is still sliding in can pass the panel's edge on its way.
+      return Boolean(sheet && bar && sheet.getAnimations().length === 0 &&
+        sheet.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top + 1);
     })()`)).timed_out) {
       throw new Error(`The selected diagram item's sheet did not open above ${label}`);
     }
@@ -5633,6 +5649,61 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   }
 
   await openDetailsAbove(panel, "the activity panel at 390px");
+  // When Agents opens over the details on a shorter phone, they still show two
+  // lines of text and Close.
+  await evaluate(tab, `document.getElementById("highbay-dock-close")?.click(), true`);
+  if ((await until(tab, `(${panel}) === null`)).timed_out) throw new Error("The activity panel did not close at 390px");
+  await setViewport(tab, 390, 667, true);
+  await evaluate(tab, `document.getElementById("highbay-agents-toggle")?.click(), true`);
+  if ((await until(tab, `(() => {
+    const agents = ${panel};
+    const sheet = document.querySelector('.diagram-card-panel[data-state="open"]');
+    if (!agents || !sheet || agents.getAnimations().length + sheet.getAnimations().length > 0) return false;
+    const text = sheet.querySelector(".diagram-card-content").getBoundingClientRect();
+    const close = sheet.querySelector('[aria-label="Close diagram details"]');
+    const bounds = close.getBoundingClientRect();
+    return Boolean(text.height >= 40 && text.bottom <= agents.getBoundingClientRect().top + 1 &&
+      close.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)));
+  })()`)).timed_out) {
+    throw new Error("The diagram details did not keep two lines of text and Close above the activity panel at 390x667");
+  }
+
+  // The first whole line stays at the top while Agents closes and opens again,
+  // although the details move, change their height and pin their heading.
+  const details = `document.querySelector('.diagram-card-panel[data-state="open"] .diagram-card-content')`;
+  const lineTop = `(window.highbayDetailsLine.getBoundingClientRect().top - (${details}).getBoundingClientRect().top)`;
+  const read = await evaluate(tab, `(() => {
+    const text = ${details};
+    const description = text.querySelector(".diagram-card-heading")?.nextElementSibling?.firstChild;
+    if (!(description instanceof Text)) return null;
+    const line = window.highbayDetailsLine = document.createRange();
+    line.setStart(description, 0);
+    line.setEnd(description, 1);
+    const start = line.getBoundingClientRect();
+    // Leave the description's first lines above the details, and cut none.
+    while (line.endOffset < description.length && line.getBoundingClientRect().top < start.top + 2 * start.height) {
+      line.setEnd(description, line.endOffset + 1);
+      line.setStart(description, line.endOffset - 1);
+    }
+    text.scrollTop += ${lineTop};
+    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve({
+      top: ${lineTop}, words: description.data.slice(line.startOffset, line.startOffset + 30),
+    }))));
+  })()`);
+  if (read === null) throw new Error("The diagram details had no scrolled text to read at 390x667");
+  for (const [button, open] of [["highbay-dock-close", false], ["highbay-agents-toggle", true]]) {
+    await evaluate(tab, `document.getElementById("${button}")?.click(), true`);
+    // The details take the diagram's place only while Agents is open.
+    if ((await until(tab, `((${panel}) !== null) === ${open} && (${details}).scrollHeight > (${details}).clientHeight + 1 &&
+      ((${details}).closest("figure").dataset.detailsLayout === "instead") === ${open} &&
+      (${details}).closest(".diagram-card-panel").getAnimations().length === 0`)).timed_out) {
+      throw new Error(`The diagram details did not change their place when the activity panel ${open ? "opened" : "closed"} at 390x667`);
+    }
+    const now = await evaluate(tab, `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(${lineTop}))))`);
+    if (Math.abs(now - read.top) > 1) {
+      throw new Error(`"${read.words}" moved from ${read.top}px to ${now}px when the activity panel ${open ? "opened" : "closed"} at 390x667`);
+    }
+  }
 }
 
 // checkCenteredModalSelectMotion verifies that a Radix Select inside a centered

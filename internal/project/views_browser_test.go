@@ -1018,6 +1018,14 @@ func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 	    "expect":"Show that the item is unavailable.","branch_label":"stock_changed","diagram_view_key":"stock-recheck",
 	    "verification_kind":"deterministic","step_values":{}}]
 	}]`
+	// The details show the service's description, and its box doesn't. It is long
+	// enough to scroll on a phone.
+	const contracts = `[{
+	  "service_key":"intake","title":"Order intake","container_key":"intake","owned_state":["orders","reservations","order timeline"],
+	  "description":"Receives each order from the storefront and checks its items against the stock on hand. An order that can ship at once is reserved and handed to the warehouse. An order that has to wait keeps its place in the queue, and the customer sees the date it is expected. When stock arrives, waiting orders are filled from the oldest to the newest. A customer can change the address or cancel until the warehouse starts to pack. After that, the change becomes a return, and the refund follows once the parcel is back. Every step is recorded on the order timeline, with the person or the service that took it.",
+	  "agent_tools":[],"agents":[],"area_keys":[],"clients":[],"dispatches":[],"methods":[],"processes":[],"publishes":[],
+	  "subscribes":[],"transports":[],"types":[]
+	}]`
 	modelJSON, err := json.Marshal(model)
 	require.NoError(t, err)
 	upstream := *vp.handler.Load()
@@ -1052,6 +1060,7 @@ func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 		body["services_views"] = json.RawMessage(`[{"view_key":"services","title":"Services"}]`)
 		body["system_context_views"] = json.RawMessage(`[{"view_key":"context"}]`)
 		body["landscape_views"] = json.RawMessage(`[{"view_key":"landscape","title":"Order landscape"}]`)
+		body["service_contracts"] = json.RawMessage(contracts)
 		body["design_docs"] = json.RawMessage(docs)
 		body["flows"] = json.RawMessage(flows)
 		assert.NoError(t, json.NewEncoder(w).Encode(body))

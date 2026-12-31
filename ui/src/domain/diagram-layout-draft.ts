@@ -1,5 +1,6 @@
 // Unsaved arrangements of the repository's current design, bound to the commit
 // and the diagram they were made on. diagram-layout-storage.ts keeps them.
+import { isRecord } from "./model-items";
 
 // ArrangedDiagram is one diagram of one commit.
 export interface ArrangedDiagram {
@@ -82,11 +83,6 @@ export type DiagramLayoutDraftState =
   | { readonly kind: "matched" }
   | { readonly kind: "current"; readonly draft: DiagramLayoutDraft }
   | { readonly kind: "conflict"; readonly draft: DiagramLayoutDraft };
-
-// isRecord narrows decoded JSON to an object.
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 // parseViewLayout decodes a single ViewLayout JSON object or returns null when
 // the input is empty or not a JSON object.

@@ -6,9 +6,10 @@
 // tab has written in the meantime.
 import { draftKey, saveStoredValue, storedKeys, storedValue } from "../browser-storage";
 import {
-  isRecord, isSavedLayout, parseViewLayout, sameDiagram,
+  isSavedLayout, parseViewLayout, sameDiagram,
   type ArrangedDiagram, type DiagramArrangements, type DiagramLayoutDraft, type DrawnArrangement,
 } from "./diagram-layout-draft";
+import { isRecord } from "./model-items";
 
 // DraftName is the part of an arrangement that its key names.
 type DraftName = Pick<DiagramLayoutDraft, "commit" | "viewKey" | "id">;
