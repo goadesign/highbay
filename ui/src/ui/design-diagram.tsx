@@ -12,7 +12,7 @@ import {
 } from "./diagram-card";
 import {
   C4_READING_SCALE, READABLE_LABEL_SIZE, SEQUENCE_READING_SCALE, computeCenteredZoomLayout,
-  changeReadingHeight, computeDiagramFit, computeResizedDiagramState, diagramInteractionMarks, fitDiagramCentered,
+  changeReadingHeight, computeDiagramFit, computeResizedDiagramState, diagramFrameSize, diagramInteractionMarks, fitDiagramCentered,
   newDiagramInteractionMark, readDiagramViewport, readingZoomAnchor, refitDiagramOnResize,
   revealDiagramMark, sameDiagramViewport, smallestDiagramLabel, zoomDiagramCentered,
   type DiagramViewportPosition, type DiagramZoomAnchor,
@@ -551,14 +551,10 @@ function FittedDiagram({
     if (!ready) return;
     const stage = host.current;
     if (stage === null) return;
-    const viewport = scroller.current ?? stage;
-    let lastWidth = viewport.clientWidth;
-    let lastHeight = viewport.clientHeight;
+    let { width: lastWidth, height: lastHeight } = diagramFrameSize(stage, scroller.current);
     let frame = 0;
     const handleResize = () => {
-      const target = scroller.current ?? stage;
-      const width = target.clientWidth;
-      const height = target.clientHeight;
+      const { width, height } = diagramFrameSize(stage, scroller.current);
       const view = viewTransition.current;
       if (width <= 0 || height <= 0) return;
       if (view.pending === undefined && Math.abs(width - lastWidth) < 2 && Math.abs(height - lastHeight) < 2) return;

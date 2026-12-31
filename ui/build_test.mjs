@@ -26708,7 +26708,9 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   const cDrawing = cStage.querySelector("g.zoom");
   let cHeight = 460;
   for (const frame of [cStage, cScroll]) {
-    Object.defineProperties(frame, { clientWidth: { value: 520 }, clientHeight: { get: () => cHeight } });
+    Object.defineProperties(frame, {
+      clientWidth: { configurable: true, value: 520 }, clientHeight: { configurable: true, get: () => cHeight },
+    });
   }
   cDrawing.getBBox = () => ({ x: 0, y: 0, width: 380, height: 580 });
   cDrawing.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
@@ -26737,6 +26739,21 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     { sequence: false, fitWhole: false, embedded: true });
   assert.equal(layoutMod.changeReadingHeight(cStage, cDrawing, cDrawing.getBBox()), undefined, "without a change the drawing asks for no height");
   assert.equal(cStage.dataset.scrollY, undefined, "a preview that changes nothing in the drawing still opens on all of it when it fits");
+  // Scrollbars that take up space show only while the drawing overflows. Going back to the whole drawing leaves none.
+  Object.defineProperties(cScroll, {
+    offsetWidth: { value: 520 }, offsetHeight: { value: 460 },
+    clientWidth: { get: () => cStage.dataset.scrollY === undefined ? 520 : 509 },
+    clientHeight: { get: () => cStage.dataset.scrollX === undefined ? 460 : 449 },
+  });
+  const showWhole = () => {
+    layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+      { sequence: false, fitWhole: true });
+    return cDrawing.getAttribute("transform");
+  };
+  const whole = showWhole();
+  assert.equal(layoutMod.zoomDiagramCentered(cStage, cScroll, 3, false, false), true);
+  assert.ok(cScroll.clientWidth < 520 && cScroll.clientHeight < 460, "the zoomed drawing shows both scrollbars");
+  assert.equal(showWhole(), whole, "Show whole diagram returns to the same fit after zooming in");
 
   // 4. Focus-outline clearance stays locked on sticky rails and inset on embedded Maximize control.
   for (const [sheet, selector] of [

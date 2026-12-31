@@ -559,9 +559,25 @@ export function computeCenteredZoomLayout(params: {
   return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop };
 }
 
+// diagramFrameSize returns the space the drawing is fitted to: the scroll area
+// without its borders or any reserved control bar, or the stage before the
+// scroll area has a size. It includes the scrollbars, which can take up space
+// only while the drawing overflows, so a fit from a zoomed view matches a fit
+// without scrollbars.
+export function diagramFrameSize(stage: HTMLElement, scroller: HTMLElement | null) {
+  if (scroller === null || scroller.offsetWidth <= 0 || scroller.offsetHeight <= 0) {
+    return { width: stage.clientWidth, height: stage.clientHeight };
+  }
+  const style = getComputedStyle(scroller);
+  const border = (side: string) => Number.parseFloat(style.getPropertyValue(`border-${side}-width`)) || 0;
+  return {
+    width: scroller.offsetWidth - border("left") - border("right"),
+    height: scroller.offsetHeight - border("top") - border("bottom"),
+  };
+}
+
 // readDiagramCanvas returns the active SVG, g.zoom element, real content bounds,
-// and visible drawing viewport dimensions (the scroll region, excluding any
-// reserved control bar) for centered fitting and zooming.
+// and frame dimensions for centered fitting and zooming.
 function readDiagramCanvas(stage: HTMLElement, scroller: HTMLElement | null) {
   const svg = stage.querySelector("svg");
   const drawing = svg?.querySelector("g.zoom");
@@ -572,9 +588,7 @@ function readDiagramCanvas(stage: HTMLElement, scroller: HTMLElement | null) {
   } catch {
     return undefined;
   }
-  const viewport = scroller !== null && scroller.clientWidth > 0 && scroller.clientHeight > 0 ? scroller : stage;
-  const width = viewport.clientWidth;
-  const height = viewport.clientHeight;
+  const { width, height } = diagramFrameSize(stage, scroller);
   if (box.width <= 0 || box.height <= 0 || width <= 0 || height <= 0) return undefined;
   return { svg, drawing, box, width, height };
 }
