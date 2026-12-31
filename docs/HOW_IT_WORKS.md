@@ -742,8 +742,9 @@ Saving replaces the diagram's whole arrangement in the file and keeps other
 diagrams. The file can have a position for an item that this diagram lacks, for
 example after you switch to a branch without it. Saving removes that position,
 and the page says so beside the save button. If another program changes the file
-during a save, the page names the file with the other version. Reloading the
-page clears that message, but the file stays in `diagram/`.
+more than once during a save, the page can name a second file with another
+version. Compare it with `diagram/layout.json` before you save again. Reloading
+the page clears that message, but the second file stays in `diagram/`.
 
 Until the project's first change merges, Highbay runs the
 committed design only after you start a request or a migration on the current
