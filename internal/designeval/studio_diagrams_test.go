@@ -615,6 +615,68 @@ func TestProposalScopeNamesServiceOwner(t *testing.T) {
 	}}))
 }
 
+// TestProposalScopeShowsWhoUsesAChangedStream checks that a changed stream or job
+// pool draws only the arrows that use it. The Archive box shares the stream's
+// key and nothing else, and CRM is another neighbor of the service that uses it.
+func TestProposalScopeShowsWhoUsesAChangedStream(t *testing.T) {
+	t.Parallel()
+	const model = `{
+	  "name":"Shop",
+	  "model":{"softwareSystems":[
+	    {"id":"crm","key":"crm","name":"CRM","location":"External"},
+	    {"id":"orders","key":"orders","name":"Orders","containers":[
+	      {"id":"order_api","key":"order_api","name":"Order API","serviceName":"order_api","relationships":[
+	        {"id":"reads","key":"reads","sourceId":"order_api","destinationId":"crm","description":"Reads customer"},
+	        {"id":"saves","key":"saves","sourceId":"order_api","destinationId":"archive","description":"Saves orders"},
+	        {"id":"announces","key":"announces","sourceId":"order_api","destinationId":"event_log","description":"Announces orders",
+	          "publishes":[{"stream":"order_events"}]},
+	        {"id":"queues","key":"queues","sourceId":"order_api","destinationId":"worker","description":"Queues settlements",
+	          "dispatches":[{"pool":"settlement_jobs"}]}
+	      ]},
+	      {"id":"archive","key":"order_events","name":"Archive"},
+	      {"id":"event_log","key":"event_log","name":"Event log"},
+	      {"id":"worker","key":"worker","name":"Settlement worker"}
+	    ]}
+	  ]},
+	  "views":{"containerViews":[{"key":"services","softwareSystemId":"orders","elements":[{"id":"order_api"}]}]}
+	}`
+	for _, test := range []struct {
+		name, kind, key         string
+		wantElements, wantEdges []string
+	}{
+		{"stream", "stream", "order_events", []string{"event_log", "order_api"}, []string{"announces"}},
+		{"job pool", "pool", "settlement_jobs", []string{"order_api", "worker"}, []string{"queues"}},
+		{"stream that no arrow uses", "stream", "worker", nil, nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			snapshot := &genhighbay.StudioSnapshot{
+				SubjectKind: "proposal", ComparedWith: "confirmed_revision", ModelJSON: model,
+				Changes: []*genhighbay.StudioChange{{Kind: test.kind, Key: test.key, Change: "changed"}},
+			}
+			require.NoError(t, PopulateStudioDiagramViews(snapshot))
+			var elements, edges []string
+			if snapshot.ProposalViewKey != nil {
+				var rendered mdl.Design
+				require.NoError(t, json.Unmarshal([]byte(snapshot.ModelJSON), &rendered))
+				for _, view := range rendered.Views.ContainerViews {
+					if view.Key != *snapshot.ProposalViewKey {
+						continue
+					}
+					for _, element := range view.ElementViews {
+						elements = append(elements, element.ID)
+					}
+					for _, edge := range view.RelationshipViews {
+						edges = append(edges, edge.ID)
+					}
+				}
+			}
+			assert.Equal(t, test.wantElements, elements)
+			assert.Equal(t, test.wantEdges, edges)
+		})
+	}
+}
+
 // TestStudioDiagramOptionViewsPreserveOwnershipAndEndpoints checks that
 // PopulateStudioDiagramViews derives each option's exact preview view from the
 // single server ownership rule without fabricating ProposalViewKey, falling

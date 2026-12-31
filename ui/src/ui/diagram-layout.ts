@@ -379,7 +379,7 @@ function diagramBounds(world: DOMMatrix, elements: readonly Element[]): DiagramB
 
 // readingZoomAnchor keeps a visible selection in place. An untouched sequence
 // starts at its topmost step so a narrow viewport does not hide the first call.
-export function readingZoomAnchor(stage: HTMLElement, insetRight: number, startsSequence: boolean): DiagramZoomAnchor | undefined {
+export function readingZoomAnchor(stage: HTMLElement, startsSequence: boolean): DiagramZoomAnchor | undefined {
   const selection = stage.querySelector("g.node.selected, g.edge.mdl-selected, g.sequence-note.mdl-selected");
   const selectedLabel = selection?.querySelector('text[data-field="label"]') ?? selection;
   let target = selectedLabel?.getBoundingClientRect();
@@ -396,7 +396,7 @@ export function readingZoomAnchor(stage: HTMLElement, insetRight: number, starts
   const frame = viewport.getBoundingClientRect();
   const x = target.left + target.width / 2 - frame.left - viewport.clientLeft;
   const y = target.top + target.height / 2 - frame.top - viewport.clientTop;
-  return x >= 0 && x <= viewport.clientWidth - insetRight && y >= 0 && y <= viewport.clientHeight
+  return x >= 0 && x <= viewport.clientWidth && y >= 0 && y <= viewport.clientHeight
     ? { x, y, source: "reading" }
     : undefined;
 }
@@ -411,35 +411,33 @@ export function computeDiagramFit(params: {
   sequence: boolean;
   fitWhole?: boolean;
   embedded?: boolean;
-  insetRight?: number;
   readingStart?: DiagramReadingArea;
 }): DiagramViewportLayout {
-  const { box, width, height, sequence, fitWhole = false, embedded = false, insetRight = 0, readingStart } = params;
-  const fitWidth = insetRight < width ? width - insetRight : width;
+  const { box, width, height, sequence, fitWhole = false, embedded = false, readingStart } = params;
   const padding = embedded && !sequence
-    ? Math.min(EMBEDDED_PADDING, fitWidth / 8, height / 8)
-    : Math.min(36, fitWidth / 4, height / 4);
-  const widthScale = (fitWidth - 2 * padding) / box.width;
+    ? Math.min(EMBEDDED_PADDING, width / 8, height / 8)
+    : Math.min(36, width / 4, height / 4);
+  const widthScale = (width - 2 * padding) / box.width;
   const heightScale = (height - 2 * padding) / box.height;
   const wholeScale = Math.min(widthScale, heightScale);
   const readingScale = sequence ? SEQUENCE_READING_SCALE : (readingStart?.scale ?? C4_READING_SCALE);
   const scale = fitWhole ? Math.min(wholeScale, readingScale) : readingScale;
   const scaledWidth = box.width * scale;
   const scaledHeight = box.height * scale;
-  const scrollX = scaledWidth > fitWidth - 2 * padding + 1;
+  const scrollX = scaledWidth > width - 2 * padding + 1;
   const scrollY = scaledHeight > height - 2 * padding + 1;
-  const canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding + insetRight) : width;
+  const canvasWidth = scrollX ? Math.ceil(scaledWidth + 2 * padding) : width;
   const canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height;
-  const tx = scrollX ? padding - box.x * scale : (width - insetRight) / 2 - (box.x + box.width / 2) * scale;
+  const tx = scrollX ? padding - box.x * scale : width / 2 - (box.x + box.width / 2) * scale;
   const ty = scrollY
     ? padding - box.y * scale
     : height / 2 - (box.y + box.height / 2) * scale;
   const context = readingStart?.context;
   const textInset = sequence ? 8 : 2;
-  const start = context !== undefined && context.width * scale + textInset <= fitWidth &&
+  const start = context !== undefined && context.width * scale + textInset <= width &&
     (sequence || context.height * scale + textInset <= height)
     ? context : readingStart?.focus;
-  const startMargin = start === undefined ? 0 : Math.max(0, (fitWidth - start.width * scale) / 2);
+  const startMargin = start === undefined ? 0 : Math.max(0, (width - start.width * scale) / 2);
   const startX = start === undefined ? 0 : tx + start.x * scale -
     (sequence || readingStart?.scale !== undefined ? startMargin : Math.min(24, startMargin));
   const startY = sequence || start === undefined ? 0 : ty + (start.y + start.height / 2) * scale - height / 2;
@@ -468,26 +466,24 @@ export function computeResizedDiagramState(params: {
   embedded?: boolean;
   userZoomed: boolean;
   hasPanned: boolean;
-  insetRight?: number;
   readingStart?: DiagramReadingArea;
   previousReadingStart?: DiagramReadingArea;
 }): DiagramViewportLayout {
   const {
     box, width, height, prevWidth, prevHeight, curScale, curTx, curTy,
-    curScrollLeft, curScrollTop = 0, sequence, fitWhole, embedded = false, userZoomed, hasPanned, insetRight = 0, readingStart,
+    curScrollLeft, curScrollTop = 0, sequence, fitWhole, embedded = false, userZoomed, hasPanned, readingStart,
     previousReadingStart = readingStart,
   } = params;
   if (!userZoomed && !hasPanned) {
     const original = computeDiagramFit({
-      box, width: prevWidth, height: prevHeight, sequence, fitWhole, embedded, insetRight, readingStart: previousReadingStart,
+      box, width: prevWidth, height: prevHeight, sequence, fitWhole, embedded, readingStart: previousReadingStart,
     });
     // Native scrollbars, touch and keyboard can move the view without a
-    // drag on the drawing. Keep that position when the stage grows.
-    const clampedLeft = clampScroll(original.scrollLeft, original.canvasWidth - width);
-    const clampedTop = clampScroll(original.scrollTop, original.canvasHeight - height);
-    if ((Math.abs(curScrollLeft - original.scrollLeft) <= 1 || Math.abs(curScrollLeft - clampedLeft) <= 1) &&
-      (Math.abs(curScrollTop - original.scrollTop) <= 1 || Math.abs(curScrollTop - clampedTop) <= 1)) {
-      return computeDiagramFit({ box, width, height, sequence, fitWhole, embedded, insetRight, readingStart });
+    // drag on the drawing. Keep that position. A selection changes what the
+    // first view would show, so its scale has to match too.
+    if (Math.abs(curScale - original.scale) < 0.001 &&
+      Math.abs(curScrollLeft - original.scrollLeft) <= 1 && Math.abs(curScrollTop - original.scrollTop) <= 1) {
+      return computeDiagramFit({ box, width, height, sequence, fitWhole, embedded, readingStart });
     }
   }
   const padding = Math.min(36, width / 4, height / 4);
@@ -526,11 +522,10 @@ export function computeCenteredZoomLayout(params: {
   hasPanned: boolean;
   sequence: boolean;
   anchor?: DiagramZoomAnchor;
-  insetRight?: number;
 }): DiagramViewportLayout | undefined {
   const {
     box, width, height, curScale, curTx, curTy, curScrollLeft, curScrollTop,
-    factor, hasPanned, sequence, anchor, insetRight = 0,
+    factor, hasPanned, sequence, anchor,
   } = params;
   const padding = Math.min(36, width / 4, height / 4);
   const wholeScale = Math.min((width - 2 * padding) / box.width, (height - 2 * padding) / box.height);
@@ -545,10 +540,10 @@ export function computeCenteredZoomLayout(params: {
   const canvasHeight = scrollY ? Math.ceil(scaledHeight + 2 * padding) : height;
   const visTx = curTx - curScrollLeft;
   const visTy = curTy - curScrollTop;
-  const centeredVisTx = (width - insetRight) / 2 - (box.x + box.width / 2) * scale;
+  const centeredVisTx = width / 2 - (box.x + box.width / 2) * scale;
   const centeredVisTy = height / 2 - (box.y + box.height / 2) * scale;
   const preserveView = hasPanned || anchor !== undefined || curScrollLeft > 0 || curScrollTop > 0;
-  const pivotX = anchor?.x ?? (width - insetRight) / 2;
+  const pivotX = anchor?.x ?? width / 2;
   const pivotY = anchor?.y ?? height / 2;
   const nextVisTx = preserveView ? pivotX - ((pivotX - visTx) / curScale) * scale : centeredVisTx;
   const nextVisTy = preserveView
@@ -558,7 +553,7 @@ export function computeCenteredZoomLayout(params: {
   const top = padding - box.y * scale;
   const reading = anchor?.source === "reading";
   const tx = scrollX ? left : reading
-    ? clampFittedOffset(nextVisTx, left, width - insetRight - padding - (box.x + box.width) * scale)
+    ? clampFittedOffset(nextVisTx, left, width - padding - (box.x + box.width) * scale)
     : centeredVisTx;
   const ty = scrollY ? top : reading
     ? clampFittedOffset(nextVisTy, top, height - padding - (box.y + box.height) * scale)
@@ -658,15 +653,26 @@ export function readDiagramViewport(stage: HTMLElement, scroller: HTMLElement | 
   };
 }
 
-// revealDiagramMark brings an offscreen selection or affected relationship
+// viewBeforeResize is the view the person had at the diagram's last size. The
+// browser can move the scroll in a resized frame before the resize is reported,
+// so the place comes from the last view and not from the current scroll.
+export function viewBeforeResize(
+  stage: HTMLElement, scroller: HTMLElement | null, last: { width: number; height: number; left: number; top: number },
+): DiagramViewportPosition | undefined {
+  const now = readDiagramViewport(stage, scroller);
+  if (now === undefined) return undefined;
+  return { ...now, prevWidth: last.width, prevHeight: last.height, curScrollLeft: last.left, curScrollTop: last.top };
+}
+
+// revealDiagramMark brings an offscreen step of a flow or affected relationship
 // into the viewport at the reader's current scale.
-export function revealDiagramMark(stage: HTMLElement, scroller: HTMLElement | null, mark: Element, insetRight: number) {
+export function revealDiagramMark(stage: HTMLElement, scroller: HTMLElement | null, mark: Element) {
   if (scroller === null) return;
   const label = diagramLabel(mark);
   const viewport = scroller.clientWidth > 0 && scroller.clientHeight > 0 ? scroller : stage;
   const view = viewport.getBoundingClientRect();
   const bounds = label.getBoundingClientRect();
-  const right = view.left + viewport.clientWidth - insetRight;
+  const right = view.left + viewport.clientWidth;
   const bottom = view.top + viewport.clientHeight;
   if (bounds.left < view.left || bounds.right > right) {
     scroller.scrollLeft += (bounds.left + bounds.right - view.left - right) / 2;
@@ -695,7 +701,6 @@ export function fitDiagramCentered(
   options: {
     sequence: boolean;
     fitWhole: boolean;
-    insetRight?: number;
     embedded?: boolean;
   },
 ) {
@@ -712,10 +717,8 @@ export function fitDiagramCentered(
     sequence: options.sequence,
     fitWhole: options.fitWhole,
     embedded: options.embedded,
-    insetRight: options.insetRight,
     readingStart: options.fitWhole ? undefined : readingArea(
-      canvas.drawing, options.sequence, canvas.width - (options.insetRight ?? 0), canvas.height,
-      embedded,
+      canvas.drawing, options.sequence, canvas.width, canvas.height, embedded,
     ),
   });
   applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
@@ -724,24 +727,17 @@ export function fitDiagramCentered(
 export function refitDiagramOnResize(
   stage: HTMLElement,
   scroller: HTMLElement | null,
+  before: DiagramViewportPosition,
   options: {
-    prevWidth: number;
-    prevHeight: number;
     sequence: boolean;
     fitWhole: boolean;
     userZoomed: boolean;
     hasPanned: boolean;
-    insetRight?: number;
     embedded?: boolean;
-    before?: DiagramViewportPosition;
   },
 ) {
   const canvas = readDiagramCanvas(stage, scroller);
   if (canvas === undefined) return;
-  const before = options.before ?? {
-    ...readCurrentTransform(canvas.drawing), prevWidth: options.prevWidth, prevHeight: options.prevHeight,
-    curScrollLeft: scroller?.scrollLeft ?? 0, curScrollTop: scroller?.scrollTop ?? 0,
-  };
   const embedded = embeddedFrame(stage, canvas, options);
   const layout = computeResizedDiagramState({
     ...before,
@@ -753,12 +749,11 @@ export function refitDiagramOnResize(
     embedded: options.embedded,
     userZoomed: options.userZoomed,
     hasPanned: options.hasPanned,
-    insetRight: options.insetRight,
     readingStart: options.fitWhole ? undefined : readingArea(
-      canvas.drawing, options.sequence, canvas.width - (options.insetRight ?? 0), canvas.height, embedded,
+      canvas.drawing, options.sequence, canvas.width, canvas.height, embedded,
     ),
     previousReadingStart: options.fitWhole || options.sequence || options.userZoomed || options.hasPanned ? undefined
-      : readingArea(canvas.drawing, false, before.prevWidth - (options.insetRight ?? 0), before.prevHeight, embedded),
+      : readingArea(canvas.drawing, false, before.prevWidth, before.prevHeight, embedded),
   });
   applyDiagramLayout(stage, scroller, canvas.svg, canvas.drawing, layout);
 }
@@ -774,7 +769,6 @@ export function zoomDiagramCentered(
   hasPanned: boolean,
   sequence: boolean,
   anchor?: DiagramZoomAnchor,
-  insetRight = 0,
 ): boolean {
   const canvas = readDiagramCanvas(stage, scroller);
   if (canvas === undefined) return false;
@@ -793,7 +787,6 @@ export function zoomDiagramCentered(
     hasPanned,
     sequence,
     anchor,
-    insetRight,
   });
   if (layout === undefined) return false;
   applyDiagramLayout(stage, scroller, svg, drawing, layout);

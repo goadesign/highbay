@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { designChecked, tabHasContent, uncheckedDesignText } from "../../domain/design-path";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
+import { modelItemLabels } from "../../domain/model-items";
+import { modelClientTarget, serviceContractForClient } from "../../domain/service-contracts";
 import { Badge, Button, Select, SplitPane, TextInput, WorkspaceLink } from "../../ui";
 import type {
   StudioArea, StudioContractType, StudioContractValue, StudioMethod, StudioPulsePool, StudioPulseStream,
@@ -465,6 +467,17 @@ function MethodContract({ service, method, selectedType, snapshot, resolver, add
   const usingFlows = snapshot.flows.filter((flow) =>
     flow.steps.some((step) => step.calls.some((call) => call.service_key === service.service_key && call.operation === method.name)),
   );
+  const modelLabels = method.callers.length > 0 ? modelItemLabels(snapshot.model_json) : undefined;
+  const calls = method.callers.map((caller) => {
+    const callerService = caller.service_key === undefined ? undefined :
+      snapshot.service_contracts.find((peer) => peer.service_key === caller.service_key);
+    const name = modelLabels?.get(caller.caller_key) ?? callerService?.title ?? caller.caller_key;
+    const description = modelLabels?.get(caller.relationship_key);
+    const label = description === undefined ? name : `${name} · ${description}`;
+    return { caller, name, label };
+  });
+  const callLabelCounts = new Map<string, number>();
+  for (const { label } of calls) callLabelCounts.set(label, (callLabelCounts.get(label) ?? 0) + 1);
   const extraInputs = [
     { label: "Stream input", value: method.streaming_payload },
     { label: "Stream output", value: method.streaming_result },
@@ -610,17 +623,24 @@ function MethodContract({ service, method, selectedType, snapshot, resolver, add
         </section>
       )}
 
-      {method.callers.length === 0 ? null : (
+      {calls.length === 0 ? null : (
         <section className="ct-sec">
-          <h3>Declared callers</h3>
-          <ul className="ct-inline-links">
-            {method.callers.map((caller) => (
-              <li key={caller.relationship_key}>
-                <WorkspaceLink address={address({ kind: "architecture", selection: caller.relationship_key })} onNavigate={onNavigate}>
-                  {caller.service_key ?? caller.caller_key}
-                </WorkspaceLink>
-              </li>
-            ))}
+          <h3>Declared calls in Architecture</h3>
+          <ul className="ct-callers">
+            {calls.map(({ caller, name, label }) => {
+              const technicalID = caller.service_key ?? caller.caller_key;
+              return (
+                <li key={caller.relationship_key}>
+                  <WorkspaceLink address={address({ kind: "architecture", selection: caller.relationship_key })} onNavigate={onNavigate}>
+                    {label}
+                    {(callLabelCounts.get(label) ?? 0) > 1 ? <> · <code>{caller.relationship_key}</code></> : null}
+                  </WorkspaceLink>
+                  {name !== technicalID ? (
+                    <span className="ct-note"> · {caller.service_key === undefined ? "Diagram ID" : "Goa service"} <code>{technicalID}</code></span>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -804,6 +824,7 @@ function ServiceRecords({ service, snapshot, resolver, address, onNavigate }: Co
     ...service.dispatches.map((job) => ({ ...job, action: "Dispatches" })),
     ...service.processes.map((job) => ({ ...job, action: "Processes" })),
   ];
+  const modelLabels = service.clients.length > 0 ? modelItemLabels(snapshot.model_json) : undefined;
   return (
     <>
       {events.length === 0 ? null : (
@@ -863,22 +884,24 @@ function ServiceRecords({ service, snapshot, resolver, address, onNavigate }: Co
           <h3>Clients it uses</h3>
           <dl className="ct-clients">
             {service.clients.map((client) => {
-              // Match Model container_key first, then service_key so renamed containers still resolve.
-              const target =
-                snapshot.service_contracts.find((item) => item.container_key === client.target_key) ??
-                snapshot.service_contracts.find((item) => item.service_key === client.target_key);
-              const targetLabel = target?.service_key ?? client.target_key;
-              const showPackage = client.package_name !== "" && client.package_name !== targetLabel;
+              const target = serviceContractForClient(snapshot.service_contracts, client);
+              const modelKey = modelClientTarget(client);
+              const targetID = target?.service_key ?? client.target_key;
+              const targetName = target?.title ?? (modelKey === undefined ? undefined : modelLabels?.get(modelKey)) ?? targetID;
+              const showPackage = client.package_name !== "" && client.package_name !== targetID;
               return (
                 <div key={client.doc_symbol}>
                   <dt>
-                    {target === undefined ? <code>{client.target_key}</code> : (
+                    {target === undefined ? (targetName === targetID ? <code>{targetID}</code> : <strong>{targetName}</strong>) : (
                       <WorkspaceLink address={address({ kind: "contracts", serviceKey: target.service_key })} onNavigate={onNavigate}>
-                        <code>{target.service_key}</code>
+                        {targetName} contract
                       </WorkspaceLink>
                     )}
                     <span className="ct-note">
                       {CLIENT_KIND_LABELS[client.kind] ?? client.kind}
+                      {targetName === targetID ? null : (
+                        <> · {target === undefined ? "Diagram ID" : "Goa service"} <code>{targetID}</code></>
+                      )}
                       {showPackage ? <> · <code>{client.package_name}</code></> : null}
                     </span>
                   </dt>

@@ -424,7 +424,7 @@ export function diagramChanges(snapshot: StudioSnapshot): Record<string, StudioC
   const marks: [string, StudioChange["change"]][] = [];
   for (const item of snapshot.changes) {
     switch (item.kind) {
-      case "person": case "software_system": case "container": case "component": case "relationship": case "stream": case "pool":
+      case "person": case "software_system": case "container": case "component": case "relationship":
         marks.push([item.key, item.change]);
         break;
       case "service": {
@@ -449,6 +449,8 @@ export function designChangePosition(change: StudioChange): DesignPosition {
       return { kind: "contracts", serviceKey: change.key };
     case "method": case "agent": case "tool": case "client":
       return { kind: "contracts", serviceKey: change.parent_key };
+    case "stream": case "pool":
+      return { kind: "contracts", serviceKey: `${change.kind}:${change.key}` };
     case "doc":
       return { kind: "document", file: change.key };
     default:

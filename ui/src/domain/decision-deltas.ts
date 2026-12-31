@@ -284,6 +284,7 @@ function applyDelta(
   switch (delta.op) {
     case "adds_container": {
       const name = boxName(delta.target);
+      const { label, styleTag, noun } = proposedContainerKind(delta.container_kind);
       if (!topology.existingKeys.has(delta.target) && !addedElements.has(delta.target)) {
         const internal = delta.container_kind !== "external";
         addedElements.add(delta.target);
@@ -291,15 +292,15 @@ function applyDelta(
         elements.push({
           key: delta.target,
           name,
-          kind: containerKindLabel(delta.container_kind),
-          tags: containerKindTags(delta.container_kind),
+          kind: label,
+          tags: [styleTag],
           description: delta.summary,
           parentKey: internal ? ownerKey : undefined,
         });
       }
       diffMarks[delta.target] = "added";
       referenced.add(delta.target);
-      impactLines.push(delta.summary ?? `Adds ${containerKindNoun(delta.container_kind)} ${name}`);
+      impactLines.push(delta.summary ?? `Adds ${noun} ${name}`);
       break;
     }
     case "changes_container": {
@@ -520,31 +521,16 @@ function parseModelTopology(json: string): ParsedModelTopology {
   return { systemKeyByView, elementNameByKey, existingKeys, keyByID, relationships, viewElementKeys };
 }
 
-function containerKindLabel(kind: StudioProposedDelta["container_kind"]): string {
+// proposedContainerKind names the new container from the Story delta and
+// keeps its diagram styling on the existing Model shape.
+function proposedContainerKind(kind: StudioProposedDelta["container_kind"]) {
   switch (kind) {
-    case "store": return "State store";
-    case "external": return "Outside system";
-    case "agent": return "Agent";
-    case "mcp": return "MCP server";
-    default: return "Container";
-  }
-}
-
-function containerKindTags(kind: StudioProposedDelta["container_kind"]): readonly string[] {
-  switch (kind) {
-    case "store": return ["State store"];
-    case "external": return ["External"];
-    default: return ["Container"];
-  }
-}
-
-function containerKindNoun(kind: StudioProposedDelta["container_kind"]): string {
-  switch (kind) {
-    case "store": return "state store";
-    case "external": return "external system";
-    case "agent": return "agent";
-    case "mcp": return "MCP server";
-    default: return "service";
+    case "service": return { label: "Service", styleTag: "Container", noun: "service" };
+    case "agent": return { label: "Agent", styleTag: "Container", noun: "agent" };
+    case "mcp": return { label: "MCP server", styleTag: "Container", noun: "MCP server" };
+    case "store": return { label: "State store", styleTag: "State store", noun: "state store" };
+    case "external": return { label: "Outside system", styleTag: "External", noun: "external system" };
+    case undefined: return { label: "Container", styleTag: "Container", noun: "container" };
   }
 }
 
