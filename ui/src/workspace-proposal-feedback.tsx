@@ -38,8 +38,10 @@ export function WorkspaceProposalFeedback({
     (designNote.context.mode === "request" || designNote.context.location === location) &&
     match({ changeID: designNote.changeID, revision: designNote.context.revision, target: designNote.context.target })
     ? {
-      mode: designNote.context.mode, words: designNote.words, error: designNote.error,
+      key: designNote.key, mode: designNote.context.mode, words: designNote.words, error: designNote.error,
       errorHint: designNote.errorHint, saveNotice: designNoteSaveNotice(designNote), closingUnsaved: designNote.closingUnsaved,
+      switchingUnsaved: designNote.pendingOpen !== undefined, closePromptTick: designNote.closePromptTick,
+      pendingAttempts: designNote.pendingAttempts, unbackedConfirm: designNote.unbackedConfirm,
     } : undefined;
   const threads = hasProposalQuestions(draftScope, team, changeID)
     ? proposalQuestionThreads(draftScope, team, { ...subject, location }, agents.mergedMessages(team)) : [];
@@ -51,6 +53,10 @@ export function WorkspaceProposalFeedback({
       ? { kind: "proposal_feedback", mode, revision, target: row.target, location, team }
       : { kind: "proposal_feedback", mode, revision, target: row.target })}
     onWords={companion.draftDesignNote} onCancel={companion.closeDesignNote} onSend={() => void companion.sendDesignNote()}
+    onRetryAttempt={(attempt) => void companion.sendDesignNote({ attempt })}
+    onDismissAttempt={companion.dismissPendingDesignNoteAttempt}
+    onSendUnbacked={() => void companion.sendDesignNote({ allowUnbacked: true })}
+    onCancelUnbacked={companion.cancelUnbackedSend}
     onHistory={(updateID) => companion.showDesignUpdates(changeID, updateID)}
     onOpenQuestion={agents.focusChannelMessage} />;
 }

@@ -9,7 +9,7 @@ import {
   type DocumentEdits,
 } from "../../ui";
 import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
-import { designNoteSaveNotice } from "../../domain/design-note-storage";
+import { designNoteSaveNotice, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
 import { changeRevisionKey, type AnswerReceiptAddress, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
@@ -113,8 +113,10 @@ interface ProposalViewProps {
   onDecline?: () => void;
   onCorrect: (row: CorrectionRow) => void;
   onDraftNote: (words: string) => void;
-  onCancelNote: (action?: "confirm" | "keep") => void;
-  onSendNote: () => void;
+  onCancelNote: (action?: "confirm" | "keep") => boolean | void;
+  onSendNote: (options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean }) => void;
+  onDismissNoteAttempt?: (attempt: PendingDesignNoteAttempt) => void;
+  onCancelUnbackedNote?: () => void;
 }
 
 // ProposalView presents the owner's evaluated facts and gate on one unified
@@ -126,7 +128,7 @@ export function ProposalView({
   availability, error, errorDetails, draft, observeInlineDrafts, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, prominentAgreement = true, reviewRecovery, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
   onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
-  onCorrect, onDraftNote, onCancelNote, onSendNote,
+  onCorrect, onDraftNote, onCancelNote, onSendNote, onDismissNoteAttempt, onCancelUnbackedNote,
 }: ProposalViewProps) {
   const disabled = availability !== "available";
   const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
@@ -339,13 +341,20 @@ export function ProposalView({
     if (current === null) return undefined;
     return (
       <RowRequest
+        key={current.key}
         intent="request"
         words={current.words}
         saving={sendingNote} availability={availability}
-        error={current.error} errorHint={current.errorHint} saveNotice={designNoteSaveNotice(current)} closingUnsaved={current.closingUnsaved}
+        error={current.error} errorHint={current.errorHint} saveNotice={designNoteSaveNotice(current)}
+        closingUnsaved={current.closingUnsaved} switchingUnsaved={current.pendingOpen !== undefined} closePromptTick={current.closePromptTick}
+        pendingAttempts={current.pendingAttempts} unbackedConfirm={current.unbackedConfirm}
         onWords={onDraftNote}
         onCancel={onCancelNote}
-        onSend={onSendNote}
+        onSend={() => onSendNote()}
+        onRetryAttempt={(attempt) => onSendNote({ attempt })}
+        onDismissAttempt={onDismissNoteAttempt}
+        onSendUnbacked={() => onSendNote({ allowUnbacked: true })}
+        onCancelUnbacked={onCancelUnbackedNote}
       />
     );
   }

@@ -1,19 +1,25 @@
 // ProposalFeedback keeps the two ways to respond with the design the person
 // was reading. Only a change request goes into the proposal's update queue.
 import React, { useRef } from "react";
+import type { PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import type { proposalQuestionThreads } from "../../domain/proposal-feedback";
 import { Button, LinkButton, RowRequest, renderMessageMarkdown } from "../../ui";
-import type { WorkspaceActionAvailability } from "../../workspace-route";
+import type { UnbackedDesignNoteSend, WorkspaceActionAvailability } from "../../workspace-route";
 
 interface ProposalFeedbackProps {
   branch?: string;
   editor?: {
+    key?: string;
     mode: "ask" | "request";
     words: string;
     error: string | null;
     errorHint?: string;
     saveNotice?: string;
     closingUnsaved?: boolean;
+    switchingUnsaved?: boolean;
+    closePromptTick?: number;
+    pendingAttempts?: readonly PendingDesignNoteAttempt[];
+    unbackedConfirm?: UnbackedDesignNoteSend;
   };
   threads: ReturnType<typeof proposalQuestionThreads>;
   sentRequest?: string;
@@ -22,15 +28,19 @@ interface ProposalFeedbackProps {
   saving: boolean;
   onOpen: (mode: "ask" | "request") => void;
   onWords: (words: string) => void;
-  onCancel: (action?: "confirm" | "keep") => void;
+  onCancel: (action?: "confirm" | "keep") => boolean | void;
   onSend: () => void;
+  onRetryAttempt?: (attempt: PendingDesignNoteAttempt) => void;
+  onDismissAttempt?: (attempt: PendingDesignNoteAttempt) => void;
+  onSendUnbacked?: () => void;
+  onCancelUnbacked?: () => void;
   onHistory: (id: string) => void;
   onOpenQuestion: (id: string, trigger: HTMLButtonElement) => void;
 }
 
 export function ProposalFeedback({
   branch, editor, threads, sentRequest, editable, availability, saving,
-  onOpen, onWords, onCancel, onSend, onHistory, onOpenQuestion,
+  onOpen, onWords, onCancel, onSend, onRetryAttempt, onDismissAttempt, onSendUnbacked, onCancelUnbacked, onHistory, onOpenQuestion,
 }: ProposalFeedbackProps) {
   const askButton = useRef<HTMLButtonElement | null>(null);
   const requestButton = useRef<HTMLButtonElement | null>(null);
@@ -41,8 +51,8 @@ export function ProposalFeedback({
 
   function cancel(action?: "confirm" | "keep") {
     const button = editor?.mode === "ask" ? askButton : requestButton;
-    onCancel(action);
-    if (action !== "keep") {
+    const closed = onCancel(action);
+    if (closed !== false && action !== "keep") {
       window.requestAnimationFrame?.(() => button.current?.focus({ preventScroll: true }));
     }
   }
@@ -55,12 +65,16 @@ export function ProposalFeedback({
       </div>
     )}
     {editor === undefined ? null : <RowRequest
+      key={editor.key ?? editor.mode}
       intent={editor.mode} words={editor.words}
       help={branch === undefined ? undefined : editor.mode === "ask"
         ? `About the “${branch}” branch.` : "This request applies to the whole flow."}
       saving={saving} availability={editable ? availability : "unavailable"} error={editor.error}
       errorHint={editor.errorHint} saveNotice={editor.saveNotice} closingUnsaved={editor.closingUnsaved}
-      onWords={onWords} onCancel={cancel} onSend={onSend} />}
+      switchingUnsaved={editor.switchingUnsaved} closePromptTick={editor.closePromptTick}
+      pendingAttempts={editor.pendingAttempts} unbackedConfirm={editor.unbackedConfirm}
+      onWords={onWords} onCancel={cancel} onSend={onSend}
+      onRetryAttempt={onRetryAttempt} onDismissAttempt={onDismissAttempt} onSendUnbacked={onSendUnbacked} onCancelUnbacked={onCancelUnbacked} />}
     {sentRequest === undefined ? null : <div className="workspace-actions">
       <span>Change request sent</span>
       <LinkButton variant="text" onClick={() => onHistory(sentRequest)}>View in History</LinkButton>

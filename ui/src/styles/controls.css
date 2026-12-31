@@ -379,6 +379,51 @@
   margin-block-start: 2px;
 }
 
+.row-request-pending {
+  display: grid;
+  gap: var(--s2);
+  min-inline-size: 0;
+  margin-block-start: var(--s1);
+  padding-block-start: var(--s2);
+  border-block-start: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.row-request-pending-item {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.row-request-pending-item + .row-request-pending-item {
+  padding-block-start: var(--s2);
+  border-block-start: 1px solid var(--border);
+}
+
+.row-request-pending-quote {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-inline-start: 2px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.earlier-drafts-body {
+  display: grid;
+  align-content: start;
+  gap: var(--s3);
+  min-inline-size: 0;
+}
+
+.earlier-drafts-body > .ui-select {
+  justify-self: start;
+}
+
 /* Resizable desktop two-pane split container with single-column mobile collapse. */
 .ui-split-pane {
   flex: 1;

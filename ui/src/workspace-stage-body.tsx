@@ -697,9 +697,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         currentDesign, saved: shownVersion.saved, snapshot: design.snapshot, visit,
         designAddress: (position) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: position } }),
         onRequestDesignChange: !editableFeedback || subjectError !== null ? undefined : () => {
-          companion.openDesignNote(changeID, design.revision.summary,
-            { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] });
-          if (address.proposal?.walk !== undefined || address.proposal?.design !== undefined) onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
+          if (companion.openDesignNote(changeID, design.revision.summary,
+            { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] }) &&
+            (address.proposal?.walk !== undefined || address.proposal?.design !== undefined)) {
+            onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
+          }
         },
         architectAction: ((): ArchitectRefreshAction | undefined => {
           const recovery = architectRefreshRecovery(workspace.team.roles, workspace.activity);
@@ -924,7 +926,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         })}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
-        onSendNote={() => void companion.sendDesignNote()}
+        onSendNote={(options) => void companion.sendDesignNote(options)}
+        onDismissNoteAttempt={companion.dismissPendingDesignNoteAttempt}
+        onCancelUnbackedNote={companion.cancelUnbackedSend}
       />
     );
   }
@@ -963,6 +967,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
         onSendNote={companion.sendDesignNote}
+        onDismissNoteAttempt={companion.dismissPendingDesignNoteAttempt}
+        onCancelUnbackedNote={companion.cancelUnbackedSend}
         onOpenModels={agents.openModels}
         onOpenTerminal={agents.openTerminal}
         onNavigate={onNavigate}

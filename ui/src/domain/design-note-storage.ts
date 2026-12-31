@@ -1,16 +1,23 @@
-// Shared browser storage for DesignNote drafts and their exact submission IDs.
+// Browser storage for DesignNote editable drafts and per-attempt pending requests.
 //
-// Each structured entry uses one versioned address (`highbay.<scope>.v2:<suffix>`)
-// storing `{ words, submission? }` with a single copy of the text. Every non-text
-// server field (change, revision, target, and brief replaces) is already in the
-// address key, so `submission` is bound to that exact address and `words` without
-// duplicating the payload. Legacy plaintext keys stay verbatim on read so user
-// text resembling JSON is never misparsed or silently rewritten.
+// Editable drafts stay in their published plaintext keys (`draftKey`) so open
+// tabs from an earlier build share the same storage slot without dual formats
+// or JSON-looking-text ambiguity. Compare-against-last-observed guards edits,
+// clears, and sends against sequential overwrites, while storage events warn
+// immediately on external changes.
 //
-// Concurrency boundary: each localStorage call is atomic per origin, while
-// read-check-write across tabs is not. Compare-against-last-observed guards
-// sequential stale edits/clears/sends, and storage-event checks warn a tab that
-// lost a simultaneous write while protecting Copy, Cancel/close, and reload.
+// Idempotent writes (`submit_design_change_request`, `submit_brief_correction`)
+// store each unresolved attempt in its own independently addressable key under
+// the full draft address (including revision, target, and optional `replaces`)
+// plus its UUID (`highbay.<scope>.pending-request.v1:<JSON(suffix)>:<uuid>`).
+// Because each attempt owns its own key, concurrent tabs adding or settling
+// different attempts never overwrite each other, and later edits to the
+// plaintext draft never erase an unresolved submission's retry identity.
+// Pending entries are removed only on a definitive server outcome/refusal for
+// that exact attempt or when the person explicitly dismisses that entry—never
+// by a refresh or snapshot describing another revision.
+// Questions (`ask` / `inspection`) have no retry identity and never write here.
+// Retired bare-UUID keys from older builds stay distinct and warning-only.
 import { draftKey, saveStoredValue } from "../browser-storage";
 import type { DesignNoteContext } from "../workspace-route";
 
@@ -18,257 +25,231 @@ import type { DesignNoteContext } from "../workspace-route";
 // newer saved draft intact in browser storage.
 export type DesignNoteSaveProblem = "changed" | "storage" | "clear_changed" | "clear_storage";
 
-// StoredDesignNoteEntry is the decoded payload of one design-note slot.
-export interface StoredDesignNoteEntry {
-  readonly words: string;
-  readonly submission?: string;
-}
-
-// LegacyDesignNoteSlot remembers an exact pre-v2 storage entry so it is removed
-// only if unchanged after save or send.
+// LegacyDesignNoteSlot remembers an exact retired bare retry key so it is
+// removed only if unchanged after a confirmed send.
 export interface LegacyDesignNoteSlot {
   readonly key: string;
   readonly stored: string;
 }
 
+// PendingDesignNoteAttempt is one unresolved idempotent request whose server
+// outcome has not yet been definitively received.
+export interface PendingDesignNoteAttempt {
+  readonly id: string;
+  readonly words: string;
+  // durable is true when stored in localStorage; false when kept only in tab
+  // memory after the person chose Send anyway while browser storage failed.
+  readonly durable: boolean;
+}
+
 // DesignNoteStorageState is the persistence state owned by one open editor.
 export interface DesignNoteStorageState {
-  // submission is the exact idempotency_key for this key and words; cleared on any edit.
-  readonly submission?: string;
-  // retiredSubmission holds a settled ID whose storage write/removal failed so a
-  // deliberate resubmit never reuses the stale ID still sitting in storage.
-  readonly retiredSubmission?: string;
-  // stored is the exact raw localStorage string last read or written at key
-  // (null when empty, undefined when storage is blocked or malformed).
+  // stored is the exact raw plaintext localStorage value last read or written
+  // at the note's draft key (null when empty, undefined when storage failed).
   readonly stored?: string | null;
-  // legacy carries a pre-v2 plaintext draft read-only until edited or sent.
-  readonly legacy?: LegacyDesignNoteSlot;
-  // legacyRetry carries a retired pre-v2 bare retry ID to warn before resending.
+  // legacyRetry carries a retired pre-v1 bare retry ID to warn before sending.
   readonly legacyRetry?: LegacyDesignNoteSlot;
-  // saveProblem explains why localStorage was not updated.
+  // saveProblem explains why the plaintext draft slot was not updated.
   readonly saveProblem?: DesignNoteSaveProblem;
 }
 
-// DesignNoteReadResult distinguishes valid, malformed, missing, and blocked slots.
-export type DesignNoteReadResult =
-  | { readonly status: "ok"; readonly raw: string; readonly entry: StoredDesignNoteEntry }
-  | { readonly status: "invalid"; readonly raw: string }
+type RawReadResult =
+  | { readonly status: "ok"; readonly raw: string }
   | { readonly status: "missing" }
   | { readonly status: "blocked" };
 
-const VERSION_TAG = "v2:";
+const PENDING_PREFIX = "pending-request.v1:";
 
-// designNoteStorageKey applies the single v2 discriminator to any scoped note key.
-export function designNoteStorageKey(scope: string, addressKey: string): string {
-  const prefix = draftKey(scope, "");
-  const suffix = addressKey.startsWith(prefix) ? addressKey.slice(prefix.length) : addressKey;
-  return suffix.startsWith(VERSION_TAG) ? prefix + suffix : draftKey(scope, VERSION_TAG) + suffix;
-}
-
-// stripDesignNoteVersion removes the v2 discriminator so one filter classifies
-// both legacy plaintext and v2 structured entries.
-export function stripDesignNoteVersion(scope: string, key: string): string {
-  const versioned = draftKey(scope, VERSION_TAG);
-  return key.startsWith(versioned) ? draftKey(scope, "") + key.slice(versioned.length) : key;
-}
-
-// legacyPublishedRetryKey returns the retired bare-ID key for the two published
-// idempotent endpoints on main; chat questions have no legacy retry key.
+// legacyPublishedRetryKey returns the retired bare-ID key from older builds for
+// the two idempotent endpoints; chat questions have no legacy retry key.
 export function legacyPublishedRetryKey(
   scope: string,
   context: DesignNoteContext,
-  legacyDraftKey: string,
+  addressKey: string,
 ): string | undefined {
-  if (context.kind === "correction") return draftKey(scope, "brief-correction-submission:") + legacyDraftKey;
+  if (context.kind === "correction") return draftKey(scope, "brief-correction-submission:") + addressKey;
   if (context.kind === "proposal_feedback" && context.mode === "request") {
-    return draftKey(scope, "proposal-request-submission:") + legacyDraftKey;
+    return draftKey(scope, "proposal-request-submission:") + addressKey;
   }
   return undefined;
 }
 
-// readDesignNoteEntry is the single reader for the editor and EarlierCorrectionDrafts.
-// Versioned keys decode strictly as JSON (reporting malformed JSON as "invalid");
-// legacy keys return raw text verbatim so JSON-looking text is never misparsed.
-export function readDesignNoteEntry(scope: string, key: string): DesignNoteReadResult {
-  let raw: string | null;
-  try {
-    raw = window.localStorage.getItem(key);
-  } catch {
-    return { status: "blocked" };
-  }
-  if (raw === null) return { status: "missing" };
-  if (!key.startsWith(draftKey(scope, VERSION_TAG))) {
-    return { status: "ok", raw, entry: { words: raw } };
-  }
-  const parsed = decodeVersionedEntry(raw);
-  return parsed === null ? { status: "invalid", raw } : { status: "ok", raw, entry: parsed };
+// readDesignNoteWords returns non-empty verbatim plaintext for EarlierCorrectionDrafts.
+export function readDesignNoteWords(key: string): string | null {
+  const result = readRawSlot(key);
+  return result.status === "ok" && result.raw !== "" ? result.raw : null;
 }
 
-// readDesignNoteWords returns non-empty draft text for EarlierCorrectionDrafts.
-export function readDesignNoteWords(scope: string, key: string): string | null {
-  const result = readDesignNoteEntry(scope, key);
-  return result.status === "ok" && result.entry.words !== "" ? result.entry.words : null;
-}
-
-// openDesignNoteEntry reads v2 or falls back read-only to a published legacy
-// plaintext draft without writing on open. A malformed v2 slot stays untouched.
-export function openDesignNoteEntry(
-  scope: string,
-  key: string,
+// openDesignNoteDraft reads the published plaintext slot and any retired bare
+// retry key without writing on open.
+export function openDesignNoteDraft(
+  addressKey: string,
   initialWords: string,
-  legacyDraftKey?: string,
   legacyRetryKey?: string,
 ): { words: string } & DesignNoteStorageState {
   const legacyRetry = legacyRetryKey === undefined ? undefined : readLegacySlot(legacyRetryKey);
-  const current = readDesignNoteEntry(scope, key);
-  if (current.status === "blocked") return { words: initialWords, stored: undefined, legacyRetry };
-  if (current.status === "invalid") return { words: initialWords, stored: undefined, saveProblem: "changed", legacyRetry };
-  if (current.status === "ok") {
-    return { words: current.entry.words, submission: current.entry.submission, stored: current.raw, legacyRetry };
+  const current = readRawSlot(addressKey);
+  if (current.status === "blocked") {
+    return { words: initialWords, stored: undefined, saveProblem: initialWords === "" ? undefined : "storage", legacyRetry };
   }
-  const legacy = legacyDraftKey === undefined ? undefined : readLegacySlot(legacyDraftKey);
-  return legacy !== undefined
-    ? { words: legacy.stored, stored: null, legacy, legacyRetry }
-    : { words: initialWords, stored: null, legacyRetry };
+  if (current.status === "ok") return { words: current.raw, stored: current.raw, legacyRetry };
+  return { words: initialWords, stored: null, legacyRetry };
 }
 
-// editDesignNoteEntry writes deliberate edits only when the slot is empty or
-// still matches what this tab last observed; changing text clears submission ID.
-export function editDesignNoteEntry(
-  scope: string,
-  key: string,
-  previousWords: string,
+// editDesignNoteDraft writes deliberate edits to the published plaintext slot
+// only when the slot is empty or still matches what this tab last observed.
+// It never touches pending-request entries.
+export function editDesignNoteDraft(
+  addressKey: string,
   nextWords: string,
   state: DesignNoteStorageState,
 ): DesignNoteStorageState {
-  const submission = nextWords === previousWords ? state.submission : undefined;
-  const current = readDesignNoteEntry(scope, key);
+  const current = readRawSlot(addressKey);
   if (current.status === "blocked") {
-    return storageState(state, { submission, saveProblem: nextWords === "" ? "clear_storage" : "storage" });
+    return { ...state, saveProblem: nextWords === "" ? "clear_storage" : "storage" };
   }
   if (nextWords === "") {
-    if (current.status === "missing") {
-      const legacy = clearLegacy(state.legacy);
-      return storageState(state, {
-        submission, retiredSubmission: undefined, stored: null, legacy,
-        saveProblem: legacy !== undefined ? "clear_storage" : undefined,
-      });
-    }
-    if (!isSlotOwned(current, state.stored)) return storageState(state, { submission, saveProblem: "clear_changed" });
-    if (!saveStoredValue(key, null)) return storageState(state, { submission, saveProblem: "clear_storage" });
-    const legacy = clearLegacy(state.legacy);
-    return storageState(state, {
-      submission, retiredSubmission: undefined, stored: null, legacy,
-      saveProblem: legacy !== undefined ? "clear_storage" : undefined,
-    });
+    if (current.status === "missing") return { ...state, stored: null, saveProblem: undefined };
+    if (!isSlotOwned(current, state.stored)) return { ...state, saveProblem: "clear_changed" };
+    if (!saveStoredValue(addressKey, null)) return { ...state, saveProblem: "clear_storage" };
+    return { ...state, stored: null, saveProblem: undefined };
   }
-  if (!isSlotOwned(current, state.stored)) return storageState(state, { submission, saveProblem: "changed" });
-  const encoded = encodeEntry(nextWords, submission);
-  if (!saveStoredValue(key, encoded)) return storageState(state, { submission, saveProblem: "storage" });
-  return storageState(state, { submission, retiredSubmission: undefined, stored: encoded, legacy: clearLegacy(state.legacy), saveProblem: undefined });
+  if (!isSlotOwned(current, state.stored)) return { ...state, saveProblem: "changed" };
+  if (!saveStoredValue(addressKey, nextWords)) return { ...state, saveProblem: "storage" };
+  return { ...state, stored: nextWords, saveProblem: undefined };
 }
 
-// beginDesignNoteSubmission reuses the exact ID for (key, words) or allocates a
-// fresh UUID, never reusing an ID bound to different words or a retired settled ID.
-export function beginDesignNoteSubmission(
-  scope: string,
-  key: string,
-  words: string,
-  state: DesignNoteStorageState,
-): { idempotencyKey: string; submittedStored?: string; next: DesignNoteStorageState } {
-  const current = readDesignNoteEntry(scope, key);
-  const storedID = current.status === "ok" && current.entry.words === words
-    && current.entry.submission !== state.retiredSubmission ? current.entry.submission : undefined;
-  const idempotencyKey = state.submission ?? storedID ?? crypto.randomUUID();
-  if (current.status === "ok" && current.entry.words === words && current.entry.submission === idempotencyKey) {
-    return {
-      idempotencyKey,
-      submittedStored: current.raw,
-      next: storageState(state, { submission: idempotencyKey, stored: current.raw, legacy: clearLegacy(state.legacy), saveProblem: undefined }),
-    };
-  }
-  if (!isSlotOwned(current, state.stored)) {
-    return { idempotencyKey, submittedStored: undefined, next: storageState(state, { submission: idempotencyKey }) };
-  }
-  const encoded = encodeEntry(words, idempotencyKey);
-  if (!saveStoredValue(key, encoded)) {
-    return { idempotencyKey, submittedStored: undefined, next: storageState(state, { submission: idempotencyKey }) };
-  }
-  return {
-    idempotencyKey,
-    submittedStored: encoded,
-    next: storageState(state, {
-      submission: idempotencyKey, retiredSubmission: undefined, stored: encoded, legacy: clearLegacy(state.legacy), saveProblem: undefined,
-    }),
-  };
+// clearSavedDesignNoteDraft removes the published plaintext draft only when
+// storage still holds the exact string this tab last observed.
+export function clearSavedDesignNoteDraft(addressKey: string, stored: string | null | undefined): boolean {
+  if (stored === null || stored === undefined) return true;
+  const current = readRawSlot(addressKey);
+  if (current.status === "missing") return true;
+  if (current.status === "ok" && current.raw === stored) return saveStoredValue(addressKey, null);
+  return current.status !== "blocked";
 }
 
-// settleDesignNoteSubmission finishes a confirmed idempotent reply, removing or
-// stripping submission only if storage still holds submittedStored (never writing
-// back into a newly empty, changed, or invalid slot).
-export function settleDesignNoteSubmission(
-  scope: string,
-  key: string,
-  words: string,
-  submittedStored: string | undefined,
-  clearDraft: boolean,
-  legacy?: LegacyDesignNoteSlot,
-  legacyRetry?: LegacyDesignNoteSlot,
-): { stored?: string | null; legacy?: LegacyDesignNoteSlot; legacyRetry?: LegacyDesignNoteSlot; writeFailed: boolean } {
-  let stored: string | null | undefined;
-  let writeFailed = false;
-  if (submittedStored !== undefined) {
-    const current = readDesignNoteEntry(scope, key);
-    if (current.status === "blocked") {
-      writeFailed = true;
-    } else if (current.status === "ok" && current.raw === submittedStored) {
-      const nextRaw = clearDraft || words === "" ? null : encodeEntry(words);
-      if (saveStoredValue(key, nextRaw)) stored = nextRaw;
-      else writeFailed = true;
-    }
-  }
-  return {
-    stored,
-    legacy: clearDraft ? clearLegacy(legacy) : legacy,
-    legacyRetry: clearLegacy(legacyRetry),
-    writeFailed,
-  };
-}
-
-// clearSavedDesignNote removes a sent non-idempotent note (Ask / Inspection)
-// only when its slot still holds the exact string this tab last observed.
-export function clearSavedDesignNote(
-  scope: string,
-  key: string,
-  stored: string | null | undefined,
-  legacy?: LegacyDesignNoteSlot,
-): void {
-  if (stored !== null && stored !== undefined) {
-    const current = readDesignNoteEntry(scope, key);
-    if (current.status === "ok" && current.raw === stored) saveStoredValue(key, null);
-  }
-  clearLegacy(legacy);
-}
-
-// isDesignNoteSavedInStorage reports whether reloading now restores visible words.
-export function isDesignNoteSavedInStorage(
-  scope: string,
-  key: string,
-  words: string,
-  legacy?: LegacyDesignNoteSlot,
-): boolean {
+// isDesignNoteDraftSavedInStorage reports whether reloading now restores visible draft text.
+export function isDesignNoteDraftSavedInStorage(addressKey: string, words: string): boolean {
   if (words === "") return true;
-  const current = readDesignNoteEntry(scope, key);
-  if (current.status === "ok" && current.entry.words === words) return true;
-  if (legacy === undefined) return false;
-  const old = readDesignNoteEntry(scope, legacy.key);
-  return old.status === "ok" && old.entry.words === words;
+  const current = readRawSlot(addressKey);
+  return current.status === "ok" && current.raw === words;
+}
+
+// isDesignNoteAtRisk reports whether closing, switching, or reloading now would
+// lose unsaved draft text or an unconfirmed send whose retry ID is only in memory.
+export function isDesignNoteAtRisk(
+  addressKey: string,
+  words: string,
+  inMemoryPending: readonly PendingDesignNoteAttempt[],
+): boolean {
+  return !isDesignNoteDraftSavedInStorage(addressKey, words) || inMemoryPending.some((attempt) => !attempt.durable);
+}
+
+// pendingAttemptPrefix builds a collision-free namespace for all unresolved
+// attempts of one exact draft address (including revision, target, and replaces).
+export function pendingAttemptPrefix(scope: string, addressKey: string): string {
+  const scopePrefix = draftKey(scope, "");
+  const suffix = addressKey.startsWith(scopePrefix) ? addressKey.slice(scopePrefix.length) : addressKey;
+  return draftKey(scope, PENDING_PREFIX) + JSON.stringify(suffix) + ":";
+}
+
+// pendingAttemptKey names one independently addressable unresolved attempt.
+export function pendingAttemptKey(scope: string, addressKey: string, id: string): string {
+  return pendingAttemptPrefix(scope, addressKey) + id;
+}
+
+// parsePendingAttemptKey decodes a pending-request key back into its exact
+// published addressKey and attempt UUID without reading storage values.
+export function parsePendingAttemptKey(scope: string, key: string): { addressKey: string; id: string } | null {
+  const base = draftKey(scope, PENDING_PREFIX);
+  if (!key.startsWith(base)) return null;
+  const rest = key.slice(base.length);
+  const sep = rest.lastIndexOf(":");
+  if (sep <= 0) return null;
+  const id = rest.slice(sep + 1);
+  if (id === "" || id.includes(":")) return null;
+  try {
+    const suffix: unknown = JSON.parse(rest.slice(0, sep));
+    if (typeof suffix !== "string" || suffix === "") return null;
+    return { addressKey: draftKey(scope, "") + suffix, id };
+  } catch {
+    return null;
+  }
+}
+
+// readPendingDesignNoteAttempts lists every durable unresolved attempt for one
+// exact note address, skipping IDs already retired in memory when removal failed.
+export function readPendingDesignNoteAttempts(
+  scope: string,
+  addressKey: string,
+  retiredIDs?: ReadonlySet<string>,
+): PendingDesignNoteAttempt[] {
+  const prefix = pendingAttemptPrefix(scope, addressKey);
+  const attempts: PendingDesignNoteAttempt[] = [];
+  try {
+    const storage = window.localStorage;
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key === null || !key.startsWith(prefix)) continue;
+      const id = key.slice(prefix.length);
+      if (id === "" || id.includes(":") || retiredIDs?.has(id)) continue;
+      const words = storage.getItem(key);
+      if (words !== null && words !== "") attempts.push({ id, words, durable: true });
+    }
+  } catch {
+    return [];
+  }
+  attempts.sort((a, b) => a.id.localeCompare(b.id));
+  return attempts;
+}
+
+// savePendingDesignNoteAttempt atomically saves one attempt before sending.
+export function savePendingDesignNoteAttempt(scope: string, addressKey: string, id: string, words: string): boolean {
+  return saveStoredValue(pendingAttemptKey(scope, addressKey, id), words);
+}
+
+// removePendingDesignNoteAttempt atomically deletes only this attempt's entry
+// once the server returns a definitive outcome/refusal or the person dismisses it.
+export function removePendingDesignNoteAttempt(scope: string, addressKey: string, id: string): boolean {
+  const key = pendingAttemptKey(scope, addressKey, id);
+  const current = readRawSlot(key);
+  if (current.status === "missing") return true;
+  if (current.status === "blocked") return false;
+  return saveStoredValue(key, null);
+}
+
+// removePendingAttemptKeyIfUnchanged deletes one explicit pending-request key
+// from EarlierCorrectionDrafts only when it still holds the displayed text.
+export function removePendingAttemptKeyIfUnchanged(key: string, expectedWords: string): boolean {
+  const current = readRawSlot(key);
+  if (current.status === "missing") return true;
+  if (current.status === "blocked") return false;
+  if (current.raw !== expectedWords) return true;
+  return saveStoredValue(key, null);
+}
+
+// clearLegacyRetrySlot removes a retired bare retry ID only if unchanged.
+export function clearLegacyRetrySlot(slot?: LegacyDesignNoteSlot): LegacyDesignNoteSlot | undefined {
+  if (slot === undefined) return undefined;
+  try {
+    if (window.localStorage.getItem(slot.key) === slot.stored) {
+      return saveStoredValue(slot.key, null) ? undefined : slot;
+    }
+    return undefined;
+  } catch {
+    return slot;
+  }
 }
 
 // designNoteSaveNotice formats non-blocking status text when browser storage
-// diverged, failed, or holds a retired bare retry ID from a previous version.
+// diverged, failed, holds an unbacked in-tab send, or holds a retired retry ID.
 export function designNoteSaveNotice(
-  note: Pick<DesignNoteStorageState, "saveProblem" | "legacyRetry"> & { readonly context: DesignNoteContext; readonly words: string },
+  note: Pick<DesignNoteStorageState, "saveProblem" | "legacyRetry"> & {
+    readonly context: DesignNoteContext;
+    readonly words: string;
+    readonly pendingAttempts?: readonly PendingDesignNoteAttempt[];
+  },
 ): string | undefined {
   const parts: string[] = [];
   if (note.saveProblem === "changed" && note.words !== "") {
@@ -282,6 +263,10 @@ export function designNoteSaveNotice(
       ? "This browser couldn’t clear the saved draft, so it may return when you reopen."
       : "This browser couldn’t save these words. Copy them before leaving.");
   }
+  if (note.pendingAttempts?.some((attempt) => !attempt.durable && attempt.words === note.words)) {
+    const noun = note.context.kind === "correction" ? "correction" : "request";
+    parts.push(`Your earlier ${noun} wasn’t confirmed and isn’t saved in this browser. Retry in this tab without reloading.`);
+  }
   if (note.legacyRetry !== undefined) {
     parts.push(note.context.kind === "correction"
       ? "An earlier correction from a previous version may already have been saved. Check saved corrections before saving again."
@@ -290,54 +275,20 @@ export function designNoteSaveNotice(
   return parts.length === 0 ? undefined : parts.join(" ");
 }
 
-function isSlotOwned(current: DesignNoteReadResult, stored: string | null | undefined): boolean {
+function readRawSlot(key: string): RawReadResult {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw === null ? { status: "missing" } : { status: "ok", raw };
+  } catch {
+    return { status: "blocked" };
+  }
+}
+
+function isSlotOwned(current: RawReadResult, stored: string | null | undefined): boolean {
   return current.status === "missing" || (current.status === "ok" && current.raw === stored);
 }
 
-function encodeEntry(words: string, submission?: string): string {
-  return JSON.stringify(submission === undefined ? { words } : { words, submission });
-}
-
-function storageState(state: DesignNoteStorageState, patch: Partial<DesignNoteStorageState>): DesignNoteStorageState {
-  return {
-    submission: "submission" in patch ? patch.submission : state.submission,
-    retiredSubmission: "retiredSubmission" in patch ? patch.retiredSubmission : state.retiredSubmission,
-    stored: "stored" in patch ? patch.stored : state.stored,
-    legacy: "legacy" in patch ? patch.legacy : state.legacy,
-    legacyRetry: "legacyRetry" in patch ? patch.legacyRetry : state.legacyRetry,
-    saveProblem: "saveProblem" in patch ? patch.saveProblem : state.saveProblem,
-  };
-}
-
-function decodeVersionedEntry(raw: string): StoredDesignNoteEntry | null {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed === null || typeof parsed !== "object" || !("words" in parsed) || typeof parsed.words !== "string") return null;
-    const submission = "submission" in parsed ? parsed.submission : undefined;
-    if (submission !== undefined && (typeof submission !== "string" || submission === "")) return null;
-    return submission === undefined ? { words: parsed.words } : { words: parsed.words, submission };
-  } catch {
-    return null;
-  }
-}
-
 function readLegacySlot(key: string): LegacyDesignNoteSlot | undefined {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw === null ? undefined : { key, stored: raw };
-  } catch {
-    return undefined;
-  }
-}
-
-function clearLegacy(slot?: LegacyDesignNoteSlot): LegacyDesignNoteSlot | undefined {
-  if (slot === undefined) return undefined;
-  try {
-    if (window.localStorage.getItem(slot.key) === slot.stored) {
-      return saveStoredValue(slot.key, null) ? undefined : slot;
-    }
-    return undefined;
-  } catch {
-    return slot;
-  }
+  const current = readRawSlot(key);
+  return current.status === "ok" ? { key, stored: current.raw } : undefined;
 }

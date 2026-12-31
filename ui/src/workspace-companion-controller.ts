@@ -1,22 +1,29 @@
 // Companion dialogs and drawers controller: inline Live Trial reads/actions,
 // Design Notes/Updates, Editable Path, Support & Reference.
 import type {
-  BriefCorrection, DesignUpdate, LiveTargetStatus, ModelConnection, Operations, TraceSpan,
+  LiveTargetStatus, ModelConnection, Operations, TraceSpan,
 } from "./types";
 import type { LiveTrialDraft, TrialModelDraft } from "./features/verdict/live-trial-panel";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
-import { briefCorrectionSubject, correctionDraftKey } from "./domain/corrections";
+import { briefCorrectionSubject } from "./domain/corrections";
 import {
-  beginDesignNoteSubmission, clearSavedDesignNote, designNoteStorageKey, editDesignNoteEntry,
-  isDesignNoteSavedInStorage, legacyPublishedRetryKey, openDesignNoteEntry, settleDesignNoteSubmission,
+  canSubmitDesignNote, describeBriefCorrectionReply, describeChangeRequestReply, designNoteAddressKey,
+  isIdempotentDesignNote, type SettledNoteReply,
+} from "./domain/design-note";
+import {
+  clearLegacyRetrySlot, clearSavedDesignNoteDraft, editDesignNoteDraft, isDesignNoteAtRisk,
+  isDesignNoteDraftSavedInStorage, legacyPublishedRetryKey, openDesignNoteDraft, pendingAttemptPrefix,
+  readPendingDesignNoteAttempts, removePendingDesignNoteAttempt, savePendingDesignNoteAttempt,
+  type PendingDesignNoteAttempt,
 } from "./domain/design-note-storage";
+import { replyUnconfirmed } from "./transport";
 import {
   sameDiagram, type ArrangedDiagram, type DiagramLayoutDraft, type DiagramLayoutEditor, type DrawnArrangement,
   type LayoutRefusal,
 } from "./domain/diagram-layout-draft";
 import { keepDiagramLayouts } from "./domain/diagram-layout-storage";
-import { designChangeSubject, proposalQuestionDraftKey, rememberProposalQuestion, type ProposalFeedbackSubject } from "./domain/proposal-feedback";
-import { workspaceURL, type DesignPosition } from "./domain/journey";
+import { designChangeSubject, rememberProposalQuestion, type ProposalFeedbackSubject } from "./domain/proposal-feedback";
+import { workspaceURL } from "./domain/journey";
 import type { DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
 import type { AgentsController } from "./workspace-agents-controller";
 import { canFocusCopyRecovery, writeClipboardText } from "./ui";
@@ -32,69 +39,6 @@ export interface CompanionControllerHost {
   readError: () => string | null;
   announceStatus: (text: string) => void;
   agents: Pick<AgentsController, "openChannel" | "rememberAcceptedMessage">;
-}
-
-interface SettledNoteReply {
-  // active is true while the server holds an active correction or update from this submission.
-  active: boolean;
-  // clearDraft is true when the submitted words were queued or already addressed;
-  // withdrawn, replaced, and not-applied replays keep unsent words so the person
-  // can send a new request explicitly or edit them first.
-  clearDraft: boolean;
-  announcement: string;
-  inlineError: string | null;
-  errorHint?: string;
-}
-
-// describeChangeRequestReply maps the actual DesignUpdate status returned by
-// submit_design_change_request to truthful UI state so a terminal replay never
-// announces new work or drops unsent words.
-function describeChangeRequestReply(status: DesignUpdate["status"]): SettledNoteReply {
-  switch (status.state) {
-    case "pending":
-    case "applying":
-      return { active: true, clearDraft: true, announcement: "Change request sent to the Architect.", inlineError: null };
-    case "needs_attention":
-      return { active: true, clearDraft: true, announcement: "Your change request needs attention in History.", inlineError: null };
-    case "applied":
-      return { active: false, clearDraft: true, announcement: "This earlier change request was already included in a newer proposal.", inlineError: null };
-    case "cancelled": {
-      const statusText = "That earlier request was withdrawn in History.";
-      const hint = "Choose Send change request again to send a new request.";
-      return { active: false, clearDraft: false, announcement: `${statusText} ${hint}`, inlineError: statusText, errorHint: hint };
-    }
-    case "not_applied": {
-      const statusText = "That earlier request was closed without being applied in History.";
-      const hint = "Choose Send change request again to send a new request.";
-      return { active: false, clearDraft: false, announcement: `${statusText} ${hint}`, inlineError: statusText, errorHint: hint };
-    }
-  }
-}
-
-// describeBriefCorrectionReply maps the actual BriefCorrection disposition
-// returned by submit_brief_correction so replaying a withdrawn or replaced
-// correction keeps unsent words and requires an explicit new save.
-function describeBriefCorrectionReply(disposition: BriefCorrection["disposition"], replacing: boolean): SettledNoteReply {
-  const retryAction = replacing ? "Save replacement" : "Save correction";
-  switch (disposition.type) {
-    case "pending":
-    case "clarification_requested":
-      return { active: true, clearDraft: true, announcement: "Correction saved.", inlineError: null };
-    case "already_covered":
-    case "reworded":
-    case "outcome_removed":
-      return { active: false, clearDraft: true, announcement: "This earlier correction was already addressed.", inlineError: null };
-    case "withdrawn": {
-      const statusText = "That earlier correction was withdrawn.";
-      const hint = `Choose ${retryAction} again to send a new correction.`;
-      return { active: false, clearDraft: false, announcement: `${statusText} ${hint}`, inlineError: statusText, errorHint: hint };
-    }
-    case "replaced": {
-      const statusText = "That earlier correction was replaced.";
-      const hint = `Choose ${retryAction} again to send a new correction.`;
-      return { active: false, clearDraft: false, announcement: `${statusText} ${hint}`, inlineError: statusText, errorHint: hint };
-    }
-  }
 }
 
 function modelDraftMatchesPayload(
@@ -144,6 +88,57 @@ export function createCompanionController(host: CompanionControllerHost) {
   const layouts = keepDiagramLayouts(host.draftScope);
   // refusedSaves counts the layout saves the server refused.
   let refusedSaves = 0;
+  // inMemoryPendingByKey retains unconfirmed sends that could not be written to
+  // browser storage after the person chose Send anyway, so in-tab retries still
+  // reuse the same UUID and leaving/switching still warns.
+  const inMemoryPendingByKey = new Map<string, PendingDesignNoteAttempt[]>();
+  // retiredIDsByKey tracks settled IDs whose storage removal failed so they are
+  // never shown again or reused for a deliberate new send.
+  const retiredIDsByKey = new Map<string, Set<string>>();
+  // noteOpenSeq and noteSendSeq isolate each open editor and send so a late
+  // retry reply can never dismiss, clear, or unset busy state for a newer note.
+  let noteOpenSeq = 0;
+  let noteSendSeq = 0;
+
+  function inMemoryPendingFor(key: string): readonly PendingDesignNoteAttempt[] {
+    return inMemoryPendingByKey.get(key) ?? [];
+  }
+
+  function rememberInMemoryAttempt(key: string, attempt: PendingDesignNoteAttempt) {
+    const list = inMemoryPendingByKey.get(key) ?? [];
+    if (!list.some((item) => item.id === attempt.id)) {
+      inMemoryPendingByKey.set(key, [...list, attempt]);
+    }
+  }
+
+  function forgetInMemoryAttempt(key: string, id: string) {
+    const list = inMemoryPendingByKey.get(key);
+    if (list === undefined) return;
+    const next = list.filter((item) => item.id !== id);
+    if (next.length === 0) inMemoryPendingByKey.delete(key);
+    else inMemoryPendingByKey.set(key, next);
+  }
+
+  function retireAttemptID(key: string, id: string) {
+    let set = retiredIDsByKey.get(key);
+    if (set === undefined) {
+      set = new Set();
+      retiredIDsByKey.set(key, set);
+    }
+    set.add(id);
+  }
+
+  function pendingAttemptsFor(key: string, context: DesignNoteContext): PendingDesignNoteAttempt[] {
+    if (!isIdempotentDesignNote(context)) return [];
+    const retired = retiredIDsByKey.get(key);
+    const durable = readPendingDesignNoteAttempts(host.draftScope, key, retired);
+    const seen = new Set(durable.map((item) => item.id));
+    const merged = [...durable];
+    for (const item of inMemoryPendingFor(key)) {
+      if (!seen.has(item.id) && !retired?.has(item.id)) merged.push(item);
+    }
+    return merged;
+  }
 
   // clearLayoutSession forgets a save whose answer can no longer arrive. The
   // arrangements stay, with the conflicts that can name another version.
@@ -248,117 +243,167 @@ export function createCompanionController(host: CompanionControllerHost) {
     return updated.ok;
   }
 
-  // openDesignNote opens the note editor for one subject without writing to
-  // browser storage. A v2 stored draft wins; otherwise a published legacy
-  // plaintext draft or initialWords starts the editor.
-  function openDesignNote(changeID: string, subject: string, context: DesignNoteContext, initialWords = "") {
-    let legacyKey: string;
-    switch (context.kind) {
-      case "correction":
-        legacyKey = correctionDraftKey(host.draftScope, changeID, context.version, context.target);
-        if (context.replaces !== undefined) legacyKey += ":" + JSON.stringify(context.replaces);
-        break;
-      case "proposal_feedback":
-        legacyKey = context.mode === "ask"
-          ? proposalQuestionDraftKey(host.draftScope, { changeID, revision: context.revision, target: context.target, location: context.location })
-          : correctionDraftKey(host.draftScope, changeID, { kind: "proposal", revision: context.revision }, context.target);
-        break;
-      case "inspection": {
-        // Preserve the existing draft key when the sent reference gains a saved version, section, or type.
-        const { position } = context;
-        const design: DesignPosition = position.kind === "document" ? { kind: "document", file: position.file } :
-          { kind: "contracts", serviceKey: position.serviceKey, exposure: position.exposure };
-        const location = workspaceURL({ kind: "change", id: changeID, proposal: {
-          revision: context.revision, saved: context.saved, design,
-        } });
-        legacyKey = draftKey(host.draftScope, "design-note:") + location + ":" +
-          (position.kind === "document" ? subject.trim() : subject);
-        break;
-      }
+  // openDesignNote opens the note editor at its published plaintext key without
+  // writing to browser storage. If another open note has unsaved words or an
+  // unconfirmed in-tab-only send, it opens the copy-or-discard guard first.
+  function openDesignNote(changeID: string, subject: string, context: DesignNoteContext, initialWords = ""): boolean {
+    if (state.sendingDesignNote) return false;
+    const key = designNoteAddressKey(host.draftScope, changeID, subject, context);
+    const current = state.designNote;
+    if (current !== null && current.key !== key &&
+      isDesignNoteAtRisk(current.key, current.words, inMemoryPendingFor(current.key))) {
+      state.designNote = {
+        ...current, closingUnsaved: true, unbackedConfirm: undefined,
+        pendingOpen: { changeID, subject, context, initialWords },
+        closePromptTick: (current.closePromptTick ?? 0) + 1,
+      };
+      host.render();
+      return false;
     }
-    const key = designNoteStorageKey(host.draftScope, legacyKey);
-    const legacyRetryKey = legacyPublishedRetryKey(host.draftScope, context, legacyKey);
-    const opened = openDesignNoteEntry(host.draftScope, key, initialWords, legacyKey, legacyRetryKey);
+    const legacyRetryKey = legacyPublishedRetryKey(host.draftScope, context, key);
+    const opened = openDesignNoteDraft(key, initialWords, legacyRetryKey);
+    const pendingAttempts = pendingAttemptsFor(key, context);
+    noteOpenSeq++;
     state.designNote = {
       key, changeID, subject, words: opened.words, error: null, context,
-      submission: opened.submission, retiredSubmission: opened.retiredSubmission, stored: opened.stored,
-      legacy: opened.legacy, legacyRetry: opened.legacyRetry, saveProblem: opened.saveProblem,
+      stored: opened.stored, legacyRetry: opened.legacyRetry, saveProblem: opened.saveProblem,
+      pendingAttempts,
     };
     host.render();
+    return true;
   }
 
   function draftDesignNote(words: string) {
     const note = state.designNote;
     if (note === null) return;
-    const updated = editDesignNoteEntry(host.draftScope, note.key, note.words, words, note);
+    const updated = editDesignNoteDraft(note.key, words, note);
     const edited = words !== note.words;
     state.designNote = {
-      ...note, ...updated, words, closingUnsaved: false,
+      ...note, ...updated, words, closingUnsaved: false, pendingOpen: undefined, unbackedConfirm: undefined,
       error: edited ? null : note.error,
       errorHint: edited ? undefined : note.errorHint,
     };
     host.render();
   }
 
-  // closeDesignNote closes immediately when visible words are empty or saved in
-  // browser storage. Otherwise the first close opens the inline copy-or-close guard.
-  function closeDesignNote(action?: "confirm" | "keep") {
+  // closeDesignNote closes immediately when visible words are saved and no
+  // unconfirmed in-tab-only send is at risk. Otherwise the first close opens
+  // the copy-or-close guard; confirming a pending switch opens that editor next.
+  function closeDesignNote(action?: "confirm" | "keep"): boolean {
     const note = state.designNote;
-    if (note === null) return;
+    if (note === null) return true;
+    if (state.sendingDesignNote) return false;
     if (action === "keep") {
-      state.designNote = { ...note, closingUnsaved: false };
+      state.designNote = { ...note, closingUnsaved: false, pendingOpen: undefined, unbackedConfirm: undefined };
       host.render();
-      return;
+      return false;
     }
-    if (action !== "confirm" && !isDesignNoteSavedInStorage(host.draftScope, note.key, note.words, note.legacy)) {
-      state.designNote = { ...note, closingUnsaved: true };
+    if (action !== "confirm" && isDesignNoteAtRisk(note.key, note.words, inMemoryPendingFor(note.key))) {
+      state.designNote = {
+        ...note, closingUnsaved: true, pendingOpen: undefined, unbackedConfirm: undefined,
+        closePromptTick: (note.closePromptTick ?? 0) + 1,
+      };
       host.render();
-      return;
+      return false;
     }
+    const next = action === "confirm" ? note.pendingOpen : undefined;
+    noteOpenSeq++;
     state.designNote = null;
+    if (next !== undefined) return openDesignNote(next.changeID, next.subject, next.context, next.initialWords);
+    host.render();
+    return true;
+  }
+
+  // cancelUnbackedSend dismisses the storage-blocked send confirmation without sending.
+  function cancelUnbackedSend() {
+    const note = state.designNote;
+    if (note === null || note.unbackedConfirm === undefined) return;
+    state.designNote = { ...note, unbackedConfirm: undefined };
     host.render();
   }
 
-  // A reload can reopen the note's words only from its own design address.
-  function designNoteTextAtRisk(): string {
+  // dismissPendingDesignNoteAttempt retires one explicit unconfirmed attempt
+  // after the person checked History or saved corrections, leaving the current
+  // draft and any other pending attempts untouched.
+  function dismissPendingDesignNoteAttempt(attempt: PendingDesignNoteAttempt) {
     const note = state.designNote;
-    return note === null || isDesignNoteSavedInStorage(host.draftScope, note.key, note.words, note.legacy) ? "" : note.words;
+    if (note === null || state.sendingDesignNote) return;
+    const removed = settleAttempt(note.key, attempt);
+    const remaining = pendingAttemptsFor(note.key, note.context);
+    state.designNote = {
+      ...note, pendingAttempts: remaining,
+      saveProblem: !removed ? "storage" : note.saveProblem,
+    };
+    host.render();
+  }
+
+  // A reload can lose unsaved words or any unconfirmed in-tab-only send.
+  function designNoteTextAtRisk(): string {
+    const parts: string[] = [];
+    const note = state.designNote;
+    if (note !== null && note.words !== "" && !isDesignNoteDraftSavedInStorage(note.key, note.words)) {
+      parts.push(note.words);
+    }
+    for (const attempts of inMemoryPendingByKey.values()) {
+      for (const attempt of attempts) {
+        if (!attempt.durable && !parts.includes(attempt.words)) parts.push(attempt.words);
+      }
+    }
+    return parts.join("\n\n");
   }
 
   // designNoteStorageChanged marks an open note conflicted when another tab
-  // changes or clears its slot so the person sees the notice immediately.
-  function designNoteStorageChanged(key: string | null) {
+  // edits or clears its plaintext draft, and refreshes live pending attempts.
+  function designNoteStorageChanged(changedKey: string | null) {
     const note = state.designNote;
     if (note === null) return;
-    if (key !== null && key !== note.key && key !== note.legacy?.key) return;
-    if (note.words !== "" && !isDesignNoteSavedInStorage(host.draftScope, note.key, note.words, note.legacy)) {
-      if (note.saveProblem !== "changed") {
-        state.designNote = { ...note, saveProblem: "changed" };
-        host.render();
+    let next = note;
+    if (changedKey === null || changedKey === note.key) {
+      if (note.words !== "" && !isDesignNoteDraftSavedInStorage(note.key, note.words) && note.saveProblem !== "changed") {
+        next = { ...next, saveProblem: "changed" };
       }
     }
+    if (isIdempotentDesignNote(note.context) &&
+      (changedKey === null || changedKey.startsWith(pendingAttemptPrefix(host.draftScope, note.key)))) {
+      const refreshed = pendingAttemptsFor(note.key, note.context);
+      const prev = note.pendingAttempts ?? [];
+      if (refreshed.length !== prev.length || refreshed.some((item, i) =>
+        item.id !== prev[i]?.id || item.words !== prev[i]?.words || item.durable !== prev[i]?.durable)) {
+        next = { ...next, pendingAttempts: refreshed };
+      }
+    }
+    if (next !== note) {
+      state.designNote = next;
+      host.render();
+    }
   }
 
-  // sameInFlightNote matches the active editor even if a background storage
-  // event updated saveProblem while sending, while returning false if the
-  // person edited text or opened another note.
-  function sameInFlightNote(current: DesignNoteDraft | null, sent: DesignNoteDraft): current is DesignNoteDraft {
-    return current !== null && current.key === sent.key &&
-      current.words === sent.words && current.submission === sent.submission;
+  // sameInFlightNote matches only the same open editor session and words so a
+  // late reply can never dismiss or overwrite a newer note, even on the same key.
+  function sameInFlightNote(current: DesignNoteDraft | null, sent: DesignNoteDraft, openSeq: number): boolean {
+    return openSeq === noteOpenSeq && current !== null && current.key === sent.key && current.words === sent.words;
   }
 
-  async function sendDesignNote() {
+  async function sendDesignNote(options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean }): Promise<string | undefined> {
     const note = state.designNote;
-    if (note === null || note.words.trim() === "" || state.sendingDesignNote || !host.canAct()) return;
+    if (note === null || !canSubmitDesignNote({
+      words: options?.attempt?.words ?? note.words,
+      saving: state.sendingDesignNote,
+      available: host.canAct(),
+      closingUnsaved: note.closingUnsaved,
+      unbackedConfirm: note.unbackedConfirm,
+      allowUnbacked: options?.allowUnbacked,
+    })) return undefined;
     const context = note.context;
     if (context.kind === "correction") {
-      return saveBriefCorrection(note, context);
+      return sendIdempotentDesignNote(note, context, options);
     }
     if (context.kind === "proposal_feedback" && context.mode === "request") {
-      await sendProposalRequest(note, { changeID: note.changeID, revision: context.revision, target: context.target });
-      return;
+      return sendIdempotentDesignNote(note, context, options);
     }
-    const sendingNote: DesignNoteDraft = { ...note, error: null, errorHint: undefined, closingUnsaved: false };
+    const openSeq = noteOpenSeq;
+    const sendSeq = ++noteSendSeq;
+    const sendingNote: DesignNoteDraft = { ...note, error: null, errorHint: undefined, closingUnsaved: false, pendingOpen: undefined };
     state.designNote = sendingNote;
     state.sendingDesignNote = true;
     host.render();
@@ -374,10 +419,13 @@ export function createCompanionController(host: CompanionControllerHost) {
       context: { type: "design_note", value: reference },
       attachments: [],
     });
-    state.sendingDesignNote = false;
+    if (sendSeq === noteSendSeq) state.sendingDesignNote = false;
     if (result.ok) {
-      clearSavedDesignNote(host.draftScope, sendingNote.key, sendingNote.stored, sendingNote.legacy);
-      if (sameInFlightNote(state.designNote, sendingNote)) state.designNote = null;
+      if (openSeq === noteOpenSeq) clearSavedDesignNoteDraft(sendingNote.key, sendingNote.stored);
+      if (sameInFlightNote(state.designNote, sendingNote, openSeq)) {
+        noteOpenSeq++;
+        state.designNote = null;
+      }
       host.announceStatus("Question sent to the Architect.");
       if (context.kind === "proposal_feedback") {
         rememberProposalQuestion(host.draftScope, context.team, {
@@ -386,94 +434,188 @@ export function createCompanionController(host: CompanionControllerHost) {
         host.agents.rememberAcceptedMessage(result.result);
         void host.refresh();
       } else host.agents.openChannel();
-    } else if (sameInFlightNote(state.designNote, sendingNote)) {
+    } else if (state.designNote !== null && sameInFlightNote(state.designNote, sendingNote, openSeq)) {
       state.designNote = { ...state.designNote, error: result.message, errorHint: undefined };
     }
     host.render();
+    return undefined;
   }
 
-  // saveBriefCorrection keeps the exact text and submission ID until Highbay confirms the saved correction.
-  async function saveBriefCorrection(note: DesignNoteDraft, context: Extract<DesignNoteContext, { kind: "correction" }>) {
-    const started = beginDesignNoteSubmission(host.draftScope, note.key, note.words, note);
-    const sendingNote: DesignNoteDraft = { ...note, ...started.next, error: null, errorHint: undefined, closingUnsaved: false };
+  // sendIdempotentDesignNote persists an independent per-attempt retry entry
+  // before sending, deletes only that entry on definitive server resolution or
+  // definitive refusal, and never overwrites or dismisses newer edits.
+  async function sendIdempotentDesignNote(
+    note: DesignNoteDraft,
+    context: Extract<DesignNoteContext, { kind: "correction" }> | Extract<DesignNoteContext, { kind: "proposal_feedback"; mode: "request" }>,
+    options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean },
+  ): Promise<string | undefined> {
+    const proposalTarget = context.kind === "proposal_feedback" ? designChangeSubject(context.target) : undefined;
+    if (context.kind === "proposal_feedback" && proposalTarget === undefined) return undefined;
+
+    let attempt: PendingDesignNoteAttempt;
+    if (options?.attempt !== undefined) {
+      attempt = options.attempt;
+    } else if (options?.allowUnbacked && note.unbackedConfirm !== undefined) {
+      attempt = { id: note.unbackedConfirm.id, words: note.unbackedConfirm.words, durable: false };
+      rememberInMemoryAttempt(note.key, attempt);
+    } else {
+      const liveAttempts = pendingAttemptsFor(note.key, context);
+      const matching = liveAttempts.find((item) => item.words === note.words);
+      if (matching !== undefined) {
+        attempt = matching;
+      } else {
+        const id = crypto.randomUUID();
+        if (!savePendingDesignNoteAttempt(host.draftScope, note.key, id, note.words)) {
+          state.designNote = {
+            ...note, pendingAttempts: liveAttempts, unbackedConfirm: { id, words: note.words },
+            error: null, errorHint: undefined, closePromptTick: (note.closePromptTick ?? 0) + 1,
+          };
+          host.render();
+          return undefined;
+        }
+        attempt = { id, words: note.words, durable: true };
+      }
+    }
+
+    const openSeq = noteOpenSeq;
+    const sendSeq = ++noteSendSeq;
+    const retryingOtherText = attempt.words !== note.words;
+    const sendingNote: DesignNoteDraft = {
+      ...note, error: null, errorHint: undefined, closingUnsaved: false, pendingOpen: undefined,
+      unbackedConfirm: undefined, pendingAttempts: pendingAttemptsFor(note.key, context),
+    };
     state.designNote = sendingNote;
     state.sendingDesignNote = true;
     host.render();
-    const result = await host.request("submit_brief_correction", {
-      change_id: sendingNote.changeID, outcomes_revision: context.version.revision, subject: briefCorrectionSubject(context.target),
-      text: sendingNote.words, idempotency_key: started.idempotencyKey, replaces: context.replaces,
-    });
-    state.sendingDesignNote = false;
+
     let savedID: string | undefined;
-    if (result.ok) {
-      const outcome = describeBriefCorrectionReply(result.result.disposition, context.replaces !== undefined);
-      const settled = settleDesignNoteSubmission(
-        host.draftScope, sendingNote.key, sendingNote.words, started.submittedStored, outcome.clearDraft,
-        sendingNote.legacy, sendingNote.legacyRetry,
-      );
-      if (sameInFlightNote(state.designNote, sendingNote)) {
-        const unsaved = !outcome.clearDraft && sendingNote.words !== "" &&
-          !isDesignNoteSavedInStorage(host.draftScope, sendingNote.key, sendingNote.words, settled.legacy);
-        state.designNote = outcome.clearDraft ? null : {
-          ...state.designNote, submission: undefined,
-          retiredSubmission: settled.writeFailed ? started.idempotencyKey : state.designNote.retiredSubmission,
-          stored: settled.stored !== undefined ? settled.stored : state.designNote.stored,
-          legacy: settled.legacy, legacyRetry: settled.legacyRetry,
-          saveProblem: settled.writeFailed ? "storage" : state.designNote.saveProblem ?? (unsaved ? "changed" : undefined),
-          error: outcome.inlineError, errorHint: outcome.errorHint,
-        };
+    if (context.kind === "correction") {
+      const result = await host.request("submit_brief_correction", {
+        change_id: sendingNote.changeID, outcomes_revision: context.version.revision,
+        subject: briefCorrectionSubject(context.target), text: attempt.words,
+        idempotency_key: attempt.id, replaces: context.replaces,
+      });
+      if (sendSeq === noteSendSeq) state.sendingDesignNote = false;
+      if (result.ok) {
+        const removed = settleAttempt(sendingNote.key, attempt);
+        const legacyRetry = clearLegacyRetrySlot(sendingNote.legacyRetry);
+        const outcome = describeBriefCorrectionReply(result.result.disposition, context.replaces !== undefined);
+        applySettledOutcome(sendingNote, context, attempt, outcome, retryingOtherText, removed, legacyRetry, openSeq);
+        host.announceStatus(retryingOtherText ? `Earlier correction: ${outcome.announcement}` : outcome.announcement);
+        if (await host.refresh() && outcome.active) savedID = result.result.correction_id;
+      } else {
+        applyFailedOutcome(sendingNote, context, attempt, result, "saved corrections", openSeq);
+        if (result.status === 409) await host.refresh();
       }
-      host.announceStatus(outcome.announcement);
-      if (await host.refresh() && outcome.active) savedID = result.result.correction_id;
     } else {
-      if (sameInFlightNote(state.designNote, sendingNote)) state.designNote = { ...state.designNote, error: result.message, errorHint: undefined };
-      if (result.status === 409) await host.refresh();
+      const subject: ProposalFeedbackSubject = { changeID: note.changeID, revision: context.revision, target: context.target };
+      const result = await host.request("submit_design_change_request", {
+        change_id: subject.changeID, request_revision: subject.revision,
+        subject: proposalTarget!, text: attempt.words, idempotency_key: attempt.id,
+      });
+      if (sendSeq === noteSendSeq) state.sendingDesignNote = false;
+      if (result.ok) {
+        const removed = settleAttempt(sendingNote.key, attempt);
+        const legacyRetry = clearLegacyRetrySlot(sendingNote.legacyRetry);
+        const outcome = describeChangeRequestReply(result.result.status);
+        applySettledOutcome(sendingNote, context, attempt, outcome, retryingOtherText, removed, legacyRetry, openSeq);
+        if (outcome.active) state.sentProposalRequest = { subject, updateID: result.result.update_id };
+        host.announceStatus(retryingOtherText ? `Earlier request: ${outcome.announcement}` : outcome.announcement);
+        await host.refresh();
+      } else {
+        applyFailedOutcome(sendingNote, context, attempt, result, "History", openSeq);
+        if (result.status === 409) await host.refresh();
+      }
     }
     host.render();
     return savedID;
   }
 
-  // sendProposalRequest keeps one submission ID tied to the exact subject and
-  // words until the project server returns a confirmed response.
-  async function sendProposalRequest(note: DesignNoteDraft, subject: ProposalFeedbackSubject) {
-    const target = designChangeSubject(subject.target);
-    if (target === undefined) return;
-    const started = beginDesignNoteSubmission(host.draftScope, note.key, note.words, note);
-    const sendingNote: DesignNoteDraft = { ...note, ...started.next, error: null, errorHint: undefined, closingUnsaved: false };
-    state.designNote = sendingNote;
-    state.sendingDesignNote = true;
-    host.render();
-    const result = await host.request("submit_design_change_request", {
-      change_id: subject.changeID, request_revision: subject.revision, subject: target,
-      text: sendingNote.words, idempotency_key: started.idempotencyKey,
-    });
-    state.sendingDesignNote = false;
-    if (result.ok) {
-      const outcome = describeChangeRequestReply(result.result.status);
-      const settled = settleDesignNoteSubmission(
-        host.draftScope, sendingNote.key, sendingNote.words, started.submittedStored, outcome.clearDraft,
-        sendingNote.legacy, sendingNote.legacyRetry,
-      );
-      if (sameInFlightNote(state.designNote, sendingNote)) {
-        const unsaved = !outcome.clearDraft && sendingNote.words !== "" &&
-          !isDesignNoteSavedInStorage(host.draftScope, sendingNote.key, sendingNote.words, settled.legacy);
-        state.designNote = outcome.clearDraft ? null : {
-          ...state.designNote, submission: undefined,
-          retiredSubmission: settled.writeFailed ? started.idempotencyKey : state.designNote.retiredSubmission,
-          stored: settled.stored !== undefined ? settled.stored : state.designNote.stored,
-          legacy: settled.legacy, legacyRetry: settled.legacyRetry,
-          saveProblem: settled.writeFailed ? "storage" : state.designNote.saveProblem ?? (unsaved ? "changed" : undefined),
-          error: outcome.inlineError, errorHint: outcome.errorHint,
+  function settleAttempt(key: string, attempt: PendingDesignNoteAttempt): boolean {
+    forgetInMemoryAttempt(key, attempt.id);
+    if (!attempt.durable) return true;
+    const removed = removePendingDesignNoteAttempt(host.draftScope, key, attempt.id);
+    if (!removed) retireAttemptID(key, attempt.id);
+    return removed;
+  }
+
+  function applySettledOutcome(
+    sendingNote: DesignNoteDraft,
+    context: DesignNoteContext,
+    attempt: PendingDesignNoteAttempt,
+    outcome: SettledNoteReply,
+    retryingOtherText: boolean,
+    removed: boolean,
+    legacyRetry: DesignNoteDraft["legacyRetry"],
+    openSeq: number,
+  ) {
+    const remaining = pendingAttemptsFor(sendingNote.key, context);
+    const current = state.designNote;
+    if (current === null || !sameInFlightNote(current, sendingNote, openSeq)) {
+      // A newer note opened or edits changed mid-flight: never dismiss or clear it,
+      // and refresh pendingAttempts if the open note shares this address.
+      if (current !== null && current.key === sendingNote.key) {
+        state.designNote = { ...current, pendingAttempts: remaining, legacyRetry };
+      }
+      return;
+    }
+    const preserveCurrentDraft = retryingOtherText || attempt.words !== current.words;
+    if (!preserveCurrentDraft && outcome.clearDraft) {
+      clearSavedDesignNoteDraft(sendingNote.key, sendingNote.stored);
+    }
+    if (preserveCurrentDraft) {
+      // Never overwrite or dismiss the person's current edits when retrying a different original attempt.
+      state.designNote = {
+        ...current, pendingAttempts: remaining, legacyRetry,
+        error: outcome.clearDraft ? null : outcome.inlineError,
+        errorHint: undefined,
+      };
+      return;
+    }
+    if (outcome.clearDraft) {
+      if (remaining.length === 0) {
+        noteOpenSeq++;
+        state.designNote = null;
+      } else {
+        // Re-read the plaintext draft so another tab's newer wording stays visible alongside remaining attempts.
+        const reloaded = openDesignNoteDraft(sendingNote.key, "", legacyRetry?.key);
+        state.designNote = {
+          ...current, words: reloaded.words, stored: reloaded.stored, pendingAttempts: remaining, legacyRetry,
+          saveProblem: reloaded.saveProblem, error: null, errorHint: undefined,
         };
       }
-      if (outcome.active) state.sentProposalRequest = { subject, updateID: result.result.update_id };
-      host.announceStatus(outcome.announcement);
-      await host.refresh();
-    } else {
-      if (sameInFlightNote(state.designNote, sendingNote)) state.designNote = { ...state.designNote, error: result.message, errorHint: undefined };
-      if (result.status === 409) await host.refresh();
+      return;
     }
-    host.render();
+    const unsaved = sendingNote.words !== "" && !isDesignNoteDraftSavedInStorage(sendingNote.key, sendingNote.words);
+    state.designNote = {
+      ...current, pendingAttempts: remaining, legacyRetry,
+      saveProblem: !removed ? "storage" : current.saveProblem ?? (unsaved ? "changed" : undefined),
+      error: outcome.inlineError, errorHint: outcome.errorHint,
+    };
+  }
+
+  function applyFailedOutcome(
+    sendingNote: DesignNoteDraft,
+    context: DesignNoteContext,
+    attempt: PendingDesignNoteAttempt,
+    result: Extract<Awaited<ReturnType<WorkspaceRequest>>, { ok: false }>,
+    whereToCheck: string,
+    openSeq: number,
+  ) {
+    const unconfirmed = replyUnconfirmed(result);
+    if (!unconfirmed) settleAttempt(sendingNote.key, attempt);
+    const remaining = pendingAttemptsFor(sendingNote.key, context);
+    const current = state.designNote;
+    if (current === null || !sameInFlightNote(current, sendingNote, openSeq)) {
+      if (current !== null && current.key === sendingNote.key) {
+        state.designNote = { ...current, pendingAttempts: remaining };
+      }
+      return;
+    }
+    const message = unconfirmed && !attempt.durable
+      ? `${result.message} Keep this tab open to retry without creating a duplicate, or check ${whereToCheck} before sending from another tab.`
+      : result.message;
+    state.designNote = { ...current, pendingAttempts: remaining, error: message, errorHint: undefined };
   }
 
   function showDesignUpdates(changeID: string, updateID?: string) {
@@ -705,6 +847,8 @@ export function createCompanionController(host: CompanionControllerHost) {
     openDesignNote,
     draftDesignNote,
     closeDesignNote,
+    cancelUnbackedSend,
+    dismissPendingDesignNoteAttempt,
     designNoteTextAtRisk,
     designNoteStorageChanged,
     sendDesignNote,

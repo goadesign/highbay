@@ -2,7 +2,7 @@
 import { saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion, DiscoverCorrectionTarget } from "./domain/corrections";
-import type { DesignNoteStorageState } from "./domain/design-note-storage";
+import type { DesignNoteStorageState, PendingDesignNoteAttempt } from "./domain/design-note-storage";
 import { designReadFailure, type SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
@@ -31,6 +31,22 @@ export type DesignNoteContext =
       ({ mode: "ask"; location: string; team: Pick<TeamSnapshot, "team" | "channel"> } | { mode: "request" }))
   | { kind: "inspection"; revision: string; saved?: true; position: Extract<DesignPosition, { kind: "document" | "contracts" }> };
 
+// PendingDesignNoteOpen holds the editor the person asked to switch to while
+// confirming whether to keep, copy, or discard unsaved words in the open note.
+export interface PendingDesignNoteOpen {
+  changeID: string;
+  subject: string;
+  context: DesignNoteContext;
+  initialWords: string;
+}
+
+// UnbackedDesignNoteSend stages an idempotent send whose retry ID could not be
+// saved to browser storage so the person can cancel (safe default) or Send anyway.
+export interface UnbackedDesignNoteSend {
+  readonly id: string;
+  readonly words: string;
+}
+
 export interface DesignNoteDraft extends DesignNoteStorageState {
   key: string;
   changeID: string;
@@ -40,8 +56,16 @@ export interface DesignNoteDraft extends DesignNoteStorageState {
   // errorHint adds the next-step send instruction only when the send action is visible and available.
   errorHint?: string;
   context: DesignNoteContext;
-  // closingUnsaved asks the person to copy or confirm before closing unsaved words.
+  // pendingAttempts holds unresolved durable and in-tab-only idempotent sends for this exact address.
+  pendingAttempts?: readonly PendingDesignNoteAttempt[];
+  // unbackedConfirm asks the person to Cancel or Send anyway when browser storage blocked saving a retry ID.
+  unbackedConfirm?: UnbackedDesignNoteSend;
+  // closingUnsaved asks the person to copy or confirm before closing or switching away from unsaved words.
   closingUnsaved?: boolean;
+  // pendingOpen names the target editor to open immediately if the person confirms switching.
+  pendingOpen?: PendingDesignNoteOpen;
+  // closePromptTick increments on every close, switch, or unbacked-send prompt so focus moves to the safe button.
+  closePromptTick?: number;
 }
 
 export type BuildAction =

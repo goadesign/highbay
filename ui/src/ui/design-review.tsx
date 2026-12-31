@@ -4,11 +4,15 @@ import React, { useContext, useEffect, useId, useMemo, useRef, useState } from "
 import { writeClipboardText } from "./clipboard-recovery";
 import { ProjectChannelAudience } from "./project-channel-audience";
 import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion } from "../domain/corrections";
-import { readDesignNoteWords } from "../domain/design-note-storage";
+import { canSubmitDesignNote, designNoteDeciding } from "../domain/design-note";
+import {
+  parsePendingAttemptKey, readDesignNoteWords, removePendingAttemptKeyIfUnchanged, type PendingDesignNoteAttempt,
+} from "../domain/design-note-storage";
 import type { DecisionSubmission } from "../types";
+import type { UnbackedDesignNoteSend } from "../workspace-route";
 import { ModalDialog } from "./dialog";
 import { Icon } from "./icon";
-import { Badge, Button, Textarea, type ActionAvailability } from "./primitives";
+import { Badge, Button, LinkButton, Textarea, type ActionAvailability } from "./primitives";
 import { renderMessageMarkdown } from "./message-markdown";
 import { Select, type SelectOption } from "./select";
 import { WorkspaceReloadContext, workspaceWriteAvailability } from "./workspace-recovery";
@@ -79,19 +83,35 @@ export interface RowRequestProps {
   errorHint?: string;
   // saveNotice warns when storage diverged, failed, or holds a retired legacy retry ID.
   saveNotice?: string;
-  // closingUnsaved protects visible words that aren't saved in browser storage on Cancel/Escape.
+  // closingUnsaved protects visible words that aren't saved in browser storage on Cancel/Escape or switch.
   closingUnsaved?: boolean;
+  // switchingUnsaved adapts the close guard copy when the person clicked another editor target.
+  switchingUnsaved?: boolean;
+  // closePromptTick refocuses Keep editing when another close, switch, or unbacked-send prompt fires.
+  closePromptTick?: number;
+  // pendingAttempts holds unresolved durable and in-tab-only idempotent requests for this address.
+  pendingAttempts?: readonly PendingDesignNoteAttempt[];
+  // unbackedConfirm asks the person to Cancel (safe default) or Send anyway when browser storage failed.
+  unbackedConfirm?: UnbackedDesignNoteSend;
   onWords: (words: string) => void;
-  onCancel: (action?: "confirm" | "keep") => void;
+  onCancel: (action?: "confirm" | "keep") => boolean | void;
   onSend: () => void;
+  onRetryAttempt?: (attempt: PendingDesignNoteAttempt) => void;
+  onDismissAttempt?: (attempt: PendingDesignNoteAttempt) => void;
+  onSendUnbacked?: () => void;
+  onCancelUnbacked?: () => void;
 }
 
 // DesignNoteCloseGuard lets the person copy unsaved text or confirm closing
-// without touching another tab's saved draft in browser storage.
+// or switching without touching another tab's saved draft in browser storage.
 export function DesignNoteCloseGuard({
-  words, onKeep, onDiscardClose,
+  words, switching, unconfirmedSend, isCorrection, focusKey, onKeep, onDiscardClose,
 }: {
   words: string;
+  switching?: boolean;
+  unconfirmedSend?: boolean;
+  isCorrection?: boolean;
+  focusKey?: number;
   onKeep: () => void;
   onDiscardClose: () => void;
 }) {
@@ -100,7 +120,7 @@ export function DesignNoteCloseGuard({
   useEffect(() => {
     keepButton.current?.focus();
     keepButton.current?.scrollIntoView?.({ block: "nearest" });
-  }, []);
+  }, [focusKey]);
   async function copyUnsent() {
     const copied = await writeClipboardText(words);
     setCopyStatus({ words, message: copied ? "Copied." : "Couldn’t copy. Select and copy the text above." });
@@ -108,22 +128,69 @@ export function DesignNoteCloseGuard({
   return (
     <>
       <p className="row-request-help" role="status">
-        <strong>These words aren’t saved in this browser.</strong> Copy them before closing.
+        {unconfirmedSend ? (
+          <><strong>Your earlier {isCorrection ? "correction" : "request"} wasn’t confirmed and isn’t saved in this browser.</strong> Retry it before {switching ? "switching" : "closing"}, or copy the text.</>
+        ) : (
+          <><strong>These words aren’t saved in this browser.</strong> Copy them before {switching ? "switching" : "closing"}.</>
+        )}
       </p>
       <div className="row-request-actions">
         <Button ref={keepButton} variant="secondary" type="button" onClick={onKeep}>Keep editing</Button>
-        <Button variant="secondary" type="button" onClick={() => void copyUnsent()}>Copy unsent text</Button>
-        <Button variant="ghost" type="button" onClick={onDiscardClose}>Close without saving</Button>
+        {words === "" ? null : <Button variant="secondary" type="button" onClick={() => void copyUnsent()}>Copy unsent text</Button>}
+        <Button variant="ghost" type="button" onClick={onDiscardClose}>{switching ? "Switch without saving" : "Close without saving"}</Button>
         {copyStatus?.words === words ? <span role="status">{copyStatus.message}</span> : null}
       </div>
     </>
   );
 }
 
-// EarlierCorrectionDrafts keeps words from an earlier or unknown target available to copy.
-export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: string; changeID: string; current?: CorrectionVersion }) {
+// UnbackedSendGuard lets the person cancel (safe default) or Send anyway when
+// browser storage refused to save the submission locally before sending.
+function UnbackedSendGuard({
+  availability, busy, isCorrection, focusKey, onCancel, onSendAnyway,
+}: {
+  availability: ActionAvailability;
+  busy: boolean;
+  isCorrection?: boolean;
+  focusKey?: number;
+  onCancel: () => void;
+  onSendAnyway: () => void;
+}) {
+  const cancelButton = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    cancelButton.current?.focus();
+    cancelButton.current?.scrollIntoView?.({ block: "nearest" });
+  }, [focusKey]);
+  return (
+    <>
+      <p className="row-request-help" role="status">
+        <strong>This browser couldn’t save your {isCorrection ? "correction" : "request"} locally.</strong> If you lose the connection and close or reload this tab, sending again could create a duplicate.
+      </p>
+      <div className="row-request-actions">
+        <Button ref={cancelButton} variant="secondary" type="button" onClick={onCancel}>Cancel</Button>
+        <Button variant="ghost" type="button" availability={availability} busy={busy} onClick={onSendAnyway}>Send anyway</Button>
+      </div>
+    </>
+  );
+}
+
+// EarlierCorrectionDrafts keeps words from an earlier or off-view target—
+// including unconfirmed sends—available to copy, and lets the person delete
+// obsolete saved copies explicitly without automatic pruning or replay.
+export function EarlierCorrectionDrafts({
+  scope, changeID, current, retiredReplaces,
+}: {
+  scope: string;
+  changeID: string;
+  current?: CorrectionVersion;
+  retiredReplaces?: readonly string[];
+}) {
   const id = useId();
-  const matches = useMemo(() => earlierCorrectionFilter(scope, changeID, current), [scope, changeID, current?.kind, current?.revision]);
+  const retiredKey = retiredReplaces === undefined || retiredReplaces.length === 0 ? "" : retiredReplaces.join("\0");
+  const matches = useMemo(
+    () => earlierCorrectionFilter(scope, changeID, current, retiredKey === "" ? undefined : new Set(retiredKey.split("\0"))),
+    [scope, changeID, current?.kind, current?.revision, retiredKey],
+  );
   const [available, setAvailable] = useState(false);
   const [reading, setReading] = useState<{ options: SelectOption[]; key: string; words: string | null; copyStatus?: string }>();
 
@@ -137,19 +204,30 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
     return () => window.removeEventListener("storage", onStorage);
   }, [matches]);
 
-  function openDrafts() {
+  function collectOptions(): SelectOption[] {
     const options: SelectOption[] = [];
     for (const key of earlierCorrectionKeys(matches)) {
-      const words = readDesignNoteWords(scope, key);
+      const words = readDesignNoteWords(key);
       if (words === null || words === "") continue;
       const line = words.trim().split(/\r?\n/, 1)[0];
-      const excerpt = line.match(/^.{1,80}(?=\s|$)/u)?.[0];
-      options.push({ value: key, label: `Draft ${options.length + 1}`,
-        detail: excerpt === undefined || excerpt === line ? excerpt : excerpt.trimEnd() + "…" });
+      const shortMatch = line.match(/^.{1,52}(?=\s|$)/u)?.[0];
+      const excerpt = line === "" ? "" : shortMatch === undefined ? line.slice(0, 52).trimEnd() + "…"
+        : shortMatch === line ? line : shortMatch.trimEnd() + "…";
+      const pending = parsePendingAttemptKey(scope, key);
+      const isDiscover = pending !== null && pending.addressKey.includes(':["discover",');
+      const fallback = pending === null ? `Draft ${options.length + 1}`
+        : isDiscover ? `Correction ${options.length + 1}` : `Request ${options.length + 1}`;
+      const kind = pending === null ? "Earlier draft" : isDiscover ? "Earlier correction" : "Earlier request";
+      options.push({ value: key, label: excerpt === "" ? fallback : excerpt, detail: kind });
     }
+    return options;
+  }
+
+  function openDrafts() {
+    const options = collectOptions();
     const first = options[0];
     if (first === undefined) setAvailable(false);
-    else setReading({ options, key: first.value, words: readDesignNoteWords(scope, first.value) });
+    else setReading({ options, key: first.value, words: readDesignNoteWords(first.value) });
   }
 
   // Keep the clipboard result with the selection that started the copy, even
@@ -165,6 +243,25 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
     setReading((selected) => selected === reading ? { ...reading, copyStatus } : selected);
   }
 
+  function dismissPending() {
+    if (reading === undefined || reading.words === null) return;
+    if (!removePendingAttemptKeyIfUnchanged(reading.key, reading.words)) {
+      setReading((selected) => selected === reading ? { ...reading, copyStatus: "Couldn’t remove this entry in browser storage." } : selected);
+      return;
+    }
+    const remaining = collectOptions();
+    const next = remaining[0];
+    if (next === undefined) {
+      setAvailable(false);
+      setReading(undefined);
+    } else {
+      setReading({ options: remaining, key: next.value, words: readDesignNoteWords(next.value) });
+    }
+  }
+
+  const pendingEntry = reading === undefined ? null : parsePendingAttemptKey(scope, reading.key);
+  const isDiscoverPending = pendingEntry !== null && pendingEntry.addressKey.includes(':["discover",');
+
   if (!available && reading === undefined) return null;
   return (
     <>
@@ -175,17 +272,26 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
         footer={reading === undefined || reading.words === null ? undefined : (
           <>
             <span className="highbay-muted" role="status">{reading.copyStatus ?? ""}</span>
+            {pendingEntry === null ? null : (
+              <Button variant="ghost" onClick={dismissPending}>Delete saved copy</Button>
+            )}
             <Button variant="primary" aria-label="Copy draft" onClick={() => void copyDraft()}>Copy</Button>
           </>
         )}>
         {reading === undefined ? null : (
-          <>
+          <div className="earlier-drafts-body">
             {reading.options.length < 2 ? null : <Select aria-label="Earlier correction draft" value={reading.key}
-              options={reading.options} onValueChange={(key) => setReading({ options: reading.options, key, words: readDesignNoteWords(scope, key) })} />}
+              options={reading.options} onValueChange={(key) => setReading({ options: reading.options, key, words: readDesignNoteWords(key) })} />}
+            {pendingEntry === null ? null : (
+              <p className="overview-status">
+                Check {isDiscoverPending ? "saved corrections" : "History"} first. Another tab may still be sending this{" "}
+                {isDiscoverPending ? "correction" : "request"}. Deleting a copy only removes it from this browser.
+              </p>
+            )}
             {reading.words === null ? <p className="overview-status">This draft is no longer available.</p> : (
               <blockquote className="unsent-answer-quote unsent-answer-words">{reading.words}</blockquote>
             )}
-          </>
+          </div>
         )}
       </ModalDialog>
     </>
@@ -195,7 +301,8 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
 // RowRequest renders DDD's inline request box directly beneath a clicked row.
 export function RowRequest({
   words, help,
-  intent, saving, availability, error, errorHint, saveNotice, closingUnsaved, onWords, onCancel, onSend,
+  intent, saving, availability, error, errorHint, saveNotice, closingUnsaved, switchingUnsaved, closePromptTick,
+  pendingAttempts, unbackedConfirm, onWords, onCancel, onSend, onRetryAttempt, onDismissAttempt, onSendUnbacked, onCancelUnbacked,
 }: RowRequestProps) {
   const fieldID = useId();
   const helpID = useId();
@@ -203,9 +310,16 @@ export function RowRequest({
   const audienceID = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [showMorePending, setShowMorePending] = useState(false);
   // A page from an earlier build keeps the words and sends nothing until Reload.
   const writes = workspaceWriteAvailability(availability, useContext(WorkspaceReloadContext) !== undefined);
-  const canSend = writes === "available" && !saving && words.trim() !== "";
+  const deciding = designNoteDeciding({ closingUnsaved, unbackedConfirm });
+  const canSend = canSubmitDesignNote({
+    words, saving, available: writes === "available", closingUnsaved, unbackedConfirm,
+  });
+  const isCorrection = intent === "correction" || intent === "replacement";
+  const otherPendingAttempts = (pendingAttempts ?? []).filter((attempt) => attempt.words !== words);
+  const hasUnconfirmedInMemory = pendingAttempts?.some((attempt) => !attempt.durable) ?? false;
   const guidance = intent === "request"
     ? `${help === undefined ? "" : help + " "}If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.`
     : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
@@ -228,7 +342,10 @@ export function RowRequest({
         if (event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();
-          if (!saving) onCancel();
+          if (unbackedConfirm !== undefined) {
+            onCancelUnbacked?.();
+            textareaRef.current?.focus({ preventScroll: true });
+          } else if (!saving) onCancel();
         }
       }}
     >
@@ -241,7 +358,7 @@ export function RowRequest({
         id={fieldID}
         aria-describedby={[
           guidance === undefined ? undefined : helpID,
-          !closingUnsaved && saveNotice !== undefined ? noticeID : undefined,
+          !deciding && saveNotice !== undefined ? noticeID : undefined,
           intent === "ask" ? audienceID : undefined,
         ].filter((value) => value !== undefined).join(" ") || undefined}
         value={words}
@@ -259,7 +376,7 @@ export function RowRequest({
         }}
       />
       {intent === "ask" ? <ProjectChannelAudience id={audienceID} notify="Architect and anyone you @mention" /> : null}
-      {error === null ? null : closingUnsaved ? (
+      {error === null ? null : deciding ? (
         <p className="row-request-help">{error}</p>
       ) : (
         <p role="alert" className="workspace-error">
@@ -268,12 +385,30 @@ export function RowRequest({
       )}
       {closingUnsaved ? (
         <DesignNoteCloseGuard
-          words={words}
+          words={words !== "" ? words : (pendingAttempts?.find((attempt) => !attempt.durable)?.words ?? "")}
+          switching={switchingUnsaved}
+          unconfirmedSend={hasUnconfirmedInMemory}
+          isCorrection={isCorrection}
+          focusKey={closePromptTick}
           onKeep={() => {
             onCancel("keep");
             textareaRef.current?.focus({ preventScroll: true });
           }}
           onDiscardClose={() => onCancel("confirm")}
+        />
+      ) : unbackedConfirm !== undefined ? (
+        <UnbackedSendGuard
+          availability={writes}
+          busy={saving}
+          isCorrection={isCorrection}
+          focusKey={closePromptTick}
+          onCancel={() => {
+            onCancelUnbacked?.();
+            textareaRef.current?.focus({ preventScroll: true });
+          }}
+          onSendAnyway={() => {
+            if (writes === "available" && !saving) onSendUnbacked?.();
+          }}
         />
       ) : (
         <>
@@ -281,7 +416,7 @@ export function RowRequest({
           <div className="row-request-actions">
             <Button variant="secondary" type="submit" availability={writes} busy={saving}
               disabled={!saving && words.trim() === ""}>
-              {intent === "correction" || intent === "replacement"
+              {isCorrection
                 ? (saving ? "Saving…" : intent === "replacement" ? "Save replacement" : "Save correction") : saving ? "Sending…"
                 : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : "Send to Architect"}
             </Button>
@@ -289,6 +424,55 @@ export function RowRequest({
               Cancel
             </Button>
           </div>
+          {otherPendingAttempts.length === 0 ? null : (() => {
+            const listHelpID = `${fieldID}-pending-help`;
+            const visibleAttempts = otherPendingAttempts.slice(0, 2);
+            const overflowAttempts = otherPendingAttempts.slice(2);
+            const renderAttempt = (attempt: PendingDesignNoteAttempt, index: number) => {
+              const wordsID = `${fieldID}-pending-${index}-words`;
+              return (
+                <div key={attempt.id} className="row-request-pending-item">
+                  <blockquote id={wordsID} className="row-request-pending-quote">{attempt.words}</blockquote>
+                  <div className="row-request-actions">
+                    <Button variant="secondary" type="button" availability={writes} busy={saving}
+                      aria-describedby={`${wordsID} ${listHelpID}`} onClick={() => onRetryAttempt?.(attempt)}>
+                      {isCorrection ? "Retry earlier correction" : "Retry earlier request"}
+                    </Button>
+                    {onDismissAttempt === undefined ? null : (
+                      <Button variant="ghost" type="button" disabled={saving}
+                        aria-describedby={`${wordsID} ${listHelpID}`} onClick={() => onDismissAttempt(attempt)}>
+                        Delete saved copy
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            };
+            const noun = isCorrection
+              ? (otherPendingAttempts.length === 1 ? "correction" : "corrections")
+              : (otherPendingAttempts.length === 1 ? "request" : "requests");
+            return (
+              <div className="row-request-pending">
+                <p className="row-request-label">Earlier {noun}</p>
+                <p id={listHelpID} role="status" className="row-request-help">
+                  Check {isCorrection ? "saved corrections" : "History"} first. Another tab may still be sending a{" "}
+                  {isCorrection ? "correction" : "request"}. Retrying keeps your current draft. Deleting a copy only removes it from this browser.
+                </p>
+                {visibleAttempts.map((attempt, index) => renderAttempt(attempt, index))}
+                {overflowAttempts.length === 0 ? null : (
+                  <>
+                    <div className="row-request-actions">
+                      <LinkButton variant="text" aria-expanded={showMorePending}
+                        onClick={() => setShowMorePending((open) => !open)}>
+                        {showMorePending ? "Show fewer" : `Show ${overflowAttempts.length} more`}
+                      </LinkButton>
+                    </div>
+                    {showMorePending ? overflowAttempts.map((attempt, index) => renderAttempt(attempt, index + 2)) : null}
+                  </>
+                )}
+              </div>
+            );
+          })()}
         </>
       )}
     </form>

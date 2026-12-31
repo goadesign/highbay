@@ -1927,6 +1927,45 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: 8px 10px;
     margin-block-start: 2px;
   }
+  .row-request-pending {
+    display: grid;
+    gap: var(--s2);
+    min-inline-size: 0;
+    margin-block-start: var(--s1);
+    padding-block-start: var(--s2);
+    border-block-start: 1px solid var(--border);
+    overflow-wrap: anywhere;
+  }
+  .row-request-pending-item {
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+  }
+  .row-request-pending-item + .row-request-pending-item {
+    padding-block-start: var(--s2);
+    border-block-start: 1px solid var(--border);
+  }
+  .row-request-pending-quote {
+    margin: 0;
+    padding: var(--s2) var(--s3);
+    border-inline-start: 2px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13.5px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .earlier-drafts-body {
+    display: grid;
+    align-content: start;
+    gap: var(--s3);
+    min-inline-size: 0;
+  }
+  .earlier-drafts-body > .ui-select {
+    justify-self: start;
+  }
   .ui-split-pane {
     flex: 1;
     display: grid;
@@ -95998,177 +96037,116 @@ saveStoredValue(storageKey, ratio.toFixed(4));
 
 var import_react24 = __toESM(require_react(), 1);
 
-var VERSION_TAG = "v2:";
-function designNoteStorageKey(scope, addressKey) {
-let prefix = draftKey(scope, ""), suffix = addressKey.startsWith(prefix) ? addressKey.slice(prefix.length) : addressKey;
-return suffix.startsWith(VERSION_TAG) ? prefix + suffix : draftKey(scope, VERSION_TAG) + suffix;
-}
-function stripDesignNoteVersion(scope, key) {
-let versioned = draftKey(scope, VERSION_TAG);
-return key.startsWith(versioned) ? draftKey(scope, "") + key.slice(versioned.length) : key;
-}
-function legacyPublishedRetryKey(scope, context, legacyDraftKey) {
-if (context.kind === "correction") return draftKey(scope, "brief-correction-submission:") + legacyDraftKey;
+var PENDING_PREFIX = "pending-request.v1:";
+function legacyPublishedRetryKey(scope, context, addressKey) {
+if (context.kind === "correction") return draftKey(scope, "brief-correction-submission:") + addressKey;
 if (context.kind === "proposal_feedback" && context.mode === "request")
-return draftKey(scope, "proposal-request-submission:") + legacyDraftKey;
+return draftKey(scope, "proposal-request-submission:") + addressKey;
 }
-function readDesignNoteEntry(scope, key) {
-let raw;
-try {
-raw = window.localStorage.getItem(key);
-} catch {
-return { status: "blocked" };
+function readDesignNoteWords(key) {
+let result = readRawSlot(key);
+return result.status === "ok" && result.raw !== "" ? result.raw : null;
 }
-if (raw === null) return { status: "missing" };
-if (!key.startsWith(draftKey(scope, VERSION_TAG)))
-return { status: "ok", raw, entry: { words: raw } };
-let parsed = decodeVersionedEntry(raw);
-return parsed === null ? { status: "invalid", raw } : { status: "ok", raw, entry: parsed };
+function openDesignNoteDraft(addressKey, initialWords, legacyRetryKey) {
+let legacyRetry = legacyRetryKey === void 0 ? void 0 : readLegacySlot(legacyRetryKey), current = readRawSlot(addressKey);
+return current.status === "blocked" ? { words: initialWords, stored: void 0, saveProblem: initialWords === "" ? void 0 : "storage", legacyRetry } : current.status === "ok" ? { words: current.raw, stored: current.raw, legacyRetry } : { words: initialWords, stored: null, legacyRetry };
 }
-function readDesignNoteWords(scope, key) {
-let result = readDesignNoteEntry(scope, key);
-return result.status === "ok" && result.entry.words !== "" ? result.entry.words : null;
+function editDesignNoteDraft(addressKey, nextWords, state) {
+let current = readRawSlot(addressKey);
+return current.status === "blocked" ? { ...state, saveProblem: nextWords === "" ? "clear_storage" : "storage" } : nextWords === "" ? current.status === "missing" ? { ...state, stored: null, saveProblem: void 0 } : isSlotOwned(current, state.stored) ? saveStoredValue(addressKey, null) ? { ...state, stored: null, saveProblem: void 0 } : { ...state, saveProblem: "clear_storage" } : { ...state, saveProblem: "clear_changed" } : isSlotOwned(current, state.stored) ? saveStoredValue(addressKey, nextWords) ? { ...state, stored: nextWords, saveProblem: void 0 } : { ...state, saveProblem: "storage" } : { ...state, saveProblem: "changed" };
 }
-function openDesignNoteEntry(scope, key, initialWords, legacyDraftKey, legacyRetryKey) {
-let legacyRetry = legacyRetryKey === void 0 ? void 0 : readLegacySlot(legacyRetryKey), current = readDesignNoteEntry(scope, key);
-if (current.status === "blocked") return { words: initialWords, stored: void 0, legacyRetry };
-if (current.status === "invalid") return { words: initialWords, stored: void 0, saveProblem: "changed", legacyRetry };
-if (current.status === "ok")
-return { words: current.entry.words, submission: current.entry.submission, stored: current.raw, legacyRetry };
-let legacy = legacyDraftKey === void 0 ? void 0 : readLegacySlot(legacyDraftKey);
-return legacy !== void 0 ? { words: legacy.stored, stored: null, legacy, legacyRetry } : { words: initialWords, stored: null, legacyRetry };
+function clearSavedDesignNoteDraft(addressKey, stored) {
+if (stored == null) return !0;
+let current = readRawSlot(addressKey);
+return current.status === "missing" ? !0 : current.status === "ok" && current.raw === stored ? saveStoredValue(addressKey, null) : current.status !== "blocked";
 }
-function editDesignNoteEntry(scope, key, previousWords, nextWords, state) {
-let submission = nextWords === previousWords ? state.submission : void 0, current = readDesignNoteEntry(scope, key);
-if (current.status === "blocked")
-return storageState(state, { submission, saveProblem: nextWords === "" ? "clear_storage" : "storage" });
-if (nextWords === "") {
-if (current.status === "missing") {
-let legacy2 = clearLegacy(state.legacy);
-return storageState(state, {
-submission,
-retiredSubmission: void 0,
-stored: null,
-legacy: legacy2,
-saveProblem: legacy2 !== void 0 ? "clear_storage" : void 0
-});
-}
-if (!isSlotOwned(current, state.stored)) return storageState(state, { submission, saveProblem: "clear_changed" });
-if (!saveStoredValue(key, null)) return storageState(state, { submission, saveProblem: "clear_storage" });
-let legacy = clearLegacy(state.legacy);
-return storageState(state, {
-submission,
-retiredSubmission: void 0,
-stored: null,
-legacy,
-saveProblem: legacy !== void 0 ? "clear_storage" : void 0
-});
-}
-if (!isSlotOwned(current, state.stored)) return storageState(state, { submission, saveProblem: "changed" });
-let encoded = encodeEntry(nextWords, submission);
-return saveStoredValue(key, encoded) ? storageState(state, { submission, retiredSubmission: void 0, stored: encoded, legacy: clearLegacy(state.legacy), saveProblem: void 0 }) : storageState(state, { submission, saveProblem: "storage" });
-}
-function beginDesignNoteSubmission(scope, key, words, state) {
-let current = readDesignNoteEntry(scope, key), storedID = current.status === "ok" && current.entry.words === words && current.entry.submission !== state.retiredSubmission ? current.entry.submission : void 0, idempotencyKey = state.submission ?? storedID ?? crypto.randomUUID();
-if (current.status === "ok" && current.entry.words === words && current.entry.submission === idempotencyKey)
-return {
-idempotencyKey,
-submittedStored: current.raw,
-next: storageState(state, { submission: idempotencyKey, stored: current.raw, legacy: clearLegacy(state.legacy), saveProblem: void 0 })
-};
-if (!isSlotOwned(current, state.stored))
-return { idempotencyKey, submittedStored: void 0, next: storageState(state, { submission: idempotencyKey }) };
-let encoded = encodeEntry(words, idempotencyKey);
-return saveStoredValue(key, encoded) ? {
-idempotencyKey,
-submittedStored: encoded,
-next: storageState(state, {
-submission: idempotencyKey,
-retiredSubmission: void 0,
-stored: encoded,
-legacy: clearLegacy(state.legacy),
-saveProblem: void 0
-})
-} : { idempotencyKey, submittedStored: void 0, next: storageState(state, { submission: idempotencyKey }) };
-}
-function settleDesignNoteSubmission(scope, key, words, submittedStored, clearDraft, legacy, legacyRetry) {
-let stored, writeFailed = !1;
-if (submittedStored !== void 0) {
-let current = readDesignNoteEntry(scope, key);
-if (current.status === "blocked")
-writeFailed = !0;
-else if (current.status === "ok" && current.raw === submittedStored) {
-let nextRaw = clearDraft || words === "" ? null : encodeEntry(words);
-saveStoredValue(key, nextRaw) ? stored = nextRaw : writeFailed = !0;
-}
-}
-return {
-stored,
-legacy: clearDraft ? clearLegacy(legacy) : legacy,
-legacyRetry: clearLegacy(legacyRetry),
-writeFailed
-};
-}
-function clearSavedDesignNote(scope, key, stored, legacy) {
-if (stored != null) {
-let current = readDesignNoteEntry(scope, key);
-current.status === "ok" && current.raw === stored && saveStoredValue(key, null);
-}
-clearLegacy(legacy);
-}
-function isDesignNoteSavedInStorage(scope, key, words, legacy) {
+function isDesignNoteDraftSavedInStorage(addressKey, words) {
 if (words === "") return !0;
-let current = readDesignNoteEntry(scope, key);
-if (current.status === "ok" && current.entry.words === words) return !0;
-if (legacy === void 0) return !1;
-let old = readDesignNoteEntry(scope, legacy.key);
-return old.status === "ok" && old.entry.words === words;
+let current = readRawSlot(addressKey);
+return current.status === "ok" && current.raw === words;
 }
-function designNoteSaveNotice(note) {
-let parts = [];
-return note.saveProblem === "changed" && note.words !== "" ? parts.push("This draft changed elsewhere, so these words aren\u2019t saved here. Copy them before leaving.") : note.saveProblem === "storage" && note.words !== "" ? parts.push("This browser couldn\u2019t save these words. Copy them before leaving.") : note.saveProblem === "clear_changed" && note.words === "" ? parts.push("The newer draft is still saved.") : note.saveProblem === "clear_storage" && parts.push(note.words === "" ? "This browser couldn\u2019t clear the saved draft, so it may return when you reopen." : "This browser couldn\u2019t save these words. Copy them before leaving."), note.legacyRetry !== void 0 && parts.push(note.context.kind === "correction" ? "An earlier correction from a previous version may already have been saved. Check saved corrections before saving again." : "An earlier change request from a previous version may already have been saved. Check History before sending again."), parts.length === 0 ? void 0 : parts.join(" ");
+function isDesignNoteAtRisk(addressKey, words, inMemoryPending) {
+return !isDesignNoteDraftSavedInStorage(addressKey, words) || inMemoryPending.some((attempt) => !attempt.durable);
 }
-function isSlotOwned(current, stored) {
-return current.status === "missing" || current.status === "ok" && current.raw === stored;
+function pendingAttemptPrefix(scope, addressKey) {
+let scopePrefix = draftKey(scope, ""), suffix = addressKey.startsWith(scopePrefix) ? addressKey.slice(scopePrefix.length) : addressKey;
+return draftKey(scope, PENDING_PREFIX) + JSON.stringify(suffix) + ":";
 }
-function encodeEntry(words, submission) {
-return JSON.stringify(submission === void 0 ? { words } : { words, submission });
+function pendingAttemptKey(scope, addressKey, id) {
+return pendingAttemptPrefix(scope, addressKey) + id;
 }
-function storageState(state, patch) {
-return {
-submission: "submission" in patch ? patch.submission : state.submission,
-retiredSubmission: "retiredSubmission" in patch ? patch.retiredSubmission : state.retiredSubmission,
-stored: "stored" in patch ? patch.stored : state.stored,
-legacy: "legacy" in patch ? patch.legacy : state.legacy,
-legacyRetry: "legacyRetry" in patch ? patch.legacyRetry : state.legacyRetry,
-saveProblem: "saveProblem" in patch ? patch.saveProblem : state.saveProblem
-};
-}
-function decodeVersionedEntry(raw) {
+function parsePendingAttemptKey(scope, key) {
+let base = draftKey(scope, PENDING_PREFIX);
+if (!key.startsWith(base)) return null;
+let rest = key.slice(base.length), sep = rest.lastIndexOf(":");
+if (sep <= 0) return null;
+let id = rest.slice(sep + 1);
+if (id === "" || id.includes(":")) return null;
 try {
-let parsed = JSON.parse(raw);
-if (parsed === null || typeof parsed != "object" || !("words" in parsed) || typeof parsed.words != "string") return null;
-let submission = "submission" in parsed ? parsed.submission : void 0;
-return submission !== void 0 && (typeof submission != "string" || submission === "") ? null : submission === void 0 ? { words: parsed.words } : { words: parsed.words, submission };
+let suffix = JSON.parse(rest.slice(0, sep));
+return typeof suffix != "string" || suffix === "" ? null : { addressKey: draftKey(scope, "") + suffix, id };
 } catch {
 return null;
 }
 }
-function readLegacySlot(key) {
+function readPendingDesignNoteAttempts(scope, addressKey, retiredIDs) {
+let prefix = pendingAttemptPrefix(scope, addressKey), attempts = [];
 try {
-let raw = window.localStorage.getItem(key);
-return raw === null ? void 0 : { key, stored: raw };
+let storage = window.localStorage;
+for (let i2 = 0; i2 < storage.length; i2++) {
+let key = storage.key(i2);
+if (key === null || !key.startsWith(prefix)) continue;
+let id = key.slice(prefix.length);
+if (id === "" || id.includes(":") || retiredIDs?.has(id)) continue;
+let words = storage.getItem(key);
+words !== null && words !== "" && attempts.push({ id, words, durable: !0 });
+}
 } catch {
-return;
+return [];
 }
+return attempts.sort((a2, b3) => a2.id.localeCompare(b3.id)), attempts;
 }
-function clearLegacy(slot) {
+function savePendingDesignNoteAttempt(scope, addressKey, id, words) {
+return saveStoredValue(pendingAttemptKey(scope, addressKey, id), words);
+}
+function removePendingDesignNoteAttempt(scope, addressKey, id) {
+let key = pendingAttemptKey(scope, addressKey, id), current = readRawSlot(key);
+return current.status === "missing" ? !0 : current.status === "blocked" ? !1 : saveStoredValue(key, null);
+}
+function removePendingAttemptKeyIfUnchanged(key, expectedWords) {
+let current = readRawSlot(key);
+return current.status === "missing" ? !0 : current.status === "blocked" ? !1 : current.raw !== expectedWords ? !0 : saveStoredValue(key, null);
+}
+function clearLegacyRetrySlot(slot) {
 if (slot !== void 0)
 try {
 return window.localStorage.getItem(slot.key) === slot.stored ? saveStoredValue(slot.key, null) ? void 0 : slot : void 0;
 } catch {
 return slot;
 }
+}
+function designNoteSaveNotice(note) {
+let parts = [];
+if (note.saveProblem === "changed" && note.words !== "" ? parts.push("This draft changed elsewhere, so these words aren\u2019t saved here. Copy them before leaving.") : note.saveProblem === "storage" && note.words !== "" ? parts.push("This browser couldn\u2019t save these words. Copy them before leaving.") : note.saveProblem === "clear_changed" && note.words === "" ? parts.push("The newer draft is still saved.") : note.saveProblem === "clear_storage" && parts.push(note.words === "" ? "This browser couldn\u2019t clear the saved draft, so it may return when you reopen." : "This browser couldn\u2019t save these words. Copy them before leaving."), note.pendingAttempts?.some((attempt) => !attempt.durable && attempt.words === note.words)) {
+let noun = note.context.kind === "correction" ? "correction" : "request";
+parts.push("Your earlier ".concat(noun, " wasn\u2019t confirmed and isn\u2019t saved in this browser. Retry in this tab without reloading."));
+}
+return note.legacyRetry !== void 0 && parts.push(note.context.kind === "correction" ? "An earlier correction from a previous version may already have been saved. Check saved corrections before saving again." : "An earlier change request from a previous version may already have been saved. Check History before sending again."), parts.length === 0 ? void 0 : parts.join(" ");
+}
+function readRawSlot(key) {
+try {
+let raw = window.localStorage.getItem(key);
+return raw === null ? { status: "missing" } : { status: "ok", raw };
+} catch {
+return { status: "blocked" };
+}
+}
+function isSlotOwned(current, stored) {
+return current.status === "missing" || current.status === "ok" && current.raw === stored;
+}
+function readLegacySlot(key) {
+let current = readRawSlot(key);
+return current.status === "ok" ? { key, stored: current.raw } : void 0;
 }
 
 function correctionPrefix(scope, changeID) {
@@ -96188,16 +96166,31 @@ if (note?.changeID !== changeID) return null;
 let context = note.context;
 return (context.kind === "correction" ? versionKey(context.version) === versionKey(version2) : context.kind === "proposal_feedback" && context.mode === "request" && version2.kind === "proposal" && context.revision === version2.revision) && "target" in context && JSON.stringify(context.target) === JSON.stringify(target) ? note : null;
 }
-function earlierCorrectionFilter(scope, changeID, version2) {
+function earlierCorrectionFilter(scope, changeID, version2, retiredReplacesIDs) {
 let legacy = draftKey(scope, "design-note:".concat(changeID, ":")), prefix = correctionPrefix(scope, changeID), current = version2 === void 0 ? void 0 : correctionVersionPrefix(scope, changeID, version2), walk = draftKey(scope, "design-note:/views?"), question = draftKey(scope, "proposal-question-draft:") + "[".concat(JSON.stringify(changeID), ","), currentQuestion = version2?.kind === "proposal" ? question + "".concat(JSON.stringify(version2.revision), ",") : void 0;
-return (key) => {
-let address = stripDesignNoteVersion(scope, key);
-if (address.startsWith(legacy)) return !0;
-if (address.startsWith(prefix)) return current === void 0 || !address.startsWith(current);
-if (address.startsWith(question)) return currentQuestion === void 0 || !address.startsWith(currentQuestion);
-if (!address.startsWith(walk)) return !1;
-let parsed = addressFromURL(address.slice(walk.length));
+function matchesRetiredReplace(addressKey) {
+if (current === void 0 || retiredReplacesIDs === void 0 || retiredReplacesIDs.size === 0 || !addressKey.startsWith(current)) return !1;
+let tail = addressKey.slice(current.length), sep = tail.lastIndexOf("]:");
+if (sep < 0) return !1;
+try {
+let replaces = JSON.parse(tail.slice(sep + 2));
+return typeof replaces == "string" && retiredReplacesIDs.has(replaces);
+} catch {
+return !1;
+}
+}
+function matchesAddress(addressKey) {
+if (addressKey.startsWith(legacy)) return !0;
+if (addressKey.startsWith(prefix))
+return current === void 0 || !addressKey.startsWith(current) ? !0 : matchesRetiredReplace(addressKey);
+if (addressKey.startsWith(question)) return currentQuestion === void 0 || !addressKey.startsWith(currentQuestion);
+if (!addressKey.startsWith(walk)) return !1;
+let parsed = addressFromURL(addressKey.slice(walk.length));
 return parsed.kind === "change" && parsed.id === changeID && parsed.proposal?.walk?.kind === "flow";
+}
+return (key) => {
+let pending = parsePendingAttemptKey(scope, key);
+return matchesAddress(pending !== null ? pending.addressKey : key);
 };
 }
 function* earlierCorrectionKeys(matches) {
@@ -96212,6 +96205,123 @@ key !== null && matches(key) && (yield key);
 }
 function briefCorrectionSubject(target) {
 return target[0] === "scope" ? { target: { type: "scope", value: {} } } : { target: { type: "outcome", value: { number: target[1] } } };
+}
+
+function designChangeSubject([kind, key, child]) {
+switch (kind) {
+case "scope":
+return { target: { kind } };
+case "flow":
+return { target: { kind, flow_key: key } };
+case "example":
+return { target: { kind, flow_key: key, example_key: child } };
+case "step":
+case "assumption":
+return { target: { kind: "step", flow_key: key, step_key: child } };
+case "outcome":
+return;
+}
+}
+function proposalQuestionDraftKey(scope, subject) {
+return draftKey(scope, "proposal-question-draft:") + JSON.stringify([subject.changeID, subject.revision, subject.target, subject.location]);
+}
+function rememberProposalQuestion(scope, team, subject, message) {
+if (message.sender_role !== "you" || message.target !== team.channel) return;
+let prefix = questionPrefix(scope, team, subject.changeID, subject.revision), subjectKey = JSON.stringify([subject.target, subject.location]) + ":", messageKey = JSON.stringify([message.seq, message.sent_at_ms, message.sender]);
+saveStoredValue(prefix + subjectKey + messageKey, message.id);
+}
+function hasProposalQuestions(scope, team, changeID) {
+return storedKeys(questionPrefix(scope, team, changeID)).length > 0;
+}
+function proposalQuestionThreads(scope, team, subject, messages) {
+let prefix = questionPrefix(scope, team, subject.changeID, subject.revision) + JSON.stringify([subject.target, subject.location]) + ":";
+return storedKeys(prefix).flatMap((key) => {
+let identity = parseQuestionIdentity(key.slice(prefix.length)), id = storedValue(key);
+if (identity === void 0 || id === null) return [];
+let [seq, sent_at_ms, sender] = identity, post = messages.find((message) => message.id === id && message.sender === sender && message.sender_role === "you" && teamMessageRefMatches(message, { channel: team.channel, seq, sent_at_ms })), replies = post === void 0 ? [] : messages.filter((message) => message.target === post.target && message.reply_to === post.seq && message.seq > post.seq && message.sent_at_ms >= post.sent_at_ms && message.sender_role === "guide");
+return [{ id, seq, post, replies }];
+}).sort((left, right) => left.seq - right.seq);
+}
+function questionPrefix(scope, team, changeID, revision) {
+let prefix = draftKey(scope, "proposal-question:") + JSON.stringify([team.team, team.channel, changeID]) + ":";
+return revision === void 0 ? prefix : prefix + JSON.stringify(revision) + ":";
+}
+function parseQuestionIdentity(saved) {
+try {
+let value = JSON.parse(saved);
+if (!Array.isArray(value)) return;
+let [seq, sentAt, sender] = value;
+return value.length !== 3 || typeof seq != "number" || !Number.isSafeInteger(seq) || seq <= 0 || typeof sentAt != "number" || !Number.isSafeInteger(sentAt) || sentAt <= 0 || typeof sender != "string" || sender === "" ? void 0 : [seq, sentAt, sender];
+} catch {
+return;
+}
+}
+
+function isIdempotentDesignNote(context) {
+return context.kind === "correction" || context.kind === "proposal_feedback" && context.mode === "request";
+}
+function designNoteDeciding(note) {
+return !!(note?.closingUnsaved || note?.unbackedConfirm !== void 0);
+}
+function canSubmitDesignNote(options) {
+return options.saving || !options.available || options.blockedReason || options.closingUnsaved || options.unbackedConfirm !== void 0 && !options.allowUnbacked ? !1 : options.words.trim() !== "";
+}
+function designNoteAddressKey(scope, changeID, subject, context) {
+switch (context.kind) {
+case "correction": {
+let base = correctionDraftKey(scope, changeID, context.version, context.target);
+return context.replaces === void 0 ? base : "".concat(base, ":").concat(JSON.stringify(context.replaces));
+}
+case "proposal_feedback":
+return context.mode === "ask" ? proposalQuestionDraftKey(scope, { changeID, revision: context.revision, target: context.target, location: context.location }) : correctionDraftKey(scope, changeID, { kind: "proposal", revision: context.revision }, context.target);
+case "inspection": {
+let { position } = context, design = position.kind === "document" ? { kind: "document", file: position.file } : { kind: "contracts", serviceKey: position.serviceKey, exposure: position.exposure }, location = workspaceURL({ kind: "change", id: changeID, proposal: {
+revision: context.revision,
+saved: context.saved,
+design
+} });
+return draftKey(scope, "design-note:") + location + ":" + (position.kind === "document" ? subject.trim() : subject);
+}
+}
+}
+function describeChangeRequestReply(status) {
+switch (status.state) {
+case "pending":
+case "applying":
+return { active: !0, clearDraft: !0, announcement: "Change request sent to the Architect.", inlineError: null };
+case "needs_attention":
+return { active: !0, clearDraft: !0, announcement: "Your change request needs attention in History.", inlineError: null };
+case "applied":
+return { active: !1, clearDraft: !0, announcement: "This earlier change request was already included in a newer proposal.", inlineError: null };
+case "cancelled": {
+let statusText = "That earlier request was withdrawn in History.", hint = "Choose Send change request again to send a new request.";
+return { active: !1, clearDraft: !1, announcement: "".concat(statusText, " ").concat(hint), inlineError: statusText, errorHint: hint };
+}
+case "not_applied": {
+let statusText = "That earlier request was closed without being applied in History.", hint = "Choose Send change request again to send a new request.";
+return { active: !1, clearDraft: !1, announcement: "".concat(statusText, " ").concat(hint), inlineError: statusText, errorHint: hint };
+}
+}
+}
+function describeBriefCorrectionReply(disposition, replacing) {
+let retryAction = replacing ? "Save replacement" : "Save correction";
+switch (disposition.type) {
+case "pending":
+case "clarification_requested":
+return { active: !0, clearDraft: !0, announcement: "Correction saved.", inlineError: null };
+case "already_covered":
+case "reworded":
+case "outcome_removed":
+return { active: !1, clearDraft: !0, announcement: "This earlier correction was already addressed.", inlineError: null };
+case "withdrawn": {
+let statusText = "That earlier correction was withdrawn.", hint = "Choose ".concat(retryAction, " again to send a new correction.");
+return { active: !1, clearDraft: !1, announcement: "".concat(statusText, " ").concat(hint), inlineError: statusText, errorHint: hint };
+}
+case "replaced": {
+let statusText = "That earlier correction was replaced.", hint = "Choose ".concat(retryAction, " again to send a new correction.");
+return { active: !1, clearDraft: !1, announcement: "".concat(statusText, " ").concat(hint), inlineError: statusText, errorHint: hint };
+}
+}
 }
 
 var import_jsx_runtime41 = __toESM(require_jsx_runtime(), 1);
@@ -96255,52 +96365,100 @@ request === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div",
 }
 function DesignNoteCloseGuard({
 words,
+switching,
+unconfirmedSend,
+isCorrection,
+focusKey,
 onKeep,
 onDiscardClose
 }) {
 let [copyStatus, setCopyStatus] = (0, import_react24.useState)(), keepButton = (0, import_react24.useRef)(null);
 (0, import_react24.useEffect)(() => {
 keepButton.current?.focus(), keepButton.current?.scrollIntoView?.({ block: "nearest" });
-}, []);
+}, [focusKey]);
 async function copyUnsent() {
 let copied = await writeClipboardText(words);
 setCopyStatus({ words, message: copied ? "Copied." : "Couldn\u2019t copy. Select and copy the text above." });
 }
 return /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(import_jsx_runtime41.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("p", { className: "row-request-help", role: "status", children: [
-/* @__PURE__ */ (0, import_jsx_runtime41.jsx)("strong", { children: "These words aren\u2019t saved in this browser." }),
-" Copy them before closing."
+/* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { className: "row-request-help", role: "status", children: unconfirmedSend ? /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(import_jsx_runtime41.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("strong", { children: [
+"Your earlier ",
+isCorrection ? "correction" : "request",
+" wasn\u2019t confirmed and isn\u2019t saved in this browser."
 ] }),
+" Retry it before ",
+switching ? "switching" : "closing",
+", or copy the text."
+] }) : /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(import_jsx_runtime41.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime41.jsx)("strong", { children: "These words aren\u2019t saved in this browser." }),
+" Copy them before ",
+switching ? "switching" : "closing",
+"."
+] }) }),
 /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "row-request-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { ref: keepButton, variant: "secondary", type: "button", onClick: onKeep, children: "Keep editing" }),
-/* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "secondary", type: "button", onClick: () => void copyUnsent(), children: "Copy unsent text" }),
-/* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "ghost", type: "button", onClick: onDiscardClose, children: "Close without saving" }),
+words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "secondary", type: "button", onClick: () => void copyUnsent(), children: "Copy unsent text" }),
+/* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "ghost", type: "button", onClick: onDiscardClose, children: switching ? "Switch without saving" : "Close without saving" }),
 copyStatus?.words === words ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("span", { role: "status", children: copyStatus.message }) : null
 ] })
 ] });
 }
-function EarlierCorrectionDrafts({ scope, changeID, current }) {
-let id = (0, import_react24.useId)(), matches = (0, import_react24.useMemo)(() => earlierCorrectionFilter(scope, changeID, current), [scope, changeID, current?.kind, current?.revision]), [available, setAvailable] = (0, import_react24.useState)(!1), [reading, setReading] = (0, import_react24.useState)();
+function UnbackedSendGuard({
+availability,
+busy,
+isCorrection,
+focusKey,
+onCancel,
+onSendAnyway
+}) {
+let cancelButton = (0, import_react24.useRef)(null);
+return (0, import_react24.useEffect)(() => {
+cancelButton.current?.focus(), cancelButton.current?.scrollIntoView?.({ block: "nearest" });
+}, [focusKey]), /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(import_jsx_runtime41.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("p", { className: "row-request-help", role: "status", children: [
+/* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("strong", { children: [
+"This browser couldn\u2019t save your ",
+isCorrection ? "correction" : "request",
+" locally."
+] }),
+" If you lose the connection and close or reload this tab, sending again could create a duplicate."
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "row-request-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { ref: cancelButton, variant: "secondary", type: "button", onClick: onCancel, children: "Cancel" }),
+/* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "ghost", type: "button", availability, busy, onClick: onSendAnyway, children: "Send anyway" })
+] })
+] });
+}
+function EarlierCorrectionDrafts({
+scope,
+changeID,
+current,
+retiredReplaces
+}) {
+let id = (0, import_react24.useId)(), retiredKey = retiredReplaces === void 0 || retiredReplaces.length === 0 ? "" : retiredReplaces.join("\0"), matches = (0, import_react24.useMemo)(
+() => earlierCorrectionFilter(scope, changeID, current, retiredKey === "" ? void 0 : new Set(retiredKey.split("\0"))),
+[scope, changeID, current?.kind, current?.revision, retiredKey]
+), [available, setAvailable] = (0, import_react24.useState)(!1), [reading, setReading] = (0, import_react24.useState)();
 (0, import_react24.useEffect)(() => {
 let refresh = () => setAvailable(!earlierCorrectionKeys(matches).next().done), onStorage = (event) => {
 (event.key === null || matches(event.key)) && refresh();
 };
 return refresh(), window.addEventListener("storage", onStorage), () => window.removeEventListener("storage", onStorage);
 }, [matches]);
-function openDrafts() {
+function collectOptions() {
 let options = [];
 for (let key of earlierCorrectionKeys(matches)) {
-let words = readDesignNoteWords(scope, key);
+let words = readDesignNoteWords(key);
 if (words === null || words === "") continue;
-let line = words.trim().split(/\r?\n/, 1)[0], excerpt = line.match(/^.{1,80}(?=\s|$)/u)?.[0];
-options.push({
-value: key,
-label: "Draft ".concat(options.length + 1),
-detail: excerpt === void 0 || excerpt === line ? excerpt : excerpt.trimEnd() + "\u2026"
-});
+let line = words.trim().split(/\r?\n/, 1)[0], shortMatch = line.match(/^.{1,52}(?=\s|$)/u)?.[0], excerpt = line === "" ? "" : shortMatch === void 0 ? line.slice(0, 52).trimEnd() + "\u2026" : shortMatch === line ? line : shortMatch.trimEnd() + "\u2026", pending = parsePendingAttemptKey(scope, key), isDiscover = pending !== null && pending.addressKey.includes(':["discover",'), fallback = pending === null ? "Draft ".concat(options.length + 1) : isDiscover ? "Correction ".concat(options.length + 1) : "Request ".concat(options.length + 1), kind = pending === null ? "Earlier draft" : isDiscover ? "Earlier correction" : "Earlier request";
+options.push({ value: key, label: excerpt === "" ? fallback : excerpt, detail: kind });
 }
-let first = options[0];
-first === void 0 ? setAvailable(!1) : setReading({ options, key: first.value, words: readDesignNoteWords(scope, first.value) });
+return options;
+}
+function openDrafts() {
+let options = collectOptions(), first = options[0];
+first === void 0 ? setAvailable(!1) : setReading({ options, key: first.value, words: readDesignNoteWords(first.value) });
 }
 async function copyDraft() {
 if (reading === void 0 || reading.words === null) return;
@@ -96312,6 +96470,16 @@ copyStatus = "Clipboard unavailable. Select and copy the draft text.";
 }
 setReading((selected) => selected === reading ? { ...reading, copyStatus } : selected);
 }
+function dismissPending() {
+if (reading === void 0 || reading.words === null) return;
+if (!removePendingAttemptKeyIfUnchanged(reading.key, reading.words)) {
+setReading((selected) => selected === reading ? { ...reading, copyStatus: "Couldn\u2019t remove this entry in browser storage." } : selected);
+return;
+}
+let remaining = collectOptions(), next = remaining[0];
+next === void 0 ? (setAvailable(!1), setReading(void 0)) : setReading({ options: remaining, key: next.value, words: readDesignNoteWords(next.value) });
+}
+let pendingEntry = reading === void 0 ? null : parsePendingAttemptKey(scope, reading.key), isDiscoverPending = pendingEntry !== null && pendingEntry.addressKey.includes(':["discover",');
 return !available && reading === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(import_jsx_runtime41.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "secondary", "aria-haspopup": "dialog", onClick: openDrafts, children: "Earlier correction drafts" }) }),
 /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
@@ -96323,18 +96491,27 @@ title: "Earlier correction drafts",
 onClose: () => setReading(void 0),
 footer: reading === void 0 || reading.words === null ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(import_jsx_runtime41.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("span", { className: "highbay-muted", role: "status", children: reading.copyStatus ?? "" }),
+pendingEntry === null ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "ghost", onClick: dismissPending, children: "Delete saved copy" }),
 /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "primary", "aria-label": "Copy draft", onClick: () => void copyDraft(), children: "Copy" })
 ] }),
-children: reading === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(import_jsx_runtime41.Fragment, { children: [
+children: reading === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "earlier-drafts-body", children: [
 reading.options.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
 Select2,
 {
 "aria-label": "Earlier correction draft",
 value: reading.key,
 options: reading.options,
-onValueChange: (key) => setReading({ options: reading.options, key, words: readDesignNoteWords(scope, key) })
+onValueChange: (key) => setReading({ options: reading.options, key, words: readDesignNoteWords(key) })
 }
 ),
+pendingEntry === null ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("p", { className: "overview-status", children: [
+"Check ",
+isDiscoverPending ? "saved corrections" : "History",
+" first. Another tab may still be sending this",
+" ",
+isDiscoverPending ? "correction" : "request",
+". Deleting a copy only removes it from this browser."
+] }),
 reading.words === null ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { className: "overview-status", children: "This draft is no longer available." }) : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("blockquote", { className: "unsent-answer-quote unsent-answer-words", children: reading.words })
 ] })
 }
@@ -96351,11 +96528,25 @@ error: error62,
 errorHint,
 saveNotice,
 closingUnsaved,
+switchingUnsaved,
+closePromptTick,
+pendingAttempts,
+unbackedConfirm,
 onWords,
 onCancel,
-onSend
+onSend,
+onRetryAttempt,
+onDismissAttempt,
+onSendUnbacked,
+onCancelUnbacked
 }) {
-let fieldID = (0, import_react24.useId)(), helpID = (0, import_react24.useId)(), noticeID = (0, import_react24.useId)(), audienceID = (0, import_react24.useId)(), formRef = (0, import_react24.useRef)(null), textareaRef = (0, import_react24.useRef)(null), writes = workspaceWriteAvailability(availability, (0, import_react24.useContext)(WorkspaceReloadContext) !== void 0), canSend = writes === "available" && !saving && words.trim() !== "", guidance = intent === "request" ? "".concat(help === void 0 ? "" : help + " ", "If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.") : help ?? (intent === void 0 ? "Sends your note to the Architect. A revised proposal comes back for review." : void 0);
+let fieldID = (0, import_react24.useId)(), helpID = (0, import_react24.useId)(), noticeID = (0, import_react24.useId)(), audienceID = (0, import_react24.useId)(), formRef = (0, import_react24.useRef)(null), textareaRef = (0, import_react24.useRef)(null), [showMorePending, setShowMorePending] = (0, import_react24.useState)(!1), writes = workspaceWriteAvailability(availability, (0, import_react24.useContext)(WorkspaceReloadContext) !== void 0), deciding = designNoteDeciding({ closingUnsaved, unbackedConfirm }), canSend = canSubmitDesignNote({
+words,
+saving,
+available: writes === "available",
+closingUnsaved,
+unbackedConfirm
+}), isCorrection = intent === "correction" || intent === "replacement", otherPendingAttempts = (pendingAttempts ?? []).filter((attempt) => attempt.words !== words), hasUnconfirmedInMemory = pendingAttempts?.some((attempt) => !attempt.durable) ?? !1, guidance = intent === "request" ? "".concat(help === void 0 ? "" : help + " ", "If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.") : help ?? (intent === void 0 ? "Sends your note to the Architect. A revised proposal comes back for review." : void 0);
 return (0, import_react24.useEffect)(() => {
 textareaRef.current?.focus(), (formRef.current ?? textareaRef.current)?.scrollIntoView({ block: "nearest" });
 }, []), /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(
@@ -96367,7 +96558,7 @@ onSubmit: (event) => {
 event.preventDefault(), canSend && onSend();
 },
 onKeyDown: (event) => {
-event.nativeEvent.isComposing || event.key === "Escape" && (event.preventDefault(), event.stopPropagation(), saving || onCancel());
+event.nativeEvent.isComposing || event.key === "Escape" && (event.preventDefault(), event.stopPropagation(), unbackedConfirm !== void 0 ? (onCancelUnbacked?.(), textareaRef.current?.focus({ preventScroll: !0 })) : saving || onCancel());
 },
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("label", { className: "row-request-label", htmlFor: fieldID, children: intent === "ask" ? "What do you want to ask?" : "Tell the Architect what should change" }),
@@ -96379,7 +96570,7 @@ ref: textareaRef,
 id: fieldID,
 "aria-describedby": [
 guidance === void 0 ? void 0 : helpID,
-!closingUnsaved && saveNotice !== void 0 ? noticeID : void 0,
+!deciding && saveNotice !== void 0 ? noticeID : void 0,
 intent === "ask" ? audienceID : void 0
 ].filter((value) => value !== void 0).join(" ") || void 0,
 value: words,
@@ -96394,15 +96585,33 @@ event.nativeEvent.isComposing || (event.metaKey || event.ctrlKey) && event.key =
 }
 ),
 intent === "ask" ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(ProjectChannelAudience, { id: audienceID, notify: "Architect and anyone you @mention" }) : null,
-error62 === null ? null : closingUnsaved ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { className: "row-request-help", children: error62 }) : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { role: "alert", className: "workspace-error", children: canSend && errorHint !== void 0 ? "".concat(error62, " ").concat(errorHint) : error62 }),
+error62 === null ? null : deciding ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { className: "row-request-help", children: error62 }) : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { role: "alert", className: "workspace-error", children: canSend && errorHint !== void 0 ? "".concat(error62, " ").concat(errorHint) : error62 }),
 closingUnsaved ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
 DesignNoteCloseGuard,
 {
-words,
+words: words !== "" ? words : pendingAttempts?.find((attempt) => !attempt.durable)?.words ?? "",
+switching: switchingUnsaved,
+unconfirmedSend: hasUnconfirmedInMemory,
+isCorrection,
+focusKey: closePromptTick,
 onKeep: () => {
 onCancel("keep"), textareaRef.current?.focus({ preventScroll: !0 });
 },
 onDiscardClose: () => onCancel("confirm")
+}
+) : unbackedConfirm !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
+UnbackedSendGuard,
+{
+availability: writes,
+busy: saving,
+isCorrection,
+focusKey: closePromptTick,
+onCancel: () => {
+onCancelUnbacked?.(), textareaRef.current?.focus({ preventScroll: !0 });
+},
+onSendAnyway: () => {
+writes === "available" && !saving && onSendUnbacked?.();
+}
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(import_jsx_runtime41.Fragment, { children: [
 saveNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { id: noticeID, role: "status", className: "row-request-help", children: saveNotice }),
@@ -96415,11 +96624,71 @@ type: "submit",
 availability: writes,
 busy: saving,
 disabled: !saving && words.trim() === "",
-children: intent === "correction" || intent === "replacement" ? saving ? "Saving\u2026" : intent === "replacement" ? "Save replacement" : "Save correction" : saving ? "Sending\u2026" : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : "Send to Architect"
+children: isCorrection ? saving ? "Saving\u2026" : intent === "replacement" ? "Save replacement" : "Save correction" : saving ? "Sending\u2026" : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : "Send to Architect"
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "ghost", type: "button", disabled: saving, onClick: () => onCancel(), children: "Cancel" })
+] }),
+otherPendingAttempts.length === 0 ? null : (() => {
+let listHelpID = "".concat(fieldID, "-pending-help"), visibleAttempts = otherPendingAttempts.slice(0, 2), overflowAttempts = otherPendingAttempts.slice(2), renderAttempt = (attempt, index2) => {
+let wordsID = "".concat(fieldID, "-pending-").concat(index2, "-words");
+return /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "row-request-pending-item", children: [
+/* @__PURE__ */ (0, import_jsx_runtime41.jsx)("blockquote", { id: wordsID, className: "row-request-pending-quote", children: attempt.words }),
+/* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "row-request-actions", children: [
+/* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
+Button,
+{
+variant: "secondary",
+type: "button",
+availability: writes,
+busy: saving,
+"aria-describedby": "".concat(wordsID, " ").concat(listHelpID),
+onClick: () => onRetryAttempt?.(attempt),
+children: isCorrection ? "Retry earlier correction" : "Retry earlier request"
+}
+),
+onDismissAttempt === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
+Button,
+{
+variant: "ghost",
+type: "button",
+disabled: saving,
+"aria-describedby": "".concat(wordsID, " ").concat(listHelpID),
+onClick: () => onDismissAttempt(attempt),
+children: "Delete saved copy"
+}
+)
 ] })
+] }, attempt.id);
+}, noun = isCorrection ? otherPendingAttempts.length === 1 ? "correction" : "corrections" : otherPendingAttempts.length === 1 ? "request" : "requests";
+return /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "row-request-pending", children: [
+/* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("p", { className: "row-request-label", children: [
+"Earlier ",
+noun
+] }),
+/* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("p", { id: listHelpID, role: "status", className: "row-request-help", children: [
+"Check ",
+isCorrection ? "saved corrections" : "History",
+" first. Another tab may still be sending a",
+" ",
+isCorrection ? "correction" : "request",
+". Retrying keeps your current draft. Deleting a copy only removes it from this browser."
+] }),
+visibleAttempts.map((attempt, index2) => renderAttempt(attempt, index2)),
+overflowAttempts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(import_jsx_runtime41.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div", { className: "row-request-actions", children: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
+LinkButton,
+{
+variant: "text",
+"aria-expanded": showMorePending,
+onClick: () => setShowMorePending((open2) => !open2),
+children: showMorePending ? "Show fewer" : "Show ".concat(overflowAttempts.length, " more")
+}
+) }),
+showMorePending ? overflowAttempts.map((attempt, index2) => renderAttempt(attempt, index2 + 2)) : null
+] })
+] });
+})()
 ] })
 ]
 }
@@ -130937,56 +131206,6 @@ closeRepairDiff: reviewDiff.closeRepairDiff
 };
 }
 
-function designChangeSubject([kind, key, child]) {
-switch (kind) {
-case "scope":
-return { target: { kind } };
-case "flow":
-return { target: { kind, flow_key: key } };
-case "example":
-return { target: { kind, flow_key: key, example_key: child } };
-case "step":
-case "assumption":
-return { target: { kind: "step", flow_key: key, step_key: child } };
-case "outcome":
-return;
-}
-}
-function proposalQuestionDraftKey(scope, subject) {
-return draftKey(scope, "proposal-question-draft:") + JSON.stringify([subject.changeID, subject.revision, subject.target, subject.location]);
-}
-function rememberProposalQuestion(scope, team, subject, message) {
-if (message.sender_role !== "you" || message.target !== team.channel) return;
-let prefix = questionPrefix(scope, team, subject.changeID, subject.revision), subjectKey = JSON.stringify([subject.target, subject.location]) + ":", messageKey = JSON.stringify([message.seq, message.sent_at_ms, message.sender]);
-saveStoredValue(prefix + subjectKey + messageKey, message.id);
-}
-function hasProposalQuestions(scope, team, changeID) {
-return storedKeys(questionPrefix(scope, team, changeID)).length > 0;
-}
-function proposalQuestionThreads(scope, team, subject, messages) {
-let prefix = questionPrefix(scope, team, subject.changeID, subject.revision) + JSON.stringify([subject.target, subject.location]) + ":";
-return storedKeys(prefix).flatMap((key) => {
-let identity = parseQuestionIdentity(key.slice(prefix.length)), id = storedValue(key);
-if (identity === void 0 || id === null) return [];
-let [seq, sent_at_ms, sender] = identity, post = messages.find((message) => message.id === id && message.sender === sender && message.sender_role === "you" && teamMessageRefMatches(message, { channel: team.channel, seq, sent_at_ms })), replies = post === void 0 ? [] : messages.filter((message) => message.target === post.target && message.reply_to === post.seq && message.seq > post.seq && message.sent_at_ms >= post.sent_at_ms && message.sender_role === "guide");
-return [{ id, seq, post, replies }];
-}).sort((left, right) => left.seq - right.seq);
-}
-function questionPrefix(scope, team, changeID, revision) {
-let prefix = draftKey(scope, "proposal-question:") + JSON.stringify([team.team, team.channel, changeID]) + ":";
-return revision === void 0 ? prefix : prefix + JSON.stringify(revision) + ":";
-}
-function parseQuestionIdentity(saved) {
-try {
-let value = JSON.parse(saved);
-if (!Array.isArray(value)) return;
-let [seq, sentAt, sender] = value;
-return value.length !== 3 || typeof seq != "number" || !Number.isSafeInteger(seq) || seq <= 0 || typeof sentAt != "number" || !Number.isSafeInteger(sentAt) || sentAt <= 0 || typeof sender != "string" || sender === "" ? void 0 : [seq, sentAt, sender];
-} catch {
-return;
-}
-}
-
 var emptyDraft = { words: "", recipient: { to: "team" }, replyTo: void 0 };
 function createChannelDraft(scope) {
 let wordsKey = draftKey(scope, "channel-draft"), recipientKey = draftKey(scope, "channel-recipient"), replyKey = draftKey(scope, "channel-reply"), state = {
@@ -135247,45 +135466,6 @@ return null;
 }
 }
 
-function describeChangeRequestReply(status) {
-switch (status.state) {
-case "pending":
-case "applying":
-return { active: !0, clearDraft: !0, announcement: "Change request sent to the Architect.", inlineError: null };
-case "needs_attention":
-return { active: !0, clearDraft: !0, announcement: "Your change request needs attention in History.", inlineError: null };
-case "applied":
-return { active: !1, clearDraft: !0, announcement: "This earlier change request was already included in a newer proposal.", inlineError: null };
-case "cancelled": {
-let statusText = "That earlier request was withdrawn in History.", hint = "Choose Send change request again to send a new request.";
-return { active: !1, clearDraft: !1, announcement: "".concat(statusText, " ").concat(hint), inlineError: statusText, errorHint: hint };
-}
-case "not_applied": {
-let statusText = "That earlier request was closed without being applied in History.", hint = "Choose Send change request again to send a new request.";
-return { active: !1, clearDraft: !1, announcement: "".concat(statusText, " ").concat(hint), inlineError: statusText, errorHint: hint };
-}
-}
-}
-function describeBriefCorrectionReply(disposition, replacing) {
-let retryAction = replacing ? "Save replacement" : "Save correction";
-switch (disposition.type) {
-case "pending":
-case "clarification_requested":
-return { active: !0, clearDraft: !0, announcement: "Correction saved.", inlineError: null };
-case "already_covered":
-case "reworded":
-case "outcome_removed":
-return { active: !1, clearDraft: !0, announcement: "This earlier correction was already addressed.", inlineError: null };
-case "withdrawn": {
-let statusText = "That earlier correction was withdrawn.", hint = "Choose ".concat(retryAction, " again to send a new correction.");
-return { active: !1, clearDraft: !1, announcement: "".concat(statusText, " ").concat(hint), inlineError: statusText, errorHint: hint };
-}
-case "replaced": {
-let statusText = "That earlier correction was replaced.", hint = "Choose ".concat(retryAction, " again to send a new correction.");
-return { active: !1, clearDraft: !1, announcement: "".concat(statusText, " ").concat(hint), inlineError: statusText, errorHint: hint };
-}
-}
-}
 function modelDraftMatchesPayload(draft, payload) {
 return draft === null ? !1 : draft.kind === "gateway" ? "gateway_addr" in payload && payload.gateway_addr !== void 0 && draft.address.trim() === payload.gateway_addr : !("gateway_addr" in payload && payload.gateway_addr !== void 0) && "provider" in payload && draft.provider === payload.provider && "model_name" in payload && draft.model.trim() === (payload.model_name ?? "");
 }
@@ -135318,7 +135498,31 @@ supportRefreshed: !1,
 supportError: null,
 traces: [],
 referenceOpen: !1
-}, layouts = keepDiagramLayouts(host.draftScope), refusedSaves = 0;
+}, layouts = keepDiagramLayouts(host.draftScope), refusedSaves = 0, inMemoryPendingByKey = /* @__PURE__ */ new Map(), retiredIDsByKey = /* @__PURE__ */ new Map(), noteOpenSeq = 0, noteSendSeq = 0;
+function inMemoryPendingFor(key) {
+return inMemoryPendingByKey.get(key) ?? [];
+}
+function rememberInMemoryAttempt(key, attempt) {
+let list2 = inMemoryPendingByKey.get(key) ?? [];
+list2.some((item) => item.id === attempt.id) || inMemoryPendingByKey.set(key, [...list2, attempt]);
+}
+function forgetInMemoryAttempt(key, id) {
+let list2 = inMemoryPendingByKey.get(key);
+if (list2 === void 0) return;
+let next = list2.filter((item) => item.id !== id);
+next.length === 0 ? inMemoryPendingByKey.delete(key) : inMemoryPendingByKey.set(key, next);
+}
+function retireAttemptID(key, id) {
+let set2 = retiredIDsByKey.get(key);
+set2 === void 0 && (set2 = /* @__PURE__ */ new Set(), retiredIDsByKey.set(key, set2)), set2.add(id);
+}
+function pendingAttemptsFor(key, context) {
+if (!isIdempotentDesignNote(context)) return [];
+let retired = retiredIDsByKey.get(key), durable = readPendingDesignNoteAttempts(host.draftScope, key, retired), seen = new Set(durable.map((item) => item.id)), merged = [...durable];
+for (let item of inMemoryPendingFor(key))
+!seen.has(item.id) && !retired?.has(item.id) && merged.push(item);
+return merged;
+}
 function clearLayoutSession() {
 state.layoutSave = null, state.layoutRefusals = state.layoutRefusals.filter(({ conflict }) => conflict), state.layoutCommits = [];
 }
@@ -135349,89 +135553,111 @@ let updated = await host.request(operation, payload);
 return state.trialCommit === candidateCommit && ((updated.ok || updated.status === 409) && await host.refresh(), state.trialCommit === candidateCommit && (updated.ok ? (state.trialNotice = notice, operation === "configure_model" && state.trialDraftCommit === candidateCommit && modelDraftMatchesPayload(state.trialDraft.modelDraft, payload) ? state.trialDraft = { ...state.trialDraft, modelDraft: null } : operation === "send_team_message" && state.trialDraftCommit === candidateCommit && "text" in payload && state.trialDraft.words === payload.text && (state.trialDraft = { ...state.trialDraft, words: "" })) : updated.kind !== "session" && (state.trialActionError = updated.message))), state.trialPending = !1, host.render(), updated.ok;
 }
 function openDesignNote(changeID, subject, context, initialWords = "") {
-let legacyKey;
-switch (context.kind) {
-case "correction":
-legacyKey = correctionDraftKey(host.draftScope, changeID, context.version, context.target), context.replaces !== void 0 && (legacyKey += ":" + JSON.stringify(context.replaces));
-break;
-case "proposal_feedback":
-legacyKey = context.mode === "ask" ? proposalQuestionDraftKey(host.draftScope, { changeID, revision: context.revision, target: context.target, location: context.location }) : correctionDraftKey(host.draftScope, changeID, { kind: "proposal", revision: context.revision }, context.target);
-break;
-case "inspection": {
-let { position } = context, design = position.kind === "document" ? { kind: "document", file: position.file } : { kind: "contracts", serviceKey: position.serviceKey, exposure: position.exposure }, location = workspaceURL({ kind: "change", id: changeID, proposal: {
-revision: context.revision,
-saved: context.saved,
-design
-} });
-legacyKey = draftKey(host.draftScope, "design-note:") + location + ":" + (position.kind === "document" ? subject.trim() : subject);
-break;
-}
-}
-let key = designNoteStorageKey(host.draftScope, legacyKey), legacyRetryKey = legacyPublishedRetryKey(host.draftScope, context, legacyKey), opened = openDesignNoteEntry(host.draftScope, key, initialWords, legacyKey, legacyRetryKey);
-state.designNote = {
+if (state.sendingDesignNote) return !1;
+let key = designNoteAddressKey(host.draftScope, changeID, subject, context), current = state.designNote;
+if (current !== null && current.key !== key && isDesignNoteAtRisk(current.key, current.words, inMemoryPendingFor(current.key)))
+return state.designNote = {
+...current,
+closingUnsaved: !0,
+unbackedConfirm: void 0,
+pendingOpen: { changeID, subject, context, initialWords },
+closePromptTick: (current.closePromptTick ?? 0) + 1
+}, host.render(), !1;
+let legacyRetryKey = legacyPublishedRetryKey(host.draftScope, context, key), opened = openDesignNoteDraft(key, initialWords, legacyRetryKey), pendingAttempts = pendingAttemptsFor(key, context);
+return noteOpenSeq++, state.designNote = {
 key,
 changeID,
 subject,
 words: opened.words,
 error: null,
 context,
-submission: opened.submission,
-retiredSubmission: opened.retiredSubmission,
 stored: opened.stored,
-legacy: opened.legacy,
 legacyRetry: opened.legacyRetry,
-saveProblem: opened.saveProblem
-}, host.render();
+saveProblem: opened.saveProblem,
+pendingAttempts
+}, host.render(), !0;
 }
 function draftDesignNote(words) {
 let note = state.designNote;
 if (note === null) return;
-let updated = editDesignNoteEntry(host.draftScope, note.key, note.words, words, note), edited = words !== note.words;
+let updated = editDesignNoteDraft(note.key, words, note), edited = words !== note.words;
 state.designNote = {
 ...note,
 ...updated,
 words,
 closingUnsaved: !1,
+pendingOpen: void 0,
+unbackedConfirm: void 0,
 error: edited ? null : note.error,
 errorHint: edited ? void 0 : note.errorHint
 }, host.render();
 }
 function closeDesignNote(action) {
 let note = state.designNote;
-if (note !== null) {
-if (action === "keep") {
-state.designNote = { ...note, closingUnsaved: !1 }, host.render();
-return;
+if (note === null) return !0;
+if (state.sendingDesignNote) return !1;
+if (action === "keep")
+return state.designNote = { ...note, closingUnsaved: !1, pendingOpen: void 0, unbackedConfirm: void 0 }, host.render(), !1;
+if (action !== "confirm" && isDesignNoteAtRisk(note.key, note.words, inMemoryPendingFor(note.key)))
+return state.designNote = {
+...note,
+closingUnsaved: !0,
+pendingOpen: void 0,
+unbackedConfirm: void 0,
+closePromptTick: (note.closePromptTick ?? 0) + 1
+}, host.render(), !1;
+let next = action === "confirm" ? note.pendingOpen : void 0;
+return noteOpenSeq++, state.designNote = null, next !== void 0 ? openDesignNote(next.changeID, next.subject, next.context, next.initialWords) : (host.render(), !0);
 }
-if (action !== "confirm" && !isDesignNoteSavedInStorage(host.draftScope, note.key, note.words, note.legacy)) {
-state.designNote = { ...note, closingUnsaved: !0 }, host.render();
-return;
+function cancelUnbackedSend() {
+let note = state.designNote;
+note === null || note.unbackedConfirm === void 0 || (state.designNote = { ...note, unbackedConfirm: void 0 }, host.render());
 }
-state.designNote = null, host.render();
-}
+function dismissPendingDesignNoteAttempt(attempt) {
+let note = state.designNote;
+if (note === null || state.sendingDesignNote) return;
+let removed = settleAttempt(note.key, attempt), remaining = pendingAttemptsFor(note.key, note.context);
+state.designNote = {
+...note,
+pendingAttempts: remaining,
+saveProblem: removed ? note.saveProblem : "storage"
+}, host.render();
 }
 function designNoteTextAtRisk() {
-let note = state.designNote;
-return note === null || isDesignNoteSavedInStorage(host.draftScope, note.key, note.words, note.legacy) ? "" : note.words;
+let parts = [], note = state.designNote;
+note !== null && note.words !== "" && !isDesignNoteDraftSavedInStorage(note.key, note.words) && parts.push(note.words);
+for (let attempts of inMemoryPendingByKey.values())
+for (let attempt of attempts)
+!attempt.durable && !parts.includes(attempt.words) && parts.push(attempt.words);
+return parts.join("\n\n");
 }
-function designNoteStorageChanged(key) {
+function designNoteStorageChanged(changedKey) {
 let note = state.designNote;
-note !== null && (key !== null && key !== note.key && key !== note.legacy?.key || note.words !== "" && !isDesignNoteSavedInStorage(host.draftScope, note.key, note.words, note.legacy) && note.saveProblem !== "changed" && (state.designNote = { ...note, saveProblem: "changed" }, host.render()));
+if (note === null) return;
+let next = note;
+if ((changedKey === null || changedKey === note.key) && note.words !== "" && !isDesignNoteDraftSavedInStorage(note.key, note.words) && note.saveProblem !== "changed" && (next = { ...next, saveProblem: "changed" }), isIdempotentDesignNote(note.context) && (changedKey === null || changedKey.startsWith(pendingAttemptPrefix(host.draftScope, note.key)))) {
+let refreshed = pendingAttemptsFor(note.key, note.context), prev = note.pendingAttempts ?? [];
+(refreshed.length !== prev.length || refreshed.some((item, i2) => item.id !== prev[i2]?.id || item.words !== prev[i2]?.words || item.durable !== prev[i2]?.durable)) && (next = { ...next, pendingAttempts: refreshed });
 }
-function sameInFlightNote(current, sent) {
-return current !== null && current.key === sent.key && current.words === sent.words && current.submission === sent.submission;
+next !== note && (state.designNote = next, host.render());
 }
-async function sendDesignNote() {
+function sameInFlightNote(current, sent, openSeq) {
+return openSeq === noteOpenSeq && current !== null && current.key === sent.key && current.words === sent.words;
+}
+async function sendDesignNote(options) {
 let note = state.designNote;
-if (note === null || note.words.trim() === "" || state.sendingDesignNote || !host.canAct()) return;
+if (note === null || !canSubmitDesignNote({
+words: options?.attempt?.words ?? note.words,
+saving: state.sendingDesignNote,
+available: host.canAct(),
+closingUnsaved: note.closingUnsaved,
+unbackedConfirm: note.unbackedConfirm,
+allowUnbacked: options?.allowUnbacked
+})) return;
 let context = note.context;
-if (context.kind === "correction")
-return saveBriefCorrection(note, context);
-if (context.kind === "proposal_feedback" && context.mode === "request") {
-await sendProposalRequest(note, { changeID: note.changeID, revision: context.revision, target: context.target });
-return;
-}
-let sendingNote = { ...note, error: null, errorHint: void 0, closingUnsaved: !1 };
+if (context.kind === "correction" || context.kind === "proposal_feedback" && context.mode === "request")
+return sendIdempotentDesignNote(note, context, options);
+let openSeq = noteOpenSeq, sendSeq = ++noteSendSeq, sendingNote = { ...note, error: null, errorHint: void 0, closingUnsaved: !1, pendingOpen: void 0 };
 state.designNote = sendingNote, state.sendingDesignNote = !0, host.render();
 let reference = context.kind === "proposal_feedback" ? { reference: "Design in view: ".concat(context.location), quotation: sendingNote.subject } : {
 reference: (context.position.kind === "document" ? "Design document: " : "Contract: ") + workspaceURL({
@@ -135446,95 +135672,142 @@ text: sendingNote.words,
 context: { type: "design_note", value: reference },
 attachments: []
 });
-state.sendingDesignNote = !1, result.ok ? (clearSavedDesignNote(host.draftScope, sendingNote.key, sendingNote.stored, sendingNote.legacy), sameInFlightNote(state.designNote, sendingNote) && (state.designNote = null), host.announceStatus("Question sent to the Architect."), context.kind === "proposal_feedback" ? (rememberProposalQuestion(host.draftScope, context.team, {
+sendSeq === noteSendSeq && (state.sendingDesignNote = !1), result.ok ? (openSeq === noteOpenSeq && clearSavedDesignNoteDraft(sendingNote.key, sendingNote.stored), sameInFlightNote(state.designNote, sendingNote, openSeq) && (noteOpenSeq++, state.designNote = null), host.announceStatus("Question sent to the Architect."), context.kind === "proposal_feedback" ? (rememberProposalQuestion(host.draftScope, context.team, {
 changeID: sendingNote.changeID,
 revision: context.revision,
 target: context.target,
 location: context.location
-}, result.result), host.agents.rememberAcceptedMessage(result.result), host.refresh()) : host.agents.openChannel()) : sameInFlightNote(state.designNote, sendingNote) && (state.designNote = { ...state.designNote, error: result.message, errorHint: void 0 }), host.render();
+}, result.result), host.agents.rememberAcceptedMessage(result.result), host.refresh()) : host.agents.openChannel()) : state.designNote !== null && sameInFlightNote(state.designNote, sendingNote, openSeq) && (state.designNote = { ...state.designNote, error: result.message, errorHint: void 0 }), host.render();
 }
-async function saveBriefCorrection(note, context) {
-let started = beginDesignNoteSubmission(host.draftScope, note.key, note.words, note), sendingNote = { ...note, ...started.next, error: null, errorHint: void 0, closingUnsaved: !1 };
+async function sendIdempotentDesignNote(note, context, options) {
+let proposalTarget = context.kind === "proposal_feedback" ? designChangeSubject(context.target) : void 0;
+if (context.kind === "proposal_feedback" && proposalTarget === void 0) return;
+let attempt;
+if (options?.attempt !== void 0)
+attempt = options.attempt;
+else if (options?.allowUnbacked && note.unbackedConfirm !== void 0)
+attempt = { id: note.unbackedConfirm.id, words: note.unbackedConfirm.words, durable: !1 }, rememberInMemoryAttempt(note.key, attempt);
+else {
+let liveAttempts = pendingAttemptsFor(note.key, context), matching = liveAttempts.find((item) => item.words === note.words);
+if (matching !== void 0)
+attempt = matching;
+else {
+let id = crypto.randomUUID();
+if (!savePendingDesignNoteAttempt(host.draftScope, note.key, id, note.words)) {
+state.designNote = {
+...note,
+pendingAttempts: liveAttempts,
+unbackedConfirm: { id, words: note.words },
+error: null,
+errorHint: void 0,
+closePromptTick: (note.closePromptTick ?? 0) + 1
+}, host.render();
+return;
+}
+attempt = { id, words: note.words, durable: !0 };
+}
+}
+let openSeq = noteOpenSeq, sendSeq = ++noteSendSeq, retryingOtherText = attempt.words !== note.words, sendingNote = {
+...note,
+error: null,
+errorHint: void 0,
+closingUnsaved: !1,
+pendingOpen: void 0,
+unbackedConfirm: void 0,
+pendingAttempts: pendingAttemptsFor(note.key, context)
+};
 state.designNote = sendingNote, state.sendingDesignNote = !0, host.render();
+let savedID;
+if (context.kind === "correction") {
 let result = await host.request("submit_brief_correction", {
 change_id: sendingNote.changeID,
 outcomes_revision: context.version.revision,
 subject: briefCorrectionSubject(context.target),
-text: sendingNote.words,
-idempotency_key: started.idempotencyKey,
+text: attempt.words,
+idempotency_key: attempt.id,
 replaces: context.replaces
 });
-state.sendingDesignNote = !1;
-let savedID;
-if (result.ok) {
-let outcome = describeBriefCorrectionReply(result.result.disposition, context.replaces !== void 0), settled = settleDesignNoteSubmission(
-host.draftScope,
-sendingNote.key,
-sendingNote.words,
-started.submittedStored,
-outcome.clearDraft,
-sendingNote.legacy,
-sendingNote.legacyRetry
-);
-if (sameInFlightNote(state.designNote, sendingNote)) {
-let unsaved = !outcome.clearDraft && sendingNote.words !== "" && !isDesignNoteSavedInStorage(host.draftScope, sendingNote.key, sendingNote.words, settled.legacy);
-state.designNote = outcome.clearDraft ? null : {
-...state.designNote,
-submission: void 0,
-retiredSubmission: settled.writeFailed ? started.idempotencyKey : state.designNote.retiredSubmission,
-stored: settled.stored !== void 0 ? settled.stored : state.designNote.stored,
-legacy: settled.legacy,
-legacyRetry: settled.legacyRetry,
-saveProblem: settled.writeFailed ? "storage" : state.designNote.saveProblem ?? (unsaved ? "changed" : void 0),
-error: outcome.inlineError,
-errorHint: outcome.errorHint
-};
-}
-host.announceStatus(outcome.announcement), await host.refresh() && outcome.active && (savedID = result.result.correction_id);
+if (sendSeq === noteSendSeq && (state.sendingDesignNote = !1), result.ok) {
+let removed = settleAttempt(sendingNote.key, attempt), legacyRetry = clearLegacyRetrySlot(sendingNote.legacyRetry), outcome = describeBriefCorrectionReply(result.result.disposition, context.replaces !== void 0);
+applySettledOutcome(sendingNote, context, attempt, outcome, retryingOtherText, removed, legacyRetry, openSeq), host.announceStatus(retryingOtherText ? "Earlier correction: ".concat(outcome.announcement) : outcome.announcement), await host.refresh() && outcome.active && (savedID = result.result.correction_id);
 } else
-sameInFlightNote(state.designNote, sendingNote) && (state.designNote = { ...state.designNote, error: result.message, errorHint: void 0 }), result.status === 409 && await host.refresh();
-return host.render(), savedID;
-}
-async function sendProposalRequest(note, subject) {
-let target = designChangeSubject(subject.target);
-if (target === void 0) return;
-let started = beginDesignNoteSubmission(host.draftScope, note.key, note.words, note), sendingNote = { ...note, ...started.next, error: null, errorHint: void 0, closingUnsaved: !1 };
-state.designNote = sendingNote, state.sendingDesignNote = !0, host.render();
-let result = await host.request("submit_design_change_request", {
+applyFailedOutcome(sendingNote, context, attempt, result, "saved corrections", openSeq), result.status === 409 && await host.refresh();
+} else {
+let subject = { changeID: note.changeID, revision: context.revision, target: context.target }, result = await host.request("submit_design_change_request", {
 change_id: subject.changeID,
 request_revision: subject.revision,
-subject: target,
-text: sendingNote.words,
-idempotency_key: started.idempotencyKey
+subject: proposalTarget,
+text: attempt.words,
+idempotency_key: attempt.id
 });
-if (state.sendingDesignNote = !1, result.ok) {
-let outcome = describeChangeRequestReply(result.result.status), settled = settleDesignNoteSubmission(
-host.draftScope,
-sendingNote.key,
-sendingNote.words,
-started.submittedStored,
-outcome.clearDraft,
-sendingNote.legacy,
-sendingNote.legacyRetry
-);
-if (sameInFlightNote(state.designNote, sendingNote)) {
-let unsaved = !outcome.clearDraft && sendingNote.words !== "" && !isDesignNoteSavedInStorage(host.draftScope, sendingNote.key, sendingNote.words, settled.legacy);
-state.designNote = outcome.clearDraft ? null : {
-...state.designNote,
-submission: void 0,
-retiredSubmission: settled.writeFailed ? started.idempotencyKey : state.designNote.retiredSubmission,
-stored: settled.stored !== void 0 ? settled.stored : state.designNote.stored,
-legacy: settled.legacy,
-legacyRetry: settled.legacyRetry,
-saveProblem: settled.writeFailed ? "storage" : state.designNote.saveProblem ?? (unsaved ? "changed" : void 0),
+if (sendSeq === noteSendSeq && (state.sendingDesignNote = !1), result.ok) {
+let removed = settleAttempt(sendingNote.key, attempt), legacyRetry = clearLegacyRetrySlot(sendingNote.legacyRetry), outcome = describeChangeRequestReply(result.result.status);
+applySettledOutcome(sendingNote, context, attempt, outcome, retryingOtherText, removed, legacyRetry, openSeq), outcome.active && (state.sentProposalRequest = { subject, updateID: result.result.update_id }), host.announceStatus(retryingOtherText ? "Earlier request: ".concat(outcome.announcement) : outcome.announcement), await host.refresh();
+} else
+applyFailedOutcome(sendingNote, context, attempt, result, "History", openSeq), result.status === 409 && await host.refresh();
+}
+return host.render(), savedID;
+}
+function settleAttempt(key, attempt) {
+if (forgetInMemoryAttempt(key, attempt.id), !attempt.durable) return !0;
+let removed = removePendingDesignNoteAttempt(host.draftScope, key, attempt.id);
+return removed || retireAttemptID(key, attempt.id), removed;
+}
+function applySettledOutcome(sendingNote, context, attempt, outcome, retryingOtherText, removed, legacyRetry, openSeq) {
+let remaining = pendingAttemptsFor(sendingNote.key, context), current = state.designNote;
+if (current === null || !sameInFlightNote(current, sendingNote, openSeq)) {
+current !== null && current.key === sendingNote.key && (state.designNote = { ...current, pendingAttempts: remaining, legacyRetry });
+return;
+}
+let preserveCurrentDraft = retryingOtherText || attempt.words !== current.words;
+if (!preserveCurrentDraft && outcome.clearDraft && clearSavedDesignNoteDraft(sendingNote.key, sendingNote.stored), preserveCurrentDraft) {
+state.designNote = {
+...current,
+pendingAttempts: remaining,
+legacyRetry,
+error: outcome.clearDraft ? null : outcome.inlineError,
+errorHint: void 0
+};
+return;
+}
+if (outcome.clearDraft) {
+if (remaining.length === 0)
+noteOpenSeq++, state.designNote = null;
+else {
+let reloaded = openDesignNoteDraft(sendingNote.key, "", legacyRetry?.key);
+state.designNote = {
+...current,
+words: reloaded.words,
+stored: reloaded.stored,
+pendingAttempts: remaining,
+legacyRetry,
+saveProblem: reloaded.saveProblem,
+error: null,
+errorHint: void 0
+};
+}
+return;
+}
+let unsaved = sendingNote.words !== "" && !isDesignNoteDraftSavedInStorage(sendingNote.key, sendingNote.words);
+state.designNote = {
+...current,
+pendingAttempts: remaining,
+legacyRetry,
+saveProblem: removed ? current.saveProblem ?? (unsaved ? "changed" : void 0) : "storage",
 error: outcome.inlineError,
 errorHint: outcome.errorHint
 };
 }
-outcome.active && (state.sentProposalRequest = { subject, updateID: result.result.update_id }), host.announceStatus(outcome.announcement), await host.refresh();
-} else
-sameInFlightNote(state.designNote, sendingNote) && (state.designNote = { ...state.designNote, error: result.message, errorHint: void 0 }), result.status === 409 && await host.refresh();
-host.render();
+function applyFailedOutcome(sendingNote, context, attempt, result, whereToCheck, openSeq) {
+let unconfirmed = replyUnconfirmed(result);
+unconfirmed || settleAttempt(sendingNote.key, attempt);
+let remaining = pendingAttemptsFor(sendingNote.key, context), current = state.designNote;
+if (current === null || !sameInFlightNote(current, sendingNote, openSeq)) {
+current !== null && current.key === sendingNote.key && (state.designNote = { ...current, pendingAttempts: remaining });
+return;
+}
+let message = unconfirmed && !attempt.durable ? "".concat(result.message, " Keep this tab open to retry without creating a duplicate, or check ").concat(whereToCheck, " before sending from another tab.") : result.message;
+state.designNote = { ...current, pendingAttempts: remaining, error: message, errorHint: void 0 };
 }
 function showDesignUpdates(changeID, updateID) {
 state.openDesignUpdates = { changeID, updateID }, state.designUpdateError = null, host.render();
@@ -135654,6 +135927,8 @@ updateLiveTrial,
 openDesignNote,
 draftDesignNote,
 closeDesignNote,
+cancelUnbackedSend,
+dismissPendingDesignNoteAttempt,
 designNoteTextAtRisk,
 designNoteStorageChanged,
 sendDesignNote,
@@ -142385,7 +142660,7 @@ isConfigurableAgentRole(role.role) && agents.startModelRole(role.role, role.serv
 },
 pending: agentsState.pendingModelAction,
 failure: agentsState.modelActionFailure
-}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, canSendInspectionLocally = newerProposal === void 0 && (designNote?.words.trim() ?? "") !== "", sendingInspectionQuestion = companionState.sendingDesignNote, inspectionTextarea = (0, import_react79.useRef)(null), inspectionSaveNotice = designNote?.context.kind === "inspection" ? designNoteSaveNotice(designNote) : void 0, requiresReload = (0, import_react79.useContext)(WorkspaceReloadContext) !== void 0, canSubmitInspectionNow = actionAvailability === "available" && !requiresReload && canSendInspectionLocally && !sendingInspectionQuestion, evidence = adoption.state.evidence, finder = evidence !== null && "finder" in evidence ? evidence.finder : void 0, reviewed = finder === void 0 ? void 0 : adoption.currentReviewFiles(finder), backToFiles = finder === void 0 ? void 0 : () => adoption.backToReviewFiles(finder), cleanupBack = (0, import_react79.useRef)(null), cleanupHeading = (0, import_react79.useRef)(null), recoverCleanupFocus = useFocusOnRemoval(cleanupHeading), openFullDiff = finder === void 0 || reviewed === void 0 || !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? void 0 : (opener) => {
+}, referenceSnapshot = address.kind === "project-design" ? mergedDesign ?? void 0 : selected?.earlierDesign ?? selected?.design?.snapshot, newerProposal = selected?.newerProposal, proposalStatusKey = address.kind === "change" ? JSON.stringify([session.draft_scope, address.id, address.proposal?.revision, address.proposal?.saved]) : session.draft_scope, inspectionDeciding = designNoteDeciding(designNote), sendingInspectionQuestion = companionState.sendingDesignNote, inspectionSubmit = { words: designNote?.words ?? "", closingUnsaved: designNote?.closingUnsaved, unbackedConfirm: designNote?.unbackedConfirm, blockedReason: newerProposal !== void 0 }, canSendInspectionLocally = canSubmitDesignNote({ ...inspectionSubmit, saving: !1, available: !0 }), inspectionTextarea = (0, import_react79.useRef)(null), inspectionSaveNotice = designNote?.context.kind === "inspection" ? designNoteSaveNotice(designNote) : void 0, requiresReload = (0, import_react79.useContext)(WorkspaceReloadContext) !== void 0, canSubmitInspectionNow = canSubmitDesignNote({ ...inspectionSubmit, saving: sendingInspectionQuestion, available: actionAvailability === "available" && !requiresReload }), evidence = adoption.state.evidence, finder = evidence !== null && "finder" in evidence ? evidence.finder : void 0, reviewed = finder === void 0 ? void 0 : adoption.currentReviewFiles(finder), backToFiles = finder === void 0 ? void 0 : () => adoption.backToReviewFiles(finder), cleanupBack = (0, import_react79.useRef)(null), cleanupHeading = (0, import_react79.useRef)(null), recoverCleanupFocus = useFocusOnRemoval(cleanupHeading), openFullDiff = finder === void 0 || reviewed === void 0 || !adoption.canOpenCandidateDiff(finder.kind, finder.id, finder.commit) ? void 0 : (opener) => {
 finder.kind === "repair" ? adoption.openRepairDiff(finder.id, opener) : adoption.openCleanupDiff(finder.id, opener);
 }, update = workspace.test_repair?.reason.type === "dependency_floor", filePane;
 if (evidence?.kind === "repair_file")
@@ -142602,12 +142877,12 @@ card.change_id
 ModalDialog,
 {
 id: "workspace-design-note",
-open: designNote !== null && designNote.context.kind === "inspection",
-title: "Ask the Architect",
+open: designNote !== null && (designNote.context.kind === "inspection" || designNote.closingUnsaved === !0 && designNote.pendingOpen?.context.kind === "inspection"),
+title: designNote?.context.kind === "inspection" ? "Ask the Architect" : "Unsaved draft",
 availability: actionAvailability,
-dismissible: !sendingInspectionQuestion && !designNote?.closingUnsaved,
+dismissible: !sendingInspectionQuestion && !inspectionDeciding,
 onClose: companion.closeDesignNote,
-footer: designNote?.closingUnsaved ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
+footer: inspectionDeciding ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
 WorkspaceWriteButton,
 {
 variant: "primary",
@@ -142619,12 +142894,9 @@ disabled: !canSendInspectionLocally,
 children: sendingInspectionQuestion ? "Sending\u2026" : "Send to Architect"
 }
 ),
-children: designNote?.context.kind !== "inspection" ? null : /* @__PURE__ */ (0, import_jsx_runtime104.jsxs)(import_jsx_runtime104.Fragment, { children: [
+children: designNote === null || designNote.context.kind !== "inspection" && !(designNote.closingUnsaved && designNote.pendingOpen?.context.kind === "inspection") ? null : /* @__PURE__ */ (0, import_jsx_runtime104.jsxs)(import_jsx_runtime104.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime104.jsxs)("figure", { className: "document-question-included", children: [
-/* @__PURE__ */ (0, import_jsx_runtime104.jsxs)("figcaption", { id: "workspace-design-note-included", className: "overview-status", children: [
-designNote.context.position.kind === "document" ? "Selected passage" : "Selected contract",
-", included with your message"
-] }),
+/* @__PURE__ */ (0, import_jsx_runtime104.jsx)("figcaption", { id: "workspace-design-note-included", className: "overview-status", children: designNote.context.kind !== "inspection" ? "Unsaved draft on another view" : designNote.context.position.kind === "document" ? "Selected passage, included with your message" : "Selected contract, included with your message" }),
 /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
 "blockquote",
 {
@@ -142637,7 +142909,7 @@ children: designNote.subject
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime104.jsx)("span", { id: "proposal-update-dialog-status", className: "highbay-visually-hidden", role: "status" }),
 newerProposal === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(ProposalVersionNotice, { onReview: () => {
-companion.closeDesignNote(), companion.state.designNote === null && onNavigate({ kind: "change", id: designNote.changeID, proposal: { revision: newerProposal } });
+companion.closeDesignNote() && onNavigate({ kind: "change", id: designNote.changeID, proposal: { revision: newerProposal } });
 } }),
 /* @__PURE__ */ (0, import_jsx_runtime104.jsxs)("form", { id: "workspace-design-note-form", className: "document-question-form", onSubmit: (event) => {
 event.preventDefault(), canSubmitInspectionNow && companion.sendDesignNote();
@@ -142655,15 +142927,26 @@ maxLength: 3e3,
 readOnly: sendingInspectionQuestion,
 onChange: (event) => companion.draftDesignNote(event.currentTarget.value),
 onKeyDown: (event) => {
-event.nativeEvent.isComposing || (event.key === "Escape" && !sendingInspectionQuestion ? (event.preventDefault(), event.stopPropagation(), companion.closeDesignNote()) : (event.metaKey || event.ctrlKey) && event.key === "Enter" && canSubmitInspectionNow && (event.preventDefault(), companion.sendDesignNote()));
+event.nativeEvent.isComposing || (event.key === "Escape" && !sendingInspectionQuestion ? (event.preventDefault(), event.stopPropagation(), companion.closeDesignNote()) : (event.metaKey || event.ctrlKey) && event.key === "Enter" && (event.preventDefault(), canSubmitInspectionNow && companion.sendDesignNote()));
 }
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(ProjectChannelAudience, { id: "workspace-design-note-audience", notify: "Architect and anyone you @mention" }),
 designNote.error === null ? null : designNote.closingUnsaved ? /* @__PURE__ */ (0, import_jsx_runtime104.jsx)("p", { className: "row-request-help", children: designNote.error }) : /* @__PURE__ */ (0, import_jsx_runtime104.jsx)("p", { role: "alert", className: "workspace-error", children: designNote.error }),
-designNote.closingUnsaved ? /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(DesignNoteCloseGuard, { words: designNote.words, onKeep: () => {
+designNote.closingUnsaved ? /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
+DesignNoteCloseGuard,
+{
+words: designNote.words,
+switching: designNote.pendingOpen !== void 0,
+unconfirmedSend: designNote.pendingAttempts?.some((attempt) => !attempt.durable) ?? !1,
+isCorrection: designNote.context.kind === "correction",
+focusKey: designNote.closePromptTick,
+onKeep: () => {
 companion.closeDesignNote("keep"), inspectionTextarea.current?.focus({ preventScroll: !0 });
-}, onDiscardClose: () => companion.closeDesignNote("confirm") }) : inspectionSaveNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime104.jsx)("p", { id: "workspace-design-note-save-notice", role: "status", className: "row-request-help", children: inspectionSaveNotice })
+},
+onDiscardClose: () => companion.closeDesignNote("confirm")
+}
+) : inspectionSaveNotice === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime104.jsx)("p", { id: "workspace-design-note-save-notice", role: "status", className: "row-request-help", children: inspectionSaveNotice })
 ] })
 ] })
 }
@@ -143563,6 +143846,8 @@ onWithdrawCorrection,
 onDraftNote,
 onCancelNote,
 onSendNote,
+onDismissNoteAttempt,
+onCancelUnbackedNote,
 onRefresh
 }) {
 let disabled = actionAvailability !== "available", direction = brief.outcomes?.direction, revision = brief.outcomes?.revision, version2 = revision === void 0 ? void 0 : { kind: "discover", revision }, hasArchitectProgress = brief.architect_read_at !== void 0 || direction !== void 0, hasDesign = designAddress !== void 0, recheckPlan = !hasDesign && brief.state === "recheck", [replacing, setReplacing] = (0, import_react82.useState)(), replaceOpener = (0, import_react82.useRef)(null), [withdrawing, setWithdrawing] = (0, import_react82.useState)(!1), [withdrawalError, setWithdrawalError] = (0, import_react82.useState)(null), correctionFocus = (0, import_react82.useRef)(null), [savedCorrectionFocus, setSavedCorrectionFocus] = (0, import_react82.useState)();
@@ -143636,10 +143921,10 @@ showHeading: requestInLead ? !stage.namesRequest : railTitle === void 0
 function rowNoteFor(target) {
 return version2 === void 0 ? null : rowCorrection(activeNote, brief.change_id, version2, target);
 }
-async function saveCorrection() {
+async function saveCorrection(options) {
 let editor = document.activeElement?.closest("form.row-request") ?? null;
 if (editor === null) {
-await onSendNote();
+await onSendNote(options);
 return;
 }
 correctionFocus.current?.abort();
@@ -143653,7 +143938,7 @@ scrollKeys.has(event.key) && intent.abort();
 }, listener);
 let savedID;
 try {
-savedID = await onSendNote();
+savedID = await onSendNote(options);
 } finally {
 savedID === void 0 && intent.abort();
 }
@@ -143675,14 +143960,24 @@ error: current.error,
 errorHint: current.errorHint,
 saveNotice: designNoteSaveNotice(current),
 closingUnsaved: current.closingUnsaved,
+switchingUnsaved: current.pendingOpen !== void 0,
+closePromptTick: current.closePromptTick,
+pendingAttempts: current.pendingAttempts,
+unbackedConfirm: current.unbackedConfirm,
 onWords: onDraftNote,
 onCancel: onCancelNote,
-onSend: () => void saveCorrection()
-}
+onSend: () => void saveCorrection(),
+onRetryAttempt: (attempt) => void saveCorrection({ attempt }),
+onDismissAttempt: onDismissNoteAttempt,
+onSendUnbacked: () => void saveCorrection({ allowUnbacked: !0 }),
+onCancelUnbacked: onCancelUnbackedNote
+},
+current.key
 );
 }
 function openCorrection(row, replace) {
-revision !== void 0 && (replace === void 0 && rowNoteFor(row.target) !== null ? onCancelNote() : onCorrect(row, revision, replace), setReplacing(void 0));
+if (revision === void 0) return;
+(replace === void 0 && rowNoteFor(row.target) !== null ? onCancelNote() : onCorrect(row, revision, replace)) !== !1 && setReplacing(void 0);
 }
 function cancelReplacement() {
 let correctionID = replacing?.correction_id, opener = replaceOpener.current;
@@ -143700,7 +143995,7 @@ correction,
 currentWording,
 canEdit: canCorrect && replacing === void 0,
 onReplace: (opener) => {
-row !== void 0 ? openCorrection(row, correction) : (onCancelNote(), replaceOpener.current = opener, setReplacing(correction));
+row !== void 0 ? openCorrection(row, correction) : onCancelNote() !== !1 && (replaceOpener.current = opener, setReplacing(correction));
 },
 onWithdraw: () => void withdraw(correction.correction_id)
 },
@@ -143927,7 +144222,16 @@ hasDesign && onNavigate !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime109.j
 "Open design ",
 /* @__PURE__ */ (0, import_jsx_runtime109.jsx)(Icon, { name: "arrow" })
 ] }) }) : null,
-/* @__PURE__ */ (0, import_jsx_runtime109.jsx)(EarlierCorrectionDrafts, { scope: draftScope, changeID: brief.change_id, current: hasDesign ? void 0 : version2 }, brief.change_id),
+/* @__PURE__ */ (0, import_jsx_runtime109.jsx)(
+EarlierCorrectionDrafts,
+{
+scope: draftScope,
+changeID: brief.change_id,
+current: hasDesign ? void 0 : version2,
+retiredReplaces: (brief.feedback?.corrections ?? []).filter((c2) => c2.disposition.type !== "pending").map((c2) => c2.correction_id)
+},
+brief.change_id
+),
 activeNote?.context.kind === "correction" && activeNote.changeID === brief.change_id && activeNote.context.version.revision !== revision && activeNote.error !== null ? /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("p", { className: "workspace-error", role: "alert", children: activeNote.error }) : null,
 direction !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime109.jsxs)(import_jsx_runtime109.Fragment, { children: [
 setupHeading === void 0 && !canStartSaved ? null : /* @__PURE__ */ (0, import_jsx_runtime109.jsx)("h2", { children: "What the proposal will cover" }),
@@ -145309,6 +145613,8 @@ onCorrect,
 onDraftNote,
 onCancelNote,
 onSendNote,
+onDismissNoteAttempt,
+onCancelUnbackedNote,
 onOpenModels,
 onOpenTerminal,
 onNavigate,
@@ -145473,6 +145779,8 @@ return (result.ok || result.status === 409) && await onRefresh(), result.ok ? nu
 onDraftNote,
 onCancelNote,
 onSendNote,
+onDismissNoteAttempt,
+onCancelUnbackedNote,
 onRefresh
 },
 changeID
@@ -152475,7 +152783,9 @@ onDecline,
 onCorrect,
 onDraftNote,
 onCancelNote,
-onSendNote
+onSendNote,
+onDismissNoteAttempt,
+onCancelUnbackedNote
 }) {
 let disabled = availability !== "available", requiresReload = (0, import_react105.useContext)(WorkspaceReloadContext) !== void 0, writes = workspaceWriteAvailability(availability, requiresReload), [declining, setDeclining] = (0, import_react105.useState)(!1), [openDetail, setDetail] = (0, import_react105.useState)(), detail = openDetail?.kind, reviewOpener = (0, import_react105.useRef)(null), showDetail = (kind, opener) => {
 reviewOpen && onToggleReview(), setDetail({ kind, opener });
@@ -152567,10 +152877,19 @@ error: current.error,
 errorHint: current.errorHint,
 saveNotice: designNoteSaveNotice(current),
 closingUnsaved: current.closingUnsaved,
+switchingUnsaved: current.pendingOpen !== void 0,
+closePromptTick: current.closePromptTick,
+pendingAttempts: current.pendingAttempts,
+unbackedConfirm: current.unbackedConfirm,
 onWords: onDraftNote,
 onCancel: onCancelNote,
-onSend: onSendNote
-}
+onSend: () => onSendNote(),
+onRetryAttempt: (attempt) => onSendNote({ attempt }),
+onDismissAttempt: onDismissNoteAttempt,
+onSendUnbacked: () => onSendNote({ allowUnbacked: !0 }),
+onCancelUnbacked: onCancelUnbackedNote
+},
+current.key
 );
 }
 let closePreview = () => {
@@ -153550,6 +153869,10 @@ onOpen,
 onWords,
 onCancel,
 onSend,
+onRetryAttempt,
+onDismissAttempt,
+onSendUnbacked,
+onCancelUnbacked,
 onHistory,
 onOpenQuestion
 }) {
@@ -153558,7 +153881,7 @@ if (!editable && editor === void 0 && threads.length === 0 && sentRequest === vo
 let opens = availability === "unavailable" || saving;
 function cancel(action) {
 let button = editor?.mode === "ask" ? askButton : requestButton;
-onCancel(action), action !== "keep" && window.requestAnimationFrame?.(() => button.current?.focus({ preventScroll: !0 }));
+onCancel(action) !== !1 && action !== "keep" && window.requestAnimationFrame?.(() => button.current?.focus({ preventScroll: !0 }));
 }
 return /* @__PURE__ */ (0, import_jsx_runtime140.jsxs)("div", { className: "proposal-feedback", children: [
 !editable || editor !== void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime140.jsxs)("div", { className: "workspace-actions", children: [
@@ -153577,10 +153900,19 @@ error: editor.error,
 errorHint: editor.errorHint,
 saveNotice: editor.saveNotice,
 closingUnsaved: editor.closingUnsaved,
+switchingUnsaved: editor.switchingUnsaved,
+closePromptTick: editor.closePromptTick,
+pendingAttempts: editor.pendingAttempts,
+unbackedConfirm: editor.unbackedConfirm,
 onWords,
 onCancel: cancel,
-onSend
-}
+onSend,
+onRetryAttempt,
+onDismissAttempt,
+onSendUnbacked,
+onCancelUnbacked
+},
+editor.key ?? editor.mode
 ),
 sentRequest === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime140.jsxs)("div", { className: "workspace-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime140.jsx)("span", { children: "Change request sent" }),
@@ -153612,12 +153944,17 @@ agents,
 companion
 }) {
 let subject = { changeID, revision, target: row.target }, questionSubject = branch === void 0 ? row.subject : "".concat(row.subject, " \xB7 ").concat(branch), walk = position?.kind !== "flow" ? position : { ...position, tick: void 0, diagram: void 0 }, location = workspaceURL({ kind: "change", id: changeID, proposal: walk === void 0 ? { revision, saved: !0, design: { kind: "overview" } } : { revision, saved: !0, walk } }), match = (saved) => saved.changeID === changeID && saved.revision === revision && JSON.stringify(saved.target) === JSON.stringify(row.target), { designNote, sentProposalRequest, sendingDesignNote } = companion.state, editor = designNote?.context.kind === "proposal_feedback" && (designNote.context.mode === "request" || designNote.context.location === location) && match({ changeID: designNote.changeID, revision: designNote.context.revision, target: designNote.context.target }) ? {
+key: designNote.key,
 mode: designNote.context.mode,
 words: designNote.words,
 error: designNote.error,
 errorHint: designNote.errorHint,
 saveNotice: designNoteSaveNotice(designNote),
-closingUnsaved: designNote.closingUnsaved
+closingUnsaved: designNote.closingUnsaved,
+switchingUnsaved: designNote.pendingOpen !== void 0,
+closePromptTick: designNote.closePromptTick,
+pendingAttempts: designNote.pendingAttempts,
+unbackedConfirm: designNote.unbackedConfirm
 } : void 0, threads = hasProposalQuestions(draftScope, team, changeID) ? proposalQuestionThreads(draftScope, team, { ...subject, location }, agents.mergedMessages(team)) : [];
 return /* @__PURE__ */ (0, import_jsx_runtime141.jsx)(
 ProposalFeedback,
@@ -153633,6 +153970,10 @@ onOpen: (mode) => companion.openDesignNote(changeID, mode === "ask" ? questionSu
 onWords: companion.draftDesignNote,
 onCancel: companion.closeDesignNote,
 onSend: () => void companion.sendDesignNote(),
+onRetryAttempt: (attempt) => void companion.sendDesignNote({ attempt }),
+onDismissAttempt: companion.dismissPendingDesignNoteAttempt,
+onSendUnbacked: () => void companion.sendDesignNote({ allowUnbacked: !0 }),
+onCancelUnbacked: companion.cancelUnbackedSend,
 onHistory: (updateID) => companion.showDesignUpdates(changeID, updateID),
 onOpenQuestion: agents.focusChannelMessage
 },
@@ -154197,7 +154538,7 @@ companion.openDesignNote(
 changeID,
 design.revision.summary,
 { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] }
-), (address.proposal?.walk !== void 0 || address.proposal?.design !== void 0) && onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
+) && (address.proposal?.walk !== void 0 || address.proposal?.design !== void 0) && onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
 },
 architectAction: (() => {
 let recovery2 = architectRefreshRecovery(workspace.team.roles, workspace.activity);
@@ -154430,7 +154771,9 @@ target: target2
 }),
 onDraftNote: companion.draftDesignNote,
 onCancelNote: companion.closeDesignNote,
-onSendNote: () => void companion.sendDesignNote()
+onSendNote: (options) => void companion.sendDesignNote(options),
+onDismissNoteAttempt: companion.dismissPendingDesignNoteAttempt,
+onCancelUnbackedNote: companion.cancelUnbackedSend
 },
 changeID
 );
@@ -154472,6 +154815,8 @@ replaces: replaces?.correction_id
 onDraftNote: companion.draftDesignNote,
 onCancelNote: companion.closeDesignNote,
 onSendNote: companion.sendDesignNote,
+onDismissNoteAttempt: companion.dismissPendingDesignNoteAttempt,
+onCancelUnbackedNote: companion.cancelUnbackedSend,
 onOpenModels: agents.openModels,
 onOpenTerminal: agents.openTerminal,
 onNavigate,

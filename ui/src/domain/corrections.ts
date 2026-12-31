@@ -1,7 +1,7 @@
 import { draftKey } from "../browser-storage";
-import { stripDesignNoteVersion } from "./design-note-storage";
 import type { BriefCorrectionSubject } from "../types";
 import type { DesignNoteDraft } from "../workspace-route";
+import { parsePendingAttemptKey } from "./design-note-storage";
 import { addressFromURL } from "./journey";
 
 // CorrectionVersion is the saved design or direction the person is reading.
@@ -51,23 +51,48 @@ export function rowCorrection(note: DesignNoteDraft | null, changeID: string, ve
   return matchesVersion && "target" in context && JSON.stringify(context.target) === JSON.stringify(target) ? note : null;
 }
 
-// earlierCorrectionFilter matches legacy plaintext and v2 structured draft keys
-// for this request whose row or version is no longer in view.
-export function earlierCorrectionFilter(scope: string, changeID: string, version?: CorrectionVersion): (key: string) => boolean {
+// earlierCorrectionFilter matches saved plaintext drafts and unconfirmed
+// pending-request entries for this request whose revision, row, or positively
+// terminal replacement target is no longer active in view.
+export function earlierCorrectionFilter(
+  scope: string,
+  changeID: string,
+  version?: CorrectionVersion,
+  retiredReplacesIDs?: ReadonlySet<string>,
+): (key: string) => boolean {
   const legacy = draftKey(scope, `design-note:${changeID}:`);
   const prefix = correctionPrefix(scope, changeID);
   const current = version === undefined ? undefined : correctionVersionPrefix(scope, changeID, version);
   const walk = draftKey(scope, "design-note:/views?");
   const question = draftKey(scope, "proposal-question-draft:") + `[${JSON.stringify(changeID)},`;
   const currentQuestion = version?.kind === "proposal" ? question + `${JSON.stringify(version.revision)},` : undefined;
-  return (key) => {
-    const address = stripDesignNoteVersion(scope, key);
-    if (address.startsWith(legacy)) return true;
-    if (address.startsWith(prefix)) return current === undefined || !address.startsWith(current);
-    if (address.startsWith(question)) return currentQuestion === undefined || !address.startsWith(currentQuestion);
-    if (!address.startsWith(walk)) return false;
-    const parsed = addressFromURL(address.slice(walk.length));
+  function matchesRetiredReplace(addressKey: string): boolean {
+    if (current === undefined || retiredReplacesIDs === undefined || retiredReplacesIDs.size === 0) return false;
+    if (!addressKey.startsWith(current)) return false;
+    const tail = addressKey.slice(current.length);
+    const sep = tail.lastIndexOf("]:");
+    if (sep < 0) return false;
+    try {
+      const replaces: unknown = JSON.parse(tail.slice(sep + 2));
+      return typeof replaces === "string" && retiredReplacesIDs.has(replaces);
+    } catch {
+      return false;
+    }
+  }
+  function matchesAddress(addressKey: string): boolean {
+    if (addressKey.startsWith(legacy)) return true;
+    if (addressKey.startsWith(prefix)) {
+      if (current === undefined || !addressKey.startsWith(current)) return true;
+      return matchesRetiredReplace(addressKey);
+    }
+    if (addressKey.startsWith(question)) return currentQuestion === undefined || !addressKey.startsWith(currentQuestion);
+    if (!addressKey.startsWith(walk)) return false;
+    const parsed = addressFromURL(addressKey.slice(walk.length));
     return parsed.kind === "change" && parsed.id === changeID && parsed.proposal?.walk?.kind === "flow";
+  }
+  return (key) => {
+    const pending = parsePendingAttemptKey(scope, key);
+    return pending !== null ? matchesAddress(pending.addressKey) : matchesAddress(key);
   };
 }
 
