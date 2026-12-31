@@ -7,7 +7,6 @@ import { workspaceURL, type DesignPosition, type WalkPosition, type WorkspaceAdd
 import { formatBranchLabel } from "../../domain/roles";
 import {
   Button, DesignDiagram, DesignMarkdown, Ledger, LedgerRow, LinkButton, PillSwitch, Popover, SplitPane, WorkspaceLink, WorkspaceStage,
-  type AgreedDiagramExport,
 } from "../../ui";
 import type { StudioFlow, StudioSnapshot } from "../../types";
 
@@ -25,7 +24,6 @@ interface WalkViewProps {
   reviewRecovery?: React.ReactNode;
   note?: React.ReactNode;
   disabled: boolean;
-  exportAgreed: AgreedDiagramExport;
   onNavigate: (address: WorkspaceAddress) => void;
   feedback?: WalkFeedback;
 }
@@ -33,7 +31,7 @@ interface WalkViewProps {
 type WalkFeedback = (row: CorrectionRow, position: WalkPosition, branch?: string) => React.ReactNode;
 
 // WalkView reads a saved proposal without recording a review or changing the design.
-export function WalkView({ changeID, revision, saved, earlier, overviewAddress, position, flows, snapshot, agreement, agreementDescribesFlow, reviewRecovery, note, disabled, exportAgreed, onNavigate, feedback }: WalkViewProps) {
+export function WalkView({ changeID, revision, saved, earlier, overviewAddress, position, flows, snapshot, agreement, agreementDescribesFlow, reviewRecovery, note, disabled, onNavigate, feedback }: WalkViewProps) {
   const designAddress = (design: DesignPosition): WorkspaceAddress =>
     ({ kind: "change", id: changeID, proposal: { revision, saved, design } });
   const scope: WalkPosition = { kind: "scope" };
@@ -111,7 +109,7 @@ export function WalkView({ changeID, revision, saved, earlier, overviewAddress, 
           )}
         />
       ) : flow !== undefined ? (
-        <WalkFlow flow={flow} name={flowName(flow)} position={position} snapshot={snapshot} disabled={disabled} note={note} exportAgreed={exportAgreed}
+        <WalkFlow flow={flow} name={flowName(flow)} position={position} snapshot={snapshot} disabled={disabled} note={note}
           agreementDescribesFlow={agreementDescribesFlow}
           designAddress={designAddress} onNavigate={onNavigate}
           onPosition={(walk) => onNavigate(walkAddress(walk))} feedback={feedback}
@@ -203,13 +201,12 @@ function WalkReading({ boundary, index, snapshot, address, flowAddress, onNaviga
 }
 
 // WalkFlow presents the authored paths and highlights only the selected trace.
-function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, exportAgreed, agreementDescribesFlow, designAddress, onNavigate, onPosition, feedback }: {
+function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, agreementDescribesFlow, designAddress, onNavigate, onPosition, feedback }: {
   flow: StudioFlow;
   name: string;
   position: Extract<WalkPosition, { kind: "flow" }>;
   snapshot: StudioSnapshot;
   disabled: boolean;
-  exportAgreed: AgreedDiagramExport;
   navigation: React.ReactNode;
   note?: React.ReactNode;
   agreementDescribesFlow?: boolean;
@@ -366,7 +363,7 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
         <section className="walk-architecture" aria-label={sequence ? "Sequence" : "Architecture"} id="walk-diagram" tabIndex={-1}>
           <div className="walk-diagram-body">
             <DesignDiagram scope={sequence ? name : "Architecture · Services"} snapshot={snapshot} viewKey={viewKey}
-              address={designAddress} onNavigate={onNavigate} exportAgreed={exportAgreed}
+              address={designAddress} onNavigate={onNavigate}
               headerControls={<>
                 {architecture === undefined || !sequenceAvailable ? null : (
                   <div className="walk-view-toggle" role="group" aria-label="Diagram presentation">

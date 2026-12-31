@@ -28,7 +28,8 @@ export {
   EarlierCorrectionDrafts, Ledger, LedgerRow, QuestionCard, RowRequest, RowRequestLegend, type QuestionDraft,
 } from "./design-review";
 export { SavedVerificationReply } from "./saved-verification-reply";
-export { DesignDiagram, type AgreedDiagramExport } from "./design-diagram";
+export { AgreedDiagramExportContext, type AgreedDiagramExport } from "./agreed-diagram-export";
+export { DesignDiagram } from "./design-diagram";
 export { DesignStudioHeader, type DesignStudioHeaderProps, type DesignStudioTab } from "./design-studio-header";
 export { FlowStepLane } from "./flow-lane";
 export { FlowTimeline, PillSwitch } from "./flow-timeline";

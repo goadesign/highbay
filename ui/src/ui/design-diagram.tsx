@@ -1,11 +1,10 @@
 // The workspace uses one viewer for proposal, flow, and project diagrams,
 // paired with the DDD 4-corner collision-avoiding selection card, fullscreen
 // maximize/restore, readable sequence sizing, and dynamic SVG legend.
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ModelViewer, type ModelViewerHandle, type ModelViewerProps } from "@goadesign/model-viewer";
 import type { DesignPosition, WorkspaceAddress } from "../domain/journey";
-import type { Outcome } from "../transport";
-import type { Operations } from "../types";
+import { AgreedDiagramExportContext } from "./agreed-diagram-export";
 import {
   DIFF_MARK_META, DiagramSelectionCard, isRecord, placeDiagramCard, selectionRecord, splitTags,
   type DiagramSnapshot, type DiffMarkKind,
@@ -29,11 +28,6 @@ const CONTROL_STRIP_HEIGHT = 39;
 
 const useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-type ExportView = Operations["export_agreed_design_view"];
-
-// AgreedDiagramExport renders the chosen view from the recorded agreement.
-export type AgreedDiagramExport = (input: ExportView["request"]) => Promise<Outcome<ExportView["result"]>>;
-
 interface DesignDiagramProps extends Pick<ModelViewerProps,
   "presentation" | "highlightedKeys" | "diffMarks" | "proposed"> {
   scope: string;
@@ -43,7 +37,6 @@ interface DesignDiagramProps extends Pick<ModelViewerProps,
   header?: { caption: string | null; actionVariant: "ghost" | "secondary" };
   headerControls?: React.ReactNode;
   snapshot: DiagramSnapshot;
-  exportAgreed?: AgreedDiagramExport;
   showSource?: boolean;
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -125,8 +118,12 @@ export function DesignDiagram(props: DesignDiagramProps) {
 
 function FittedDiagram({
   scope, embedded = false, embeddedAction, header, headerControls, snapshot, address, onNavigate,
-  onAskSelection, selection, focusSelection, arrangement, exportAgreed, overlayOpen = false, ...props
+  onAskSelection, selection, focusSelection, arrangement, overlayOpen = false, ...props
 }: DesignDiagramProps) {
+  const exportAgreed = useContext(AgreedDiagramExportContext);
+  if (snapshot.subject_kind === "confirmed" && exportAgreed === undefined) {
+    throw new Error("An agreed design's diagram requires AgreedDiagramExportContext");
+  }
   const figure = useRef<HTMLElement | null>(null);
   const host = useRef<HTMLDivElement | null>(null);
   const scroller = useRef<HTMLDivElement | null>(null);

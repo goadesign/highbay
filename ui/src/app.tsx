@@ -10,9 +10,8 @@ import { canOfferAgreementAction } from "./features/proposal/proposal-architectu
 import { ProposalActionMessage } from "./features/proposal/proposal-agreement";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
-  Button, ChangeHeader, ExternalBranchRecoveryLink, WorkspaceBar, WorkspaceReloadContext,
+  AgreedDiagramExportContext, Button, ChangeHeader, ExternalBranchRecoveryLink, WorkspaceBar, WorkspaceReloadContext,
   isReturningToDesignReading, resetWorkspaceScroll, workspaceWriteAvailability,
-  type AgreedDiagramExport,
 } from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
 import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
@@ -172,7 +171,6 @@ function openWorkspace(
   const placement = createPlacementActions({ ...workspaceActions, session: () => sessionCtrl.isActive() ? sessionCtrl.state.session : null,
     address: () => address, followDeferred: (next, arrival) => navigate(next, null, { arrival }) });
   const proposalActionPending = () => proposalPending || placement.deferring();
-  const exportAgreed: AgreedDiagramExport = (input) => request("export_agreed_design_view", input);
   const setAsides = createSetAsideController({
     request, refresh: () => refresh(), render, navigate: (next) => navigate(next),
     session: () => sessionCtrl.state.session, isSessionActive: sessionCtrl.isActive, workspace: () => workspace,
@@ -761,6 +759,7 @@ function openWorkspace(
     });
 
     viewRoot.render(
+      <AgreedDiagramExportContext.Provider value={(input) => request("export_agreed_design_view", input)}>
       <WorkspaceReloadContext.Provider value={reloadInBar ? workspaceReload(
         sessionState.updateProgress, showReconnectBanner, designReload && address.kind, drafts.offerReload,
       ) : undefined}>
@@ -879,7 +878,6 @@ function openWorkspace(
             return value;
           }}
           historyButton={historyButton}
-          exportAgreed={exportAgreed}
           request={request}
           documentDrafts={documentDrafts}
           buildLaunchDraft={buildLaunchDraft}
@@ -946,7 +944,8 @@ function openWorkspace(
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} settledWorkerHandles={settledWorkers}
           adoption={adoption} request={request} agents={agents} companion={companion} onNavigate={navigate} onRender={render}
         />
-      </WorkspaceReloadContext.Provider>,
+      </WorkspaceReloadContext.Provider>
+      </AgreedDiagramExportContext.Provider>,
     );
   }
 

@@ -7,7 +7,7 @@ import React, { useRef } from "react";
 import { InspectView } from "./features/inspect/inspect-view";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import { ReviewRecordContent, reviewRecordSubtitle } from "./features/proposal/review-record";
-import { Button, DetailPane, TechnicalDetails, WorkspaceStage, type AgreedDiagramExport } from "./ui";
+import { Button, DetailPane, TechnicalDetails, WorkspaceStage } from "./ui";
 import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
 import type { designReloadNotice, SubjectReadError } from "./domain/subject-read";
 import type { StudioSnapshot } from "./types";
@@ -50,7 +50,6 @@ export interface WorkspaceDesignTabProps {
   commitStart?: React.ReactNode;
   reviewRecovery?: React.ReactNode;
   historical: boolean;
-  exportAgreed?: AgreedDiagramExport;
   onQuestion: (position: Extract<DesignPosition, { kind: "document" | "contracts" }>, subject: string) => void;
   subject: { title: string; changeID: string; revision: string; saved?: true; latestRevision?: string };
 }
@@ -62,7 +61,7 @@ export interface WorkspaceDesignTabProps {
 export function WorkspaceDesignTab({
   request, onRefresh, snapshot, position, openDecisionKeys, onNavigate,
   reviewOpen, onToggleReview, documentEditing, documentHistory, notice, commitStart, reviewRecovery,
-  historical, exportAgreed, onQuestion, subject,
+  historical, onQuestion, subject,
 }: WorkspaceDesignTabProps) {
   const activeTab = useRef<HTMLAnchorElement>(null);
   const openReviewDecision = (key: string | undefined) => {
@@ -88,7 +87,6 @@ export function WorkspaceDesignTab({
         notice={notice}
         designNotices={commitStart == null && reviewRecovery == null ? undefined : <>{commitStart}{reviewRecovery}</>}
         historical={historical}
-        exportAgreed={exportAgreed}
         onQuestion={onQuestion}
         subject={subject}
         activeTabRef={activeTab}

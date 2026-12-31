@@ -3601,7 +3601,6 @@ test("Discover views derive manual actions strictly from server brief.actions an
     unsentAnswer: "",
     onDraftAnswer: noop,
     historyButton: null,
-    exportAgreed: async () => ({ ok: false, kind: "network", status: 0, message: "" }),
     documentDrafts: { read: () => ({ markdown: "", write: noop }), status: () => ({ sending: false, accepted: false, error: null, retry: noop }), unsent: () => [], observe: noop, resume: noop, discard: noop },
     buildLaunchDraft: null,
     onChangeBuildLaunchChoice: noop,
@@ -7887,7 +7886,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     unsentAnswer: "",
     onDraftAnswer: () => {},
     historyButton: null,
-    exportAgreed: () => Promise.resolve(),
     documentDrafts: { get: () => "", set: () => {}, clear: () => {}, hasDraft: () => false },
     buildLaunchDraft: null,
     onChangeBuildLaunchChoice: () => {},
@@ -8167,7 +8165,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     unsentAnswer: "",
     onDraftAnswer: () => {},
     historyButton: null,
-    exportAgreed: () => Promise.resolve(),
     documentDrafts: { get: () => "", set: () => {}, clear: () => {}, hasDraft: () => false },
     buildLaunchDraft: null,
     onChangeBuildLaunchChoice: () => {},
@@ -14797,7 +14794,6 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     unsentAnswer: "",
     onDraftAnswer: noop,
     historyButton: null,
-    exportAgreed: async () => ({ ok: false, kind: "network", status: 0, message: "" }),
     documentDrafts: { read: () => ({ markdown: "", write: noop }), status: () => ({ sending: false, accepted: false, error: null, retry: noop }), unsent: () => [], observe: noop, resume: noop, discard: noop },
     buildLaunchDraft: null,
     onChangeBuildLaunchChoice: noop,
@@ -16045,7 +16041,6 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     unsentAnswer: "",
     onDraftAnswer: () => {},
     historyButton: undefined,
-    exportAgreed: async () => ({ ok: false, kind: "network", message: "" }),
     request: async () => ({ ok: false, kind: "network", message: "" }),
     documentDrafts: { read: () => "", status: () => ({ accepted: false, sending: false, error: null, retry: () => {} }) },
     buildLaunchDraft: null,
@@ -19109,7 +19104,6 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     snapshot,
     agreement: () => null,
     disabled: false,
-    exportAgreed: async () => ({ ok: false, kind: "network", status: 0, message: "" }),
     onNavigate: noop,
   }));
 
@@ -19148,7 +19142,6 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     },
     agreement,
     disabled: false,
-    exportAgreed: async () => ({ ok: false, kind: "network", status: 0, message: "" }),
     onNavigate: noop,
   }));
   const boundaryFile = "docs/design/boundary/report.md";
@@ -19248,7 +19241,6 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     unsentAnswer: "",
     onDraftAnswer: noop,
     historyButton: null,
-    exportAgreed: async () => ({ ok: false, kind: "network", status: 0, message: "" }),
     documentDrafts: { read: () => ({ markdown: "", write: noop }), status: () => ({ sending: false, accepted: false, error: null, retry: noop }), unsent: () => [], observe: noop, resume: noop, discard: noop },
     buildLaunchDraft: null,
     onChangeBuildLaunchChoice: noop,
@@ -22596,7 +22588,6 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     },
     agreement: () => null,
     disabled: false,
-    exportAgreed: { available: false, busy: false, onExport: () => {} },
     onNavigate: () => {},
   };
   const walkHtml = renderToStaticMarkup(React.createElement(WalkView, walkProps));
@@ -31869,7 +31860,7 @@ async function renderInspectComponent(entry, exportName, props, options = {}) {
   const dom = new JSDOM("<div id='root'></div>", { pretendToBeVisual: true, url: "http://localhost/" });
   dom.window.HTMLCanvasElement.prototype.getContext = () => null;
   const bundle = buildSync({
-    entryPoints: [path.join(dirname, entry)],
+    ...(typeof entry === "string" ? { entryPoints: [path.join(dirname, entry)] } : { stdin: { ...entry, resolveDir: dirname } }),
     bundle: true, platform: "node", format: "cjs", write: false,
     external: ["react", "react/jsx-runtime", "@goadesign/model-viewer"],
   });
@@ -33621,6 +33612,81 @@ test("the typed dependency notice explains a failed check on source and contract
       assert.match(rootElement.textContent, /Update design dependencies/);
       assert.doesNotMatch(rootElement.textContent, /This design could not be evaluated\./);
     }
+  } finally { await cleanup(); }
+});
+
+// A maximized diagram offers Download SVG wherever it is embedded, so each
+// place must send the agreement and view it shows and keep the server's refusal.
+test("agreed diagrams in flows and documents download from the server", async () => {
+  const revision = "a".repeat(64);
+  const file = "docs/design/pickup.md";
+  const participants = [{ id: "desk" }, { id: "catalog" }];
+  const step = (key) => ({
+    key, kind: "trigger", summary: key, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [],
+  });
+  const snapshot = {
+    subject_kind: "confirmed", change_id: "pickup", request_revision: revision, refresh_state: "succeeded",
+    model_json: JSON.stringify({
+      model: { softwareSystems: [{ id: "library", containers: participants }] },
+      views: { dynamicViews: ["main", "late"].map((key) => ({ key, elements: participants })) },
+    }),
+    layout_json: "{}", areas: [], decisions: [], trace_ticks: [], service_contracts: [], services_views: [],
+    system_context_views: [], landscape_views: [{ view_key: "region", title: "Library region" }],
+    flows: [{
+      key: "pickup", story: "Library", title: "Confirm pickup", diagram_view_key: "main",
+      steps: [step("ask"), step("wait")], examples: [], decisions: [],
+      branches: [{ label: "late", diagram_view_key: "late", step_keys: ["wait"] }],
+    }],
+    changes: [], compared_with: "none", diagnostics: [], skeptic_findings: [],
+    design_docs: { files: [file], source_files: {}, decision_docs: {}, service_docs: {}, refs: [],
+      markdown_files: { [file]: "# Pickup\n\n![](diagrams/region.svg)\n\n![](diagrams/sequence/main.svg)" } },
+  };
+  const requests = [];
+  const refusal = "Chrome is unavailable to the server.";
+  const props = (position) => ({
+    exportAgreed: async (input) => {
+      requests.push({ ...input });
+      return { ok: false, kind: "unavailable", status: 503, message: refusal };
+    },
+    snapshot, position, request: {}, onRefresh: noopNavigate, onNavigate: noopNavigate,
+    subject: { title: "Pickup", changeID: "pickup", revision, saved: true },
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent({
+    loader: "tsx",
+    contents: `
+      import React from "react";
+      import { InspectView } from "./src/features/inspect/inspect-view.tsx";
+      import { AgreedDiagramExportContext } from "./src/ui";
+      export function AgreedDesign({ exportAgreed, ...props }) {
+        return <AgreedDiagramExportContext.Provider value={exportAgreed}><InspectView {...props} /></AgreedDiagramExportContext.Provider>;
+      }`,
+  }, "AgreedDesign", props({ kind: "overview", flowKey: "pickup" }));
+  const press = async (figure, name) => {
+    const button = [...figure.querySelectorAll("button")].find((item) => (item.getAttribute("aria-label") ?? item.textContent) === name);
+    assert.ok(button !== undefined && !button.disabled, `${figure.getAttribute("aria-label")} offers ${name}`);
+    await act(async () => { button.click(); });
+  };
+  const downloadEach = async () => {
+    for (const figure of rootElement.querySelectorAll("figure")) {
+      await press(figure, "Maximize diagram");
+      await press(figure, "Download SVG");
+      assert.equal(figure.querySelector("[role=alert]")?.textContent, refusal);
+      await press(figure, "Restore diagram size");
+    }
+    return requests.splice(0);
+  };
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  try {
+    const address = { change_id: "pickup", request_revision: revision };
+    assert.deepEqual(await downloadEach(), [
+      { ...address, view_key: "main", presentation: "sequence" },
+      { ...address, view_key: "late", presentation: "sequence" },
+    ]);
+    await rerender(props({ kind: "document", file }));
+    assert.deepEqual(await downloadEach(), [
+      { ...address, view_key: "region", presentation: "spatial" },
+      { ...address, view_key: "main", presentation: "sequence" },
+    ]);
   } finally { await cleanup(); }
 });
 
