@@ -234,7 +234,8 @@ func checkMergeAttributesFile(path, description string) error {
 		return err
 	}
 	return genhighbay.MakeMergeConflict(fmt.Errorf(
-		"Highbay cannot check out safely with %s present, even if it is empty. Keep any rules your project requires.",
+		"Highbay cannot check out safely with %s present, even if it is empty. "+
+			"If you do not need the rules in this file, move it out of Git's search path and retry.",
 		description,
 	))
 }
@@ -303,7 +304,7 @@ func checkMergeHookPath(repo, commonDir, path string) error {
 	if owned {
 		return genhighbay.MakeMergeConflict(errors.New(
 			"Highbay requires Git hooks outside this working tree, including their symlink targets. " +
-				"A checkout can replace hooks stored here.",
+				"A checkout can replace hooks stored here. Install the hooks your project needs outside the working tree, then retry.",
 		))
 	}
 	return nil

@@ -155,13 +155,12 @@ function openWorkspace(
     draftScope,
     request,
     refresh,
+    refreshDesign: () => refresh().then(async (updated) => { await currentDesign.settled(); return updated; }),
     render,
     canAct: canSendChanges,
     readError: () => readError?.message ?? null,
     announceStatus: (text) => { status.textContent = text; },
     agents,
-    getMergedDesign: () => currentDesign.state.snapshot,
-    setMergedDesign: (next) => { currentDesign.state.snapshot = next; },
   });
   const documentDrafts = keepDocumentDrafts({
     draftScope,
@@ -192,10 +191,6 @@ function openWorkspace(
     proposal: () => ({ address, revision: selected?.design?.revision.request_revision, focused: answerDraft }),
     reload: sessionCtrl.reloadPage, render,
   });
-  function unsaved(): boolean {
-    return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 ||
-      hasUnsentProposalDraft(draftScope, address, answerDraft) || drafts.proposalTextAtRisk().length > 0 || documentDrafts.unsent().length > 0;
-  }
 
   const { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
     getAddress: () => address,
@@ -288,6 +283,7 @@ function openWorkspace(
     // Every read can confirm a Set aside whose reply was lost.
     setAsides.observe(latest);
     if (current.kind === "project-design") {
+      companion.followCommit(latest.current_design_source?.commit);
       currentDesign.observe(latest.current_design_source);
       if (workspace === null) { workspace = latest; render(); }
     }
@@ -964,8 +960,9 @@ function openWorkspace(
       readOnReturn = true;
       void follow();
     },
-    asksBeforeLeaving: () => !sessionCtrl.state.confirmedReload && unsaved(),
+    asksBeforeLeaving: () => !sessionCtrl.state.confirmedReload && drafts.unsaved(),
     followHistory: onPopState,
+    storageChanged: companion.diagramLayoutStorageChanged,
   });
 
   return {
@@ -982,6 +979,7 @@ function openWorkspace(
       refreshRequest?.controller.abort();
       refreshRequest = null;
       currentDesign.reset();
+      companion.clearLayoutSession();
       placement.resetSession();
       buildAdmission = undefined;
       agreementAction = undefined;

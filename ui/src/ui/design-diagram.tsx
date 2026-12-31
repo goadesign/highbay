@@ -116,7 +116,10 @@ const ROLE_SILHOUETTES: Readonly<Record<RoleShape, string>> = {
 // DesignDiagram fits the named scope on entry and keeps its chosen form as
 // the person pans, zooms, maximizes, or selects a part of the design.
 export function DesignDiagram(props: DesignDiagramProps) {
-  return <FittedDiagram key={JSON.stringify([props.snapshot.request_revision, props.viewKey, props.presentation, props.arrangement?.editing])}
+  return <FittedDiagram key={JSON.stringify([
+    props.snapshot.request_revision, props.snapshot.head_commit, props.viewKey,
+    props.presentation, props.arrangement?.editing,
+  ])}
     {...props} />;
 }
 
@@ -224,6 +227,8 @@ function FittedDiagram({
   const hasSelection = selectedKey !== undefined && (record !== undefined || service !== undefined || stream !== undefined || pool !== undefined);
   const selectedDiffMark = selectedKey === undefined ? undefined : props.diffMarks?.[selectedKey];
   const selectionPresence = usePresence(hasSelection, cardSlot);
+  const observedKey = useRef(selectedKey);
+  const measureDiagram = useRef<(() => void) | undefined>(undefined);
   const cardDetails = hasSelection ? { itemKey: selectedKey, record, service, stream, pool, diffMark: selectedDiffMark } : undefined;
   const lastCardDetails = useRef(cardDetails);
   useClientLayoutEffect(() => {
@@ -432,11 +437,18 @@ function FittedDiagram({
     let opening = true;
     let sized = typeof ResizeObserver === "undefined";
     let priorMarks = diagramInteractionMarks(stage);
+    let shownKey = observedKey.current;
+    let shownDrawing = stage.querySelector("svg");
     const measure = () => {
       const diagram = viewer.current;
       if (diagram === null || stage.querySelector(".mdl-zoom") === null) return;
       const readingSpatially = !sequence && !fitWhole.current;
       const marks = diagramInteractionMarks(stage);
+      const picture = stage.querySelector("svg");
+      // While the person arranges, the editor highlights what they last moved,
+      // and the viewer later highlights the selection again. Neither is a new
+      // selection, so the view stays where it is.
+      if (observedKey.current === shownKey && picture === shownDrawing) marks.selected = priorMarks.selected;
       const addedMark = readingSpatially ? newDiagramInteractionMark(marks, priorMarks) : undefined;
       const insetRight = observedInsetRight.current;
       if (opening) {
@@ -492,6 +504,8 @@ function FittedDiagram({
         }
       }
       priorMarks = marks;
+      if (marks.selected.length > 0 || observedKey.current === undefined) shownKey = observedKey.current;
+      shownDrawing = picture;
       setSmallLabels(smallestDiagramLabel(stage) < READABLE_LABEL_SIZE);
       if (stage.dataset.embedded === undefined && cardSlot.current !== null) {
         placeDiagramCard(cardSlot.current, stage, insetRight);
@@ -507,12 +521,32 @@ function FittedDiagram({
       });
       openResizeObserver.observe(stage);
     }
+    measureDiagram.current = measure;
     measure();
     return () => {
+      measureDiagram.current = undefined;
       openResizeObserver?.disconnect();
       observer.disconnect();
     };
   }, [sequence, snapshot.model_json, compact]);
+
+  // Choosing the selected service again asks to see it, even though the
+  // selection stays the same.
+  const chooseInDiagram = (key: string | null) => {
+    select(key ?? undefined);
+    const stage = host.current;
+    if (key === null || key !== selectedKey || stage === null || sequence || fitWhole.current) return;
+    const { selected } = diagramInteractionMarks(stage);
+    const mark = selected.find((part) => part.matches("g.node")) ?? selected[0];
+    if (mark !== undefined) revealDiagramMark(stage, scroller.current, mark, viewportInsetRight);
+  };
+
+  // The viewer highlights a pressed service before the page selects it, so the
+  // diagram is measured again once the selection is known.
+  useEffect(() => {
+    observedKey.current = selectedKey;
+    measureDiagram.current?.();
+  }, [selectedKey]);
 
   // Refit or re-center the diagram bidirectionally whenever its container
   // resizes (desktop <-> phone transitions or split-pane drags), preserving any
@@ -763,7 +797,7 @@ function FittedDiagram({
             <div className="ui-diagram-scroll" ref={scroller}
               role="region" aria-label={sequence ? "Scroll sequence" : "Scroll diagram"}>
               <ModelViewer {...props} highlightedKeys={effectiveHighlightedKeys} modelJson={snapshot.model_json} key={compact ? "names" : "details"} ref={viewer} icons={false} nameOnly={compact}
-                selectedKey={selectedKey ?? null} onSelect={(key) => select(key ?? undefined)}
+                selectedKey={selectedKey ?? null} onSelect={chooseInDiagram}
                 minimumMarkedStrokeWidth={1.5}
                 layoutJson={useArrangement ? arrangement.saved : undefined}
                 onSaveLayout={captureArrangement === undefined ? undefined : (view, layout) => {

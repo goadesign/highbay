@@ -120,6 +120,16 @@ func buildMergedProjectTree(
 			}
 		}
 		desired, err := marshalPrettyMergedLayout(existing, overrides)
+		if errors.Is(err, errDiagramLayoutTooLarge) {
+			// The preview refuses before the person has reviewed or approved the
+			// result, so the message calls nothing approved. The page says where to
+			// find the commits, and the reference has the steps for merging with Git.
+			return "", "", genhighbay.MakeMergeConflict(fmt.Errorf(
+				"Merging would make diagram/layout.json larger than Highbay's %d MiB limit. Nothing was merged. "+
+					"Remove entries for diagrams the project no longer has, commit the file, then try again. "+
+					"If you need every entry, you can merge with Git yourself, but that leaves out this change's diagram arrangements.",
+				maxLayoutFileBytes>>20))
+		}
 		if err != nil {
 			return "", "", err
 		}

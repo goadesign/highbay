@@ -161,9 +161,14 @@ export function VerdictView({
   };
   const preparingDestination = preparation.loading && reviewOpener === undefined;
   const reload = React.useContext(WorkspaceReloadContext);
+  // The merge on offer can be for an earlier run than the one on this page.
+  const offersEarlier = offer !== undefined && offer.runID !== result.run_id;
   const destinationStatus = offline
     ? reload === undefined ? "Reconnect to check the merge destination." : "The merge destination is unavailable."
-    : preparation.message ?? "The merge destination is unavailable.";
+    // The open comparison explains the refusal, so the card only names it.
+    : preparation.conflict && reviewOpener !== undefined
+      ? offersEarlier ? "Highbay can't merge the last verified result." : "Highbay can't merge this result."
+      : preparation.message ?? "The merge destination is unavailable.";
   const previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : undefined;
 
   // During preparation the opener may disappear, so return to the destination text.
@@ -185,6 +190,26 @@ export function VerdictView({
   const verdictBase: VerdictAddress = { kind: "verdict", id: address.id, runID: result.run_id };
   const tryAddress: VerdictAddress = { ...verdictBase, tab: "try" };
   const evidenceAddress: VerdictAddress = { ...verdictBase, tab: "evidence" };
+  // When Highbay can't merge a result, the person may need its exact commits.
+  // Highbay's reason says what they can do with them. The link says which
+  // result it opens, so a failed result is never taken for the earlier one
+  // that passed.
+  const conflictEvidence = offer === undefined || !preparation.conflict ? undefined : (
+    <div className="merge-review-commits">
+      <p>
+        To find the commits this check used, open the result and choose Copy
+        technical details.
+      </p>
+      <WorkspaceLink variant="accent"
+        address={offersEarlier ? { ...evidenceAddress, evidenceRunID: offer.runID } : evidenceAddress}
+        onNavigate={(next) => {
+          setReviewPane(undefined);
+          onNavigate(next);
+        }}>
+        {offersEarlier ? "View the last verified result" : "View this result"}
+      </WorkspaceLink>
+    </div>
+  );
 
   const { approval, story_context: story } = result.review;
   const passed = verificationPassed(result);
@@ -603,7 +628,7 @@ export function VerdictView({
             data-primary-decision={onMerge !== undefined || previous !== undefined || undefined}
             aria-label="Decision"
           >
-            <p className="verification-destination" ref={destination} tabIndex={-1}>
+            <p className="verification-destination" data-refused={preparation.conflict || undefined} ref={destination} tabIndex={-1}>
               {preparation.loading ? (
                 <span role={reviewOpener === undefined ? "status" : undefined}>
                   Preparing the merge comparison…
@@ -635,6 +660,7 @@ export function VerdictView({
               )}
               {review === undefined ? null : <small>Merging deploys nothing.</small>}
             </p>
+            {reviewOpener === undefined ? conflictEvidence : null}
             {preparation.recorded ? null : <div className="verdict-decide-actions">
               {onMerge === undefined ? null : (
                 <WorkspaceWriteButton variant="primary" {...mergeControl} onClick={() => void applyReview(onMerge)}>
@@ -710,7 +736,7 @@ export function VerdictView({
       </StageRail>
       {offer === undefined || reviewOpener === undefined ? null : (
         <MergeReviewPane runID={offer.runID} earlier={onMerge === undefined} review={review} request={request}
-          loading={preparation.loading} message={preparation.message} opener={reviewOpener}
+          loading={preparation.loading} message={preparation.message} evidence={conflictEvidence} opener={reviewOpener}
           onClose={closeReview} onRefresh={preparation.refresh} onStale={preparation.invalidate} />
       )}
       <ModalDialog

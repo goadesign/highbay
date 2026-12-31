@@ -627,6 +627,10 @@ button.workspace-link:disabled {
   overflow-wrap: anywhere;
 }
 
+.workspace-error > p + p {
+  margin-block-start: var(--s2);
+}
+
 .workspace-status {
   width: min(calc(100% - 32px), 704px);
   margin: 32px auto;

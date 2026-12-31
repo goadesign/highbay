@@ -1435,14 +1435,24 @@ export interface RunningRepositoryCheck {
   progress: ({ "type": "preparing"; "value": RepositoryCheckPreparation } | { "type": "testing"; "value": GoTestPackages } | { "type": "unobserved"; "value": UnobservedRepositoryCheck } | { "type": "unsaved"; "value": UnsavedRepositoryCheck });
 }
 
+export interface SaveCurrentDesignLayoutPayload {
+  head_commit: string;
+  layout_digest: string;
+  view_key: string;
+  view_layout_json: string;
+}
+
+export interface SaveCurrentDesignLayoutResult {
+  view_layout_digest: string;
+}
+
 export interface SaveDiagramLayoutPayload {
-  change_id?: string;
+  change_id: string;
   view_key: string;
   view_layout_json: string;
 }
 
 export interface SaveDiagramLayoutResult {
-  baseline_layout_dirty: boolean;
   layout_json: string;
 }
 
@@ -2096,7 +2106,6 @@ export interface StudioSnapshot {
   areas: StudioArea[];
   base_commit?: string;
   based_on: EarlierRequest[];
-  baseline_layout_dirty: boolean;
   change_id?: string;
   changes: StudioChange[];
   compared_with: "none" | "base_commit" | "confirmed_revision";
@@ -2113,6 +2122,7 @@ export interface StudioSnapshot {
   head_commit?: string;
   head_verified: boolean;
   landscape_views: StudioModelView[];
+  layout_digest?: string;
   layout_json: string;
   model_json: string;
   new_service_code: ServicePlacement[];
@@ -2134,6 +2144,7 @@ export interface StudioSnapshot {
   subject_kind: "repository_head" | "proposal" | "confirmed";
   system_context_views: StudioModelView[];
   trace_ticks: TraceTick[];
+  view_layout_digests?: Record<string, string>;
 }
 
 export interface StudioSourceIndex {
@@ -2869,11 +2880,6 @@ export interface WorkspaceWorkingCopyReview {
   target_id: string;
 }
 
-export interface WriteBaselineLayoutResult {
-  baseline_layout_dirty: boolean;
-  path: string;
-}
-
 export type ExchangeBrowserLinkRequest = ExchangeBrowserLinkRequestBody;
 
 export type GetBrowserSessionRequest = Record<string, never>;
@@ -3248,7 +3254,7 @@ export type ExportAgreedDesignViewRequest = ExportAgreedDesignViewRequestBody;
 
 export type SaveDiagramLayoutRequest = SaveDiagramLayoutPayload;
 
-export type WriteBaselineLayoutRequest = Record<string, never>;
+export type SaveCurrentDesignLayoutRequest = SaveCurrentDesignLayoutPayload;
 
 export type SubmitDesignUpdateRequest = SubmitDesignUpdateRequestBody & { "change_id": string };
 
@@ -3415,7 +3421,7 @@ export interface Operations {
   get_proposal_import_file: { request: GetProposalImportFileRequest; result: ProposalImportFile; failure: ServerError };
   export_agreed_design_view: { request: ExportAgreedDesignViewRequest; result: ExportAgreedDesignViewResponseBody; failure: ServerError };
   save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
-  write_baseline_layout: { request: WriteBaselineLayoutRequest; result: WriteBaselineLayoutResult; failure: ServerError };
+  save_current_design_layout: { request: SaveCurrentDesignLayoutRequest; result: SaveCurrentDesignLayoutResult; failure: ServerError };
   submit_design_update: { request: SubmitDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
   submit_design_change_request: { request: SubmitDesignChangeRequestRequest; result: DesignUpdate; failure: ServerError };
   open_design_document: { request: OpenDesignDocumentRequest; result: EditableDesignDocument; failure: ServerError };
@@ -4055,8 +4061,8 @@ function encodeSaveDiagramLayout(request: SaveDiagramLayoutRequest): EncodedRequ
   return { path: "/studio/layout", body: JSON.stringify(request) };
 }
 
-function encodeWriteBaselineLayout(_request: WriteBaselineLayoutRequest): EncodedRequest {
-  return { path: "/studio/layout/write", body: undefined };
+function encodeSaveCurrentDesignLayout(request: SaveCurrentDesignLayoutRequest): EncodedRequest {
+  return { path: "/studio/layout/current", body: JSON.stringify(request) };
 }
 
 function encodeSubmitDesignUpdate(request: SubmitDesignUpdateRequest): EncodedRequest {
@@ -4602,7 +4608,7 @@ function decodeSaveDiagramLayoutFailure(_status: number, value: unknown): value 
   return isServerError(value);
 }
 
-function decodeWriteBaselineLayoutFailure(_status: number, value: unknown): value is Operations["write_baseline_layout"]["failure"] {
+function decodeSaveCurrentDesignLayoutFailure(_status: number, value: unknown): value is Operations["save_current_design_layout"]["failure"] {
   return isServerError(value);
 }
 
@@ -4807,7 +4813,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_proposal_import_file: { method: "GET", success: 200, encode: encodeGetProposalImportFile, decode: isProposalImportFile, decodeFailure: decodeGetProposalImportFileFailure },
   export_agreed_design_view: { method: "POST", success: 200, encode: encodeExportAgreedDesignView, decode: isExportAgreedDesignViewResponseBody, decodeFailure: decodeExportAgreedDesignViewFailure },
   save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
-  write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
+  save_current_design_layout: { method: "POST", success: 200, encode: encodeSaveCurrentDesignLayout, decode: isSaveCurrentDesignLayoutResult, decodeFailure: decodeSaveCurrentDesignLayoutFailure },
   submit_design_update: { method: "POST", success: 202, encode: encodeSubmitDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeSubmitDesignUpdateFailure },
   submit_design_change_request: { method: "POST", success: 202, encode: encodeSubmitDesignChangeRequest, decode: isDesignUpdate, decodeFailure: decodeSubmitDesignChangeRequestFailure },
   open_design_document: { method: "POST", success: 200, encode: encodeOpenDesignDocument, decode: isEditableDesignDocument, decodeFailure: decodeOpenDesignDocumentFailure },
@@ -13850,9 +13856,46 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "SaveCurrentDesignLayoutPayload": {
+    "type": "object",
+    "required": [
+      "head_commit",
+      "layout_digest",
+      "view_key",
+      "view_layout_json"
+    ],
+    "properties": {
+      "head_commit": {
+        "type": "string"
+      },
+      "layout_digest": {
+        "type": "string"
+      },
+      "view_key": {
+        "type": "string"
+      },
+      "view_layout_json": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "SaveCurrentDesignLayoutResult": {
+    "type": "object",
+    "required": [
+      "view_layout_digest"
+    ],
+    "properties": {
+      "view_layout_digest": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "SaveDiagramLayoutPayload": {
     "type": "object",
     "required": [
+      "change_id",
       "view_key",
       "view_layout_json"
     ],
@@ -13872,13 +13915,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "SaveDiagramLayoutResult": {
     "type": "object",
     "required": [
-      "layout_json",
-      "baseline_layout_dirty"
+      "layout_json"
     ],
     "properties": {
-      "baseline_layout_dirty": {
-        "type": "boolean"
-      },
       "layout_json": {
         "type": "string"
       }
@@ -17273,7 +17312,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "landscape_views",
       "services_views",
       "layout_json",
-      "baseline_layout_dirty",
       "areas",
       "flows",
       "proposal_flow_keys",
@@ -17316,9 +17354,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/EarlierRequest"
         }
-      },
-      "baseline_layout_dirty": {
-        "type": "boolean"
       },
       "change_id": {
         "type": "string"
@@ -17448,6 +17483,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/StudioModelView"
         }
       },
+      "layout_digest": {
+        "type": "string"
+      },
       "layout_json": {
         "type": "string"
       },
@@ -17557,6 +17595,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/TraceTick"
+        }
+      },
+      "view_layout_digests": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
         }
       }
     },
@@ -22594,22 +22638,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       }
     },
     "additionalProperties": false
-  },
-  "WriteBaselineLayoutResult": {
-    "type": "object",
-    "required": [
-      "path",
-      "baseline_layout_dirty"
-    ],
-    "properties": {
-      "baseline_layout_dirty": {
-        "type": "boolean"
-      },
-      "path": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
   }
 };
 
@@ -22930,6 +22958,11 @@ export function isRoleAgentModel(value: unknown): value is RoleAgentModel {
   return matchesSchema(value, { $ref: "#/$defs/RoleAgentModel" });
 }
 
+// isSaveCurrentDesignLayoutResult validates a parsed answer against the generated SaveCurrentDesignLayoutResult schema.
+export function isSaveCurrentDesignLayoutResult(value: unknown): value is SaveCurrentDesignLayoutResult {
+  return matchesSchema(value, { $ref: "#/$defs/SaveCurrentDesignLayoutResult" });
+}
+
 // isSaveDiagramLayoutResult validates a parsed answer against the generated SaveDiagramLayoutResult schema.
 export function isSaveDiagramLayoutResult(value: unknown): value is SaveDiagramLayoutResult {
   return matchesSchema(value, { $ref: "#/$defs/SaveDiagramLayoutResult" });
@@ -23058,9 +23091,4 @@ export function isWorkingCopyUpdateReview(value: unknown): value is WorkingCopyU
 // isWorkspaceOverview validates a parsed answer against the generated WorkspaceOverview schema.
 export function isWorkspaceOverview(value: unknown): value is WorkspaceOverview {
   return matchesSchema(value, { $ref: "#/$defs/WorkspaceOverview" });
-}
-
-// isWriteBaselineLayoutResult validates a parsed answer against the generated WriteBaselineLayoutResult schema.
-export function isWriteBaselineLayoutResult(value: unknown): value is WriteBaselineLayoutResult {
-  return matchesSchema(value, { $ref: "#/$defs/WriteBaselineLayoutResult" });
 }

@@ -2132,6 +2132,22 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       transition: none;
     }
   }
+  #highbay-update-reload-confirmation .highbay-modal-body {
+    display: grid;
+    align-content: start;
+    gap: var(--s3);
+  }
+  #highbay-update-reload-confirmation .ui-textarea {
+    field-sizing: content;
+    max-block-size: min(10lh, 32dvh);
+    resize: none;
+  }
+  #highbay-update-reload-confirmation .highbay-modal-body:empty {
+    display: none;
+  }
+  #highbay-update-reload-confirmation .highbay-modal-body:empty + .highbay-modal-footer {
+    border-block-start: 0;
+  }
 }
 
 @layer primitives {
@@ -3364,6 +3380,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 14px;
     white-space: pre-line;
     overflow-wrap: anywhere;
+  }
+  .workspace-error > p + p {
+    margin-block-start: var(--s2);
   }
   .workspace-status {
     width: min(calc(100% - 32px), 704px);
@@ -7084,9 +7103,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .answer-receipt-draft-body > .ui-textarea:read-only {
     background: var(--surface-2);
-  }
-  .answer-receipt-draft-body > .workspace-error > p + p {
-    margin-block-start: var(--s2);
   }
   .answer-conflict {
     display: grid;
@@ -11787,6 +11803,28 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     font-size: 13.5px;
     line-height: 1.45;
     color: var(--muted);
+  }
+  .verification-destination[data-refused=true] > .ui-link-button {
+    display: block;
+    margin-block-start: var(--s2);
+  }
+  .merge-review-status[data-refused=true] + .ui-button {
+    margin-block-start: var(--s3);
+  }
+  .merge-review-commits {
+    display: grid;
+    justify-items: start;
+    gap: var(--s2);
+    padding-block-start: var(--s3);
+    border-block-start: 1px solid var(--border);
+  }
+  .merge-review-commits > p {
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+  .dp-body > .merge-review-commits {
+    margin-block-start: var(--s4);
   }
   .verification-destination small {
     display: block;
@@ -40916,6 +40954,9 @@ reload === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Button, 
 var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1), DialogPortalContext = (0, import_react2.createContext)(void 0);
 function useDialogPortalContainer() {
 return (0, import_react2.useContext)(DialogPortalContext);
+}
+function isBehindDialog(element) {
+return Array.from(document.querySelectorAll("dialog[open]")).some((dialog) => !dialog.contains(element));
 }
 function resolveDialogReturnFocus(input2) {
 let { active, body, documentElement, dialog, opener, fallback, nativeReturn } = input2;
@@ -94156,7 +94197,7 @@ stageRef.current?.querySelector(".mdl-viewer")?.focus({ preventScroll: !0 });
 dismissRef.current = dismiss, (0, import_react19.useEffect)(() => {
 if (!open2) return;
 let onKeyDown = (event) => {
-event.defaultPrevented || event.key !== "Escape" || (event.preventDefault(), dismissRef.current());
+event.defaultPrevented || event.key !== "Escape" || isBehindDialog(stageRef.current) || (event.preventDefault(), dismissRef.current());
 };
 return document.addEventListener("keydown", onKeyDown), () => document.removeEventListener("keydown", onKeyDown);
 }, [open2]);
@@ -95084,7 +95125,13 @@ FittedDiagram,
 {
 ...props
 },
-JSON.stringify([props.snapshot.request_revision, props.viewKey, props.presentation, props.arrangement?.editing])
+JSON.stringify([
+props.snapshot.request_revision,
+props.snapshot.head_commit,
+props.viewKey,
+props.presentation,
+props.arrangement?.editing
+])
 );
 }
 function FittedDiagram({
@@ -95135,7 +95182,7 @@ let filtered = /* @__PURE__ */ new Set();
 for (let key of props.highlightedKeys)
 props.diffMarks[key] === void 0 && filtered.add(key);
 return filtered.size > 0 ? filtered : void 0;
-}, [props.highlightedKeys, props.diffMarks]), hasSelection = selectedKey !== void 0 && (record2 !== void 0 || service !== void 0 || stream !== void 0 || pool !== void 0), selectedDiffMark = selectedKey === void 0 ? void 0 : props.diffMarks?.[selectedKey], selectionPresence = usePresence2(hasSelection, cardSlot), cardDetails = hasSelection ? { itemKey: selectedKey, record: record2, service, stream, pool, diffMark: selectedDiffMark } : void 0, lastCardDetails = (0, import_react20.useRef)(cardDetails);
+}, [props.highlightedKeys, props.diffMarks]), hasSelection = selectedKey !== void 0 && (record2 !== void 0 || service !== void 0 || stream !== void 0 || pool !== void 0), selectedDiffMark = selectedKey === void 0 ? void 0 : props.diffMarks?.[selectedKey], selectionPresence = usePresence2(hasSelection, cardSlot), observedKey = (0, import_react20.useRef)(selectedKey), measureDiagram = (0, import_react20.useRef)(void 0), cardDetails = hasSelection ? { itemKey: selectedKey, record: record2, service, stream, pool, diffMark: selectedDiffMark } : void 0, lastCardDetails = (0, import_react20.useRef)(cardDetails);
 useClientLayoutEffect(() => {
 cardDetails !== void 0 && (lastCardDetails.current = cardDetails);
 }, [cardDetails]);
@@ -95237,10 +95284,12 @@ stage.removeEventListener("pointerdown", onPointerDown, !0), window.removeEventL
 let stage = host.current;
 if (stage === null) return;
 panned.current = !1, userZoomed.current = !1;
-let opening = !0, sized = typeof ResizeObserver > "u", priorMarks = diagramInteractionMarks(stage), measure = () => {
+let opening = !0, sized = typeof ResizeObserver > "u", priorMarks = diagramInteractionMarks(stage), shownKey = observedKey.current, shownDrawing = stage.querySelector("svg"), measure = () => {
 let diagram = viewer.current;
 if (diagram === null || stage.querySelector(".mdl-zoom") === null) return;
-let readingSpatially = !sequence && !fitWhole.current, marks = diagramInteractionMarks(stage), addedMark = readingSpatially ? newDiagramInteractionMark(marks, priorMarks) : void 0, insetRight = observedInsetRight.current;
+let readingSpatially = !sequence && !fitWhole.current, marks = diagramInteractionMarks(stage), picture = stage.querySelector("svg");
+observedKey.current === shownKey && picture === shownDrawing && (marks.selected = priorMarks.selected);
+let addedMark = readingSpatially ? newDiagramInteractionMark(marks, priorMarks) : void 0, insetRight = observedInsetRight.current;
 if (opening) {
 let drawing = stage.querySelector("svg g.zoom"), viewport = scroller.current !== null && scroller.current.clientWidth > 0 && scroller.current.clientHeight > 0 ? scroller.current : stage, hasBox = !1, hasRealBBox = !1;
 if (drawing instanceof SVGGraphicsElement && typeof drawing.getBBox == "function") {
@@ -95273,16 +95322,26 @@ fitWhole: !1,
 insetRight,
 embedded
 }));
-priorMarks = marks, setSmallLabels(smallestDiagramLabel(stage) < 12), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, insetRight);
+priorMarks = marks, (marks.selected.length > 0 || observedKey.current === void 0) && (shownKey = observedKey.current), shownDrawing = picture, setSmallLabels(smallestDiagramLabel(stage) < 12), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, insetRight);
 }, observer = new MutationObserver(measure);
 observer.observe(stage, { subtree: !0, childList: !0, attributes: !0, attributeFilter: ["transform", "class"] });
 let openResizeObserver;
 return typeof ResizeObserver < "u" && (openResizeObserver = new ResizeObserver(() => {
 sized = stage.clientWidth > 0 && stage.clientHeight > 0, opening && measure();
-}), openResizeObserver.observe(stage)), measure(), () => {
-openResizeObserver?.disconnect(), observer.disconnect();
+}), openResizeObserver.observe(stage)), measureDiagram.current = measure, measure(), () => {
+measureDiagram.current = void 0, openResizeObserver?.disconnect(), observer.disconnect();
 };
-}, [sequence, snapshot.model_json, compact]), (0, import_react20.useEffect)(() => {
+}, [sequence, snapshot.model_json, compact]);
+let chooseInDiagram = (key) => {
+select(key ?? void 0);
+let stage = host.current;
+if (key === null || key !== selectedKey || stage === null || sequence || fitWhole.current) return;
+let { selected } = diagramInteractionMarks(stage), mark = selected.find((part) => part.matches("g.node")) ?? selected[0];
+mark !== void 0 && revealDiagramMark(stage, scroller.current, mark, viewportInsetRight);
+};
+(0, import_react20.useEffect)(() => {
+observedKey.current = selectedKey, measureDiagram.current?.();
+}, [selectedKey]), (0, import_react20.useEffect)(() => {
 if (!ready) return;
 let stage = host.current;
 if (stage === null) return;
@@ -95471,7 +95530,7 @@ ref: viewer,
 icons: !1,
 nameOnly: compact,
 selectedKey: selectedKey ?? null,
-onSelect: (key) => select(key ?? void 0),
+onSelect: chooseInDiagram,
 minimumMarkedStrokeWidth: 1.5,
 layoutJson: useArrangement ? arrangement.saved : void 0,
 onSaveLayout: captureArrangement === void 0 ? void 0 : (view2, layout) => {
@@ -97374,8 +97433,8 @@ return { path: "/studio/diagram/export", body: JSON.stringify(request) };
 function encodeSaveDiagramLayout(request) {
 return { path: "/studio/layout", body: JSON.stringify(request) };
 }
-function encodeWriteBaselineLayout(_request) {
-return { path: "/studio/layout/write", body: void 0 };
+function encodeSaveCurrentDesignLayout(request) {
+return { path: "/studio/layout/current", body: JSON.stringify(request) };
 }
 function encodeSubmitDesignUpdate(request) {
 let { change_id: _change_id, ...payload } = request;
@@ -97759,7 +97818,7 @@ return isServerError(value);
 function decodeSaveDiagramLayoutFailure(_status, value) {
 return isServerError(value);
 }
-function decodeWriteBaselineLayoutFailure(_status, value) {
+function decodeSaveCurrentDesignLayoutFailure(_status, value) {
 return isServerError(value);
 }
 function decodeSubmitDesignUpdateFailure(_status, value) {
@@ -97934,7 +97993,7 @@ list_proposal_import_files: { method: "GET", success: 200, encode: encodeListPro
 get_proposal_import_file: { method: "GET", success: 200, encode: encodeGetProposalImportFile, decode: isProposalImportFile, decodeFailure: decodeGetProposalImportFileFailure },
 export_agreed_design_view: { method: "POST", success: 200, encode: encodeExportAgreedDesignView, decode: isExportAgreedDesignViewResponseBody, decodeFailure: decodeExportAgreedDesignViewFailure },
 save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
-write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
+save_current_design_layout: { method: "POST", success: 200, encode: encodeSaveCurrentDesignLayout, decode: isSaveCurrentDesignLayoutResult, decodeFailure: decodeSaveCurrentDesignLayoutFailure },
 submit_design_update: { method: "POST", success: 202, encode: encodeSubmitDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeSubmitDesignUpdateFailure },
 submit_design_change_request: { method: "POST", success: 202, encode: encodeSubmitDesignChangeRequest, decode: isDesignUpdate, decodeFailure: decodeSubmitDesignChangeRequestFailure },
 open_design_document: { method: "POST", success: 200, encode: encodeOpenDesignDocument, decode: isEditableDesignDocument, decodeFailure: decodeOpenDesignDocumentFailure },
@@ -106958,9 +107017,46 @@ additionalProperties: !1
 },
 additionalProperties: !1
 },
+SaveCurrentDesignLayoutPayload: {
+type: "object",
+required: [
+"head_commit",
+"layout_digest",
+"view_key",
+"view_layout_json"
+],
+properties: {
+head_commit: {
+type: "string"
+},
+layout_digest: {
+type: "string"
+},
+view_key: {
+type: "string"
+},
+view_layout_json: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
+SaveCurrentDesignLayoutResult: {
+type: "object",
+required: [
+"view_layout_digest"
+],
+properties: {
+view_layout_digest: {
+type: "string"
+}
+},
+additionalProperties: !1
+},
 SaveDiagramLayoutPayload: {
 type: "object",
 required: [
+"change_id",
 "view_key",
 "view_layout_json"
 ],
@@ -106980,13 +107076,9 @@ additionalProperties: !1
 SaveDiagramLayoutResult: {
 type: "object",
 required: [
-"layout_json",
-"baseline_layout_dirty"
+"layout_json"
 ],
 properties: {
-baseline_layout_dirty: {
-type: "boolean"
-},
 layout_json: {
 type: "string"
 }
@@ -110381,7 +110473,6 @@ required: [
 "landscape_views",
 "services_views",
 "layout_json",
-"baseline_layout_dirty",
 "areas",
 "flows",
 "proposal_flow_keys",
@@ -110424,9 +110515,6 @@ type: "array",
 items: {
 $ref: "#/$defs/EarlierRequest"
 }
-},
-baseline_layout_dirty: {
-type: "boolean"
 },
 change_id: {
 type: "string"
@@ -110556,6 +110644,9 @@ items: {
 $ref: "#/$defs/StudioModelView"
 }
 },
+layout_digest: {
+type: "string"
+},
 layout_json: {
 type: "string"
 },
@@ -110665,6 +110756,12 @@ trace_ticks: {
 type: "array",
 items: {
 $ref: "#/$defs/TraceTick"
+}
+},
+view_layout_digests: {
+type: "object",
+additionalProperties: {
+type: "string"
 }
 }
 },
@@ -115702,22 +115799,6 @@ type: "string"
 }
 },
 additionalProperties: !1
-},
-WriteBaselineLayoutResult: {
-type: "object",
-required: [
-"path",
-"baseline_layout_dirty"
-],
-properties: {
-baseline_layout_dirty: {
-type: "boolean"
-},
-path: {
-type: "string"
-}
-},
-additionalProperties: !1
 }
 }, dateTimeSchema = external_exports.string().datetime({ offset: !0 }).regex(
 /T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/
@@ -115901,6 +115982,9 @@ return matchesSchema(value, { $ref: "#/$defs/RestoreMissingWorkingCopyResponseBo
 function isRoleAgentModel(value) {
 return matchesSchema(value, { $ref: "#/$defs/RoleAgentModel" });
 }
+function isSaveCurrentDesignLayoutResult(value) {
+return matchesSchema(value, { $ref: "#/$defs/SaveCurrentDesignLayoutResult" });
+}
 function isSaveDiagramLayoutResult(value) {
 return matchesSchema(value, { $ref: "#/$defs/SaveDiagramLayoutResult" });
 }
@@ -115975,9 +116059,6 @@ return matchesSchema(value, { $ref: "#/$defs/WorkingCopyUpdateReview" });
 }
 function isWorkspaceOverview(value) {
 return matchesSchema(value, { $ref: "#/$defs/WorkspaceOverview" });
-}
-function isWriteBaselineLayoutResult(value) {
-return matchesSchema(value, { $ref: "#/$defs/WriteBaselineLayoutResult" });
 }
 
 function changedPageBuild(page, op) {
@@ -127347,8 +127428,9 @@ function ReloadDraftDialog({ draft, onClose, onReload }) {
 let draftField = (0, import_react35.useRef)(null), [copyStatus, setCopyStatus] = (0, import_react35.useState)(), description = [
 draft.checkRequest ? "Check whether Highbay saved your last request before you reload." : "",
 draft.words === "" ? "" : "Copy the selected text before reloading.",
-draft.files.length === 0 ? "" : "Attach these files again before sending."
-].filter(Boolean).join(" "), title = draft.files.length > 0 ? "Reload with selected files?" : draft.checkRequest ? "Reload before checking your request?" : "Reload with unsent text?";
+draft.files.length === 0 ? "" : "Attach these files again before sending.",
+draft.arrangement ? "Your latest diagram arrangement is only kept in this tab. Reloading loses it." : ""
+].filter(Boolean).join(" "), title = draft.files.length > 0 ? "Reload with selected files?" : draft.checkRequest ? "Reload before checking your request?" : draft.words !== "" ? "Reload with unsent text?" : "Reload and lose the diagram arrangement?";
 async function copyDraft(opener) {
 let previousFocus = opener.ownerDocument.activeElement, copied = await writeClipboardText(draft.words);
 opener.isConnected && (setCopyStatus({ words: draft.words, message: copied ? "Copied." : "Copy the text with your keyboard or browser controls." }), !copied && canFocusCopyRecovery(opener, previousFocus) && draftField.current?.focus());
@@ -134760,6 +134842,192 @@ function settlesByRead(action) {
 return action.operation in unconfirmedResults;
 }
 
+function sameDiagram(left, right) {
+return left.commit === right.commit && left.viewKey === right.viewKey;
+}
+function isRecord2(value) {
+return value !== null && typeof value == "object" && !Array.isArray(value);
+}
+function parseViewLayout(raw) {
+if (raw === "") return null;
+try {
+let parsed = JSON.parse(raw);
+return isRecord2(parsed) ? parsed : null;
+} catch {
+return null;
+}
+}
+function savedViewLayout(layoutJSON, viewKey) {
+let layouts = parseViewLayout(layoutJSON);
+if (layouts === null) return {};
+let view = layouts[viewKey];
+return isRecord2(view) ? view : {};
+}
+function sameLayoutValue(left, right) {
+if (typeof left == "number" && typeof right == "number")
+return left === right;
+if (left === right) return !0;
+if (Array.isArray(left) && Array.isArray(right))
+return left.length === right.length && left.every((item, index2) => sameLayoutValue(item, right[index2]));
+if (isRecord2(left) && isRecord2(right)) {
+let leftKeys = Object.keys(left), rightKeys = Object.keys(right);
+return leftKeys.length !== rightKeys.length ? !1 : leftKeys.every(
+(key) => Object.prototype.hasOwnProperty.call(right, key) && sameLayoutValue(left[key], right[key])
+);
+}
+return !1;
+}
+function isSavedLayout(savedLayoutJSON, viewKey, layout) {
+return sameLayoutValue(savedViewLayout(savedLayoutJSON, viewKey), parseViewLayout(layout));
+}
+function removesSavedPositions(savedLayoutJSON, viewKey, layout) {
+let kept = parseViewLayout(layout) ?? {};
+return Object.entries(savedViewLayout(savedLayoutJSON, viewKey)).some(([item, saved]) => isRecord2(saved) && !(Object.prototype.hasOwnProperty.call(kept, item) && isRecord2(kept[item])));
+}
+function classifyDiagramLayoutDraft(params) {
+let { savedLayoutJSON, viewKey, savedViewDigest, draft } = params;
+return draft === null ? { kind: "none" } : isSavedLayout(savedLayoutJSON, viewKey, draft.layout) ? { kind: "matched" } : draft.baseDigest === savedViewDigest ? { kind: "current", draft } : { kind: "conflict", draft };
+}
+function overlayViewLayout(savedLayoutJSON, viewKey, draftLayoutJSON) {
+if (draftLayoutJSON === null) return savedLayoutJSON === "" ? "{}" : savedLayoutJSON;
+let layouts = parseViewLayout(savedLayoutJSON) ?? {}, current = parseViewLayout(draftLayoutJSON);
+return current === null ? savedLayoutJSON === "" ? "{}" : savedLayoutJSON : JSON.stringify({ ...layouts, [viewKey]: current });
+}
+function arrangementNames(drafts, now = Date.now()) {
+let today = new Date(now).toDateString(), time3 = ({ changedAt }, timeStyle) => new Intl.DateTimeFormat(void 0, {
+dateStyle: new Date(changedAt).toDateString() === today ? void 0 : "medium",
+timeStyle
+}).format(changedAt), minutes = drafts.map((draft) => time3(draft, "short"));
+return drafts.map((draft, index2) => {
+let shared = minutes.filter((minute) => minute === minutes[index2]).length > 1;
+return "Unsaved, ".concat(shared ? time3(draft, "medium") : minutes[index2]);
+});
+}
+
+function diagramLayoutStoragePrefix(scope) {
+return draftKey(scope, "diagram-layout-v2:");
+}
+function diagramLayoutStorageKey(scope, name) {
+return diagramLayoutStoragePrefix(scope) + JSON.stringify([name.commit, name.viewKey, name.id]);
+}
+function keepDiagramLayouts(scope) {
+let prefix = diagramLayoutStoragePrefix(scope), drawnByDiagram = /* @__PURE__ */ new Map(), tabOnly = /* @__PURE__ */ new Map(), unremoved = /* @__PURE__ */ new Set(), stored, edits = 0, keyOf = (draft) => diagramLayoutStorageKey(scope, draft), entriesOf = (draft) => tabOnly.get(draft.id)?.earlier ?? [keyOf(draft)];
+function draw(diagram, draft, listed = !1) {
+let record2 = { edit: ++edits, draft, listed };
+return drawnByDiagram.set(diagramKey(diagram), record2), record2;
+}
+function remove(keys) {
+for (let key of /* @__PURE__ */ new Set([...unremoved, ...keys]))
+saveStoredValue(key, null) ? unremoved.delete(key) : unremoved.add(key), stored?.delete(key);
+}
+function replace(previous, next) {
+let earlier = previous === null ? [] : entriesOf(previous);
+previous !== null && tabOnly.delete(previous.id);
+let { commit, viewKey, id, baseDigest, layout, changedAt } = next;
+saveStoredValue(keyOf(next), JSON.stringify({ baseDigest, layout, changedAt })) ? (stored?.set(keyOf(next), { commit, viewKey, id }), remove(earlier)) : tabOnly.set(id, { draft: next, earlier });
+}
+function current({ diagram, edit, draft }) {
+let record2 = drawnByDiagram.get(diagramKey(diagram));
+return record2?.edit === edit ? record2.draft : draft;
+}
+function unsaved(diagram) {
+let drawn = drawnByDiagram.get(diagramKey(diagram))?.draft, held = Array.from(tabOnly.values()).filter(({ draft }) => sameDiagram(draft, diagram)), earlier = new Set(held.flatMap((entry) => entry.earlier));
+stored ?? (stored = new Map(storedKeys(prefix).flatMap((key) => {
+let name = unremoved.has(key) ? null : parseName(key.slice(prefix.length));
+return name === null ? [] : [[key, name]];
+})));
+let drafts = held.map(({ draft }) => draft);
+for (let [key, name] of stored) {
+if (!sameDiagram(name, diagram) || earlier.has(key)) continue;
+let draft = drawn?.id === name.id ? drawn : parseDraft(name, storedValue(key));
+draft !== null && drafts.push(draft);
+}
+return newestFirst(drafts);
+}
+function read(diagram, savedLayoutJSON) {
+let all = unsaved(diagram), pending = all.filter((draft) => !isSavedLayout(savedLayoutJSON, diagram.viewKey, draft.layout)), record2 = drawnByDiagram.get(diagramKey(diagram)) ?? draw(diagram, pending.length > 1 ? null : pending[0] ?? all[0] ?? null), others = pending.filter((draft) => draft.id !== record2.draft?.id);
+return {
+drawn: { diagram, edit: record2.edit, draft: record2.draft },
+unsaved: newestFirst(record2.draft === null ? others : [record2.draft, ...others]),
+listed: others.length > 0 || record2.listed && record2.draft !== null
+};
+}
+function change(drawn, baseDigest, layout) {
+let previous = current(drawn), next = {
+...drawn.diagram,
+id: crypto.randomUUID(),
+baseDigest: previous?.baseDigest ?? baseDigest,
+layout,
+changedAt: Date.now()
+};
+replace(previous, next);
+let record2 = drawnByDiagram.get(diagramKey(drawn.diagram));
+record2?.edit === drawn.edit ? drawnByDiagram.set(diagramKey(drawn.diagram), { ...record2, draft: next }) : draw(drawn.diagram, next);
+}
+function rebase(drawn, saved, entries, baseDigest) {
+let record2 = drawnByDiagram.get(diagramKey(drawn.diagram));
+if (record2?.edit === drawn.edit && record2.draft !== null) {
+let next = { ...record2.draft, id: crypto.randomUUID(), baseDigest };
+replace(record2.draft, next), drawnByDiagram.set(diagramKey(drawn.diagram), { ...record2, draft: next });
+}
+remove(entries), tabOnly.delete(saved.id);
+}
+function choose(diagram, draft) {
+return draw(diagram, draft, !0).edit;
+}
+function drop(drawn) {
+let draft = current(drawn);
+draft !== null && (remove(entriesOf(draft)), tabOnly.delete(draft.id), drawnByDiagram.get(diagramKey(drawn.diagram))?.draft?.id === draft.id && draw(drawn.diagram, null));
+}
+function storageChanged(key, saving) {
+if (key !== null && !key.startsWith(prefix)) return !1;
+stored = void 0;
+for (let { edit, draft } of Array.from(drawnByDiagram.values()))
+draft === null || tabOnly.has(draft.id) || storedValue(keyOf(draft)) !== null || (key === null || edit === saving?.edit ? tabOnly.set(draft.id, { draft, earlier: [] }) : draw({ commit: draft.commit, viewKey: draft.viewKey }, null));
+return !0;
+}
+return {
+read,
+unsaved,
+current,
+entriesOf,
+change,
+rebase,
+choose,
+drop,
+storageChanged,
+isTabOnly: (draft) => tabOnly.has(draft.id),
+hasTabOnly: () => tabOnly.size > 0
+};
+}
+function diagramKey({ commit, viewKey }) {
+return JSON.stringify([commit, viewKey]);
+}
+function newestFirst(drafts) {
+return drafts.sort((left, right) => right.changedAt - left.changedAt);
+}
+function parseName(raw) {
+try {
+let parsed = JSON.parse(raw);
+if (!Array.isArray(parsed) || parsed.length !== 3) return null;
+let parts = parsed, [commit, viewKey, id] = parts;
+return typeof commit == "string" && typeof viewKey == "string" && typeof id == "string" ? { commit, viewKey, id } : null;
+} catch {
+return null;
+}
+}
+function parseDraft(name, raw) {
+if (raw === null) return null;
+try {
+let parsed = JSON.parse(raw);
+if (!isRecord2(parsed)) return null;
+let { baseDigest, layout, changedAt } = parsed;
+return typeof baseDigest != "string" || typeof layout != "string" || typeof changedAt != "number" || parseViewLayout(layout) === null ? null : { ...name, baseDigest, layout, changedAt };
+} catch {
+return null;
+}
+}
+
 function modelDraftMatchesPayload(draft, payload) {
 return draft === null ? !1 : draft.kind === "gateway" ? "gateway_addr" in payload && payload.gateway_addr !== void 0 && draft.address.trim() === payload.gateway_addr : !("gateway_addr" in payload && payload.gateway_addr !== void 0) && "provider" in payload && draft.provider === payload.provider && "model_name" in payload && draft.model.trim() === (payload.model_name ?? "");
 }
@@ -134781,17 +135049,23 @@ openDesignUpdates: null,
 designUpdatePending: !1,
 designUpdateError: null,
 editablePath: null,
-savingLayout: !1,
-layoutError: null,
+layoutSave: null,
+// layoutRefusals explains the saves that failed, the newest first.
+layoutRefusals: [],
+// layoutCommits lists the commits Current design has shown, the newest last.
+layoutCommits: [],
 supportOpen: !1,
 supportRefreshing: !1,
 supportRefreshed: !1,
 supportError: null,
 traces: [],
 referenceOpen: !1
-};
+}, layouts = keepDiagramLayouts(host.draftScope), refusedSaves = 0;
+function clearLayoutSession() {
+state.layoutSave = null, state.layoutRefusals = state.layoutRefusals.filter(({ conflict }) => conflict), state.layoutCommits = [];
+}
 function resetSession(returnToUpdate) {
-state.editablePath = null, state.trialCommit = void 0, state.trialLive = void 0, state.trialModel = void 0, state.trialReadError = void 0, state.trialActionError = void 0, state.trialNotice = void 0, state.trialDraftCommit = void 0, state.trialDraft = { serviceKey: "", words: "", modelDraft: null }, returnToUpdate !== void 0 && (state.openDesignUpdates = returnToUpdate);
+state.editablePath = null, clearLayoutSession(), state.trialCommit = void 0, state.trialLive = void 0, state.trialModel = void 0, state.trialReadError = void 0, state.trialActionError = void 0, state.trialNotice = void 0, state.trialDraftCommit = void 0, state.trialDraft = { serviceKey: "", words: "", modelDraft: null }, returnToUpdate !== void 0 && (state.openDesignUpdates = returnToUpdate);
 }
 function trialDraftFor(candidateCommit) {
 return state.trialDraftCommit !== candidateCommit ? { serviceKey: "", words: "", modelDraft: null } : state.trialDraft;
@@ -134942,41 +135216,72 @@ if (state.editablePath !== opening) return;
 let copied = outcome.ok && opener.isConnected && window.location.href === source && await writeClipboardText(outcome.result.editable_path);
 state.editablePath === opening && (!opener.isConnected || window.location.href !== source ? state.editablePath = null : outcome.ok ? copied ? (state.editablePath = null, host.announceStatus("Editable path copied.")) : canFocusCopyRecovery(opener, previousFocus) ? state.editablePath = { ...opening, path: outcome.result.editable_path } : state.editablePath = { ...opening, error: "Couldn't copy the file path. Choose Copy path to try again." } : state.editablePath = { ...opening, error: outcome.message }, host.render());
 }
-function diagramLayoutKey(viewKey) {
-return draftKey(host.draftScope, "diagram-layout:") + JSON.stringify([host.getMergedDesign()?.head_commit, viewKey]);
+function diagramLayoutStorageChanged(key) {
+layouts.storageChanged(key, state.layoutSave) && host.render();
 }
-function diagramLayoutDraft(viewKey) {
-let stored = storedValue(diagramLayoutKey(viewKey));
-if (stored === null) return null;
-try {
-let layout = JSON.parse(stored);
-return layout !== null && typeof layout == "object" && !Array.isArray(layout) ? stored : null;
-} catch {
-return null;
+function followCommit(commit) {
+commit === void 0 || commit === state.layoutCommits.at(-1) || (state.layoutCommits.length > 0 && (state.layoutRefusals = []), state.layoutCommits = [...state.layoutCommits.filter((shown2) => shown2 !== commit), commit]);
 }
+function clearLayoutRefusals(diagram, keepConflicts) {
+state.layoutRefusals = state.layoutRefusals.filter((refused) => !sameDiagram(refused.diagram, diagram) || keepConflicts && refused.conflict);
 }
-function changeDiagramLayout(viewKey, layout) {
-saveStoredValue(diagramLayoutKey(viewKey), layout), state.layoutError = null, host.render();
+function refuseLayout(diagram, message, conflict) {
+refusedSaves += 1, state.layoutRefusals = [
+{ diagram, message, attempt: refusedSaves, earlier: !1, conflict },
+...state.layoutRefusals.filter((refused) => !sameDiagram(refused.diagram, diagram) || refused.message !== message).map((refused) => sameDiagram(refused.diagram, diagram) ? { ...refused, earlier: !0 } : refused)
+];
 }
-async function saveDiagramLayout(viewKey) {
-let before = host.getMergedDesign();
-if (state.savingLayout || !host.canAct() || before?.subject_kind !== "repository_head") return;
-let key = diagramLayoutKey(viewKey), layout = diagramLayoutDraft(viewKey);
-if (state.savingLayout = !0, state.layoutError = null, host.render(), layout !== null) {
-let staged = await host.request("save_diagram_layout", { view_key: viewKey, view_layout_json: layout });
-if (!staged.ok) {
-state.layoutError = staged.message, state.savingLayout = !1, host.render();
+function changeDiagramLayout(drawn, baseDigest, layout) {
+layouts.change(drawn, baseDigest, layout), clearLayoutRefusals(drawn.diagram, !0), host.render();
+}
+function chooseDiagramLayout(diagram, draft) {
+let edit = layouts.choose(diagram, draft);
+return host.render(), edit;
+}
+function discardDiagramLayout(drawn) {
+layouts.drop(drawn), clearLayoutRefusals(drawn.diagram, layouts.unsaved(drawn.diagram).length > 0), host.render();
+}
+function finishMatchedLayout(drawn) {
+layouts.drop(drawn), clearLayoutRefusals(drawn.diagram, !0), host.announceStatus("The saved layout already matches your arrangement."), host.render();
+}
+async function saveDiagramLayout(drawn, layoutDigest) {
+if (state.layoutSave !== null || !host.canAct()) return;
+let draft = layouts.current(drawn);
+if (draft === null) return;
+let { diagram } = drawn, entries = layouts.entriesOf(draft);
+state.layoutSave = drawn, state.layoutRefusals = state.layoutRefusals.filter(({ conflict }) => conflict), host.render();
+let saved = await host.request("save_current_design_layout", {
+head_commit: diagram.commit,
+layout_digest: layoutDigest,
+view_key: diagram.viewKey,
+view_layout_json: draft.layout
+});
+if (saved.ok) {
+clearLayoutRefusals(diagram, !1), layouts.rebase(drawn, draft, entries, saved.result.view_layout_digest), state.layoutSave === drawn && (host.announceStatus("Saved diagram/layout.json."), await host.refreshDesign()), layouts.current(drawn)?.layout === draft.layout && layouts.drop(drawn), state.layoutSave === drawn && (state.layoutSave = null), host.render();
 return;
 }
-storedValue(key) === layout && saveStoredValue(key, null), host.getMergedDesign() === before && host.setMergedDesign({
-...before,
-layout_json: staged.result.layout_json,
-baseline_layout_dirty: staged.result.baseline_layout_dirty
-});
+saved.body?.name === "conflict" ? (await host.refreshDesign(), refuseLayout(diagram, saved.message, !0)) : state.layoutSave === drawn && saved.kind !== "session" && saved.kind !== "aborted" && refuseLayout(diagram, saved.message, !1), state.layoutSave === drawn && (state.layoutSave = null), host.render();
 }
-let written = await host.request("write_baseline_layout", {});
-state.savingLayout = !1, written.ok ? (host.announceStatus("Saved " + written.result.path + "."), await host.refresh()) : (state.layoutError = written.message, host.render());
+function diagramLayoutElsewhere({ commit, viewKey }) {
+let unsaved = (left2) => layouts.unsaved({ commit: left2, viewKey }), left = state.layoutCommits.filter((shown2) => shown2 !== commit && unsaved(shown2).length > 0).at(-1);
+if (left === void 0) return null;
+let kept = unsaved(left).some(layouts.isTabOnly) ? "Your changes are kept only in this tab, until you reload or close it." : "Your changes are kept in this browser.";
+return "The project moved to another commit. Check out ".concat(left.slice(0, 7), " to continue arranging. ").concat(kept);
 }
+let diagramLayoutEditor = {
+read: layouts.read,
+tabOnly: layouts.isTabOnly,
+onChange: changeDiagramLayout,
+onChoose: chooseDiagramLayout,
+onSave: (drawn, layoutDigest) => {
+saveDiagramLayout(drawn, layoutDigest);
+},
+onDiscard: discardDiagramLayout,
+onMatched: finishMatchedLayout,
+saving: () => state.layoutSave?.diagram ?? null,
+refusals: (diagram) => state.layoutRefusals.filter((refused) => sameDiagram(refused.diagram, diagram)),
+notice: diagramLayoutElsewhere
+};
 function openSupport() {
 state.supportOpen = !0, readSupport(!1);
 }
@@ -134992,6 +135297,7 @@ recent.ok && (state.traces = recent.result.spans), state.supportError = recent.o
 return {
 state,
 resetSession,
+clearLayoutSession,
 trialDraftFor,
 setTrialDraft,
 refreshLiveTrial,
@@ -135006,16 +135312,17 @@ toggleDesignUpdates,
 changeDesignUpdate,
 requestDesignAction,
 copyEditablePath,
-diagramLayoutDraft,
-changeDiagramLayout,
-saveDiagramLayout,
+diagramLayoutStorageChanged,
+followCommit,
+hasTabOnlyDiagramDraft: layouts.hasTabOnly,
+diagramLayoutEditor,
 openSupport,
 readSupport
 };
 }
 
 function createCurrentDesignReader(request, render) {
-let state = { snapshot: null, error: null }, read = null, source;
+let state = { snapshot: null, error: null }, read = null, source, loading = Promise.resolve();
 function stopRead() {
 read?.abort(), read = null;
 }
@@ -135033,15 +135340,20 @@ if (read !== null && source?.commit === next?.commit && source?.layout_version =
 source = next, state.snapshot !== null && next !== void 0 && state.snapshot.head_verified !== next.verified && (state.snapshot = { ...state.snapshot, head_verified: next.verified });
 return;
 }
-reset(), source = next;
+let shown2 = next !== void 0 && source?.commit === next.commit ? state.snapshot : null;
+reset(), source = next, shown2 !== null && next !== void 0 && (state.snapshot = { ...shown2, head_verified: next.verified });
 let controller = new AbortController();
-read = controller, load(controller);
+read = controller, loading = load(controller);
+}
+async function settled() {
+for (let awaited = null; awaited !== loading; )
+awaited = loading, await awaited;
 }
 async function load(controller) {
 let result = await request("get_studio_snapshot", {}, controller.signal);
-controller.signal.aborted || (result.ok ? source !== void 0 && result.result.head_commit !== source.commit ? state.error = { message: "The checked-out commit changed while the design was opening." } : state.snapshot = source === void 0 ? result.result : { ...result.result, head_verified: source.verified } : state.error = designReadFailure(result), render());
+controller.signal.aborted || (result.ok ? source !== void 0 && result.result.head_commit !== source.commit ? (state.snapshot = null, state.error = { message: "The checked-out commit changed while the design was opening." }) : state.snapshot = source === void 0 ? result.result : { ...result.result, head_verified: source.verified } : (state.snapshot = null, state.error = designReadFailure(result)), render());
 }
-return { state, observe, reset, retry, selectionChanged };
+return { state, observe, reset, retry, selectionChanged, settled };
 }
 
 function createWorkspaceDraftRecovery(host) {
@@ -135064,6 +135376,10 @@ function proposalCopyText(unsent) {
 let atRisk = proposalTextAtRisk();
 return [...unsent.filter((answer) => !atRisk.some(({ key }) => key === answer.key)), ...atRisk].map(({ words }) => words).join("\n");
 }
+function unsaved() {
+let { brief, agents, companion, documents } = host, { address, focused } = host.proposal();
+return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 || companion.hasTabOnlyDiagramDraft() || hasUnsentProposalDraft(host.draftScope, address, focused) || proposalTextAtRisk().length > 0 || documents.unsent().length > 0;
+}
 function collect() {
 let { brief, agents, companion, documents } = host, request = brief.briefDraftAtRisk(), words = [
 request.words,
@@ -135073,11 +135389,11 @@ companion.designNoteTextAtRisk(),
 ...proposalTextAtRisk().map(({ words: words2 }) => words2),
 ...documents.documentTextAtRisk()
 ].filter(Boolean).join("\n\n"), files = [...brief.state.files, ...agents.state.channelFiles].map(({ name }) => name);
-return { words, files, checkRequest: request.checkRequest };
+return { words, files, checkRequest: request.checkRequest, arrangement: companion.hasTabOnlyDiagramDraft() };
 }
 function offerReload() {
 let draft = collect();
-if (draft.words === "" && draft.files.length === 0 && !draft.checkRequest) {
+if (draft.words === "" && draft.files.length === 0 && !draft.checkRequest && !draft.arrangement) {
 host.reload();
 return;
 }
@@ -135087,7 +135403,7 @@ function confirmReload() {
 let shown2 = state.dialog;
 if (shown2 === null) return;
 let draft = collect();
-if (draft.words !== "" && draft.words !== shown2.words || draft.files.some((name) => !shown2.files.includes(name)) || draft.checkRequest && !shown2.checkRequest) {
+if (draft.words !== "" && draft.words !== shown2.words || draft.files.some((name) => !shown2.files.includes(name)) || draft.checkRequest && !shown2.checkRequest || draft.arrangement && !shown2.arrangement) {
 state.dialog = draft, host.render();
 return;
 }
@@ -135096,7 +135412,7 @@ host.reload();
 function dismissReload() {
 state.dialog = null, host.render();
 }
-return { state, observeInlineDrafts, proposalTextAtRisk, proposalCopyText, offerReload, confirmReload, dismissReload };
+return { state, observeInlineDrafts, proposalCopyText, unsaved, offerReload, confirmReload, dismissReload };
 }
 
 var import_react79 = __toESM(require_react(), 1);
@@ -139442,7 +139758,7 @@ if ((0, import_react70.useEffect)(() => {
 if (!open2) return;
 inputRef.current?.focus({ preventScroll: !0 });
 let onEscape = (event) => {
-event.defaultPrevented || event.key !== "Escape" || document.querySelector("[data-radix-popper-content-wrapper]") === null && (event.preventDefault(), onCloseRef.current());
+event.defaultPrevented || event.key !== "Escape" || isBehindDialog(inputRef.current) || document.querySelector("[data-radix-popper-content-wrapper]") === null && (event.preventDefault(), onCloseRef.current());
 };
 return document.addEventListener("keydown", onEscape), () => {
 document.removeEventListener("keydown", onEscape);
@@ -142427,6 +142743,8 @@ document.hidden ? host.hidden() : host.shown();
 host.asksBeforeLeaving() && event.preventDefault();
 }), window.addEventListener("popstate", () => {
 browserLink() === null && host.followHistory();
+}), window.addEventListener("storage", (event) => {
+host.storageChanged?.(event.key);
 });
 }
 function readBrowserSessionLink() {
@@ -146045,13 +146363,13 @@ design = JSON.parse(json2);
 } catch {
 return { systemKeyByView, elementNameByKey, existingKeys, keyByID, relationships, viewElementKeys };
 }
-if (!isRecord2(design) || !isRecord2(design.model))
+if (!isRecord3(design) || !isRecord3(design.model))
 return { systemKeyByView, elementNameByKey, existingKeys, keyByID, relationships, viewElementKeys };
 let rawRels = [], collect = (item) => {
 let id = typeof item.id == "string" ? item.id : void 0, key = typeof item.key == "string" && item.key !== "" ? item.key : id, name = typeof item.name == "string" && item.name.trim() !== "" ? item.name.trim() : void 0;
 if (key !== void 0 && existingKeys.add(key), key !== void 0 && name !== void 0 && elementNameByKey.set(key, name), id !== void 0 && key !== void 0 && keyByID.set(id, key), Array.isArray(item.relationships))
 for (let edge of item.relationships) {
-if (!isRecord2(edge)) continue;
+if (!isRecord3(edge)) continue;
 let edgeID = typeof edge.id == "string" ? edge.id : void 0, edgeKey = typeof edge.key == "string" && edge.key !== "" ? edge.key : edgeID, sourceId = typeof edge.sourceId == "string" ? edge.sourceId : id, destId = typeof edge.destinationId == "string" ? edge.destinationId : void 0;
 edgeKey !== void 0 && existingKeys.add(edgeKey), edgeID !== void 0 && edgeKey !== void 0 && keyByID.set(edgeID, edgeKey), edgeKey !== void 0 && sourceId !== void 0 && destId !== void 0 && rawRels.push({
 key: edgeKey,
@@ -146064,13 +146382,13 @@ carriesPulse: [edge.publishes, edge.subscribes, edge.dispatches, edge.processes]
 }
 };
 if (Array.isArray(design.model.people))
-for (let person of design.model.people) isRecord2(person) && collect(person);
+for (let person of design.model.people) isRecord3(person) && collect(person);
 if (Array.isArray(design.model.softwareSystems)) {
 for (let system of design.model.softwareSystems)
-if (isRecord2(system) && (collect(system), Array.isArray(system.containers))) {
+if (isRecord3(system) && (collect(system), Array.isArray(system.containers))) {
 for (let container of system.containers)
-if (isRecord2(container) && (collect(container), Array.isArray(container.components)))
-for (let component of container.components) isRecord2(component) && collect(component);
+if (isRecord3(container) && (collect(container), Array.isArray(container.components)))
+for (let component of container.components) isRecord3(component) && collect(component);
 }
 }
 for (let { sourceId, destId, ...rel } of rawRels)
@@ -146079,15 +146397,15 @@ relationships.push({
 sourceKey: keyByID.get(sourceId) ?? sourceId,
 destinationKey: keyByID.get(destId) ?? destId
 });
-if (isRecord2(design.views)) {
+if (isRecord3(design.views)) {
 for (let list2 of Object.values(design.views))
 if (Array.isArray(list2))
 for (let view of list2) {
-if (!isRecord2(view) || typeof view.key != "string") continue;
+if (!isRecord3(view) || typeof view.key != "string") continue;
 let keys = /* @__PURE__ */ new Set();
 if (Array.isArray(view.elements))
 for (let ref of view.elements)
-isRecord2(ref) && typeof ref.id == "string" && keys.add(keyByID.get(ref.id) ?? ref.id);
+isRecord3(ref) && typeof ref.id == "string" && keys.add(keyByID.get(ref.id) ?? ref.id);
 viewElementKeys.set(view.key, keys), typeof view.softwareSystemId == "string" && view.softwareSystemId !== "" && systemKeyByView.set(view.key, keyByID.get(view.softwareSystemId) ?? view.softwareSystemId);
 }
 }
@@ -146135,7 +146453,7 @@ function humanizeIdentifier(key) {
 let trimmed = key.replace(/^(?:svc|service|stream|store|ext|pool|agent)[-_]+/i, "");
 return (trimmed !== "" ? trimmed : key).replace(/[-_]+/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
-function isRecord2(value) {
+function isRecord3(value) {
 return value !== null && typeof value == "object" && !Array.isArray(value);
 }
 
@@ -148342,16 +148660,29 @@ reviewOpen
 ] });
 }
 function InspectArchitecture({ snapshot, position, address, onNavigate, highlighted, layout, exportAgreed, embedded = !1, reviewOpen = !1 }) {
-let [editing, setEditing] = (0, import_react94.useState)(!1), [focusSelectionToken, setFocusSelectionToken] = (0, import_react94.useState)(0), findServiceRef = (0, import_react94.useRef)(null), suppressFindCloseFocusRef = (0, import_react94.useRef)(!1), returnFocusToFindRef = (0, import_react94.useRef)(!1), listedViews = architectureViews(snapshot, embedded), architectureEmpty = position.viewKey === void 0 && (embedded ? listedViews.length === 0 : !tabHasContent(snapshot, "architecture")), branchView = !embedded && position.viewKey !== void 0 ? snapshot.flows.flatMap(
+let [editing, setEditing] = (0, import_react94.useState)(!1), [previewed, setPreviewed] = (0, import_react94.useState)(), [focusSelectionToken, setFocusSelectionToken] = (0, import_react94.useState)(0), arrangeRef = (0, import_react94.useRef)(null), arrangementsRef = (0, import_react94.useRef)(null), findServiceRef = (0, import_react94.useRef)(null), suppressFindCloseFocusRef = (0, import_react94.useRef)(!1), returnFocusToFindRef = (0, import_react94.useRef)(!1), listedViews = architectureViews(snapshot, embedded), architectureEmpty = position.viewKey === void 0 && (embedded ? listedViews.length === 0 : !tabHasContent(snapshot, "architecture")), branchView = !embedded && position.viewKey !== void 0 ? snapshot.flows.flatMap(
 (flow) => flow.branches.filter((branch) => branch.diagram_view_key === position.viewKey).map((branch) => {
 let label = formatBranchLabel(branch.label);
 return { view_key: branch.diagram_view_key, title: flow.title + " \xB7 " + label, scope: label, authored: !1 };
 })
-)[0] : void 0, views = [...listedViews, ...branchView?.view_key === void 0 ? [] : [{ ...branchView, view_key: branchView.view_key }]], hasViewPicker = views.length > 1, view = position.viewKey === void 0 ? views[0] : views.find((item) => item.view_key === position.viewKey);
+)[0] : void 0, views = [...listedViews, ...branchView?.view_key === void 0 ? [] : [{ ...branchView, view_key: branchView.view_key }]], hasViewPicker = views.length > 1, view = position.viewKey === void 0 ? views[0] : views.find((item) => item.view_key === position.viewKey), headCommit = snapshot.head_commit, layoutDigest = snapshot.layout_digest, savedViewDigest = view === void 0 ? "" : snapshot.view_layout_digests?.[view.view_key] ?? "", editor = view?.authored && snapshot.subject_kind === "repository_head" && headCommit !== void 0 && layoutDigest !== void 0 ? layout : void 0, arrangements = editor === void 0 || view === void 0 || headCommit === void 0 ? void 0 : editor.read({ commit: headCommit, viewKey: view.view_key }, snapshot.layout_json), drawn = arrangements?.drawn, activeSave = editor?.saving() ?? null, isSaving = activeSave !== null && activeSave.commit === headCommit && activeSave.viewKey === view?.view_key, previewing = previewed !== void 0 && previewed.edit === drawn?.edit && previewed.layoutDigest === layoutDigest, draftState = view === void 0 || drawn === void 0 ? { kind: "none" } : isSaving && drawn.draft !== null ? { kind: previewing ? "conflict" : "current", draft: drawn.draft } : classifyDiagramLayoutDraft({
+savedLayoutJSON: snapshot.layout_json,
+viewKey: view.view_key,
+savedViewDigest,
+draft: drawn.draft
+}), pendingDraft = draftState.kind === "current" || draftState.kind === "conflict" ? draftState.draft : null, shownDraft = draftState.kind === "conflict" && !previewing ? null : pendingDraft, targetDraft = arrangements?.listed === !0 ? shownDraft : pendingDraft, layoutRefusals = drawn === void 0 || editor === void 0 ? [] : editor.refusals(drawn.diagram), layoutNotice = drawn === void 0 || editor === void 0 || layoutRefusals.length > 0 ? null : editor.notice(drawn.diagram);
 (0, import_react94.useEffect)(() => {
 setEditing(!1);
-}, [snapshot.head_commit, view?.view_key]);
-let key = position.selection, draft = view === void 0 ? null : layout?.draft(view.view_key) ?? null, editor = view?.authored && snapshot.subject_kind === "repository_head" ? layout : void 0, selectableServices = snapshot.service_contracts.filter((item) => item.container_key !== void 0), highlightedFlow = position.flowKey === void 0 ? void 0 : snapshot.flows.find((flow) => flow.key === position.flowKey), highlightedFlowPath = highlightedFlow === void 0 ? void 0 : designPath(highlightedFlow, snapshot.trace_ticks), candidateHighlighted = highlighted ?? (highlightedFlow === void 0 || highlightedFlowPath === void 0 ? void 0 : highlightedPath(highlightedFlow, highlightedFlowPath.ticks)), effectiveHighlighted = candidateHighlighted !== void 0 && candidateHighlighted.size > 0 ? candidateHighlighted : void 0;
+}, [headCommit, view?.view_key]), (0, import_react94.useEffect)(() => {
+draftState.kind === "conflict" && setEditing(!1);
+}, [layoutDigest, draftState.kind]), (0, import_react94.useEffect)(() => {
+draftState.kind === "matched" && editor !== void 0 && drawn !== void 0 && editor.onMatched(drawn);
+}, [draftState.kind, editor, drawn?.edit]);
+let key = position.selection, drawnLayout = view === void 0 ? "{}" : overlayViewLayout(
+snapshot.layout_json,
+view.view_key,
+shownDraft?.layout ?? null
+), selectableServices = snapshot.service_contracts.filter((item) => item.container_key !== void 0), highlightedFlow = position.flowKey === void 0 ? void 0 : snapshot.flows.find((flow) => flow.key === position.flowKey), highlightedFlowPath = highlightedFlow === void 0 ? void 0 : designPath(highlightedFlow, snapshot.trace_ticks), candidateHighlighted = highlighted ?? (highlightedFlow === void 0 || highlightedFlowPath === void 0 ? void 0 : highlightedPath(highlightedFlow, highlightedFlowPath.ticks)), effectiveHighlighted = candidateHighlighted !== void 0 && candidateHighlighted.size > 0 ? candidateHighlighted : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)(import_jsx_runtime124.Fragment, { children: [
 embedded || !hasViewPicker && editor === void 0 && selectableServices.length < 2 ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)("div", { className: "arch-toolbar", children: [
 hasViewPicker ? /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
@@ -148387,10 +148718,86 @@ onNavigate(address({ kind: "architecture", viewKey: targetView, selection: nextS
 }
 }
 ),
-view === void 0 || editor === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)("div", { className: "workspace-actions", children: [
-/* @__PURE__ */ (0, import_jsx_runtime124.jsx)(Button, { variant: "secondary", disabled: editor.saving, "aria-pressed": editing, onClick: () => setEditing(!editing), children: editing ? "Finish arranging" : "Arrange layout" }),
-draft === null && !snapshot.baseline_layout_dirty ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(WorkspaceWriteButton, { variant: "primary", disabled: editor.saving, onClick: () => editor.onSave(view.view_key), children: editor.saving ? "Saving\u2026" : "Save layout" }),
-editor.error === null ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "alert", children: editor.error })
+editor === void 0 || arrangements === void 0 || drawn === void 0 || layoutDigest === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)("div", { className: "workspace-actions", children: [
+arrangements.listed ? /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
+Select2,
+{
+triggerRef: arrangementsRef,
+size: "sm",
+"aria-label": "Arrangement",
+value: shownDraft?.id ?? "",
+disabled: isSaving,
+options: [
+{ value: "", label: "Saved layout" },
+...arrangementNames(arrangements.unsaved).map((label, index2) => ({
+value: arrangements.unsaved[index2].id,
+label,
+detail: editor.tabOnly(arrangements.unsaved[index2]) ? "Only in this tab" : void 0
+}))
+],
+onValueChange: (id) => {
+let chosen = arrangements.unsaved.find((draft) => draft.id === id) ?? null;
+setPreviewed({ edit: editor.onChoose(drawn.diagram, chosen), layoutDigest });
+}
+}
+) : null,
+draftState.kind !== "conflict" ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)(import_jsx_runtime124.Fragment, { children: [
+/* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "status", children: previewing ? "Previewing your unsaved arrangement. Saving replaces the saved layout." : layoutRefusals.some(({ conflict }) => conflict) ? "Showing the saved layout." : "The saved layout changed since you started arranging. Showing the saved layout." }),
+arrangements.listed ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
+Button,
+{
+variant: "secondary",
+disabled: isSaving,
+onClick: () => setPreviewed(previewing ? void 0 : { edit: drawn.edit, layoutDigest }),
+children: previewing ? "Show saved layout" : "Preview my arrangement"
+}
+)
+] }),
+draftState.kind === "conflict" && targetDraft !== null ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
+Button,
+{
+ref: arrangeRef,
+variant: "secondary",
+disabled: isSaving,
+"aria-pressed": editing,
+onClick: () => {
+draftState.kind === "conflict" && editor.onChoose(drawn.diagram, null), setEditing(!editing);
+},
+children: editing ? "Finish arranging" : "Arrange layout"
+}
+),
+shownDraft === null ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
+WorkspaceWriteButton,
+{
+variant: "primary",
+disabled: activeSave !== null,
+onClick: () => editor.onSave(drawn, layoutDigest),
+children: isSaving ? "Saving\u2026" : draftState.kind === "conflict" ? "Save my arrangement" : "Save layout"
+}
+),
+targetDraft === null || draftState.kind !== "conflict" && !arrangements.listed ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
+Button,
+{
+variant: "ghost",
+disabled: isSaving,
+onClick: () => {
+editor.onDiscard(drawn), window.requestAnimationFrame(() => (arrangementsRef.current ?? arrangeRef.current)?.focus({ preventScroll: !0 }));
+},
+children: "Discard my arrangement"
+}
+),
+targetDraft === null || !editor.tabOnly(targetDraft) ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "status", children: "This arrangement is only kept in this tab. Reloading or closing this tab loses it." }),
+shownDraft === null || view === void 0 || !removesSavedPositions(snapshot.layout_json, view.view_key, shownDraft.layout) ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)("p", { role: "status", children: [
+"Saving removes some positions from the file. To keep a copy, back up ",
+/* @__PURE__ */ (0, import_jsx_runtime124.jsx)("code", { children: "diagram/layout.json" }),
+" first."
+] }),
+layoutRefusals.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("div", { className: "workspace-error", children: layoutRefusals.map(({ attempt, message, earlier }) => earlier ? /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)("p", { children: [
+/* @__PURE__ */ (0, import_jsx_runtime124.jsx)("strong", { children: "Earlier save:" }),
+" ",
+message
+] }, attempt) : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "alert", children: message }, attempt)) }),
+layoutNotice === null ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "status", children: layoutNotice })
 ] })
 ] }),
 highlightedFlow === void 0 || effectiveHighlighted === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)("div", { className: "arch-flow-banner", role: "status", children: [
@@ -148423,9 +148830,11 @@ address,
 onNavigate,
 exportAgreed,
 arrangement: {
-saved: layoutToDraw(snapshot.layout_json, view.view_key, draft),
+saved: drawnLayout,
 editing,
-onChange: editing && !editor?.saving ? editor?.onChange : void 0
+onChange: editing && editor !== void 0 && drawn !== void 0 ? (changedViewKey, value) => {
+changedViewKey === view.view_key && editor.onChange(drawn, savedViewDigest, value);
+} : void 0
 },
 diffMarks: diagramChanges(snapshot),
 highlightedKeys: effectiveHighlighted,
@@ -148443,11 +148852,6 @@ overlayOpen: reviewOpen
 }
 )
 ] });
-}
-function layoutToDraw(saved, viewKey, draft) {
-if (draft === null) return saved === "" ? "{}" : saved;
-let layouts = JSON.parse(saved === "" ? "{}" : saved), current = JSON.parse(draft);
-return JSON.stringify({ ...isRecord3(layouts) ? layouts : {}, [viewKey]: current });
 }
 function DesignChanges({ changes, embedded, base, address, onNavigate }) {
 return /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)("section", { className: "record-column", "aria-label": "Before and after", children: [
@@ -148504,9 +148908,6 @@ return /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)("dl", { className: "chang
 ] });
 let text = after ?? before;
 return text === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("div", { className: "change-card-body", children: render(text) });
-}
-function isRecord3(value) {
-return value !== null && typeof value == "object" && !Array.isArray(value);
 }
 
 var import_jsx_runtime125 = __toESM(require_jsx_runtime(), 1);
@@ -148739,13 +149140,14 @@ return;
 }
 let controller = new AbortController();
 return setPreparation({ key, state: "loading" }), request("prepare_merge_review", { run_id: runID }, controller.signal).then((response) => {
-controller.signal.aborted || setPreparation(response.ok ? { key, state: "ready", review: response.result } : response.body?.name === "merge_already_recorded" ? { key, state: "recorded", message: response.message } : { key, state: "blocked", message: response.message });
+controller.signal.aborted || setPreparation(response.ok ? { key, state: "ready", review: response.result } : response.body?.name === "merge_already_recorded" ? { key, state: "recorded", message: response.message } : { key, state: "blocked", message: response.message, conflict: response.body?.name === "merge_conflict" });
 }), () => controller.abort();
 }, [attempt, key, offline, request, runID]), {
 review: runID === void 0 || offline || current?.state !== "ready" ? void 0 : current.review,
 loading: runID !== void 0 && !offline && (current === void 0 || current.state === "loading"),
 recorded: current?.state === "recorded",
 needsReload,
+conflict: !offline && !needsReload && current?.state === "blocked" && current.conflict === !0,
 message: needsReload ? reloadMessage : current?.state === "blocked" || current?.state === "recorded" ? current.message : void 0,
 refresh: () => {
 setPreparation({ key, state: "loading" }), setAttempt((value) => value + 1);
@@ -148766,6 +149168,7 @@ review,
 request,
 loading,
 message,
+evidence,
 onClose,
 onRefresh,
 onStale,
@@ -148850,10 +149253,11 @@ setFailure(void 0), setBusy(!1), setSelection(void 0);
 children: [
 loading ? /* @__PURE__ */ (0, import_jsx_runtime128.jsx)("p", { role: "status", ref: preparationStatus, tabIndex: -1, children: "Preparing the merge comparison\u2026" }) : null,
 message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime128.jsxs)(import_jsx_runtime128.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime128.jsx)("p", { role: "status", ref: preparationStatus, tabIndex: -1, children: message }),
+/* @__PURE__ */ (0, import_jsx_runtime128.jsx)("p", { className: "merge-review-status", "data-refused": evidence !== void 0 || void 0, role: "status", ref: preparationStatus, tabIndex: -1, children: message }),
 /* @__PURE__ */ (0, import_jsx_runtime128.jsx)(WorkspaceWriteButton, { variant: "secondary", onClick: (event) => {
 keepPaneFocus.current = document.activeElement === event.currentTarget, onRefresh();
-}, children: "Refresh comparison" })
+}, children: "Refresh comparison" }),
+evidence
 ] }),
 review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime128.jsxs)("div", { className: "file-review-list", hidden: selected !== void 0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime128.jsx)("h3", { ref: listHeading, tabIndex: -1, children: "Changed files" }),
@@ -149783,7 +150187,7 @@ availability,
 busy: pending,
 disabled: preparation.message !== void 0,
 "aria-disabled": review === void 0 || void 0
-}, preparingDestination = preparation.loading && reviewOpener === void 0, reload = import_react100.default.useContext(WorkspaceReloadContext), destinationStatus = offline ? reload === void 0 ? "Reconnect to check the merge destination." : "The merge destination is unavailable." : preparation.message ?? "The merge destination is unavailable.", previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : void 0;
+}, preparingDestination = preparation.loading && reviewOpener === void 0, reload = import_react100.default.useContext(WorkspaceReloadContext), offersEarlier = offer !== void 0 && offer.runID !== result.run_id, destinationStatus = offline ? reload === void 0 ? "Reconnect to check the merge destination." : "The merge destination is unavailable." : preparation.conflict && reviewOpener !== void 0 ? offersEarlier ? "Highbay can't merge the last verified result." : "Highbay can't merge this result." : preparation.message ?? "The merge destination is unavailable.", previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : void 0;
 function closeReview() {
 setReviewPane(void 0), preparation.loading && window.requestAnimationFrame(() => {
 document.activeElement === document.body && (reviewAction.current ?? destination.current)?.focus({ preventScroll: !0 });
@@ -149792,7 +150196,20 @@ document.activeElement === document.body && (reviewAction.current ?? destination
 async function applyReview(merge2) {
 merge2 === void 0 || review === void 0 || await merge2(review) === "stale" && preparation.invalidate();
 }
-let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, { approval, story_context: story } = result.review, passed = verificationPassed(result), missingCount = result.state.type === "completed" ? result.state.value.missing_required_tests.length : 0, missingTests = result.state.type !== "completed" || missingCount === 0 ? void 0 : {
+let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, conflictEvidence = offer === void 0 || !preparation.conflict ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)("div", { className: "merge-review-commits", children: [
+/* @__PURE__ */ (0, import_jsx_runtime132.jsx)("p", { children: "To find the commits this check used, open the result and choose Copy technical details." }),
+/* @__PURE__ */ (0, import_jsx_runtime132.jsx)(
+WorkspaceLink,
+{
+variant: "accent",
+address: offersEarlier ? { ...evidenceAddress, evidenceRunID: offer.runID } : evidenceAddress,
+onNavigate: (next) => {
+setReviewPane(void 0), onNavigate(next);
+},
+children: offersEarlier ? "View the last verified result" : "View this result"
+}
+)
+] }), { approval, story_context: story } = result.review, passed = verificationPassed(result), missingCount = result.state.type === "completed" ? result.state.value.missing_required_tests.length : 0, missingTests = result.state.type !== "completed" || missingCount === 0 ? void 0 : {
 label: "the ".concat(missingTestsNoun(missingCount)),
 afterRepair: !result.state.value.report.passed
 }, environment = result.state.type === "completed" ? result.state.value.environment : void 0, environmentNote = environment === "scripted-model" ? "These tests used scripted model replies. A live trial can show how the configured model responds." : environment === "sim" || environment === "simulation" || environment === "test" ? "These tests used simulated dependencies. Real dependencies can respond differently." : void 0, approvalSaved = approval.state === "recorded" || approval.state === "unverified", checksOnly = passed && story.state === "recorded" && story.checked_services.length > 0 && story.changed_flow_keys.length === 0, running = result.state.type === "running" && merged === void 0 ? result.state.value : void 0, heading = merged !== void 0 ? "Merged into ".concat(merged.branch) : preparation.recorded ? "Merge recorded" : running !== void 0 ? "Checking your build" : approvalSaved ? onMerge === void 0 ? "Approval on record" : "Approved. Merge pending." : checksOnly ? "Existing checks and tests passed" : verificationHeading(result), showTryTab = liveTrial !== void 0 || activeTab === "try", tabs = [
@@ -150096,7 +150513,7 @@ className: "verdict-decide surface-card",
 "data-primary-decision": onMerge !== void 0 || previous !== void 0 || void 0,
 "aria-label": "Decision",
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime132.jsxs)("p", { className: "verification-destination", ref: destination, tabIndex: -1, children: [
+/* @__PURE__ */ (0, import_jsx_runtime132.jsxs)("p", { className: "verification-destination", "data-refused": preparation.conflict || void 0, ref: destination, tabIndex: -1, children: [
 preparation.loading ? /* @__PURE__ */ (0, import_jsx_runtime132.jsx)("span", { role: reviewOpener === void 0 ? "status" : void 0, children: "Preparing the merge comparison\u2026" }) : review === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime132.jsx)("span", { role: reviewOpener === void 0 ? "status" : void 0, children: destinationStatus }) : /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)(import_jsx_runtime132.Fragment, { children: [
 onMerge === void 0 ? "Merges the earlier verified result into " : "Merges this result into ",
 /* @__PURE__ */ (0, import_jsx_runtime132.jsx)("code", { children: review.destination.branch }),
@@ -150126,6 +150543,7 @@ children: reviewOpener === void 0 && preparation.message !== void 0 ? "Retry com
 ] }),
 review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)("small", { children: "Merging deploys nothing." })
 ] }),
+reviewOpener === void 0 ? conflictEvidence : null,
 preparation.recorded ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)("div", { className: "verdict-decide-actions", children: [
 onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(WorkspaceWriteButton, { variant: "primary", ...mergeControl, onClick: () => void applyReview(onMerge), children: pending ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
 previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(WorkspaceWriteButton, { variant: "secondary", ...mergeControl, onClick: () => setConfirmPrevious(previous), children: "Merge last verified result" })
@@ -150194,6 +150612,7 @@ review,
 request,
 loading: preparation.loading,
 message: preparation.message,
+evidence: conflictEvidence,
 opener: reviewOpener,
 onClose: closeReview,
 onRefresh: preparation.refresh,
@@ -153190,13 +153609,7 @@ subject: void 0,
 onNavigate,
 designNotices: designNotice,
 onResolveLanding: onReplaceNavigate,
-layout: disabled || mergedDesign.stale ? void 0 : {
-draft: companion.diagramLayoutDraft,
-onChange: companion.changeDiagramLayout,
-onSave: (viewKey) => void companion.saveDiagramLayout(viewKey),
-saving: companionState.savingLayout,
-error: companionState.layoutError
-}
+layout: disabled || mergedDesign.stale ? void 0 : companion.diagramLayoutEditor
 }
 ) : /* @__PURE__ */ (0, import_jsx_runtime142.jsx)(CurrentDesignReadState, { error: subjectError, reload: designReload, disabled, onRefresh });
 }
@@ -153814,17 +154227,14 @@ agents
 draftScope,
 request,
 refresh,
+refreshDesign: () => refresh().then(async (updated) => (await currentDesign.settled(), updated)),
 render,
 canAct: canSendChanges,
 readError: () => readError?.message ?? null,
 announceStatus: (text) => {
 status.textContent = text;
 },
-agents,
-getMergedDesign: () => currentDesign.state.snapshot,
-setMergedDesign: (next) => {
-currentDesign.state.snapshot = next;
-}
+agents
 }), documentDrafts = keepDocumentDrafts({
 draftScope,
 submit: (input2) => request("submit_design_update", input2),
@@ -153859,11 +154269,7 @@ documents: documentDrafts,
 proposal: () => ({ address, revision: selected?.design?.revision.request_revision, focused: answerDraft }),
 reload: sessionCtrl.reloadPage,
 render
-});
-function unsaved() {
-return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 || hasUnsentProposalDraft(draftScope, address, answerDraft) || drafts.proposalTextAtRisk().length > 0 || documentDrafts.unsent().length > 0;
-}
-let { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
+}), { navigate, replaceAddress, onPopState } = createWorkspaceNavigation({
 getAddress: () => address,
 setAddress: (next) => {
 visit2++, setAsides.state.opening = void 0, answerDraft?.value.saveProblem === "clear_changed" && (answerDraft = null), currentDesign.selectionChanged(address.kind === "project-design", next.kind === "project-design"), adoption.followAddress(workspaceURL(address), workspaceURL(next), showsOpenBuild(next, workspace?.open_build)), address = next;
@@ -153926,7 +154332,7 @@ if (controller.signal.aborted) return !1;
 if (!overview.ok)
 return overview.kind !== "session" && reconnect({ message: overview.message, workspaceReplaced: overview.body?.name === "workspace_replaced" }), render(), !1;
 let latest = overview.result;
-noteServerAnswer(), sessionCtrl.observeWorkspace(latest.version), setAsides.observe(latest), current.kind === "project-design" && (currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render()));
+noteServerAnswer(), sessionCtrl.observeWorkspace(latest.version), setAsides.observe(latest), current.kind === "project-design" && (companion.followCommit(latest.current_design_source?.commit), currentDesign.observe(latest.current_design_source), workspace === null && (workspace = latest, render()));
 let activity = latest.conversation_activity;
 if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal, activity, current)) return !1;
 let openBuild = latest.open_build, showsBuild = showsOpenBuild(current, openBuild);
@@ -154463,8 +154869,9 @@ followRequest?.abort();
 shown: () => {
 render(), sessionCtrl.probe(), readOnReturn = !0, follow();
 },
-asksBeforeLeaving: () => !sessionCtrl.state.confirmedReload && unsaved(),
-followHistory: onPopState
+asksBeforeLeaving: () => !sessionCtrl.state.confirmedReload && drafts.unsaved(),
+followHistory: onPopState,
+storageChanged: companion.diagramLayoutStorageChanged
 }), {
 render,
 refresh,
@@ -154476,7 +154883,7 @@ followRequest?.abort();
 },
 pauseDocumentSaves: documentDrafts.pause,
 onSessionChanged: () => {
-workspace !== null ? reconnect(readError) : reconnecting = !1, readError?.workspaceReplaced && (readError = null), followRequest?.abort(), refreshRequest?.controller.abort(), refreshRequest = null, currentDesign.reset(), placement.resetSession(), buildAdmission = void 0, agreementAction = void 0, verdictRead = null, mergeNotice = void 0, proposalArrival = void 0, adoption.resetSession(), agents.resetSession(), render();
+workspace !== null ? reconnect(readError) : reconnecting = !1, readError?.workspaceReplaced && (readError = null), followRequest?.abort(), refreshRequest?.controller.abort(), refreshRequest = null, currentDesign.reset(), companion.clearLayoutSession(), placement.resetSession(), buildAdmission = void 0, agreementAction = void 0, verdictRead = null, mergeNotice = void 0, proposalArrival = void 0, adoption.resetSession(), agents.resetSession(), render();
 },
 onInitialRefreshSucceeded: brief.recoverDraft
 };

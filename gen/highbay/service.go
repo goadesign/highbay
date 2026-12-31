@@ -1079,14 +1079,16 @@ type Service interface {
 	// Record the Architect's reason for keeping a proposal after a dissent. The
 	// saved finding keeps the Skeptic's original observation.
 	RecordDissentResponse(context.Context, *RecordDissentResponsePayload) (res *SkepticFinding, err error)
-	// Save C4 element coordinates, edge bend points, and deleted flags for
-	// view_key into the Change Card's server-owned layout map (merged key-by-key
-	// at merge_change) or into baseline_layout.json when viewing repository HEAD.
+	// Save the arrangement of one of a Change Card's diagrams on the card. Merging
+	// the change writes it to diagram/layout.json.
 	SaveDiagramLayout(context.Context, *SaveDiagramLayoutPayload) (res *SaveDiagramLayoutResult, err error)
-	// Write saved repository HEAD ViewLayout entries (coordinates, bend points,
-	// and deleted flags) from baseline_layout.json into diagram/layout.json when
-	// the project working tree is clean.
-	WriteBaselineLayout(context.Context) (res *WriteBaselineLayoutResult, err error)
+	// Replace the whole arrangement of one Current design diagram in
+	// diagram/layout.json in the project folder, keeping the arrangements of other
+	// diagrams. An element or call that the request leaves out has no saved
+	// arrangement afterwards. Nothing is written unless the checked-out commit and
+	// the layout file are still the ones the user was shown. Highbay does not
+	// commit the file.
+	SaveCurrentDesignLayout(context.Context, *SaveCurrentDesignLayoutPayload) (res *SaveCurrentDesignLayoutResult, err error)
 	// Read the identity, readiness and initial evidence index for a saved design
 	// or the current committed project.
 	GetDesignOverview(context.Context, *GetDesignOverviewPayload) (res *DesignOverview, err error)
@@ -1147,7 +1149,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [168]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "refresh_drawing_review", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "prepare_tests_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_proposal_dependency_file", "start_architecture_repair", "abandon_architecture_repair", "continue_after_architecture_repair", "list_proposal_import_files", "get_proposal_import_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [168]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "refresh_drawing_review", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "prepare_tests_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_proposal_dependency_file", "start_architecture_repair", "abandon_architecture_repair", "continue_after_architecture_repair", "list_proposal_import_files", "get_proposal_import_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "save_current_design_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "submit_design_change_request", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -3312,7 +3314,9 @@ type CurrentAgentActivity struct {
 type CurrentDesignSource struct {
 	// Commit that supplies the project's authored design and documents.
 	Commit RepositoryCommit
-	// Version of the project's working-tree diagram layout and any saved overlay.
+	// Changes when the project's diagram/layout.json may have changed. It tells
+	// the page to read Current design again and does not identify the file's
+	// content.
 	LayoutVersion string
 	// Whether passing verification or a saved approval covers the design commit.
 	Verified bool
@@ -7326,11 +7330,33 @@ type RunningRepositoryCheck struct {
 	Progress RepositoryCheckProgress
 }
 
+// SaveCurrentDesignLayoutPayload is the payload type of the highbay service
+// save_current_design_layout method.
+type SaveCurrentDesignLayoutPayload struct {
+	// head_commit of the snapshot the user arranged.
+	HeadCommit RepositoryCommit
+	// layout_digest of the same snapshot.
+	LayoutDigest string
+	// C4 view key.
+	ViewKey string
+	// JSON-serialized ViewLayout object for view_key (element coordinates, edge
+	// bend points, and deleted flags) as reported by ModelViewer onSaveLayout.
+	ViewLayoutJSON string
+}
+
+// SaveCurrentDesignLayoutResult is the result type of the highbay service
+// save_current_design_layout method.
+type SaveCurrentDesignLayoutResult struct {
+	// Digest of the arrangement the file now has for view_key, as in
+	// view_layout_digests of a snapshot that shows it.
+	ViewLayoutDigest string
+}
+
 // SaveDiagramLayoutPayload is the payload type of the highbay service
 // save_diagram_layout method.
 type SaveDiagramLayoutPayload struct {
-	// Optional Change Card ID; omit when modifying layout on repository HEAD.
-	ChangeID *string
+	// Change Card that keeps the arrangement.
+	ChangeID string
 	// C4 view key.
 	ViewKey string
 	// JSON-serialized ViewLayout object for view_key (element coordinates, edge
@@ -7343,9 +7369,6 @@ type SaveDiagramLayoutPayload struct {
 type SaveDiagramLayoutResult struct {
 	// Serialized layout map keyed by viewKey -> elementKey.
 	LayoutJSON string
-	// True when baseline_layout.json holds unwritten repository HEAD layout
-	// changes.
-	BaselineLayoutDirty bool
 }
 
 // Saved executable, optional model and effort, and the permission preference
@@ -9088,9 +9111,15 @@ type StudioSnapshot struct {
 	ProposalViewKey *string
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON string
-	// True when viewing repository_head with unsaved drags in baseline_layout.json
-	// ready to write to diagram/layout.json.
-	BaselineLayoutDirty bool
+	// SHA-256 digest of the exact project diagram/layout.json bytes in
+	// layout_json, or of their absence. save_current_design_layout accepts an
+	// arrangement of these diagrams only while the file still matches it. Present
+	// with head_commit when subject_kind is repository_head.
+	LayoutDigest *string
+	// Digest of each saved arrangement in layout_json, by view key. A view that is
+	// not listed has no saved arrangement. Present with layout_digest when at
+	// least one view has one.
+	ViewLayoutDigests map[string]string
 	// Declared domain Areas.
 	Areas []*StudioArea
 	// Declared causal Flows.
@@ -11405,15 +11434,6 @@ type WritableTestModuleRepair struct {
 	// The Tester's working copy, relative to the project folder, for example
 	// .highbay-tests.
 	Folder string
-}
-
-// WriteBaselineLayoutResult is the result type of the highbay service
-// write_baseline_layout method.
-type WriteBaselineLayoutResult struct {
-	// Written repository-relative file path (diagram/layout.json).
-	Path string
-	// False once written cleanly.
-	BaselineLayoutDirty bool
 }
 
 // Error returns an error description.
@@ -18016,7 +18036,9 @@ func validatejsonCurrentAgentActivityTransport(value *jsonCurrentAgentActivityTr
 type jsonCurrentDesignSourceTransport struct {
 	// Commit that supplies the project's authored design and documents.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
-	// Version of the project's working-tree diagram layout and any saved overlay.
+	// Changes when the project's diagram/layout.json may have changed. It tells
+	// the page to read Current design again and does not identify the file's
+	// content.
 	LayoutVersion *string `json:"layout_version"`
 	// Whether passing verification or a saved approval covers the design commit.
 	Verified *bool `json:"verified"`
@@ -28413,10 +28435,83 @@ func validatejsonRunningRepositoryCheckTransport(value *jsonRunningRepositoryChe
 	return err
 }
 
+// jsonSaveCurrentDesignLayoutPayloadTransport stores JSON fields until they have been validated.
+type jsonSaveCurrentDesignLayoutPayloadTransport struct {
+	// head_commit of the snapshot the user arranged.
+	HeadCommit *jsonRepositoryCommitTransport `json:"head_commit"`
+	// layout_digest of the same snapshot.
+	LayoutDigest *string `json:"layout_digest"`
+	// C4 view key.
+	ViewKey *string `json:"view_key"`
+	// JSON-serialized ViewLayout object for view_key (element coordinates, edge
+	// bend points, and deleted flags) as reported by ModelViewer onSaveLayout.
+	ViewLayoutJSON *string `json:"view_layout_json"`
+}
+
+// validatejsonSaveCurrentDesignLayoutPayloadTransport checks decoded JSON before it becomes a service value.
+func validatejsonSaveCurrentDesignLayoutPayloadTransport(value *jsonSaveCurrentDesignLayoutPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if value.LayoutDigest == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("layout_digest", "body"))
+	}
+	if value.ViewKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("view_key", "body"))
+	}
+	if value.ViewLayoutJSON == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("view_layout_json", "body"))
+	}
+	if value.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", string(*value.HeadCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.LayoutDigest != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.layout_digest", *value.LayoutDigest, "^[0-9a-f]{64}$"))
+	}
+	if value.ViewKey != nil {
+		if utf8.RuneCountInString(*value.ViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_key", *value.ViewKey, utf8.RuneCountInString(*value.ViewKey), 1, true))
+		}
+	}
+	if value.ViewLayoutJSON != nil {
+		if utf8.RuneCountInString(*value.ViewLayoutJSON) < 2 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_layout_json", *value.ViewLayoutJSON, utf8.RuneCountInString(*value.ViewLayoutJSON), 2, true))
+		}
+		if utf8.RuneCountInString(*value.ViewLayoutJSON) > 1048576 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_layout_json", *value.ViewLayoutJSON, utf8.RuneCountInString(*value.ViewLayoutJSON), 1048576, false))
+		}
+	}
+	return err
+}
+
+// jsonSaveCurrentDesignLayoutResultTransport stores JSON fields until they have been validated.
+type jsonSaveCurrentDesignLayoutResultTransport struct {
+	// Digest of the arrangement the file now has for view_key, as in
+	// view_layout_digests of a snapshot that shows it.
+	ViewLayoutDigest *string `json:"view_layout_digest"`
+}
+
+// validatejsonSaveCurrentDesignLayoutResultTransport checks decoded JSON before it becomes a service value.
+func validatejsonSaveCurrentDesignLayoutResultTransport(value *jsonSaveCurrentDesignLayoutResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ViewLayoutDigest == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("view_layout_digest", "body"))
+	}
+	if value.ViewLayoutDigest != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.view_layout_digest", *value.ViewLayoutDigest, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // jsonSaveDiagramLayoutPayloadTransport stores JSON fields until they have been validated.
 type jsonSaveDiagramLayoutPayloadTransport struct {
-	// Optional Change Card ID; omit when modifying layout on repository HEAD.
-	ChangeID *string `json:"change_id,omitempty"`
+	// Change Card that keeps the arrangement.
+	ChangeID *string `json:"change_id"`
 	// C4 view key.
 	ViewKey *string `json:"view_key"`
 	// JSON-serialized ViewLayout object for view_key (element coordinates, edge
@@ -28429,11 +28524,19 @@ func validatejsonSaveDiagramLayoutPayloadTransport(value *jsonSaveDiagramLayoutP
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
 	if value.ViewKey == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("view_key", "body"))
 	}
 	if value.ViewLayoutJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("view_layout_json", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
 	}
 	if value.ViewKey != nil {
 		if utf8.RuneCountInString(*value.ViewKey) < 1 {
@@ -28455,9 +28558,6 @@ func validatejsonSaveDiagramLayoutPayloadTransport(value *jsonSaveDiagramLayoutP
 type jsonSaveDiagramLayoutResultTransport struct {
 	// Serialized layout map keyed by viewKey -> elementKey.
 	LayoutJSON *string `json:"layout_json"`
-	// True when baseline_layout.json holds unwritten repository HEAD layout
-	// changes.
-	BaselineLayoutDirty *bool `json:"baseline_layout_dirty"`
 }
 
 // validatejsonSaveDiagramLayoutResultTransport checks decoded JSON before it becomes a service value.
@@ -28467,9 +28567,6 @@ func validatejsonSaveDiagramLayoutResultTransport(value *jsonSaveDiagramLayoutRe
 	}
 	if value.LayoutJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("layout_json", "body"))
-	}
-	if value.BaselineLayoutDirty == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("baseline_layout_dirty", "body"))
 	}
 	return err
 }
@@ -33348,9 +33445,15 @@ type jsonStudioSnapshotTransport struct {
 	ProposalViewKey *string `json:"proposal_view_key,omitempty"`
 	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
 	LayoutJSON *string `json:"layout_json"`
-	// True when viewing repository_head with unsaved drags in baseline_layout.json
-	// ready to write to diagram/layout.json.
-	BaselineLayoutDirty *bool `json:"baseline_layout_dirty"`
+	// SHA-256 digest of the exact project diagram/layout.json bytes in
+	// layout_json, or of their absence. save_current_design_layout accepts an
+	// arrangement of these diagrams only while the file still matches it. Present
+	// with head_commit when subject_kind is repository_head.
+	LayoutDigest *string `json:"layout_digest,omitempty"`
+	// Digest of each saved arrangement in layout_json, by view key. A view that is
+	// not listed has no saved arrangement. Present with layout_digest when at
+	// least one view has one.
+	ViewLayoutDigests map[string]string `json:"view_layout_digests,omitempty"`
 	// Declared domain Areas.
 	Areas []*jsonStudioAreaTransport `json:"areas"`
 	// Declared causal Flows.
@@ -33455,9 +33558,6 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 	}
 	if value.LayoutJSON == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("layout_json", "body"))
-	}
-	if value.BaselineLayoutDirty == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("baseline_layout_dirty", "body"))
 	}
 	if value.Areas == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("areas", "body"))
@@ -33579,6 +33679,12 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 		if utf8.RuneCountInString(*value.ProposalViewKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.proposal_view_key", *value.ProposalViewKey, utf8.RuneCountInString(*value.ProposalViewKey), 1, true))
 		}
+	}
+	if value.LayoutDigest != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.layout_digest", *value.LayoutDigest, "^[0-9a-f]{64}$"))
+	}
+	for _, v := range value.ViewLayoutDigests {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.view_layout_digests[key]", v, "^[0-9a-f]{64}$"))
 	}
 	for _, e := range value.Areas {
 		if e != nil {
@@ -40778,28 +40884,6 @@ func validatejsonWritableTestModuleRepairTransport(value *jsonWritableTestModule
 		if utf8.RuneCountInString(*value.Folder) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
 		}
-	}
-	return err
-}
-
-// jsonWriteBaselineLayoutResultTransport stores JSON fields until they have been validated.
-type jsonWriteBaselineLayoutResultTransport struct {
-	// Written repository-relative file path (diagram/layout.json).
-	Path *string `json:"path"`
-	// False once written cleanly.
-	BaselineLayoutDirty *bool `json:"baseline_layout_dirty"`
-}
-
-// validatejsonWriteBaselineLayoutResultTransport checks decoded JSON before it becomes a service value.
-func validatejsonWriteBaselineLayoutResultTransport(value *jsonWriteBaselineLayoutResultTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
-	}
-	if value.BaselineLayoutDirty == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("baseline_layout_dirty", "body"))
 	}
 	return err
 }
@@ -49555,8 +49639,33 @@ func validateRunApprovalBlockedOriginal(value *RunApprovalBlocked) (err error) {
 	return err
 }
 
+// validateSaveCurrentDesignLayoutPayloadOriginal checks the original typed value before JSON conversion.
+func validateSaveCurrentDesignLayoutPayloadOriginal(value *SaveCurrentDesignLayoutPayload) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.head_commit", string(value.HeadCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.layout_digest", value.LayoutDigest, "^[0-9a-f]{64}$"))
+	if utf8.RuneCountInString(value.ViewKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.view_key", value.ViewKey, utf8.RuneCountInString(value.ViewKey), 1, true))
+	}
+	if utf8.RuneCountInString(value.ViewLayoutJSON) < 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.view_layout_json", value.ViewLayoutJSON, utf8.RuneCountInString(value.ViewLayoutJSON), 2, true))
+	}
+	if utf8.RuneCountInString(value.ViewLayoutJSON) > 1048576 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.view_layout_json", value.ViewLayoutJSON, utf8.RuneCountInString(value.ViewLayoutJSON), 1048576, false))
+	}
+	return err
+}
+
+// validateSaveCurrentDesignLayoutResultOriginal checks the original typed value before JSON conversion.
+func validateSaveCurrentDesignLayoutResultOriginal(value *SaveCurrentDesignLayoutResult) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.view_layout_digest", value.ViewLayoutDigest, "^[0-9a-f]{64}$"))
+	return err
+}
+
 // validateSaveDiagramLayoutPayloadOriginal checks the original typed value before JSON conversion.
 func validateSaveDiagramLayoutPayloadOriginal(value *SaveDiagramLayoutPayload) (err error) {
+	if utf8.RuneCountInString(value.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
+	}
 	if utf8.RuneCountInString(value.ViewKey) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.view_key", value.ViewKey, utf8.RuneCountInString(value.ViewKey), 1, true))
 	}
@@ -51184,6 +51293,12 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 		if utf8.RuneCountInString(*value.ProposalViewKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.proposal_view_key", *value.ProposalViewKey, utf8.RuneCountInString(*value.ProposalViewKey), 1, true))
 		}
+	}
+	if value.LayoutDigest != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.layout_digest", *value.LayoutDigest, "^[0-9a-f]{64}$"))
+	}
+	for _, v := range value.ViewLayoutDigests {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.view_layout_digests[key]", v, "^[0-9a-f]{64}$"))
 	}
 	for _, e := range value.Areas {
 		if e != nil {
@@ -115454,6 +115569,183 @@ func DecodeRunningRepositoryCheck(data []byte) (out *RunningRepositoryCheck, err
 	return out, nil
 }
 
+// EncodeSaveCurrentDesignLayoutPayload turns a service value into JSON using the field names in the Goa design.
+func EncodeSaveCurrentDesignLayoutPayload(in *SaveCurrentDesignLayoutPayload) ([]byte, error) {
+	if err := checkSaveCurrentDesignLayoutPayloadValue(in); err != nil {
+		return nil, fmt.Errorf("encode SaveCurrentDesignLayoutPayload JSON: %w", err)
+	}
+	if err := validateSaveCurrentDesignLayoutPayloadOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SaveCurrentDesignLayoutPayload value: %w", err)
+	}
+	var body *jsonSaveCurrentDesignLayoutPayloadTransport
+	{
+		body = &jsonSaveCurrentDesignLayoutPayloadTransport{
+			LayoutDigest:   &in.LayoutDigest,
+			ViewKey:        &in.ViewKey,
+			ViewLayoutJSON: &in.ViewLayoutJSON,
+		}
+		headCommit := jsonRepositoryCommitTransport(in.HeadCommit)
+		body.HeadCommit = &headCommit
+	}
+	if err := validatejsonSaveCurrentDesignLayoutPayloadTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SaveCurrentDesignLayoutPayload JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SaveCurrentDesignLayoutPayload JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSaveCurrentDesignLayoutPayloadValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSaveCurrentDesignLayoutPayloadValue(in *SaveCurrentDesignLayoutPayload) error {
+	if err := checkSaveCurrentDesignLayoutPayloadValue(in); err != nil {
+		return fmt.Errorf("validate SaveCurrentDesignLayoutPayload value: %w", err)
+	}
+	if err := validateSaveCurrentDesignLayoutPayloadOriginal(in); err != nil {
+		return fmt.Errorf("validate SaveCurrentDesignLayoutPayload value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SaveCurrentDesignLayoutPayload")
+	}
+
+	var body *jsonSaveCurrentDesignLayoutPayloadTransport
+	{
+		body = &jsonSaveCurrentDesignLayoutPayloadTransport{
+			LayoutDigest:   &in.LayoutDigest,
+			ViewKey:        &in.ViewKey,
+			ViewLayoutJSON: &in.ViewLayoutJSON,
+		}
+		headCommit := jsonRepositoryCommitTransport(in.HeadCommit)
+		body.HeadCommit = &headCommit
+	}
+	if err := validatejsonSaveCurrentDesignLayoutPayloadTransport(body); err != nil {
+		return fmt.Errorf("validate SaveCurrentDesignLayoutPayload value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSaveCurrentDesignLayoutPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeSaveCurrentDesignLayoutPayload(data []byte) (out *SaveCurrentDesignLayoutPayload, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SaveCurrentDesignLayoutPayload JSON: %w", err)
+	}
+	if err := validateSaveCurrentDesignLayoutPayloadJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SaveCurrentDesignLayoutPayload JSON: %w", err)
+	}
+	var body *jsonSaveCurrentDesignLayoutPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SaveCurrentDesignLayoutPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SaveCurrentDesignLayoutPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SaveCurrentDesignLayoutPayload JSON after first value: %w", err)
+	}
+	if err := validatejsonSaveCurrentDesignLayoutPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate SaveCurrentDesignLayoutPayload JSON: %w", err)
+	}
+	{
+		out = &SaveCurrentDesignLayoutPayload{
+			HeadCommit:     RepositoryCommit(*body.HeadCommit),
+			LayoutDigest:   *body.LayoutDigest,
+			ViewKey:        *body.ViewKey,
+			ViewLayoutJSON: *body.ViewLayoutJSON,
+		}
+	}
+	return out, nil
+}
+
+// EncodeSaveCurrentDesignLayoutResult turns a service value into JSON using the field names in the Goa design.
+func EncodeSaveCurrentDesignLayoutResult(in *SaveCurrentDesignLayoutResult) ([]byte, error) {
+	if err := checkSaveCurrentDesignLayoutResultValue(in); err != nil {
+		return nil, fmt.Errorf("encode SaveCurrentDesignLayoutResult JSON: %w", err)
+	}
+	if err := validateSaveCurrentDesignLayoutResultOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SaveCurrentDesignLayoutResult value: %w", err)
+	}
+	var body *jsonSaveCurrentDesignLayoutResultTransport
+	{
+		body = &jsonSaveCurrentDesignLayoutResultTransport{
+			ViewLayoutDigest: &in.ViewLayoutDigest,
+		}
+	}
+	if err := validatejsonSaveCurrentDesignLayoutResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SaveCurrentDesignLayoutResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SaveCurrentDesignLayoutResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSaveCurrentDesignLayoutResultValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSaveCurrentDesignLayoutResultValue(in *SaveCurrentDesignLayoutResult) error {
+	if err := checkSaveCurrentDesignLayoutResultValue(in); err != nil {
+		return fmt.Errorf("validate SaveCurrentDesignLayoutResult value: %w", err)
+	}
+	if err := validateSaveCurrentDesignLayoutResultOriginal(in); err != nil {
+		return fmt.Errorf("validate SaveCurrentDesignLayoutResult value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SaveCurrentDesignLayoutResult")
+	}
+
+	var body *jsonSaveCurrentDesignLayoutResultTransport
+	{
+		body = &jsonSaveCurrentDesignLayoutResultTransport{
+			ViewLayoutDigest: &in.ViewLayoutDigest,
+		}
+	}
+	if err := validatejsonSaveCurrentDesignLayoutResultTransport(body); err != nil {
+		return fmt.Errorf("validate SaveCurrentDesignLayoutResult value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSaveCurrentDesignLayoutResult checks JSON field names from the Goa design and returns a service value.
+func DecodeSaveCurrentDesignLayoutResult(data []byte) (out *SaveCurrentDesignLayoutResult, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SaveCurrentDesignLayoutResult JSON: %w", err)
+	}
+	if err := validateSaveCurrentDesignLayoutResultJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SaveCurrentDesignLayoutResult JSON: %w", err)
+	}
+	var body *jsonSaveCurrentDesignLayoutResultTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SaveCurrentDesignLayoutResult JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SaveCurrentDesignLayoutResult JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SaveCurrentDesignLayoutResult JSON after first value: %w", err)
+	}
+	if err := validatejsonSaveCurrentDesignLayoutResultTransport(body); err != nil {
+		return out, fmt.Errorf("validate SaveCurrentDesignLayoutResult JSON: %w", err)
+	}
+	{
+		out = &SaveCurrentDesignLayoutResult{
+			ViewLayoutDigest: *body.ViewLayoutDigest,
+		}
+	}
+	return out, nil
+}
+
 // EncodeSaveDiagramLayoutPayload turns a service value into JSON using the field names in the Goa design.
 func EncodeSaveDiagramLayoutPayload(in *SaveDiagramLayoutPayload) ([]byte, error) {
 	if err := checkSaveDiagramLayoutPayloadValue(in); err != nil {
@@ -115465,7 +115757,7 @@ func EncodeSaveDiagramLayoutPayload(in *SaveDiagramLayoutPayload) ([]byte, error
 	var body *jsonSaveDiagramLayoutPayloadTransport
 	{
 		body = &jsonSaveDiagramLayoutPayloadTransport{
-			ChangeID:       in.ChangeID,
+			ChangeID:       &in.ChangeID,
 			ViewKey:        &in.ViewKey,
 			ViewLayoutJSON: &in.ViewLayoutJSON,
 		}
@@ -115498,7 +115790,7 @@ func ValidateSaveDiagramLayoutPayloadValue(in *SaveDiagramLayoutPayload) error {
 	var body *jsonSaveDiagramLayoutPayloadTransport
 	{
 		body = &jsonSaveDiagramLayoutPayloadTransport{
-			ChangeID:       in.ChangeID,
+			ChangeID:       &in.ChangeID,
 			ViewKey:        &in.ViewKey,
 			ViewLayoutJSON: &in.ViewLayoutJSON,
 		}
@@ -115535,7 +115827,7 @@ func DecodeSaveDiagramLayoutPayload(data []byte) (out *SaveDiagramLayoutPayload,
 	}
 	{
 		out = &SaveDiagramLayoutPayload{
-			ChangeID:       body.ChangeID,
+			ChangeID:       *body.ChangeID,
 			ViewKey:        *body.ViewKey,
 			ViewLayoutJSON: *body.ViewLayoutJSON,
 		}
@@ -115551,8 +115843,7 @@ func EncodeSaveDiagramLayoutResult(in *SaveDiagramLayoutResult) ([]byte, error) 
 	var body *jsonSaveDiagramLayoutResultTransport
 	{
 		body = &jsonSaveDiagramLayoutResultTransport{
-			LayoutJSON:          &in.LayoutJSON,
-			BaselineLayoutDirty: &in.BaselineLayoutDirty,
+			LayoutJSON: &in.LayoutJSON,
 		}
 	}
 	if err := validatejsonSaveDiagramLayoutResultTransport(body); err != nil {
@@ -115580,8 +115871,7 @@ func ValidateSaveDiagramLayoutResultValue(in *SaveDiagramLayoutResult) error {
 	var body *jsonSaveDiagramLayoutResultTransport
 	{
 		body = &jsonSaveDiagramLayoutResultTransport{
-			LayoutJSON:          &in.LayoutJSON,
-			BaselineLayoutDirty: &in.BaselineLayoutDirty,
+			LayoutJSON: &in.LayoutJSON,
 		}
 	}
 	if err := validatejsonSaveDiagramLayoutResultTransport(body); err != nil {
@@ -115616,8 +115906,7 @@ func DecodeSaveDiagramLayoutResult(data []byte) (out *SaveDiagramLayoutResult, e
 	}
 	{
 		out = &SaveDiagramLayoutResult{
-			LayoutJSON:          *body.LayoutJSON,
-			BaselineLayoutDirty: *body.BaselineLayoutDirty,
+			LayoutJSON: *body.LayoutJSON,
 		}
 	}
 	return out, nil
@@ -128158,20 +128447,20 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 	var body *jsonStudioSnapshotTransport
 	{
 		body = &jsonStudioSnapshotTransport{
-			SubjectKind:         &in.SubjectKind,
-			ChangeID:            in.ChangeID,
-			RequestRevision:     in.RequestRevision,
-			HeadCommit:          in.HeadCommit,
-			HeadVerified:        &in.HeadVerified,
-			RefreshState:        &in.RefreshState,
-			Stale:               &in.Stale,
-			ModelJSON:           &in.ModelJSON,
-			ProposalViewKey:     in.ProposalViewKey,
-			LayoutJSON:          &in.LayoutJSON,
-			BaselineLayoutDirty: &in.BaselineLayoutDirty,
-			SkepticStatus:       &in.SkepticStatus,
-			ComparedWith:        &in.ComparedWith,
-			BaseCommit:          in.BaseCommit,
+			SubjectKind:     &in.SubjectKind,
+			ChangeID:        in.ChangeID,
+			RequestRevision: in.RequestRevision,
+			HeadCommit:      in.HeadCommit,
+			HeadVerified:    &in.HeadVerified,
+			RefreshState:    &in.RefreshState,
+			Stale:           &in.Stale,
+			ModelJSON:       &in.ModelJSON,
+			ProposalViewKey: in.ProposalViewKey,
+			LayoutJSON:      &in.LayoutJSON,
+			LayoutDigest:    in.LayoutDigest,
+			SkepticStatus:   &in.SkepticStatus,
+			ComparedWith:    &in.ComparedWith,
+			BaseCommit:      in.BaseCommit,
 		}
 		if in.RepositoryDocumentCommit != nil {
 			repositoryDocumentCommit := jsonRepositoryCommitTransport(*in.RepositoryDocumentCommit)
@@ -128230,6 +128519,14 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 				continue
 			}
 			body.ServicesViews[i] = encodeStudioModelViewToStudioModelViewTransport(val)
+		}
+		if in.ViewLayoutDigests != nil {
+			body.ViewLayoutDigests = make(map[string]string, len(in.ViewLayoutDigests))
+			for key, val := range in.ViewLayoutDigests {
+				tk := key
+				tv := val
+				body.ViewLayoutDigests[tk] = tv
+			}
 		}
 		body.Areas = make([]*jsonStudioAreaTransport, len(in.Areas))
 		for i, val := range in.Areas {
@@ -128401,20 +128698,20 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 	var body *jsonStudioSnapshotTransport
 	{
 		body = &jsonStudioSnapshotTransport{
-			SubjectKind:         &in.SubjectKind,
-			ChangeID:            in.ChangeID,
-			RequestRevision:     in.RequestRevision,
-			HeadCommit:          in.HeadCommit,
-			HeadVerified:        &in.HeadVerified,
-			RefreshState:        &in.RefreshState,
-			Stale:               &in.Stale,
-			ModelJSON:           &in.ModelJSON,
-			ProposalViewKey:     in.ProposalViewKey,
-			LayoutJSON:          &in.LayoutJSON,
-			BaselineLayoutDirty: &in.BaselineLayoutDirty,
-			SkepticStatus:       &in.SkepticStatus,
-			ComparedWith:        &in.ComparedWith,
-			BaseCommit:          in.BaseCommit,
+			SubjectKind:     &in.SubjectKind,
+			ChangeID:        in.ChangeID,
+			RequestRevision: in.RequestRevision,
+			HeadCommit:      in.HeadCommit,
+			HeadVerified:    &in.HeadVerified,
+			RefreshState:    &in.RefreshState,
+			Stale:           &in.Stale,
+			ModelJSON:       &in.ModelJSON,
+			ProposalViewKey: in.ProposalViewKey,
+			LayoutJSON:      &in.LayoutJSON,
+			LayoutDigest:    in.LayoutDigest,
+			SkepticStatus:   &in.SkepticStatus,
+			ComparedWith:    &in.ComparedWith,
+			BaseCommit:      in.BaseCommit,
 		}
 		if in.RepositoryDocumentCommit != nil {
 			repositoryDocumentCommit := jsonRepositoryCommitTransport(*in.RepositoryDocumentCommit)
@@ -128473,6 +128770,14 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 				continue
 			}
 			body.ServicesViews[i] = encodeStudioModelViewToStudioModelViewTransport(val)
+		}
+		if in.ViewLayoutDigests != nil {
+			body.ViewLayoutDigests = make(map[string]string, len(in.ViewLayoutDigests))
+			for key, val := range in.ViewLayoutDigests {
+				tk := key
+				tv := val
+				body.ViewLayoutDigests[tk] = tv
+			}
 		}
 		body.Areas = make([]*jsonStudioAreaTransport, len(in.Areas))
 		for i, val := range in.Areas {
@@ -128648,20 +128953,20 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 	}
 	{
 		out = &StudioSnapshot{
-			SubjectKind:         *body.SubjectKind,
-			ChangeID:            body.ChangeID,
-			RequestRevision:     body.RequestRevision,
-			HeadCommit:          body.HeadCommit,
-			HeadVerified:        *body.HeadVerified,
-			RefreshState:        *body.RefreshState,
-			Stale:               *body.Stale,
-			ModelJSON:           *body.ModelJSON,
-			ProposalViewKey:     body.ProposalViewKey,
-			LayoutJSON:          *body.LayoutJSON,
-			BaselineLayoutDirty: *body.BaselineLayoutDirty,
-			SkepticStatus:       *body.SkepticStatus,
-			ComparedWith:        *body.ComparedWith,
-			BaseCommit:          body.BaseCommit,
+			SubjectKind:     *body.SubjectKind,
+			ChangeID:        body.ChangeID,
+			RequestRevision: body.RequestRevision,
+			HeadCommit:      body.HeadCommit,
+			HeadVerified:    *body.HeadVerified,
+			RefreshState:    *body.RefreshState,
+			Stale:           *body.Stale,
+			ModelJSON:       *body.ModelJSON,
+			ProposalViewKey: body.ProposalViewKey,
+			LayoutJSON:      *body.LayoutJSON,
+			LayoutDigest:    body.LayoutDigest,
+			SkepticStatus:   *body.SkepticStatus,
+			ComparedWith:    *body.ComparedWith,
+			BaseCommit:      body.BaseCommit,
 		}
 		if body.RepositoryDocumentCommit != nil {
 			repositoryDocumentCommit := RepositoryCommit(*body.RepositoryDocumentCommit)
@@ -128720,6 +129025,14 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 				continue
 			}
 			out.ServicesViews[i] = decodeStudioModelViewTransportToStudioModelView(val)
+		}
+		if body.ViewLayoutDigests != nil {
+			out.ViewLayoutDigests = make(map[string]string, len(body.ViewLayoutDigests))
+			for key, val := range body.ViewLayoutDigests {
+				tk := key
+				tv := val
+				out.ViewLayoutDigests[tk] = tv
+			}
 		}
 		out.Areas = make([]*StudioArea, len(body.Areas))
 		for i, val := range body.Areas {
@@ -146610,86 +146923,6 @@ func DecodeWritableTestModuleRepair(data []byte) (out *WritableTestModuleRepair,
 	{
 		out = &WritableTestModuleRepair{
 			Folder: *body.Folder,
-		}
-	}
-	return out, nil
-}
-
-// EncodeWriteBaselineLayoutResult turns a service value into JSON using the field names in the Goa design.
-func EncodeWriteBaselineLayoutResult(in *WriteBaselineLayoutResult) ([]byte, error) {
-	if err := checkWriteBaselineLayoutResultValue(in); err != nil {
-		return nil, fmt.Errorf("encode WriteBaselineLayoutResult JSON: %w", err)
-	}
-	var body *jsonWriteBaselineLayoutResultTransport
-	{
-		body = &jsonWriteBaselineLayoutResultTransport{
-			Path:                &in.Path,
-			BaselineLayoutDirty: &in.BaselineLayoutDirty,
-		}
-	}
-	if err := validatejsonWriteBaselineLayoutResultTransport(body); err != nil {
-		return nil, fmt.Errorf("validate WriteBaselineLayoutResult JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode WriteBaselineLayoutResult JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateWriteBaselineLayoutResultValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateWriteBaselineLayoutResultValue(in *WriteBaselineLayoutResult) error {
-	if err := checkWriteBaselineLayoutResultValue(in); err != nil {
-		return fmt.Errorf("validate WriteBaselineLayoutResult value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "WriteBaselineLayoutResult")
-	}
-
-	var body *jsonWriteBaselineLayoutResultTransport
-	{
-		body = &jsonWriteBaselineLayoutResultTransport{
-			Path:                &in.Path,
-			BaselineLayoutDirty: &in.BaselineLayoutDirty,
-		}
-	}
-	if err := validatejsonWriteBaselineLayoutResultTransport(body); err != nil {
-		return fmt.Errorf("validate WriteBaselineLayoutResult value: %w", err)
-	}
-	return nil
-}
-
-// DecodeWriteBaselineLayoutResult checks JSON field names from the Goa design and returns a service value.
-func DecodeWriteBaselineLayoutResult(data []byte) (out *WriteBaselineLayoutResult, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode WriteBaselineLayoutResult JSON: %w", err)
-	}
-	if err := validateWriteBaselineLayoutResultJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode WriteBaselineLayoutResult JSON: %w", err)
-	}
-	var body *jsonWriteBaselineLayoutResultTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode WriteBaselineLayoutResult JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode WriteBaselineLayoutResult JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode WriteBaselineLayoutResult JSON after first value: %w", err)
-	}
-	if err := validatejsonWriteBaselineLayoutResultTransport(body); err != nil {
-		return out, fmt.Errorf("validate WriteBaselineLayoutResult JSON: %w", err)
-	}
-	{
-		out = &WriteBaselineLayoutResult{
-			Path:                *body.Path,
-			BaselineLayoutDirty: *body.BaselineLayoutDirty,
 		}
 	}
 	return out, nil
@@ -190174,7 +190407,7 @@ func validateCurrentDesignSourceJSONValue(path string, value any, description st
 		case "layout_version":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Version of the project's working-tree diagram layout and any saved overlay.",
+				typed[key], "Changes when the project's diagram/layout.json may have changed. It tells the page to read Current design again and does not identify the file's content.",
 			); err != nil {
 				return err
 			}
@@ -200861,6 +201094,102 @@ func validateRunStoryNotRecordedJSONValue(path string, value any, description st
 	return nil
 }
 
+// validateSaveCurrentDesignLayoutPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSaveCurrentDesignLayoutPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "head_commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "head_commit of the snapshot the user arranged.",
+			); err != nil {
+				return err
+			}
+		case "layout_digest":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "layout_digest of the same snapshot.",
+			); err != nil {
+				return err
+			}
+		case "view_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "C4 view key.",
+			); err != nil {
+				return err
+			}
+		case "view_layout_json":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "JSON-serialized ViewLayout object for view_key (element coordinates, edge bend points, and deleted flags) as reported by ModelViewer onSaveLayout.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"head_commit",
+				"layout_digest",
+				"view_key",
+				"view_layout_json",
+			})
+		}
+	}
+	return nil
+}
+
+// validateSaveCurrentDesignLayoutResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSaveCurrentDesignLayoutResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "view_layout_digest":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Digest of the arrangement the file now has for view_key, as in view_layout_digests of a snapshot that shows it.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"view_layout_digest",
+			})
+		}
+	}
+	return nil
+}
+
 // validateSaveDiagramLayoutPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateSaveDiagramLayoutPayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -200884,7 +201213,7 @@ func validateSaveDiagramLayoutPayloadJSONValue(path string, value any, descripti
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional Change Card ID; omit when modifying layout on repository HEAD.",
+				typed[key], "Change Card that keeps the arrangement.",
 			); err != nil {
 				return err
 			}
@@ -200933,13 +201262,6 @@ func validateSaveDiagramLayoutResultJSONValue(path string, value any, descriptio
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "baseline_layout_dirty":
-			if err := validateAgentPolicyJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True when baseline_layout.json holds unwritten repository HEAD layout changes.",
-			); err != nil {
-				return err
-			}
 		case "layout_json":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -200949,7 +201271,6 @@ func validateSaveDiagramLayoutResultJSONValue(path string, value any, descriptio
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"baseline_layout_dirty",
 				"layout_json",
 			})
 		}
@@ -207161,16 +207482,9 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "based_on":
-			if err := validateStudioSnapshotJSONValue21(
+			if err := validateStudioSnapshotJSONValue22(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.",
-			); err != nil {
-				return err
-			}
-		case "baseline_layout_dirty":
-			if err := validateAgentPolicyJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.",
 			); err != nil {
 				return err
 			}
@@ -207182,7 +207496,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "changes":
-			if err := validateStudioSnapshotJSONValue22(
+			if err := validateStudioSnapshotJSONValue23(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
 			); err != nil {
@@ -207196,35 +207510,35 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "decision_answers":
-			if err := validateStudioSnapshotJSONValue23(
+			if err := validateStudioSnapshotJSONValue24(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Revision-bound Decision answer records.",
 			); err != nil {
 				return err
 			}
 		case "decision_removals":
-			if err := validateStudioSnapshotJSONValue24(
+			if err := validateStudioSnapshotJSONValue25(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Previously accepted choices whose removal still needs a response.",
 			); err != nil {
 				return err
 			}
 		case "decisions":
-			if err := validateStudioSnapshotJSONValue25(
+			if err := validateStudioSnapshotJSONValue26(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All Decisions across Flows and which options this revision implements.",
 			); err != nil {
 				return err
 			}
 		case "defects_to_recheck":
-			if err := validateStudioSnapshotJSONValue26(
+			if err := validateStudioSnapshotJSONValue27(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.",
 			); err != nil {
 				return err
 			}
 		case "dependency_changes":
-			if err := validateStudioSnapshotJSONValue27(
+			if err := validateStudioSnapshotJSONValue28(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "For the project owner, the dependency comparison on the selected proposal or the reason it is unavailable. Absent outside a saved Studio proposal.",
 			); err != nil {
@@ -207283,6 +207597,13 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 			if err := validateStudioSnapshotJSONValue6(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Authored Landscape views that show a software system with a service container, in model order. Empty when no Landscape view shows such a system.",
+			); err != nil {
+				return err
+			}
+		case "layout_digest":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "SHA-256 digest of the exact project diagram/layout.json bytes in layout_json, or of their absence. save_current_design_layout accepts an arrangement of these diagrams only while the file still matches it. Present with head_commit when subject_kind is repository_head.",
 			); err != nil {
 				return err
 			}
@@ -207433,6 +207754,13 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "view_layout_digests":
+			if err := validateStudioSnapshotJSONValue21(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Digest of each saved arrangement in layout_json, by view key. A view that is not listed has no saved arrangement. Present with layout_digest when at least one view has one.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"agreed_predecessors",
@@ -207440,7 +207768,6 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				"areas",
 				"base_commit",
 				"based_on",
-				"baseline_layout_dirty",
 				"change_id",
 				"changes",
 				"compared_with",
@@ -207457,6 +207784,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				"head_commit",
 				"head_verified",
 				"landscape_views",
+				"layout_digest",
 				"layout_json",
 				"model_json",
 				"new_service_code",
@@ -207478,6 +207806,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				"subject_kind",
 				"system_context_views",
 				"trace_ticks",
+				"view_layout_digests",
 			})
 		}
 	}
@@ -207538,33 +207867,6 @@ func validateStudioSnapshotJSONValue13(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue21(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateEarlierRequestJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateStudioSnapshotJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotJSONValue22(path string, value any, description string) error {
 	field := path
@@ -207582,7 +207884,7 @@ func validateStudioSnapshotJSONValue22(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateChangeCardJSONValue52(
+		if err := validateEarlierRequestJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207609,7 +207911,7 @@ func validateStudioSnapshotJSONValue23(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateDecisionAnswerReceiptJSONValue3(
+		if err := validateChangeCardJSONValue52(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207636,7 +207938,7 @@ func validateStudioSnapshotJSONValue24(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateDecisionRemovalJSONValue(
+		if err := validateDecisionAnswerReceiptJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207663,7 +207965,7 @@ func validateStudioSnapshotJSONValue25(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateRevisionDecisionJSONValue(
+		if err := validateDecisionRemovalJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207687,7 +207989,10 @@ func validateStudioSnapshotJSONValue26(path string, value any, description strin
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
+		if item == nil {
+			continue
+		}
+		if err := validateRevisionDecisionJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -207699,6 +208004,30 @@ func validateStudioSnapshotJSONValue26(path string, value any, description strin
 
 // validateStudioSnapshotJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotJSONValue27(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue28(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -208291,6 +208620,35 @@ func validateStudioSnapshotJSONValue20(path string, value any, description strin
 		if err := validateAcceptanceExampleJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue21(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
 		); err != nil {
 			return err
 		}
@@ -215056,50 +215414,6 @@ func validateWorkspaceOverviewJSONValue6(path string, value any, description str
 			item, description,
 		); err != nil {
 			return err
-		}
-	}
-	return nil
-}
-
-// validateWriteBaselineLayoutResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateWriteBaselineLayoutResultJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "baseline_layout_dirty":
-			if err := validateAgentPolicyJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "False once written cleanly.",
-			); err != nil {
-				return err
-			}
-		case "path":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Written repository-relative file path (diagram/layout.json).",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"baseline_layout_dirty",
-				"path",
-			})
 		}
 	}
 	return nil
@@ -234210,6 +234524,75 @@ func checkRunningRepositoryCheckValue(in *RunningRepositoryCheck) error {
 	return nil
 }
 
+// checkSaveCurrentDesignLayoutPayloadValue checks text and cycles before conversion.
+func checkSaveCurrentDesignLayoutPayloadValue(in *SaveCurrentDesignLayoutPayload) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkSaveCurrentDesignLayoutPayloadSaveCurrentDesignLayoutPayloadValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkSaveCurrentDesignLayoutPayloadSaveCurrentDesignLayoutPayloadValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkSaveCurrentDesignLayoutPayloadSaveCurrentDesignLayoutPayloadValue(in *SaveCurrentDesignLayoutPayload, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkArchitectBriefRepositoryCommitValue(in.HeadCommit, active); err != nil {
+			return generatedJSONChildPath("", "head_commit", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.LayoutDigest)) {
+			return generatedJSONChildPath("", "layout_digest", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.ViewKey)) {
+			return generatedJSONChildPath("", "view_key", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.ViewLayoutJSON)) {
+			return generatedJSONChildPath("", "view_layout_json", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkSaveCurrentDesignLayoutResultValue checks text and cycles before conversion.
+func checkSaveCurrentDesignLayoutResultValue(in *SaveCurrentDesignLayoutResult) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkSaveCurrentDesignLayoutResultSaveCurrentDesignLayoutResultValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkSaveCurrentDesignLayoutResultSaveCurrentDesignLayoutResultValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkSaveCurrentDesignLayoutResultSaveCurrentDesignLayoutResultValue(in *SaveCurrentDesignLayoutResult, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ViewLayoutDigest)) {
+			return generatedJSONChildPath("", "view_layout_digest", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
 // checkSaveDiagramLayoutPayloadValue checks text and cycles before conversion.
 func checkSaveDiagramLayoutPayloadValue(in *SaveDiagramLayoutPayload) error {
 	if in == nil {
@@ -234233,10 +234616,8 @@ func checkSaveDiagramLayoutPayloadSaveDiagramLayoutPayloadValue(in *SaveDiagramL
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
-		if in.ChangeID != nil {
-			if !utf8.ValidString(string(*in.ChangeID)) {
-				return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
-			}
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.ViewKey)) {
 			return generatedJSONChildPath("", "view_key", false), fmt.Errorf("invalid UTF-8")
@@ -237902,6 +238283,20 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, active map[any]b
 		}
 		if !utf8.ValidString(string(in.LayoutJSON)) {
 			return generatedJSONChildPath("", "layout_json", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.LayoutDigest != nil {
+			if !utf8.ValidString(string(*in.LayoutDigest)) {
+				return generatedJSONChildPath("", "layout_digest", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		for key1, item1 := range in.ViewLayoutDigests {
+			_ = item1
+			if !utf8.ValidString(string(key1)) {
+				return generatedJSONChildPath("", "view_layout_digests", false), fmt.Errorf("invalid UTF-8 map key")
+			}
+			if !utf8.ValidString(string(item1)) {
+				return generatedJSONChildPath(generatedJSONChildPath("", "view_layout_digests", false), string(key1), true), fmt.Errorf("invalid UTF-8")
+			}
 		}
 		for index1, item1 := range in.Areas {
 			_ = index1
@@ -242687,34 +243082,4 @@ func checkWritableTestModuleRepairValue(in *WritableTestModuleRepair) error {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
-}
-
-// checkWriteBaselineLayoutResultValue checks text and cycles before conversion.
-func checkWriteBaselineLayoutResultValue(in *WriteBaselineLayoutResult) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkWriteBaselineLayoutResultWriteBaselineLayoutResultValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
-// checkWriteBaselineLayoutResultWriteBaselineLayoutResultValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkWriteBaselineLayoutResultWriteBaselineLayoutResultValue(in *WriteBaselineLayoutResult, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Path)) {
-			return generatedJSONChildPath("", "path", false), fmt.Errorf("invalid UTF-8")
-		}
-	}
-	return "", nil
 }

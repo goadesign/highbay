@@ -20,6 +20,8 @@ export interface PageEventsHost {
   asksBeforeLeaving: () => boolean;
   // followHistory opens the address that Back or Forward selected.
   followHistory: () => void;
+  // storageChanged relays browser storage updates from another tab on the same origin.
+  storageChanged?: (key: string | null) => void;
 }
 
 // startBrowserSession opens the tab's initial session and relays later links
@@ -61,6 +63,9 @@ export function listenForPageEvents(host: PageEventsHost) {
   // stage address did not change, so leave its selected content mounted.
   window.addEventListener("popstate", () => {
     if (browserLink() === null) host.followHistory();
+  });
+  window.addEventListener("storage", (event) => {
+    host.storageChanged?.(event.key);
   });
 }
 

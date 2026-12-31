@@ -253,6 +253,17 @@ but that is not a supported upgrade, and recovery actions added since are not
 offered for such records. For example, a failure to prepare the Tester's
 tests saved before v0.5.0 shows its reason without **Prepare tests again**.
 
+One such record needs care. Suppose you agreed to a newer version of a change
+before v0.5.0, and then merge the earlier version with v0.5.0 or later. That
+merge writes none of the positions saved on the change with
+[`save_diagram_layout`](#save_diagram_layout), because the older record doesn't
+tell them apart from the project's own. The project's `diagram/layout.json`
+stays as it is. Before you change versions, keep the earlier executable with
+its project state, and note which boxes and routes you want to keep. After the
+merge, arrange those again in **Current design** and choose **Save layout**.
+Don't copy the agreed drawing over the project's file: it also holds older
+positions of diagrams you may have arranged since.
+
 Keep project state with the Highbay build that wrote it if that build saved
 finalized Studio choices before agreement IDs included them. This version
 requires the choices and the saved ID to match when it opens an agreement.
@@ -1387,7 +1398,7 @@ all act for that owner.
 | [`answer_decisions`](#answer_decisions) | ✓ | | | | | | HTTP |
 | [`submit_design_review`](#submit_design_review) | | | ✓ | | | | MCP tool and HTTP |
 | [`save_diagram_layout`](#save_diagram_layout) | ✓ | | | | | | HTTP |
-| [`write_baseline_layout`](#write_baseline_layout) | ✓ | | | | | | HTTP |
+| [`save_current_design_layout`](#save_current_design_layout) | ✓ | | | | | | HTTP |
 | [`refresh_story`](#refresh_story) | | ✓ | | | | | MCP tool and HTTP |
 | [`refresh_drawing_review`](#refresh_drawing_review) | | ✓ | | | | | MCP tool and HTTP |
 | [`get_story_refresh`](#get_story_refresh) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
@@ -1489,7 +1500,8 @@ Open terminal connections follow their normal server and terminal lifetimes.
 Reload to send changes with the serving build. The workspace bar and the open
 action dialog offer Reload while the page has confirmed the build changed.
 The reload confirmation lists selected files to attach again and offers to copy
-text only when the browser cannot restore that exact draft.
+text only when the browser cannot restore that exact draft. It also says when
+reloading loses a diagram arrangement that the browser couldn't store.
 If the browser could not save a submission key, choose **Check saved request**
 in the same tab before reloading. Highbay uses that key to read the outcome.
 The page compares its script digest with session replies and pauses changes
@@ -2084,11 +2096,11 @@ original-test proof, and the complete saved diff. The candidate must leave
 separate modules alone (each has its own `go.mod` at `base_commit`) and the
 local branch must still be clean at `base_commit`. A dependency update also needs a
 passing evaluation of the committed design. Dependency versions must still
-meet the current minimum. If Git settings block the apply, Highbay returns
-`conflict` (`409`) and keeps the checked repair and the reason in its review.
-Review the named Git setting and retry from that review.
-Approval stops the repair worker,
-fast-forwards the original branch (`--ff-only`) to `candidate_commit`, and
+meet the current minimum. If Git settings prevent Highbay from applying the
+checked commit, it returns `conflict` (`409`) and keeps the checked repair and
+the reason in its review. Review the named Git setting and retry from that review.
+Approval stops the repair worker, fast-forwards the original branch
+(`--ff-only`) to `candidate_commit`, and
 records the passing baseline for `candidate_commit` (including any
 service-import summary captured during `candidate_check`, which sets
 `adoption.next_action` to `review_service_imports` until reviewed). Before it
@@ -2555,11 +2567,11 @@ review. An earlier check of the same commit returns `conflict` (`409`). Highbay
 verifies the complete saved diff, passing Go module tests, and a passing replay
 of the accepted migration Story on `candidate_commit`. The cleanup may delete
 only eligible pre-migration files outside separate modules, and the local
-branch must still be clean at `base_commit`. If Git settings block the apply,
-Highbay returns `conflict` (`409`) and keeps the checked cleanup and the
-reason in its review. Review the named Git setting and retry from that review.
-Highbay fast-forwards the branch
-and unblocks the held feature request on `candidate_commit`. Like
+branch must still be clean at `base_commit`. If Git settings prevent Highbay
+from applying the checked commit, it returns `conflict` (`409`) and keeps the
+checked cleanup and the reason in its review. Review the named Git setting
+and retry from that review. Highbay fast-forwards the branch and unblocks
+the held feature request on `candidate_commit`. Like
 [`approve_test_repair`](#approve_test_repair), it removes the cleanup's
 isolated worktree and branch only when that loses nothing, and otherwise keeps
 them and says why in `message`. Returns `LegacyCleanup` (`200 OK`), or
@@ -3732,7 +3744,8 @@ source files, and step-through data.
 | `service_contracts` | Per service: transports, Areas, owned state, methods, agents and agent tools, Pulse events and jobs, the client packages it uses, and its `docs/design/<svc>.md`. |
 | `new_service_code` | The implementation and command locations a proposal reserves for new source. An adopted command also has an `adopted_command_file_count` for its eligible committed files. |
 | `pulse_streams`, `pulse_pools` | The declared Pulse streams and worker pools. |
-| `model_json`, `layout_json`, `baseline_layout_dirty` | The evaluated C4 model with this revision's views, the arrangement Highbay saved with an agreement or the current arrangement on an editable view, and whether repository HEAD has unwritten layout changes. See [`save_diagram_layout`](#save_diagram_layout). |
+| `model_json`, `layout_json` | The evaluated C4 model with this revision's views, and the arrangement Highbay saved with an agreement or the current arrangement on an editable view. See [`save_diagram_layout`](#save_diagram_layout). |
+| `layout_digest`, `view_layout_digests` | On the current design with a commit: the version of `diagram/layout.json` these diagrams were drawn from, and a digest of each arrangement saved in it, by view key. A view without a saved arrangement is not listed. [`save_current_design_layout`](#save_current_design_layout) takes the first. The page compares the second to tell whether one diagram changed. |
 | `system_context_views`, `landscape_views`, `services_views` | Separate arrays of authored Context, Landscape, and Container views in Model order, with each view's exact key and optional authored title. Landscape views are listed when they show a software system with a service container. Each array is empty when no view qualifies. |
 | `proposal_view_key` | The Model viewer key for the part of the model reached by this proposal, when known. |
 | `proposal_architecture` | For the owner reviewing the first proposal on an authorized Goa commit, the original and proposed coverage from drawn elements and directed connections across the authored views of each owning system. Includes the relevant proposed view keys and the result of comparing the committed imports. `inherited_imports` reports `checked` with an occurrence count or `unavailable` when the comparison could not finish. |
@@ -4195,39 +4208,74 @@ A finding of another kind returns `unprocessable` (`422`).
 
 #### `save_diagram_layout`
 
-`POST /studio/layout`, the user only. **Input:** `change_id?`, `view_key`,
+`POST /studio/layout`, the user only. **Input:** `change_id`, `view_key`,
 `view_layout_json` (the layout of one C4 view: element positions, relationship
 bend points and deleted-route flags, at most 1 MiB). **Output:**
-`SaveDiagramLayoutResult` (`layout_json`, `baseline_layout_dirty`).
+`SaveDiagramLayoutResult` (`layout_json`).
 
-Dragging on **System (C4)**. With `change_id`, the layout replaces that view's
-layout on the card; merging the change commits it (see
-[`merge_change`](#merge_change)). Without `change_id`, it goes to the
-project's baseline layout in the state folder, and `baseline_layout_dirty`
-becomes `true` until [`write_baseline_layout`](#write_baseline_layout) writes
-it. `layout_json` is the repository's `diagram/layout.json` with the saved
-layouts merged in, view by view and element by element.
+Saves the arrangement of a proposal's diagram. The browser has no control for
+this. Call it from an HTTP client, in the user's session. **Save layout** in
+the browser arranges the current design instead and calls
+[`save_current_design_layout`](#save_current_design_layout).
+
+The layout replaces that view's layout on the card; merging the change commits
+it (see [`merge_change`](#merge_change)). A merge writes only the positions,
+bend points and deleted routes saved on the card, and keeps the project's other
+positions. Agreeing to a newer version keeps the layouts saved until then with
+the earlier version. Send `{}` to remove a view's layout from the card, which
+leaves the project's positions for that view unchanged. `layout_json` is the
+repository's `diagram/layout.json` with the card's layouts merged in, view by
+view and element by element.
 
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | `change_id` names no card. |
 | `forbidden` (`403`) | The card belongs to another owner. |
-| `unprocessable` (`422`) | A blank `view_key`, or a layout that is not a JSON object of finite coordinates, bend-point lists and boolean deleted flags (`invalid view_layout_json for view "<view>": …`). |
+| `unprocessable` (`422`) | A blank `view_key`, or a layout that is not a JSON object of finite coordinates, bend-point lists and boolean deleted flags (`invalid view_layout_json for view "<view>": …`). Also a layout with which the card's layouts alone would make a `diagram/layout.json` larger than 1 MiB, the most Highbay can read. The card keeps the layouts it had. |
 
-#### `write_baseline_layout`
+#### `save_current_design_layout`
 
-`POST /studio/layout/write`, the user only. **Input:** none. **Output:**
-`WriteBaselineLayoutResult` (`path`: `diagram/layout.json`,
-`baseline_layout_dirty: false`).
+`POST /studio/layout/current`, the user only. **Input:** `head_commit` and
+`layout_digest` from the snapshot whose diagram the person arranged,
+`view_key`, and `view_layout_json` as in
+[`save_diagram_layout`](#save_diagram_layout). **Output:**
+`SaveCurrentDesignLayoutResult` (`view_layout_digest`: the digest of this
+view's arrangement in the file, as a snapshot lists it).
 
-Writes the saved baseline layout, merged with the current file, into `diagram/layout.json` in
-the project folder and clears the saved baseline. It does not commit: the
-user commits the file.
+Saves the arrangement of a diagram of the project's current design. **Save
+layout** under **Current design** calls it. To arrange a proposal's diagram, use
+[`save_diagram_layout`](#save_diagram_layout).
+
+Replaces the view's whole arrangement in `diagram/layout.json` in the project
+folder. Send everything the viewer's `onSaveLayout` hands over: a call it draws
+straight has no entry, so an earlier bend of that call is removed. Entries for
+elements the view no longer has are removed too. Arrangements of other views
+stay as they are. The file can already have uncommitted changes when the snapshot showed
+them, so a person can save again without committing first. Other changed files
+do not matter. Highbay does not commit: the user commits the file.
+
+When a save is refused because another program changed `diagram/layout.json`,
+the file has that program's version, or is gone if the program deleted it. If
+the program changed the file more than once during the save, the `conflict` can
+name a second file with another version. Either file can have the newer one, so
+compare them before you save again. One `conflict` says that Highbay could not
+put the other version back. In that case, `diagram/layout.json` has your
+arrangement, and the named file has the other version.
 
 | Refusal | When |
 | --- | --- |
-| `dirty_worktree` (`409`) | The project has tracked changes (`Commit or stash these tracked changes …`), or `diagram/layout.json` is untracked, changed or missing (`diagram/layout.json has uncommitted, untracked, or ignored working-tree changes; commit, stash, or remove it before writing baseline layout`). |
-| `unprocessable` (`422`) | No layout change waits (`no unwritten baseline diagram layout changes exist`), Highbay is updating the project folder, or the server is stopping. |
+| `conflict` (`409`) | The project moved to another commit, or `diagram/layout.json` changed, after the diagram was drawn. When another program changed the file more than once during the save, one version can end up in a separate file, usually `diagram/layout.json.conflict-<id>`. The message names it, and the file stays there until you remove it. |
+| `working_copy_busy` (`409`) | A Git merge, rebase, cherry-pick or revert waits to be finished or aborted, or Highbay is updating the project folder. |
+| `unprocessable` (`422`) | `diagram/layout.json` is deleted in the project folder but still in Git, is ignored by Git, or is a link or another kind of file. Or the file with this arrangement would be larger than 1 MiB, the most Highbay can read. If it still lists diagrams that the project no longer has, delete those entries and read the snapshot again before you save again. Also a blank `view_key`, an invalid layout, or a server that is stopping. |
+
+Highbay checks the commit and the file again just before it replaces the file.
+Git does not take part in that check. If a Git command switches commits in the
+moment between the last check and the replacement, the saved arrangement is an
+uncommitted change on the new commit.
+
+If the disk fails right after the replacement, the save also answers
+`unprocessable`, although the file already has the arrangement. Read the
+snapshot again before you save again.
 
 ### The Story
 
@@ -6038,7 +6086,32 @@ that it owns the merge. A successful merge stops the workers of that build.
 | `detached_head` (`409`) | Check out the local branch that should receive the result. |
 | `dirty_worktree` (`409`) | Commit or stash the tracked changes named in the refusal. |
 | `working_copy_busy` (`409`) | Finish the other Git or Highbay operation, then retry. |
-| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If Highbay names an unsupported Git configuration, review it and merge the approved commits manually. If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
+| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If `diagram/layout.json` would be larger than 1 MiB, delete entries for diagrams the project no longer has, commit, and review the changes again. If every entry is still used, see [Merge with Git when the arrangement file is full](#merge-with-git-full-layout). For a refusal that names a Git setting, see [Repository attribute rules](#repository-attribute-rules). If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
+
+<a id="merge-with-git-full-layout"></a>
+##### Merge with Git when the arrangement file is full
+
+If every entry in `diagram/layout.json` is still used, Highbay can't add the
+change's arrangements to it. You can merge the checked commits with Git:
+
+1. In Validate, choose the link shown with the refusal. **View this result**
+   opens the evidence for the result on the page. **View the last verified
+   result** opens the earlier result that the page offers to merge.
+2. Choose **Copy technical details**. **Build commit** is the code. **Tests
+   commit** appears when tests were written for the change. **Evaluator commit**
+   appears instead when the project uses its own tests. It identifies those
+   tests and isn't part of the change, so don't merge it.
+3. Review those commits against the branch you want to merge into. Highbay
+   hasn't approved them for you.
+4. Check out that branch and merge the build commit, then the tests commit if
+   there is one. Highbay shows the change as merged once the branch has both.
+
+A merge with Git adds neither the change's arrangements nor the review summary
+that Highbay writes when it merges. In **Current design**, each save writes the
+whole file again, indented, and the result must fit in 1 MiB. So even moving a
+box the file already lists can be refused. If the rewritten file would exceed
+1 MiB, Highbay leaves the existing file untouched. Make room and reload
+**Current design** before saving again.
 
 ##### Repository attribute rules
 
@@ -6052,12 +6125,23 @@ and the commits involved in the operation.
 Highbay refuses other attribute rules and untracked attribute files. It also
 refuses local, global, or system attribute files, even if empty. Server merge
 refuses a custom default merge driver, command hooks, and Git configuration
-stored in or included from the working tree. These settings can run content handlers while
-Git reads or merges the candidate. Unused filter or driver definitions,
-external configuration includes, installed filesystem hooks, and commit
-signing remain supported. A refusal leaves the branch and tracked files
-unchanged. If server merge refuses, review the named source and use the page's
-manual merge instructions when the repository requires those settings.
+stored in or included from the working tree. These settings can run content
+handlers while Git reads or merges the candidate. Unused filter or driver
+definitions, external configuration includes, installed filesystem hooks, and
+commit signing remain supported.
+
+A Git settings refusal leaves the branch and tracked files unchanged. Review
+the source named in the refusal. For example, `git rev-parse --git-path
+info/attributes` locates the local attributes file. If you do not need its
+rules, move it out of Git's search path and retry from the review.
+For hooks, `git rev-parse --git-path hooks` locates the hooks directory.
+Install the hooks your project needs outside the working tree, including
+their symlink targets, then retry.
+
+If an ordinary feature merge requires the existing settings, follow the
+[Git merge steps for checked commits](#merge-with-git-full-layout). For a
+checked baseline test repair, dependency update, or legacy cleanup, retry
+in Highbay from the original branch after resolving the refusal.
 
 #### `approve_and_merge`
 

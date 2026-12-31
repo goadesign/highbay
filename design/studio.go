@@ -577,7 +577,10 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("services_views", ArrayOf(StudioModelView), "Authored Services views in model order. Empty when there is no Services view.")
 	Attribute("proposal_view_key", String, "Exact Model view for elements and connections reached by this proposal, when any are known.", func() { MinLength(1) })
 	Attribute("layout_json", String, "Merged diagram layout JSON string keyed by viewKey -> elementKey.")
-	Attribute("baseline_layout_dirty", Boolean, "True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.")
+	Attribute("layout_digest", String, "SHA-256 digest of the exact project diagram/layout.json bytes in layout_json, or of their absence. save_current_design_layout accepts an arrangement of these diagrams only while the file still matches it. Present with head_commit when subject_kind is repository_head.", layoutDigestPattern)
+	Attribute("view_layout_digests", MapOf(String, String, func() {
+		Elem(layoutDigestPattern)
+	}), "Digest of each saved arrangement in layout_json, by view key. A view that is not listed has no saved arrangement. Present with layout_digest when at least one view has one.")
 	Attribute("areas", ArrayOf(StudioArea), "Declared domain Areas.")
 	Attribute("flows", ArrayOf(StudioFlow), "Declared causal Flows.")
 	Attribute("proposal_flow_keys", ArrayOf(String), "Flows still present in the proposal that changed relative to its base, in Flow order. All Flows on an initial proposal and empty for repository_head.")
@@ -622,7 +625,6 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 		"landscape_views",
 		"services_views",
 		"layout_json",
-		"baseline_layout_dirty",
 		"areas",
 		"flows",
 		"proposal_flow_keys",
@@ -721,33 +723,52 @@ var DecisionAnswerReceipt = Type("DecisionAnswerReceipt", func() {
 	Required("decision_key", "destination")
 })
 
-// SaveDiagramLayoutPayload saves the C4 view layout object for a Change Card or repository HEAD baseline.
+// SaveDiagramLayoutPayload names the Change Card and the arrangement of one of its diagrams.
 var SaveDiagramLayoutPayload = Type("SaveDiagramLayoutPayload", func() {
-	Description("Save the C4 view layout JSON object (node positions, relationship bend-point routes, and deleted-route flags) for view_key into the Change Card's layout map (when change_id is set) or baseline_layout.json (when viewing repository HEAD).")
-	Attribute("change_id", String, "Optional Change Card ID; omit when modifying layout on repository HEAD.")
+	Description("The arrangement of one C4 view to save with a Change Card.")
+	Attribute("change_id", String, "Change Card that keeps the arrangement.", func() { MinLength(1) })
+	viewLayoutAttributes()
+	Required("change_id", "view_key", "view_layout_json")
+})
+
+// SaveDiagramLayoutResult returns the layouts of a Change Card's diagrams.
+var SaveDiagramLayoutResult = Type("SaveDiagramLayoutResult", func() {
+	Description("The project's diagram layout with the Change Card's saved arrangements merged over it.")
+	Attribute("layout_json", String, "Serialized layout map keyed by viewKey -> elementKey.")
+	Required("layout_json")
+})
+
+// SaveCurrentDesignLayoutPayload names the design and layout file the user was
+// shown, and the arrangement of one of its diagrams.
+var SaveCurrentDesignLayoutPayload = Type("SaveCurrentDesignLayoutPayload", func() {
+	Description("The arrangement of one Current design C4 view, with the commit and the layout file the user arranged it on.")
+	Attribute("head_commit", RepositoryCommit, "head_commit of the snapshot the user arranged.")
+	Attribute("layout_digest", String, "layout_digest of the same snapshot.", layoutDigestPattern)
+	viewLayoutAttributes()
+	Required("head_commit", "layout_digest", "view_key", "view_layout_json")
+})
+
+// SaveCurrentDesignLayoutResult identifies the layout file that holds the arrangement.
+var SaveCurrentDesignLayoutResult = Type("SaveCurrentDesignLayoutResult", func() {
+	Description("The diagram/layout.json that now holds the arrangement. The user commits it.")
+	Attribute("view_layout_digest", String, "Digest of the arrangement the file now has for view_key, as in view_layout_digests of a snapshot that shows it.", layoutDigestPattern)
+	Required("view_layout_digest")
+})
+
+// viewLayoutAttributes declares the arrangement of one C4 view as the diagram
+// viewer reports it.
+func viewLayoutAttributes() {
 	Attribute("view_key", String, "C4 view key.", func() { MinLength(1) })
 	Attribute("view_layout_json", String, "JSON-serialized ViewLayout object for view_key (element coordinates, edge bend points, and deleted flags) as reported by ModelViewer onSaveLayout.", func() {
 		MinLength(2)
 		MaxLength(1048576)
 	})
-	Required("view_key", "view_layout_json")
-})
+}
 
-// SaveDiagramLayoutResult returns the updated merged layout JSON.
-var SaveDiagramLayoutResult = Type("SaveDiagramLayoutResult", func() {
-	Description("Updated diagram layout JSON after saving element coordinates, edge bend points, and deleted flags.")
-	Attribute("layout_json", String, "Serialized layout map keyed by viewKey -> elementKey.")
-	Attribute("baseline_layout_dirty", Boolean, "True when baseline_layout.json holds unwritten repository HEAD layout changes.")
-	Required("layout_json", "baseline_layout_dirty")
-})
-
-// WriteBaselineLayoutResult reports writing baseline_layout.json to diagram/layout.json.
-var WriteBaselineLayoutResult = Type("WriteBaselineLayoutResult", func() {
-	Description("Outcome of writing baseline_layout.json into diagram/layout.json in a clean working tree.")
-	Attribute("path", String, "Written repository-relative file path (diagram/layout.json).")
-	Attribute("baseline_layout_dirty", Boolean, "False once written cleanly.")
-	Required("path", "baseline_layout_dirty")
-})
+// layoutDigestPattern accepts one lowercase SHA-256 digest.
+func layoutDigestPattern() {
+	Pattern("^[0-9a-f]{64}$")
+}
 
 // studioMethods declares the System Studio HTTP and MCP endpoints on Service("highbay").
 func studioMethods() {
@@ -944,11 +965,11 @@ func studioMethods() {
 	})
 
 	Method("save_diagram_layout", func() {
-		Description("Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.")
+		Description("Save the arrangement of one of a Change Card's diagrams on the card. Merging the change writes it to diagram/layout.json.")
 		Payload(SaveDiagramLayoutPayload)
 		Result(SaveDiagramLayoutResult)
-		Error("not_found", ErrorResult, "change_id was provided, but no Change Card exists with that ID.")
-		Error("unprocessable", ErrorResult, "view_key or ViewLayout entries (coordinates, bend points, or deleted flags) are invalid.")
+		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
+		Error("unprocessable", ErrorResult, "view_key or ViewLayout entries (coordinates, bend points, or deleted flags) are invalid, or the card's layouts alone would be too large for a diagram/layout.json that Highbay can read.")
 		HTTP(func() {
 			POST("/studio/layout")
 			Response(StatusOK)
@@ -957,15 +978,18 @@ func studioMethods() {
 		})
 	})
 
-	Method("write_baseline_layout", func() {
-		Description("Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.")
-		Result(WriteBaselineLayoutResult)
-		Error("dirty_worktree", ErrorResult, "Commit or stash tracked working-tree changes, or finish or abort the Git operation already in progress, before writing diagram/layout.json.")
-		Error("unprocessable", ErrorResult, "No unwritten baseline layout changes exist or diagram/layout.json cannot be written.")
+	Method("save_current_design_layout", func() {
+		Description("Replace the whole arrangement of one Current design diagram in diagram/layout.json in the project folder, keeping the arrangements of other diagrams. An element or call that the request leaves out has no saved arrangement afterwards. Nothing is written unless the checked-out commit and the layout file are still the ones the user was shown. Highbay does not commit the file.")
+		Payload(SaveCurrentDesignLayoutPayload)
+		Result(SaveCurrentDesignLayoutResult)
+		Error("conflict", ErrorResult, "The checked-out commit or diagram/layout.json is no longer the one the user was shown. The message names the file with another program's version when that version is not at diagram/layout.json. Reload Current design before saving again.")
+		Error("working_copy_busy", ErrorResult, "A Git merge, rebase, cherry-pick or revert is in progress, or Highbay is updating the project folder. Save again when it finishes.")
+		Error("unprocessable", ErrorResult, "The arrangement is invalid, diagram/layout.json would become larger than Highbay can read, or the file is deleted but still tracked, ignored by Git, or not a regular file.")
 		HTTP(func() {
-			POST("/studio/layout/write")
+			POST("/studio/layout/current")
 			Response(StatusOK)
-			Response("dirty_worktree", StatusConflict)
+			Response("conflict", StatusConflict)
+			Response("working_copy_busy", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
 		})
 	})

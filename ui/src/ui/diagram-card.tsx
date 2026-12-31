@@ -11,6 +11,7 @@ import {
   collectServiceCallers, keepSelectionVisibleAboveSheet, summarizeProposalChanges,
   type DiagramSnapshot, type DiffMarkKind, type SelectionRecord,
 } from "./diagram-card-data";
+import { isBehindDialog } from "./dialog";
 import { Icon } from "./icon";
 import { usePresence } from "./motion";
 import { Badge, Button, LinkButton } from "./primitives";
@@ -141,7 +142,7 @@ export function DiagramSelectionCard({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== "Escape") return;
+      if (event.defaultPrevented || event.key !== "Escape" || isBehindDialog(stageRef.current)) return;
       event.preventDefault();
       dismissRef.current();
     };

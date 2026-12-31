@@ -22513,7 +22513,7 @@ paths:
             tags:
                 - highbay
             summary: save_diagram_layout highbay
-            description: Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.
+            description: Save the arrangement of one of a Change Card's diagrams on the card. Merging the change writes it to diagram/layout.json.
             operationId: highbay#save_diagram_layout
             requestBody:
                 description: Request body for save_diagram_layout.
@@ -22523,7 +22523,7 @@ paths:
                         schema:
                             $ref: '#/components/schemas/SaveDiagramLayoutPayload'
                         example:
-                            change_id: Voluptas quod quis laborum praesentium repellat qui.
+                            change_id: x99
                             view_key: o
                             view_layout_json: ldl
             responses:
@@ -22534,7 +22534,6 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SaveDiagramLayoutResult'
                             example:
-                                baseline_layout_dirty: true
                                 layout_json: Dolores sit qui adipisci.
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -22550,7 +22549,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "404":
-                    description: 'not_found: change_id was provided, but no Change Card exists with that ID.'
+                    description: 'not_found: No Change Card exists with this change_id.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -22563,7 +22562,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: view_key or ViewLayout entries (coordinates, bend points, or deleted flags) are invalid.'
+                    description: 'unprocessable: view_key or ViewLayout entries (coordinates, bend points, or deleted flags) are invalid, or the card''s layouts alone would be too large for a diagram/layout.json that Highbay can read.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -22575,23 +22574,34 @@ paths:
                                 name: unprocessable
                                 temporary: false
                                 timeout: false
-    /studio/layout/write:
+    /studio/layout/current:
         post:
             tags:
                 - highbay
-            summary: write_baseline_layout highbay
-            description: Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.
-            operationId: highbay#write_baseline_layout
+            summary: save_current_design_layout highbay
+            description: Replace the whole arrangement of one Current design diagram in diagram/layout.json in the project folder, keeping the arrangements of other diagrams. An element or call that the request leaves out has no saved arrangement afterwards. Nothing is written unless the checked-out commit and the layout file are still the ones the user was shown. Highbay does not commit the file.
+            operationId: highbay#save_current_design_layout
+            requestBody:
+                description: Request body for save_current_design_layout.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SaveCurrentDesignLayoutPayload'
+                        example:
+                            head_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            layout_digest: 75ba47d7188a71b57879608224cd92e662214ee0f43f7521354dc86c2cb902dd
+                            view_key: e
+                            view_layout_json: wdq
             responses:
                 "200":
                     description: OK response.
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/WriteBaselineLayoutResult'
+                                $ref: '#/components/schemas/SaveCurrentDesignLayoutResult'
                             example:
-                                baseline_layout_dirty: false
-                                path: Enim eveniet laborum.
+                                view_layout_digest: 732c3b6281c3e44e1d7b84ef9e7e7299c5afb76a63b60857526dbef26f867974
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -22606,20 +22616,33 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'dirty_worktree: Commit or stash tracked working-tree changes, or finish or abort the Git operation already in progress, before writing diagram/layout.json.'
+                    description: |-
+                        conflict: The checked-out commit or diagram/layout.json is no longer the one the user was shown. The message names the file with another program's version when that version is not at diagram/layout.json. Reload Current design before saving again.
+
+                        working_copy_busy: A Git merge, rebase, cherry-pick or revert is in progress, or Highbay is updating the project folder. Save again when it finishes.
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: dirty_worktree
-                                temporary: false
-                                timeout: false
+                            examples:
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
+                                working_copy_busy:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: working_copy_busy
+                                        temporary: false
+                                        timeout: false
                 "422":
-                    description: 'unprocessable: No unwritten baseline layout changes exist or diagram/layout.json cannot be written.'
+                    description: 'unprocessable: The arrangement is invalid, diagram/layout.json would become larger than Highbay can read, or the file is deleted but still tracked, ignored by Git, or not a regular file.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -22818,7 +22841,6 @@ paths:
                                       state:
                                         agreed_revision: 28v
                                         kind: agreed
-                                baseline_layout_dirty: true
                                 change_id: Est saepe nulla vitae sit.
                                 changes:
                                     - after: g
@@ -24749,6 +24771,7 @@ paths:
                                       view_key: "1"
                                     - title: Consequatur vel voluptates aut.
                                       view_key: "1"
+                                layout_digest: 20252410f89a1dc4675c73239d549d879d9e15dcdba7e0acc003d30129725fdc
                                 layout_json: Aspernatur suscipit suscipit.
                                 model_json: Ut commodi vitae itaque.
                                 new_service_code:
@@ -26095,6 +26118,8 @@ paths:
                                           unbound: false
                                           value_summary: Qui in vitae facere.
                                       tick_index: 8637109031203824044
+                                view_layout_digests:
+                                    Amet ex exercitationem voluptatibus sed.: 4d96751373fdd08e3f793b625a54754d15561c99ff91542b83d557477bda247f
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -48352,7 +48377,7 @@ components:
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 layout_version:
                     type: string
-                    description: Version of the project's working-tree diagram layout and any saved overlay.
+                    description: Changes when the project's diagram/layout.json may have changed. It tells the page to read Current design again and does not identify the file's content.
                     example: Magnam qui libero.
                 verified:
                     type: boolean
@@ -60907,13 +60932,62 @@ components:
             required:
                 - op_id
                 - progress
+        SaveCurrentDesignLayoutPayload:
+            type: object
+            properties:
+                head_commit:
+                    type: string
+                    description: head_commit of the snapshot the user arranged.
+                    example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                layout_digest:
+                    type: string
+                    description: layout_digest of the same snapshot.
+                    example: 75ba47d7188a71b57879608224cd92e662214ee0f43f7521354dc86c2cb902dd
+                    pattern: ^[0-9a-f]{64}$
+                view_key:
+                    type: string
+                    description: C4 view key.
+                    example: e
+                    minLength: 1
+                view_layout_json:
+                    type: string
+                    description: JSON-serialized ViewLayout object for view_key (element coordinates, edge bend points, and deleted flags) as reported by ModelViewer onSaveLayout.
+                    example: wdq
+                    minLength: 2
+                    maxLength: 1048576
+            description: Request body for save_current_design_layout.
+            example:
+                head_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                layout_digest: 75ba47d7188a71b57879608224cd92e662214ee0f43f7521354dc86c2cb902dd
+                view_key: e
+                view_layout_json: wdq
+            required:
+                - head_commit
+                - layout_digest
+                - view_key
+                - view_layout_json
+        SaveCurrentDesignLayoutResult:
+            type: object
+            properties:
+                view_layout_digest:
+                    type: string
+                    description: Digest of the arrangement the file now has for view_key, as in view_layout_digests of a snapshot that shows it.
+                    example: 732c3b6281c3e44e1d7b84ef9e7e7299c5afb76a63b60857526dbef26f867974
+                    pattern: ^[0-9a-f]{64}$
+            description: The diagram/layout.json that now holds the arrangement. The user commits it.
+            example:
+                view_layout_digest: 732c3b6281c3e44e1d7b84ef9e7e7299c5afb76a63b60857526dbef26f867974
+            required:
+                - view_layout_digest
         SaveDiagramLayoutPayload:
             type: object
             properties:
                 change_id:
                     type: string
-                    description: Optional Change Card ID; omit when modifying layout on repository HEAD.
-                    example: Voluptas quod quis laborum praesentium repellat qui.
+                    description: Change Card that keeps the arrangement.
+                    example: x99
+                    minLength: 1
                 view_key:
                     type: string
                     description: C4 view key.
@@ -60927,30 +61001,25 @@ components:
                     maxLength: 1048576
             description: Request body for save_diagram_layout.
             example:
-                change_id: Voluptas quod quis laborum praesentium repellat qui.
+                change_id: x99
                 view_key: o
                 view_layout_json: ldl
             required:
+                - change_id
                 - view_key
                 - view_layout_json
         SaveDiagramLayoutResult:
             type: object
             properties:
-                baseline_layout_dirty:
-                    type: boolean
-                    description: True when baseline_layout.json holds unwritten repository HEAD layout changes.
-                    example: true
                 layout_json:
                     type: string
                     description: Serialized layout map keyed by viewKey -> elementKey.
                     example: Dolores sit qui adipisci.
-            description: Updated diagram layout JSON after saving element coordinates, edge bend points, and deleted flags.
+            description: The project's diagram layout with the Change Card's saved arrangements merged over it.
             example:
-                baseline_layout_dirty: true
                 layout_json: Dolores sit qui adipisci.
             required:
                 - layout_json
-                - baseline_layout_dirty
         SavedAgentChoice:
             type: object
             properties:
@@ -70608,10 +70677,6 @@ components:
                           state:
                             agreed_revision: 28v
                             kind: agreed
-                baseline_layout_dirty:
-                    type: boolean
-                    description: True when viewing repository_head with unsaved drags in baseline_layout.json ready to write to diagram/layout.json.
-                    example: true
                 change_id:
                     type: string
                     description: Bound Change Card ID when subject_kind is proposal or confirmed.
@@ -72604,6 +72669,11 @@ components:
                           view_key: "1"
                         - title: Consequatur vel voluptates aut.
                           view_key: "1"
+                layout_digest:
+                    type: string
+                    description: SHA-256 digest of the exact project diagram/layout.json bytes in layout_json, or of their absence. save_current_design_layout accepts an arrangement of these diagrams only while the file still matches it. Present with head_commit when subject_kind is repository_head.
+                    example: 20252410f89a1dc4675c73239d549d879d9e15dcdba7e0acc003d30129725fdc
+                    pattern: ^[0-9a-f]{64}$
                 layout_json:
                     type: string
                     description: Merged diagram layout JSON string keyed by viewKey -> elementKey.
@@ -74019,6 +74089,15 @@ components:
                               unbound: false
                               value_summary: Qui in vitae facere.
                           tick_index: 8637109031203824044
+                view_layout_digests:
+                    type: object
+                    description: Digest of each saved arrangement in layout_json, by view key. A view that is not listed has no saved arrangement. Present with layout_digest when at least one view has one.
+                    example:
+                        Amet ex exercitationem voluptatibus sed.: 4d96751373fdd08e3f793b625a54754d15561c99ff91542b83d557477bda247f
+                    additionalProperties:
+                        type: string
+                        example: 4d96751373fdd08e3f793b625a54754d15561c99ff91542b83d557477bda247f
+                        pattern: ^[0-9a-f]{64}$
             description: Complete System Studio snapshot for repository HEAD, an active Change Card revision, or a waiting proposed revision.
             example:
                 agreed_predecessors:
@@ -74083,7 +74162,6 @@ components:
                       state:
                         agreed_revision: 28v
                         kind: agreed
-                baseline_layout_dirty: true
                 change_id: Est saepe nulla vitae sit.
                 changes:
                     - after: g
@@ -76014,6 +76092,7 @@ components:
                       view_key: "1"
                     - title: Consequatur vel voluptates aut.
                       view_key: "1"
+                layout_digest: 20252410f89a1dc4675c73239d549d879d9e15dcdba7e0acc003d30129725fdc
                 layout_json: Aspernatur suscipit suscipit.
                 model_json: Ut commodi vitae itaque.
                 new_service_code:
@@ -77360,6 +77439,8 @@ components:
                           unbound: false
                           value_summary: Qui in vitae facere.
                       tick_index: 8637109031203824044
+                view_layout_digests:
+                    Amet ex exercitationem voluptatibus sed.: 4d96751373fdd08e3f793b625a54754d15561c99ff91542b83d557477bda247f
             required:
                 - subject_kind
                 - based_on
@@ -77373,7 +77454,6 @@ components:
                 - landscape_views
                 - services_views
                 - layout_json
-                - baseline_layout_dirty
                 - areas
                 - flows
                 - proposal_flow_keys
@@ -92192,24 +92272,6 @@ components:
             required:
                 - target_id
                 - review_id
-        WriteBaselineLayoutResult:
-            type: object
-            properties:
-                baseline_layout_dirty:
-                    type: boolean
-                    description: False once written cleanly.
-                    example: false
-                path:
-                    type: string
-                    description: Written repository-relative file path (diagram/layout.json).
-                    example: Enim eveniet laborum.
-            description: Outcome of writing baseline_layout.json into diagram/layout.json in a clean working tree.
-            example:
-                baseline_layout_dirty: false
-                path: Enim eveniet laborum.
-            required:
-                - path
-                - baseline_layout_dirty
 tags:
     - name: project
       description: Owns one local project's server identity, agent credentials, self-update lifecycle, and origin-scoped browser session. Management credentials last for one listening server and never authorize application decisions; besides this service, they may only hand over the model provider request settings of the shell running highbay (the highbay service's hand_over_model_settings). This service is not exposed as agent tools.

@@ -461,6 +461,31 @@
   line-height: 1.45;
   color: var(--muted);
 }
+/* When Highbay can't merge a result, trying again and finding its commits are
+   separate actions, so each has its own space. */
+.verification-destination[data-refused="true"] > .ui-link-button {
+  display: block;
+  margin-block-start: var(--s2);
+}
+.merge-review-status[data-refused="true"] + .ui-button {
+  margin-block-start: var(--s3);
+}
+.merge-review-commits {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+  padding-block-start: var(--s3);
+  border-block-start: 1px solid var(--border);
+}
+.merge-review-commits > p {
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.dp-body > .merge-review-commits {
+  margin-block-start: var(--s4);
+}
+
 .verification-destination small {
   display: block;
   color: var(--faint);

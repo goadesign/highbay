@@ -811,7 +811,7 @@ func (fixture runningDesignPageFixture) GetWorkspace(ctx context.Context) (*genh
 }
 
 // layoutPageFixture supplies a Model view without running the design compiler.
-// The real control plane still owns Git, layout staging, and the clean-tree check.
+// The real control plane still owns Git and layout persistence.
 type layoutPageFixture struct{ *ControlPlane }
 
 func (fixture layoutPageFixture) GetStudioSnapshot(
@@ -825,8 +825,8 @@ func (fixture layoutPageFixture) GetStudioSnapshot(
 	return snapshot, nil
 }
 
-// TestViewsPageRetriesLayoutWrite reopens a staged layout after the real Git
-// dirty-worktree refusal and writes it once the tracked file is restored.
+// TestViewsPageRetriesLayoutWrite reopens an unsaved layout draft after the real
+// Git merge-in-progress refusal and writes diagram/layout.json once it ends.
 func TestViewsPageRetriesLayoutWrite(t *testing.T) {
 	t.Parallel()
 	workspace := t.TempDir()
@@ -834,30 +834,33 @@ func TestViewsPageRetriesLayoutWrite(t *testing.T) {
 	require.NoError(t, os.WriteFile(readme, []byte("# Layout fixture\n"), 0o600))
 	ensureBuildFixtureRepository(t, workspace)
 	head := strings.TrimSpace(productionBuildGit(t, workspace, "rev-parse", "HEAD"))
-	require.NoError(t, os.WriteFile(readme, []byte("# Unsaved README edit\n"), 0o600))
+	mergeHead := filepath.Join(workspace, ".git", "MERGE_HEAD")
+	require.NoError(t, os.WriteFile(mergeHead, []byte(head+"\n"), 0o600))
 	cp := pageControlPlane(t, Options{WorkspaceDir: workspace, Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
 	ps := startPageServer(t, layoutPageFixture{cp})
-	ps.act("restore-readme", func() {
-		assert.NoError(t, os.WriteFile(readme, []byte("# Layout fixture\n"), 0o600))
+	ps.act("finish-merge", func() {
+		assert.NoError(t, os.Remove(mergeHead))
 	})
 	runPageScript(t, ps, map[string]any{"head": head}, `
 const search = "?view=architecture";
-const key = "highbay." + input.draftScope + ".diagram-layout:" + JSON.stringify([input.head, "containers"]);
+const key = "highbay." + input.draftScope + ".diagram-layout-v2:" + JSON.stringify([input.head, "containers", "unsaved-1"]);
+const draft = JSON.stringify({ baseDigest: "", layout: '{"intake":{"x":140,"y":280}}', changedAt: 1 });
 const page = await openPage(origin, { link: input.link, search, storage: {
-  length: 1, key: () => key, getItem: () => '{"intake":{"x":140,"y":280}}',
+  length: 1, key: () => key, getItem: () => draft,
 } });
 const save = async (tab) => await until(() => tab.$$("main button").find((entry) => entry.textContent.trim() === "Save layout"),
   "the diagram's pending arrangement was unavailable");
-expect(page.sent("POST", "/studio/layout").length === 0, "opening architecture wrote the layout");
+expect(page.sent("POST", "/studio/layout/current").length === 0, "opening architecture wrote the layout");
 (await save(page)).click();
-await until(() => page.text('[role="alert"]').includes("before writing diagram/layout.json"), "the dirty worktree refusal was not shown");
-expect(page.sent("POST", "/studio/layout").length === 1, "the first save did not stage the view");
+await until(() => page.text('[role="alert"]').includes("The layout was not saved: a merge, rebase or other Git operation is in progress"), "the working_copy_busy refusal was not shown");
+expect(page.sent("POST", "/studio/layout/current").length === 1, "the first save did not call save_current_design_layout");
+expect(page.win.localStorage.getItem(key) === draft, "the refusal did not keep the browser draft");
 const reopened = await openPage(origin, { search, storage: page.win.localStorage });
-await control(origin, "act", { key: "restore-readme" });
+await control(origin, "act", { key: "finish-merge" });
 (await save(reopened)).click();
 await until(() => reopened.text("#highbay-workspace-status").includes("Saved diagram/layout.json."), "the retry did not finish");
-expect(reopened.sent("POST", "/studio/layout/write").length === 1, "retry did not write the staged arrangement");
-expect(reopened.sent("POST", "/studio/layout").length === 0, "retry staged the same arrangement again");
+expect(reopened.sent("POST", "/studio/layout/current").length === 1, "retry did not write the layout");
+await until(() => reopened.win.localStorage.getItem(key) === null, "the saved arrangement stayed in the browser as unsaved");
 reopened.close();
 page.close();
 `)
