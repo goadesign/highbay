@@ -4,12 +4,12 @@ import React, { useContext, useEffect, useId, useMemo, useRef, useState } from "
 import { writeClipboardText } from "./clipboard-recovery";
 import { ProjectChannelAudience } from "./project-channel-audience";
 import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion } from "../domain/corrections";
-import { canSubmitDesignNote, designNoteDeciding, designNoteGuardWords } from "../domain/design-note";
+import { canSubmitDesignNote, designNoteAtRiskTexts, designNoteDeciding, designNoteGuardWords } from "../domain/design-note";
 import {
   parsePendingAttemptKey, readDesignNoteWords, removePendingAttemptKeyIfUnchanged, type PendingDesignNoteAttempt,
 } from "../domain/design-note-storage";
 import type { DecisionSubmission } from "../types";
-import type { UnbackedDesignNoteSend } from "../workspace-route";
+import type { DesignNoteCloseGuardState, UnbackedDesignNoteSend } from "../workspace-route";
 import { ModalDialog } from "./dialog";
 import { Icon } from "./icon";
 import { Badge, Button, LinkButton, Textarea, type ActionAvailability } from "./primitives";
@@ -83,12 +83,8 @@ export interface RowRequestProps {
   errorHint?: string;
   // saveNotice warns when storage diverged, failed, or holds a retired legacy retry ID.
   saveNotice?: string;
-  // closingUnsaved protects visible words that aren't saved in browser storage on Cancel/Escape or switch.
-  closingUnsaved?: boolean;
-  // closingDraftUnsaved reports whether visible draft words are also unsaved alongside unconfirmed copies.
-  closingDraftUnsaved?: boolean;
-  // switchingUnsaved adapts the close guard copy when the person clicked another editor target.
-  switchingUnsaved?: boolean;
+  // closeGuard protects visible words or unconfirmed tab copies on close/switch.
+  closeGuard?: DesignNoteCloseGuardState;
   // closePromptTick refocuses Keep editing when another close, switch, or unbacked-send prompt fires.
   closePromptTick?: number;
   // pendingAttempts holds unresolved durable and in-tab-only idempotent requests for this address.
@@ -104,29 +100,43 @@ export interface RowRequestProps {
   onCancelUnbacked?: () => void;
 }
 
-// DesignNoteCloseGuard lets the person copy text or confirm closing or
-// switching without touching another tab's saved draft in browser storage.
+// DesignNoteCloseGuard shows every at-risk text not already visible above it
+// and lets the person copy that exact text or confirm closing/switching
+// without touching browser-saved copies.
 export function DesignNoteCloseGuard({
-  words, switching, unconfirmedCount = 0, unsavedDraft, isCorrection, focusKey, onKeep, onDiscardClose,
+  words, pendingAttempts, closeGuard, isCorrection, showAllAtRisk, staleSource, safeButtonRef, focusKey, onKeep, onDiscardClose,
 }: {
   words: string;
-  switching?: boolean;
-  unconfirmedCount?: number;
-  unsavedDraft?: boolean;
+  pendingAttempts?: readonly PendingDesignNoteAttempt[];
+  closeGuard: DesignNoteCloseGuardState;
   isCorrection?: boolean;
+  // showAllAtRisk renders every at-risk text when no editor textarea is shown above the guard.
+  showAllAtRisk?: boolean;
+  // staleSource switches Keep editing to Cancel when the original editor is gone/superseded.
+  staleSource?: boolean;
+  safeButtonRef?: React.RefObject<HTMLButtonElement | null>;
   focusKey?: number;
   onKeep: () => void;
   onDiscardClose: () => void;
 }) {
   const [copyStatus, setCopyStatus] = useState<{ words: string; message: string }>();
-  const keepButton = useRef<HTMLButtonElement | null>(null);
+  const fallbackSafeButton = useRef<HTMLButtonElement | null>(null);
+  const safeButton = safeButtonRef ?? fallbackSafeButton;
   useEffect(() => {
-    keepButton.current?.focus();
-    keepButton.current?.scrollIntoView?.({ block: "nearest" });
-  }, [focusKey]);
-  async function copyUnsent() {
-    const copied = await writeClipboardText(words);
-    setCopyStatus({ words, message: copied ? "Copied." : "Couldn’t copy. Select and copy the text above." });
+    safeButton.current?.focus();
+    safeButton.current?.scrollIntoView?.({ block: "nearest" });
+  }, [focusKey, safeButton]);
+  const switching = closeGuard.pendingOpen !== undefined;
+  const shownUnbacked = new Set(closeGuard.loss.unbackedIDs);
+  const unconfirmed = (pendingAttempts ?? []).filter((attempt) => shownUnbacked.has(attempt.id));
+  const unconfirmedCount = unconfirmed.length;
+  const atRiskTexts = designNoteAtRiskTexts(words, unconfirmed, closeGuard.loss.draftAtRisk);
+  const copyWords = designNoteGuardWords(words, unconfirmed, closeGuard.loss.draftAtRisk);
+  const quotedTexts = showAllAtRisk ? atRiskTexts : atRiskTexts.filter((text) => text !== words);
+  const extraUnsavedDraft = closeGuard.loss.draftAtRisk && words !== "" && !unconfirmed.some((attempt) => attempt.words === words);
+  async function copyAtRisk() {
+    const copied = await writeClipboardText(copyWords);
+    setCopyStatus({ words: copyWords, message: copied ? "Copied." : "Couldn’t copy. Select and copy the text above." });
   }
   const verb = switching ? "Switching" : "Closing";
   const noun = isCorrection ? "correction" : "request";
@@ -135,29 +145,40 @@ export function DesignNoteCloseGuard({
   const many = unconfirmedCount > 1;
   return (
     <>
+      {quotedTexts.map((text, index) => (
+        <blockquote key={`${index}:${text.slice(0, 24)}`} className="row-request-pending-quote">{text}</blockquote>
+      ))}
       <p className="row-request-help" role="status">
         {unconfirmedCount > 0 ? (
           <>
             <strong>
               Highbay couldn’t confirm {many ? `${unconfirmedCount} ${plural}` : `your ${noun}`}
-              {unsavedDraft ? ", and your current draft isn’t saved in this browser." : "."}
+              {staleSource ? ", and that earlier item is no longer editable."
+                : extraUnsavedDraft ? ", and your current draft isn’t saved in this browser." : "."}
             </strong>{" "}
-            {verb} discards {unsavedDraft ? "your unsaved draft and " : ""}{many ? "their copies" : "the copy"} in this tab.{" "}
-            It won’t cancel {many ? `${plural}` : `a ${noun}`} already received. Check {where} before sending again.
+            {verb} discards {extraUnsavedDraft ? "your unsaved draft and " : ""}{many ? "their copies" : "the copy"} in this tab.{" "}
+            It won’t cancel {many ? plural : `a ${noun}`} already received. Check {where} before sending again.
           </>
         ) : (
-          <><strong>These words aren’t saved in this browser.</strong> Copy them before {switching ? "switching" : "closing"}.</>
+          <>
+            <strong>
+              These words aren’t saved in this browser{staleSource ? ", and that earlier item is no longer editable." : "."}
+            </strong>{" "}
+            Copy them before {switching ? "switching" : "closing"}.
+          </>
         )}
       </p>
       <div className="row-request-actions">
-        <Button ref={keepButton} variant="secondary" type="button" onClick={onKeep}>Keep editing</Button>
-        {words === "" ? null : <Button variant="secondary" type="button" onClick={() => void copyUnsent()}>Copy text</Button>}
+        <Button ref={safeButton} variant="secondary" type="button" onClick={onKeep}>
+          {staleSource ? "Cancel" : "Keep editing"}
+        </Button>
+        {copyWords === "" ? null : <Button variant="secondary" type="button" onClick={() => void copyAtRisk()}>Copy text</Button>}
         <Button variant="ghost" type="button" onClick={onDiscardClose}>
           {unconfirmedCount > 0
             ? (switching ? "Switch and discard" : "Close and discard")
             : (switching ? "Switch without saving" : "Close without saving")}
         </Button>
-        {copyStatus?.words === words ? <span role="status">{copyStatus.message}</span> : null}
+        {copyStatus?.words === copyWords ? <span role="status">{copyStatus.message}</span> : null}
       </div>
     </>
   );
@@ -320,7 +341,7 @@ export function EarlierCorrectionDrafts({
 // RowRequest renders DDD's inline request box directly beneath a clicked row.
 export function RowRequest({
   words, help,
-  intent, saving, availability, error, errorHint, saveNotice, closingUnsaved, closingDraftUnsaved, switchingUnsaved, closePromptTick,
+  intent, saving, availability, error, errorHint, saveNotice, closeGuard, closePromptTick,
   pendingAttempts, unbackedConfirm, onWords, onCancel, onSend, onRetryAttempt, onDismissAttempt, onSendUnbacked, onCancelUnbacked,
 }: RowRequestProps) {
   const fieldID = useId();
@@ -332,13 +353,12 @@ export function RowRequest({
   const [showMorePending, setShowMorePending] = useState(false);
   // A page from an earlier build keeps the words and sends nothing until Reload.
   const writes = workspaceWriteAvailability(availability, useContext(WorkspaceReloadContext) !== undefined);
-  const deciding = designNoteDeciding({ closingUnsaved, unbackedConfirm });
+  const deciding = designNoteDeciding({ closeGuard, unbackedConfirm });
   const canSend = canSubmitDesignNote({
-    words, saving, available: writes === "available", closingUnsaved, unbackedConfirm,
+    words, saving, available: writes === "available", closeGuard, unbackedConfirm,
   });
   const isCorrection = intent === "correction" || intent === "replacement";
   const otherPendingAttempts = (pendingAttempts ?? []).filter((attempt) => attempt.words !== words);
-  const unconfirmedCount = pendingAttempts?.filter((attempt) => !attempt.durable).length ?? 0;
   const guidance = intent === "request"
     ? `${help === undefined ? "" : help + " "}If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.`
     : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
@@ -362,7 +382,10 @@ export function RowRequest({
         if (event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();
-          if (unbackedConfirm !== undefined) {
+          if (closeGuard !== undefined) {
+            onCancel("keep");
+            textareaRef.current?.focus({ preventScroll: true });
+          } else if (unbackedConfirm !== undefined) {
             onCancelUnbacked?.();
             textareaRef.current?.focus({ preventScroll: true });
           } else if (!saving) onCancel();
@@ -403,12 +426,11 @@ export function RowRequest({
           {canSend && errorHint !== undefined ? `${error} ${errorHint}` : error}
         </p>
       )}
-      {closingUnsaved ? (
+      {closeGuard !== undefined ? (
         <DesignNoteCloseGuard
-          words={designNoteGuardWords(words, pendingAttempts)}
-          switching={switchingUnsaved}
-          unconfirmedCount={unconfirmedCount}
-          unsavedDraft={closingDraftUnsaved}
+          words={words}
+          pendingAttempts={pendingAttempts}
+          closeGuard={closeGuard}
           isCorrection={isCorrection}
           focusKey={closePromptTick}
           onKeep={() => {

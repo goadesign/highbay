@@ -38,6 +38,10 @@ export function ProposalPreview({
   detailPane?: React.ReactNode;
 }) {
   const [picked, setPicked] = useState<{ flowKey: string; exampleKey?: string } | undefined>(() => {
+    for (const item of flows) {
+      const openExample = item.examples.find((entry) => correction?.isOpen(["example", item.key, entry.key]));
+      if (openExample !== undefined) return { flowKey: item.key, exampleKey: openExample.key };
+    }
     const href = returningProposalLink(readingKey);
     if (href === undefined) return undefined;
     const destination = addressFromURL(new URL(href).search);
@@ -290,7 +294,8 @@ export function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, o
   onToggleCorrection: (row: CorrectionRow) => void;
   renderCorrectionBox: (target: CorrectionTarget) => React.ReactNode | undefined;
 }) {
-  const [flowKey, setFlowKey] = useState<string>();
+  const [flowKey, setFlowKey] = useState<string | undefined>(() =>
+    flows.find((item) => item.steps.some((step) => isCorrectionOpen(["step", item.key, step.key])))?.key);
   const heading = useRef<HTMLHeadingElement>(null);
   // titles holds each listed flow's title button by flow key, because two
   // flows can render the same words ("Review · Returns" as a title, or as

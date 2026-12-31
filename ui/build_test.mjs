@@ -18070,6 +18070,45 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     r2Tab.dismissPendingDesignNoteAttempt(r2Tab.state.designNote.pendingAttempts.find((item) => item.id === r2SecondID));
     assert.equal(s.storage.has(pendingAttemptKey("original", r2Key, r2SecondID)), false, "subsequent Delete saved copy removes it cleanly");
     assert.equal(r2Tab.state.designNote.error, null, "successful delete clears prior delete error");
+
+    // Clicking Discard local copy (durable:false) must NEVER delete from browser
+    // storage even if storage access resumed immediately before the click.
+    const sScope = freshScenario();
+    const tabA = sScope.controller();
+    const tabB = sScope.controller();
+    const scopeKey = sScope.open(tabA);
+    tabA.draftDesignNote("Shared durable W1");
+    sScope.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost" }));
+    await tabA.sendDesignNote();
+    const durableK1 = sScope.sent.at(-1).payload.idempotency_key;
+    assert.equal(sScope.storage.get(pendingAttemptKey("original", scopeKey, durableK1)), "Shared durable W1");
+    // Reads fail in Tab A -> edit to W2 and trigger an ordinary send while storage is blocked
+    // so pendingAttempts refreshes K1 as durable:false (Discard local copy).
+    sScope.setFailReads(true);
+    sScope.setFailWrites(true);
+    tabA.draftDesignNote("Tab A newer W2");
+    await tabA.sendDesignNote();
+    tabA.cancelUnbackedSend();
+    const displayedLocalK1 = tabA.state.designNote.pendingAttempts.find((item) => item.id === durableK1);
+    assert.equal(displayedLocalK1?.durable, false, "blocked refresh displays K1 as local-only (Discard local copy)");
+    // Storage access recovers right before the click (with no storage event!).
+    sScope.setFailReads(false);
+    sScope.setFailWrites(false);
+    tabA.dismissPendingDesignNoteAttempt(displayedLocalK1);
+    assert.equal(sScope.storage.get(pendingAttemptKey("original", scopeKey, durableK1)), "Shared durable W1",
+      "Discard local copy must never delete the browser-wide saved copy when storage resumes");
+    assert.equal(tabA.state.designNote.pendingAttempts.some((item) => item.id === durableK1 && item.durable), true,
+      "after Discard local copy under resumed storage, K1 re-derives as durable Delete saved copy");
+    assert.match(tabA.state.designNote.error ?? "", /saved copy is still in browser storage/i);
+    // Tab B reloads and still sees K1!
+    sScope.open(tabB);
+    assert.equal(tabB.state.designNote.pendingAttempts.some((item) => item.id === durableK1 && item.durable), true,
+      "Tab B still recovers K1 after reload");
+    // Now explicit Delete saved copy (durable:true) deletes K1 cleanly and clears the notice.
+    tabA.dismissPendingDesignNoteAttempt(tabA.state.designNote.pendingAttempts.find((item) => item.id === durableK1));
+    assert.equal(sScope.storage.has(pendingAttemptKey("original", scopeKey, durableK1)), false,
+      "explicit Delete saved copy deletes the shared browser copy");
+    assert.equal(tabA.state.designNote.error, null, "Delete saved copy clears the saved-copy notice");
   });
 
   await t.test("storage-blocked first send offers Cancel or Send anyway, protects in-tab retry, and never prompts questions", async () => {
@@ -18208,6 +18247,32 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     assert.deepEqual(structuredClone(mixTab.state.designNote.pendingAttempts.map((a) => a.id)), [kSaved],
       "reopening still shows durable K_saved and no dropped K_tab");
 
+    // Count-independent loss invariant: saved W2 + tab-only K1 opens guard
+    // authorizing only K1 discard; before confirm, K1 becomes readable in storage
+    // (unstored drops to 0) while W2 is replaced/removed in storage -> confirm
+    // must re-prompt instead of silently discarding the newly unsaved W2.
+    const sCount = freshScenario();
+    const cTab = sCount.controller();
+    const cKey = sCount.open(cTab);
+    cTab.draftDesignNote("Original K1 words");
+    sCount.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost" }));
+    await cTab.sendDesignNote();
+    const cK1 = sCount.sent.at(-1).payload.idempotency_key;
+    cTab.draftDesignNote("Saved draft W2");
+    assert.equal(sCount.storage.get(cKey), "Saved draft W2");
+    // Hide K1 from storage temporarily so guard opens with saved W2 + unstored K1.
+    sCount.storage.delete(pendingAttemptKey("original", cKey, cK1));
+    assert.equal(cTab.closeDesignNote(), false, "guard opens for unstored K1 while W2 is saved");
+    // Before confirm: K1 becomes readable again (unstored = []) AND W2 is replaced by another tab!
+    sCount.storage.set(pendingAttemptKey("original", cKey, cK1), "Original K1 words");
+    sCount.storage.set(cKey, "Peer tab replaced W2");
+    assert.equal(cTab.closeDesignNote("confirm"), false,
+      "confirm must re-prompt when W2 became unsaved even after unstored attempt count dropped to 0");
+    assert.equal(cTab.state.designNote?.words, "Saved draft W2", "newly unsaved W2 is preserved for copy/keep");
+    assert.equal(cTab.closeDesignNote("confirm"), true, "second confirm closes after person saw updated W2 loss");
+    assert.equal(sCount.storage.get(cKey), "Peer tab replaced W2", "confirm never touches peer tab saved draft");
+    assert.equal(sCount.storage.get(pendingAttemptKey("original", cKey, cK1)), "Original K1 words", "confirm never deletes durable K1");
+
     // Blocker #2: while Tab A's Send anyway prompt is open, Tab B sends the same
     // W with durable K2 and loses the reply; Tab A's Send anyway re-resolves K2.
     const s2 = freshScenario();
@@ -18311,7 +18376,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     assert.equal(t1.openDesignNote("orders", "Notify customers", replaceCtx, savedServerWords), true);
     assert.equal(t1.state.designNote.words, "Tab 1 edited replacement", "same-key reopen preserves unsaved replacement edits");
     assert.equal(t1.state.designNote.saveProblem, "changed");
-    assert.equal(t1.state.designNote.closingUnsaved, false, "same-key reopen returns cleanly to editing this note");
+    assert.equal(t1.state.designNote.closeGuard, undefined, "same-key reopen returns cleanly to editing this note");
     // Reopening loads Tab 2's saved browser draft; if overwritten externally, that loaded draft is protected.
     const t3 = sConflict.controller();
     sConflict.open(t3, replaceCtx, savedServerWords);
@@ -18651,9 +18716,7 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
       error: note.error,
       errorHint: note.errorHint,
       saveNotice: designNoteSaveNotice(note),
-      closingUnsaved: note.closingUnsaved,
-      closingDraftUnsaved: note.closingDraftUnsaved,
-      switchingUnsaved: note.pendingOpen !== undefined,
+      closeGuard: note.closeGuard,
       closePromptTick: note.closePromptTick,
       pendingAttempts: note.pendingAttempts,
       unbackedConfirm: note.unbackedConfirm,
@@ -18835,10 +18898,24 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
       companion.draftDesignNote("");
       React.act(() => button("Cancel").click());
       assert.match(host.textContent, /Highbay couldn’t confirm your request\. Closing discards the copy in this tab\. It won’t cancel a request already received\. Check History before sending again\./);
+      assert.match(host.textContent, /Row 2 edited wording W2/, "inline guard shows hidden unconfirmed text when textarea is empty");
       await React.act(async () => button("Copy text").click());
       assert.equal(copied.at(-1), "Row 2 edited wording W2",
         "Copy text copies the unbacked earlier request even after clearing the textarea");
+      // Escape while close guard is open returns cleanly to editing and focuses the textarea.
+      React.act(() => host.querySelector("form").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+      assert.equal(companion.state.designNote.closeGuard, undefined, "Escape in close guard cancels guard without discarding");
+      assert.equal(document.activeElement, host.querySelector("textarea"), "Escape in close guard restores textarea focus");
+      // When the visible draft IS saved in storage and only an earlier unbacked attempt is at risk,
+      // Copy text copies only the at-risk unbacked attempt (matching the loss being confirmed).
+      window.Storage.prototype.setItem = originalSetItem;
+      companion.draftDesignNote("Row 2 saved draft not at risk");
+      React.act(() => button("Cancel").click());
+      assert.match(host.textContent, /Highbay couldn’t confirm your request\. Closing discards the copy in this tab\./);
+      await React.act(async () => button("Copy text").click());
+      assert.equal(copied.at(-1), "Row 2 edited wording W2", "Copy text omits saved draft words that are not at risk");
       React.act(() => button("Keep editing").click());
+      window.Storage.prototype.setItem = () => { throw new Error("QuotaExceededError"); };
       // Second unbacked attempt covers plural copy + unsaved edits on switch.
       companion.draftDesignNote("Row 2 second unbacked W3b");
       await React.act(async () => { button("Send change request").click(); await Promise.resolve(); });
@@ -29513,7 +29590,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           };
           const noteAdoption = createAdoptionController({});
           const noteAgents = createAgentsController({ draftScope: "orders", render: () => {} });
-          const renderAsk = (actionAvailability) => React.act(() => modalRoot.render(React.createElement(WorkspaceOverlays, {
+          let modalNavigations = [];
+          const renderAsk = (actionAvailability, extra = {}) => React.act(() => modalRoot.render(React.createElement(WorkspaceOverlays, {
             address: { kind: "project" }, backgroundWork: [], stageAgents: [], working: new Set(),
             disabled: actionAvailability !== "available", actionAvailability, buildAvailability: actionAvailability,
             buildToPause: undefined, onClosePauseBuild: () => {}, setAside: undefined, setAsideOffers: [],
@@ -29527,7 +29605,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             },
             changes: [], buildStatus: undefined, serviceTitles: new Map(), singleServiceKey: undefined,
             adoption: noteAdoption, agents: noteAgents, companion: noteCompanion,
-            onNavigate: () => {}, onRender: () => {},
+            onNavigate: (dest) => { modalNavigations.push(dest); }, onRender: () => {},
+            ...extra,
           })));
           await renderAsk("available");
           let askDlg = dom.window.document.getElementById("workspace-design-note");
@@ -29568,7 +29647,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             key: "highbay.orders.design-note:orders",
             changeID: "chg-1", revision: "rev-1", subject: "Orders service",
             context: { kind: "inspection", position: { kind: "document", path: "docs/orders.md" } },
-            words: "Why split retries?", error: null, saveProblem: "changed", closingUnsaved: true,
+            words: "Why split retries?", initialWords: "", error: null, saveProblem: "changed",
+            closeGuard: { loss: { draftAtRisk: true, unbackedIDs: [] } },
           };
           await renderAsk("available");
           const guardedDlg = dom.window.document.getElementById("workspace-design-note");
@@ -29599,39 +29679,140 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           assert.equal(noteSends, sendsBeforeModalGuard + 1,
             "Keep editing in Ask the Architect modal restores deliberate Cmd+Enter send");
           // Switching from an inline unbacked send into Ask the Architect renders clear unconfirmed-request recovery copy.
-          noteCompanion.state.designNote = {
+          const liveCard = { change_id: "chg-1", request_revision: "rev-1" };
+          const contractsAddr = { kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: { kind: "contracts" } } };
+          const makeSwitchNote = (overrides = {}) => ({
             key: "highbay.orders.proposal-request:orders",
             changeID: "chg-1", subject: "Notify customers",
             context: { kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["scope"] },
             words: "", initialWords: "", error: "The Highbay server did not answer.",
             errorHint: "Keep this tab open to retry without creating a duplicate, or check History before sending from another tab.",
-            closingUnsaved: true, closingDraftUnsaved: false,
-            pendingAttempts: [{ id: "tab-only-1", words: "Unbacked inline request", durable: false }],
-            pendingOpen: {
-              changeID: "chg-1", subject: "Orders service", initialWords: "",
-              context: { kind: "inspection", revision: "rev-1", position: { kind: "document", file: "docs/orders.md" } },
+            closeGuard: {
+              loss: { draftAtRisk: false, unbackedIDs: ["tab-only-1"] },
+              pendingOpen: {
+                changeID: "chg-1", subject: "Orders service", initialWords: "",
+                context: { kind: "inspection", revision: "rev-1", position: { kind: "document", file: "docs/orders.md" } },
+              },
             },
-          };
-          await renderAsk("available");
+            pendingAttempts: [{ id: "tab-only-1", words: "Unbacked inline request", durable: false }],
+            ...overrides,
+          });
+          noteCompanion.state.designNote = makeSwitchNote();
+          await renderAsk("available", { address: contractsAddr, card: liveCard, changes: [liveCard] });
           const switchRetryDlg = dom.window.document.getElementById("workspace-design-note");
           assert.match(switchRetryDlg.textContent, /Unconfirmed request/);
           assert.match(switchRetryDlg.textContent, /Request on another view/);
+          assert.match(switchRetryDlg.textContent, /Unbacked inline request/, "modal shows the unconfirmed request text even when draft box is empty");
+          assert.equal(switchRetryDlg.querySelector("textarea"), null, "cross-view recovery modal does not render a second editable textarea");
           assert.match(switchRetryDlg.textContent, /The Highbay server did not answer\./, "meaningful error stays accessible in modal guard");
           assert.doesNotMatch(switchRetryDlg.textContent, /Keep this tab open to retry/, "modal guard omits repeated retry guidance");
           assert.match(switchRetryDlg.textContent, /Highbay couldn’t confirm your request\. Switching discards the copy in this tab\. It won’t cancel a request already received\. Check History before sending again\./);
           assert.equal(switchRetryDlg.querySelector("#workspace-design-note-audience"), null, "cross-view change-request guard hides Project channel audience notice");
           assert.ok(btnNamed(switchRetryDlg, "Copy text"), "modal switch guard offers Copy text even when textarea is empty");
           assert.ok(btnNamed(switchRetryDlg, "Switch and discard"), "modal switch guard uses Switch and discard");
+          assert.equal(dom.window.document.activeElement, btnNamed(switchRetryDlg, "Keep editing"),
+            "cross-view modal puts initial focus on safe Keep editing button, not subject quote");
+          // Reachable cross-view Keep editing navigates back to the original proposal view without sending.
+          modalNavigations = [];
+          await React.act(() => btnNamed(switchRetryDlg, "Keep editing").click());
+          assert.deepEqual(structuredClone(modalNavigations), [{ kind: "change", id: "chg-1", proposal: { revision: "rev-1" } }],
+            "cross-view Keep editing navigates back to the original proposal editor");
+          assert.equal(noteSends, sendsBeforeModalGuard + 1, "cross-view Keep editing never sends");
+          // Escape on a reachable cross-view guard also returns to the original editor without discarding or sending.
+          noteCompanion.state.designNote = makeSwitchNote();
+          modalNavigations = [];
+          await renderAsk("available", { address: contractsAddr, card: liveCard, changes: [liveCard] });
+          await React.act(() => {
+            dom.window.document.getElementById("workspace-design-note-form").dispatchEvent(
+              new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+          });
+          assert.deepEqual(structuredClone(modalNavigations), [{ kind: "change", id: "chg-1", proposal: { revision: "rev-1" } }],
+            "Escape on reachable cross-view guard returns to the original editor");
+          assert.equal(noteCompanion.state.designNote?.closeGuard, undefined);
+          // Stale revision: no dead navigation, Cancel + Escape stay on current view without discarding.
+          const newerCard = { change_id: "chg-1", request_revision: "rev-2" };
+          noteCompanion.state.designNote = makeSwitchNote();
+          modalNavigations = [];
+          await renderAsk("available", { address: contractsAddr, card: newerCard, changes: [newerCard] });
+          const staleDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.equal(btnNamed(staleDlg, "Keep editing"), undefined, "stale revision omits broken Keep editing");
+          assert.ok(btnNamed(staleDlg, "Cancel"), "stale revision offers safe Cancel exit");
+          assert.equal(dom.window.document.activeElement, btnNamed(staleDlg, "Cancel"),
+            "stale cross-view modal puts initial focus on safe Cancel button");
+          assert.match(staleDlg.textContent, /no longer editable/);
+          await React.act(() => {
+            dom.window.document.getElementById("workspace-design-note-form").dispatchEvent(
+              new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+          });
+          assert.deepEqual(structuredClone(modalNavigations), [], "Escape on stale revision never invents navigation");
+          assert.ok(noteCompanion.state.designNote !== null, "Escape on stale revision keeps unconfirmed copy recoverable");
+          assert.equal(noteCompanion.state.designNote.closeGuard, undefined, "Escape on stale revision closes guard cleanly");
+          // Focused decision view hides overview editors, so cross-view modal opens and Keep editing returns to overview.
+          noteCompanion.state.designNote = makeSwitchNote();
+          modalNavigations = [];
+          await renderAsk("available", {
+            address: { kind: "change", id: "chg-1", proposal: { revision: "rev-1", decision: "d1" } },
+            card: liveCard, changes: [liveCard],
+            selected: {
+              brief: { change_id: "chg-1" },
+              design: { revision: { request_revision: "rev-1" }, snapshot: { subject_kind: "proposal", flows: [{ key: "kept-flow", steps: [{ key: "s1", assumptions: [] }], examples: [] }] } },
+            },
+          });
+          const decisionGuardDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.ok(btnNamed(decisionGuardDlg, "Keep editing"), "focused decision view opens cross-view recovery modal");
+          await React.act(() => btnNamed(decisionGuardDlg, "Keep editing").click());
+          assert.deepEqual(structuredClone(modalNavigations), [{ kind: "change", id: "chg-1", proposal: { revision: "rev-1" } }],
+            "Keep editing from focused decision view returns to proposal overview");
+          // Step request returns directly to its WalkView step so the real step editor always mounts.
+          noteCompanion.state.designNote = makeSwitchNote({
+            context: { kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["step", "kept-flow", "s1"] },
+          });
+          modalNavigations = [];
+          await renderAsk("available", {
+            address: contractsAddr, card: liveCard, changes: [liveCard],
+            selected: {
+              brief: { change_id: "chg-1" },
+              design: { revision: { request_revision: "rev-1" }, snapshot: { subject_kind: "proposal", flows: [{ key: "kept-flow", steps: [{ key: "s1", assumptions: [] }], examples: [] }] } },
+            },
+          });
+          await React.act(() => btnNamed(dom.window.document.getElementById("workspace-design-note"), "Keep editing").click());
+          assert.deepEqual(structuredClone(modalNavigations), [
+            { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "kept-flow", stepKey: "s1" } } },
+          ], "step request Keep editing returns directly to its WalkView step");
+          // Removed/moved target on the same revision: also treated as stale without dead navigation.
+          noteCompanion.state.designNote = makeSwitchNote({
+            context: { kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["flow", "removed-flow"] },
+          });
+          modalNavigations = [];
+          await renderAsk("available", {
+            address: contractsAddr, card: liveCard, changes: [liveCard],
+            selected: {
+              brief: { change_id: "chg-1" },
+              design: { revision: { request_revision: "rev-1" }, snapshot: { subject_kind: "proposal", flows: [{ key: "kept-flow", steps: [], examples: [] }] } },
+            },
+          });
+          const movedDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.equal(btnNamed(movedDlg, "Keep editing"), undefined, "removed target omits Keep editing");
+          assert.ok(btnNamed(movedDlg, "Cancel"), "removed target offers safe Cancel exit");
+          await React.act(() => btnNamed(movedDlg, "Cancel").click());
+          assert.deepEqual(structuredClone(modalNavigations), [], "Cancel on removed target stays on current view");
+          assert.ok(noteCompanion.state.designNote !== null, "Cancel on removed target preserves unconfirmed copy");
           // Correction variant uses saved corrections wording.
-          noteCompanion.state.designNote = {
-            ...noteCompanion.state.designNote,
+          noteCompanion.state.designNote = makeSwitchNote({
             context: { kind: "correction", version: { kind: "discover", revision: 1 }, target: ["scope"] },
+            closeGuard: {
+              loss: { draftAtRisk: false, unbackedIDs: ["tab-c-1", "tab-c-2"] },
+              pendingOpen: {
+                changeID: "chg-1", subject: "Orders service", initialWords: "",
+                context: { kind: "inspection", revision: "rev-1", position: { kind: "document", file: "docs/orders.md" } },
+              },
+            },
             pendingAttempts: [
               { id: "tab-c-1", words: "Unbacked correction 1", durable: false },
               { id: "tab-c-2", words: "Unbacked correction 2", durable: false },
             ],
-          };
-          await renderAsk("available");
+          });
+          await renderAsk("available", { address: contractsAddr, card: liveCard, changes: [liveCard] });
           const corrDlg = dom.window.document.getElementById("workspace-design-note");
           assert.match(corrDlg.textContent, /Unconfirmed corrections/);
           assert.match(corrDlg.textContent, /Highbay couldn’t confirm 2 corrections\. Switching discards their copies in this tab\. It won’t cancel corrections already received\. Check saved corrections before sending again\./);

@@ -139,17 +139,6 @@ export function isDesignNoteDraftSaved(addressKey: string, words: string, baseli
   return current.status === "ok" && current.raw === words;
 }
 
-// isDesignNoteAtRisk reports whether closing, switching, or reloading now would
-// lose unsaved draft text or an unconfirmed send whose retry ID is only in memory.
-export function isDesignNoteAtRisk(
-  addressKey: string,
-  words: string,
-  inMemoryPending: readonly PendingDesignNoteAttempt[],
-  baseline: string,
-): boolean {
-  return !isDesignNoteDraftSaved(addressKey, words, baseline) || inMemoryPending.some((attempt) => !attempt.durable);
-}
-
 // pendingAttemptPrefix builds a collision-free namespace for all unresolved
 // attempts of one exact draft address (including revision, target, and replaces).
 export function pendingAttemptPrefix(scope: string, addressKey: string): string {

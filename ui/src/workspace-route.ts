@@ -4,7 +4,8 @@ import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion, DiscoverCorrectionTarget } from "./domain/corrections";
 import type { DesignNoteStorageState, PendingDesignNoteAttempt } from "./domain/design-note-storage";
 import { designReadFailure, type SubjectReadError } from "./domain/subject-read";
-import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
+import { addressFromURL, changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
+import { proposalReadyToWalk } from "./domain/roles";
 import { retryableRead, type Failure } from "./transport";
 import type { ActionAvailability } from "./ui";
 import type {
@@ -47,6 +48,20 @@ export interface UnbackedDesignNoteSend {
   readonly words: string;
 }
 
+// DesignNoteCloseLoss snapshots the exact draft text and unconfirmed tab copies
+// at risk when a close or switch guard opened so confirm rechecks live.
+export interface DesignNoteCloseLoss {
+  readonly draftAtRisk: boolean;
+  readonly unbackedIDs: readonly string[];
+}
+
+// DesignNoteCloseGuardState holds an active close or switch confirmation so
+// every caller reads one cohesive guard state instead of separate booleans.
+export interface DesignNoteCloseGuardState {
+  readonly loss: DesignNoteCloseLoss;
+  readonly pendingOpen?: PendingDesignNoteOpen;
+}
+
 export interface DesignNoteDraft extends DesignNoteStorageState {
   key: string;
   changeID: string;
@@ -63,18 +78,92 @@ export interface DesignNoteDraft extends DesignNoteStorageState {
   pendingAttempts?: readonly PendingDesignNoteAttempt[];
   // unbackedConfirm asks the person to Cancel or Send anyway when browser storage blocked saving a retry ID.
   unbackedConfirm?: UnbackedDesignNoteSend;
-  // closingUnsaved asks the person to copy or confirm before closing or switching away from unsaved words.
-  closingUnsaved?: boolean;
-  // closingUnbackedIDs snapshots the exact unstored attempt IDs shown when the
-  // close/switch guard opened so confirmation rechecks live before dropping retries.
-  closingUnbackedIDs?: readonly string[];
-  // closingDraftUnsaved records whether visible draft words are also unsaved and
-  // distinct from every unconfirmed tab-only attempt when the guard opened.
-  closingDraftUnsaved?: boolean;
-  // pendingOpen names the target editor to open immediately if the person confirms switching.
-  pendingOpen?: PendingDesignNoteOpen;
-  // closePromptTick increments on every close, switch, or unbacked-send prompt so focus moves to the safe button.
+  // closeGuard asks the person to copy or confirm before closing or switching away from at-risk text.
+  closeGuard?: DesignNoteCloseGuardState;
+  // closePromptTick increments on every close, switch, keep-editing, or unbacked-send prompt so focus moves cleanly.
   closePromptTick?: number;
+}
+
+// designNoteReturnState checks whether an open note's real editor is currently
+// mounted on address, or returns the live route that can reopen and focus it.
+// Superseded revisions, removed targets, and missing changes return no route.
+export function designNoteReturnState(
+  note: Pick<DesignNoteDraft, "changeID" | "context"> | null,
+  address: WorkspaceAddress,
+  card: ChangeCard | undefined,
+  selected: SelectedChangeContent | null,
+  workspace: Pick<WorkspaceOverview, "designing" | "ready_proposals">,
+): { readonly visibleHere: boolean; readonly returnAddress?: WorkspaceAddress } {
+  if (note === null || note.context.kind === "inspection") return { visibleHere: true };
+  const { changeID, context } = note;
+  const onOwnerChange = selected?.brief.change_id === changeID;
+  if (context.kind === "correction") {
+    const destination: WorkspaceAddress = { kind: "change", id: changeID, discover: true };
+    if (onOwnerChange) {
+      const outcomes = selected.brief.outcomes;
+      const targetOK = outcomes !== undefined && outcomes.revision === context.version.revision &&
+        (context.target[0] === "scope" || (context.target[1] >= 1 && context.target[1] <= outcomes.direction.outcomes.length));
+      if (!targetOK) return { visibleHere: false };
+      const onDiscover = address.kind === "change" && address.id === changeID &&
+        (address.discover === true || (selected.design === undefined && selected.earlierDesign === undefined));
+      return onDiscover ? { visibleHere: true } : { visibleHere: false, returnAddress: destination };
+    }
+    const exists = card?.change_id === changeID ||
+      workspace.designing.some((item) => item.change_id === changeID) ||
+      workspace.ready_proposals.some((item) => item.change_id === changeID);
+    return exists ? { visibleHere: false, returnAddress: destination } : { visibleHere: false };
+  }
+  const ownerLatest = changeID === card?.change_id
+    ? (card.proposed_revision?.request_revision ?? card.request_revision)
+    : (workspace.designing.find((item) => item.change_id === changeID)?.request_revision ??
+      workspace.ready_proposals.find((item) => item.change_id === changeID)?.request_revision);
+  if (ownerLatest !== context.revision) return { visibleHere: false };
+  let returnWalk: Extract<WorkspaceAddress, { kind: "change"; discover?: undefined }>["proposal"] extends infer P
+    ? P extends { walk?: infer W } ? W : undefined : undefined;
+  if (context.mode === "ask") {
+    const queryIndex = context.location.indexOf("?");
+    const parsedAsk = queryIndex < 0 ? undefined : addressFromURL(context.location.slice(queryIndex));
+    if (parsedAsk?.kind === "change") returnWalk = parsedAsk.proposal?.walk;
+  } else if (context.target[0] === "step") {
+    returnWalk = { kind: "flow", flowKey: context.target[1], stepKey: context.target[2] };
+  }
+  const destination: WorkspaceAddress = {
+    kind: "change",
+    id: changeID,
+    proposal: returnWalk === undefined ? { revision: context.revision } : { revision: context.revision, walk: returnWalk },
+  };
+  if (onOwnerChange && selected.design !== undefined) {
+    if (selected.newerProposal !== undefined || selected.design.revision.request_revision !== context.revision ||
+      selected.design.snapshot.subject_kind !== "proposal") return { visibleHere: false };
+    const { flows } = selected.design.snapshot;
+    const { target } = context;
+    const targetOK = target[0] === "scope" ? true
+      : target[0] === "outcome" ? target[1] >= 1 && target[1] <= (selected.brief.outcomes?.direction.outcomes.length ?? 0)
+      : target[0] === "flow" ? flows.some((flow) => flow.key === target[1])
+      : target[0] === "example" ? flows.some((flow) => flow.key === target[1] && flow.examples.some((ex) => ex.key === target[2]))
+      : target[0] === "step" ? flows.some((flow) => flow.key === target[1] && flow.steps.some((step) => step.key === target[2]))
+      : target[0] === "assumption" && flows.some((flow) => flow.key === target[1] && flow.steps.some((step) => step.key === target[2] && step.assumptions.includes(target[3])));
+    if (!targetOK) return { visibleHere: false };
+    const onProposal = address.kind === "change" && address.id === changeID && !address.discover &&
+      address.proposal?.design === undefined && address.proposal?.decision === undefined &&
+      !address.proposal?.saved && selected.earlierDesign === undefined;
+    if (onProposal) {
+      const walk = address.proposal?.walk;
+      const overviewHidesSteps = proposalReadyToWalk(selected.design.snapshot.agreement, flows.length > 0) &&
+        address.proposal?.receipt === undefined;
+      const matchesWalk = context.mode === "ask"
+        ? (walk?.kind === returnWalk?.kind && (walk?.kind !== "flow" || (returnWalk?.kind === "flow" &&
+          walk.flowKey === returnWalk.flowKey && walk.stepKey === returnWalk.stepKey &&
+          walk.path?.kind === returnWalk.path?.kind && walk.path?.key === returnWalk.path?.key)))
+        : (walk === undefined ? (target[0] !== "step" || !overviewHidesSteps)
+          : (walk.kind === "scope" && target[0] === "scope") ||
+            (walk.kind === "flow" && target[0] === "step" && walk.flowKey === target[1] && walk.stepKey === target[2]) ||
+            (walk.kind === "flow" && target[0] === "example" && walk.flowKey === target[1] && walk.stepKey === undefined && walk.path?.kind === "example" && walk.path.key === target[2]) ||
+            (walk.kind === "flow" && target[0] === "flow" && walk.flowKey === target[1] && walk.stepKey === undefined && walk.path?.kind !== "example"));
+      if (matchesWalk) return { visibleHere: true };
+    }
+  }
+  return { visibleHere: false, returnAddress: destination };
 }
 
 export type BuildAction =

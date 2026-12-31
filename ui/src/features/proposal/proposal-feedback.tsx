@@ -4,7 +4,7 @@ import React, { useRef } from "react";
 import type { PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import type { proposalQuestionThreads } from "../../domain/proposal-feedback";
 import { Button, LinkButton, RowRequest, renderMessageMarkdown } from "../../ui";
-import type { UnbackedDesignNoteSend, WorkspaceActionAvailability } from "../../workspace-route";
+import type { DesignNoteCloseGuardState, UnbackedDesignNoteSend, WorkspaceActionAvailability } from "../../workspace-route";
 
 interface ProposalFeedbackProps {
   branch?: string;
@@ -15,9 +15,7 @@ interface ProposalFeedbackProps {
     error: string | null;
     errorHint?: string;
     saveNotice?: string;
-    closingUnsaved?: boolean;
-    closingDraftUnsaved?: boolean;
-    switchingUnsaved?: boolean;
+    closeGuard?: DesignNoteCloseGuardState;
     closePromptTick?: number;
     pendingAttempts?: readonly PendingDesignNoteAttempt[];
     unbackedConfirm?: UnbackedDesignNoteSend;
@@ -71,8 +69,8 @@ export function ProposalFeedback({
       help={branch === undefined ? undefined : editor.mode === "ask"
         ? `About the “${branch}” branch.` : "This request applies to the whole flow."}
       saving={saving} availability={editable ? availability : "unavailable"} error={editor.error}
-      errorHint={editor.errorHint} saveNotice={editor.saveNotice} closingUnsaved={editor.closingUnsaved}
-      closingDraftUnsaved={editor.closingDraftUnsaved} switchingUnsaved={editor.switchingUnsaved} closePromptTick={editor.closePromptTick}
+      errorHint={editor.errorHint} saveNotice={editor.saveNotice} closeGuard={editor.closeGuard}
+      closePromptTick={editor.closePromptTick}
       pendingAttempts={editor.pendingAttempts} unbackedConfirm={editor.unbackedConfirm}
       onWords={onWords} onCancel={cancel} onSend={onSend}
       onRetryAttempt={onRetryAttempt} onDismissAttempt={onDismissAttempt} onSendUnbacked={onSendUnbacked} onCancelUnbacked={onCancelUnbacked} />}

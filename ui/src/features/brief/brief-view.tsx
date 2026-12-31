@@ -560,7 +560,7 @@ export function BriefView({
         : "The Architect addresses saved corrections before the first proposal."}
       saving={sendingNote} availability={hasDesign ? "unavailable" : actionAvailability}
       error={current.error} errorHint={current.errorHint} saveNotice={designNoteSaveNotice(current)}
-      closingUnsaved={current.closingUnsaved} closingDraftUnsaved={current.closingDraftUnsaved} switchingUnsaved={current.pendingOpen !== undefined} closePromptTick={current.closePromptTick}
+      closeGuard={current.closeGuard} closePromptTick={current.closePromptTick}
       pendingAttempts={current.pendingAttempts} unbackedConfirm={current.unbackedConfirm}
       onWords={onDraftNote} onCancel={onCancelNote} onSend={() => void saveCorrection()}
       onRetryAttempt={(attempt) => void saveCorrection({ attempt })} onDismissAttempt={onDismissNoteAttempt}

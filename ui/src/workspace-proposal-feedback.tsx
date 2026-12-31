@@ -1,15 +1,24 @@
 // Feedback on a proposal resolves the editor and Project channel posts for the
-// exact subject currently on screen.
-import React from "react";
+// exact subject currently on screen, and hosts the DesignNote inspection and
+// cross-view recovery modal (#workspace-design-note).
+import React, { useContext, useEffect, useRef } from "react";
 import type { CorrectionRow } from "./domain/corrections";
+import { canSubmitDesignNote, designNoteDeciding } from "./domain/design-note";
 import { designNoteSaveNotice } from "./domain/design-note-storage";
-import { workspaceURL, type WalkPosition } from "./domain/journey";
+import { workspaceURL, type WalkPosition, type WorkspaceAddress } from "./domain/journey";
 import { hasProposalQuestions, proposalQuestionThreads } from "./domain/proposal-feedback";
 import { ProposalFeedback } from "./features/proposal/proposal-feedback";
-import type { TeamSnapshot } from "./types";
+import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
+import type { ChangeCard, TeamSnapshot, WorkspaceOverview } from "./types";
+import {
+  DesignNoteCloseGuard, ModalDialog, ProjectChannelAudience, Textarea,
+  WorkspaceReloadContext, WorkspaceWriteButton,
+} from "./ui";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
-import type { WorkspaceActionAvailability } from "./workspace-route";
+import {
+  designNoteReturnState, type SelectedChangeContent, type WorkspaceActionAvailability,
+} from "./workspace-route";
 
 export function WorkspaceProposalFeedback({
   changeID, revision, row, editable, availability, position, branch, draftScope, team, agents, companion,
@@ -39,8 +48,8 @@ export function WorkspaceProposalFeedback({
     match({ changeID: designNote.changeID, revision: designNote.context.revision, target: designNote.context.target })
     ? {
       key: designNote.key, mode: designNote.context.mode, words: designNote.words, error: designNote.error,
-      errorHint: designNote.errorHint, saveNotice: designNoteSaveNotice(designNote), closingUnsaved: designNote.closingUnsaved,
-      closingDraftUnsaved: designNote.closingDraftUnsaved, switchingUnsaved: designNote.pendingOpen !== undefined, closePromptTick: designNote.closePromptTick,
+      errorHint: designNote.errorHint, saveNotice: designNoteSaveNotice(designNote), closeGuard: designNote.closeGuard,
+      closePromptTick: designNote.closePromptTick,
       pendingAttempts: designNote.pendingAttempts, unbackedConfirm: designNote.unbackedConfirm,
     } : undefined;
   const threads = hasProposalQuestions(draftScope, team, changeID)
@@ -59,4 +68,159 @@ export function WorkspaceProposalFeedback({
     onCancelUnbacked={companion.cancelUnbackedSend}
     onHistory={(updateID) => companion.showDesignUpdates(changeID, updateID)}
     onOpenQuestion={agents.focusChannelMessage} />;
+}
+
+// WorkspaceDesignNoteModal renders Ask the Architect inspection questions and
+// cross-view recovery guards when an inline editor with at-risk text lives on
+// another view. Keep editing and Escape return focus to the real inline editor
+// when reachable, or cancel cleanly on the current view when the source is gone.
+export function WorkspaceDesignNoteModal({
+  address, card, selected, workspace, actionAvailability, companion, onNavigate,
+}: {
+  address: WorkspaceAddress;
+  card: ChangeCard | undefined;
+  selected: SelectedChangeContent | null;
+  workspace: Pick<WorkspaceOverview, "designing" | "ready_proposals">;
+  actionAvailability: WorkspaceActionAvailability;
+  companion: CompanionController;
+  onNavigate: (destination: WorkspaceAddress, content?: SelectedChangeContent | null) => void;
+}) {
+  const designNote = companion.state.designNote;
+  const sending = companion.state.sendingDesignNote;
+  const deciding = designNoteDeciding(designNote);
+  const unconfirmedCount = designNote?.closeGuard?.loss.unbackedIDs.length ?? 0;
+  const newerProposal = selected?.newerProposal;
+  const submit = {
+    words: designNote?.words ?? "", closeGuard: designNote?.closeGuard,
+    unbackedConfirm: designNote?.unbackedConfirm, blockedReason: newerProposal !== undefined,
+  };
+  const canSendLocally = canSubmitDesignNote({ ...submit, saving: false, available: true });
+  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
+  const canSendNow = canSubmitDesignNote({
+    ...submit, saving: sending, available: actionAvailability === "available" && !requiresReload,
+  });
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const guardSafeButton = useRef<HTMLButtonElement | null>(null);
+  const returningInlineKey = useRef<string | null>(null);
+  const saveNotice = designNote?.context.kind === "inspection" ? designNoteSaveNotice(designNote) : undefined;
+  const returnState = designNoteReturnState(designNote, address, card, selected, workspace);
+  const open = designNote !== null &&
+    (designNote.context.kind === "inspection" || (designNote.closeGuard !== undefined && !returnState.visibleHere));
+
+  // Runs strictly after child ModalDialog's useEffect closes the top-layer
+  // <dialog> (clearing background inertness) and after navigate's focusStage().
+  useEffect(() => {
+    const key = returningInlineKey.current;
+    if (key === null || open) return;
+    if (designNote?.key !== key || designNote.closeGuard !== undefined) {
+      returningInlineKey.current = null;
+      return;
+    }
+    const field = document.querySelector<HTMLTextAreaElement>("form.row-request textarea");
+    if (field === null) return;
+    returningInlineKey.current = null;
+    field.scrollIntoView?.({ block: "nearest" });
+    field.focus({ preventScroll: true });
+  });
+
+  function keepEditing() {
+    if (designNote === null) return;
+    companion.closeDesignNote("keep");
+    if (designNote.context.kind === "inspection") {
+      textarea.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (returnState.returnAddress === undefined) return;
+    returningInlineKey.current = designNote.key;
+    const sameChange = selected?.brief.change_id === designNote.changeID ? selected : null;
+    onNavigate(returnState.returnAddress, sameChange);
+  }
+
+  function onKeyDown(event: React.KeyboardEvent) {
+    if (event.nativeEvent.isComposing || event.key !== "Escape" || sending) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (designNote?.closeGuard !== undefined) keepEditing();
+    else companion.closeDesignNote();
+  }
+
+  const title = designNote?.context.kind === "inspection" ? "Ask the Architect"
+    : unconfirmedCount === 0 ? "Unsaved draft"
+      : designNote?.context.kind === "correction"
+        ? (unconfirmedCount > 1 ? "Unconfirmed corrections" : "Unconfirmed correction")
+        : (unconfirmedCount > 1 ? "Unconfirmed requests" : "Unconfirmed request");
+
+  return (
+    <ModalDialog
+      id="workspace-design-note" open={open} title={title} availability={actionAvailability}
+      dismissible={!sending && !deciding}
+      initialFocus={designNote?.closeGuard !== undefined ? guardSafeButton : textarea}
+      returnFocusTo={() => companion.state.designNote !== null && companion.state.designNote.context.kind !== "inspection"
+        ? document.querySelector<HTMLElement>("form.row-request textarea") : null}
+      onClose={companion.closeDesignNote}
+      footer={deciding ? undefined : (
+        <WorkspaceWriteButton variant="primary" type="submit" form="workspace-design-note-form"
+          availability={actionAvailability} busy={sending} disabled={!canSendLocally}>
+          {sending ? "Sending…" : "Send to Architect"}
+        </WorkspaceWriteButton>
+      )}
+    >
+      {!open ? null : (
+        <div onKeyDown={onKeyDown}>
+          {/* The quoted passage or contract is part of the message the person sends. */}
+          <figure className="document-question-included">
+            <figcaption id="workspace-design-note-included" className="overview-status">
+              {designNote.context.kind !== "inspection"
+                ? (unconfirmedCount === 0 ? "Unsaved draft on another view"
+                  : designNote.context.kind === "correction" ? "Correction on another view" : "Request on another view")
+                : designNote.context.position.kind === "document"
+                  ? "Selected passage, included with your message" : "Selected contract, included with your message"}
+            </figcaption>
+            <blockquote className="document-question-quote message-markdown-quote" tabIndex={0}
+              aria-labelledby="workspace-design-note-included">{designNote.subject}</blockquote>
+          </figure>
+          <span id="proposal-update-dialog-status" className="highbay-visually-hidden" role="status" />
+          {newerProposal === undefined ? null : (
+            <ProposalVersionNotice onReview={() => {
+              if (companion.closeDesignNote()) onNavigate({ kind: "change", id: designNote.changeID, proposal: { revision: newerProposal } });
+            }} />
+          )}
+          <form id="workspace-design-note-form" className="document-question-form" onSubmit={(event) => {
+            event.preventDefault();
+            if (canSendNow) void companion.sendDesignNote();
+          }}>
+            {designNote.context.kind !== "inspection" ? null : (
+              <>
+                <Textarea ref={textarea} aria-label="Question" placeholder="Write your question"
+                  aria-describedby={designNote.closeGuard === undefined && saveNotice !== undefined
+                    ? "workspace-design-note-audience workspace-design-note-included workspace-design-note-save-notice"
+                    : "workspace-design-note-audience workspace-design-note-included"}
+                  value={designNote.words} rows={4} maxLength={3000} readOnly={sending}
+                  onChange={(event) => companion.draftDesignNote(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (!event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey) && event.key === "Enter") {
+                      event.preventDefault();
+                      if (canSendNow) void companion.sendDesignNote();
+                    }
+                  }} />
+                <ProjectChannelAudience id="workspace-design-note-audience" notify="Architect and anyone you @mention" />
+              </>
+            )}
+            {designNote.error === null ? null : designNote.closeGuard !== undefined
+              ? <p className="row-request-help">{designNote.error}</p>
+              : <p role="alert" className="workspace-error">{designNote.error}</p>}
+            {designNote.closeGuard !== undefined ? (
+              <DesignNoteCloseGuard words={designNote.words} pendingAttempts={designNote.pendingAttempts} closeGuard={designNote.closeGuard}
+                isCorrection={designNote.context.kind === "correction"} showAllAtRisk={designNote.context.kind !== "inspection"}
+                staleSource={designNote.context.kind !== "inspection" && returnState.returnAddress === undefined}
+                safeButtonRef={guardSafeButton} focusKey={designNote.closePromptTick}
+                onKeep={keepEditing} onDiscardClose={() => companion.closeDesignNote("confirm")} />
+            ) : saveNotice === undefined ? null : (
+              <p id="workspace-design-note-save-notice" role="status" className="row-request-help">{saveNotice}</p>
+            )}
+          </form>
+        </div>
+      )}
+    </ModalDialog>
+  );
 }

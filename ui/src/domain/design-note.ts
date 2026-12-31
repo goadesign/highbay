@@ -2,7 +2,7 @@
 // editors (Discover corrections, Proposal change requests, and design questions).
 import { draftKey } from "../browser-storage";
 import type { BriefCorrection, DesignUpdate } from "../types";
-import type { DesignNoteContext } from "../workspace-route";
+import type { DesignNoteCloseLoss, DesignNoteContext } from "../workspace-route";
 import { correctionDraftKey } from "./corrections";
 import { workspaceURL, type DesignPosition } from "./journey";
 import { proposalQuestionDraftKey } from "./proposal-feedback";
@@ -29,26 +29,45 @@ export function isIdempotentDesignNote(context: DesignNoteContext): boolean {
 // designNoteDeciding reports whether a close, switch, or unbacked-send guard
 // is active and must block ordinary send controls, Ctrl/Cmd+Enter, and submit.
 export function designNoteDeciding(
-  note: { readonly closingUnsaved?: boolean; readonly unbackedConfirm?: unknown } | null | undefined,
+  note: { readonly closeGuard?: unknown; readonly unbackedConfirm?: unknown } | null | undefined,
 ): boolean {
-  return Boolean(note?.closingUnsaved || note?.unbackedConfirm !== undefined);
+  return Boolean(note?.closeGuard !== undefined || note?.unbackedConfirm !== undefined);
 }
 
-// designNoteGuardWords collects every distinct non-empty text that closing or
-// switching could drop: visible draft words plus any memory-only unconfirmed
-// send, so Copy text covers both when they differ or the box is empty.
-export function designNoteGuardWords(
+// lossExceedsShown reports whether closing now would lose any unsaved draft or
+// unconfirmed tab copy the person has not yet been warned about, independent of
+// how many unconfirmed attempts remain.
+export function lossExceedsShown(live: DesignNoteCloseLoss, shown?: DesignNoteCloseLoss): boolean {
+  if (shown === undefined) return live.draftAtRisk || live.unbackedIDs.length > 0;
+  if (live.draftAtRisk && !shown.draftAtRisk) return true;
+  const confirmed = new Set(shown.unbackedIDs);
+  return live.unbackedIDs.some((id) => !confirmed.has(id));
+}
+
+// designNoteAtRiskTexts lists every distinct non-empty text that closing or
+// switching would discard so the guard displays and copies the exact same loss.
+export function designNoteAtRiskTexts(
   words: string,
-  pendingAttempts?: readonly { readonly words: string; readonly durable: boolean }[],
-): string {
+  unconfirmedAttempts?: readonly { readonly words: string }[],
+  draftAtRisk = true,
+): string[] {
   const parts: string[] = [];
-  if (words !== "") parts.push(words);
-  for (const attempt of pendingAttempts ?? []) {
-    if (!attempt.durable && attempt.words !== "" && !parts.includes(attempt.words)) {
+  if (draftAtRisk && words !== "") parts.push(words);
+  for (const attempt of unconfirmedAttempts ?? []) {
+    if (attempt.words !== "" && !parts.includes(attempt.words)) {
       parts.push(attempt.words);
     }
   }
-  return parts.join("\n\n");
+  return parts;
+}
+
+// designNoteGuardWords joins designNoteAtRiskTexts for clipboard copy.
+export function designNoteGuardWords(
+  words: string,
+  unconfirmedAttempts?: readonly { readonly words: string }[],
+  draftAtRisk = true,
+): string {
+  return designNoteAtRiskTexts(words, unconfirmedAttempts, draftAtRisk).join("\n\n");
 }
 
 // canSubmitDesignNote is the single submit rule shared by inline RowRequest,
@@ -57,13 +76,13 @@ export function canSubmitDesignNote(options: {
   readonly words: string;
   readonly saving: boolean;
   readonly available: boolean;
-  readonly closingUnsaved?: boolean;
+  readonly closeGuard?: unknown;
   readonly unbackedConfirm?: unknown;
   readonly allowUnbacked?: boolean;
   readonly blockedReason?: boolean;
 }): boolean {
   if (options.saving || !options.available || options.blockedReason) return false;
-  if (options.closingUnsaved) return false;
+  if (options.closeGuard !== undefined) return false;
   if (options.unbackedConfirm !== undefined && !options.allowUnbacked) return false;
   return options.words.trim() !== "";
 }

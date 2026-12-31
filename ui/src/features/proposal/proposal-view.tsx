@@ -18,7 +18,7 @@ import {
   proposalAnswerDiscardChanged, proposalAnswerSaveNotice, proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswerComparison,
   type ProposalAnswerDraft, type ProposalAnswerEdit, type StoredProposalAnswer, type SubmittedAnswerDraft,
 } from "../../domain/proposal-answer-storage";
-import { agreementBlockerPersonText, formatBranchLabel, onlyReviewHolds } from "../../domain/roles";
+import { agreementBlockerPersonText, formatBranchLabel, proposalReadyToWalk } from "../../domain/roles";
 import { isAnswerChangeConflict } from "../../types";
 import type {
   AcceptedDecisionAnswer, AnswerChangeConflict, ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, RevisionOption,
@@ -138,11 +138,16 @@ export function ProposalView({
   // toggles its kind; the rail pane replaces the rail's own content. The
   // review record is not local state: reviewOpen is lifted to the stage body
   // so the same record stays open over Architecture after a tab switch.
+  const hasOpenAssumptionNote = activeNote !== null && activeNote.changeID === changeID &&
+    activeNote.context.kind === "proposal_feedback" && activeNote.context.revision === revision.request_revision &&
+    activeNote.context.target[0] === "assumption";
   const [openDetail, setDetail] = useState<{
     kind: "request" | "answers" | "assumptions" | "checks";
-    opener: HTMLButtonElement;
-  }>();
-  const detail = openDetail?.kind;
+    opener?: HTMLButtonElement;
+  } | undefined>(() => (hasOpenAssumptionNote ? { kind: "assumptions" } : undefined));
+  const effectiveDetail = openDetail ?? (hasOpenAssumptionNote && activeNote.closeGuard !== undefined
+    ? { kind: "assumptions" as const } : undefined);
+  const detail = effectiveDetail?.kind;
   const reviewOpener = useRef<HTMLButtonElement>(null);
   const showDetail = (kind: NonNullable<typeof detail>, opener: HTMLButtonElement) => {
     if (reviewOpen) onToggleReview();
@@ -283,14 +288,7 @@ export function ProposalView({
     ...designChecks,
     ...blockers.filter((item) => item.kind === "dependencies_unavailable"),
   ];
-  const onlyEvaluation = blockers.length > 0 &&
-    blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
-  // A queued edit holds Agreement and can coexist with other holds while the owner reads the proposal.
-  const reviewBlockers = blockers.filter(({ kind }) => kind !== "pending_design_updates");
-  const onlyReviewOrEditHolds = blockers.length > 0 &&
-    (reviewBlockers.length === 0 || onlyReviewHolds(reviewBlockers));
-  const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" ||
-    onlyEvaluation || onlyReviewOrEditHolds || agreement.admission?.message !== undefined);
+  const readyToWalk = proposalReadyToWalk(snapshot.agreement, walkFlows.length > 0, agreement.admission?.message !== undefined);
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
   const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
@@ -346,7 +344,7 @@ export function ProposalView({
         words={current.words}
         saving={sendingNote} availability={availability}
         error={current.error} errorHint={current.errorHint} saveNotice={designNoteSaveNotice(current)}
-        closingUnsaved={current.closingUnsaved} closingDraftUnsaved={current.closingDraftUnsaved} switchingUnsaved={current.pendingOpen !== undefined} closePromptTick={current.closePromptTick}
+        closeGuard={current.closeGuard} closePromptTick={current.closePromptTick}
         pendingAttempts={current.pendingAttempts} unbackedConfirm={current.unbackedConfirm}
         onWords={onDraftNote}
         onCancel={onCancelNote}
@@ -621,8 +619,8 @@ export function ProposalView({
         </DetailPane>
       );
     }
-    if (openDetail === undefined) return null;
-    const { kind, opener } = openDetail;
+    if (effectiveDetail === undefined) return null;
+    const { kind, opener } = effectiveDetail;
     if (kind === "request") {
       return <DetailPane key={kind} place="rail" title="Your request" returnTo={returnTo}
         returnFocusTo={opener} onClose={closeDetail}>{original}</DetailPane>;
