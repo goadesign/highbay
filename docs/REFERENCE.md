@@ -6101,9 +6101,10 @@ change's arrangements to it. You can merge the checked commits with Git:
    there is one. Highbay shows the change as merged once the branch has both.
 
 A merge with Git adds neither the change's arrangements nor the review summary
-that Highbay writes when it merges. In **Current design**, you can move boxes
-the file already lists. To save a box it doesn't list, first make room in the
-file.
+that Highbay writes when it merges. In **Current design**, each save writes the
+whole file again, indented, and the result must fit in 1 MiB. So even moving a
+box the file already lists can be refused. A refused save leaves the file as it
+was. Make room in the file, then save again.
 
 ##### Repository attribute rules
 
