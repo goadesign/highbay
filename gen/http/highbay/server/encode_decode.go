@@ -17832,6 +17832,129 @@ func EncodeSubmitDesignChangeRequestError(encoder func(context.Context, http.Res
 	}
 }
 
+// EncodeRequestProposalRefreshResponse returns an encoder for responses
+// returned by the highbay request_proposal_refresh endpoint.
+func EncodeRequestProposalRefreshResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.DesignUpdate)
+		enc := encoder(ctx, w)
+		body := NewRequestProposalRefreshResponseBody(res)
+		w.WriteHeader(http.StatusAccepted)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeRequestProposalRefreshRequest returns a decoder for requests sent to
+// the highbay request_proposal_refresh endpoint.
+func DecodeRequestProposalRefreshRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.RequestProposalRefreshPayload, error) {
+	return func(r *http.Request) (*highbay.RequestProposalRefreshPayload, error) {
+		var payload *highbay.RequestProposalRefreshPayload
+		var (
+			body RequestProposalRefreshRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateRequestProposalRefreshRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			changeID string
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewRequestProposalRefreshPayload(&body, changeID)
+
+		return payload, nil
+	}
+}
+
+// EncodeRequestProposalRefreshError returns an encoder for errors returned by
+// the request_proposal_refresh highbay endpoint.
+func EncodeRequestProposalRefreshError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRequestProposalRefreshNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRequestProposalRefreshConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRequestProposalRefreshUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRequestProposalRefreshForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeSubmitDesignUpdateResponse returns an encoder for responses returned
 // by the highbay submit_design_update endpoint.
 func EncodeSubmitDesignUpdateResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -19593,6 +19716,15 @@ func marshalHighbayDesignUpdateToDesignUpdateResponseBody(v *highbay.DesignUpdat
 			u := res.Input
 			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
 			res.Input = u
+		case "project_refresh":
+			actual, _ := v.Input.AsProjectRefresh()
+			var obj *DesignUpdateEditProjectRefreshResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditProjectRefreshToDesignUpdateEditProjectRefreshResponseBody(actual)
+			}
+			u := res.Input
+			u.SetProjectRefresh((*DesignUpdateEditProjectRefreshResponseBody)(obj))
+			res.Input = u
 		case "undo":
 			actual, _ := v.Input.AsUndo()
 			var obj *DesignUpdateEditUndoResponseBody
@@ -20089,6 +20221,43 @@ func marshalHighbayAcceptPreservedChangeToAcceptPreservedChangeResponseBody(v *h
 func marshalHighbayDesignUpdateEditRestoreToDesignUpdateEditRestoreResponseBody(v *highbay.DesignUpdateEditBranchRestore) *DesignUpdateEditRestoreResponseBody {
 	res := &DesignUpdateEditRestoreResponseBody{
 		TargetRevision: v.TargetRevision,
+	}
+
+	return res
+}
+
+// marshalHighbayDesignUpdateEditProjectRefreshToDesignUpdateEditProjectRefreshResponseBody
+// builds a value of type *DesignUpdateEditProjectRefreshResponseBody from a
+// value of type *highbay.DesignUpdateEditBranchProjectRefresh.
+func marshalHighbayDesignUpdateEditProjectRefreshToDesignUpdateEditProjectRefreshResponseBody(v *highbay.DesignUpdateEditBranchProjectRefresh) *DesignUpdateEditProjectRefreshResponseBody {
+	res := &DesignUpdateEditProjectRefreshResponseBody{
+		Instructions: v.Instructions,
+	}
+	if v.Source != nil {
+		res.Source = marshalHighbayProposalSourceToProposalSourceResponseBody(v.Source)
+	}
+
+	return res
+}
+
+// marshalHighbayProposalSourceToProposalSourceResponseBody builds a value of
+// type *ProposalSourceResponseBody from a value of type
+// *highbay.ProposalSource.
+func marshalHighbayProposalSourceToProposalSourceResponseBody(v *highbay.ProposalSource) *ProposalSourceResponseBody {
+	res := &ProposalSourceResponseBody{
+		ProjectCommit: string(v.ProjectCommit),
+	}
+	if v.EarlierRevisions != nil {
+		res.EarlierRevisions = make([]*ChangeRevisionResponseBody, len(v.EarlierRevisions))
+		for i, val := range v.EarlierRevisions {
+			if val == nil {
+				res.EarlierRevisions[i] = nil
+				continue
+			}
+			res.EarlierRevisions[i] = marshalHighbayChangeRevisionToChangeRevisionResponseBody(val)
+		}
+	} else {
+		res.EarlierRevisions = []*ChangeRevisionResponseBody{}
 	}
 
 	return res
@@ -29312,6 +29481,34 @@ func marshalHighbayUnavailableDependencyComparisonToUnavailableDependencyCompari
 	return res
 }
 
+// marshalHighbayProposalRecoveryRequestUpdatedProposalToProposalRecoveryRequestUpdatedProposalResponseBody
+// builds a value of type *ProposalRecoveryRequestUpdatedProposalResponseBody
+// from a value of type *highbay.ProposalRecoveryBranchRequestUpdatedProposal.
+func marshalHighbayProposalRecoveryRequestUpdatedProposalToProposalRecoveryRequestUpdatedProposalResponseBody(v *highbay.ProposalRecoveryBranchRequestUpdatedProposal) *ProposalRecoveryRequestUpdatedProposalResponseBody {
+	res := &ProposalRecoveryRequestUpdatedProposalResponseBody{
+		Reason: v.Reason,
+	}
+	if v.Source != nil {
+		res.Source = marshalHighbayProposalSourceToProposalSourceResponseBody(v.Source)
+	}
+
+	return res
+}
+
+// marshalHighbayProposalRecoveryRestoreProposalSourceToProposalRecoveryRestoreProposalSourceResponseBody
+// builds a value of type *ProposalRecoveryRestoreProposalSourceResponseBody
+// from a value of type *highbay.ProposalRecoveryBranchRestoreProposalSource.
+func marshalHighbayProposalRecoveryRestoreProposalSourceToProposalRecoveryRestoreProposalSourceResponseBody(v *highbay.ProposalRecoveryBranchRestoreProposalSource) *ProposalRecoveryRestoreProposalSourceResponseBody {
+	res := &ProposalRecoveryRestoreProposalSourceResponseBody{
+		Reason: v.Reason,
+	}
+	if v.RelatedRevision != nil {
+		res.RelatedRevision = marshalHighbayChangeRevisionToChangeRevisionResponseBody(v.RelatedRevision)
+	}
+
+	return res
+}
+
 // marshalHighbayProposalArchitectureToProposalArchitectureResponseBody builds
 // a value of type *ProposalArchitectureResponseBody from a value of type
 // *highbay.ProposalArchitecture.
@@ -30915,6 +31112,35 @@ func unmarshalDesignChangeTargetExampleRequestBodyToHighbayDesignChangeTargetExa
 	return res
 }
 
+// unmarshalProposalSourceRequestBodyToHighbayProposalSource builds a value of
+// type *highbay.ProposalSource from a value of type *ProposalSourceRequestBody.
+func unmarshalProposalSourceRequestBodyToHighbayProposalSource(v *ProposalSourceRequestBody) *highbay.ProposalSource {
+	res := &highbay.ProposalSource{
+		ProjectCommit: highbay.RepositoryCommit(*v.ProjectCommit),
+	}
+	res.EarlierRevisions = make([]*highbay.ChangeRevision, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = unmarshalChangeRevisionRequestBodyToHighbayChangeRevision(val)
+	}
+
+	return res
+}
+
+// unmarshalChangeRevisionRequestBodyToHighbayChangeRevision builds a value of
+// type *highbay.ChangeRevision from a value of type *ChangeRevisionRequestBody.
+func unmarshalChangeRevisionRequestBodyToHighbayChangeRevision(v *ChangeRevisionRequestBody) *highbay.ChangeRevision {
+	res := &highbay.ChangeRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
 // unmarshalDesignTextOriginRequestBodyToHighbayDesignTextOrigin builds a value
 // of type *highbay.DesignTextOrigin from a value of type
 // *DesignTextOriginRequestBody.
@@ -30996,6 +31222,10 @@ func marshalHighbayDesignUpdateWorkApplyingToDesignUpdateWorkApplyingResponseBod
 		ApplyWith:         v.ApplyWith,
 		InputDirectory:    v.InputDirectory,
 		AcceptedInputPath: v.AcceptedInputPath,
+	}
+	if v.TargetCommit != nil {
+		targetCommit := string(*v.TargetCommit)
+		res.TargetCommit = &targetCommit
 	}
 
 	return res

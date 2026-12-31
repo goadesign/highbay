@@ -7171,6 +7171,7 @@ type DesignUpdateEdit struct {
 	resolveExampleReview   *DesignUpdateEditBranchResolveExampleReview
 	resolvePreservedReview *DesignUpdateEditBranchResolvePreservedReview
 	restore                *DesignUpdateEditBranchRestore
+	projectRefresh         *DesignUpdateEditBranchProjectRefresh
 	undo                   *DesignUpdateEditBranchUndo
 }
 
@@ -7194,6 +7195,8 @@ const (
 	DesignUpdateEditKindResolvePreservedReview DesignUpdateEditKind = "resolve_preserved_review"
 	// DesignUpdateEditKindRestore identifies the restore branch.
 	DesignUpdateEditKindRestore DesignUpdateEditKind = "restore"
+	// DesignUpdateEditKindProjectRefresh identifies the project_refresh branch.
+	DesignUpdateEditKindProjectRefresh DesignUpdateEditKind = "project_refresh"
 	// DesignUpdateEditKindUndo identifies the undo branch.
 	DesignUpdateEditKindUndo DesignUpdateEditKind = "undo"
 )
@@ -7395,6 +7398,30 @@ func (u *DesignUpdateEdit) SetRestore(v *DesignUpdateEditBranchRestore) {
 	}
 }
 
+// NewDesignUpdateEditProjectRefresh constructs DesignUpdateEdit with the project_refresh branch set.
+func NewDesignUpdateEditProjectRefresh(v *DesignUpdateEditBranchProjectRefresh) DesignUpdateEdit {
+	return DesignUpdateEdit{
+		kind:           DesignUpdateEditKindProjectRefresh,
+		projectRefresh: v,
+	}
+}
+
+// AsProjectRefresh returns the value when the project_refresh branch is selected.
+func (u DesignUpdateEdit) AsProjectRefresh() (_ *DesignUpdateEditBranchProjectRefresh, ok bool) {
+	if u.kind != DesignUpdateEditKindProjectRefresh {
+		return
+	}
+	return u.projectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch and stores v.
+func (u *DesignUpdateEdit) SetProjectRefresh(v *DesignUpdateEditBranchProjectRefresh) {
+	*u = DesignUpdateEdit{
+		kind:           DesignUpdateEditKindProjectRefresh,
+		projectRefresh: v,
+	}
+}
+
 // NewDesignUpdateEditUndo constructs DesignUpdateEdit with the undo branch set.
 func NewDesignUpdateEditUndo(v *DesignUpdateEditBranchUndo) DesignUpdateEdit {
 	return DesignUpdateEdit{
@@ -7439,6 +7466,7 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			string(DesignUpdateEditKindResolveExampleReview),
 			string(DesignUpdateEditKindResolvePreservedReview),
 			string(DesignUpdateEditKindRestore),
+			string(DesignUpdateEditKindProjectRefresh),
 			string(DesignUpdateEditKindUndo),
 		})
 	case DesignUpdateEditKindChangeRequest:
@@ -7481,6 +7509,11 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
 		}
 		return u.restore, nil
+	case DesignUpdateEditKindProjectRefresh:
+		if u.projectRefresh == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
+		}
+		return u.projectRefresh, nil
 	case DesignUpdateEditKindUndo:
 		if u.undo == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
@@ -7496,6 +7529,7 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			string(DesignUpdateEditKindResolveExampleReview),
 			string(DesignUpdateEditKindResolvePreservedReview),
 			string(DesignUpdateEditKindRestore),
+			string(DesignUpdateEditKindProjectRefresh),
 			string(DesignUpdateEditKindUndo),
 		})
 	}
@@ -7604,6 +7638,12 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetRestore(v)
+	case string(DesignUpdateEditKindProjectRefresh):
+		var v *DesignUpdateEditBranchProjectRefresh
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProjectRefresh(v)
 	case string(DesignUpdateEditKindUndo):
 		var v *DesignUpdateEditBranchUndo
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -7623,6 +7663,7 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateEditKindResolveExampleReview),
 			string(DesignUpdateEditKindResolvePreservedReview),
 			string(DesignUpdateEditKindRestore),
+			string(DesignUpdateEditKindProjectRefresh),
 			string(DesignUpdateEditKindUndo),
 		})
 	}
@@ -11346,6 +11387,188 @@ func (u *ProposalImportSource) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(ProposalImportSourceKindSource),
 			string(ProposalImportSourceKindOmitted),
+		})
+	}
+	return nil
+}
+
+// ProposalRecovery holds exactly one of its branch values.
+type ProposalRecovery struct {
+	kind                   ProposalRecoveryKind
+	requestUpdatedProposal *ProposalRecoveryBranchRequestUpdatedProposal
+	restoreProposalSource  *ProposalRecoveryBranchRestoreProposalSource
+}
+
+// ProposalRecoveryKind records which ProposalRecovery branch is selected.
+type ProposalRecoveryKind string
+
+const (
+	// ProposalRecoveryKindRequestUpdatedProposal identifies the request_updated_proposal branch.
+	ProposalRecoveryKindRequestUpdatedProposal ProposalRecoveryKind = "request_updated_proposal"
+	// ProposalRecoveryKindRestoreProposalSource identifies the restore_proposal_source branch.
+	ProposalRecoveryKindRestoreProposalSource ProposalRecoveryKind = "restore_proposal_source"
+)
+
+// Kind returns the selected branch.
+func (u ProposalRecovery) Kind() ProposalRecoveryKind {
+	return u.kind
+}
+
+// NewProposalRecoveryRequestUpdatedProposal constructs ProposalRecovery with the request_updated_proposal branch set.
+func NewProposalRecoveryRequestUpdatedProposal(v *ProposalRecoveryBranchRequestUpdatedProposal) ProposalRecovery {
+	return ProposalRecovery{
+		kind:                   ProposalRecoveryKindRequestUpdatedProposal,
+		requestUpdatedProposal: v,
+	}
+}
+
+// AsRequestUpdatedProposal returns the value when the request_updated_proposal branch is selected.
+func (u ProposalRecovery) AsRequestUpdatedProposal() (_ *ProposalRecoveryBranchRequestUpdatedProposal, ok bool) {
+	if u.kind != ProposalRecoveryKindRequestUpdatedProposal {
+		return
+	}
+	return u.requestUpdatedProposal, true
+}
+
+// SetRequestUpdatedProposal selects the request_updated_proposal branch and stores v.
+func (u *ProposalRecovery) SetRequestUpdatedProposal(v *ProposalRecoveryBranchRequestUpdatedProposal) {
+	*u = ProposalRecovery{
+		kind:                   ProposalRecoveryKindRequestUpdatedProposal,
+		requestUpdatedProposal: v,
+	}
+}
+
+// NewProposalRecoveryRestoreProposalSource constructs ProposalRecovery with the restore_proposal_source branch set.
+func NewProposalRecoveryRestoreProposalSource(v *ProposalRecoveryBranchRestoreProposalSource) ProposalRecovery {
+	return ProposalRecovery{
+		kind:                  ProposalRecoveryKindRestoreProposalSource,
+		restoreProposalSource: v,
+	}
+}
+
+// AsRestoreProposalSource returns the value when the restore_proposal_source branch is selected.
+func (u ProposalRecovery) AsRestoreProposalSource() (_ *ProposalRecoveryBranchRestoreProposalSource, ok bool) {
+	if u.kind != ProposalRecoveryKindRestoreProposalSource {
+		return
+	}
+	return u.restoreProposalSource, true
+}
+
+// SetRestoreProposalSource selects the restore_proposal_source branch and stores v.
+func (u *ProposalRecovery) SetRestoreProposalSource(v *ProposalRecoveryBranchRestoreProposalSource) {
+	*u = ProposalRecovery{
+		kind:                  ProposalRecoveryKindRestoreProposalSource,
+		restoreProposalSource: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ProposalRecovery) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ProposalRecovery) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(ProposalRecoveryKindRequestUpdatedProposal),
+			string(ProposalRecoveryKindRestoreProposalSource),
+		})
+	case ProposalRecoveryKindRequestUpdatedProposal:
+		if u.requestUpdatedProposal == nil {
+			return nil, goa.MissingFieldError("value", "ProposalRecovery")
+		}
+		return u.requestUpdatedProposal, nil
+	case ProposalRecoveryKindRestoreProposalSource:
+		if u.restoreProposalSource == nil {
+			return nil, goa.MissingFieldError("value", "ProposalRecovery")
+		}
+		return u.restoreProposalSource, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(ProposalRecoveryKindRequestUpdatedProposal),
+			string(ProposalRecoveryKindRestoreProposalSource),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ProposalRecovery) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ProposalRecovery branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ProposalRecovery) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ProposalRecovery")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ProposalRecoveryKindRequestUpdatedProposal):
+		var v *ProposalRecoveryBranchRequestUpdatedProposal
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRequestUpdatedProposal(v)
+	case string(ProposalRecoveryKindRestoreProposalSource):
+		var v *ProposalRecoveryBranchRestoreProposalSource
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRestoreProposalSource(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "ProposalRecovery")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(ProposalRecoveryKindRequestUpdatedProposal),
+			string(ProposalRecoveryKindRestoreProposalSource),
 		})
 	}
 	return nil

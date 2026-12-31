@@ -124,11 +124,16 @@ export async function send<K extends OperationName>(
   }
   const body = route.decodeFailure(status, parsed) ? parsed : undefined;
   const changedBuild = status === 409 && body !== undefined && "name" in body && body.name === "ui_build_changed";
+  const fallbackMessage = status >= 500
+    ? `Server error (HTTP ${status}).`
+    : status >= 400 && status < 500
+      ? `Request refused (HTTP ${status}).`
+      : `Unexpected response (HTTP ${status}).`;
   return {
     ok: false,
     kind: status === 401 ? "session" : changedBuild ? "reload" : "server",
     status,
-    message: body !== undefined ? body.message : `Request refused (HTTP ${status}).`,
+    message: body !== undefined ? body.message : fallbackMessage,
     body,
   };
 }

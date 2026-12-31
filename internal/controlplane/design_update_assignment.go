@@ -80,15 +80,52 @@ func (c *ControlPlane) takeDesignUpdate(
 	applyWith := designUpdateApplyWith(record, *update, brief.ArchitectureRepairFor != "")
 	revision := record.latest().card.RequestRevision
 	directory := c.cards.designUpdateInputPath(p.ChangeID, update.Item.UpdateID, revision)
+	projectRefresh, _ := update.Item.Input.AsProjectRefresh()
+	var predecessors proposalPredecessors
+	var programs agreementPrograms
+	var attention *genhighbay.DesignUpdateObstacle
+	if projectRefresh != nil {
+		c.mu.RLock()
+		predecessors, err = c.proposalRefreshPredecessors(record)
+		var refusal error
+		if err == nil {
+			refusal = predecessors.require(projectRefresh.Source)
+			if refusal == nil {
+				programs, err = c.proposalRefreshPrograms(record, predecessors)
+			}
+		}
+		c.mu.RUnlock()
+		if err != nil {
+			return nil, err
+		}
+		if refusal == nil && programs.refusal != "" {
+			refusal = genhighbay.MakeConflict(errors.New(programs.refusal))
+		}
+		if refusal == nil {
+			refusal = c.checkProgramHistories(ctx, programs.grants, string(projectRefresh.Source.ProjectCommit))
+			if refusal != nil && !expectedRequestRefusal(refusal) {
+				return nil, genhighbay.MakeUnavailable(refusal)
+			}
+		}
+		if refusal != nil {
+			if update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
+				return nil, refusal
+			}
+			attention = proposalRefreshAttention(refusal.Error())
+		}
+	}
 	if update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
 		if update.AppliedFrom != revision {
 			return nil, genhighbay.MakeConflict(errors.New("the proposal changed after this Design update was taken; reopen the update"))
 		}
-		return assignedDesignUpdate(update.Item.UpdateID, revision, applyWith, directory), nil
+		return assignedDesignUpdate(update.Item.UpdateID, revision, applyWith, directory, projectRefresh), nil
 	}
-	files, attention, err := c.prepareDesignUpdate(ctx, record, *update)
-	if err != nil {
-		return nil, err
+	var files map[string]string
+	if attention == nil {
+		files, attention, err = c.prepareDesignUpdate(ctx, record, *update)
+		if err != nil {
+			return nil, err
+		}
 	}
 	var prepared string
 	if attention == nil {
@@ -96,11 +133,34 @@ func (c *ControlPlane) takeDesignUpdate(
 		if restore, ok := update.Item.Input.AsRestore(); ok {
 			commit = record.designAtRevision(restore.TargetRevision)
 		}
-		prepared, err = c.cards.stageDesignUpdateInputs(ctx, *update, files, commit, applyWith == designUpdateAssignedRefresh)
+		var refresh *proposalRefreshSource
+		if projectRefresh != nil {
+			refresh, attention, err = c.prepareProposalRefresh(
+				ctx, record.latest(), files, string(projectRefresh.Source.ProjectCommit), update.ResolveAgainst == revision,
+			)
+			if err != nil {
+				return nil, err
+			}
+			if attention == nil {
+				refresh.earlier = predecessors.edits
+			}
+		}
+		if attention == nil {
+			prepared, err = c.cards.stageDesignUpdateInputs(
+				ctx, *update, files, commit, applyWith == designUpdateAssignedRefresh, refresh,
+			)
+			var conflict *proposalRefreshEmbeddedConflict
+			var earlierConflict *proposalEarlierEditConflict
+			if errors.As(err, &conflict) || errors.As(err, &earlierConflict) {
+				attention, err = proposalRefreshAttention(err.Error()), nil
+			}
+		}
 		if err != nil {
 			return nil, err
 		}
-		defer func() { retErr = errors.Join(retErr, os.RemoveAll(prepared)) }()
+		if prepared != "" {
+			defer func() { retErr = errors.Join(retErr, os.RemoveAll(prepared)) }()
+		}
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -116,6 +176,23 @@ func (c *ControlPlane) takeDesignUpdate(
 		current.latest().card.RequestRevision != revision || first.Item.Status.Kind() != genhighbay.DesignUpdateStateKindPending ||
 		!sameDesignUpdatePreparation(update, first) {
 		return nil, genhighbay.MakeConflict(errors.New("the Design update or current proposal changed while it was being prepared"))
+	}
+	if projectRefresh != nil && attention == nil {
+		predecessors, err := c.proposalRefreshPredecessors(current)
+		if err != nil {
+			return nil, err
+		}
+		if refusal := predecessors.require(projectRefresh.Source); refusal != nil {
+			attention = proposalRefreshAttention(refusal.Error())
+		} else {
+			currentPrograms, err := c.proposalRefreshPrograms(current, predecessors)
+			if err != nil {
+				return nil, err
+			}
+			if refusal := programs.admit(currentPrograms); refusal != nil {
+				attention = proposalRefreshAttention(refusal.Error())
+			}
+		}
 	}
 	if attention != nil {
 		if _, ok := attention.AsConflict(); ok {
@@ -144,7 +221,7 @@ func (c *ControlPlane) takeDesignUpdate(
 		return nil, err
 	}
 	notifyAssignmentsChanged(c.cards.assignmentsChanged)
-	return assignedDesignUpdate(first.Item.UpdateID, revision, applyWith, directory), nil
+	return assignedDesignUpdate(first.Item.UpdateID, revision, applyWith, directory, projectRefresh), nil
 }
 
 // ReportDesignUpdateAttention records why the assigned update cannot advance.
@@ -195,6 +272,13 @@ func (c *ControlPlane) prepareDesignUpdate(
 	ctx context.Context, record storedChangeCard, update savedDesignUpdate,
 ) (map[string]string, *genhighbay.DesignUpdateObstacle, error) {
 	latest := record.latest()
+	_, refresh := update.Item.Input.AsProjectRefresh()
+	if refresh {
+		base, _ := update.Item.Base.From.AsRevision()
+		if base.RequestRevision != latest.card.RequestRevision {
+			return nil, proposalRefreshAttention("The proposal changed while this request waited. Cancel this Design update, then reopen the current proposal."), nil
+		}
+	}
 	if request, ok := update.Item.Input.AsChangeRequest(); ok {
 		attention, err := record.designChangeRequestAttention(latest, request.Subject.Target)
 		if err != nil || attention != nil {
@@ -227,6 +311,12 @@ func (c *ControlPlane) prepareDesignUpdate(
 		return files, nil, err
 	}
 	files, _, err := c.cards.readDesignCommit(ctx, latest.designCommit)
+	if refresh && errors.Is(err, gitread.ErrMissingObject) {
+		recordProposalComparisonError(ctx, err, "read the saved proposal for an accepted update")
+		return nil, proposalRefreshAttention(
+			"Highbay can’t read the saved proposal’s files. Withdraw this request, then ask the Architect to update the draft and publish a new proposal.",
+		), nil
+	}
 	if err != nil {
 		return nil, nil, err
 	}
@@ -336,7 +426,7 @@ func (s *cardStore) designUpdateInputPath(changeID, updateID, revision string) s
 // stageDesignUpdateInputs builds a complete source tree before it becomes visible.
 func (s *cardStore) stageDesignUpdateInputs(
 	ctx context.Context, update savedDesignUpdate, files map[string]string, sourceCommit string,
-	includeSuite bool,
+	includeSuite bool, refresh *proposalRefreshSource,
 ) (_ string, retErr error) {
 	directory, err := os.MkdirTemp(s.dir, ".design-update-*")
 	if err != nil {
@@ -370,6 +460,11 @@ func (s *cardStore) stageDesignUpdateInputs(
 	if err := s.writeAssignedDesign(ctx, root, sourceCommit, entryDir, original, files); err != nil {
 		return "", err
 	}
+	if refresh != nil {
+		if err := refresh.writeEmbedded(ctx, root, original, entryDir); err != nil {
+			return "", err
+		}
+	}
 	if includeSuite {
 		suite, err := s.readDraftSuiteCommit(ctx, sourceCommit)
 		if err != nil {
@@ -379,6 +474,11 @@ func (s *cardStore) stageDesignUpdateInputs(
 			if err := writeDraftSuiteToBuild(root, suite); err != nil {
 				return "", err
 			}
+		}
+	}
+	if refresh != nil {
+		if err := s.writeEarlierProposalEdits(ctx, root, entryDir, refresh.earlier); err != nil {
+			return "", err
 		}
 	}
 	stage, err := os.Open(directory)
@@ -625,7 +725,8 @@ func designUpdateNeedsStoryRefresh(record storedChangeCard, update savedDesignUp
 // update. Drawing reviews use the assigned source so their updates never
 // enter the ordinary draft.
 func designUpdateApplyWith(record storedChangeCard, update savedDesignUpdate, drawingReview bool) string {
-	if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest ||
+	if withdrawableDesignRequest(update.Item.Input) ||
+		(record.latest().madeFrom.reviewedProjectCommit() != "" && designUpdateNeedsStoryRefresh(record, update)) ||
 		(drawingReview && designUpdateNeedsStoryRefresh(record, update)) {
 		return designUpdateAssignedRefresh
 	}
@@ -636,9 +737,15 @@ func designUpdateApplyWith(record storedChangeCard, update savedDesignUpdate, dr
 }
 
 // assignedDesignUpdate tells the Architect where to read the prepared source and request.
-func assignedDesignUpdate(updateID, revision, applyWith, directory string) *genhighbay.DesignUpdateAssignment {
-	return &genhighbay.DesignUpdateAssignment{Work: genhighbay.NewDesignUpdateWorkApplying(&genhighbay.DesignUpdateWorkBranchApplying{
+func assignedDesignUpdate(
+	updateID, revision, applyWith, directory string, refresh *genhighbay.DesignUpdateEditBranchProjectRefresh,
+) *genhighbay.DesignUpdateAssignment {
+	work := &genhighbay.DesignUpdateWorkBranchApplying{
 		UpdateID: updateID, RequestRevision: revision, ApplyWith: applyWith,
 		InputDirectory: filepath.Join(directory, "source"), AcceptedInputPath: filepath.Join(directory, "update.json"),
-	})}
+	}
+	if refresh != nil {
+		work.TargetCommit = &refresh.Source.ProjectCommit
+	}
+	return &genhighbay.DesignUpdateAssignment{Work: genhighbay.NewDesignUpdateWorkApplying(work)}
 }

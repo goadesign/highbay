@@ -3,7 +3,7 @@
 import { draftKey } from "../browser-storage";
 import type { BriefCorrection, DesignUpdate } from "../types";
 import type { DesignNoteCloseLoss, DesignNoteContext } from "../workspace-route";
-import { correctionDraftKey } from "./corrections";
+import { correctionDraftKey, proposalRefreshDraftKey } from "./corrections";
 import { workspaceURL, type DesignPosition } from "./journey";
 import { proposalQuestionDraftKey } from "./proposal-feedback";
 
@@ -21,9 +21,21 @@ export interface SettledNoteReply {
   readonly errorHint?: string;
 }
 
+// DesignNoteOperation names the operation kind that determines whether
+// non-empty typed words are required before submission.
+export type DesignNoteOperation = DesignNoteContext["kind"] | "ask" | "request" | "replacement";
+
+// designNoteRequiresWords reports whether operation requires non-empty words.
+// A proposal refresh request may be submitted without added instructions.
+export function designNoteRequiresWords(operation?: DesignNoteOperation): boolean {
+  return operation !== "proposal_refresh";
+}
+
 // isIdempotentDesignNote reports whether context uses an idempotency key.
 export function isIdempotentDesignNote(context: DesignNoteContext): boolean {
-  return context.kind === "correction" || (context.kind === "proposal_feedback" && context.mode === "request");
+  return context.kind === "correction" ||
+    context.kind === "proposal_refresh" ||
+    (context.kind === "proposal_feedback" && context.mode === "request");
 }
 
 // designNoteDeciding reports whether a close, switch, or unbacked-send guard
@@ -73,6 +85,7 @@ export function designNoteGuardWords(
 // canSubmitDesignNote is the single submit rule shared by inline RowRequest,
 // modal #workspace-design-note, and companion.sendDesignNote.
 export function canSubmitDesignNote(options: {
+  readonly operation?: DesignNoteOperation;
   readonly words: string;
   readonly saving: boolean;
   readonly available: boolean;
@@ -84,7 +97,7 @@ export function canSubmitDesignNote(options: {
   if (options.saving || !options.available || options.blockedReason) return false;
   if (options.closeGuard !== undefined) return false;
   if (options.unbackedConfirm !== undefined && !options.allowUnbacked) return false;
-  return options.words.trim() !== "";
+  return !designNoteRequiresWords(options.operation) || options.words.trim() !== "";
 }
 
 // designNoteAddressKey computes the published plaintext storage key for a note.
@@ -103,6 +116,8 @@ export function designNoteAddressKey(
       return context.mode === "ask"
         ? proposalQuestionDraftKey(scope, { changeID, revision: context.revision, target: context.target, location: context.location })
         : correctionDraftKey(scope, changeID, { kind: "proposal", revision: context.revision }, context.target);
+    case "proposal_refresh":
+      return proposalRefreshDraftKey(scope, changeID, context.revision, context.source);
     case "inspection": {
       // Preserve the existing draft key when the sent reference gains a saved version, section, or type.
       const { position } = context;
@@ -117,26 +132,47 @@ export function designNoteAddressKey(
   }
 }
 
-// describeChangeRequestReply maps the actual DesignUpdate status returned by
-// submit_design_change_request to truthful UI state so a terminal replay never
-// announces new work or drops unsent words.
-export function describeChangeRequestReply(status: DesignUpdate["status"]): SettledNoteReply {
-  switch (status.state) {
+// describeDesignUpdateReply maps the server-returned DesignUpdate (using its
+// actual input.kind and status) to truthful UI state so a terminal replay
+// never announces new work or drops unsent words.
+export function describeDesignUpdateReply(update: Pick<DesignUpdate, "input" | "status">): SettledNoteReply {
+  const isRefresh = update.input.kind === "project_refresh";
+  const retryAction = isRefresh ? "Request updated proposal" : "Send change request";
+  switch (update.status.state) {
     case "pending":
     case "applying":
-      return { active: true, clearDraft: true, announcement: "Change request sent to the Architect.", inlineError: null };
+      return {
+        active: true,
+        clearDraft: true,
+        announcement: isRefresh ? "Updated proposal requested from the Architect." : "Change request sent to the Architect.",
+        inlineError: null,
+      };
     case "needs_attention":
-      return { active: true, clearDraft: true, announcement: "Your change request needs attention in History.", inlineError: null };
+      return {
+        active: true,
+        clearDraft: true,
+        announcement: isRefresh
+          ? "Your updated proposal request needs attention in History."
+          : "Your change request needs attention in History.",
+        inlineError: null,
+      };
     case "applied":
-      return { active: false, clearDraft: true, announcement: "This earlier change request was already included in a newer proposal.", inlineError: null };
+      return {
+        active: false,
+        clearDraft: true,
+        announcement: isRefresh
+          ? "This earlier updated proposal request was already included in a newer proposal."
+          : "This earlier change request was already included in a newer proposal.",
+        inlineError: null,
+      };
     case "cancelled": {
       const statusText = "That earlier request was withdrawn in History.";
-      const hint = "Choose Send change request again to send a new request.";
+      const hint = `Choose ${retryAction} again to send a new request.`;
       return { active: false, clearDraft: false, announcement: `${statusText} ${hint}`, inlineError: statusText, errorHint: hint };
     }
     case "not_applied": {
       const statusText = "That earlier request was closed without being applied in History.";
-      const hint = "Choose Send change request again to send a new request.";
+      const hint = `Choose ${retryAction} again to send a new request.`;
       return { active: false, clearDraft: false, announcement: `${statusText} ${hint}`, inlineError: statusText, errorHint: hint };
     }
   }

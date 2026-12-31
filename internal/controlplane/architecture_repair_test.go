@@ -319,7 +319,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	require.NoError(t, err)
 	revision, err := computeCanonicalRevisionWithEvidence(
 		record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil, nil,
-		record.architectureReview.revisionIdentity(record.baselineCommit),
+		record.architectureReview.revisionIdentity(record.baselineCommit), record.madeFrom,
 	)
 	require.NoError(t, err)
 	record.card.RequestRevision = revision
@@ -585,7 +585,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 		err = cp.cards.saveMadeFrom(ordinaryBefore)
 	}
 	if err == nil {
-		err = cp.recordDrawingReviewSnapshot(t.Context(), record.baselineDesignCommit, refreshedSnapshot{
+		err = cp.recordIsolatedDesignSnapshot(t.Context(), record.baselineDesignCommit, refreshedSnapshot{
 			madeFrom: buildSource, files: capture.files, entryDir: capture.entryDir,
 		})
 	}
@@ -1108,7 +1108,7 @@ func TestArchitectureRepairHoldsOriginalProposalAcrossRestart(t *testing.T) {
 	resumed.card.Summary = "Report orders using the reviewed drawings"
 	resumed.card.RequestRevision, err = computeCanonicalRevisionWithEvidence(
 		resumed.card, resumed.owner, resumed.designCommit, resumed.designDeps, resumed.stories, nil, nil,
-		resumed.architectureReview.revisionIdentity(resumed.baselineCommit),
+		resumed.architectureReview.revisionIdentity(resumed.baselineCommit), resumed.madeFrom,
 	)
 	require.NoError(t, err)
 	require.NotEqual(t, revision, resumed.card.RequestRevision)

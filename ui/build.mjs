@@ -125,6 +125,7 @@ const PAGE_OPERATIONS = [
   "highbay#save_current_design_layout",
   "highbay#submit_design_update",
   "highbay#submit_design_change_request",
+  "highbay#request_proposal_refresh",
   "highbay#open_design_document",
   "highbay#cancel_design_update",
   "highbay#resolve_design_update",

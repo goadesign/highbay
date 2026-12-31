@@ -840,6 +840,20 @@ type SubmitDesignChangeRequestRequestBody struct {
 	IdempotencyKey *string `form:"idempotency_key,omitempty" json:"idempotency_key,omitempty" xml:"idempotency_key,omitempty"`
 }
 
+// RequestProposalRefreshRequestBody is the type of the "highbay" service
+// "request_proposal_refresh" endpoint HTTP request body.
+type RequestProposalRefreshRequestBody struct {
+	// Exact proposal revision the owner was reading.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Project commit and exact replacement earlier revisions shown to the owner.
+	Source *ProposalSourceRequestBody `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `form:"instructions,omitempty" json:"instructions,omitempty" xml:"instructions,omitempty"`
+	// Retry key for this proposal, source and instructions.
+	IdempotencyKey *string `form:"idempotency_key,omitempty" json:"idempotency_key,omitempty" xml:"idempotency_key,omitempty"`
+}
+
 // SubmitDesignUpdateRequestBody is the type of the "highbay" service
 // "submit_design_update" endpoint HTTP request body.
 type SubmitDesignUpdateRequestBody struct {
@@ -4295,6 +4309,9 @@ type GetStudioSnapshotResponseBody struct {
 	// For the project owner, the dependency comparison on the selected proposal or
 	// the reason it is unavailable. Absent outside a saved Studio proposal.
 	DependencyChanges *DependencyChangesResponseBody `form:"dependency_changes,omitempty" json:"dependency_changes,omitempty" xml:"dependency_changes,omitempty"`
+	// How the owner can prepare a proposal using selected project and earlier
+	// design revisions, or what must be restored first.
+	ProposalRecovery *ProposalRecoveryResponseBody `form:"proposal_recovery,omitempty" json:"proposal_recovery,omitempty" xml:"proposal_recovery,omitempty"`
 	// The reviewed architecture evidence for a proposal adopting a committed
 	// project.
 	ProposalArchitecture *ProposalArchitectureResponseBody `form:"proposal_architecture,omitempty" json:"proposal_architecture,omitempty" xml:"proposal_architecture,omitempty"`
@@ -4459,6 +4476,26 @@ type SaveCurrentDesignLayoutResponseBody struct {
 // SubmitDesignChangeRequestResponseBody is the type of the "highbay" service
 // "submit_design_change_request" endpoint HTTP response body.
 type SubmitDesignChangeRequestResponseBody struct {
+	// Identifier issued when Highbay saved the input.
+	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
+	// Time Highbay saved the input.
+	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
+	// Where the accepted input came from.
+	Source string `form:"source" json:"source" xml:"source"`
+	// Saved text or revision which the input started from.
+	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *DesignAnswerResponseBody `form:"reply,omitempty" json:"reply,omitempty" xml:"reply,omitempty"`
+	// The exact request Highbay accepted from the person.
+	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
+	// The current outcome of the input.
+	Status DesignUpdateStateResponseBody `form:"status" json:"status" xml:"status"`
+}
+
+// RequestProposalRefreshResponseBody is the type of the "highbay" service
+// "request_proposal_refresh" endpoint HTTP response body.
+type RequestProposalRefreshResponseBody struct {
 	// Identifier issued when Highbay saved the input.
 	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
 	// Time Highbay saved the input.
@@ -17174,6 +17211,82 @@ type SubmitDesignChangeRequestForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// RequestProposalRefreshNotFoundResponseBody is the type of the "highbay"
+// service "request_proposal_refresh" endpoint HTTP response body for the
+// "not_found" error.
+type RequestProposalRefreshNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RequestProposalRefreshConflictResponseBody is the type of the "highbay"
+// service "request_proposal_refresh" endpoint HTTP response body for the
+// "conflict" error.
+type RequestProposalRefreshConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RequestProposalRefreshUnprocessableResponseBody is the type of the "highbay"
+// service "request_proposal_refresh" endpoint HTTP response body for the
+// "unprocessable" error.
+type RequestProposalRefreshUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RequestProposalRefreshForbiddenResponseBody is the type of the "highbay"
+// service "request_proposal_refresh" endpoint HTTP response body for the
+// "forbidden" error.
+type RequestProposalRefreshForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // SubmitDesignUpdateNotFoundResponseBody is the type of the "highbay" service
 // "submit_design_update" endpoint HTTP response body for the "not_found" error.
 type SubmitDesignUpdateNotFoundResponseBody struct {
@@ -18408,6 +18521,25 @@ type AcceptPreservedChangeResponseBody struct {
 type DesignUpdateEditRestoreResponseBody struct {
 	// Revision with the design to restore.
 	TargetRevision string `form:"target_revision" json:"target_revision" xml:"target_revision"`
+}
+
+// DesignUpdateEditProjectRefreshResponseBody is used to define fields on
+// response body types.
+type DesignUpdateEditProjectRefreshResponseBody struct {
+	// Exact source the owner selected for evaluation.
+	Source *ProposalSourceResponseBody `form:"source" json:"source" xml:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions string `form:"instructions" json:"instructions" xml:"instructions"`
+}
+
+// ProposalSourceResponseBody is used to define fields on response body types.
+type ProposalSourceResponseBody struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit string `form:"project_commit" json:"project_commit" xml:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*ChangeRevisionResponseBody `form:"earlier_revisions" json:"earlier_revisions" xml:"earlier_revisions"`
 }
 
 // DesignUpdateEditUndoResponseBody is used to define fields on response body
@@ -23077,6 +23209,25 @@ type UnavailableDependencyComparisonResponseBody struct {
 	CanRetry bool `form:"can_retry" json:"can_retry" xml:"can_retry"`
 }
 
+// ProposalRecoveryRequestUpdatedProposalResponseBody is used to define fields
+// on response body types.
+type ProposalRecoveryRequestUpdatedProposalResponseBody struct {
+	// What the owner can do with the current proposal and why they may need an
+	// updated one.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+	// Project commit and exact replacement earlier revisions the owner can choose.
+	Source *ProposalSourceResponseBody `form:"source" json:"source" xml:"source"`
+}
+
+// ProposalRecoveryRestoreProposalSourceResponseBody is used to define fields
+// on response body types.
+type ProposalRecoveryRestoreProposalSourceResponseBody struct {
+	// What the project, program choice or earlier design needs from the owner.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+	// Exact earlier design to open when the reason concerns a new prerequisite.
+	RelatedRevision *ChangeRevisionResponseBody `form:"related_revision,omitempty" json:"related_revision,omitempty" xml:"related_revision,omitempty"`
+}
+
 // ProposalArchitectureResponseBody is used to define fields on response body
 // types.
 type ProposalArchitectureResponseBody struct {
@@ -23750,11 +23901,11 @@ type DesignUpdateWorkApplyingResponseBody struct {
 	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
 	// Current revision on which to prepare the result.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// How the Architect publishes this update. Design change requests and
-	// evaluated updates to a separate drawing review use refresh_design_update on
-	// the assigned source. Other updates use refresh_story first when they affect
-	// the evaluated design. With either refresh, pass its succeeded op_id to
-	// revise_change.
+	// How the Architect publishes this update. Design change requests, proposal
+	// refreshes and evaluated updates to a separate drawing review use
+	// refresh_design_update on the assigned source. Other updates use
+	// refresh_story first when they affect the evaluated design. With either
+	// refresh, pass its succeeded op_id to revise_change.
 	ApplyWith string `form:"apply_with" json:"apply_with" xml:"apply_with"`
 	// Local, private source folder. When apply_with is
 	// refresh_design_update_then_revise_change, make the requested edits in this
@@ -23764,6 +23915,9 @@ type DesignUpdateWorkApplyingResponseBody struct {
 	InputDirectory string `form:"input_directory" json:"input_directory" xml:"input_directory"`
 	// Local JSON file with the person's exact accepted input.
 	AcceptedInputPath string `form:"accepted_input_path" json:"accepted_input_path" xml:"accepted_input_path"`
+	// For a proposal refresh, the exact project commit Highbay prepared for
+	// evaluation in the assigned source.
+	TargetCommit *string `form:"target_commit,omitempty" json:"target_commit,omitempty" xml:"target_commit,omitempty"`
 }
 
 // CP1AnalysisRequestBody is used to define fields on request body types.
@@ -24479,6 +24633,23 @@ type DesignChangeTargetExampleRequestBody struct {
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 	// Key of the Example within the Flow.
 	ExampleKey *string `form:"example_key,omitempty" json:"example_key,omitempty" xml:"example_key,omitempty"`
+}
+
+// ProposalSourceRequestBody is used to define fields on request body types.
+type ProposalSourceRequestBody struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *string `form:"project_commit,omitempty" json:"project_commit,omitempty" xml:"project_commit,omitempty"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*ChangeRevisionRequestBody `form:"earlier_revisions,omitempty" json:"earlier_revisions,omitempty" xml:"earlier_revisions,omitempty"`
+}
+
+// ChangeRevisionRequestBody is used to define fields on request body types.
+type ChangeRevisionRequestBody struct {
+	// Identifier of the Change Card.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 }
 
 // DesignTextOriginRequestBody is used to define fields on request body types.
@@ -32383,6 +32554,7 @@ type DesignUpdateEditResponseBody struct {
 	resolveExampleReview   *DesignUpdateEditResolveExampleReviewResponseBody
 	resolvePreservedReview *DesignUpdateEditResolvePreservedReviewResponseBody
 	restore                *DesignUpdateEditRestoreResponseBody
+	projectRefresh         *DesignUpdateEditProjectRefreshResponseBody
 	undo                   *DesignUpdateEditUndoResponseBody
 }
 
@@ -32406,6 +32578,8 @@ const (
 	DesignUpdateEditResponseBodyKindResolvePreservedReview DesignUpdateEditResponseBodyKind = "resolve_preserved_review"
 	// DesignUpdateEditResponseBodyKindRestore identifies the restore branch.
 	DesignUpdateEditResponseBodyKindRestore DesignUpdateEditResponseBodyKind = "restore"
+	// DesignUpdateEditResponseBodyKindProjectRefresh identifies the project_refresh branch.
+	DesignUpdateEditResponseBodyKindProjectRefresh DesignUpdateEditResponseBodyKind = "project_refresh"
 	// DesignUpdateEditResponseBodyKindUndo identifies the undo branch.
 	DesignUpdateEditResponseBodyKindUndo DesignUpdateEditResponseBodyKind = "undo"
 )
@@ -32607,6 +32781,30 @@ func (u *DesignUpdateEditResponseBody) SetRestore(v *DesignUpdateEditRestoreResp
 	}
 }
 
+// NewDesignUpdateEditResponseBodyProjectRefresh constructs DesignUpdateEditResponseBody with the project_refresh branch set.
+func NewDesignUpdateEditResponseBodyProjectRefresh(v *DesignUpdateEditProjectRefreshResponseBody) DesignUpdateEditResponseBody {
+	return DesignUpdateEditResponseBody{
+		kind:           DesignUpdateEditResponseBodyKindProjectRefresh,
+		projectRefresh: v,
+	}
+}
+
+// AsProjectRefresh returns the value when the project_refresh branch is selected.
+func (u DesignUpdateEditResponseBody) AsProjectRefresh() (_ *DesignUpdateEditProjectRefreshResponseBody, ok bool) {
+	if u.kind != DesignUpdateEditResponseBodyKindProjectRefresh {
+		return
+	}
+	return u.projectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch and stores v.
+func (u *DesignUpdateEditResponseBody) SetProjectRefresh(v *DesignUpdateEditProjectRefreshResponseBody) {
+	*u = DesignUpdateEditResponseBody{
+		kind:           DesignUpdateEditResponseBodyKindProjectRefresh,
+		projectRefresh: v,
+	}
+}
+
 // NewDesignUpdateEditResponseBodyUndo constructs DesignUpdateEditResponseBody with the undo branch set.
 func NewDesignUpdateEditResponseBodyUndo(v *DesignUpdateEditUndoResponseBody) DesignUpdateEditResponseBody {
 	return DesignUpdateEditResponseBody{
@@ -32651,6 +32849,7 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			string(DesignUpdateEditResponseBodyKindResolveExampleReview),
 			string(DesignUpdateEditResponseBodyKindResolvePreservedReview),
 			string(DesignUpdateEditResponseBodyKindRestore),
+			string(DesignUpdateEditResponseBodyKindProjectRefresh),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
 	case DesignUpdateEditResponseBodyKindChangeRequest:
@@ -32693,6 +32892,11 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
 		}
 		return u.restore, nil
+	case DesignUpdateEditResponseBodyKindProjectRefresh:
+		if u.projectRefresh == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
+		}
+		return u.projectRefresh, nil
 	case DesignUpdateEditResponseBodyKindUndo:
 		if u.undo == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
@@ -32708,6 +32912,7 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			string(DesignUpdateEditResponseBodyKindResolveExampleReview),
 			string(DesignUpdateEditResponseBodyKindResolvePreservedReview),
 			string(DesignUpdateEditResponseBodyKindRestore),
+			string(DesignUpdateEditResponseBodyKindProjectRefresh),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
 	}
@@ -32816,6 +33021,12 @@ func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetRestore(v)
+	case string(DesignUpdateEditResponseBodyKindProjectRefresh):
+		var v *DesignUpdateEditProjectRefreshResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProjectRefresh(v)
 	case string(DesignUpdateEditResponseBodyKindUndo):
 		var v *DesignUpdateEditUndoResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -32835,6 +33046,7 @@ func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateEditResponseBodyKindResolveExampleReview),
 			string(DesignUpdateEditResponseBodyKindResolvePreservedReview),
 			string(DesignUpdateEditResponseBodyKindRestore),
+			string(DesignUpdateEditResponseBodyKindProjectRefresh),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
 	}
@@ -36558,6 +36770,188 @@ func (u *ProposalImportSourceResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(ProposalImportSourceResponseBodyKindSource),
 			string(ProposalImportSourceResponseBodyKindOmitted),
+		})
+	}
+	return nil
+}
+
+// ProposalRecoveryResponseBody holds exactly one of its branch values.
+type ProposalRecoveryResponseBody struct {
+	kind                   ProposalRecoveryResponseBodyKind
+	requestUpdatedProposal *ProposalRecoveryRequestUpdatedProposalResponseBody
+	restoreProposalSource  *ProposalRecoveryRestoreProposalSourceResponseBody
+}
+
+// ProposalRecoveryResponseBodyKind records which ProposalRecoveryResponseBody branch is selected.
+type ProposalRecoveryResponseBodyKind string
+
+const (
+	// ProposalRecoveryResponseBodyKindRequestUpdatedProposal identifies the request_updated_proposal branch.
+	ProposalRecoveryResponseBodyKindRequestUpdatedProposal ProposalRecoveryResponseBodyKind = "request_updated_proposal"
+	// ProposalRecoveryResponseBodyKindRestoreProposalSource identifies the restore_proposal_source branch.
+	ProposalRecoveryResponseBodyKindRestoreProposalSource ProposalRecoveryResponseBodyKind = "restore_proposal_source"
+)
+
+// Kind returns the selected branch.
+func (u ProposalRecoveryResponseBody) Kind() ProposalRecoveryResponseBodyKind {
+	return u.kind
+}
+
+// NewProposalRecoveryResponseBodyRequestUpdatedProposal constructs ProposalRecoveryResponseBody with the request_updated_proposal branch set.
+func NewProposalRecoveryResponseBodyRequestUpdatedProposal(v *ProposalRecoveryRequestUpdatedProposalResponseBody) ProposalRecoveryResponseBody {
+	return ProposalRecoveryResponseBody{
+		kind:                   ProposalRecoveryResponseBodyKindRequestUpdatedProposal,
+		requestUpdatedProposal: v,
+	}
+}
+
+// AsRequestUpdatedProposal returns the value when the request_updated_proposal branch is selected.
+func (u ProposalRecoveryResponseBody) AsRequestUpdatedProposal() (_ *ProposalRecoveryRequestUpdatedProposalResponseBody, ok bool) {
+	if u.kind != ProposalRecoveryResponseBodyKindRequestUpdatedProposal {
+		return
+	}
+	return u.requestUpdatedProposal, true
+}
+
+// SetRequestUpdatedProposal selects the request_updated_proposal branch and stores v.
+func (u *ProposalRecoveryResponseBody) SetRequestUpdatedProposal(v *ProposalRecoveryRequestUpdatedProposalResponseBody) {
+	*u = ProposalRecoveryResponseBody{
+		kind:                   ProposalRecoveryResponseBodyKindRequestUpdatedProposal,
+		requestUpdatedProposal: v,
+	}
+}
+
+// NewProposalRecoveryResponseBodyRestoreProposalSource constructs ProposalRecoveryResponseBody with the restore_proposal_source branch set.
+func NewProposalRecoveryResponseBodyRestoreProposalSource(v *ProposalRecoveryRestoreProposalSourceResponseBody) ProposalRecoveryResponseBody {
+	return ProposalRecoveryResponseBody{
+		kind:                  ProposalRecoveryResponseBodyKindRestoreProposalSource,
+		restoreProposalSource: v,
+	}
+}
+
+// AsRestoreProposalSource returns the value when the restore_proposal_source branch is selected.
+func (u ProposalRecoveryResponseBody) AsRestoreProposalSource() (_ *ProposalRecoveryRestoreProposalSourceResponseBody, ok bool) {
+	if u.kind != ProposalRecoveryResponseBodyKindRestoreProposalSource {
+		return
+	}
+	return u.restoreProposalSource, true
+}
+
+// SetRestoreProposalSource selects the restore_proposal_source branch and stores v.
+func (u *ProposalRecoveryResponseBody) SetRestoreProposalSource(v *ProposalRecoveryRestoreProposalSourceResponseBody) {
+	*u = ProposalRecoveryResponseBody{
+		kind:                  ProposalRecoveryResponseBodyKindRestoreProposalSource,
+		restoreProposalSource: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ProposalRecoveryResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ProposalRecoveryResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(ProposalRecoveryResponseBodyKindRequestUpdatedProposal),
+			string(ProposalRecoveryResponseBodyKindRestoreProposalSource),
+		})
+	case ProposalRecoveryResponseBodyKindRequestUpdatedProposal:
+		if u.requestUpdatedProposal == nil {
+			return nil, goa.MissingFieldError("value", "ProposalRecoveryResponseBody")
+		}
+		return u.requestUpdatedProposal, nil
+	case ProposalRecoveryResponseBodyKindRestoreProposalSource:
+		if u.restoreProposalSource == nil {
+			return nil, goa.MissingFieldError("value", "ProposalRecoveryResponseBody")
+		}
+		return u.restoreProposalSource, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(ProposalRecoveryResponseBodyKindRequestUpdatedProposal),
+			string(ProposalRecoveryResponseBodyKindRestoreProposalSource),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ProposalRecoveryResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ProposalRecoveryResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ProposalRecoveryResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ProposalRecoveryResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ProposalRecoveryResponseBodyKindRequestUpdatedProposal):
+		var v *ProposalRecoveryRequestUpdatedProposalResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRequestUpdatedProposal(v)
+	case string(ProposalRecoveryResponseBodyKindRestoreProposalSource):
+		var v *ProposalRecoveryRestoreProposalSourceResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRestoreProposalSource(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "ProposalRecoveryResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(ProposalRecoveryResponseBodyKindRequestUpdatedProposal),
+			string(ProposalRecoveryResponseBodyKindRestoreProposalSource),
 		})
 	}
 	return nil
@@ -53239,6 +53633,30 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		}
 		body.DependencyChanges = &dependencyChangesValue
 	}
+	if res.ProposalRecovery.Kind() != "" {
+		var proposalRecoveryValue ProposalRecoveryResponseBody
+		switch string(res.ProposalRecovery.Kind()) {
+		case "request_updated_proposal":
+			actual, _ := res.ProposalRecovery.AsRequestUpdatedProposal()
+			var obj *ProposalRecoveryRequestUpdatedProposalResponseBody
+			if actual != nil {
+				obj = marshalHighbayProposalRecoveryRequestUpdatedProposalToProposalRecoveryRequestUpdatedProposalResponseBody(actual)
+			}
+			u := proposalRecoveryValue
+			u.SetRequestUpdatedProposal((*ProposalRecoveryRequestUpdatedProposalResponseBody)(obj))
+			proposalRecoveryValue = u
+		case "restore_proposal_source":
+			actual, _ := res.ProposalRecovery.AsRestoreProposalSource()
+			var obj *ProposalRecoveryRestoreProposalSourceResponseBody
+			if actual != nil {
+				obj = marshalHighbayProposalRecoveryRestoreProposalSourceToProposalRecoveryRestoreProposalSourceResponseBody(actual)
+			}
+			u := proposalRecoveryValue
+			u.SetRestoreProposalSource((*ProposalRecoveryRestoreProposalSourceResponseBody)(obj))
+			proposalRecoveryValue = u
+		}
+		body.ProposalRecovery = &proposalRecoveryValue
+	}
 	if res.ProposalArchitecture != nil {
 		body.ProposalArchitecture = marshalHighbayProposalArchitectureToProposalArchitectureResponseBody(res.ProposalArchitecture)
 	}
@@ -53504,6 +53922,15 @@ func NewChangeDesignAnswerResponseBody(res *highbay.DesignUpdate) *ChangeDesignA
 			}
 			u := body.Input
 			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
+			body.Input = u
+		case "project_refresh":
+			actual, _ := res.Input.AsProjectRefresh()
+			var obj *DesignUpdateEditProjectRefreshResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditProjectRefreshToDesignUpdateEditProjectRefreshResponseBody(actual)
+			}
+			u := body.Input
+			u.SetProjectRefresh((*DesignUpdateEditProjectRefreshResponseBody)(obj))
 			body.Input = u
 		case "undo":
 			actual, _ := res.Input.AsUndo()
@@ -53859,6 +54286,184 @@ func NewSubmitDesignChangeRequestResponseBody(res *highbay.DesignUpdate) *Submit
 			u := body.Input
 			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
 			body.Input = u
+		case "project_refresh":
+			actual, _ := res.Input.AsProjectRefresh()
+			var obj *DesignUpdateEditProjectRefreshResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditProjectRefreshToDesignUpdateEditProjectRefreshResponseBody(actual)
+			}
+			u := body.Input
+			u.SetProjectRefresh((*DesignUpdateEditProjectRefreshResponseBody)(obj))
+			body.Input = u
+		case "undo":
+			actual, _ := res.Input.AsUndo()
+			var obj *DesignUpdateEditUndoResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditUndoToDesignUpdateEditUndoResponseBody(actual)
+			}
+			u := body.Input
+			u.SetUndo((*DesignUpdateEditUndoResponseBody)(obj))
+			body.Input = u
+		}
+	}
+	if res.Status.Kind() != "" {
+		switch string(res.Status.Kind()) {
+		case "pending":
+			actual, _ := res.Status.AsPending()
+			var obj *DesignUpdatePendingResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdatePendingToDesignUpdatePendingResponseBody(actual)
+			}
+			u := body.Status
+			u.SetPending((*DesignUpdatePendingResponseBody)(obj))
+			body.Status = u
+		case "applying":
+			actual, _ := res.Status.AsApplying()
+			var obj *DesignUpdateApplyingResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateApplyingToDesignUpdateApplyingResponseBody(actual)
+			}
+			u := body.Status
+			u.SetApplying((*DesignUpdateApplyingResponseBody)(obj))
+			body.Status = u
+		case "needs_attention":
+			actual, _ := res.Status.AsNeedsAttention()
+			var obj *DesignUpdateAttentionResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateAttentionToDesignUpdateAttentionResponseBody(actual)
+			}
+			u := body.Status
+			u.SetNeedsAttention((*DesignUpdateAttentionResponseBody)(obj))
+			body.Status = u
+		case "applied":
+			actual, _ := res.Status.AsApplied()
+			var obj *DesignUpdateStateAppliedResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateStateAppliedToDesignUpdateStateAppliedResponseBody(actual)
+			}
+			u := body.Status
+			u.SetApplied((*DesignUpdateStateAppliedResponseBody)(obj))
+			body.Status = u
+		case "not_applied":
+			actual, _ := res.Status.AsNotApplied()
+			var obj *DesignUpdateNotAppliedResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateNotAppliedToDesignUpdateNotAppliedResponseBody(actual)
+			}
+			u := body.Status
+			u.SetNotApplied((*DesignUpdateNotAppliedResponseBody)(obj))
+			body.Status = u
+		case "cancelled":
+			actual, _ := res.Status.AsCancelled()
+			var obj *DesignUpdateCancelledResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateCancelledToDesignUpdateCancelledResponseBody(actual)
+			}
+			u := body.Status
+			u.SetCancelled((*DesignUpdateCancelledResponseBody)(obj))
+			body.Status = u
+		}
+	}
+	return body
+}
+
+// NewRequestProposalRefreshResponseBody builds the HTTP response body from the
+// result of the "request_proposal_refresh" endpoint of the "highbay" service.
+func NewRequestProposalRefreshResponseBody(res *highbay.DesignUpdate) *RequestProposalRefreshResponseBody {
+	body := &RequestProposalRefreshResponseBody{
+		UpdateID:   res.UpdateID,
+		AcceptedAt: res.AcceptedAt,
+		Source:     res.Source,
+	}
+	if res.Base != nil {
+		body.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(res.Base)
+	}
+	if res.Reply != nil {
+		body.Reply = marshalHighbayDesignAnswerToDesignAnswerResponseBody(res.Reply)
+	}
+	if res.Input.Kind() != "" {
+		switch string(res.Input.Kind()) {
+		case "change_request":
+			actual, _ := res.Input.AsChangeRequest()
+			var obj *DesignUpdateEditChangeRequestResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditChangeRequestToDesignUpdateEditChangeRequestResponseBody(actual)
+			}
+			u := body.Input
+			u.SetChangeRequest((*DesignUpdateEditChangeRequestResponseBody)(obj))
+			body.Input = u
+		case "document_edit":
+			actual, _ := res.Input.AsDocumentEdit()
+			var obj *DesignUpdateEditDocumentEditResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditResponseBody(actual)
+			}
+			u := body.Input
+			u.SetDocumentEdit((*DesignUpdateEditDocumentEditResponseBody)(obj))
+			body.Input = u
+		case "answer":
+			actual, _ := res.Input.AsAnswer()
+			var obj *DesignUpdateEditAnswerResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditAnswerToDesignUpdateEditAnswerResponseBody(actual)
+			}
+			u := body.Input
+			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
+			body.Input = u
+		case "resolve_removal":
+			actual, _ := res.Input.AsResolveRemoval()
+			var obj *DesignUpdateEditResolveRemovalResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveRemovalToDesignUpdateEditResolveRemovalResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
+			body.Input = u
+		case "resolve_question_answer":
+			actual, _ := res.Input.AsResolveQuestionAnswer()
+			var obj *DesignUpdateEditResolveQuestionAnswerResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveQuestionAnswerToDesignUpdateEditResolveQuestionAnswerResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
+			body.Input = u
+		case "resolve_example_review":
+			actual, _ := res.Input.AsResolveExampleReview()
+			var obj *DesignUpdateEditResolveExampleReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveExampleReviewToDesignUpdateEditResolveExampleReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveExampleReview((*DesignUpdateEditResolveExampleReviewResponseBody)(obj))
+			body.Input = u
+		case "resolve_preserved_review":
+			actual, _ := res.Input.AsResolvePreservedReview()
+			var obj *DesignUpdateEditResolvePreservedReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolvePreservedReviewToDesignUpdateEditResolvePreservedReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolvePreservedReview((*DesignUpdateEditResolvePreservedReviewResponseBody)(obj))
+			body.Input = u
+		case "restore":
+			actual, _ := res.Input.AsRestore()
+			var obj *DesignUpdateEditRestoreResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditRestoreToDesignUpdateEditRestoreResponseBody(actual)
+			}
+			u := body.Input
+			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
+			body.Input = u
+		case "project_refresh":
+			actual, _ := res.Input.AsProjectRefresh()
+			var obj *DesignUpdateEditProjectRefreshResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditProjectRefreshToDesignUpdateEditProjectRefreshResponseBody(actual)
+			}
+			u := body.Input
+			u.SetProjectRefresh((*DesignUpdateEditProjectRefreshResponseBody)(obj))
+			body.Input = u
 		case "undo":
 			actual, _ := res.Input.AsUndo()
 			var obj *DesignUpdateEditUndoResponseBody
@@ -54018,6 +54623,15 @@ func NewSubmitDesignUpdateResponseBody(res *highbay.DesignUpdate) *SubmitDesignU
 			}
 			u := body.Input
 			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
+			body.Input = u
+		case "project_refresh":
+			actual, _ := res.Input.AsProjectRefresh()
+			var obj *DesignUpdateEditProjectRefreshResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditProjectRefreshToDesignUpdateEditProjectRefreshResponseBody(actual)
+			}
+			u := body.Input
+			u.SetProjectRefresh((*DesignUpdateEditProjectRefreshResponseBody)(obj))
 			body.Input = u
 		case "undo":
 			actual, _ := res.Input.AsUndo()
@@ -54191,6 +54805,15 @@ func NewCancelDesignUpdateResponseBody(res *highbay.DesignUpdate) *CancelDesignU
 			u := body.Input
 			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
 			body.Input = u
+		case "project_refresh":
+			actual, _ := res.Input.AsProjectRefresh()
+			var obj *DesignUpdateEditProjectRefreshResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditProjectRefreshToDesignUpdateEditProjectRefreshResponseBody(actual)
+			}
+			u := body.Input
+			u.SetProjectRefresh((*DesignUpdateEditProjectRefreshResponseBody)(obj))
+			body.Input = u
 		case "undo":
 			actual, _ := res.Input.AsUndo()
 			var obj *DesignUpdateEditUndoResponseBody
@@ -54350,6 +54973,15 @@ func NewResolveDesignUpdateResponseBody(res *highbay.DesignUpdate) *ResolveDesig
 			}
 			u := body.Input
 			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
+			body.Input = u
+		case "project_refresh":
+			actual, _ := res.Input.AsProjectRefresh()
+			var obj *DesignUpdateEditProjectRefreshResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditProjectRefreshToDesignUpdateEditProjectRefreshResponseBody(actual)
+			}
+			u := body.Input
+			u.SetProjectRefresh((*DesignUpdateEditProjectRefreshResponseBody)(obj))
 			body.Input = u
 		case "undo":
 			actual, _ := res.Input.AsUndo()
@@ -54511,6 +55143,15 @@ func NewUndoDesignUpdateResponseBody(res *highbay.DesignUpdate) *UndoDesignUpdat
 			u := body.Input
 			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
 			body.Input = u
+		case "project_refresh":
+			actual, _ := res.Input.AsProjectRefresh()
+			var obj *DesignUpdateEditProjectRefreshResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditProjectRefreshToDesignUpdateEditProjectRefreshResponseBody(actual)
+			}
+			u := body.Input
+			u.SetProjectRefresh((*DesignUpdateEditProjectRefreshResponseBody)(obj))
+			body.Input = u
 		case "undo":
 			actual, _ := res.Input.AsUndo()
 			var obj *DesignUpdateEditUndoResponseBody
@@ -54670,6 +55311,15 @@ func NewRestoreDesignRevisionResponseBody(res *highbay.DesignUpdate) *RestoreDes
 			}
 			u := body.Input
 			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
+			body.Input = u
+		case "project_refresh":
+			actual, _ := res.Input.AsProjectRefresh()
+			var obj *DesignUpdateEditProjectRefreshResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditProjectRefreshToDesignUpdateEditProjectRefreshResponseBody(actual)
+			}
+			u := body.Input
+			u.SetProjectRefresh((*DesignUpdateEditProjectRefreshResponseBody)(obj))
 			body.Input = u
 		case "undo":
 			actual, _ := res.Input.AsUndo()
@@ -64720,6 +65370,66 @@ func NewSubmitDesignChangeRequestForbiddenResponseBody(res *goa.ServiceError) *S
 	return body
 }
 
+// NewRequestProposalRefreshNotFoundResponseBody builds the HTTP response body
+// from the result of the "request_proposal_refresh" endpoint of the "highbay"
+// service.
+func NewRequestProposalRefreshNotFoundResponseBody(res *goa.ServiceError) *RequestProposalRefreshNotFoundResponseBody {
+	body := &RequestProposalRefreshNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRequestProposalRefreshConflictResponseBody builds the HTTP response body
+// from the result of the "request_proposal_refresh" endpoint of the "highbay"
+// service.
+func NewRequestProposalRefreshConflictResponseBody(res *goa.ServiceError) *RequestProposalRefreshConflictResponseBody {
+	body := &RequestProposalRefreshConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRequestProposalRefreshUnprocessableResponseBody builds the HTTP response
+// body from the result of the "request_proposal_refresh" endpoint of the
+// "highbay" service.
+func NewRequestProposalRefreshUnprocessableResponseBody(res *goa.ServiceError) *RequestProposalRefreshUnprocessableResponseBody {
+	body := &RequestProposalRefreshUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRequestProposalRefreshForbiddenResponseBody builds the HTTP response body
+// from the result of the "request_proposal_refresh" endpoint of the "highbay"
+// service.
+func NewRequestProposalRefreshForbiddenResponseBody(res *goa.ServiceError) *RequestProposalRefreshForbiddenResponseBody {
+	body := &RequestProposalRefreshForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewSubmitDesignUpdateNotFoundResponseBody builds the HTTP response body from
 // the result of the "submit_design_update" endpoint of the "highbay" service.
 func NewSubmitDesignUpdateNotFoundResponseBody(res *goa.ServiceError) *SubmitDesignUpdateNotFoundResponseBody {
@@ -67110,6 +67820,20 @@ func NewSubmitDesignChangeRequestPayload(body *SubmitDesignChangeRequestRequestB
 	return v
 }
 
+// NewRequestProposalRefreshPayload builds a highbay service
+// request_proposal_refresh endpoint payload.
+func NewRequestProposalRefreshPayload(body *RequestProposalRefreshRequestBody, changeID string) *highbay.RequestProposalRefreshPayload {
+	v := &highbay.RequestProposalRefreshPayload{
+		RequestRevision: *body.RequestRevision,
+		Instructions:    *body.Instructions,
+		IdempotencyKey:  *body.IdempotencyKey,
+	}
+	v.Source = unmarshalProposalSourceRequestBodyToHighbayProposalSource(body.Source)
+	v.ChangeID = changeID
+
+	return v
+}
+
 // NewSubmitDesignUpdatePayload builds a highbay service submit_design_update
 // endpoint payload.
 func NewSubmitDesignUpdatePayload(body *SubmitDesignUpdateRequestBody, changeID string) *highbay.SubmitDesignUpdatePayload {
@@ -69020,6 +69744,45 @@ func ValidateSubmitDesignChangeRequestRequestBody(body *SubmitDesignChangeReques
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.text", *body.Text, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 		if utf8.RuneCountInString(*body.Text) > 3500 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", *body.Text, utf8.RuneCountInString(*body.Text), 3500, false))
+		}
+	}
+	if body.IdempotencyKey != nil {
+		if utf8.RuneCountInString(*body.IdempotencyKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.idempotency_key", *body.IdempotencyKey, utf8.RuneCountInString(*body.IdempotencyKey), 1, true))
+		}
+		if utf8.RuneCountInString(*body.IdempotencyKey) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.idempotency_key", *body.IdempotencyKey, utf8.RuneCountInString(*body.IdempotencyKey), 128, false))
+		}
+	}
+	return
+}
+
+// ValidateRequestProposalRefreshRequestBody runs the validations defined on
+// RequestProposalRefreshRequestBody
+func ValidateRequestProposalRefreshRequestBody(body *RequestProposalRefreshRequestBody) (err error) {
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if body.IdempotencyKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("idempotency_key", "body"))
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if body.Source != nil {
+		if err2 := validateProposalSourceRequestBody(body.Source, "body.source"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Instructions != nil {
+		if utf8.RuneCountInString(*body.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *body.Instructions, utf8.RuneCountInString(*body.Instructions), 3500, false))
 		}
 	}
 	if body.IdempotencyKey != nil {
@@ -72778,6 +73541,102 @@ func validateDesignChangeTargetExampleRequestBody(body *DesignChangeTargetExampl
 		if utf8.RuneCountInString(*body.ExampleKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".example_key", *body.ExampleKey, utf8.RuneCountInString(*body.ExampleKey), 1, true))
 		}
+	}
+	return
+}
+
+// ValidateProposalSourceRequestBody runs the validations defined on
+// ProposalSource
+func ValidateProposalSourceRequestBody(body *ProposalSourceRequestBody) (err error) {
+	if body.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if body.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if body.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", *body.ProjectCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateChangeRevisionRequestBody(e, "body.earlier_revisions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateProposalSourceRequestBody checks ProposalSource and reports errors
+// using the path supplied by its caller
+func validateProposalSourceRequestBody(body *ProposalSourceRequestBody, path string) (err error) {
+	if body.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", path))
+	}
+	if body.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", path))
+	}
+	if body.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".project_commit", *body.ProjectCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateChangeRevisionRequestBody(e, path+".earlier_revisions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateChangeRevisionRequestBody runs the validations defined on
+// ChangeRevision
+func ValidateChangeRevisionRequestBody(body *ChangeRevisionRequestBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// validateChangeRevisionRequestBody checks ChangeRevision and reports errors
+// using the path supplied by its caller
+func validateChangeRevisionRequestBody(body *ChangeRevisionRequestBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
 	}
 	return
 }

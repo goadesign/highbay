@@ -1990,6 +1990,39 @@ func ValidateApproveMergeResultDesignUpdateEditDocumentEditTransport(value *Appr
 	return err
 }
 
+// ApproveMergeResultDesignUpdateEditProjectRefreshTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignUpdateEditProjectRefreshTransport struct {
+	// Exact source the owner selected for evaluation.
+	Source *ApproveMergeResultProposalSourceTransport `json:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `json:"instructions"`
+}
+
+// ValidateApproveMergeResultDesignUpdateEditProjectRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignUpdateEditProjectRefreshTransport(value *ApproveMergeResultDesignUpdateEditProjectRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateApproveMergeResultProposalSourceTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Instructions != nil {
+		if utf8.RuneCountInString(*value.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *value.Instructions, utf8.RuneCountInString(*value.Instructions), 3500, false))
+		}
+	}
+	return err
+}
+
 // ApproveMergeResultDesignUpdateEditResolveExampleReviewTransport stores JSON fields until they have been validated.
 type ApproveMergeResultDesignUpdateEditResolveExampleReviewTransport struct {
 	// The exact agreed example the person reviewed.
@@ -2455,6 +2488,13 @@ func ValidateApproveMergeResultDesignUpdateTransport(value *ApproveMergeResultDe
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "project_refresh":
+				actual, _ := value.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := ValidateApproveMergeResultDesignUpdateEditProjectRefreshTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "undo":
 				actual, _ := value.Input.AsUndo()
 				if actual != nil {
@@ -2878,6 +2918,42 @@ func ValidateApproveMergeResultPromotionApprovalTransport(value *ApproveMergeRes
 			}
 		}
 
+	}
+	return err
+}
+
+// ApproveMergeResultProposalSourceTransport stores JSON fields until they have been validated.
+type ApproveMergeResultProposalSourceTransport struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *ApproveMergeResultRepositoryCommitTransport `json:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*ApproveMergeResultChangeRevisionTransport `json:"earlier_revisions"`
+}
+
+// ValidateApproveMergeResultProposalSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultProposalSourceTransport(value *ApproveMergeResultProposalSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if value.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if value.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", string(*value.ProjectCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateApproveMergeResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -3318,6 +3394,15 @@ func ValidateApproveMergeResultRecordedQuestionAnswerTransport(value *ApproveMer
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// ApproveMergeResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type ApproveMergeResultRepositoryCommitTransport string
+
+// ValidateApproveMergeResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultRepositoryCommitTransport(value ApproveMergeResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -9655,6 +9740,39 @@ func ValidateConfirmIntentResultDesignUpdateEditDocumentEditTransport(value *Con
 	return err
 }
 
+// ConfirmIntentResultDesignUpdateEditProjectRefreshTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignUpdateEditProjectRefreshTransport struct {
+	// Exact source the owner selected for evaluation.
+	Source *ConfirmIntentResultProposalSourceTransport `json:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `json:"instructions"`
+}
+
+// ValidateConfirmIntentResultDesignUpdateEditProjectRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignUpdateEditProjectRefreshTransport(value *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateConfirmIntentResultProposalSourceTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Instructions != nil {
+		if utf8.RuneCountInString(*value.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *value.Instructions, utf8.RuneCountInString(*value.Instructions), 3500, false))
+		}
+	}
+	return err
+}
+
 // ConfirmIntentResultDesignUpdateEditResolveExampleReviewTransport stores JSON fields until they have been validated.
 type ConfirmIntentResultDesignUpdateEditResolveExampleReviewTransport struct {
 	// The exact agreed example the person reviewed.
@@ -10120,6 +10238,13 @@ func ValidateConfirmIntentResultDesignUpdateTransport(value *ConfirmIntentResult
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "project_refresh":
+				actual, _ := value.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := ValidateConfirmIntentResultDesignUpdateEditProjectRefreshTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "undo":
 				actual, _ := value.Input.AsUndo()
 				if actual != nil {
@@ -10543,6 +10668,42 @@ func ValidateConfirmIntentResultPromotionApprovalTransport(value *ConfirmIntentR
 			}
 		}
 
+	}
+	return err
+}
+
+// ConfirmIntentResultProposalSourceTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultProposalSourceTransport struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *ConfirmIntentResultRepositoryCommitTransport `json:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*ConfirmIntentResultChangeRevisionTransport `json:"earlier_revisions"`
+}
+
+// ValidateConfirmIntentResultProposalSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultProposalSourceTransport(value *ConfirmIntentResultProposalSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if value.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if value.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", string(*value.ProjectCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateConfirmIntentResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -10983,6 +11144,15 @@ func ValidateConfirmIntentResultRecordedQuestionAnswerTransport(value *ConfirmIn
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// ConfirmIntentResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultRepositoryCommitTransport string
+
+// ValidateConfirmIntentResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultRepositoryCommitTransport(value ConfirmIntentResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -12499,6 +12669,39 @@ func ValidateDeclineRevisionResultDesignUpdateEditDocumentEditTransport(value *D
 	return err
 }
 
+// DeclineRevisionResultDesignUpdateEditProjectRefreshTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignUpdateEditProjectRefreshTransport struct {
+	// Exact source the owner selected for evaluation.
+	Source *DeclineRevisionResultProposalSourceTransport `json:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `json:"instructions"`
+}
+
+// ValidateDeclineRevisionResultDesignUpdateEditProjectRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignUpdateEditProjectRefreshTransport(value *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateDeclineRevisionResultProposalSourceTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Instructions != nil {
+		if utf8.RuneCountInString(*value.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *value.Instructions, utf8.RuneCountInString(*value.Instructions), 3500, false))
+		}
+	}
+	return err
+}
+
 // DeclineRevisionResultDesignUpdateEditResolveExampleReviewTransport stores JSON fields until they have been validated.
 type DeclineRevisionResultDesignUpdateEditResolveExampleReviewTransport struct {
 	// The exact agreed example the person reviewed.
@@ -12964,6 +13167,13 @@ func ValidateDeclineRevisionResultDesignUpdateTransport(value *DeclineRevisionRe
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "project_refresh":
+				actual, _ := value.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := ValidateDeclineRevisionResultDesignUpdateEditProjectRefreshTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "undo":
 				actual, _ := value.Input.AsUndo()
 				if actual != nil {
@@ -13387,6 +13597,42 @@ func ValidateDeclineRevisionResultPromotionApprovalTransport(value *DeclineRevis
 			}
 		}
 
+	}
+	return err
+}
+
+// DeclineRevisionResultProposalSourceTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultProposalSourceTransport struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *DeclineRevisionResultRepositoryCommitTransport `json:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*DeclineRevisionResultChangeRevisionTransport `json:"earlier_revisions"`
+}
+
+// ValidateDeclineRevisionResultProposalSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultProposalSourceTransport(value *DeclineRevisionResultProposalSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if value.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if value.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", string(*value.ProjectCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateDeclineRevisionResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -13827,6 +14073,15 @@ func ValidateDeclineRevisionResultRecordedQuestionAnswerTransport(value *Decline
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// DeclineRevisionResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultRepositoryCommitTransport string
+
+// ValidateDeclineRevisionResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultRepositoryCommitTransport(value DeclineRevisionResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -22380,6 +22635,39 @@ func ValidateGetChangeResultDesignUpdateEditDocumentEditTransport(value *GetChan
 	return err
 }
 
+// GetChangeResultDesignUpdateEditProjectRefreshTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignUpdateEditProjectRefreshTransport struct {
+	// Exact source the owner selected for evaluation.
+	Source *GetChangeResultProposalSourceTransport `json:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `json:"instructions"`
+}
+
+// ValidateGetChangeResultDesignUpdateEditProjectRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignUpdateEditProjectRefreshTransport(value *GetChangeResultDesignUpdateEditProjectRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateGetChangeResultProposalSourceTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Instructions != nil {
+		if utf8.RuneCountInString(*value.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *value.Instructions, utf8.RuneCountInString(*value.Instructions), 3500, false))
+		}
+	}
+	return err
+}
+
 // GetChangeResultDesignUpdateEditResolveExampleReviewTransport stores JSON fields until they have been validated.
 type GetChangeResultDesignUpdateEditResolveExampleReviewTransport struct {
 	// The exact agreed example the person reviewed.
@@ -22845,6 +23133,13 @@ func ValidateGetChangeResultDesignUpdateTransport(value *GetChangeResultDesignUp
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "project_refresh":
+				actual, _ := value.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := ValidateGetChangeResultDesignUpdateEditProjectRefreshTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "undo":
 				actual, _ := value.Input.AsUndo()
 				if actual != nil {
@@ -23268,6 +23563,42 @@ func ValidateGetChangeResultPromotionApprovalTransport(value *GetChangeResultPro
 			}
 		}
 
+	}
+	return err
+}
+
+// GetChangeResultProposalSourceTransport stores JSON fields until they have been validated.
+type GetChangeResultProposalSourceTransport struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *GetChangeResultRepositoryCommitTransport `json:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*GetChangeResultChangeRevisionTransport `json:"earlier_revisions"`
+}
+
+// ValidateGetChangeResultProposalSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultProposalSourceTransport(value *GetChangeResultProposalSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if value.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if value.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", string(*value.ProjectCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetChangeResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -23708,6 +24039,15 @@ func ValidateGetChangeResultRecordedQuestionAnswerTransport(value *GetChangeResu
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// GetChangeResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type GetChangeResultRepositoryCommitTransport string
+
+// ValidateGetChangeResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultRepositoryCommitTransport(value GetChangeResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -31739,6 +32079,39 @@ func ValidateProposeChangeResultDesignUpdateEditDocumentEditTransport(value *Pro
 	return err
 }
 
+// ProposeChangeResultDesignUpdateEditProjectRefreshTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignUpdateEditProjectRefreshTransport struct {
+	// Exact source the owner selected for evaluation.
+	Source *ProposeChangeResultProposalSourceTransport `json:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `json:"instructions"`
+}
+
+// ValidateProposeChangeResultDesignUpdateEditProjectRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignUpdateEditProjectRefreshTransport(value *ProposeChangeResultDesignUpdateEditProjectRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateProposeChangeResultProposalSourceTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Instructions != nil {
+		if utf8.RuneCountInString(*value.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *value.Instructions, utf8.RuneCountInString(*value.Instructions), 3500, false))
+		}
+	}
+	return err
+}
+
 // ProposeChangeResultDesignUpdateEditResolveExampleReviewTransport stores JSON fields until they have been validated.
 type ProposeChangeResultDesignUpdateEditResolveExampleReviewTransport struct {
 	// The exact agreed example the person reviewed.
@@ -32204,6 +32577,13 @@ func ValidateProposeChangeResultDesignUpdateTransport(value *ProposeChangeResult
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "project_refresh":
+				actual, _ := value.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := ValidateProposeChangeResultDesignUpdateEditProjectRefreshTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "undo":
 				actual, _ := value.Input.AsUndo()
 				if actual != nil {
@@ -32627,6 +33007,42 @@ func ValidateProposeChangeResultPromotionApprovalTransport(value *ProposeChangeR
 			}
 		}
 
+	}
+	return err
+}
+
+// ProposeChangeResultProposalSourceTransport stores JSON fields until they have been validated.
+type ProposeChangeResultProposalSourceTransport struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *ProposeChangeResultRepositoryCommitTransport `json:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*ProposeChangeResultChangeRevisionTransport `json:"earlier_revisions"`
+}
+
+// ValidateProposeChangeResultProposalSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultProposalSourceTransport(value *ProposeChangeResultProposalSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if value.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if value.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", string(*value.ProjectCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateProposeChangeResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -33067,6 +33483,15 @@ func ValidateProposeChangeResultRecordedQuestionAnswerTransport(value *ProposeCh
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// ProposeChangeResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type ProposeChangeResultRepositoryCommitTransport string
+
+// ValidateProposeChangeResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultRepositoryCommitTransport(value ProposeChangeResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -43575,6 +44000,39 @@ func ValidateReviseChangeResultDesignUpdateEditDocumentEditTransport(value *Revi
 	return err
 }
 
+// ReviseChangeResultDesignUpdateEditProjectRefreshTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignUpdateEditProjectRefreshTransport struct {
+	// Exact source the owner selected for evaluation.
+	Source *ReviseChangeResultProposalSourceTransport `json:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `json:"instructions"`
+}
+
+// ValidateReviseChangeResultDesignUpdateEditProjectRefreshTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignUpdateEditProjectRefreshTransport(value *ReviseChangeResultDesignUpdateEditProjectRefreshTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateReviseChangeResultProposalSourceTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Instructions != nil {
+		if utf8.RuneCountInString(*value.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *value.Instructions, utf8.RuneCountInString(*value.Instructions), 3500, false))
+		}
+	}
+	return err
+}
+
 // ReviseChangeResultDesignUpdateEditResolveExampleReviewTransport stores JSON fields until they have been validated.
 type ReviseChangeResultDesignUpdateEditResolveExampleReviewTransport struct {
 	// The exact agreed example the person reviewed.
@@ -44040,6 +44498,13 @@ func ValidateReviseChangeResultDesignUpdateTransport(value *ReviseChangeResultDe
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "project_refresh":
+				actual, _ := value.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := ValidateReviseChangeResultDesignUpdateEditProjectRefreshTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "undo":
 				actual, _ := value.Input.AsUndo()
 				if actual != nil {
@@ -44463,6 +44928,42 @@ func ValidateReviseChangeResultPromotionApprovalTransport(value *ReviseChangeRes
 			}
 		}
 
+	}
+	return err
+}
+
+// ReviseChangeResultProposalSourceTransport stores JSON fields until they have been validated.
+type ReviseChangeResultProposalSourceTransport struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *ReviseChangeResultRepositoryCommitTransport `json:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*ReviseChangeResultChangeRevisionTransport `json:"earlier_revisions"`
+}
+
+// ValidateReviseChangeResultProposalSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultProposalSourceTransport(value *ReviseChangeResultProposalSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if value.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if value.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", string(*value.ProjectCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateReviseChangeResultChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -44903,6 +45404,15 @@ func ValidateReviseChangeResultRecordedQuestionAnswerTransport(value *ReviseChan
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// ReviseChangeResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type ReviseChangeResultRepositoryCommitTransport string
+
+// ValidateReviseChangeResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultRepositoryCommitTransport(value ReviseChangeResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -46463,11 +46973,11 @@ type TakeDesignUpdateResultDesignUpdateWorkApplyingTransport struct {
 	UpdateID *string `json:"update_id"`
 	// Current revision on which to prepare the result.
 	RequestRevision *string `json:"request_revision"`
-	// How the Architect publishes this update. Design change requests and
-	// evaluated updates to a separate drawing review use refresh_design_update on
-	// the assigned source. Other updates use refresh_story first when they affect
-	// the evaluated design. With either refresh, pass its succeeded op_id to
-	// revise_change.
+	// How the Architect publishes this update. Design change requests, proposal
+	// refreshes and evaluated updates to a separate drawing review use
+	// refresh_design_update on the assigned source. Other updates use
+	// refresh_story first when they affect the evaluated design. With either
+	// refresh, pass its succeeded op_id to revise_change.
 	ApplyWith *string `json:"apply_with"`
 	// Local, private source folder. When apply_with is
 	// refresh_design_update_then_revise_change, make the requested edits in this
@@ -46477,6 +46987,9 @@ type TakeDesignUpdateResultDesignUpdateWorkApplyingTransport struct {
 	InputDirectory *string `json:"input_directory"`
 	// Local JSON file with the person's exact accepted input.
 	AcceptedInputPath *string `json:"accepted_input_path"`
+	// For a proposal refresh, the exact project commit Highbay prepared for
+	// evaluation in the assigned source.
+	TargetCommit *TakeDesignUpdateResultRepositoryCommitTransport `json:"target_commit,omitempty"`
 }
 
 // ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport checks decoded JSON before it becomes a service value.
@@ -46503,6 +47016,9 @@ func ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(value *Take
 		if !(*value.ApplyWith == "revise_change" || *value.ApplyWith == "refresh_story_then_revise_change" || *value.ApplyWith == "refresh_design_update_then_revise_change") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *value.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change"}))
 		}
+	}
+	if value.TargetCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_commit", string(*value.TargetCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -46544,6 +47060,15 @@ func ValidateTakeDesignUpdateResultPersonQuestionAnswerTransport(value *TakeDesi
 	if value.AnsweredAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
 	}
+	return err
+}
+
+// TakeDesignUpdateResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type TakeDesignUpdateResultRepositoryCommitTransport string
+
+// ValidateTakeDesignUpdateResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdateResultRepositoryCommitTransport(value TakeDesignUpdateResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -48986,6 +49511,7 @@ type ApproveMergeResultDesignUpdateEditTransport struct {
 	ResolveExampleReview   *ApproveMergeResultDesignUpdateEditResolveExampleReviewTransport
 	ResolvePreservedReview *ApproveMergeResultDesignUpdateEditResolvePreservedReviewTransport
 	Restore                *ApproveMergeResultDesignUpdateEditRestoreTransport
+	ProjectRefresh         *ApproveMergeResultDesignUpdateEditProjectRefreshTransport
 	Undo                   *ApproveMergeResultDesignUpdateEditUndoTransport
 }
 
@@ -49001,6 +49527,7 @@ const (
 	ApproveMergeResultDesignUpdateEditTransportKindResolveExampleReview   ApproveMergeResultDesignUpdateEditTransportKind = "resolve_example_review"
 	ApproveMergeResultDesignUpdateEditTransportKindResolvePreservedReview ApproveMergeResultDesignUpdateEditTransportKind = "resolve_preserved_review"
 	ApproveMergeResultDesignUpdateEditTransportKindRestore                ApproveMergeResultDesignUpdateEditTransportKind = "restore"
+	ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh         ApproveMergeResultDesignUpdateEditTransportKind = "project_refresh"
 	ApproveMergeResultDesignUpdateEditTransportKindUndo                   ApproveMergeResultDesignUpdateEditTransportKind = "undo"
 )
 
@@ -49161,6 +49688,25 @@ func (u *ApproveMergeResultDesignUpdateEditTransport) SetRestore(value *ApproveM
 	u.Restore = value
 }
 
+// NewApproveMergeResultDesignUpdateEditTransportProjectRefresh creates ApproveMergeResultDesignUpdateEditTransport with its project_refresh branch selected.
+func NewApproveMergeResultDesignUpdateEditTransportProjectRefresh(value *ApproveMergeResultDesignUpdateEditProjectRefreshTransport) ApproveMergeResultDesignUpdateEditTransport {
+	return ApproveMergeResultDesignUpdateEditTransport{kind: ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh, ProjectRefresh: value}
+}
+
+// AsProjectRefresh returns the project_refresh branch when it is selected.
+func (u ApproveMergeResultDesignUpdateEditTransport) AsProjectRefresh() (_ *ApproveMergeResultDesignUpdateEditProjectRefreshTransport, ok bool) {
+	if u.kind != ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh {
+		return
+	}
+	return u.ProjectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch.
+func (u *ApproveMergeResultDesignUpdateEditTransport) SetProjectRefresh(value *ApproveMergeResultDesignUpdateEditProjectRefreshTransport) {
+	u.kind = ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh
+	u.ProjectRefresh = value
+}
+
 // NewApproveMergeResultDesignUpdateEditTransportUndo creates ApproveMergeResultDesignUpdateEditTransport with its undo branch selected.
 func NewApproveMergeResultDesignUpdateEditTransportUndo(value *ApproveMergeResultDesignUpdateEditUndoTransport) ApproveMergeResultDesignUpdateEditTransport {
 	return ApproveMergeResultDesignUpdateEditTransport{kind: ApproveMergeResultDesignUpdateEditTransportKindUndo, Undo: value}
@@ -49223,6 +49769,11 @@ func (u ApproveMergeResultDesignUpdateEditTransport) Validate() error {
 			return goa.MissingFieldError("value", "ApproveMergeResultDesignUpdateEditTransport")
 		}
 		return nil
+	case ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh:
+		if u.ProjectRefresh == nil {
+			return goa.MissingFieldError("value", "ApproveMergeResultDesignUpdateEditTransport")
+		}
+		return nil
 	case ApproveMergeResultDesignUpdateEditTransportKindUndo:
 		if u.Undo == nil {
 			return goa.MissingFieldError("value", "ApproveMergeResultDesignUpdateEditTransport")
@@ -49231,7 +49782,7 @@ func (u ApproveMergeResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ApproveMergeResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ApproveMergeResultDesignUpdateEditTransportKindChangeRequest), string(ApproveMergeResultDesignUpdateEditTransportKindDocumentEdit), string(ApproveMergeResultDesignUpdateEditTransportKindAnswer), string(ApproveMergeResultDesignUpdateEditTransportKindResolveRemoval), string(ApproveMergeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ApproveMergeResultDesignUpdateEditTransportKindResolveExampleReview), string(ApproveMergeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ApproveMergeResultDesignUpdateEditTransportKindRestore), string(ApproveMergeResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ApproveMergeResultDesignUpdateEditTransportKindChangeRequest), string(ApproveMergeResultDesignUpdateEditTransportKindDocumentEdit), string(ApproveMergeResultDesignUpdateEditTransportKindAnswer), string(ApproveMergeResultDesignUpdateEditTransportKindResolveRemoval), string(ApproveMergeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ApproveMergeResultDesignUpdateEditTransportKindResolveExampleReview), string(ApproveMergeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ApproveMergeResultDesignUpdateEditTransportKindRestore), string(ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh), string(ApproveMergeResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -49258,6 +49809,8 @@ func (u ApproveMergeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, erro
 		value = u.ResolvePreservedReview
 	case ApproveMergeResultDesignUpdateEditTransportKindRestore:
 		value = u.Restore
+	case ApproveMergeResultDesignUpdateEditTransportKindProjectRefresh:
+		value = u.ProjectRefresh
 	case ApproveMergeResultDesignUpdateEditTransportKindUndo:
 		value = u.Undo
 	default:
@@ -53399,6 +53952,7 @@ type ConfirmIntentResultDesignUpdateEditTransport struct {
 	ResolveExampleReview   *ConfirmIntentResultDesignUpdateEditResolveExampleReviewTransport
 	ResolvePreservedReview *ConfirmIntentResultDesignUpdateEditResolvePreservedReviewTransport
 	Restore                *ConfirmIntentResultDesignUpdateEditRestoreTransport
+	ProjectRefresh         *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport
 	Undo                   *ConfirmIntentResultDesignUpdateEditUndoTransport
 }
 
@@ -53414,6 +53968,7 @@ const (
 	ConfirmIntentResultDesignUpdateEditTransportKindResolveExampleReview   ConfirmIntentResultDesignUpdateEditTransportKind = "resolve_example_review"
 	ConfirmIntentResultDesignUpdateEditTransportKindResolvePreservedReview ConfirmIntentResultDesignUpdateEditTransportKind = "resolve_preserved_review"
 	ConfirmIntentResultDesignUpdateEditTransportKindRestore                ConfirmIntentResultDesignUpdateEditTransportKind = "restore"
+	ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh         ConfirmIntentResultDesignUpdateEditTransportKind = "project_refresh"
 	ConfirmIntentResultDesignUpdateEditTransportKindUndo                   ConfirmIntentResultDesignUpdateEditTransportKind = "undo"
 )
 
@@ -53574,6 +54129,25 @@ func (u *ConfirmIntentResultDesignUpdateEditTransport) SetRestore(value *Confirm
 	u.Restore = value
 }
 
+// NewConfirmIntentResultDesignUpdateEditTransportProjectRefresh creates ConfirmIntentResultDesignUpdateEditTransport with its project_refresh branch selected.
+func NewConfirmIntentResultDesignUpdateEditTransportProjectRefresh(value *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport) ConfirmIntentResultDesignUpdateEditTransport {
+	return ConfirmIntentResultDesignUpdateEditTransport{kind: ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh, ProjectRefresh: value}
+}
+
+// AsProjectRefresh returns the project_refresh branch when it is selected.
+func (u ConfirmIntentResultDesignUpdateEditTransport) AsProjectRefresh() (_ *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport, ok bool) {
+	if u.kind != ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh {
+		return
+	}
+	return u.ProjectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch.
+func (u *ConfirmIntentResultDesignUpdateEditTransport) SetProjectRefresh(value *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport) {
+	u.kind = ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh
+	u.ProjectRefresh = value
+}
+
 // NewConfirmIntentResultDesignUpdateEditTransportUndo creates ConfirmIntentResultDesignUpdateEditTransport with its undo branch selected.
 func NewConfirmIntentResultDesignUpdateEditTransportUndo(value *ConfirmIntentResultDesignUpdateEditUndoTransport) ConfirmIntentResultDesignUpdateEditTransport {
 	return ConfirmIntentResultDesignUpdateEditTransport{kind: ConfirmIntentResultDesignUpdateEditTransportKindUndo, Undo: value}
@@ -53636,6 +54210,11 @@ func (u ConfirmIntentResultDesignUpdateEditTransport) Validate() error {
 			return goa.MissingFieldError("value", "ConfirmIntentResultDesignUpdateEditTransport")
 		}
 		return nil
+	case ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh:
+		if u.ProjectRefresh == nil {
+			return goa.MissingFieldError("value", "ConfirmIntentResultDesignUpdateEditTransport")
+		}
+		return nil
 	case ConfirmIntentResultDesignUpdateEditTransportKindUndo:
 		if u.Undo == nil {
 			return goa.MissingFieldError("value", "ConfirmIntentResultDesignUpdateEditTransport")
@@ -53644,7 +54223,7 @@ func (u ConfirmIntentResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ConfirmIntentResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ConfirmIntentResultDesignUpdateEditTransportKindChangeRequest), string(ConfirmIntentResultDesignUpdateEditTransportKindDocumentEdit), string(ConfirmIntentResultDesignUpdateEditTransportKindAnswer), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveRemoval), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveExampleReview), string(ConfirmIntentResultDesignUpdateEditTransportKindResolvePreservedReview), string(ConfirmIntentResultDesignUpdateEditTransportKindRestore), string(ConfirmIntentResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ConfirmIntentResultDesignUpdateEditTransportKindChangeRequest), string(ConfirmIntentResultDesignUpdateEditTransportKindDocumentEdit), string(ConfirmIntentResultDesignUpdateEditTransportKindAnswer), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveRemoval), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ConfirmIntentResultDesignUpdateEditTransportKindResolveExampleReview), string(ConfirmIntentResultDesignUpdateEditTransportKindResolvePreservedReview), string(ConfirmIntentResultDesignUpdateEditTransportKindRestore), string(ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh), string(ConfirmIntentResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -53671,6 +54250,8 @@ func (u ConfirmIntentResultDesignUpdateEditTransport) MarshalJSON() ([]byte, err
 		value = u.ResolvePreservedReview
 	case ConfirmIntentResultDesignUpdateEditTransportKindRestore:
 		value = u.Restore
+	case ConfirmIntentResultDesignUpdateEditTransportKindProjectRefresh:
+		value = u.ProjectRefresh
 	case ConfirmIntentResultDesignUpdateEditTransportKindUndo:
 		value = u.Undo
 	default:
@@ -54845,6 +55426,7 @@ type DeclineRevisionResultDesignUpdateEditTransport struct {
 	ResolveExampleReview   *DeclineRevisionResultDesignUpdateEditResolveExampleReviewTransport
 	ResolvePreservedReview *DeclineRevisionResultDesignUpdateEditResolvePreservedReviewTransport
 	Restore                *DeclineRevisionResultDesignUpdateEditRestoreTransport
+	ProjectRefresh         *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport
 	Undo                   *DeclineRevisionResultDesignUpdateEditUndoTransport
 }
 
@@ -54860,6 +55442,7 @@ const (
 	DeclineRevisionResultDesignUpdateEditTransportKindResolveExampleReview   DeclineRevisionResultDesignUpdateEditTransportKind = "resolve_example_review"
 	DeclineRevisionResultDesignUpdateEditTransportKindResolvePreservedReview DeclineRevisionResultDesignUpdateEditTransportKind = "resolve_preserved_review"
 	DeclineRevisionResultDesignUpdateEditTransportKindRestore                DeclineRevisionResultDesignUpdateEditTransportKind = "restore"
+	DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh         DeclineRevisionResultDesignUpdateEditTransportKind = "project_refresh"
 	DeclineRevisionResultDesignUpdateEditTransportKindUndo                   DeclineRevisionResultDesignUpdateEditTransportKind = "undo"
 )
 
@@ -55020,6 +55603,25 @@ func (u *DeclineRevisionResultDesignUpdateEditTransport) SetRestore(value *Decli
 	u.Restore = value
 }
 
+// NewDeclineRevisionResultDesignUpdateEditTransportProjectRefresh creates DeclineRevisionResultDesignUpdateEditTransport with its project_refresh branch selected.
+func NewDeclineRevisionResultDesignUpdateEditTransportProjectRefresh(value *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport) DeclineRevisionResultDesignUpdateEditTransport {
+	return DeclineRevisionResultDesignUpdateEditTransport{kind: DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh, ProjectRefresh: value}
+}
+
+// AsProjectRefresh returns the project_refresh branch when it is selected.
+func (u DeclineRevisionResultDesignUpdateEditTransport) AsProjectRefresh() (_ *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport, ok bool) {
+	if u.kind != DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh {
+		return
+	}
+	return u.ProjectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch.
+func (u *DeclineRevisionResultDesignUpdateEditTransport) SetProjectRefresh(value *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport) {
+	u.kind = DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh
+	u.ProjectRefresh = value
+}
+
 // NewDeclineRevisionResultDesignUpdateEditTransportUndo creates DeclineRevisionResultDesignUpdateEditTransport with its undo branch selected.
 func NewDeclineRevisionResultDesignUpdateEditTransportUndo(value *DeclineRevisionResultDesignUpdateEditUndoTransport) DeclineRevisionResultDesignUpdateEditTransport {
 	return DeclineRevisionResultDesignUpdateEditTransport{kind: DeclineRevisionResultDesignUpdateEditTransportKindUndo, Undo: value}
@@ -55082,6 +55684,11 @@ func (u DeclineRevisionResultDesignUpdateEditTransport) Validate() error {
 			return goa.MissingFieldError("value", "DeclineRevisionResultDesignUpdateEditTransport")
 		}
 		return nil
+	case DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh:
+		if u.ProjectRefresh == nil {
+			return goa.MissingFieldError("value", "DeclineRevisionResultDesignUpdateEditTransport")
+		}
+		return nil
 	case DeclineRevisionResultDesignUpdateEditTransportKindUndo:
 		if u.Undo == nil {
 			return goa.MissingFieldError("value", "DeclineRevisionResultDesignUpdateEditTransport")
@@ -55090,7 +55697,7 @@ func (u DeclineRevisionResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "DeclineRevisionResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(DeclineRevisionResultDesignUpdateEditTransportKindChangeRequest), string(DeclineRevisionResultDesignUpdateEditTransportKindDocumentEdit), string(DeclineRevisionResultDesignUpdateEditTransportKindAnswer), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveRemoval), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveExampleReview), string(DeclineRevisionResultDesignUpdateEditTransportKindResolvePreservedReview), string(DeclineRevisionResultDesignUpdateEditTransportKindRestore), string(DeclineRevisionResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(DeclineRevisionResultDesignUpdateEditTransportKindChangeRequest), string(DeclineRevisionResultDesignUpdateEditTransportKindDocumentEdit), string(DeclineRevisionResultDesignUpdateEditTransportKindAnswer), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveRemoval), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(DeclineRevisionResultDesignUpdateEditTransportKindResolveExampleReview), string(DeclineRevisionResultDesignUpdateEditTransportKindResolvePreservedReview), string(DeclineRevisionResultDesignUpdateEditTransportKindRestore), string(DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh), string(DeclineRevisionResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -55117,6 +55724,8 @@ func (u DeclineRevisionResultDesignUpdateEditTransport) MarshalJSON() ([]byte, e
 		value = u.ResolvePreservedReview
 	case DeclineRevisionResultDesignUpdateEditTransportKindRestore:
 		value = u.Restore
+	case DeclineRevisionResultDesignUpdateEditTransportKindProjectRefresh:
+		value = u.ProjectRefresh
 	case DeclineRevisionResultDesignUpdateEditTransportKindUndo:
 		value = u.Undo
 	default:
@@ -59999,6 +60608,7 @@ type GetChangeResultDesignUpdateEditTransport struct {
 	ResolveExampleReview   *GetChangeResultDesignUpdateEditResolveExampleReviewTransport
 	ResolvePreservedReview *GetChangeResultDesignUpdateEditResolvePreservedReviewTransport
 	Restore                *GetChangeResultDesignUpdateEditRestoreTransport
+	ProjectRefresh         *GetChangeResultDesignUpdateEditProjectRefreshTransport
 	Undo                   *GetChangeResultDesignUpdateEditUndoTransport
 }
 
@@ -60014,6 +60624,7 @@ const (
 	GetChangeResultDesignUpdateEditTransportKindResolveExampleReview   GetChangeResultDesignUpdateEditTransportKind = "resolve_example_review"
 	GetChangeResultDesignUpdateEditTransportKindResolvePreservedReview GetChangeResultDesignUpdateEditTransportKind = "resolve_preserved_review"
 	GetChangeResultDesignUpdateEditTransportKindRestore                GetChangeResultDesignUpdateEditTransportKind = "restore"
+	GetChangeResultDesignUpdateEditTransportKindProjectRefresh         GetChangeResultDesignUpdateEditTransportKind = "project_refresh"
 	GetChangeResultDesignUpdateEditTransportKindUndo                   GetChangeResultDesignUpdateEditTransportKind = "undo"
 )
 
@@ -60174,6 +60785,25 @@ func (u *GetChangeResultDesignUpdateEditTransport) SetRestore(value *GetChangeRe
 	u.Restore = value
 }
 
+// NewGetChangeResultDesignUpdateEditTransportProjectRefresh creates GetChangeResultDesignUpdateEditTransport with its project_refresh branch selected.
+func NewGetChangeResultDesignUpdateEditTransportProjectRefresh(value *GetChangeResultDesignUpdateEditProjectRefreshTransport) GetChangeResultDesignUpdateEditTransport {
+	return GetChangeResultDesignUpdateEditTransport{kind: GetChangeResultDesignUpdateEditTransportKindProjectRefresh, ProjectRefresh: value}
+}
+
+// AsProjectRefresh returns the project_refresh branch when it is selected.
+func (u GetChangeResultDesignUpdateEditTransport) AsProjectRefresh() (_ *GetChangeResultDesignUpdateEditProjectRefreshTransport, ok bool) {
+	if u.kind != GetChangeResultDesignUpdateEditTransportKindProjectRefresh {
+		return
+	}
+	return u.ProjectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch.
+func (u *GetChangeResultDesignUpdateEditTransport) SetProjectRefresh(value *GetChangeResultDesignUpdateEditProjectRefreshTransport) {
+	u.kind = GetChangeResultDesignUpdateEditTransportKindProjectRefresh
+	u.ProjectRefresh = value
+}
+
 // NewGetChangeResultDesignUpdateEditTransportUndo creates GetChangeResultDesignUpdateEditTransport with its undo branch selected.
 func NewGetChangeResultDesignUpdateEditTransportUndo(value *GetChangeResultDesignUpdateEditUndoTransport) GetChangeResultDesignUpdateEditTransport {
 	return GetChangeResultDesignUpdateEditTransport{kind: GetChangeResultDesignUpdateEditTransportKindUndo, Undo: value}
@@ -60236,6 +60866,11 @@ func (u GetChangeResultDesignUpdateEditTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetChangeResultDesignUpdateEditTransport")
 		}
 		return nil
+	case GetChangeResultDesignUpdateEditTransportKindProjectRefresh:
+		if u.ProjectRefresh == nil {
+			return goa.MissingFieldError("value", "GetChangeResultDesignUpdateEditTransport")
+		}
+		return nil
 	case GetChangeResultDesignUpdateEditTransportKindUndo:
 		if u.Undo == nil {
 			return goa.MissingFieldError("value", "GetChangeResultDesignUpdateEditTransport")
@@ -60244,7 +60879,7 @@ func (u GetChangeResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "GetChangeResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetChangeResultDesignUpdateEditTransportKindChangeRequest), string(GetChangeResultDesignUpdateEditTransportKindDocumentEdit), string(GetChangeResultDesignUpdateEditTransportKindAnswer), string(GetChangeResultDesignUpdateEditTransportKindResolveRemoval), string(GetChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(GetChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(GetChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(GetChangeResultDesignUpdateEditTransportKindRestore), string(GetChangeResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetChangeResultDesignUpdateEditTransportKindChangeRequest), string(GetChangeResultDesignUpdateEditTransportKindDocumentEdit), string(GetChangeResultDesignUpdateEditTransportKindAnswer), string(GetChangeResultDesignUpdateEditTransportKindResolveRemoval), string(GetChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(GetChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(GetChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(GetChangeResultDesignUpdateEditTransportKindRestore), string(GetChangeResultDesignUpdateEditTransportKindProjectRefresh), string(GetChangeResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -60271,6 +60906,8 @@ func (u GetChangeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, error) 
 		value = u.ResolvePreservedReview
 	case GetChangeResultDesignUpdateEditTransportKindRestore:
 		value = u.Restore
+	case GetChangeResultDesignUpdateEditTransportKindProjectRefresh:
+		value = u.ProjectRefresh
 	case GetChangeResultDesignUpdateEditTransportKindUndo:
 		value = u.Undo
 	default:
@@ -64097,6 +64734,7 @@ type ProposeChangeResultDesignUpdateEditTransport struct {
 	ResolveExampleReview   *ProposeChangeResultDesignUpdateEditResolveExampleReviewTransport
 	ResolvePreservedReview *ProposeChangeResultDesignUpdateEditResolvePreservedReviewTransport
 	Restore                *ProposeChangeResultDesignUpdateEditRestoreTransport
+	ProjectRefresh         *ProposeChangeResultDesignUpdateEditProjectRefreshTransport
 	Undo                   *ProposeChangeResultDesignUpdateEditUndoTransport
 }
 
@@ -64112,6 +64750,7 @@ const (
 	ProposeChangeResultDesignUpdateEditTransportKindResolveExampleReview   ProposeChangeResultDesignUpdateEditTransportKind = "resolve_example_review"
 	ProposeChangeResultDesignUpdateEditTransportKindResolvePreservedReview ProposeChangeResultDesignUpdateEditTransportKind = "resolve_preserved_review"
 	ProposeChangeResultDesignUpdateEditTransportKindRestore                ProposeChangeResultDesignUpdateEditTransportKind = "restore"
+	ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh         ProposeChangeResultDesignUpdateEditTransportKind = "project_refresh"
 	ProposeChangeResultDesignUpdateEditTransportKindUndo                   ProposeChangeResultDesignUpdateEditTransportKind = "undo"
 )
 
@@ -64272,6 +64911,25 @@ func (u *ProposeChangeResultDesignUpdateEditTransport) SetRestore(value *Propose
 	u.Restore = value
 }
 
+// NewProposeChangeResultDesignUpdateEditTransportProjectRefresh creates ProposeChangeResultDesignUpdateEditTransport with its project_refresh branch selected.
+func NewProposeChangeResultDesignUpdateEditTransportProjectRefresh(value *ProposeChangeResultDesignUpdateEditProjectRefreshTransport) ProposeChangeResultDesignUpdateEditTransport {
+	return ProposeChangeResultDesignUpdateEditTransport{kind: ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh, ProjectRefresh: value}
+}
+
+// AsProjectRefresh returns the project_refresh branch when it is selected.
+func (u ProposeChangeResultDesignUpdateEditTransport) AsProjectRefresh() (_ *ProposeChangeResultDesignUpdateEditProjectRefreshTransport, ok bool) {
+	if u.kind != ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh {
+		return
+	}
+	return u.ProjectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch.
+func (u *ProposeChangeResultDesignUpdateEditTransport) SetProjectRefresh(value *ProposeChangeResultDesignUpdateEditProjectRefreshTransport) {
+	u.kind = ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh
+	u.ProjectRefresh = value
+}
+
 // NewProposeChangeResultDesignUpdateEditTransportUndo creates ProposeChangeResultDesignUpdateEditTransport with its undo branch selected.
 func NewProposeChangeResultDesignUpdateEditTransportUndo(value *ProposeChangeResultDesignUpdateEditUndoTransport) ProposeChangeResultDesignUpdateEditTransport {
 	return ProposeChangeResultDesignUpdateEditTransport{kind: ProposeChangeResultDesignUpdateEditTransportKindUndo, Undo: value}
@@ -64334,6 +64992,11 @@ func (u ProposeChangeResultDesignUpdateEditTransport) Validate() error {
 			return goa.MissingFieldError("value", "ProposeChangeResultDesignUpdateEditTransport")
 		}
 		return nil
+	case ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh:
+		if u.ProjectRefresh == nil {
+			return goa.MissingFieldError("value", "ProposeChangeResultDesignUpdateEditTransport")
+		}
+		return nil
 	case ProposeChangeResultDesignUpdateEditTransportKindUndo:
 		if u.Undo == nil {
 			return goa.MissingFieldError("value", "ProposeChangeResultDesignUpdateEditTransport")
@@ -64342,7 +65005,7 @@ func (u ProposeChangeResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ProposeChangeResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeChangeResultDesignUpdateEditTransportKindChangeRequest), string(ProposeChangeResultDesignUpdateEditTransportKindDocumentEdit), string(ProposeChangeResultDesignUpdateEditTransportKindAnswer), string(ProposeChangeResultDesignUpdateEditTransportKindResolveRemoval), string(ProposeChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ProposeChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(ProposeChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ProposeChangeResultDesignUpdateEditTransportKindRestore), string(ProposeChangeResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ProposeChangeResultDesignUpdateEditTransportKindChangeRequest), string(ProposeChangeResultDesignUpdateEditTransportKindDocumentEdit), string(ProposeChangeResultDesignUpdateEditTransportKindAnswer), string(ProposeChangeResultDesignUpdateEditTransportKindResolveRemoval), string(ProposeChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ProposeChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(ProposeChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ProposeChangeResultDesignUpdateEditTransportKindRestore), string(ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh), string(ProposeChangeResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -64369,6 +65032,8 @@ func (u ProposeChangeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, err
 		value = u.ResolvePreservedReview
 	case ProposeChangeResultDesignUpdateEditTransportKindRestore:
 		value = u.Restore
+	case ProposeChangeResultDesignUpdateEditTransportKindProjectRefresh:
+		value = u.ProjectRefresh
 	case ProposeChangeResultDesignUpdateEditTransportKindUndo:
 		value = u.Undo
 	default:
@@ -69791,6 +70456,7 @@ type ReviseChangeResultDesignUpdateEditTransport struct {
 	ResolveExampleReview   *ReviseChangeResultDesignUpdateEditResolveExampleReviewTransport
 	ResolvePreservedReview *ReviseChangeResultDesignUpdateEditResolvePreservedReviewTransport
 	Restore                *ReviseChangeResultDesignUpdateEditRestoreTransport
+	ProjectRefresh         *ReviseChangeResultDesignUpdateEditProjectRefreshTransport
 	Undo                   *ReviseChangeResultDesignUpdateEditUndoTransport
 }
 
@@ -69806,6 +70472,7 @@ const (
 	ReviseChangeResultDesignUpdateEditTransportKindResolveExampleReview   ReviseChangeResultDesignUpdateEditTransportKind = "resolve_example_review"
 	ReviseChangeResultDesignUpdateEditTransportKindResolvePreservedReview ReviseChangeResultDesignUpdateEditTransportKind = "resolve_preserved_review"
 	ReviseChangeResultDesignUpdateEditTransportKindRestore                ReviseChangeResultDesignUpdateEditTransportKind = "restore"
+	ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh         ReviseChangeResultDesignUpdateEditTransportKind = "project_refresh"
 	ReviseChangeResultDesignUpdateEditTransportKindUndo                   ReviseChangeResultDesignUpdateEditTransportKind = "undo"
 )
 
@@ -69966,6 +70633,25 @@ func (u *ReviseChangeResultDesignUpdateEditTransport) SetRestore(value *ReviseCh
 	u.Restore = value
 }
 
+// NewReviseChangeResultDesignUpdateEditTransportProjectRefresh creates ReviseChangeResultDesignUpdateEditTransport with its project_refresh branch selected.
+func NewReviseChangeResultDesignUpdateEditTransportProjectRefresh(value *ReviseChangeResultDesignUpdateEditProjectRefreshTransport) ReviseChangeResultDesignUpdateEditTransport {
+	return ReviseChangeResultDesignUpdateEditTransport{kind: ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh, ProjectRefresh: value}
+}
+
+// AsProjectRefresh returns the project_refresh branch when it is selected.
+func (u ReviseChangeResultDesignUpdateEditTransport) AsProjectRefresh() (_ *ReviseChangeResultDesignUpdateEditProjectRefreshTransport, ok bool) {
+	if u.kind != ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh {
+		return
+	}
+	return u.ProjectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch.
+func (u *ReviseChangeResultDesignUpdateEditTransport) SetProjectRefresh(value *ReviseChangeResultDesignUpdateEditProjectRefreshTransport) {
+	u.kind = ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh
+	u.ProjectRefresh = value
+}
+
 // NewReviseChangeResultDesignUpdateEditTransportUndo creates ReviseChangeResultDesignUpdateEditTransport with its undo branch selected.
 func NewReviseChangeResultDesignUpdateEditTransportUndo(value *ReviseChangeResultDesignUpdateEditUndoTransport) ReviseChangeResultDesignUpdateEditTransport {
 	return ReviseChangeResultDesignUpdateEditTransport{kind: ReviseChangeResultDesignUpdateEditTransportKindUndo, Undo: value}
@@ -70028,6 +70714,11 @@ func (u ReviseChangeResultDesignUpdateEditTransport) Validate() error {
 			return goa.MissingFieldError("value", "ReviseChangeResultDesignUpdateEditTransport")
 		}
 		return nil
+	case ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh:
+		if u.ProjectRefresh == nil {
+			return goa.MissingFieldError("value", "ReviseChangeResultDesignUpdateEditTransport")
+		}
+		return nil
 	case ReviseChangeResultDesignUpdateEditTransportKindUndo:
 		if u.Undo == nil {
 			return goa.MissingFieldError("value", "ReviseChangeResultDesignUpdateEditTransport")
@@ -70036,7 +70727,7 @@ func (u ReviseChangeResultDesignUpdateEditTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "ReviseChangeResultDesignUpdateEditTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReviseChangeResultDesignUpdateEditTransportKindChangeRequest), string(ReviseChangeResultDesignUpdateEditTransportKindDocumentEdit), string(ReviseChangeResultDesignUpdateEditTransportKindAnswer), string(ReviseChangeResultDesignUpdateEditTransportKindResolveRemoval), string(ReviseChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ReviseChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(ReviseChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ReviseChangeResultDesignUpdateEditTransportKindRestore), string(ReviseChangeResultDesignUpdateEditTransportKindUndo)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(ReviseChangeResultDesignUpdateEditTransportKindChangeRequest), string(ReviseChangeResultDesignUpdateEditTransportKindDocumentEdit), string(ReviseChangeResultDesignUpdateEditTransportKindAnswer), string(ReviseChangeResultDesignUpdateEditTransportKindResolveRemoval), string(ReviseChangeResultDesignUpdateEditTransportKindResolveQuestionAnswer), string(ReviseChangeResultDesignUpdateEditTransportKindResolveExampleReview), string(ReviseChangeResultDesignUpdateEditTransportKindResolvePreservedReview), string(ReviseChangeResultDesignUpdateEditTransportKindRestore), string(ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh), string(ReviseChangeResultDesignUpdateEditTransportKindUndo)})
 	}
 }
 
@@ -70063,6 +70754,8 @@ func (u ReviseChangeResultDesignUpdateEditTransport) MarshalJSON() ([]byte, erro
 		value = u.ResolvePreservedReview
 	case ReviseChangeResultDesignUpdateEditTransportKindRestore:
 		value = u.Restore
+	case ReviseChangeResultDesignUpdateEditTransportKindProjectRefresh:
+		value = u.ProjectRefresh
 	case ReviseChangeResultDesignUpdateEditTransportKindUndo:
 		value = u.Undo
 	default:
@@ -82260,6 +82953,15 @@ func encodeChangeRevisionToApproveMergeResultChangeRevisionTransport14(v *highba
 	return res
 }
 
+func encodeChangeRevisionToApproveMergeResultChangeRevisionTransport15(v *highbay.ChangeRevision) *ApproveMergeResultChangeRevisionTransport {
+	res := &ApproveMergeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToApproveMergeResultChangeRevisionTransport2(v *highbay.ChangeRevision) *ApproveMergeResultChangeRevisionTransport {
 	res := &ApproveMergeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
@@ -82378,6 +83080,15 @@ func encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport13(v *highb
 }
 
 func encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport14(v *highbay.ChangeRevision) *ConfirmIntentResultChangeRevisionTransport {
+	res := &ConfirmIntentResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport15(v *highbay.ChangeRevision) *ConfirmIntentResultChangeRevisionTransport {
 	res := &ConfirmIntentResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -82512,6 +83223,15 @@ func encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport14(v *hig
 	return res
 }
 
+func encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport15(v *highbay.ChangeRevision) *DeclineRevisionResultChangeRevisionTransport {
+	res := &DeclineRevisionResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport2(v *highbay.ChangeRevision) *DeclineRevisionResultChangeRevisionTransport {
 	res := &DeclineRevisionResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
@@ -82630,6 +83350,15 @@ func encodeChangeRevisionToGetChangeResultChangeRevisionTransport13(v *highbay.C
 }
 
 func encodeChangeRevisionToGetChangeResultChangeRevisionTransport14(v *highbay.ChangeRevision) *GetChangeResultChangeRevisionTransport {
+	res := &GetChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetChangeResultChangeRevisionTransport15(v *highbay.ChangeRevision) *GetChangeResultChangeRevisionTransport {
 	res := &GetChangeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -82837,6 +83566,15 @@ func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport13(v *highb
 }
 
 func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport14(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport15(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
 	res := &ProposeChangeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -83206,6 +83944,15 @@ func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport13(v *highba
 }
 
 func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport14(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport15(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
 	res := &ReviseChangeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -85917,6 +86664,60 @@ func encodeDesignUpdateEditDocumentEditToReviseChangeResultDesignUpdateEditDocum
 	return res
 }
 
+func encodeDesignUpdateEditProjectRefreshToApproveMergeResultDesignUpdateEditProjectRefreshTransport(v *highbay.DesignUpdateEditBranchProjectRefresh) *ApproveMergeResultDesignUpdateEditProjectRefreshTransport {
+	res := &ApproveMergeResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToApproveMergeResultProposalSourceTransport(v.Source)
+
+	return res
+}
+
+func encodeDesignUpdateEditProjectRefreshToConfirmIntentResultDesignUpdateEditProjectRefreshTransport(v *highbay.DesignUpdateEditBranchProjectRefresh) *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport {
+	res := &ConfirmIntentResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToConfirmIntentResultProposalSourceTransport(v.Source)
+
+	return res
+}
+
+func encodeDesignUpdateEditProjectRefreshToDeclineRevisionResultDesignUpdateEditProjectRefreshTransport(v *highbay.DesignUpdateEditBranchProjectRefresh) *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport {
+	res := &DeclineRevisionResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToDeclineRevisionResultProposalSourceTransport(v.Source)
+
+	return res
+}
+
+func encodeDesignUpdateEditProjectRefreshToGetChangeResultDesignUpdateEditProjectRefreshTransport(v *highbay.DesignUpdateEditBranchProjectRefresh) *GetChangeResultDesignUpdateEditProjectRefreshTransport {
+	res := &GetChangeResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToGetChangeResultProposalSourceTransport(v.Source)
+
+	return res
+}
+
+func encodeDesignUpdateEditProjectRefreshToProposeChangeResultDesignUpdateEditProjectRefreshTransport(v *highbay.DesignUpdateEditBranchProjectRefresh) *ProposeChangeResultDesignUpdateEditProjectRefreshTransport {
+	res := &ProposeChangeResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToProposeChangeResultProposalSourceTransport(v.Source)
+
+	return res
+}
+
+func encodeDesignUpdateEditProjectRefreshToReviseChangeResultDesignUpdateEditProjectRefreshTransport(v *highbay.DesignUpdateEditBranchProjectRefresh) *ReviseChangeResultDesignUpdateEditProjectRefreshTransport {
+	res := &ReviseChangeResultDesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToReviseChangeResultProposalSourceTransport(v.Source)
+
+	return res
+}
+
 func encodeDesignUpdateEditResolveExampleReviewToApproveMergeResultDesignUpdateEditResolveExampleReviewTransport(v *highbay.DesignUpdateEditBranchResolveExampleReview) *ApproveMergeResultDesignUpdateEditResolveExampleReviewTransport {
 	res := &ApproveMergeResultDesignUpdateEditResolveExampleReviewTransport{}
 	res.Previous = encodeRecordedExampleToApproveMergeResultRecordedExampleTransport3(v.Previous)
@@ -87099,6 +87900,15 @@ func encodeDesignUpdateToApproveMergeResultDesignUpdateTransport(v *highbay.Desi
 		u := inputValue
 		u.SetRestore((*ApproveMergeResultDesignUpdateEditRestoreTransport)(obj))
 		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *ApproveMergeResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToApproveMergeResultDesignUpdateEditProjectRefreshTransport(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*ApproveMergeResultDesignUpdateEditProjectRefreshTransport)(obj))
+		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
 		var obj *ApproveMergeResultDesignUpdateEditUndoTransport
@@ -87255,6 +88065,15 @@ func encodeDesignUpdateToConfirmIntentResultDesignUpdateTransport(v *highbay.Des
 		}
 		u := inputValue
 		u.SetRestore((*ConfirmIntentResultDesignUpdateEditRestoreTransport)(obj))
+		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *ConfirmIntentResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToConfirmIntentResultDesignUpdateEditProjectRefreshTransport(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*ConfirmIntentResultDesignUpdateEditProjectRefreshTransport)(obj))
 		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
@@ -87413,6 +88232,15 @@ func encodeDesignUpdateToDeclineRevisionResultDesignUpdateTransport(v *highbay.D
 		u := inputValue
 		u.SetRestore((*DeclineRevisionResultDesignUpdateEditRestoreTransport)(obj))
 		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *DeclineRevisionResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToDeclineRevisionResultDesignUpdateEditProjectRefreshTransport(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*DeclineRevisionResultDesignUpdateEditProjectRefreshTransport)(obj))
+		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
 		var obj *DeclineRevisionResultDesignUpdateEditUndoTransport
@@ -87569,6 +88397,15 @@ func encodeDesignUpdateToGetChangeResultDesignUpdateTransport(v *highbay.DesignU
 		}
 		u := inputValue
 		u.SetRestore((*GetChangeResultDesignUpdateEditRestoreTransport)(obj))
+		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *GetChangeResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToGetChangeResultDesignUpdateEditProjectRefreshTransport(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*GetChangeResultDesignUpdateEditProjectRefreshTransport)(obj))
 		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
@@ -87727,6 +88564,15 @@ func encodeDesignUpdateToProposeChangeResultDesignUpdateTransport(v *highbay.Des
 		u := inputValue
 		u.SetRestore((*ProposeChangeResultDesignUpdateEditRestoreTransport)(obj))
 		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *ProposeChangeResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToProposeChangeResultDesignUpdateEditProjectRefreshTransport(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*ProposeChangeResultDesignUpdateEditProjectRefreshTransport)(obj))
+		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
 		var obj *ProposeChangeResultDesignUpdateEditUndoTransport
@@ -87884,6 +88730,15 @@ func encodeDesignUpdateToReviseChangeResultDesignUpdateTransport(v *highbay.Desi
 		u := inputValue
 		u.SetRestore((*ReviseChangeResultDesignUpdateEditRestoreTransport)(obj))
 		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *ReviseChangeResultDesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToReviseChangeResultDesignUpdateEditProjectRefreshTransport(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*ReviseChangeResultDesignUpdateEditProjectRefreshTransport)(obj))
+		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
 		var obj *ReviseChangeResultDesignUpdateEditUndoTransport
@@ -87964,6 +88819,10 @@ func encodeDesignUpdateWorkApplyingToTakeDesignUpdateResultDesignUpdateWorkApply
 		ApplyWith:         &v.ApplyWith,
 		InputDirectory:    &v.InputDirectory,
 		AcceptedInputPath: &v.AcceptedInputPath,
+	}
+	if v.TargetCommit != nil {
+		targetCommit := TakeDesignUpdateResultRepositoryCommitTransport(*v.TargetCommit)
+		res.TargetCommit = &targetCommit
 	}
 
 	return res
@@ -91405,6 +92264,102 @@ func encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport3(v *h
 		testSourceValue = u
 	}
 	res.TestSource = &testSourceValue
+
+	return res
+}
+
+func encodeProposalSourceToApproveMergeResultProposalSourceTransport(v *highbay.ProposalSource) *ApproveMergeResultProposalSourceTransport {
+	res := &ApproveMergeResultProposalSourceTransport{}
+	projectCommit := ApproveMergeResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*ApproveMergeResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToApproveMergeResultChangeRevisionTransport15(val)
+	}
+
+	return res
+}
+
+func encodeProposalSourceToConfirmIntentResultProposalSourceTransport(v *highbay.ProposalSource) *ConfirmIntentResultProposalSourceTransport {
+	res := &ConfirmIntentResultProposalSourceTransport{}
+	projectCommit := ConfirmIntentResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*ConfirmIntentResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport15(val)
+	}
+
+	return res
+}
+
+func encodeProposalSourceToDeclineRevisionResultProposalSourceTransport(v *highbay.ProposalSource) *DeclineRevisionResultProposalSourceTransport {
+	res := &DeclineRevisionResultProposalSourceTransport{}
+	projectCommit := DeclineRevisionResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*DeclineRevisionResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport15(val)
+	}
+
+	return res
+}
+
+func encodeProposalSourceToGetChangeResultProposalSourceTransport(v *highbay.ProposalSource) *GetChangeResultProposalSourceTransport {
+	res := &GetChangeResultProposalSourceTransport{}
+	projectCommit := GetChangeResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*GetChangeResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToGetChangeResultChangeRevisionTransport15(val)
+	}
+
+	return res
+}
+
+func encodeProposalSourceToProposeChangeResultProposalSourceTransport(v *highbay.ProposalSource) *ProposeChangeResultProposalSourceTransport {
+	res := &ProposeChangeResultProposalSourceTransport{}
+	projectCommit := ProposeChangeResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*ProposeChangeResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport15(val)
+	}
+
+	return res
+}
+
+func encodeProposalSourceToReviseChangeResultProposalSourceTransport(v *highbay.ProposalSource) *ReviseChangeResultProposalSourceTransport {
+	res := &ReviseChangeResultProposalSourceTransport{}
+	projectCommit := ReviseChangeResultRepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*ReviseChangeResultChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport15(val)
+	}
 
 	return res
 }

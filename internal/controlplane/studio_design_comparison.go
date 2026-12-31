@@ -3,15 +3,17 @@ package controlplane
 
 import (
 	"context"
+	"errors"
 	"maps"
+	"slices"
 
 	"github.com/goadesign/highbay/internal/designeval"
 )
 
-// studioComparisonBaseline selects the comparison mode ("none", "base_commit",
-// or "confirmed_revision"), optional 40-hex base commit SHA, and baseline
-// SystemEvaluation and design commit for targetRev under c.mu so GetStudioSnapshot
-// and ConfirmIntent evaluate Agreement and StudioChanges against one baseline.
+// studioComparisonBaseline selects the saved comparison for Agreement and
+// records any distinct Changes view before the card can be updated. It also
+// checks whether the proposal qualifies for Flow reuse after a repair or a
+// source-only refresh. The caller holds c.mu.
 func (c *ControlPlane) studioComparisonBaseline(
 	ctx context.Context,
 	record storedChangeCard,
@@ -22,12 +24,20 @@ func (c *ControlPlane) studioComparisonBaseline(
 	if err != nil || record.card == nil || targetRev.card.Status != StatusNeedsConfirmation {
 		return baseline, err
 	}
+	selected := targetRev.madeFrom.reviewedProjectCommit()
+	if adopting && baseline.comparedWith == "confirmed_revision" && selected != "" && record.madeFrom != nil &&
+		selected != record.madeFrom.projectCommit() &&
+		slices.Equal(changeRevisions(record.card.BasedOn), changeRevisions(targetRev.card.BasedOn)) {
+		baseline.refreshPreservesRequest = samePublishedBehavior(record.revisionInForce(), targetRev)
+	}
 	baseline.repairsArchitecture, baseline.repairBlocker, err = c.assessArchitectureRepair(ctx, targetRev)
 	return baseline, err
 }
 
-// studioDesignComparison locates the stored design and workflow to compare
-// with the selected revision, including after a build is dropped.
+// studioDesignComparison selects the baseline for Agreement's checks. If the
+// saved proposal reconciles the earlier Agreement with landed predecessors,
+// coverage compares the proposal with that committed design. The Changes view
+// and waived reviews still compare the same proposal with the prior Agreement.
 func (c *ControlPlane) studioDesignComparison(
 	ctx context.Context, record storedChangeCard, targetRev storedRevision, adopting bool,
 ) (studioBaseline, error) {
@@ -73,11 +83,27 @@ func (c *ControlPlane) studioDesignComparison(
 		if err != nil {
 			return studioBaseline{}, err
 		}
-		return studioBaseline{
+		confirmed := studioBaseline{
 			state:        baselineStateOf(workflow, record.designCommit),
 			comparedWith: "confirmed_revision", evaluation: record.systemEval, binding: record.evaluation,
 			workflow: workflow, designCommit: record.designCommit, migration: migration,
-		}, nil
+		}
+		agreed := record.agreedRevision()
+		if agreed != "" && targetRev.madeFrom != nil && targetRev.madeFrom.ReconcilesAgreement == agreed &&
+			samePublishedBehavior(record.revisionInForce(), targetRev) {
+			projectWorkflow, err := c.cards.agreementWorkflow(targetRev.baselineEval, targetRev.baselineEvaluation)
+			if err != nil {
+				return studioBaseline{}, err
+			}
+			if !workflowHasCompleteFlow(projectWorkflow) {
+				return studioBaseline{}, errors.New("the reconciled proposal is missing its evaluated project baseline")
+			}
+			project := projectComparisonBaseline(targetRev.baselineEval, targetRev.baselineEvaluation, projectWorkflow,
+				targetRev.baselineDesignCommit, targetRev.baselineCommit, migration)
+			project.changesFrom = &confirmed
+			return project, nil
+		}
+		return confirmed, nil
 	}
 
 	eval := targetRev.baselineEval
@@ -103,4 +129,12 @@ func (c *ControlPlane) studioDesignComparison(
 		}
 	}
 	return projectComparisonBaseline(eval, binding, workflow, src, commit, migration), nil
+}
+
+// forDesignChanges returns the saved comparison the owner saw on the proposal.
+func (baseline studioBaseline) forDesignChanges() studioBaseline {
+	if baseline.changesFrom != nil {
+		return *baseline.changesFrom
+	}
+	return baseline
 }

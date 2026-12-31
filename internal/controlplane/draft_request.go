@@ -125,7 +125,7 @@ func (c *ControlPlane) applyDraftRequest(
 		return err
 	}
 	c.draftMu.Unlock()
-	edits, planErr := c.planDraftRequest(ctx, draft, request, list.Pending, base, next, entryDir)
+	edits, planErr := c.cards.planDraftRequest(ctx, draft, request, list.Pending, base, next, entryDir)
 	c.draftMu.Lock()
 	if planErr != nil {
 		return planErr
@@ -179,7 +179,7 @@ func (c *ControlPlane) applyDraftRequest(
 
 // planDraftRequest identifies the precise files changed by one applied
 // request. The proposal tree owns authored text, manifests, assets and tests.
-func (c *ControlPlane) planDraftRequest(
+func (s *cardStore) planDraftRequest(
 	ctx context.Context, draft *os.Root, request pendingDraftRequest,
 	pending *pendingDraftWrite, base, next, entryDir string,
 ) ([]requestDraftEdit, error) {
@@ -188,7 +188,7 @@ func (c *ControlPlane) planDraftRequest(
 	}
 	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
-	repo := filepath.Join(c.cards.dir, designRepoName)
+	repo := filepath.Join(s.dir, designRepoName)
 	raw, err := runGitRead(ctx, repo, "diff-tree", "-r", "-z", "--name-only", "--no-renames", base, next, "--")
 	if err != nil {
 		return nil, err

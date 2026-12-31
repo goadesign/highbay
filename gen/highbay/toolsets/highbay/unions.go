@@ -4562,6 +4562,7 @@ type DesignUpdateEdit struct {
 	resolveExampleReview   *DesignUpdateEditResolveExampleReview
 	resolvePreservedReview *DesignUpdateEditResolvePreservedReview
 	restore                *DesignUpdateEditRestore
+	projectRefresh         *DesignUpdateEditProjectRefresh
 	undo                   *DesignUpdateEditUndo
 }
 
@@ -4585,6 +4586,8 @@ const (
 	DesignUpdateEditKindResolvePreservedReview DesignUpdateEditKind = "resolve_preserved_review"
 	// DesignUpdateEditKindRestore identifies the restore branch.
 	DesignUpdateEditKindRestore DesignUpdateEditKind = "restore"
+	// DesignUpdateEditKindProjectRefresh identifies the project_refresh branch.
+	DesignUpdateEditKindProjectRefresh DesignUpdateEditKind = "project_refresh"
 	// DesignUpdateEditKindUndo identifies the undo branch.
 	DesignUpdateEditKindUndo DesignUpdateEditKind = "undo"
 )
@@ -4786,6 +4789,30 @@ func (u *DesignUpdateEdit) SetRestore(v *DesignUpdateEditRestore) {
 	}
 }
 
+// NewDesignUpdateEditProjectRefresh constructs DesignUpdateEdit with the project_refresh branch set.
+func NewDesignUpdateEditProjectRefresh(v *DesignUpdateEditProjectRefresh) DesignUpdateEdit {
+	return DesignUpdateEdit{
+		kind:           DesignUpdateEditKindProjectRefresh,
+		projectRefresh: v,
+	}
+}
+
+// AsProjectRefresh returns the value when the project_refresh branch is selected.
+func (u DesignUpdateEdit) AsProjectRefresh() (_ *DesignUpdateEditProjectRefresh, ok bool) {
+	if u.kind != DesignUpdateEditKindProjectRefresh {
+		return
+	}
+	return u.projectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch and stores v.
+func (u *DesignUpdateEdit) SetProjectRefresh(v *DesignUpdateEditProjectRefresh) {
+	*u = DesignUpdateEdit{
+		kind:           DesignUpdateEditKindProjectRefresh,
+		projectRefresh: v,
+	}
+}
+
 // NewDesignUpdateEditUndo constructs DesignUpdateEdit with the undo branch set.
 func NewDesignUpdateEditUndo(v *DesignUpdateEditUndo) DesignUpdateEdit {
 	return DesignUpdateEdit{
@@ -4830,6 +4857,7 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			string(DesignUpdateEditKindResolveExampleReview),
 			string(DesignUpdateEditKindResolvePreservedReview),
 			string(DesignUpdateEditKindRestore),
+			string(DesignUpdateEditKindProjectRefresh),
 			string(DesignUpdateEditKindUndo),
 		})
 	case DesignUpdateEditKindChangeRequest:
@@ -4872,6 +4900,11 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
 		}
 		return u.restore, nil
+	case DesignUpdateEditKindProjectRefresh:
+		if u.projectRefresh == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
+		}
+		return u.projectRefresh, nil
 	case DesignUpdateEditKindUndo:
 		if u.undo == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
@@ -4887,6 +4920,7 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			string(DesignUpdateEditKindResolveExampleReview),
 			string(DesignUpdateEditKindResolvePreservedReview),
 			string(DesignUpdateEditKindRestore),
+			string(DesignUpdateEditKindProjectRefresh),
 			string(DesignUpdateEditKindUndo),
 		})
 	}
@@ -4995,6 +5029,12 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetRestore(v)
+	case string(DesignUpdateEditKindProjectRefresh):
+		var v *DesignUpdateEditProjectRefresh
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProjectRefresh(v)
 	case string(DesignUpdateEditKindUndo):
 		var v *DesignUpdateEditUndo
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -5014,6 +5054,7 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateEditKindResolveExampleReview),
 			string(DesignUpdateEditKindResolvePreservedReview),
 			string(DesignUpdateEditKindRestore),
+			string(DesignUpdateEditKindProjectRefresh),
 			string(DesignUpdateEditKindUndo),
 		})
 	}

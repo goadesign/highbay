@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/repoclass"
 )
 
@@ -79,6 +80,21 @@ func (c *ControlPlane) assignedStorySource(
 			"this Design change request is no longer assigned to that proposal. Call take_design_update for the current proposal",
 		))
 	}
+	basis := cloneMadeFromSnapshot(current.madeFrom)
+	predecessors := changeRevisions(current.card.BasedOn)
+	if refresh, ok := update.Item.Input.AsProjectRefresh(); ok {
+		currentPredecessors, err := c.proposalRefreshPredecessors(record)
+		if err != nil {
+			return assignedStoryInput{}, err
+		}
+		if err := currentPredecessors.require(refresh.Source); err != nil {
+			return assignedStoryInput{}, err
+		}
+		predecessors = currentPredecessors.basis
+		basis = &madeFromSnapshot{Start: madeFromStart{
+			Write: 1, ProjectCommit: string(refresh.Source.ProjectCommit), Origin: projectRefreshOrigin,
+		}}
+	}
 	path := c.cards.designUpdateInputPath(target.changeID, target.updateID, target.revision)
 	root, err := os.OpenRoot(c.cards.dir)
 	if err != nil {
@@ -96,8 +112,8 @@ func (c *ControlPlane) assignedStorySource(
 		return assignedStoryInput{}, err
 	}
 	return assignedStoryInput{
-		folder: source, basis: cloneMadeFromSnapshot(current.madeFrom), drawingReview: drawingReview,
-		predecessors: changeRevisions(current.card.BasedOn),
+		folder: source, basis: basis, drawingReview: drawingReview,
+		predecessors: predecessors,
 	}, nil
 }
 
@@ -152,7 +168,23 @@ func (c *ControlPlane) readAssignedStorySnapshot(
 	}
 	source, basis := input.folder, input.basis
 	entryDir := repoclass.StandardDesignDir
-	if input.baseline != "" {
+	if commit := basis.reviewedProjectCommit(); commit != "" {
+		project := draftWorkspace{directory: key.workspaceDir, started: commit}
+		selected, entry, files, err := project.committedDesign(ctx)
+		if err != nil {
+			return storySourceSnapshot{}, nil, errors.Join(err, source.Close())
+		}
+		entryDir = entry
+		basis.Start.FolderVersions = make(map[string]string, len(files))
+		for name := range files {
+			basis.Start.FolderVersions[name] = designFileVersion(files, name)
+		}
+		projectFiles := gitread.NewModuleSource(ctx, selected.repo, selected.prefix, commit)
+		basis.Embedded, err = embeddedDesignHashes(ctx, files, projectFiles, entryDir)
+		if err = errors.Join(err, projectFiles.Close()); err != nil {
+			return storySourceSnapshot{}, nil, errors.Join(err, source.Close())
+		}
+	} else if input.baseline != "" {
 		files, entry, err := c.cards.readAuthoredDesignInputs(ctx, input.baseline)
 		if err != nil {
 			return storySourceSnapshot{}, nil, errors.Join(architectureRepairUnavailable(), source.Close())

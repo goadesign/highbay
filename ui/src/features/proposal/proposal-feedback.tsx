@@ -33,7 +33,7 @@ interface ProposalFeedbackProps {
   onDismissAttempt?: (attempt: PendingDesignNoteAttempt) => void;
   onSendUnbacked?: () => void;
   onCancelUnbacked?: () => void;
-  onHistory: (id: string) => void;
+  onHistory: (id?: string, opener?: HTMLElement) => void;
   onOpenQuestion: (id: string, trigger: HTMLButtonElement) => void;
 }
 
@@ -74,6 +74,7 @@ export function ProposalFeedback({
       closePromptTick={editor.closePromptTick}
       pendingAttempts={editor.pendingAttempts} unbackedConfirm={editor.unbackedConfirm}
       onWords={onWords} onCancel={cancel} onSend={onSend}
+      onOpenHistory={(opener) => onHistory(undefined, opener)}
       onRetryAttempt={onRetryAttempt} onDismissAttempt={onDismissAttempt} onSendUnbacked={onSendUnbacked} onCancelUnbacked={onCancelUnbacked} />}
     {sentRequest === undefined ? null : <div className="workspace-actions">
       <span>Change request sent</span>

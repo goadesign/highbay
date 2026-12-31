@@ -248,7 +248,7 @@ export function ProjectHome({
               change={displaySummary === change.summary ? change : { ...change, summary: displaySummary }}
               state={keptLabel ?? rowState}
               kept={kept !== undefined}
-              proposalRevision={reviewIncomplete || inOpenBuild || kept !== undefined || drawingReview !== undefined
+              proposalRevision={reviewIncomplete || inOpenBuild || kept !== undefined || drawingReview !== undefined || proposalRequest !== undefined
                 ? change.request_revision : undefined}
               review={review}
               onNavigate={onNavigate}

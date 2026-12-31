@@ -607,7 +607,7 @@ func (c *ControlPlane) proposalRequest(
 		if err != nil {
 			return request, err
 		}
-		serviceChanges, err := c.agreementServiceChanges(ctx, baseline, revision, workflow)
+		serviceChanges, err := c.agreementServiceChanges(ctx, &baseline, revision, workflow)
 		if err != nil {
 			return request, err
 		}

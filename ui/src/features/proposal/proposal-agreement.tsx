@@ -18,7 +18,10 @@ import type {
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import type { ProposalActionNotice } from "../../workspace-build-admission";
 import { ProgramAdoptionReview } from "./program-adoption-review";
-import { ProposalDependencyReview, type ProposalDependencyChanges } from "./proposal-dependency-review";
+import {
+  ProposalDependencyReview, ProposalRecoveryNotice,
+  type ProposalDependencyChanges, type ProposalRecoveryActionProps,
+} from "./proposal-dependency-review";
 import {
   architectureNeedsReview, architectureOnlyAgreementBlocker,
   ProposalArchitectureReview, type AgreementArchitecture,
@@ -85,8 +88,15 @@ export interface ProposalAgreementProps {
     onRetry?: () => void;
     onAskArchitect?: () => void;
   };
-  blocker?: { message: string; onOpenChecks?: React.MouseEventHandler<HTMLButtonElement>; programRequest?: ProgramRequest };
+  blocker?: {
+    message: string;
+    hideUnavailableDependencies?: boolean;
+    onOpenChecks?: React.MouseEventHandler<HTMLButtonElement>;
+    onOpenHistory?: React.MouseEventHandler<HTMLButtonElement>;
+    programRequest?: ProgramRequest;
+  };
   dependencyChanges?: ProposalDependencyChanges;
+  proposalRecovery?: ProposalRecoveryActionProps;
   architecture?: AgreementArchitecture;
   launchUnavailable: boolean;
   launchChoices: React.ReactNode;
@@ -139,7 +149,7 @@ export function pendingReviewText(
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
 export function ProposalAgreement(props: ProposalAgreementProps & { prominent: boolean }) {
   const {
-    state, reviewID, reviewStatus, reviewDelivery, prominent, availability, pending, admission, blocker, dependencyChanges, architecture,
+    state, reviewID, reviewStatus, reviewDelivery, prominent, availability, pending, admission, blocker, dependencyChanges, proposalRecovery, architecture,
     launchUnavailable, launchChoices, buildEffect, includes, coverage, newServiceCode, waiting,
     holdFirst, onNavigate, onAgree, onHold, onRefreshProposal, walkAction, moreActions, reassurance, request,
   } = props;
@@ -158,11 +168,16 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   const archRepairBlocker = architecture?.blockers.find(({ kind }) => kind === "architecture_repair");
   const dependencyUnavailable = state !== undefined && dependencyChanges?.kind === "unavailable"
     ? { message: dependencyChanges.reason } : undefined;
+  const retryDependencies = dependencyChanges?.kind === "unavailable" && dependencyChanges.can_retry ? onRefreshProposal : undefined;
+  const recoveryShownAbove = proposalRecovery !== undefined && blocker === undefined &&
+    dependencyUnavailable !== undefined && retryDependencies === undefined;
+  const earlierRecovery = !recoveryShownAbove && waiting.changed.length > 0 && proposalRecovery?.earlier !== undefined
+    ? proposalRecovery : undefined;
   // Keep accessible aria-describedby guidance on disabled Agree while omitting
-  // redundant visible copy only when Architecture review above already shows
-  // the sole remaining repair or unchecked consent action.
-  const archBlockerShownAbove = showArchitecture && blocker === undefined && dependencyUnavailable === undefined &&
-    (archRepairBlocker !== undefined || (onlyArchChoice !== undefined && !keepArchitecture));
+  // redundant visible copy only when Architecture review or ProposalRecoveryNotice
+  // above already shows the sole remaining action and reason.
+  const archBlockerShownAbove = recoveryShownAbove || (showArchitecture && blocker === undefined && dependencyUnavailable === undefined &&
+    (archRepairBlocker !== undefined || (onlyArchChoice !== undefined && !keepArchitecture)));
   const effectiveBlocker: ProposalAgreementProps["blocker"] = blocker ?? dependencyUnavailable ?? (
     archRepairBlocker !== undefined ? { message: archRepairBlocker.message }
       : onlyArchChoice !== undefined && !keepArchitecture ? { message: onlyArchChoice.choiceBlocker.message }
@@ -170,7 +185,6 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   );
   const dependencyBlocksAgreement = dependencyUnavailable !== undefined &&
     effectiveBlocker?.message === dependencyUnavailable.message;
-  const retryDependencies = dependencyChanges?.kind === "unavailable" && dependencyChanges.can_retry ? onRefreshProposal : undefined;
   const unlockedByArchConsent = onlyArchChoice !== undefined && keepArchitecture && effectiveBlocker === undefined;
   const effectiveState = unlockedByArchConsent
     ? onlyArchChoice.skepticRunning ? "skeptic_running" : "ready"
@@ -210,6 +224,12 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   useLayoutEffect(() => {
     if (message !== undefined && document.activeElement === document.body) feedback.current?.focus({ preventScroll: true });
   }, [message]);
+  const coveredEarlierIDs = earlierRecovery?.earlier?.editor === undefined
+    ? undefined : new Set(earlierRecovery.earlier.requests.map((item) => item.changeID));
+  const displayedWaiting: Omit<EarlierRequestStates, "included"> = coveredEarlierIDs === undefined
+    ? waiting : { ...waiting, changed: waiting.changed.filter((item) => !coveredEarlierIDs.has(item.changeID)) };
+  const recoveryOwnsConsequence = coveredEarlierIDs !== undefined &&
+    earlierRequestConsequence(displayedWaiting) === undefined;
   const earlier = <>
     {includes.length === 0 ? null : <div className="workspace-actions">
       <span>Includes</span>
@@ -217,7 +237,12 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
         {title ?? <code>{changeID}</code>}
       </WorkspaceLink>)}
     </div>}
-    <EarlierRequestBlockers waiting={waiting} ids={earlierIDs} onNavigate={onNavigate} />
+    <EarlierRequestBlockers waiting={displayedWaiting} ids={earlierIDs} onNavigate={onNavigate}
+      hideConsequence={recoveryOwnsConsequence}
+      recovery={earlierRecovery === undefined ? undefined : (
+        <ProposalRecoveryNotice {...earlierRecovery} prominent={prominent}
+          reasonID={recoveryOwnsConsequence ? earlierIDs.consequence : undefined} />
+      )} />
   </>;
   const unfinishedFlows = agreementUnfinishedFlows({ ...props, state: effectiveState, blocker: effectiveBlocker });
   const qualifiers = flowTitleQualifiers(flows, (flow) => flow.key);
@@ -226,7 +251,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
   // kind of earlier request shown, then any coverage note.
   const describesAgree = [
     earlierRequestConsequence(waiting) === undefined ? undefined : earlierIDs.consequence,
-    ...earlierRequestKinds.filter((kind) => waiting[kind].length > 0).map((kind) => earlierIDs[kind]),
+    ...earlierRequestKinds.filter((kind) => displayedWaiting[kind].length > 0).map((kind) => earlierIDs[kind]),
     describesCoverage,
   ].filter((id) => id !== undefined).join(" ") || undefined;
   const currentFlowKey = walk?.kind === "flow" ? walk.flowKey : undefined;
@@ -308,19 +333,30 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
       {admission.externalBranchRecovery ? <p><ExternalBranchRecoveryLink /></p> : null}
     </Alert>
     <div className="workspace-actions">
-      {admission.onRetry === undefined ? <WorkspaceLink address={admission.link} onNavigate={onNavigate} variant={prominent ? "primary" : "accent"}>
+      {admission.onRetry === undefined ? <WorkspaceLink address={admission.link} onNavigate={onNavigate}
+        variant={prominent && proposalRecovery === undefined ? "primary" : "accent"}>
         {admission.label}
       </WorkspaceLink> : <WorkspaceWriteButton variant="primary" availability={admission.availability}
         busy={admission.retrying} busyLabel="Adding to build…" onClick={admission.onRetry}>Retry build now</WorkspaceWriteButton>}
       {admission.onAskArchitect === undefined ? null : <Button variant="ghost" onClick={admission.onAskArchitect}>Ask Architect</Button>}
     </div>
+    {proposalRecovery === undefined ? null : (
+      <ProposalRecoveryNotice
+        {...proposalRecovery}
+        prominent={prominent && admission.onRetry === undefined}
+        surface="notice"
+      />
+    )}
     {walkAction}
   </div>;
   const hasDependencyReview = state !== undefined && dependencyChanges !== undefined &&
     (dependencyChanges.kind === "unavailable" || dependencyChanges.files.length > 0);
   if (agree === null && walkAction === undefined && moreActions === undefined &&
-    newServiceCode.length === 0 && !showArchitecture && !hasDependencyReview) return null;
+    newServiceCode.length === 0 && !showArchitecture && !hasDependencyReview && proposalRecovery === undefined) return null;
   const newServices = newServiceCode.filter((placement) => placement.adopted_command_file_count === undefined);
+  const recoveryReasonShownByBlocker = !recoveryShownAbove && proposalRecovery !== undefined && effectiveBlocker !== undefined &&
+    !archBlockerShownAbove && effectiveBlocker.message === proposalRecovery.recovery.reason;
+  const recoveryProminent = prominent && (state === undefined || recoveryShownAbove);
 
   return <div className="proposal-agreement" ref={container} tabIndex={-1}>
     {showArchitecture && architecture !== undefined ? (
@@ -351,7 +387,7 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
     {reassurance === undefined || (!ready && !reviewing) ? null : (
       <p className="proposal-agreement-note">{reassurance}</p>
     )}
-    {ready || reviewing ? earlier : null}
+    {ready || reviewing || earlierRecovery !== undefined ? earlier : null}
     {state === undefined ? null : newServiceCode.map((placement) => placement.adopted_command_file_count === undefined || placement.command_dir === undefined
       ? null : <ProgramAdoptionReview key={`${changeID}:${revision}:${placement.service_key}`}
         changeID={changeID} revision={revision} serviceKey={placement.service_key} serviceTitle={placement.title}
@@ -368,7 +404,8 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
         revision={revision}
         changes={dependencyChanges}
         active={filesPane?.kind === "dependencies" && filesPane.changeID === changeID && filesPane.revision === revision}
-        hideUnavailableNote={dependencyBlocksAgreement || effectiveBlocker?.onOpenChecks !== undefined}
+        hideUnavailableNote={dependencyBlocksAgreement || effectiveBlocker?.hideUnavailableDependencies === true ||
+          effectiveBlocker?.onOpenChecks !== undefined}
         onOpen={() => setFilesPane({ kind: "dependencies", changeID, revision })}
         onClose={() => setFilesPane((current) => current?.kind === "dependencies" && current.changeID === changeID &&
           current.revision === revision ? undefined : current)}
@@ -376,10 +413,18 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
         request={request}
       />
     )}
+    {!recoveryShownAbove || proposalRecovery === undefined ? null : (
+      <ProposalRecoveryNotice
+        {...proposalRecovery}
+        prominent={recoveryProminent}
+        reasonID={blockerID}
+        surface="notice"
+      />
+    )}
     {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
       {walkFirst ? walkAction : agreementAction}
       {walkFirst ? agreementAction : walkAction}
-      {effectiveBlocker === undefined ? null : archBlockerShownAbove ? (
+      {effectiveBlocker === undefined || recoveryShownAbove ? null : archBlockerShownAbove ? (
         <span id={blockerID} className="highbay-visually-hidden">{effectiveBlocker.message}</span>
       ) : (
         <div id={blockerID} className="proposal-agreement-note proposal-agreement-reason">
@@ -400,9 +445,20 @@ export function ProposalAgreement(props: ProposalAgreementProps & { prominent: b
               {effectiveBlocker.programRequest.title}
             </WorkspaceLink>
           </div>}
+          {effectiveBlocker.onOpenHistory === undefined ? null : (
+            <LinkButton variant="text" onClick={effectiveBlocker.onOpenHistory}>View in History</LinkButton>
+          )}
         </div>
       )}
     </div>}
+    {recoveryShownAbove || earlierRecovery !== undefined || proposalRecovery === undefined ? null : (
+      <ProposalRecoveryNotice
+        {...proposalRecovery}
+        prominent={recoveryProminent}
+        hideReason={recoveryReasonShownByBlocker}
+        surface={state === undefined ? "notice" : "inline"}
+      />
+    )}
     {alternateAgreement === null && moreActions === undefined ? null : <div className="workspace-actions">
       {alternateAgreement}
       {moreActions}

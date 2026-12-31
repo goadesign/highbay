@@ -3082,6 +3082,14 @@ type (
 		// Full accepted Markdown, including an outside edit to a generated block.
 		Markdown string
 	}
+	// DesignUpdateEditProjectRefresh is a nested type used by the generated JSON contract.
+	DesignUpdateEditProjectRefresh = struct {
+		// Exact source the owner selected for evaluation.
+		Source *ProposalSource
+		// The owner's exact additional instructions for the Architect. Empty when the
+		// selected source describes the entire request.
+		Instructions string
+	}
 	// DesignUpdateEditResolveExampleReview is a nested type used by the generated JSON contract.
 	DesignUpdateEditResolveExampleReview = struct {
 		// The exact agreed example the person reviewed.
@@ -3175,11 +3183,11 @@ type (
 		UpdateID string
 		// Current revision on which to prepare the result.
 		RequestRevision string
-		// How the Architect publishes this update. Design change requests and
-		// evaluated updates to a separate drawing review use refresh_design_update on
-		// the assigned source. Other updates use refresh_story first when they affect
-		// the evaluated design. With either refresh, pass its succeeded op_id to
-		// revise_change.
+		// How the Architect publishes this update. Design change requests, proposal
+		// refreshes and evaluated updates to a separate drawing review use
+		// refresh_design_update on the assigned source. Other updates use
+		// refresh_story first when they affect the evaluated design. With either
+		// refresh, pass its succeeded op_id to revise_change.
 		ApplyWith string
 		// Local, private source folder. When apply_with is
 		// refresh_design_update_then_revise_change, make the requested edits in this
@@ -3189,6 +3197,9 @@ type (
 		InputDirectory string
 		// Local JSON file with the person's exact accepted input.
 		AcceptedInputPath string
+		// For a proposal refresh, the exact project commit Highbay prepared for
+		// evaluation in the assigned source.
+		TargetCommit *RepositoryCommit
 	}
 	// DesignUpdates is a nested type used by the generated JSON contract.
 	DesignUpdates = struct {
@@ -3632,6 +3643,14 @@ type (
 		// Where the verification tests came from: evaluator when using the operator's
 		// stored evaluator, or written_tests with their commit and a notice.
 		TestSource VerificationTestSource
+	}
+	// ProposalSource is a nested type used by the generated JSON contract.
+	ProposalSource = struct {
+		// Exact project commit the Architect will use.
+		ProjectCommit RepositoryCommit
+		// Exact additions and replacements in the proposal's design order. An empty
+		// list keeps the earlier designs the proposal already used.
+		EarlierRevisions []*ChangeRevision
 	}
 	// ProposedRevision is a nested type used by the generated JSON contract.
 	ProposedRevision = struct {

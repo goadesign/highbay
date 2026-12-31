@@ -1234,6 +1234,64 @@ test("an open page keeps reading after the server changes builds", async () => {
   assert.equal(calls.length, afterRefusal, "the earlier request was not sent again");
 });
 
+test("transport names untyped 5xx and unexpected responses without claiming refusal", async () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/transport.ts")],
+    bundle: true, platform: "node", format: "cjs", write: false,
+  });
+  let nextResponse;
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, {
+    module, exports: module.exports, URL, URLSearchParams,
+    fetch: async () => nextResponse,
+  });
+  const { send, replyUnconfirmed } = module.exports;
+  const page = { digest: "document-build", readPosts: new Set() };
+  const payload = {
+    change_id: "chg-billing",
+    request_revision: "a".repeat(64),
+    source: { project_commit: "b".repeat(40), earlier_revisions: [] },
+    instructions: "",
+    idempotency_key: "retry-key-1",
+  };
+
+  nextResponse = { status: 502, headers: new Headers(), text: async () => "upstream reply lost after accept" };
+  const badGateway = await send(page, "tok", "request_proposal_refresh", payload);
+  assert.equal(badGateway.ok, false);
+  assert.equal(badGateway.kind, "server");
+  assert.equal(badGateway.status, 502);
+  assert.equal(badGateway.body, undefined);
+  assert.equal(badGateway.message, "Server error (HTTP 502).");
+  assert.equal(replyUnconfirmed(badGateway), true);
+
+  nextResponse = { status: 500, headers: new Headers(), text: async () => "" };
+  const internal = await send(page, "tok", "request_proposal_refresh", payload);
+  assert.equal(internal.message, "Server error (HTTP 500).");
+  assert.equal(replyUnconfirmed(internal), true);
+
+  nextResponse = {
+    status: 503,
+    headers: new Headers(),
+    text: async () => JSON.stringify({
+      name: "unavailable", id: "unavail-1", message: "Project storage is unavailable.", temporary: true, timeout: false, fault: false,
+    }),
+  };
+  const typedUnavailable = await send(page, "tok", "request_proposal_refresh", payload);
+  assert.equal(typedUnavailable.message, "Project storage is unavailable.");
+  assert.equal(typedUnavailable.body?.name, "unavailable");
+  assert.equal(replyUnconfirmed(typedUnavailable), false);
+
+  nextResponse = { status: 403, headers: new Headers(), text: async () => "forbidden" };
+  const untypedRefusal = await send(page, "tok", "request_proposal_refresh", payload);
+  assert.equal(untypedRefusal.message, "Request refused (HTTP 403).");
+  assert.equal(replyUnconfirmed(untypedRefusal), false);
+
+  nextResponse = { status: 200, headers: new Headers(), text: async () => "ok" };
+  const unexpectedSuccess = await send(page, "tok", "request_proposal_refresh", payload);
+  assert.equal(unexpectedSuccess.message, "Unexpected response (HTTP 200).");
+  assert.equal(replyUnconfirmed(unexpectedSuccess), true);
+});
+
 test("document autosaves retry the same input and chain later words to the saved edit", async () => {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, "src/features/inspect/document-drafts.ts")],
@@ -14424,6 +14482,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const reviewVisits = [];
   capturedReviewRecords.length = 0;
   const savedReview = renderToStaticMarkup(React.createElement(WorkspaceDesignTab, {
+    draftScope: "a".repeat(64),
     snapshot: { ...mixedReview, design_docs: { ...mixedReview.design_docs, source_files: {} } },
     position: { kind: "architecture" },
     subject: { title: "Saved reservation design", changeID: "chg-1", revision: "r1", saved: true },
@@ -14819,7 +14878,11 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onUpdateBuild: noop,
   };
   const stageEl = WorkspaceStageBody(stageProps);
+  assert.equal(stageEl.props.agreement.proposalRecovery, undefined, "a proposal cannot request an update without an offered source");
   const refusedReread = WorkspaceStageBody({ ...stageProps, subjectError: { message: "Server diagnostic." } }).props;
+  const afterFailedReread = refusedReread.agreement;
+  assert.ok(afterFailedReread !== undefined && afterFailedReread.proposalRecovery === undefined,
+    "the design left on screen by a failed reread offers no update");
   assert.equal(refusedReread.error, "Server diagnostic.", "a refusal keeps its words on the design left on screen");
   assert.equal(refusedReread.errorDetails, undefined);
   const faultedReread = WorkspaceStageBody({ ...stageProps, subjectError: { message: "Server diagnostic.", failure: { kind: "fault" } } }).props;
@@ -17732,7 +17795,7 @@ test("proposal feedback keeps exact question threads and retries a change reques
             failFirstRequest = false;
             return { ok: false, kind: "network", status: 0, message: "Response interrupted." };
           }
-          return { ok: true, result: { update_id: "accepted-" + sent.length, status: { state: "pending" } } };
+          return { ok: true, result: { update_id: "accepted-" + sent.length, input: { kind: "change_request" }, status: { state: "pending" } } };
         }
         assert.equal(op, "send_team_message");
         const seq = sent.length * 10;
@@ -17872,7 +17935,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     env = { storage: new Map(), failWrites: false, failReads: false, nextID: 0 };
     const sent = [];
     const announcements = [];
-    let reply = () => ({ ok: true, result: { update_id: "u-" + sent.length, status: { state: "pending" } } });
+    let reply = () => ({ ok: true, result: { update_id: "u-" + sent.length, input: { kind: "change_request" }, status: { state: "pending" } } });
     const controller = () => createCompanionController({
       draftScope: "original",
       canAct: () => true, render() {}, announceStatus(text) { announcements.push(text); }, async refresh() { return true; },
@@ -17920,7 +17983,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     s.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost reply" }));
     await tab2.sendDesignNote();
     const tab2Key = s.sent.at(-1).payload.idempotency_key;
-    s.setReply(() => ({ ok: true, result: { update_id: "u-stale", status: { state: "pending" } } }));
+    s.setReply(() => ({ ok: true, result: { update_id: "u-stale", input: { kind: "change_request" }, status: { state: "pending" } } }));
     await tab1.sendDesignNote();
     assert.notEqual(s.sent.at(-1).payload.idempotency_key, tab2Key, "stale tab never reuses Tab 2 key for different text");
     assert.equal(s.storage.get(key), "Tab 2 newer words", "stale settlement preserves Tab 2 plaintext draft");
@@ -17960,7 +18023,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     assert.equal(s.sent.length, countBeforeReopen, "reopening never passively replays a pending request");
     assert.equal(reopened.state.designNote.words, "W2 newer draft");
     assert.deepEqual(structuredClone(reopened.state.designNote.pendingAttempts), [{ id: k1, words: "W1 original request", durable: true }]);
-    s.setReply(() => ({ ok: true, result: { update_id: "u-1", status: { state: "pending" } } }));
+    s.setReply(() => ({ ok: true, result: { update_id: "u-1", input: { kind: "change_request" }, status: { state: "pending" } } }));
     await reopened.sendDesignNote({ attempt: reopened.state.designNote.pendingAttempts[0] });
     assert.equal(s.sent.at(-1).payload.idempotency_key, k1);
     assert.equal(s.sent.at(-1).payload.text, "W1 original request");
@@ -17987,7 +18050,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     // Edit tab1 while its earlier send is still in flight; late settlement must
     // delete ONLY K1 and must NOT dismiss or overwrite tab1's newer draft.
     tab1.draftDesignNote("Newer edit while K1 in flight");
-    resolveFirst({ ok: true, result: { update_id: "u-first", status: { state: "pending" } } });
+    resolveFirst({ ok: true, result: { update_id: "u-first", input: { kind: "change_request" }, status: { state: "pending" } } });
     await send1;
     assert.equal(s.storage.has(pendingAttemptKey("original", key, k1)), false, "late settlement deletes its own entry");
     assert.equal(s.storage.get(pendingAttemptKey("original", key, k2)), "Second overlapping request", "K1 settlement preserves K2");
@@ -18139,7 +18202,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     tab.draftDesignNote("Unbacked send text");
     assert.equal(tab.closeDesignNote(), false, "unconfirmed in-tab send protects closing");
     tab.closeDesignNote("keep");
-    s.setReply(() => ({ ok: true, result: { update_id: "u-in-tab", status: { state: "pending" } } }));
+    s.setReply(() => ({ ok: true, result: { update_id: "u-in-tab", input: { kind: "change_request" }, status: { state: "pending" } } }));
     await tab.sendDesignNote();
     assert.equal(s.sent[1].payload.idempotency_key, stagedID, "in-tab retry reuses the unbacked UUID");
     assert.equal(tab.state.designNote, null);
@@ -18192,7 +18255,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     await fbTab.sendDesignNote();
     await fbTab.sendDesignNote({ allowUnbacked: true });
     const settledNeverSavedID = sFullBlock.sent.at(-1).payload.idempotency_key;
-    sFullBlock.setReply(() => ({ ok: true, result: { update_id: "u-fb-settled", status: { state: "pending" } } }));
+    sFullBlock.setReply(() => ({ ok: true, result: { update_id: "u-fb-settled", input: { kind: "change_request" }, status: { state: "pending" } } }));
     await fbTab.sendDesignNote();
     assert.equal(fbTab.state.designNote, null);
     sFullBlock.setFailReads(false);
@@ -18297,7 +18360,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     tabA.designNoteStorageChanged(pendingAttemptKey("original", key2, durableK2));
     s2.setReply((payload) => {
       serverRows.add(payload.idempotency_key);
-      return { ok: true, result: { update_id: "u-shared-k2", status: { state: "pending" } } };
+      return { ok: true, result: { update_id: "u-shared-k2", input: { kind: "change_request" }, status: { state: "pending" } } };
     });
     await tabA.sendDesignNote({ allowUnbacked: true });
     assert.equal(s2.sent.at(-1).payload.idempotency_key, durableK2, "Send anyway re-resolves Tab B's durable K2 instead of sending K1");
@@ -18415,7 +18478,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     await t1.sendDesignNote();
     const sharedID = s2.sent.at(-1).payload.idempotency_key;
     s2.open(t2);
-    s2.setReply(() => ({ ok: true, result: { update_id: "u-shared", status: { state: "applied" } } }));
+    s2.setReply(() => ({ ok: true, result: { update_id: "u-shared", input: { kind: "change_request" }, status: { state: "applied" } } }));
     await t2.sendDesignNote();
     assert.equal(s2.sent.at(-1).payload.idempotency_key, sharedID);
     assert.equal(t2.state.designNote, null);
@@ -18437,7 +18500,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     s2b.open(tb);
     s2b.setReply((payload) => {
       serverPending.set(payload.idempotency_key, payload.text);
-      return { ok: true, result: { update_id: "u-pending-1", status: { state: "pending" } } };
+      return { ok: true, result: { update_id: "u-pending-1", input: { kind: "change_request" }, status: { state: "pending" } } };
     });
     await tb.sendDesignNote();
     assert.equal(s2b.sent.at(-1).payload.idempotency_key, k1Pending);
@@ -18470,7 +18533,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     assert.equal(recA2.unsaved(), true, "reload/beforeunload protects unstored K1 even when W2 is saved");
     assert.equal(ta2.closeDesignNote(), false, "close guard protects unstored K1");
     ta2.closeDesignNote("keep");
-    s2c.setReply(() => ({ ok: true, result: { update_id: "u-after-dismiss", status: { state: "pending" } } }));
+    s2c.setReply(() => ({ ok: true, result: { update_id: "u-after-dismiss", input: { kind: "change_request" }, status: { state: "pending" } } }));
     await ta2.sendDesignNote({ attempt: ta2.state.designNote.pendingAttempts[0] });
     assert.equal(s2c.sent.at(-1).payload.idempotency_key, k1Deleted, "explicit retry still reuses K1");
     assert.equal(ta2.state.designNote.words, "Different saved W2");
@@ -18481,7 +18544,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     const t3 = s3.controller();
     const k3 = s3.open(t3);
     t3.draftDesignNote("Cancel race words");
-    s3.setReply(() => { s3.storage.delete(k3); return { ok: true, result: { update_id: "u-c", status: { state: "cancelled" } } }; });
+    s3.setReply(() => { s3.storage.delete(k3); return { ok: true, result: { update_id: "u-c", input: { kind: "change_request" }, status: { state: "cancelled" } } }; });
     await t3.sendDesignNote();
     assert.equal(s3.storage.has(k3), false);
     assert.equal(t3.state.designNote.saveProblem, "changed");
@@ -18492,14 +18555,14 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     const t4 = s4.controller();
     const k4 = s4.open(t4);
     t4.draftDesignNote("Retry after blocked write");
-    s4.setReply(() => { s4.setFailWrites(true); return { ok: true, result: { update_id: "u-b", status: { state: "not_applied" } } }; });
+    s4.setReply(() => { s4.setFailWrites(true); return { ok: true, result: { update_id: "u-b", input: { kind: "change_request" }, status: { state: "not_applied" } } }; });
     await t4.sendDesignNote();
     const retiredID = s4.sent.at(-1).payload.idempotency_key;
     assert.equal(t4.state.designNote.saveProblem, "storage");
     assert.equal(s4.storage.get(pendingAttemptKey("original", k4, retiredID)), "Retry after blocked write");
     assert.deepEqual(structuredClone(t4.state.designNote.pendingAttempts), []);
     s4.setFailWrites(false);
-    s4.setReply(() => ({ ok: true, result: { update_id: "u-fresh", status: { state: "needs_attention" } } }));
+    s4.setReply(() => ({ ok: true, result: { update_id: "u-fresh", input: { kind: "change_request" }, status: { state: "needs_attention" } } }));
     await t4.sendDesignNote();
     assert.notEqual(s4.sent.at(-1).payload.idempotency_key, retiredID);
     assert.equal(t4.state.sentProposalRequest.updateID, "u-fresh");
@@ -18658,7 +18721,7 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
       plainChoices[oldSendIdx].focus();
       plainChoices[oldSendIdx].dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
-    assert.match(plainDialog.textContent, /check saved corrections first\. another tab may still be sending this correction/i);
+    assert.match(plainDialog.textContent, /unconfirmed correction.*check saved corrections first/i);
     assert.ok(plainChoices[oldSendIdx].textContent.includes("Unconfirmed rev 1 send text."), "picker uses excerpt directly");
     const deleteCopyBtn = [...plainDialog.querySelectorAll("button")].find((b) => b.textContent.trim() === "Delete saved copy");
     assert.ok(deleteCopyBtn, "unconfirmed send offers explicit Delete saved copy");
@@ -18790,6 +18853,7 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
         onDismissAttempt: companion.dismissPendingDesignNoteAttempt,
         onSendUnbacked: () => void companion.sendDesignNote({ allowUnbacked: true }),
         onCancelUnbacked: companion.cancelUnbackedSend,
+        onOpenHistory: (opener) => companion.showDesignUpdates(note.changeID, undefined, { returnTo: "your draft", opener }),
       }) : null,
     );
   };
@@ -18810,7 +18874,7 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     ));
   });
   const sentPayloads = [];
-  let nextReply = () => ({ ok: true, result: { update_id: "u-" + sentPayloads.length, status: { state: "cancelled" } } });
+  let nextReply = () => ({ ok: true, result: { update_id: "u-" + sentPayloads.length, input: { kind: "change_request" }, status: { state: "cancelled" } } });
   companion = createCompanionController({
     draftScope: "sample", canAct: () => true, render: renderEditor, announceStatus() {},
     address: () => address,
@@ -18913,26 +18977,34 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     await React.act(async () => { button("Send change request").click(); await Promise.resolve(); });
     assert.equal(sentPayloads.length, sendsBeforeLost + 1);
     const lostID = sentPayloads.at(-1).idempotency_key;
-    assert.equal(Boolean(button("Retry earlier request")), false, "zero duplicate Retry control when text matches");
+    assert.equal(Boolean(button("Retry sending")), false, "zero duplicate Retry control when text matches");
     companion.draftDesignNote("Row 2 edited wording W2");
-    assert.match(host.textContent, /Earlier request/);
+    assert.match(host.textContent, /Unconfirmed request/);
     assert.match(host.textContent, /Row 2 saved wording/);
-    assert.match(host.textContent, /Check History first\. Another tab may still be sending a request\./);
-    assert.ok(button("Delete saved copy"), "earlier request offers explicit Delete saved copy");
-    nextReply = () => ({ ok: true, result: { update_id: "u-replay", status: { state: "pending" } } });
-    await React.act(async () => button("Retry earlier request").click());
+    assert.match(host.textContent, /Check History first\./);
+    assert.ok(button("Open History"), "unconfirmed request offers direct Open History");
+    const openHistoryBtn = button("Open History");
+    React.act(() => openHistoryBtn.click());
+    assert.equal(companion.state.openDesignUpdates?.changeID, "orders");
+    assert.equal(companion.state.openDesignUpdates?.returnTo, "your draft");
+    assert.equal(companion.state.openDesignUpdates?.opener, openHistoryBtn);
+    assert.equal(host.querySelector("form.row-request textarea").value, "Row 2 edited wording W2",
+      "opening History from an unconfirmed request preserves the current draft");
+    assert.ok(button("Delete saved copy"), "unconfirmed request offers explicit Delete saved copy");
+    nextReply = () => ({ ok: true, result: { update_id: "u-replay", input: { kind: "change_request" }, status: { state: "pending" } } });
+    await React.act(async () => button("Retry sending").click());
     assert.equal(sentPayloads.at(-1).idempotency_key, lostID);
     assert.equal(sentPayloads.at(-1).text, "Row 2 saved wording");
     assert.equal(host.querySelector("form.row-request textarea").value, "Row 2 edited wording W2");
-    assert.equal(Boolean(button("Retry earlier request")), false);
-    // Explicit Delete saved copy removes an unconfirmed earlier attempt with zero RPCs while preserving current draft.
+    assert.equal(Boolean(button("Retry sending")), false);
+    // Explicit Delete saved copy removes an unconfirmed attempt with zero RPCs while preserving current draft.
     nextReply = () => ({ ok: false, kind: "network", status: 0, message: "Connection dropped" });
     await React.act(async () => { button("Send change request").click(); await Promise.resolve(); });
     companion.draftDesignNote("Row 2 third draft W3");
     const sendsBeforeDeleteCopy = sentPayloads.length;
     React.act(() => button("Delete saved copy").click());
     assert.equal(sentPayloads.length, sendsBeforeDeleteCopy, "Delete saved copy sends zero RPCs");
-    assert.equal(Boolean(button("Retry earlier request")), false, "Delete saved copy removes only the deleted attempt");
+    assert.equal(Boolean(button("Retry sending")), false, "Delete saved copy removes only the deleted attempt");
     assert.equal(host.querySelector("form.row-request textarea").value, "Row 2 third draft W3", "Delete saved copy preserves current draft");
     companion.draftDesignNote("Row 2 edited wording W2");
 
@@ -18972,14 +19044,14 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
       companion.draftDesignNote("Row 2 newer unsaved W3");
       assert.ok(button("Discard local copy"), "in-tab unbacked attempt uses Discard local copy rather than Delete saved copy");
       assert.equal(Boolean(button("Delete saved copy")), false);
-      assert.match(host.textContent, /Discarding a local copy only removes it from this tab and won’t cancel a request already received\./);
+      assert.match(host.textContent, /Discarding removes only this tab’s copy and won’t cancel a request already received\./);
       // Mixed durable + tab-only list distinguishes Delete saved copy from Discard local copy and explains both honestly.
       const mixedDurableKey = pendingAttemptKey("sample", companion.state.designNote.key, "durable-mixed-id");
       originalSetItem.call(localStorage, mixedDurableKey, "Row 2 earlier durable W0");
       React.act(() => companion.designNoteStorageChanged(mixedDurableKey));
       assert.ok(button("Delete saved copy"), "durable attempt in mixed list uses Delete saved copy");
       assert.ok(button("Discard local copy"), "tab-only attempt in mixed list uses Discard local copy");
-      assert.match(host.textContent, /Deleting a saved copy or discarding a local copy only removes it locally and won’t cancel a request already received\./);
+      assert.match(host.textContent, /Deleting or discarding removes only local copies and won’t cancel requests already received\./);
       localStorage.removeItem(mixedDurableKey);
       React.act(() => companion.designNoteStorageChanged(mixedDurableKey));
       React.act(() => button("Cancel").click());
@@ -19033,7 +19105,7 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     // 5. Editing clears stale withdrawal notice; Escape closes via guard without touching Tab 2's plaintext.
     localStorage.setItem(publishedKey, "Tab 2 newer wording");
     React.act(() => window.dispatchEvent(new window.StorageEvent("storage", { key: publishedKey })));
-    nextReply = () => ({ ok: true, result: { update_id: "u-cancel", status: { state: "cancelled" } } });
+    nextReply = () => ({ ok: true, result: { update_id: "u-cancel", input: { kind: "change_request" }, status: { state: "cancelled" } } });
     await React.act(async () => companion.sendDesignNote());
     assert.match(host.textContent, /withdrawn in History/i);
     companion.draftDesignNote("Tab 1 edited wording");
@@ -25244,6 +25316,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
       { kind: "change", id: broken }, { kind: "change", id: untitled },
     ], "a request at the recorded revision opens there; a changed or unreadable one opens as it is now; a missing one has no link");
     assert.ok(button("Request this update") === undefined, "no action is offered that leaves the earlier request unchanged");
+    assert.ok(button("Review earlier requests") === undefined, "a revised request without offered source has no recovery action");
 
     const unavailable = "You can’t agree while Highbay can’t read or find an earlier request below.";
     for (const [waiting, line] of [
@@ -41577,12 +41650,18 @@ function drawingReviewTestPage(extraExports = [], compiledCode = null) {
   const { window } = dom;
   const { document } = window;
   window.HTMLElement.prototype.scrollIntoView ??= () => {};
+  window.requestAnimationFrame ??= (callback) => setTimeout(callback, 0);
+  window.cancelAnimationFrame ??= clearTimeout;
   const runtime = {
     window,
     document,
     HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
+    HTMLFormElement: window.HTMLFormElement,
+    HTMLTextAreaElement: window.HTMLTextAreaElement,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
     Element: window.Element,
     Node: window.Node,
     Event: window.Event,
@@ -41615,7 +41694,7 @@ function drawingReviewTestPage(extraExports = [], compiledCode = null) {
   }).outputFiles[0].text;
   const mod = { exports: {} };
   vm.runInNewContext(code, {
-    module: mod, exports: mod.exports, URLSearchParams, console,
+    module: mod, exports: mod.exports, URLSearchParams, console, navigator: window.navigator,
     require: (id) => id.startsWith("@xterm/") || id.includes("model-viewer") ? {} : uiRequire(id),
     ...runtime,
     AbortController: globalThis.AbortController,
@@ -43741,12 +43820,29 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
   }
 });
 
-test("proposal dependency review covers quiet unchanged state, shared side pane, error recovery, and unavailable blockers", async (t) => {
+test("proposal dependency review and proposal recovery cover quiet state, side pane, blockers, refresh history, unified retry safety, and Work links", async (t) => {
   const extra = [
     `export { ProposalView } from "./src/features/proposal/proposal-view.tsx";`,
+    `export { createCompanionController } from "./src/workspace-companion-controller.ts";`,
+    `export { workspaceProposalRecovery, WorkspaceDesignNoteModal } from "./src/workspace-proposal-feedback.tsx";`,
+    `export { DesignNoteEditorScope } from "./src/ui/design-review.tsx";`,
+    `export { DesignUpdates } from "./src/features/inspect/design-updates.tsx";`,
+    `export { WorkspaceActivity } from "./src/workspace-activity.tsx";`,
+    `export { WorkspaceDesignTab } from "./src/workspace-design-tab.tsx";`,
+    `export { ProjectHome } from "./src/features/project/project-view.tsx";`,
+    `export { pendingDesignUpdateBlocker } from "./src/features/proposal/proposal-dependency-review.tsx";`,
+    `export { proposalRefreshDraftKey } from "./src/domain/corrections.ts";`,
+    `export { pendingAttemptKey } from "./src/domain/design-note-storage.ts";`,
     `export { ROUTES } from "./src/types.ts";`,
   ];
   const reason = "Highbay couldn’t read the dependency comparison. Try again to review this proposal.";
+  const refreshReason = "Highbay couldn’t verify the dependency comparison because the project moved. Ask the Architect for an updated proposal.";
+  const commit = "b".repeat(40);
+  const commitB = "c".repeat(40);
+  const rev1 = "1".repeat(64);
+  const rev2 = "2".repeat(64);
+  const projectSource = { project_commit: commit, earlier_revisions: [] };
+  const projectSourceB = { project_commit: commitB, earlier_revisions: [] };
   const detail = (before, after, patch) => ({
     before: { content: { type: "text", value: before } },
     after: { content: { type: "text", value: after } },
@@ -43762,12 +43858,42 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
     "example.com/base v1.0.0 h1:base=\nexample.com/ledger v1.2.0 h1:ledger=\n",
     "@@ -1 +1,2 @@\n example.com/base v1.0.0 h1:base=\n+example.com/ledger v1.2.0 h1:ledger=\n",
   );
+  const makeSnapshot = (overrides = {}) => ({
+    subject_kind: "proposal", change_id: "chg-deps", request_revision: rev1, refresh_state: "succeeded",
+    stale: false, compared_with: "none", head_verified: true, layout_json: "{}", model_json: "{}",
+    areas: [], flows: [], proposal_flow_keys: [], decisions: [], decision_answers: [], decision_removals: [],
+    diagnostics: [], based_on: [], agreed_predecessors: [], defects_to_recheck: [], landscape_views: [], new_service_code: [],
+    pulse_pools: [], pulse_streams: [], service_contracts: [], services_views: [], system_context_views: [],
+    skeptic_findings: [], skeptic_status: "reviewed", trace_ticks: [], changes: [],
+    design_docs: { files: [], has_modular_index: false, service_docs: {}, decision_docs: {}, refs: [], markdown_files: {}, source_files: {} },
+    ...overrides,
+  });
+  const makeWorkspace = (overrides = {}) => ({
+    version: "v1", has_current_design: true,
+    team: { team: "t", channel: "#t", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+    activity: [], designing: [], ready_proposals: [], ready_agreements: [], waiting_agreements: [], preparing_agreements: [],
+    waiting_agreement_details: { approval_blockers: [] }, set_aside_agreements: [], checkable_merges: [], agreement_summaries: [],
+    merged: [], waiting: [], unreadable: [], working_copy_updates: [],
+    ...overrides,
+  });
+  const renderAgreement = async (page, defaults, overrides = {}, reload = false) => {
+    const el = page.React.createElement(page.ProposalAgreement, {
+      state: "ready", prominent: true, availability: "available", launchUnavailable: false, launchChoices: null,
+      buildEffect: "start_build", includes: [], holdFirst: false, newServiceCode: [], waiting: drawingReviewWaiting,
+      onNavigate() {}, onAgree() {}, request: async () => { throw new Error("unexpected"); },
+      coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-deps", revision: rev1 },
+      ...defaults, ...overrides,
+    });
+    await page.React.act(async () => page.root.render(
+      reload ? page.React.createElement(page.WorkspaceReloadContext.Provider, { value: { needed: true, reload() {} } }, el) : el,
+    ));
+  };
   let compiledCode = null;
 
   await t.test("ProposalAgreement quietness, shared side pane, focus return, reload, and failure recovery", async () => {
     const page = drawingReviewTestPage(extra, compiledCode);
     compiledCode = page.code;
-    const { React, document, root, findButton, cleanup, ProposalAgreement, WorkspaceReloadContext, ROUTES } = page;
+    const { React, document, findButton, cleanup, ROUTES } = page;
     assert.equal(ROUTES.get_proposal_dependency_file.decode(goModDetail), true);
     assert.equal(ROUTES.get_proposal_dependency_file.decode(goSumDetail), true);
     const reads = [];
@@ -43788,18 +43914,10 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
       throw new Error(`unexpected op ${op}`);
     };
     const btn = (label) => findButton(label, document);
-    const render = async (overrides = {}, reload = false) => {
-      const el = React.createElement(ProposalAgreement, {
-        state: "ready", prominent: true, availability: "available", launchUnavailable: false, launchChoices: null,
-        buildEffect: "start_build", includes: [], holdFirst: false, newServiceCode: [], waiting: drawingReviewWaiting,
-        onNavigate() {}, onAgree() {}, onRefreshProposal: () => { refreshes += 1; }, request,
-        coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-deps", revision: "rev-1" },
-        ...overrides,
-      });
-      await React.act(async () => root.render(
-        reload ? React.createElement(WorkspaceReloadContext.Provider, { value: { needed: true, reload() {} } }, el) : el,
-      ));
-    };
+    const render = (overrides, reload) => renderAgreement(page, {
+      onRefreshProposal: () => { refreshes += 1; }, request,
+      coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-deps", revision: "rev-1" },
+    }, overrides, reload);
     try {
       for (const dependencyChanges of [undefined, { kind: "compared", files: [] }]) {
         await render({ dependencyChanges });
@@ -43907,17 +44025,11 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
     const flow = { key: "create-refund", title: "Create refund", summary: "Refund a charge", complete: true,
       steps: [], branches: [], examples: [{ key: "happy", title: "Happy path", outcome: "Refunded", complete: true }] };
     const renderView = async (blockers, diagnostics = []) => {
-      const snapshot = {
-        subject_kind: "proposal", change_id: "chg-deps", request_revision: "rev-1",
-        refresh_state: diagnostics.length > 0 ? "succeeded_with_diagnostics" : "succeeded",
-        stale: false, compared_with: "none", head_verified: true, layout_json: "{}", model_json: "{}",
-        areas: [], flows: [flow], proposal_flow_keys: ["create-refund"], decisions: [], decision_answers: [], decision_removals: [],
-        diagnostics, based_on: [], agreed_predecessors: [], defects_to_recheck: [], landscape_views: [], new_service_code: [],
-        pulse_pools: [], pulse_streams: [], service_contracts: [], services_views: [], system_context_views: [],
-        skeptic_findings: [], skeptic_status: "reviewed", trace_ticks: [], changes: [],
-        design_docs: { files: [], has_modular_index: false, service_docs: {}, decision_docs: {}, refs: [], markdown_files: {}, source_files: {} },
+      const snapshot = makeSnapshot({
+        request_revision: "rev-1", refresh_state: diagnostics.length > 0 ? "succeeded_with_diagnostics" : "succeeded",
+        flows: [flow], proposal_flow_keys: ["create-refund"], diagnostics,
         dependency_changes: { kind: "unavailable", can_retry: true, reason }, agreement: { state: "blocked", blockers },
-      };
+      });
       await React.act(async () => root.render(React.createElement(ProposalView, {
         draftScope: "a".repeat(64), changeID: "chg-deps", snapshot, walkFlows: [flow], availability: "available",
         draft: { choice: "", words: "" }, activeNote: null, designUpdates: [], questionsToAnswer: new Set(), deferred: false,
@@ -43964,6 +44076,706 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
       assert.match(document.querySelector(".dp")?.textContent ?? "", /Highbay couldn’t read the dependency comparison/);
       await React.act(async () => { btn("Try again").click(); });
       assert.equal(refreshes, 1);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  await t.test("ProposalAgreement offers a readable recovery for the current proposal and selected replacement", async () => {
+    const page = drawingReviewTestPage(extra, compiledCode);
+    const { React, document, findButton, cleanup } = page;
+    const btn = (label) => findButton(label, document);
+    let refreshes = 0;
+    let rereads = 0;
+    const recovery = (rec, error) => ({
+      recovery: rec, availability: "available", error,
+      onRequestUpdatedProposal: () => { refreshes += 1; },
+    });
+    const unavailable = { kind: "unavailable", reason: refreshReason, can_retry: false };
+    const cases = [
+      {
+        name: "read_same_proposal",
+        props: { state: "blocked", dependencyChanges: { kind: "unavailable", reason, can_retry: true },
+          onRefreshProposal: () => { rereads += 1; } },
+        action: "Try again", omitted: "Request updated proposal", reasonMatch: /couldn’t read the dependency comparison/g, clickExpect: [1, 0],
+      },
+      {
+        name: "same_proposal_and_replacement",
+        props: { state: "blocked", dependencyChanges: { kind: "unavailable", reason, can_retry: true },
+          onRefreshProposal: () => { rereads += 1; },
+          proposalRecovery: recovery({ kind: "request_updated_proposal", reason: refreshReason, source: projectSource }) },
+        action: "Try again", revealed: "Request updated proposal", reasonMatch: /couldn’t read the dependency comparison/g, clickExpect: [2, 0],
+      },
+      {
+        name: "request_updated_proposal",
+        props: { state: "blocked", dependencyChanges: unavailable, proposalRecovery: recovery({ kind: "request_updated_proposal", reason: refreshReason, source: projectSource }, 'commit the project changes to "go.mod" first') },
+        action: "Request updated proposal", omitted: "Try again", variant: "primary", reasonMatch: /because the project moved/g, alertMatch: /commit the project changes/, clickExpect: [2, 1],
+      },
+      {
+        name: "reload_disables_write",
+        props: { state: "blocked", dependencyChanges: unavailable, proposalRecovery: recovery({ kind: "request_updated_proposal", reason: refreshReason, source: projectSource }) },
+        reload: true, action: "Request updated proposal", disabled: true,
+      },
+      {
+        name: "confirmed_reopened",
+        props: { state: undefined, dependencyChanges: unavailable, proposalRecovery: recovery({ kind: "request_updated_proposal", reason: refreshReason, source: projectSource }) },
+        action: "Request updated proposal", requireAlert: true, clickExpect: [2, 2],
+      },
+      {
+        name: "confirmed_admission",
+        props: {
+          state: undefined,
+          admission: { message: "Could not add to build.", availability: "available", link: { kind: "build" }, label: "Open build" },
+          proposalRecovery: recovery({ kind: "request_updated_proposal", reason: refreshReason, source: projectSource }),
+        },
+        action: "Request updated proposal", variant: "primary", openBuildVariant: "accent",
+      },
+    ];
+    try {
+      for (const row of cases) {
+        await renderAgreement(page, {}, row.props, row.reload === true);
+        const target = btn(row.action);
+        assert.equal(target !== undefined, true, `${row.name}: renders ${row.action}`);
+        assert.equal(target.disabled, row.disabled === true, `${row.name}: disabled state`);
+        if (row.action === "Request updated proposal") {
+          const source = document.querySelector("code[title='" + commit + "']");
+          assert.equal(source?.textContent, commit.slice(0, 7), `${row.name}: shows the commit the Architect will use`);
+        }
+        if (row.omitted !== undefined) assert.equal(btn(row.omitted), undefined, `${row.name}: omits ${row.omitted}`);
+        if (row.revealed !== undefined) assert.ok(btn(row.revealed), `${row.name}: also offers ${row.revealed}`);
+        if (row.variant !== undefined) assert.equal(target.dataset.variant, row.variant, `${row.name}: button variant`);
+        if (row.reasonMatch !== undefined) assert.equal((document.body.textContent.match(row.reasonMatch) || []).length, 1, `${row.name}: single reason`);
+        if (row.alertMatch !== undefined) assert.match(document.querySelector("[role=alert]")?.textContent ?? "", row.alertMatch);
+        if (row.requireAlert) assert.equal(document.querySelector(".ui-alert") !== null, true, `${row.name}: wraps in Alert`);
+        if (row.openBuildVariant !== undefined) {
+          const openBuild = [...document.querySelectorAll("a")].find((a) => a.textContent.trim() === "Open build");
+          assert.equal(openBuild?.dataset.variant, row.openBuildVariant, `${row.name}: Open build steps down`);
+        }
+        if (row.clickExpect !== undefined) {
+          await React.act(async () => { target.click(); });
+          assert.deepEqual([rereads, refreshes], row.clickExpect, `${row.name}: click handler`);
+        }
+      }
+      await renderAgreement(page, {}, {
+        buildEffect: "agree_only", dependencyChanges: { kind: "compared", files: ["go.mod"] },
+        proposalRecovery: recovery({ kind: "restore_proposal_source", reason: "Return to the checkout used to select this program." }),
+      });
+      assert.equal(btn("Agree to design")?.disabled, false);
+      assert.equal(btn("Request updated proposal"), undefined);
+      assert.equal(btn("Try again"), undefined);
+      assert.match(document.body.textContent, /Return to the checkout used to select this program/);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  await t.test("earlier-request review, switch guard, stale source refusal, and History links share DesignNote ownership", async () => {
+    const page = drawingReviewTestPage(extra, compiledCode);
+    const {
+      React, document, root, findButton, cleanup, DesignNoteEditorScope, DesignUpdates, ProposalAgreement,
+      WorkspaceDesignNoteModal, createCompanionController, workspaceProposalRecovery,
+    } = page;
+    const { HTMLTextAreaElement } = document.defaultView;
+    HTMLTextAreaElement.prototype.attachEvent = () => {};
+    HTMLTextAreaElement.prototype.detachEvent = () => {};
+    const draftScope = "s".repeat(64);
+    const stock = { change_id: "chg-stock", request_revision: rev2 };
+    const warehouse = { change_id: "chg-warehouse", request_revision: "3".repeat(64) };
+    const source = { ...projectSource, earlier_revisions: [warehouse, stock] };
+    const replacement = { ...source, earlier_revisions: [{ ...warehouse, request_revision: "4".repeat(64) }, stock] };
+    const basedOn = [{ ...stock, request_revision: rev1, state: { kind: "revised" } }];
+    const workspace = makeWorkspace({
+      designing: [
+        { change_id: "chg-deps", request_revision: rev1, summary: "Add refund ledger", state: "proposal", actions: { notice: "none", plan: false, start: false } },
+        { ...warehouse, summary: "Find the warehouse" },
+        { ...stock, summary: "Read stock" },
+      ],
+    });
+    const sent = [];
+    const navigations = [];
+    const currentAddress = { kind: "change", id: "chg-deps", proposal: { revision: rev1 } };
+    let currentSource = source;
+    const companion = createCompanionController({
+      draftScope,
+      request: async (op, payload) => {
+        sent.push({ op, payload });
+        return { ok: false, kind: "server", status: 409, message: "The earlier requests changed." };
+      },
+      refresh: async () => true,
+      refreshDesign: async () => true,
+      render() {}, canAct: () => true, readError: () => null,
+      announceStatus() {}, address: () => currentAddress, navigateDesignNote: (d) => navigations.push(d),
+      agents: { openChannel() {}, rememberAcceptedMessage() {} },
+    });
+    const view = (selectedSource) => {
+      currentSource = selectedSource;
+      const snapshot = makeSnapshot({
+        proposal_recovery: { kind: "request_updated_proposal", reason: "The revised request needs a new prerequisite.", source: selectedSource },
+      });
+      return React.act(async () => root.render(React.createElement(DesignNoteEditorScope, { address: currentAddress },
+        React.createElement(ProposalAgreement, {
+          state: "blocked", availability: "unavailable", prominent: true, holdFirst: false,
+          buildEffect: "start_build", launchUnavailable: false, includes: [], newServiceCode: [],
+          coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-deps", revision: rev1 },
+          waiting: { ...drawingReviewWaiting, changed: [{ id: "stock", changeID: stock.change_id, title: "Read stock", address: null }] },
+          onNavigate() {}, onAgree: () => assert.fail("Agree waits for the earlier request"),
+          proposalRecovery: workspaceProposalRecovery(draftScope, "chg-deps", rev1, snapshot.proposal_recovery,
+            "available", companion, basedOn, workspace, (destination) => navigations.push(destination)),
+        }),
+        React.createElement(WorkspaceDesignNoteModal, {
+          address: currentAddress, stage: "Proposal",
+          card: { change_id: "chg-deps", status: "needs_confirmation", request_revision: rev1 },
+          selected: { brief: { change_id: "chg-deps" }, design: { revision: { request_revision: rev1 }, snapshot } },
+          workspace, actionAvailability: "available", companion,
+          onNavigate: (destination) => navigations.push(destination),
+        }),
+      )));
+    };
+    const btn = (label) => findButton(label, document);
+    try {
+      await view(source);
+      assert.equal(document.querySelector(".proposal-agreement-earlier button"), btn("Review earlier requests"),
+        "source review opens within the earlier-request blocker");
+      assert.equal(btn("Request updated proposal"), undefined, "the button first opens the exact source review");
+      await React.act(async () => { btn("Review earlier requests").click(); });
+      await view(source);
+      const stockLinks = [...document.querySelectorAll(".proposal-agreement-earlier a")]
+        .filter((link) => link.textContent.trim() === "Read stock");
+      assert.equal(stockLinks.length, 1, "expanded review links each revised request once, in the ordered list");
+      const explanationNotes = [...document.querySelectorAll(".proposal-agreement-earlier .proposal-agreement-note")];
+      assert.equal(explanationNotes.length, 1, "expanded review shows one short explanation above the ordered list");
+      assert.ok(explanationNotes[0].id, "expanded explanation carries the consequence ID for disabled Agree");
+      assert.match(explanationNotes[0].textContent, /until you request an updated proposal.*The Architect will use commit/i);
+      const rows = [...document.querySelectorAll("ol li")];
+      assert.deepEqual(rows.map((row) => row.querySelector("a").textContent), ["Find the warehouse", "Read stock"]);
+      assert.match(rows[0].textContent, /New prerequisite/);
+      assert.match(rows[1].textContent, /Revised request/);
+      assert.equal(btn("Request updated proposal").disabled, false, "proposal_refresh allows sending without added instructions");
+      await React.act(async () => { rows[0].querySelector("a").click(); });
+      assert.equal(navigations[0].proposal.revision, warehouse.request_revision);
+      companion.draftDesignNote("Keep the checkout warning.");
+      await view(source);
+      await React.act(async () => { btn("Request updated proposal").click(); });
+      assert.equal(sent[0].op, "request_proposal_refresh");
+      assert.deepEqual(sent[0].payload.source, source);
+      assert.equal(sent[0].payload.instructions, "Keep the checkout warning.");
+
+      await view(replacement);
+      assert.equal(btn("Request updated proposal"), undefined, "drift requires a new review");
+      assert.equal(document.querySelector("textarea"), null);
+      await React.act(async () => { btn("Review earlier requests").click(); });
+      await view(replacement);
+      assert.equal(document.querySelector("textarea").value, "", "old instructions never move to new source automatically");
+      companion.closeDesignNote();
+      await view(source);
+      await React.act(async () => { btn("Review earlier requests").click(); });
+      await view(source);
+      assert.equal(document.querySelector("textarea").value, "Keep the checkout warning.");
+
+      // Switching from an unsaved off-view draft to a drifted proposal_refresh
+      // source refuses cleanly without discarding the user's unsaved words.
+      companion.closeDesignNote();
+      const priorSetItem = document.defaultView.Storage.prototype.setItem;
+      document.defaultView.Storage.prototype.setItem = () => { throw new Error("blocked"); };
+      try {
+        companion.openDesignNote("chg-deps", "Scope", { kind: "proposal_feedback", mode: "request", revision: rev1, target: ["scope"] });
+        companion.draftDesignNote("Unsaved scope request.");
+        await view(source);
+        await React.act(async () => { btn("Review earlier requests").click(); });
+        await view(source);
+        assert.ok(btn("Switch without saving"), "unsaved draft guards switching to proposal_refresh");
+        // Source drifts to replacement before confirming switch -> refused without losing draft.
+        await view(replacement);
+        await React.act(async () => { btn("Switch without saving").click(); });
+        await view(replacement);
+        await view(replacement);
+        assert.equal(companion.state.designNote?.words, "Unsaved scope request.", "drifted source refusal preserves unsaved draft");
+        assert.match(document.body.textContent, /updated proposal source is no longer current/i);
+        // Switching to the live replacement source succeeds once its switch slot mounts.
+        companion.closeDesignNote("keep");
+        await view(replacement);
+        await React.act(async () => { btn("Review earlier requests").click(); });
+        await view(replacement);
+        await React.act(async () => { btn("Switch without saving").click(); });
+        await view(replacement);
+        await view(replacement);
+        assert.equal(companion.state.designNote?.context.kind, "proposal_refresh", "confirmed live switch opens proposal_refresh");
+        assert.deepEqual(companion.state.designNote?.context.source, currentSource);
+      } finally {
+        document.defaultView.Storage.prototype.setItem = priorSetItem;
+      }
+
+      await React.act(async () => root.render(React.createElement(DesignUpdates, {
+        changeID: "chg-deps", revision: rev1, open: true, error: null,
+        updates: { items: [{ update_id: "upd-pr-2", source: "request", accepted_at: "2026-12-28T20:00:00Z",
+          base: { from: { kind: "revision", request_revision: rev1 } }, status: { state: "pending" },
+          input: { kind: "project_refresh", source, instructions: "Keep the checkout warning." } }] },
+        onNavigate: (destination) => navigations.push(destination), onClose() {}, onCancel() {}, onResolve() {}, onUndo() {}, onRestore() {},
+      })));
+      const accepted = [...document.querySelectorAll("ol[aria-label='Earlier revisions selected for this update'] a")];
+      assert.deepEqual(accepted.map((link) => link.textContent), ["Earlier request 3333333", "Earlier request 2222222"]);
+      await React.act(async () => { accepted[0].click(); });
+      assert.equal(navigations.at(-1).proposal.revision, warehouse.request_revision);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  const refreshResult = (id, status, source = projectSource) => ({
+    ok: true,
+    result: { update_id: id, input: { kind: "project_refresh", source, instructions: "" }, status },
+  });
+  const createRefreshHarness = (page, draftScope, onRender = () => {}) => {
+    const sent = [];
+    const announced = [];
+    let refreshes = 0;
+    let nextReply = { ok: false, kind: "network", status: 0, message: "Connection interrupted." };
+    const companion = page.createCompanionController({
+      draftScope,
+      request: async (op, payload) => { sent.push({ op, payload }); return nextReply; },
+      refresh: async () => { refreshes += 1; return true; },
+      refreshDesign: async () => true,
+      render: () => onRender(), canAct: () => true, readError: () => null,
+      announceStatus: (text) => announced.push(text),
+      address: () => ({ kind: "change", id: "chg-deps", proposal: { revision: rev1 } }),
+      navigateDesignNote() {},
+      agents: { openChannel() {}, rememberAcceptedMessage() {} },
+    });
+    const workspace = makeWorkspace();
+    const renderProjectOnly = (source) => {
+      const recovery = { kind: "request_updated_proposal", reason: refreshReason, source };
+      page.React.act(() => page.root.render(page.React.createElement(page.DesignNoteEditorScope, {},
+        page.React.createElement(page.ProposalAgreement, {
+          state: "blocked", prominent: true, availability: "available", launchUnavailable: false, launchChoices: null,
+          buildEffect: "start_build", includes: [], holdFirst: false, newServiceCode: [], waiting: drawingReviewWaiting,
+          dependencyChanges: { kind: "unavailable", reason: refreshReason, can_retry: false },
+          proposalRecovery: page.workspaceProposalRecovery(draftScope, "chg-deps", rev1, recovery, "available",
+            companion, [], workspace, () => {}),
+          onNavigate() {}, onAgree() {}, request: async () => { throw new Error("unexpected"); },
+          coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-deps", revision: rev1 },
+        }),
+      )));
+    };
+    return {
+      companion, sent, announced, workspace, renderProjectOnly,
+      refreshes: () => refreshes,
+      setReply: (reply) => { nextReply = reply; },
+    };
+  };
+
+  await t.test("project-only refresh isolates changed sources, keeps empty attempts discoverable, and retries same source", async () => {
+    const page = drawingReviewTestPage(extra, compiledCode);
+    const {
+      React, document, root, findButton, cleanup, DesignNoteEditorScope, WorkspaceDesignTab,
+      workspaceProposalRecovery, proposalRefreshDraftKey, pendingAttemptKey,
+    } = page;
+    const btn = (label) => findButton(label, document);
+    const draftScope = "u".repeat(64);
+    const { companion, sent, announced, workspace, renderProjectOnly, refreshes, setReply } = createRefreshHarness(page, draftScope);
+    const renderConfirmed = async (source) => {
+      const snap = makeSnapshot({
+        subject_kind: "confirmed",
+        proposal_recovery: { kind: "request_updated_proposal", reason: refreshReason, source },
+      });
+      await React.act(async () => root.render(React.createElement(DesignNoteEditorScope, {},
+        React.createElement(WorkspaceDesignTab, {
+          draftScope, request: async () => { throw new Error("unexpected"); }, onRefresh() {}, snapshot: snap,
+          position: { kind: "overview" }, onNavigate() {}, reviewOpen: false, onToggleReview() {},
+          historical: false, onQuestion() {},
+          proposalRecovery: {
+            ...workspaceProposalRecovery(draftScope, "chg-deps", rev1, snap.proposal_recovery, "available",
+              companion, [], workspace, () => {}),
+            prominent: true,
+          },
+          subject: { title: "Add refund ledger", changeID: "chg-deps", revision: rev1, saved: true, latestRevision: rev1 },
+        }),
+      )));
+    };
+    try {
+      // Unrelated open DesignNote stays intact when project-only refresh runs.
+      companion.openDesignNote("chg-deps", "Scope", { kind: "proposal_feedback", mode: "request", revision: rev1, target: ["scope"] });
+      companion.draftDesignNote("Keep audit trail.");
+      await renderProjectOnly(projectSource);
+      await React.act(async () => { btn("Request updated proposal").click(); });
+      await renderProjectOnly(projectSource);
+      const firstKey = sent[0].payload.idempotency_key;
+      assert.equal(sent[0].op, "request_proposal_refresh");
+      assert.equal(sent[0].payload.instructions, "");
+      assert.equal(companion.state.designNote?.words, "Keep audit trail.", "project-only refresh never clobbers an unrelated open note");
+      assert.equal(document.querySelectorAll("blockquote").length, 0, "empty-instructions refresh renders no empty quote");
+      assert.ok(btn("Delete saved copy"), "unconfirmed project-only refresh exposes explicit local deletion");
+      const keyA = proposalRefreshDraftKey(draftScope, "chg-deps", rev1, projectSource);
+      assert.equal(document.defaultView.localStorage.getItem(pendingAttemptKey(draftScope, keyA, firstKey)), "",
+        "empty-instructions pending attempt is stored as empty string, distinct from missing null");
+      companion.draftDesignNote("");
+      companion.closeDesignNote();
+
+      // Source commit moves from A to B while A's request is unconfirmed:
+      // B never reuses A's idempotency_key, and A stays discoverable in
+      // EarlierCorrectionDrafts without an empty quote, Copy button, or auto-resend.
+      await renderConfirmed(projectSourceB);
+      assert.equal(btn("Delete saved copy"), undefined, "commit B recovery notice does not show commit A's pending attempt");
+      assert.ok(btn("Earlier correction drafts"), "commit A's empty-instructions pending refresh is discoverable after source moves");
+      await React.act(async () => { btn("Earlier correction drafts").click(); });
+      assert.match(document.body.textContent, /Updated proposal request for commit bbbbbbb — no added instructions\./);
+      assert.match(document.body.textContent, /Unconfirmed request/);
+      assert.match(document.body.textContent, /Check History first/);
+      assert.doesNotMatch(document.body.textContent, /Requested an updated proposal/);
+      assert.equal(document.querySelectorAll("blockquote").length, 0, "EarlierCorrectionDrafts omits empty quote for empty refresh");
+      assert.equal(btn("Copy"), undefined, "EarlierCorrectionDrafts omits Copy when refresh had no added instructions");
+      assert.ok(btn("Delete saved copy"), "EarlierCorrectionDrafts offers explicit Delete saved copy");
+      await React.act(async () => { btn("Close").click(); });
+
+      setReply(refreshResult("upd-commit-b", { state: "pending" }, projectSourceB));
+      await React.act(async () => { btn("Request updated proposal").click(); });
+      assert.equal(sent[1].payload.source.project_commit, commitB);
+      assert.notEqual(sent[1].payload.idempotency_key, firstKey,
+        "lost-reply retry after source changes must never reuse the earlier source's key");
+      assert.equal(document.defaultView.localStorage.getItem(pendingAttemptKey(draftScope, keyA, firstKey)), "",
+        "settling commit B leaves commit A's unconfirmed entry untouched");
+
+      await renderConfirmed(projectSourceB);
+      await React.act(async () => { btn("Earlier correction drafts").click(); });
+      await React.act(async () => { btn("Delete saved copy").click(); });
+      assert.equal(document.defaultView.localStorage.getItem(pendingAttemptKey(draftScope, keyA, firstKey)), null);
+      assert.equal(btn("Earlier correction drafts"), undefined);
+
+      // Retrying the same source reuses its exact idempotency_key; 409 & 422 settle and refresh.
+      setReply({ ok: false, kind: "server", status: 503, message: "Git is busy" });
+      await companion.requestProposalRefresh("chg-deps", rev1, projectSource);
+      const retryableKey = sent.at(-1).payload.idempotency_key;
+      setReply(refreshResult("upd-refresh-1", { state: "pending" }));
+      await companion.requestProposalRefresh("chg-deps", rev1, projectSource);
+      assert.equal(sent.at(-1).payload.idempotency_key, retryableKey, "retry on same source reuses stored idempotency key");
+      assert.equal(announced.at(-1), "Updated proposal requested from the Architect.");
+      const refreshesBeforeConflict = refreshes();
+      setReply({ ok: false, kind: "server", status: 409, message: "the project commit changed; reopen the proposal before asking for a refresh" });
+      await companion.requestProposalRefresh("chg-deps", rev1, projectSource);
+      assert.notEqual(sent.at(-1).payload.idempotency_key, retryableKey, "settled refresh cleared earlier retry key");
+      assert.equal(refreshes(), refreshesBeforeConflict + 1, "409 refreshes stale proposal state");
+      setReply({ ok: false, kind: "server", status: 422, message: "Ask the Architect to update the draft and publish a new proposal." });
+      await companion.requestProposalRefresh("chg-deps", rev1, projectSource);
+      assert.equal(refreshes(), refreshesBeforeConflict + 2, "422 refreshes lost saved source actions");
+    } finally {
+      await cleanup();
+    }
+  });
+
+  await t.test("project-only refresh guards blocked storage and surfaces passive cross-tab pending updates", async () => {
+    const page = drawingReviewTestPage(extra, compiledCode);
+    const { React, document, findButton, cleanup, proposalRefreshDraftKey, pendingAttemptKey } = page;
+    const btn = (label) => findButton(label, document);
+    const draftScope = "v".repeat(64);
+    let rerender = () => {};
+    const { companion, sent, renderProjectOnly, setReply } = createRefreshHarness(page, draftScope, () => rerender());
+    rerender = () => { void renderProjectOnly(projectSource); };
+    try {
+      await renderProjectOnly(projectSource);
+      assert.equal(btn("Delete saved copy"), undefined);
+      const keyA = proposalRefreshDraftKey(draftScope, "chg-deps", rev1, projectSource);
+      const otherTabPendingKey = pendingAttemptKey(draftScope, keyA, "other-tab-attempt-1");
+      document.defaultView.localStorage.setItem(otherTabPendingKey, "");
+      await React.act(async () => { companion.designNoteStorageChanged(otherTabPendingKey); });
+      assert.ok(btn("Delete saved copy"), "passive cross-tab storage event surfaces another tab's unconfirmed refresh");
+      assert.equal(btn("Request updated proposal"), undefined, "uncertain state replaces giant primary submit with Open History + Retry sending");
+      assert.match(document.body.textContent, /Unconfirmed request/);
+      assert.match(document.body.textContent, /Check History first\. If it isn’t there, retry sending below\./);
+      const projectHistoryBtn = btn("Open History");
+      const retryBtn = btn("Retry sending");
+      assert.ok(projectHistoryBtn && retryBtn, "uncertain project-only refresh puts Open History first beside Retry sending");
+      assert.equal(projectHistoryBtn.dataset.variant, "primary", "Open History leads as safe primary action");
+      assert.equal(retryBtn.dataset.variant, "secondary", "Retry sending stays discoverable as a secondary retry");
+      assert.ok(projectHistoryBtn.compareDocumentPosition(retryBtn) & 4, "Open History precedes Retry sending");
+      await React.act(async () => { projectHistoryBtn.click(); });
+      assert.equal(companion.state.openDesignUpdates?.changeID, "chg-deps");
+      assert.equal(companion.state.openDesignUpdates?.returnTo, "this proposal");
+      assert.equal(companion.state.openDesignUpdates?.opener, projectHistoryBtn);
+      await React.act(async () => { btn("Delete saved copy").click(); });
+      assert.equal(document.defaultView.localStorage.getItem(otherTabPendingKey), null);
+      assert.equal(btn("Delete saved copy"), undefined);
+      assert.ok(btn("Request updated proposal"), "clearing unconfirmed copy restores Request updated proposal");
+
+      // Brand-new in-flight project-only refresh never flashes Unconfirmed request in the sending tab.
+      let finishInFlight;
+      const inFlightPromise = new Promise((resolve) => { finishInFlight = resolve; });
+      setReply(inFlightPromise);
+      renderProjectOnly(projectSource);
+      const pendingSend = companion.requestProposalRefresh("chg-deps", rev1, projectSource);
+      assert.doesNotMatch(document.body.textContent, /Unconfirmed request/, "in-flight send must not flash Unconfirmed request before failure");
+      assert.equal(btn("Delete saved copy"), undefined, "in-flight send hides Delete saved copy until reply drops");
+      finishInFlight({ ok: false, kind: "network", status: 0, message: "Lost reply" });
+      await pendingSend;
+      assert.match(document.body.textContent, /Unconfirmed request/, "dropped reply surfaces Unconfirmed request once failed");
+      assert.ok(btn("Delete saved copy"));
+      await React.act(async () => { btn("Delete saved copy").click(); });
+      setReply({ ok: false, kind: "network", status: 0, message: "Connection interrupted." });
+
+      // Blocked storage guards before sending unbacked, protects reload/beforeunload for empty instructions, and discards locally.
+      const priorSetItem = document.defaultView.Storage.prototype.setItem;
+      const priorGetItem = document.defaultView.Storage.prototype.getItem;
+      document.defaultView.Storage.prototype.setItem = () => { throw new Error("blocked"); };
+      document.defaultView.Storage.prototype.getItem = () => { throw new Error("blocked"); };
+      try {
+        await renderProjectOnly(projectSource);
+        const sentBeforeBlocked = sent.length;
+        await React.act(async () => { btn("Request updated proposal").click(); });
+        assert.equal(sent.length, sentBeforeBlocked, "blocked storage guards before sending unbacked");
+        assert.ok(btn("Cancel") && btn("Send anyway"), "blocked storage opens UnbackedSendGuard");
+        await React.act(async () => { btn("Cancel").click(); });
+        assert.equal(btn("Send anyway"), undefined);
+        await React.act(async () => { btn("Request updated proposal").click(); });
+        setReply({ ok: false, kind: "network", status: 0, message: "Lost reply" });
+        await React.act(async () => { btn("Send anyway").click(); });
+        assert.equal(sent.length, sentBeforeBlocked + 1);
+        assert.equal(companion.hasUnsentDesignNote(), true, "unbacked empty-instructions refresh triggers beforeunload risk");
+        assert.equal(companion.hasTabOnlyEmptyPendingRequest(), true, "unbacked empty-instructions refresh guards in-app Reload");
+        assert.ok(btn("Discard local copy"), "tab-only unconfirmed refresh offers Discard local copy");
+        await React.act(async () => { btn("Discard local copy").click(); });
+        assert.equal(companion.hasTabOnlyEmptyPendingRequest(), false);
+        assert.equal(companion.hasUnsentDesignNote(), false);
+      } finally {
+        document.defaultView.Storage.prototype.setItem = priorSetItem;
+        document.defaultView.Storage.prototype.getItem = priorGetItem;
+      }
+    } finally {
+      await cleanup();
+    }
+  });
+
+  await t.test("editable proposal_refresh keeps empty attempts distinct from newer instructions and reports project_refresh replays truthfully", async () => {
+    const page = drawingReviewTestPage(extra, compiledCode);
+    const {
+      React, document, root, findButton, cleanup, DesignNoteEditorScope, ProposalAgreement, workspaceProposalRecovery,
+    } = page;
+    const btn = (label) => findButton(label, document);
+    const draftScope = "w".repeat(64);
+    const { companion, sent, announced, workspace, setReply } = createRefreshHarness(page, draftScope);
+    const replaySource = { project_commit: commit, earlier_revisions: [{ change_id: "chg-stock", request_revision: rev2 }] };
+    const renderEditable = async () => {
+      const recovery = { kind: "request_updated_proposal", reason: refreshReason, source: replaySource };
+      await React.act(async () => root.render(React.createElement(DesignNoteEditorScope, {},
+        React.createElement(ProposalAgreement, {
+          state: "blocked", prominent: true, availability: "available", launchUnavailable: false, launchChoices: null,
+          buildEffect: "start_build", includes: [], holdFirst: false, newServiceCode: [], waiting: drawingReviewWaiting,
+          dependencyChanges: { kind: "unavailable", reason: refreshReason, can_retry: false },
+          proposalRecovery: workspaceProposalRecovery(draftScope, "chg-deps", rev1, recovery, "available",
+            companion, [], workspace, () => {}),
+          onNavigate() {}, onAgree() {}, request: async () => { throw new Error("unexpected"); },
+          coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "chg-deps", revision: rev1 },
+        }),
+      )));
+    };
+    try {
+      companion.openDesignNote("chg-deps", "Update earlier requests", { kind: "proposal_refresh", revision: rev1, source: replaySource });
+      // Brand-new in-flight empty proposal_refresh never flashes Unconfirmed request while Sending…
+      let finishEditableInFlight;
+      setReply(new Promise((resolve) => { finishEditableInFlight = resolve; }));
+      const editableSend = companion.sendDesignNote();
+      await renderEditable();
+      assert.doesNotMatch(document.body.textContent, /Unconfirmed request/, "in-flight empty editable refresh must not flash Unconfirmed request");
+      finishEditableInFlight({ ok: false, kind: "network", status: 0, message: "Connection lost" });
+      await editableSend;
+      const emptyEditableKey = sent.at(-1).payload.idempotency_key;
+      assert.equal(sent.at(-1).payload.instructions, "");
+      companion.draftDesignNote("Keep billing read-only.");
+      await renderEditable();
+      assert.match(document.body.textContent, /Unconfirmed request/);
+      assert.match(document.body.textContent, /Check History first\. If it isn’t there, retry sending it below\./);
+      assert.match(document.body.textContent, /Updated proposal request — no added instructions\./);
+      assert.doesNotMatch(document.body.textContent, /Earlier request|Requested an updated proposal|Unconfirmed update request/);
+      assert.equal(document.querySelectorAll("blockquote").length, 0, "empty unconfirmed attempt renders plain prose instead of empty quote");
+      const editableHistoryBtn = btn("Open History");
+      assert.ok(btn("Retry sending") && btn("Delete saved copy") && editableHistoryBtn);
+      await React.act(async () => { editableHistoryBtn.click(); });
+      assert.equal(companion.state.openDesignUpdates?.changeID, "chg-deps");
+      assert.equal(companion.state.openDesignUpdates?.returnTo, "your draft");
+      assert.equal(companion.state.openDesignUpdates?.opener, editableHistoryBtn);
+      assert.equal(companion.state.designNote?.words, "Keep billing read-only.", "opening History preserves current draft");
+
+      setReply({ ok: false, kind: "network", status: 0, message: "Connection lost" });
+      await companion.sendDesignNote();
+      const textEditableKey = sent.at(-1).payload.idempotency_key;
+      assert.notEqual(textEditableKey, emptyEditableKey, "typing instructions after an empty send uses a fresh attempt");
+
+      const beforeCancelled = sent.length;
+      setReply(refreshResult("upd-withdrawn", { state: "cancelled" }, replaySource));
+      await companion.sendDesignNote();
+      assert.equal(sent.length, beforeCancelled + 1, "withdrawn replay must not auto-resubmit");
+      assert.equal(sent.at(-1).payload.idempotency_key, textEditableKey);
+      assert.equal(companion.state.designNote?.words, "Keep billing read-only.", "withdrawn replay preserves unsent instructions");
+      assert.match(companion.state.designNote?.error ?? "", /withdrawn in History/i);
+      assert.match(companion.state.designNote?.errorHint ?? "", /Request updated proposal/);
+
+      setReply(refreshResult("upd-not-applied", { state: "not_applied" }, replaySource));
+      await companion.sendDesignNote();
+      assert.notEqual(sent.at(-1).payload.idempotency_key, textEditableKey, "explicit resend after withdrawal uses a fresh retry key");
+      assert.equal(companion.state.designNote?.words, "Keep billing read-only.", "not_applied replay preserves unsent instructions");
+      assert.match(companion.state.designNote?.error ?? "", /without being applied in History/i);
+
+      setReply(refreshResult("upd-attn", { state: "needs_attention", attention: { kind: "cannot_apply", reason: "Check files." } }, replaySource));
+      await companion.sendDesignNote();
+      assert.match(announced.at(-1) ?? "", /needs attention in History/i);
+
+      setReply(refreshResult("upd-done", { state: "applied", request_revision: rev2, changes: [], reworded: false }));
+      await companion.requestProposalRefresh("chg-deps", rev1, projectSource);
+      assert.match(announced.at(-1) ?? "", /already included in a newer proposal/i);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  await t.test("DesignUpdates, WorkspaceActivity, InspectView, confirmed EarlierCorrectionDrafts, and ProjectHome handle project_refresh", async () => {
+    const page = drawingReviewTestPage(extra, compiledCode);
+    const {
+      React, document, root, findButton, cleanup,
+      createCompanionController, DesignUpdates, WorkspaceActivity, WorkspaceDesignTab, ProjectHome, pendingDesignUpdateBlocker,
+    } = page;
+    const btn = (label) => findButton(label, document);
+    const companion = createCompanionController({
+      draftScope: "d".repeat(64),
+      request: async () => { throw new Error("unexpected"); },
+      refresh: async () => true,
+      refreshDesign: async () => true,
+      render() {}, canAct: () => true, readError: () => null,
+      announceStatus() {}, address: () => ({ kind: "change", id: "chg-deps", proposal: { revision: rev1, saved: true } }),
+      navigateDesignNote() {},
+      agents: { openChannel() {}, rememberAcceptedMessage() {} },
+    });
+    const cancelled = [];
+    const navigated = [];
+    const instructions = "Check the original refund case when updating the design.";
+    const update = (status) => ({ update_id: "upd-pr-1", source: "request", accepted_at: "2026-12-28T20:00:00Z",
+      base: { from: { kind: "revision", request_revision: rev1 } },
+      input: { kind: "project_refresh", source: projectSource, instructions }, status });
+    const renderUpdates = async (status) => React.act(async () => root.render(React.createElement(DesignUpdates, {
+      changeID: "chg-deps", revision: rev1, open: true, error: null,
+      updates: { items: [update(status)] },
+      onClose() {}, onNavigate: (addr) => navigated.push(addr),
+      onCancel: (id) => cancelled.push(id), onResolve() {}, onUndo() {}, onRestore() {},
+    })));
+    try {
+      const pendingRefresh = pendingDesignUpdateBlocker(update({ state: "applying" }), () => {});
+      assert.match(pendingRefresh.message, /preparing an updated proposal before you can agree/);
+      assert.equal(pendingRefresh.hideUnavailableDependencies, true);
+      assert.equal(typeof pendingRefresh.onOpenHistory, "function");
+
+      const stopped = { state: "needs_attention", attention: {
+        kind: "cannot_apply", reason: "Highbay can’t read the saved proposal’s files. Withdraw this request.",
+      } };
+      const selectedUpdates = [];
+      const blocked = pendingDesignUpdateBlocker(update(stopped), () => selectedUpdates.push("upd-pr-1"));
+      await renderAgreement(page, {}, { state: "blocked", blocker: blocked });
+      assert.match(document.body.textContent, /request for an updated proposal needs attention/);
+      await React.act(async () => { btn("View in History").click(); });
+      assert.deepEqual(selectedUpdates, ["upd-pr-1"]);
+
+      await renderUpdates(stopped);
+      assert.match(document.body.textContent, /Updated proposal[\s\S]*bbbbbbb/);
+      assert.match(document.body.textContent, /can’t read the saved proposal’s files/);
+      assert.ok(document.body.textContent.includes(instructions));
+      await React.act(async () => { btn("Withdraw request").click(); });
+      assert.deepEqual(cancelled, ["upd-pr-1"]);
+      await React.act(async () => { document.querySelector(".he-subject a").click(); });
+      assert.deepEqual(JSON.parse(JSON.stringify(navigated[0])), { kind: "change", id: "chg-deps", proposal: { revision: rev1, saved: true, design: { kind: "overview" } } });
+
+      await renderUpdates({ state: "cancelled" });
+      assert.match(document.querySelector(".st")?.textContent ?? "", /Withdrawn/);
+      assert.ok(document.body.textContent.includes(instructions));
+
+      await renderUpdates({ state: "applied", request_revision: rev2, changes: [], reworded: false });
+      assert.equal(document.querySelector(".st")?.textContent, "Applied");
+      assert.equal(btn("Undo"), undefined, "applied project_refresh must not offer Undo");
+      await React.act(async () => { [...document.querySelectorAll("a")].find((a) => a.textContent.trim() === "View resulting version").click(); });
+      assert.deepEqual(JSON.parse(JSON.stringify(navigated[1])), { kind: "change", id: "chg-deps", proposal: { revision: rev2, saved: true, design: { kind: "overview" } } });
+
+      const activityItem = {
+        subject: { type: "change", value: "chg-deps" },
+        work: [{ actor: { type: "design_update", value: { update_id: "upd-pr-1", request_revision: rev1, kind: "project_refresh", phase: "applying", has_answers: false } } }],
+      };
+      await React.act(async () => root.render(React.createElement(WorkspaceActivity, {
+        address: { kind: "project" }, displayedChangeID: null, stageAgents: [], working: new Set(),
+        showAgents: true, agentsAttention: false, agentsWorking: false, disabled: false, disconnected: false,
+        channel: null, terminals: null, observed: [activityItem],
+        changes: [{ change_id: "chg-deps", summary: "Add refund ledger" }],
+        workspace: makeWorkspace({ activity: [activityItem] }),
+        serviceTitles: new Map(), singleServiceKey: undefined,
+        agents: {
+          state: { open: true, tab: "activity", unread: 0, waiting: false, visibleTerminalHandle: null, agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null },
+          openAgentActivity() {}, openChannel() {}, collapse() {}, expand() {}, setTab() {},
+        },
+        onNavigate() {},
+      })));
+      assert.match(document.body.textContent, /Updated proposal[\s\S]*Applying/);
+
+      const confirmedSnap = makeSnapshot({
+        subject_kind: "confirmed", dependency_changes: { kind: "unavailable", reason, can_retry: true },
+        proposal_recovery: { kind: "request_updated_proposal", reason: refreshReason, source: projectSource },
+      });
+      let rereads = 0;
+      const renderDesignTab = async (snapshot, proposalUpdates) => React.act(async () => root.render(React.createElement(WorkspaceDesignTab, {
+        draftScope: "d".repeat(64),
+        request: async () => { throw new Error("unexpected"); }, onRefresh() { rereads += 1; }, snapshot, proposalUpdates,
+        position: { kind: "overview" }, onNavigate() {}, reviewOpen: false, onToggleReview() {}, historical: false, onQuestion() {},
+        proposalRecovery: snapshot.proposal_recovery === undefined ? undefined : {
+          recovery: snapshot.proposal_recovery, availability: "available", prominent: true,
+          onRequestUpdatedProposal() {},
+        },
+        subject: { title: "Add refund ledger", changeID: "chg-deps", revision: rev1, saved: true, latestRevision: rev1 },
+      })));
+      const earlierSource = { project_commit: commit, earlier_revisions: [{ change_id: "chg-stock", request_revision: rev2 }] };
+      const driftedSource = { project_commit: commit, earlier_revisions: [{ change_id: "chg-stock", request_revision: "3".repeat(64) }] };
+      const copied = [];
+      Object.defineProperty(document.defaultView.navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: async (text) => { copied.push(text); } },
+      });
+      try {
+        companion.openDesignNote("chg-deps", "Update earlier requests", { kind: "proposal_refresh", revision: rev1, source: earlierSource });
+        companion.draftDesignNote("Preserve the refund retry note.");
+        companion.closeDesignNote();
+        await renderDesignTab({ ...confirmedSnap, proposal_recovery: { kind: "request_updated_proposal", reason: refreshReason, source: earlierSource } });
+        assert.equal(btn("Earlier correction drafts"), undefined, "confirmed view excludes the current refresh draft while its source matches");
+        await renderDesignTab({ ...confirmedSnap, proposal_recovery: { kind: "request_updated_proposal", reason: refreshReason, source: driftedSource } });
+        assert.ok(btn("Earlier correction drafts"), "confirmed view exposes earlier refresh words after the source changes");
+        await React.act(async () => { btn("Earlier correction drafts").click(); });
+        assert.match(document.body.textContent, /Preserve the refund retry note\./);
+        await React.act(async () => { btn("Copy").click(); });
+        assert.deepEqual(copied, ["Preserve the refund retry note."]);
+        assert.match(document.body.textContent, /Draft copied\./);
+        await React.act(async () => root.render(null));
+        await renderDesignTab({ ...confirmedSnap, proposal_recovery: { kind: "request_updated_proposal", reason: refreshReason, source: driftedSource } });
+        assert.ok(btn("Earlier correction drafts"), "confirmed view keeps earlier refresh words copyable after reload");
+        await React.act(async () => { btn("Earlier correction drafts").click(); });
+        await React.act(async () => { btn("Copy").click(); });
+        assert.deepEqual(copied, ["Preserve the refund retry note.", "Preserve the refund retry note."]);
+        await React.act(async () => { btn("Close").click(); });
+      } finally {
+        document.defaultView.localStorage.clear();
+      }
+
+      await renderDesignTab(confirmedSnap);
+      assert.equal(btn("Request updated proposal") !== undefined, true, "InspectView renders Request updated proposal in designNotices");
+      await React.act(async () => { btn("Try again").click(); });
+      assert.equal(rereads, 1, "InspectView can reread the same comparison beside the replacement action");
+      await renderDesignTab({ ...confirmedSnap, proposal_recovery: undefined }, {
+        items: [update(stopped)], open: (id) => selectedUpdates.push(id),
+      });
+      assert.match(document.body.textContent, /request for an updated proposal needs attention/);
+      assert.equal(btn("Try again"), undefined);
+      await React.act(async () => { btn("View in History").click(); });
+      assert.deepEqual(selectedUpdates, ["upd-pr-1", "upd-pr-1"], "the agreed design opens the same stopped update");
+
+      const workNavs = [];
+      await React.act(async () => root.render(React.createElement(ProjectHome, {
+        workspace: makeWorkspace({
+          designing: [{ change_id: "chg-deps", summary: "Add refund ledger", state: "proposal", request_revision: rev1, actions: { notice: "none", plan: false, start: false } }],
+          waiting: [{ request: { type: "proposal", value: { change_id: "chg-deps", summary: "Add refund ledger", request_revision: rev1 } } }],
+        }),
+        adoptionFirst: false, adoptionPanel: null, composer: null, build: null, setAside: null, mergeChecks: [],
+        onNavigate: (addr) => workNavs.push(addr), onRetry() {},
+      })));
+      await React.act(async () => { document.querySelector('section[aria-label="Requests and designs"] a').click(); });
+      assert.deepEqual(JSON.parse(JSON.stringify(workNavs[0])), { kind: "change", id: "chg-deps", proposal: { revision: rev1 } });
     } finally {
       await cleanup();
     }

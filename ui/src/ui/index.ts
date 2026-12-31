@@ -26,7 +26,7 @@ export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown
 export { SplitPane } from "./split-pane";
 export {
   DesignNoteCloseGuard, DesignNoteEditorScope, DesignNoteSwitchSlot, EarlierCorrectionDrafts, Ledger, LedgerRow, QuestionCard,
-  RowRequest, RowRequestLegend, focusDesignNoteControl, useDesignNoteReveal, useMountedDesignNoteEditor,
+  RowRequest, RowRequestLegend, UnbackedSendGuard, focusDesignNoteControl, useDesignNoteReveal, useMountedDesignNoteEditor,
   type DesignNoteTarget, type QuestionDraft,
 } from "./design-review";
 export { SavedVerificationReply } from "./saved-verification-reply";

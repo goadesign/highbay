@@ -3025,7 +3025,9 @@ project. It shows its ordinary reconnect state for a lost connection.
   first. `merged` lists the latest landings first. Both orders use change ID
   for ties. `waiting` lists unanswered Project channel requests oldest first.
   `ready_proposals` includes proposals that allow Agreement with an explicit
-  review waiver. The `proposal` entry in `waiting` asks the owner to act when
+  review waiver. Work checks that the proposal saved the required comparison.
+  The proposal view and Agree open its exact files and report how to recover
+  if a read fails. The `proposal` entry in `waiting` asks the owner to act when
   the proposal is ready for ordinary Agreement.
   A `review_recovery` entry opens the exact proposal's Overview when its
   review needs a retry or Highbay cannot confirm that the Skeptic can receive
@@ -3565,8 +3567,8 @@ for a proposal in `agreement.state`. The state is `ready`,
 | `defect` | The proposal needs a passed recheck. If Highbay has assigned a recheck for this proposal, the Skeptic checks it. Otherwise the Architect repairs it in a revised proposal for the Skeptic. The proposal stays out of **Needs you** while any unanswered questions stay visible. | `The Skeptic needs to recheck "<title>" on this proposal before Agreement.` or `The Architect needs to fix "<title>" in a revised proposal. The Skeptic then rechecks it before Agreement.` |
 | `diagnostic` | The evaluation reported a diagnostic other than `missing_service_doc`. An `unresolved_key` or `missing_c4_edge` on an unfinished flow does not block. | `system design still has unresolved diagnostic [<code>]: <message>; ask your Architect to resolve it and revise the change before confirming Agreement` |
 | `missing_specification` | An affected service is missing its required specification or `@service` anchor, or the required overview is missing or empty. See the [design document policy](POLICIES.md#agreeing-to-a-design). | The diagnostic's own message, such as `service "intake" has no specification file at docs/design/intake.md` |
-| `dependencies_unavailable` | Highbay could not verify the saved comparison of the current proposal's committed Go manifests. | `Highbay couldn’t read the dependency comparison…` or `Highbay couldn’t verify the saved dependency comparison…` |
-| `missing_flow_or_example` | The system declares no Goa service or has no finished flow. With a baseline, a proposal must change a service, a finished flow, or an example on a finished flow. Affected services need coverage as described below. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
+| `missing_flow_or_example` | The system declares no Goa service or has no finished flow. With a baseline, a proposal normally must change a service, a finished flow, or an example on a finished flow. A proposal that only refreshes the selected project source can reuse a finished flow. Affected services still need coverage as described below. | `at least one Goa service contract must be declared before confirming Agreement`, `at least one Studio Flow must reach a complete outcome before confirming Agreement`, or a message naming the service |
+| `dependencies_unavailable` | Highbay cannot read the dependency comparison for the exact revision. The current Studio snapshot identifies the available [recovery action](#request_proposal_refresh). | `Highbay couldn’t read …` or `Highbay couldn’t verify …` |
 | `skeptic_running` | The proposal owes an independent review. The review appears on its own or alongside `architecture_choice`. | `The current proposal still needs a Skeptic review.` |
 
 When only the written specification for a service changes, an existing
@@ -3907,12 +3909,50 @@ result.
 
 The project owner sends
 `GET /changes/{change_id}/revisions/{request_revision}/dependency-file`
-with a `file` listed in the current proposal's `dependency_changes`.
+with a `file` listed in the current design revision's `dependency_changes`.
 Highbay returns the project's committed version, the proposed version and
 their patch. An unchanged file returns `not_found`. A superseded proposal
-returns `conflict`. An `unavailable` response states whether to restore the
-original project commit and its manifests, retry the read, or ask the
-Architect to publish a proposal with a new comparison.
+returns `conflict`. When the comparison is unavailable, the current Studio
+snapshot supplies an owner recovery action when one is available.
+
+#### `request_proposal_refresh`
+
+The current Studio snapshot can guide the project owner when a comparison
+cannot be read, an earlier request was revised, or a new Build cannot use the
+checked-out project source.
+`dependency_changes.unavailable.can_retry` allows rereading the same
+revision. `restore_proposal_source`
+explains which checkout, program choice, or earlier design the request needs.
+When it supplies `related_revision`, Studio links to that exact earlier design.
+`request_updated_proposal`
+supplies the `source` to send with the current `request_revision`, the owner's
+`instructions` (an empty string is allowed), and an `idempotency_key` to
+`POST /changes/{change_id}/proposal-refreshes`. The source contains a
+`project_commit` and the exact added or replacement `earlier_revisions` in
+design order. An empty list keeps the earlier revisions the proposal already
+used. An added revision is a prerequisite the replacement design already uses.
+Highbay refuses a stale proposal or earlier revision, a different project
+commit, or uncommitted changes to inputs it would use. An exact retry and
+simultaneous requests with the same source and instructions return the same
+unfinished Design update. Highbay checks the saved program
+choices against the selected commit before offering a refresh or saving the
+request. The old proposal's Agreement still checks its own commit. If the
+owner restarts the request with the same program on another branch before
+setup ends, that branch can supply a replacement while the old proposal
+remains blocked. If the saved proposal’s dependency files are unavailable
+because their Git objects are missing, Highbay refuses a new update with
+`unprocessable`. The Architect can still revise the request from the draft.
+
+The Architect takes the update with `take_design_update`, evaluates the
+assigned source with `refresh_design_update`, and sends the succeeded
+operation to `revise_change`. The owner then reviews the resulting proposal
+and can agree to it. If the saved files disappear after the request is
+accepted, `take_design_update` records `needs_attention` with a
+`cannot_apply` reason. The original instructions remain in History and the
+owner can withdraw that exact update. An earlier Agreement stays readable. Its finished Flow
+evidence remains valid when the new proposal preserves the agreed request,
+earlier commitments, authored design, test scenarios, and evaluated behavior.
+Any Skeptic review or waiver applies to the new proposal's review ID.
 
 #### `list_proposal_import_files`
 

@@ -253,6 +253,14 @@ func sameDesignCommitments(record storedChangeCard, proposal, agreement string) 
 	if current.card.Status != StatusConfirmed {
 		return false, nil
 	}
+	// Once either revision explicitly binds a selected source, a dependent
+	// design must have used that same project commit.
+	if planned.madeFrom.reviewedProjectCommit() != "" || current.madeFrom.reviewedProjectCommit() != "" {
+		if planned.madeFrom == nil || current.madeFrom == nil ||
+			planned.madeFrom.projectCommit() != current.madeFrom.projectCommit() {
+			return false, nil
+		}
+	}
 	before, err := designCommitments(planned, record.owner)
 	if err != nil {
 		return false, err
@@ -352,7 +360,7 @@ func (record storedChangeCard) revisionMetadataAt(revision string) (storedRevisi
 	card, stories, err := decodeRevision(
 		record.card.ChangeID, record.owner, file.Card, file.DesignCommit, file.DependencyReview, file.DesignDeps,
 		file.Stories, file.SkepticStatus, file.SkepticFindings, file.DecisionAnswers,
-		file.ArchitectureReview.revisionIdentity(file.BaselineCommit),
+		file.ArchitectureReview.revisionIdentity(file.BaselineCommit), file.MadeFrom,
 	)
 	if err != nil {
 		return storedRevision{}, false, fmt.Errorf("read earlier revision: %w", err)

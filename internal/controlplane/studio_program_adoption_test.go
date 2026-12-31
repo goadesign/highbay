@@ -84,6 +84,50 @@ func TestProposalProgramsKeepEarlierSelections(t *testing.T) {
 		AdoptedPrograms:  first.AdoptedPrograms,
 	}
 	addNew := genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{})
+	t.Run("proposal refresh checks an added program against its earlier request", func(t *testing.T) {
+		later := saveProgramProposalFixture(t, cp, "chg-refresh-programs", commit, betaSelection, &designeval.SystemEvaluation{
+			ServiceLocations: map[string]importguard.ServiceLocation{"beta": beta},
+			NewServiceCode:   []string{"beta"},
+			AdoptedPrograms:  map[string]designeval.AdoptedProgram{"beta": program},
+		}, nil)
+		record := loadMetadataRecord(t, cp, later.ChangeID)
+		refs := changeRevisions(basis)
+		selected := proposalPredecessors{basis: refs, selected: refs, added: true}
+		cp.mu.RLock()
+		grants, err := cp.proposalRefreshPrograms(record, selected)
+		cp.mu.RUnlock()
+		require.NoError(t, err)
+		assert.Empty(t, grants.refusal)
+		require.Len(t, grants.grants, 2)
+		assert.Equal(t, refs[0], grants.grants["alpha"].request)
+		assert.Equal(t, beta.Command, grants.grants["beta"].location.Command)
+		require.NoError(t, cp.checkProgramHistories(t.Context(), grants.grants, string(commit)))
+
+		changedAlpha := alpha
+		changedAlpha.Command = "cmd/alternate"
+		changed := *both
+		changed.ServiceLocations = map[string]importguard.ServiceLocation{"alpha": changedAlpha, "beta": beta}
+		brief := briefRecord{Owner: team.Owner, Delivery: queuedRepositoryDelivery(commit, betaSelection)}
+		candidate := refreshedSnapshot{madeFrom: record.latest().madeFrom, systemEval: &changed}
+		assertRefusalSays(t, bindDraftPrograms(cp, brief, basis, candidate), "unprocessable", "restore the service alpha and its selected command cmd/alpha")
+
+		old, found, err := cp.cards.loadBrief(earlier.ChangeID)
+		require.NoError(t, err)
+		require.True(t, found)
+		t.Cleanup(func() { require.NoError(t, cp.cards.replaceBriefManifest(old)) })
+		altered := old
+		delivery := *old.Delivery
+		delivery.Service = new(genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "cmd/alternate"}))
+		altered.Delivery = &delivery
+		require.NoError(t, cp.cards.replaceBriefManifest(altered))
+		cp.mu.RLock()
+		invalid, err := cp.proposalRefreshPrograms(record, selected)
+		cp.mu.RUnlock()
+		require.NoError(t, err)
+		assert.Equal(t, earlier.ChangeID, invalid.request)
+		assertRefusalSays(t, grants.admit(invalid), "unprocessable", "review its existing program before updating this proposal")
+		assert.Empty(t, loadMetadataRecord(t, cp, later.ChangeID).designUpdates)
+	})
 	for _, tc := range []struct {
 		name      string
 		selection genhighbay.AdoptionService

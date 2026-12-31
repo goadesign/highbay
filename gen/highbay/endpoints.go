@@ -175,6 +175,7 @@ type Endpoints struct {
 	GetArchitectureOverview         goa.Endpoint
 	ReadDesignDetail                goa.Endpoint
 	SubmitDesignChangeRequest       goa.Endpoint
+	RequestProposalRefresh          goa.Endpoint
 	SubmitDesignUpdate              goa.Endpoint
 	OpenDesignDocument              goa.Endpoint
 	CancelDesignUpdate              goa.Endpoint
@@ -358,6 +359,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetArchitectureOverview:         NewGetArchitectureOverviewEndpoint(s),
 		ReadDesignDetail:                NewReadDesignDetailEndpoint(s),
 		SubmitDesignChangeRequest:       NewSubmitDesignChangeRequestEndpoint(s),
+		RequestProposalRefresh:          NewRequestProposalRefreshEndpoint(s),
 		SubmitDesignUpdate:              NewSubmitDesignUpdateEndpoint(s),
 		OpenDesignDocument:              NewOpenDesignDocumentEndpoint(s),
 		CancelDesignUpdate:              NewCancelDesignUpdateEndpoint(s),
@@ -531,6 +533,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetArchitectureOverview = m(e.GetArchitectureOverview)
 	e.ReadDesignDetail = m(e.ReadDesignDetail)
 	e.SubmitDesignChangeRequest = m(e.SubmitDesignChangeRequest)
+	e.RequestProposalRefresh = m(e.RequestProposalRefresh)
 	e.SubmitDesignUpdate = m(e.SubmitDesignUpdate)
 	e.OpenDesignDocument = m(e.OpenDesignDocument)
 	e.CancelDesignUpdate = m(e.CancelDesignUpdate)
@@ -1955,6 +1958,15 @@ func NewSubmitDesignChangeRequestEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*SubmitDesignChangeRequestPayload)
 		return s.SubmitDesignChangeRequest(ctx, p)
+	}
+}
+
+// NewRequestProposalRefreshEndpoint returns an endpoint function that calls
+// the method "request_proposal_refresh" of service "highbay".
+func NewRequestProposalRefreshEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RequestProposalRefreshPayload)
+		return s.RequestProposalRefresh(ctx, p)
 	}
 }
 

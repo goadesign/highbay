@@ -32,6 +32,9 @@ type (
 		// ProjectCommit names the latest repository commit cleanly reconciled by
 		// update_draft when newer than Start.ProjectCommit.
 		ProjectCommit string `json:"project_commit,omitempty"`
+		// ReconcilesAgreement names the prior agreement whose predecessors were
+		// verified in this evaluated project source.
+		ReconcilesAgreement string `json:"reconciles_agreement,omitempty"`
 		// Entries lists each file's distinct versions in entry order.
 		Entries map[string][]madeFromVersion `json:"entries"`
 		// Embedded records the project asset digests accepted into this draft.
@@ -66,12 +69,17 @@ type (
 		Write uint64 `json:"write"`
 		// ProjectCommit is the starting project commit, or empty before its first commit.
 		ProjectCommit string `json:"project_commit"`
+		// Origin identifies an explicitly selected source for a new proposal.
+		Origin madeFromOrigin `json:"origin,omitempty"`
 		// FolderVersions is the immutable original project-folder design. A
 		// missing path denotes absence; re-entry cannot change this identity.
 		FolderVersions map[string]string `json:"folder_versions"`
 		// Dropped names the build whose drop began this generation, when applicable.
 		Dropped *droppedBuild `json:"dropped,omitempty"`
 	}
+
+	// madeFromOrigin identifies how a revision's starting project was chosen.
+	madeFromOrigin string
 
 	// droppedBuild preserves the identity and retained branch tips of one drop.
 	droppedBuild struct {
@@ -127,6 +135,8 @@ type (
 )
 
 const (
+	// projectRefreshOrigin marks a project commit selected by the owner for this proposal.
+	projectRefreshOrigin madeFromOrigin = "project_refresh"
 	// absentDesignVersion represents absence without a content-addressed text file.
 	absentDesignVersion = "none"
 	// madeFromFileName and madeFromStagingFile are separate from card/build staging.
@@ -174,6 +184,15 @@ func (s madeFromSnapshot) projectCommit() string {
 	return cmp.Or(s.ProjectCommit, s.Start.ProjectCommit)
 }
 
+// reviewedProjectCommit returns the source selected for this proposal's review.
+// Other proposals keep the identity they had before owners could request a refresh.
+func (s *madeFromSnapshot) reviewedProjectCommit() string {
+	if s == nil || s.Start.Origin != projectRefreshOrigin {
+		return ""
+	}
+	return s.Start.ProjectCommit
+}
+
 // snapshot extracts the immutable revision provenance from r.
 func (r madeFromRecord) snapshot() madeFromSnapshot {
 	return madeFromSnapshot{
@@ -205,6 +224,19 @@ func validateScopedMadeFromSnapshot(saved madeFromSnapshot, entryDir string) err
 	}
 	if saved.ProjectCommit != "" && !commitIDPattern.MatchString(saved.ProjectCommit) {
 		return errors.New("design provenance has an invalid reconciled project commit")
+	}
+	if saved.ReconcilesAgreement != "" &&
+		(!cardFileDigestPattern.MatchString(saved.ReconcilesAgreement) || saved.projectCommit() == "") {
+		return errors.New("reconciled agreement provenance needs an exact agreement and project commit")
+	}
+	switch saved.Start.Origin {
+	case "":
+	case projectRefreshOrigin:
+		if saved.Start.ProjectCommit == "" || saved.ProjectCommit != "" || saved.Start.Dropped != nil {
+			return errors.New("proposal refresh provenance needs one selected project commit")
+		}
+	default:
+		return errors.New("design provenance has an unknown origin")
 	}
 	for file, version := range saved.Start.FolderVersions {
 		if !validScopedProvenancePath(file, entryDir) || !validDesignVersion(version) {

@@ -79,7 +79,7 @@ func (c *ControlPlane) checkableMerges(
 	if len(candidates) == 0 {
 		return nil
 	}
-	bases, err := readChecksAgainBases(ctx, c.currentWorkspaceDir(), refs)
+	bases, err := readCommitReferences(ctx, c.currentWorkspaceDir(), refs)
 	recordChecksAgainEvidenceError(ctx, err)
 	var targets []*buildTarget
 	for _, candidate := range candidates {
@@ -120,7 +120,7 @@ func (c *ControlPlane) checkLandedTarget(
 	if err != nil {
 		return err
 	}
-	bases, err := readChecksAgainBases(ctx, repo, []string{ref})
+	bases, err := readCommitReferences(ctx, repo, []string{ref})
 	if err != nil {
 		return err
 	}
@@ -161,14 +161,14 @@ func (build finishedBuild) earlierChecksBaseRef(
 	return "", errChecksAgainUnproved
 }
 
-// readChecksAgainBases reads only the exact retained commit refs in one
-// bounded Git query. A missing ref supplies no proof for its target.
-func readChecksAgainBases(ctx context.Context, repo string, refs []string) (map[string]string, error) {
+// readCommitReferences resolves exact Git commit IDs or refs in one bounded
+// query. Missing references are absent from the result.
+func readCommitReferences(ctx context.Context, repo string, refs []string) (map[string]string, error) {
 	if len(refs) == 0 {
 		return nil, nil
 	}
 	if repo == "" {
-		return nil, errors.New("The project repository is unavailable for the saved build base.")
+		return nil, errors.New("the project repository is unavailable")
 	}
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
@@ -184,7 +184,7 @@ func readChecksAgainBases(ctx context.Context, repo string, refs []string) (map[
 	}
 	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
 	if len(lines) != len(refs) {
-		return nil, errors.New("Git did not return one result for each saved build base")
+		return nil, errors.New("Git did not return one result for each commit reference")
 	}
 	bases := make(map[string]string, len(refs))
 	for index, ref := range refs {
@@ -195,7 +195,7 @@ func readChecksAgainBases(ctx context.Context, repo string, refs []string) (map[
 		case ok && details == "commit" && commitIDPattern.MatchString(oid):
 			bases[ref] = oid
 		default:
-			return nil, errors.New("Git returned an invalid saved build base")
+			return nil, errors.New("Git returned an invalid commit reference")
 		}
 	}
 	return bases, nil

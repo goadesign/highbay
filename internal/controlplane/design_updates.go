@@ -29,6 +29,9 @@ type savedDesignUpdate struct {
 	Item genhighbay.DesignUpdate `json:"item"`
 	// RetryKey identifies repeated submissions of the same input.
 	RetryKey string `json:"retry_key"`
+	// RetryAliases records the retry keys from additional tabs that requested
+	// the same project refresh while it was unfinished.
+	RetryAliases []string `json:"retry_aliases,omitempty"`
 	// AppliedFrom identifies the revision the Architect took. It names
 	// the earlier design for applied updates and the last claim for blocked updates.
 	AppliedFrom string `json:"applied_from,omitempty"`
@@ -111,7 +114,7 @@ func (c *ControlPlane) CancelDesignUpdate(
 		case genhighbay.DesignUpdateStateKindPending:
 			update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
 		case genhighbay.DesignUpdateStateKindApplying:
-			if update.Item.Input.Kind() != genhighbay.DesignUpdateEditKindChangeRequest {
+			if !withdrawableDesignRequest(update.Item.Input) {
 				return false, genhighbay.MakeConflict(errors.New("only a Design update waiting to proceed can be cancelled"))
 			}
 			update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
@@ -123,7 +126,7 @@ func (c *ControlPlane) CancelDesignUpdate(
 			update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
 		case genhighbay.DesignUpdateStateKindCancelled:
 		case genhighbay.DesignUpdateStateKindApplied:
-			if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
+			if withdrawableDesignRequest(update.Item.Input) {
 				return false, genhighbay.MakeConflict(errors.New("the Architect already included this request in a saved proposal"))
 			}
 			return false, genhighbay.MakeConflict(errors.New("only a Design update waiting to proceed can be cancelled"))
@@ -221,15 +224,8 @@ func (c *ControlPlane) acceptDesignUpdate(
 func (c *ControlPlane) addDesignUpdate(
 	ctx context.Context, record *storedChangeCard, retryKey string, item genhighbay.DesignUpdate,
 ) (*genhighbay.DesignUpdate, bool, error) {
-	if prior := slices.IndexFunc(record.designUpdates, func(u savedDesignUpdate) bool {
-		return u.RetryKey == retryKey
-	}); prior >= 0 {
-		saved := record.designUpdates[prior].Item
-		if item.Source != saved.Source || !sameDesignUpdateSubmission(item.Input, saved.Input) ||
-			item.Base != nil && !reflect.DeepEqual(item.Base, saved.Base) {
-			return nil, false, genhighbay.MakeConflict(errors.New("idempotency_key already identifies a different Design update"))
-		}
-		return &saved, false, nil
+	if prior, err := record.replayDesignUpdate(retryKey, item); prior != nil || err != nil {
+		return prior, false, err
 	}
 	latest := record.latest()
 	if latest.designCommit == "" && !cardOnlyDesignUpdate(item.Input.Kind()) {
@@ -278,6 +274,8 @@ func (c *ControlPlane) addDesignUpdate(
 			return nil, false, genhighbay.MakeConflict(errors.New("only an applied Design update can be undone"))
 		}
 		switch target.Item.Input.Kind() {
+		case genhighbay.DesignUpdateEditKindProjectRefresh:
+			return nil, false, genhighbay.MakeUnprocessable(errors.New("decline the revised proposal to keep the previous Agreement"))
 		case genhighbay.DesignUpdateEditKindResolveQuestionAnswer:
 			return nil, false, genhighbay.MakeUnprocessable(errors.New("revise the Change Card to revisit this earlier answer"))
 		case genhighbay.DesignUpdateEditKindResolveExampleReview:
@@ -287,11 +285,35 @@ func (c *ControlPlane) addDesignUpdate(
 		}
 		item.Base = designRevisionBase(latest.card.RequestRevision)
 	}
+	return record.queueDesignUpdate(retryKey, item), true, nil
+}
+
+// replayDesignUpdate returns the exact previously accepted input for a retry.
+// Reusing its key for a different submission returns a conflict.
+func (record storedChangeCard) replayDesignUpdate(
+	retryKey string, item genhighbay.DesignUpdate,
+) (*genhighbay.DesignUpdate, error) {
+	for _, update := range record.designUpdates {
+		if update.RetryKey != retryKey && !slices.Contains(update.RetryAliases, retryKey) {
+			continue
+		}
+		saved := update.Item
+		if item.Source != saved.Source || !sameDesignUpdateSubmission(item.Input, saved.Input) ||
+			item.Base != nil && !reflect.DeepEqual(item.Base, saved.Base) {
+			return nil, genhighbay.MakeConflict(errors.New("idempotency_key already identifies a different Design update"))
+		}
+		return &saved, nil
+	}
+	return nil, nil
+}
+
+// queueDesignUpdate gives a checked submission its saved identity and position.
+func (record *storedChangeCard) queueDesignUpdate(retryKey string, item genhighbay.DesignUpdate) *genhighbay.DesignUpdate {
 	item.UpdateID = newOperationID()
 	item.AcceptedAt = time.Now().UTC().Format(time.RFC3339Nano)
 	item.Status = genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})
 	record.designUpdates = append(record.designUpdates, savedDesignUpdate{Item: item, RetryKey: retryKey})
-	return &item, true, nil
+	return &item
 }
 
 // transitionDesignUpdate saves the owner's change under the card lock. A
@@ -550,7 +572,7 @@ func designUpdateForRevision(record storedChangeCard, p *genhighbay.ReviseChange
 		return nil, genhighbay.MakeConflict(errors.New("finish the assigned Design update on its current revision before replacing the proposal"))
 	}
 	if p.StoryRefreshOpID == nil && designUpdateNeedsStoryRefresh(record, *first) {
-		if first.Item.Input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest {
+		if withdrawableDesignRequest(first.Item.Input) || record.latest().madeFrom.reviewedProjectCommit() != "" {
 			return nil, genhighbay.MakeUnprocessable(errors.New("call refresh_design_update on the assigned source before proposing the result"))
 		}
 		return nil, genhighbay.MakeUnprocessable(errors.New("run refresh_story against the update's completed draft before proposing the result"))
@@ -766,6 +788,13 @@ func sameDesignUpdateSubmission(incoming, saved genhighbay.DesignUpdateEdit) boo
 		return request.Text == original.Text && reflect.DeepEqual(request.Subject, original.Subject)
 	}
 	return reflect.DeepEqual(incoming, saved)
+}
+
+// withdrawableDesignRequest identifies owner requests that can be withdrawn
+// while the Architect is evaluating their private assignment.
+func withdrawableDesignRequest(input genhighbay.DesignUpdateEdit) bool {
+	return input.Kind() == genhighbay.DesignUpdateEditKindChangeRequest ||
+		input.Kind() == genhighbay.DesignUpdateEditKindProjectRefresh
 }
 
 // validDesignDocumentPath restricts edits to authored Markdown in the design.

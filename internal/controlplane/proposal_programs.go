@@ -408,14 +408,14 @@ func (programs agreementPrograms) shows(service string) bool {
 	return granted && programs.refusal == ""
 }
 
-// admit accepts Agree only when current, bound under the card lock, holds
+// admit accepts a proposal action only when current, bound under the card lock, holds
 // exactly the choices these programs were checked for.
 func (programs agreementPrograms) admit(current agreementPrograms) error {
 	if current.refusal != "" {
 		return genhighbay.MakeUnprocessable(errors.New(current.refusal))
 	}
 	if !maps.Equal(programs.grants, current.grants) {
-		return genhighbay.MakeConflict(errors.New("the existing program chosen for this proposal changed while Highbay checked it; reopen the proposal before agreeing"))
+		return genhighbay.MakeConflict(errors.New("the existing program chosen for this proposal changed while Highbay checked it; reopen the proposal"))
 	}
 	if programs.refusal != "" {
 		return genhighbay.MakeUnprocessable(errors.New(programs.refusal))

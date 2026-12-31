@@ -557,12 +557,13 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	if err := c.cards.readRevisionDetail(&targetRev); err != nil {
 		return nil, err
 	}
-	if err := c.cards.readBoundEvaluation(&baseline.evaluation, &baseline.binding); err != nil {
+	changeBaseline := baseline.forDesignChanges()
+	if err := c.cards.readBoundEvaluation(&changeBaseline.evaluation, &changeBaseline.binding); err != nil {
 		return nil, err
 	}
 	var baselineAuthored map[string]string
-	if baseline.designCommit != "" {
-		baselineAuthored, err = c.cards.readAuthoredDesign(ctx, baseline.designCommit)
+	if changeBaseline.designCommit != "" {
+		baselineAuthored, err = c.cards.readAuthoredDesign(ctx, changeBaseline.designCommit)
 		if err != nil {
 			return nil, err
 		}
@@ -652,7 +653,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 	// person-visible list, scoped by this revision's stored baseline:
 	// documentation for affected services only and unfinished-Flow draft
 	// notes removed. Agreement readiness consumes the identical list below.
-	serviceChanges, err := c.agreementServiceChanges(ctx, baseline, targetRev, workflow)
+	serviceChanges, err := c.agreementServiceChanges(ctx, &baseline, targetRev, workflow)
 	if err != nil {
 		return nil, err
 	}
@@ -661,27 +662,11 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		workflow != nil && !slices.ContainsFunc(workflow.Diagnostics, isDraftRefreshDiagnostic) {
 		res.RefreshState = storyRefreshStateSucceeded
 	}
+	var dependencyBlocker *genhighbay.StudioAgreementBlocker
+	if isLatest && !historical && targetRev.reviewsDependencies() {
+		dependencyBlocker = c.studioProposalDependencies(ctx, res, record, targetRev, wsDir, principal.Kind == CallerUser)
+	}
 	if subjectKind == "proposal" && !historical {
-		var dependencyBlocker *genhighbay.StudioAgreementBlocker
-		if isLatest && targetRev.reviewsDependencies() {
-			review, err := c.readProposalDependencyChanges(ctx, wsDir, targetRev)
-			if err != nil {
-				recordProposalComparisonError(ctx, err, "read proposal dependency comparison")
-				failure := dependencyComparisonFailure(targetRev, err).current
-				dependencyBlocker = dependencyComparisonBlocker(failure)
-				if principal.Kind == CallerUser {
-					res.DependencyChanges = genhighbay.NewDependencyChangesUnavailable(failure)
-				}
-			} else if principal.Kind == CallerUser {
-				files := make([]genhighbay.DependencyFile, 0, len(review.Files))
-				for _, file := range review.Files {
-					files = append(files, file.Name)
-				}
-				res.DependencyChanges = genhighbay.NewDependencyChangesCompared(
-					&genhighbay.ComparedDependencies{Files: files},
-				)
-			}
-		}
 		res.ProposalArchitecture = proposalArchitecture
 		res.Agreement = computeAgreementFromWorkflow(
 			targetRev,
@@ -695,10 +680,11 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			dependencyBlocker,
 		)
 	}
-	populateStudioSnapshotChanges(res, targetRev, baseline.comparedWith, baseline.projectCommit, baseline.evaluation, baselineAuthored)
-	if targetRev.designCommit != "" && (res.ComparedWith != "none" || baseline.comparedWith == "none") {
+	populateStudioSnapshotChanges(res, targetRev, changeBaseline.comparedWith, changeBaseline.projectCommit,
+		changeBaseline.evaluation, baselineAuthored)
+	if targetRev.designCommit != "" && (res.ComparedWith != "none" || changeBaseline.comparedWith == "none") {
 		res.EmbeddedDesignChanges, err = c.cards.embeddedChanges(
-			ctx, baseline.designCommit, targetRev.designCommit, baselineAuthored, authoredFiles,
+			ctx, changeBaseline.designCommit, targetRev.designCommit, baselineAuthored, authoredFiles,
 		)
 		if err != nil {
 			return nil, err

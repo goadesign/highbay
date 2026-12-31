@@ -20,6 +20,8 @@
 // Retired bare-UUID keys from older builds stay distinct and warning-only.
 import { draftKey, saveStoredValue } from "../browser-storage";
 import type { DesignNoteContext } from "../workspace-route";
+import { shortCommit } from "./adoption";
+import { isProposalRefreshAddressKey, parseProposalRefreshDraftKey } from "./corrections";
 
 // DesignNoteSaveProblem explains why a tab kept words only in memory or left a
 // newer saved draft intact in browser storage.
@@ -59,6 +61,15 @@ type RawReadResult =
   | { readonly status: "blocked" };
 
 const PENDING_PREFIX = "pending-request.v1:";
+const PENDING_DELETE_ERROR = "Couldn’t delete the saved copy from browser storage.";
+const PENDING_SAVED_COPY_NOTICE =
+  "Removed from this tab, but a saved copy is still in browser storage. Choose Delete saved copy to remove it for all tabs.";
+
+// isPendingAttemptDismissNotice reports whether a transient inline error came
+// from PendingDesignNoteStore.dismiss.
+export function isPendingAttemptDismissNotice(message: string | null): boolean {
+  return message === PENDING_DELETE_ERROR || message === PENDING_SAVED_COPY_NOTICE;
+}
 
 // legacyPublishedRetryKey returns the retired bare-ID key from older builds for
 // the two idempotent endpoints; chat questions have no legacy retry key.
@@ -171,14 +182,80 @@ export function parsePendingAttemptKey(scope: string, key: string): { addressKey
   }
 }
 
+// EarlierDraftEntry describes one recoverable plaintext draft or unresolved
+// pending-request entry surfaced by EarlierCorrectionDrafts. A stored
+// empty-instructions proposal refresh is kept distinct from missing storage.
+export interface EarlierDraftEntry {
+  readonly key: string;
+  readonly words: string;
+  readonly emptyProposalRefresh: boolean;
+  readonly refreshCommit?: string;
+  readonly pending: { readonly addressKey: string; readonly id: string } | null;
+  readonly isDiscover: boolean;
+  readonly label: string;
+  readonly detail: string;
+}
+
+// readEarlierDraftEntry reads one earlier draft or unresolved pending attempt
+// without resending or coupling it to another source commit. Missing storage
+// returns null; a stored empty-instructions proposal refresh stays discoverable.
+export function readEarlierDraftEntry(scope: string, key: string, index: number): EarlierDraftEntry | null {
+  const result = readRawSlot(key);
+  if (result.status !== "ok") return null;
+  const pending = parsePendingAttemptKey(scope, key);
+  const addressKey = pending?.addressKey ?? key;
+  const refresh = parseProposalRefreshDraftKey(scope, addressKey);
+  const isRefreshPending = pending !== null && refresh !== null;
+  if (!isRefreshPending && result.raw === "") return null;
+  const isDiscover = pending !== null && pending.addressKey.includes(':["discover",');
+  if (isRefreshPending && result.raw === "") {
+    const commitTag = shortCommit(refresh.projectCommit);
+    return {
+      key,
+      words: "",
+      emptyProposalRefresh: true,
+      refreshCommit: refresh.projectCommit,
+      pending,
+      isDiscover: false,
+      label: `Unconfirmed proposal update · ${commitTag}`,
+      detail: "Unconfirmed request · no added instructions",
+    };
+  }
+  const line = result.raw.trim().split(/\r?\n/, 1)[0];
+  const shortMatch = line.match(/^.{1,52}(?=\s|$)/u)?.[0];
+  const excerpt = line === "" ? "" : shortMatch === undefined ? line.slice(0, 52).trimEnd() + "…"
+    : shortMatch === line ? line : shortMatch.trimEnd() + "…";
+  const fallback = pending === null ? `Draft ${index + 1}`
+    : isDiscover ? `Correction ${index + 1}`
+    : refresh !== null ? `Unconfirmed proposal update · ${shortCommit(refresh.projectCommit)}`
+    : `Request ${index + 1}`;
+  const detail = pending === null
+    ? (refresh !== null ? `Earlier draft · ${shortCommit(refresh.projectCommit)}` : "Earlier draft")
+    : isDiscover ? "Unconfirmed correction"
+    : refresh !== null ? `Unconfirmed request · ${shortCommit(refresh.projectCommit)}`
+    : "Unconfirmed request";
+  return {
+    key,
+    words: result.raw,
+    emptyProposalRefresh: false,
+    refreshCommit: refresh?.projectCommit,
+    pending,
+    isDiscover,
+    label: excerpt === "" ? fallback : excerpt,
+    detail,
+  };
+}
+
 // readPendingDesignNoteAttempts lists every durable unresolved attempt for one
 // exact note address, skipping IDs already retired in memory when removal failed.
+// Proposal refresh attempts keep empty instructions ("") distinct from missing storage.
 export function readPendingDesignNoteAttempts(
   scope: string,
   addressKey: string,
   retiredIDs?: ReadonlySet<string>,
 ): PendingDesignNoteAttempt[] {
   const prefix = pendingAttemptPrefix(scope, addressKey);
+  const isRefresh = isProposalRefreshAddressKey(scope, addressKey);
   const attempts: PendingDesignNoteAttempt[] = [];
   try {
     const storage = window.localStorage;
@@ -188,7 +265,7 @@ export function readPendingDesignNoteAttempts(
       const id = key.slice(prefix.length);
       if (id === "" || id.includes(":") || retiredIDs?.has(id)) continue;
       const words = storage.getItem(key);
-      if (words !== null && words !== "") attempts.push({ id, words, durable: true });
+      if (words !== null && (isRefresh || words !== "")) attempts.push({ id, words, durable: true });
     }
   } catch {
     return [];
@@ -206,7 +283,7 @@ export function savePendingDesignNoteAttempt(scope: string, addressKey: string, 
 // currently restore attempt id from browser storage.
 export function isPendingDesignNoteAttemptStored(scope: string, addressKey: string, id: string): boolean {
   const current = readRawSlot(pendingAttemptKey(scope, addressKey, id));
-  return current.status === "ok" && current.raw !== "";
+  return current.status === "ok" && (isProposalRefreshAddressKey(scope, addressKey) || current.raw !== "");
 }
 
 // removePendingDesignNoteAttempt atomically deletes only this attempt's entry
@@ -264,7 +341,8 @@ export function designNoteSaveNotice(
       : "This browser couldn’t save these words. Copy them before leaving.");
   }
   if (note.pendingAttempts?.some((attempt) => !attempt.durable && attempt.words === note.words)) {
-    const noun = note.context.kind === "correction" ? "correction" : "request";
+    const noun = note.context.kind === "correction" ? "correction"
+      : note.context.kind === "proposal_refresh" ? "updated proposal request" : "request";
     parts.push(`Your earlier ${noun} wasn’t confirmed and isn’t saved in this browser. Retry in this tab without reloading.`);
   }
   if (note.legacyRetry !== undefined) {
@@ -273,6 +351,164 @@ export function designNoteSaveNotice(
       : "An earlier change request from a previous version may already have been saved. Check History before sending again.");
   }
   return parts.length === 0 ? undefined : parts.join(" ");
+}
+
+// PendingDesignNoteStore tracks in-tab unconfirmed attempts and retired IDs
+// alongside browser storage so inline editors and project-only refresh buttons
+// share one attempt ledger, reservation/dismissal owner, and beforeunload risk.
+export interface PendingDesignNoteStore {
+  readonly remember: (key: string, attempt: { readonly id: string; readonly words: string }, storedOnce: boolean) => void;
+  readonly forget: (key: string, id: string) => void;
+  readonly reserve: (
+    key: string,
+    targetWords: string,
+    options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean },
+    unbackedConfirm?: { readonly id: string; readonly words: string },
+  ) =>
+    | { readonly attempt: PendingDesignNoteAttempt }
+    | { readonly blocked: { readonly id: string; readonly words: string }; readonly liveAttempts: PendingDesignNoteAttempt[] };
+  readonly dismiss: (
+    key: string,
+    attempt: PendingDesignNoteAttempt,
+  ) => { readonly error: string | null; readonly pendingAttempts: PendingDesignNoteAttempt[]; readonly cleared: boolean };
+  readonly settle: (key: string, attempt: PendingDesignNoteAttempt) => boolean;
+  readonly liveUnstored: (key: string) => PendingDesignNoteAttempt[];
+  readonly pendingFor: (key: string) => PendingDesignNoteAttempt[];
+  readonly allUnstored: () => PendingDesignNoteAttempt[];
+  readonly reset: () => void;
+}
+
+// createPendingDesignNoteStore creates the per-tab attempt ledger shared by
+// all idempotent design-note and proposal-refresh submissions.
+export function createPendingDesignNoteStore(scope: string): PendingDesignNoteStore {
+  const inMemoryByKey = new Map<string, { readonly id: string; readonly words: string; readonly storedOnce: boolean }[]>();
+  const retiredByKey = new Map<string, Set<string>>();
+
+  function inMemoryFor(key: string) {
+    return inMemoryByKey.get(key) ?? [];
+  }
+
+  function remember(key: string, attempt: { readonly id: string; readonly words: string }, storedOnce: boolean) {
+    const list = inMemoryByKey.get(key) ?? [];
+    const index = list.findIndex((item) => item.id === attempt.id);
+    if (index === -1) {
+      inMemoryByKey.set(key, [...list, { id: attempt.id, words: attempt.words, storedOnce }]);
+    } else if (storedOnce && !list[index].storedOnce) {
+      inMemoryByKey.set(key, list.map((item, i) => i === index ? { ...item, storedOnce: true } : item));
+    }
+  }
+
+  function forget(key: string, id: string) {
+    const list = inMemoryByKey.get(key);
+    if (list === undefined) return;
+    const next = list.filter((item) => item.id !== id);
+    if (next.length === 0) inMemoryByKey.delete(key);
+    else inMemoryByKey.set(key, next);
+  }
+
+  function reserve(
+    key: string,
+    targetWords: string,
+    options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean },
+    unbackedConfirm?: { readonly id: string; readonly words: string },
+  ):
+    | { readonly attempt: PendingDesignNoteAttempt }
+    | { readonly blocked: { readonly id: string; readonly words: string }; readonly liveAttempts: PendingDesignNoteAttempt[] } {
+    if (options?.attempt !== undefined) {
+      remember(key, options.attempt, options.attempt.durable);
+      return { attempt: options.attempt };
+    }
+    const words = options?.allowUnbacked && unbackedConfirm !== undefined ? unbackedConfirm.words : targetWords;
+    const liveAttempts = pendingFor(key);
+    const matching = liveAttempts.find((item) => item.words === words);
+    if (matching !== undefined) {
+      remember(key, matching, matching.durable);
+      return { attempt: matching };
+    }
+    if (options?.allowUnbacked && unbackedConfirm !== undefined) {
+      const id = unbackedConfirm.id;
+      const durable = savePendingDesignNoteAttempt(scope, key, id, words);
+      const attempt: PendingDesignNoteAttempt = { id, words, durable };
+      remember(key, attempt, durable);
+      return { attempt };
+    }
+    const id = crypto.randomUUID();
+    if (!savePendingDesignNoteAttempt(scope, key, id, words)) {
+      return { blocked: { id, words }, liveAttempts };
+    }
+    const attempt: PendingDesignNoteAttempt = { id, words, durable: true };
+    remember(key, attempt, true);
+    return { attempt };
+  }
+
+  function dismiss(
+    key: string,
+    attempt: PendingDesignNoteAttempt,
+  ): { readonly error: string | null; readonly pendingAttempts: PendingDesignNoteAttempt[]; readonly cleared: boolean } {
+    if (attempt.durable && !removePendingDesignNoteAttempt(scope, key, attempt.id)) {
+      return { error: PENDING_DELETE_ERROR, pendingAttempts: pendingFor(key), cleared: false };
+    }
+    forget(key, attempt.id);
+    const pendingAttempts = pendingFor(key);
+    const stillStored = !attempt.durable && pendingAttempts.some((item) => item.id === attempt.id && item.durable);
+    return { error: stillStored ? PENDING_SAVED_COPY_NOTICE : null, pendingAttempts, cleared: !stillStored };
+  }
+
+  // settle runs only on a definitive server outcome or refusal; never-saved
+  // tab retries finish in memory without touching storage or retiredByKey.
+  function settle(key: string, attempt: PendingDesignNoteAttempt): boolean {
+    const entry = inMemoryFor(key).find((item) => item.id === attempt.id);
+    const everStored = entry === undefined || entry.storedOnce;
+    forget(key, attempt.id);
+    if (!everStored) return true;
+    const removed = removePendingDesignNoteAttempt(scope, key, attempt.id);
+    if (!removed) {
+      let set = retiredByKey.get(key);
+      if (set === undefined) {
+        set = new Set();
+        retiredByKey.set(key, set);
+      }
+      set.add(attempt.id);
+    }
+    return removed;
+  }
+
+  function liveUnstored(key: string): PendingDesignNoteAttempt[] {
+    const retired = retiredByKey.get(key);
+    const unstored: PendingDesignNoteAttempt[] = [];
+    for (const item of inMemoryFor(key)) {
+      if (!retired?.has(item.id) && !isPendingDesignNoteAttemptStored(scope, key, item.id)) {
+        unstored.push({ id: item.id, words: item.words, durable: false });
+      }
+    }
+    return unstored;
+  }
+
+  function pendingFor(key: string): PendingDesignNoteAttempt[] {
+    const retired = retiredByKey.get(key);
+    const durable = readPendingDesignNoteAttempts(scope, key, retired);
+    const seen = new Set(durable.map((item) => item.id));
+    const merged = [...durable];
+    for (const item of inMemoryFor(key)) {
+      if (!seen.has(item.id) && !retired?.has(item.id)) {
+        merged.push({ id: item.id, words: item.words, durable: false });
+      }
+    }
+    return merged;
+  }
+
+  function allUnstored(): PendingDesignNoteAttempt[] {
+    const out: PendingDesignNoteAttempt[] = [];
+    for (const key of inMemoryByKey.keys()) out.push(...liveUnstored(key));
+    return out;
+  }
+
+  function reset() {
+    inMemoryByKey.clear();
+    retiredByKey.clear();
+  }
+
+  return { remember, forget, reserve, dismiss, settle, liveUnstored, pendingFor, allUnstored, reset };
 }
 
 function readRawSlot(key: string): RawReadResult {

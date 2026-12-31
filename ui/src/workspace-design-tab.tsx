@@ -6,11 +6,16 @@
 import React, { useRef } from "react";
 import { InspectView } from "./features/inspect/inspect-view";
 import type { DocumentEditing } from "./features/inspect/design-document";
+import {
+  pendingDesignUpdateBlocker, ProposalRecoveryNotice, UnavailableProposalDependencies,
+  type ProposalRecoveryActionProps,
+} from "./features/proposal/proposal-dependency-review";
 import { ReviewRecordContent, reviewRecordSubtitle } from "./features/proposal/review-record";
-import { Button, DetailPane, TechnicalDetails, WorkspaceStage } from "./ui";
+import { proposalRefreshDraftKey } from "./domain/corrections";
+import { Alert, Button, DetailPane, EarlierCorrectionDrafts, LinkButton, TechnicalDetails, WorkspaceStage } from "./ui";
 import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
 import type { designReloadNotice, SubjectReadError } from "./domain/subject-read";
-import type { StudioSnapshot } from "./types";
+import type { DesignUpdate, StudioSnapshot } from "./types";
 import type { Transport } from "./transport";
 
 // CurrentDesignReadState shows progress or recovery while Current design has no readable snapshot.
@@ -34,6 +39,7 @@ export function CurrentDesignReadState({ error, reload, disabled, onRefresh }: {
 // selected proposal design: the snapshot and its tab position, the question
 // and navigation callbacks, and the independent-review open state.
 export interface WorkspaceDesignTabProps {
+  draftScope: string;
   request: Transport;
   onRefresh: () => void;
   snapshot: StudioSnapshot;
@@ -48,6 +54,8 @@ export interface WorkspaceDesignTabProps {
   documentHistory?: React.ReactNode;
   notice?: React.ReactNode;
   commitStart?: React.ReactNode;
+  proposalRecovery?: ProposalRecoveryActionProps & { prominent: boolean };
+  proposalUpdates?: { items: readonly DesignUpdate[]; open: (updateID?: string) => void };
   reviewRecovery?: React.ReactNode;
   historical: boolean;
   onQuestion: (position: Extract<DesignPosition, { kind: "document" | "contracts" }>, subject: string) => void;
@@ -59,11 +67,32 @@ export interface WorkspaceDesignTabProps {
 // the independent review record opens over the diagram; choosing a linked
 // question in the record closes the review and navigates to it.
 export function WorkspaceDesignTab({
-  request, onRefresh, snapshot, position, openDecisionKeys, onNavigate,
-  reviewOpen, onToggleReview, documentEditing, documentHistory, notice, commitStart, reviewRecovery,
-  historical, onQuestion, subject,
+  draftScope, request, onRefresh, snapshot, position, openDecisionKeys, onNavigate,
+  reviewOpen, onToggleReview, documentEditing, documentHistory, notice, commitStart,
+  proposalRecovery, proposalUpdates, reviewRecovery, historical, onQuestion, subject,
 }: WorkspaceDesignTabProps) {
   const activeTab = useRef<HTMLAnchorElement>(null);
+  const stoppedUpdate = historical ? undefined : proposalUpdates?.items.find(({ input, status }) =>
+    input.kind === "project_refresh" && status.state === "needs_attention");
+  const dependencyChanges = snapshot.dependency_changes;
+  const projectSourceNotice = stoppedUpdate !== undefined && proposalUpdates !== undefined
+    ? <Alert role="status">
+        <p>{pendingDesignUpdateBlocker(stoppedUpdate).message}</p>
+        <LinkButton variant="text" onClick={() => proposalUpdates.open(stoppedUpdate.update_id)}>View in History</LinkButton>
+      </Alert>
+    : !historical && dependencyChanges?.kind === "unavailable" && (dependencyChanges.can_retry || proposalRecovery === undefined)
+      ? <UnavailableProposalDependencies comparison={dependencyChanges} onRetry={onRefresh} />
+      : null;
+  const currentRefresh = proposalRecovery?.recovery;
+  const currentRefreshDraft = currentRefresh?.kind === "request_updated_proposal"
+    ? proposalRefreshDraftKey(draftScope, subject.changeID, subject.revision, currentRefresh.source) : undefined;
+  const currentVersion = snapshot.subject_kind === "confirmed"
+    ? undefined : { kind: "proposal" as const, revision: subject.revision };
+  const earlierDrafts = historical ? null : (
+    <EarlierCorrectionDrafts key={subject.changeID} scope={draftScope} changeID={subject.changeID}
+      current={currentVersion} refreshDraft={currentRefreshDraft}
+      onOpenHistory={proposalUpdates === undefined ? undefined : () => proposalUpdates.open()} />
+  );
   const openReviewDecision = (key: string | undefined) => {
     onToggleReview();
     if (key !== undefined) {
@@ -85,7 +114,10 @@ export function WorkspaceDesignTab({
         documentEditing={documentEditing}
         documentHistory={documentHistory}
         notice={notice}
-        designNotices={commitStart == null && reviewRecovery == null ? undefined : <>{commitStart}{reviewRecovery}</>}
+        designNotices={commitStart == null && projectSourceNotice == null && proposalRecovery == null && earlierDrafts == null && reviewRecovery == null
+          ? undefined : <>{commitStart}{projectSourceNotice}
+            {proposalRecovery === undefined ? null : <ProposalRecoveryNotice {...proposalRecovery} surface="notice" />}
+            {earlierDrafts}{reviewRecovery}</>}
         historical={historical}
         onQuestion={onQuestion}
         subject={subject}

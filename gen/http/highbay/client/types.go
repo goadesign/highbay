@@ -840,6 +840,20 @@ type SubmitDesignChangeRequestRequestBody struct {
 	IdempotencyKey string `form:"idempotency_key" json:"idempotency_key" xml:"idempotency_key"`
 }
 
+// RequestProposalRefreshRequestBody is the type of the "highbay" service
+// "request_proposal_refresh" endpoint HTTP request body.
+type RequestProposalRefreshRequestBody struct {
+	// Exact proposal revision the owner was reading.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Project commit and exact replacement earlier revisions shown to the owner.
+	Source *ProposalSourceRequestBody `form:"source" json:"source" xml:"source"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions string `form:"instructions" json:"instructions" xml:"instructions"`
+	// Retry key for this proposal, source and instructions.
+	IdempotencyKey string `form:"idempotency_key" json:"idempotency_key" xml:"idempotency_key"`
+}
+
 // SubmitDesignUpdateRequestBody is the type of the "highbay" service
 // "submit_design_update" endpoint HTTP request body.
 type SubmitDesignUpdateRequestBody struct {
@@ -4295,6 +4309,9 @@ type GetStudioSnapshotResponseBody struct {
 	// For the project owner, the dependency comparison on the selected proposal or
 	// the reason it is unavailable. Absent outside a saved Studio proposal.
 	DependencyChanges *DependencyChangesResponseBody `form:"dependency_changes,omitempty" json:"dependency_changes,omitempty" xml:"dependency_changes,omitempty"`
+	// How the owner can prepare a proposal using selected project and earlier
+	// design revisions, or what must be restored first.
+	ProposalRecovery *ProposalRecoveryResponseBody `form:"proposal_recovery,omitempty" json:"proposal_recovery,omitempty" xml:"proposal_recovery,omitempty"`
 	// The reviewed architecture evidence for a proposal adopting a committed
 	// project.
 	ProposalArchitecture *ProposalArchitectureResponseBody `form:"proposal_architecture,omitempty" json:"proposal_architecture,omitempty" xml:"proposal_architecture,omitempty"`
@@ -4459,6 +4476,26 @@ type SaveCurrentDesignLayoutResponseBody struct {
 // SubmitDesignChangeRequestResponseBody is the type of the "highbay" service
 // "submit_design_change_request" endpoint HTTP response body.
 type SubmitDesignChangeRequestResponseBody struct {
+	// Identifier issued when Highbay saved the input.
+	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
+	// Time Highbay saved the input.
+	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
+	// Where the accepted input came from.
+	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// Saved text or revision which the input started from.
+	Base *DesignTextOriginResponseBody `form:"base,omitempty" json:"base,omitempty" xml:"base,omitempty"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *DesignAnswerResponseBody `form:"reply,omitempty" json:"reply,omitempty" xml:"reply,omitempty"`
+	// The exact request Highbay accepted from the person.
+	Input *DesignUpdateEditResponseBody `form:"input,omitempty" json:"input,omitempty" xml:"input,omitempty"`
+	// The current outcome of the input.
+	Status *DesignUpdateStateResponseBody `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
+// RequestProposalRefreshResponseBody is the type of the "highbay" service
+// "request_proposal_refresh" endpoint HTTP response body.
+type RequestProposalRefreshResponseBody struct {
 	// Identifier issued when Highbay saved the input.
 	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
 	// Time Highbay saved the input.
@@ -17174,6 +17211,82 @@ type SubmitDesignChangeRequestForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// RequestProposalRefreshNotFoundResponseBody is the type of the "highbay"
+// service "request_proposal_refresh" endpoint HTTP response body for the
+// "not_found" error.
+type RequestProposalRefreshNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RequestProposalRefreshConflictResponseBody is the type of the "highbay"
+// service "request_proposal_refresh" endpoint HTTP response body for the
+// "conflict" error.
+type RequestProposalRefreshConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RequestProposalRefreshUnprocessableResponseBody is the type of the "highbay"
+// service "request_proposal_refresh" endpoint HTTP response body for the
+// "unprocessable" error.
+type RequestProposalRefreshUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// RequestProposalRefreshForbiddenResponseBody is the type of the "highbay"
+// service "request_proposal_refresh" endpoint HTTP response body for the
+// "forbidden" error.
+type RequestProposalRefreshForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // SubmitDesignUpdateNotFoundResponseBody is the type of the "highbay" service
 // "submit_design_update" endpoint HTTP response body for the "not_found" error.
 type SubmitDesignUpdateNotFoundResponseBody struct {
@@ -18408,6 +18521,25 @@ type AcceptPreservedChangeResponseBody struct {
 type DesignUpdateEditRestoreResponseBody struct {
 	// Revision with the design to restore.
 	TargetRevision *string `form:"target_revision,omitempty" json:"target_revision,omitempty" xml:"target_revision,omitempty"`
+}
+
+// DesignUpdateEditProjectRefreshResponseBody is used to define fields on
+// response body types.
+type DesignUpdateEditProjectRefreshResponseBody struct {
+	// Exact source the owner selected for evaluation.
+	Source *ProposalSourceResponseBody `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// The owner's exact additional instructions for the Architect. Empty when the
+	// selected source describes the entire request.
+	Instructions *string `form:"instructions,omitempty" json:"instructions,omitempty" xml:"instructions,omitempty"`
+}
+
+// ProposalSourceResponseBody is used to define fields on response body types.
+type ProposalSourceResponseBody struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit *string `form:"project_commit,omitempty" json:"project_commit,omitempty" xml:"project_commit,omitempty"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*ChangeRevisionResponseBody `form:"earlier_revisions,omitempty" json:"earlier_revisions,omitempty" xml:"earlier_revisions,omitempty"`
 }
 
 // DesignUpdateEditUndoResponseBody is used to define fields on response body
@@ -23077,6 +23209,25 @@ type UnavailableDependencyComparisonResponseBody struct {
 	CanRetry *bool `form:"can_retry,omitempty" json:"can_retry,omitempty" xml:"can_retry,omitempty"`
 }
 
+// ProposalRecoveryRequestUpdatedProposalResponseBody is used to define fields
+// on response body types.
+type ProposalRecoveryRequestUpdatedProposalResponseBody struct {
+	// What the owner can do with the current proposal and why they may need an
+	// updated one.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	// Project commit and exact replacement earlier revisions the owner can choose.
+	Source *ProposalSourceResponseBody `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+}
+
+// ProposalRecoveryRestoreProposalSourceResponseBody is used to define fields
+// on response body types.
+type ProposalRecoveryRestoreProposalSourceResponseBody struct {
+	// What the project, program choice or earlier design needs from the owner.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	// Exact earlier design to open when the reason concerns a new prerequisite.
+	RelatedRevision *ChangeRevisionResponseBody `form:"related_revision,omitempty" json:"related_revision,omitempty" xml:"related_revision,omitempty"`
+}
+
 // ProposalArchitectureResponseBody is used to define fields on response body
 // types.
 type ProposalArchitectureResponseBody struct {
@@ -23750,11 +23901,11 @@ type DesignUpdateWorkApplyingResponseBody struct {
 	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
 	// Current revision on which to prepare the result.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// How the Architect publishes this update. Design change requests and
-	// evaluated updates to a separate drawing review use refresh_design_update on
-	// the assigned source. Other updates use refresh_story first when they affect
-	// the evaluated design. With either refresh, pass its succeeded op_id to
-	// revise_change.
+	// How the Architect publishes this update. Design change requests, proposal
+	// refreshes and evaluated updates to a separate drawing review use
+	// refresh_design_update on the assigned source. Other updates use
+	// refresh_story first when they affect the evaluated design. With either
+	// refresh, pass its succeeded op_id to revise_change.
 	ApplyWith *string `form:"apply_with,omitempty" json:"apply_with,omitempty" xml:"apply_with,omitempty"`
 	// Local, private source folder. When apply_with is
 	// refresh_design_update_then_revise_change, make the requested edits in this
@@ -23764,6 +23915,9 @@ type DesignUpdateWorkApplyingResponseBody struct {
 	InputDirectory *string `form:"input_directory,omitempty" json:"input_directory,omitempty" xml:"input_directory,omitempty"`
 	// Local JSON file with the person's exact accepted input.
 	AcceptedInputPath *string `form:"accepted_input_path,omitempty" json:"accepted_input_path,omitempty" xml:"accepted_input_path,omitempty"`
+	// For a proposal refresh, the exact project commit Highbay prepared for
+	// evaluation in the assigned source.
+	TargetCommit *string `form:"target_commit,omitempty" json:"target_commit,omitempty" xml:"target_commit,omitempty"`
 }
 
 // CP1AnalysisRequestBody is used to define fields on request body types.
@@ -24479,6 +24633,23 @@ type DesignChangeTargetExampleRequestBody struct {
 	FlowKey string `form:"flow_key" json:"flow_key" xml:"flow_key"`
 	// Key of the Example within the Flow.
 	ExampleKey string `form:"example_key" json:"example_key" xml:"example_key"`
+}
+
+// ProposalSourceRequestBody is used to define fields on request body types.
+type ProposalSourceRequestBody struct {
+	// Exact project commit the Architect will use.
+	ProjectCommit string `form:"project_commit" json:"project_commit" xml:"project_commit"`
+	// Exact additions and replacements in the proposal's design order. An empty
+	// list keeps the earlier designs the proposal already used.
+	EarlierRevisions []*ChangeRevisionRequestBody `form:"earlier_revisions" json:"earlier_revisions" xml:"earlier_revisions"`
+}
+
+// ChangeRevisionRequestBody is used to define fields on request body types.
+type ChangeRevisionRequestBody struct {
+	// Identifier of the Change Card.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 }
 
 // DesignTextOriginRequestBody is used to define fields on request body types.
@@ -32383,6 +32554,7 @@ type DesignUpdateEditResponseBody struct {
 	resolveExampleReview   *DesignUpdateEditResolveExampleReviewResponseBody
 	resolvePreservedReview *DesignUpdateEditResolvePreservedReviewResponseBody
 	restore                *DesignUpdateEditRestoreResponseBody
+	projectRefresh         *DesignUpdateEditProjectRefreshResponseBody
 	undo                   *DesignUpdateEditUndoResponseBody
 }
 
@@ -32406,6 +32578,8 @@ const (
 	DesignUpdateEditResponseBodyKindResolvePreservedReview DesignUpdateEditResponseBodyKind = "resolve_preserved_review"
 	// DesignUpdateEditResponseBodyKindRestore identifies the restore branch.
 	DesignUpdateEditResponseBodyKindRestore DesignUpdateEditResponseBodyKind = "restore"
+	// DesignUpdateEditResponseBodyKindProjectRefresh identifies the project_refresh branch.
+	DesignUpdateEditResponseBodyKindProjectRefresh DesignUpdateEditResponseBodyKind = "project_refresh"
 	// DesignUpdateEditResponseBodyKindUndo identifies the undo branch.
 	DesignUpdateEditResponseBodyKindUndo DesignUpdateEditResponseBodyKind = "undo"
 )
@@ -32607,6 +32781,30 @@ func (u *DesignUpdateEditResponseBody) SetRestore(v *DesignUpdateEditRestoreResp
 	}
 }
 
+// NewDesignUpdateEditResponseBodyProjectRefresh constructs DesignUpdateEditResponseBody with the project_refresh branch set.
+func NewDesignUpdateEditResponseBodyProjectRefresh(v *DesignUpdateEditProjectRefreshResponseBody) DesignUpdateEditResponseBody {
+	return DesignUpdateEditResponseBody{
+		kind:           DesignUpdateEditResponseBodyKindProjectRefresh,
+		projectRefresh: v,
+	}
+}
+
+// AsProjectRefresh returns the value when the project_refresh branch is selected.
+func (u DesignUpdateEditResponseBody) AsProjectRefresh() (_ *DesignUpdateEditProjectRefreshResponseBody, ok bool) {
+	if u.kind != DesignUpdateEditResponseBodyKindProjectRefresh {
+		return
+	}
+	return u.projectRefresh, true
+}
+
+// SetProjectRefresh selects the project_refresh branch and stores v.
+func (u *DesignUpdateEditResponseBody) SetProjectRefresh(v *DesignUpdateEditProjectRefreshResponseBody) {
+	*u = DesignUpdateEditResponseBody{
+		kind:           DesignUpdateEditResponseBodyKindProjectRefresh,
+		projectRefresh: v,
+	}
+}
+
 // NewDesignUpdateEditResponseBodyUndo constructs DesignUpdateEditResponseBody with the undo branch set.
 func NewDesignUpdateEditResponseBodyUndo(v *DesignUpdateEditUndoResponseBody) DesignUpdateEditResponseBody {
 	return DesignUpdateEditResponseBody{
@@ -32651,6 +32849,7 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			string(DesignUpdateEditResponseBodyKindResolveExampleReview),
 			string(DesignUpdateEditResponseBodyKindResolvePreservedReview),
 			string(DesignUpdateEditResponseBodyKindRestore),
+			string(DesignUpdateEditResponseBodyKindProjectRefresh),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
 	case DesignUpdateEditResponseBodyKindChangeRequest:
@@ -32693,6 +32892,11 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
 		}
 		return u.restore, nil
+	case DesignUpdateEditResponseBodyKindProjectRefresh:
+		if u.projectRefresh == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
+		}
+		return u.projectRefresh, nil
 	case DesignUpdateEditResponseBodyKindUndo:
 		if u.undo == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
@@ -32708,6 +32912,7 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			string(DesignUpdateEditResponseBodyKindResolveExampleReview),
 			string(DesignUpdateEditResponseBodyKindResolvePreservedReview),
 			string(DesignUpdateEditResponseBodyKindRestore),
+			string(DesignUpdateEditResponseBodyKindProjectRefresh),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
 	}
@@ -32816,6 +33021,12 @@ func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetRestore(v)
+	case string(DesignUpdateEditResponseBodyKindProjectRefresh):
+		var v *DesignUpdateEditProjectRefreshResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProjectRefresh(v)
 	case string(DesignUpdateEditResponseBodyKindUndo):
 		var v *DesignUpdateEditUndoResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -32835,6 +33046,7 @@ func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateEditResponseBodyKindResolveExampleReview),
 			string(DesignUpdateEditResponseBodyKindResolvePreservedReview),
 			string(DesignUpdateEditResponseBodyKindRestore),
+			string(DesignUpdateEditResponseBodyKindProjectRefresh),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
 	}
@@ -36558,6 +36770,188 @@ func (u *ProposalImportSourceResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(ProposalImportSourceResponseBodyKindSource),
 			string(ProposalImportSourceResponseBodyKindOmitted),
+		})
+	}
+	return nil
+}
+
+// ProposalRecoveryResponseBody holds exactly one of its branch values.
+type ProposalRecoveryResponseBody struct {
+	kind                   ProposalRecoveryResponseBodyKind
+	requestUpdatedProposal *ProposalRecoveryRequestUpdatedProposalResponseBody
+	restoreProposalSource  *ProposalRecoveryRestoreProposalSourceResponseBody
+}
+
+// ProposalRecoveryResponseBodyKind records which ProposalRecoveryResponseBody branch is selected.
+type ProposalRecoveryResponseBodyKind string
+
+const (
+	// ProposalRecoveryResponseBodyKindRequestUpdatedProposal identifies the request_updated_proposal branch.
+	ProposalRecoveryResponseBodyKindRequestUpdatedProposal ProposalRecoveryResponseBodyKind = "request_updated_proposal"
+	// ProposalRecoveryResponseBodyKindRestoreProposalSource identifies the restore_proposal_source branch.
+	ProposalRecoveryResponseBodyKindRestoreProposalSource ProposalRecoveryResponseBodyKind = "restore_proposal_source"
+)
+
+// Kind returns the selected branch.
+func (u ProposalRecoveryResponseBody) Kind() ProposalRecoveryResponseBodyKind {
+	return u.kind
+}
+
+// NewProposalRecoveryResponseBodyRequestUpdatedProposal constructs ProposalRecoveryResponseBody with the request_updated_proposal branch set.
+func NewProposalRecoveryResponseBodyRequestUpdatedProposal(v *ProposalRecoveryRequestUpdatedProposalResponseBody) ProposalRecoveryResponseBody {
+	return ProposalRecoveryResponseBody{
+		kind:                   ProposalRecoveryResponseBodyKindRequestUpdatedProposal,
+		requestUpdatedProposal: v,
+	}
+}
+
+// AsRequestUpdatedProposal returns the value when the request_updated_proposal branch is selected.
+func (u ProposalRecoveryResponseBody) AsRequestUpdatedProposal() (_ *ProposalRecoveryRequestUpdatedProposalResponseBody, ok bool) {
+	if u.kind != ProposalRecoveryResponseBodyKindRequestUpdatedProposal {
+		return
+	}
+	return u.requestUpdatedProposal, true
+}
+
+// SetRequestUpdatedProposal selects the request_updated_proposal branch and stores v.
+func (u *ProposalRecoveryResponseBody) SetRequestUpdatedProposal(v *ProposalRecoveryRequestUpdatedProposalResponseBody) {
+	*u = ProposalRecoveryResponseBody{
+		kind:                   ProposalRecoveryResponseBodyKindRequestUpdatedProposal,
+		requestUpdatedProposal: v,
+	}
+}
+
+// NewProposalRecoveryResponseBodyRestoreProposalSource constructs ProposalRecoveryResponseBody with the restore_proposal_source branch set.
+func NewProposalRecoveryResponseBodyRestoreProposalSource(v *ProposalRecoveryRestoreProposalSourceResponseBody) ProposalRecoveryResponseBody {
+	return ProposalRecoveryResponseBody{
+		kind:                  ProposalRecoveryResponseBodyKindRestoreProposalSource,
+		restoreProposalSource: v,
+	}
+}
+
+// AsRestoreProposalSource returns the value when the restore_proposal_source branch is selected.
+func (u ProposalRecoveryResponseBody) AsRestoreProposalSource() (_ *ProposalRecoveryRestoreProposalSourceResponseBody, ok bool) {
+	if u.kind != ProposalRecoveryResponseBodyKindRestoreProposalSource {
+		return
+	}
+	return u.restoreProposalSource, true
+}
+
+// SetRestoreProposalSource selects the restore_proposal_source branch and stores v.
+func (u *ProposalRecoveryResponseBody) SetRestoreProposalSource(v *ProposalRecoveryRestoreProposalSourceResponseBody) {
+	*u = ProposalRecoveryResponseBody{
+		kind:                  ProposalRecoveryResponseBodyKindRestoreProposalSource,
+		restoreProposalSource: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ProposalRecoveryResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ProposalRecoveryResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(ProposalRecoveryResponseBodyKindRequestUpdatedProposal),
+			string(ProposalRecoveryResponseBodyKindRestoreProposalSource),
+		})
+	case ProposalRecoveryResponseBodyKindRequestUpdatedProposal:
+		if u.requestUpdatedProposal == nil {
+			return nil, goa.MissingFieldError("value", "ProposalRecoveryResponseBody")
+		}
+		return u.requestUpdatedProposal, nil
+	case ProposalRecoveryResponseBodyKindRestoreProposalSource:
+		if u.restoreProposalSource == nil {
+			return nil, goa.MissingFieldError("value", "ProposalRecoveryResponseBody")
+		}
+		return u.restoreProposalSource, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(ProposalRecoveryResponseBodyKindRequestUpdatedProposal),
+			string(ProposalRecoveryResponseBodyKindRestoreProposalSource),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ProposalRecoveryResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ProposalRecoveryResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ProposalRecoveryResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ProposalRecoveryResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ProposalRecoveryResponseBodyKindRequestUpdatedProposal):
+		var v *ProposalRecoveryRequestUpdatedProposalResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRequestUpdatedProposal(v)
+	case string(ProposalRecoveryResponseBodyKindRestoreProposalSource):
+		var v *ProposalRecoveryRestoreProposalSourceResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRestoreProposalSource(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "ProposalRecoveryResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(ProposalRecoveryResponseBodyKindRequestUpdatedProposal),
+			string(ProposalRecoveryResponseBodyKindRestoreProposalSource),
 		})
 	}
 	return nil
@@ -48755,6 +49149,20 @@ func NewSubmitDesignChangeRequestRequestBody(p *highbay.SubmitDesignChangeReques
 	}
 	if p.Subject != nil {
 		body.Subject = marshalHighbayDesignChangeSubjectToDesignChangeSubjectRequestBody(p.Subject)
+	}
+	return body
+}
+
+// NewRequestProposalRefreshRequestBody builds the HTTP request body from the
+// payload of the "request_proposal_refresh" endpoint of the "highbay" service.
+func NewRequestProposalRefreshRequestBody(p *highbay.RequestProposalRefreshPayload) *RequestProposalRefreshRequestBody {
+	body := &RequestProposalRefreshRequestBody{
+		RequestRevision: p.RequestRevision,
+		Instructions:    p.Instructions,
+		IdempotencyKey:  p.IdempotencyKey,
+	}
+	if p.Source != nil {
+		body.Source = marshalHighbayProposalSourceToProposalSourceRequestBody(p.Source)
 	}
 	return body
 }
@@ -63226,6 +63634,28 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 			v.DependencyChanges = u
 		}
 	}
+	if body.ProposalRecovery != nil {
+		switch string(body.ProposalRecovery.Kind()) {
+		case "request_updated_proposal":
+			actual, _ := body.ProposalRecovery.AsRequestUpdatedProposal()
+			var obj *highbay.ProposalRecoveryBranchRequestUpdatedProposal
+			if actual != nil {
+				obj = unmarshalProposalRecoveryRequestUpdatedProposalResponseBodyToHighbayProposalRecoveryRequestUpdatedProposal(actual)
+			}
+			u := v.ProposalRecovery
+			u.SetRequestUpdatedProposal((*highbay.ProposalRecoveryBranchRequestUpdatedProposal)(obj))
+			v.ProposalRecovery = u
+		case "restore_proposal_source":
+			actual, _ := body.ProposalRecovery.AsRestoreProposalSource()
+			var obj *highbay.ProposalRecoveryBranchRestoreProposalSource
+			if actual != nil {
+				obj = unmarshalProposalRecoveryRestoreProposalSourceResponseBodyToHighbayProposalRecoveryRestoreProposalSource(actual)
+			}
+			u := v.ProposalRecovery
+			u.SetRestoreProposalSource((*highbay.ProposalRecoveryBranchRestoreProposalSource)(obj))
+			v.ProposalRecovery = u
+		}
+	}
 	if body.ProposalArchitecture != nil {
 		v.ProposalArchitecture = unmarshalProposalArchitectureResponseBodyToHighbayProposalArchitecture(body.ProposalArchitecture)
 	}
@@ -63637,6 +64067,15 @@ func NewChangeDesignAnswerDesignUpdateOK(body *ChangeDesignAnswerResponseBody) *
 		}
 		u := v.Input
 		u.SetRestore((*highbay.DesignUpdateEditBranchRestore)(obj))
+		v.Input = u
+	case "project_refresh":
+		actual, _ := body.Input.AsProjectRefresh()
+		var obj *highbay.DesignUpdateEditBranchProjectRefresh
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditProjectRefreshResponseBodyToHighbayDesignUpdateEditProjectRefresh(actual)
+		}
+		u := v.Input
+		u.SetProjectRefresh((*highbay.DesignUpdateEditBranchProjectRefresh)(obj))
 		v.Input = u
 	case "undo":
 		actual, _ := body.Input.AsUndo()
@@ -64462,6 +64901,15 @@ func NewSubmitDesignChangeRequestDesignUpdateAccepted(body *SubmitDesignChangeRe
 		u := v.Input
 		u.SetRestore((*highbay.DesignUpdateEditBranchRestore)(obj))
 		v.Input = u
+	case "project_refresh":
+		actual, _ := body.Input.AsProjectRefresh()
+		var obj *highbay.DesignUpdateEditBranchProjectRefresh
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditProjectRefreshResponseBodyToHighbayDesignUpdateEditProjectRefresh(actual)
+		}
+		u := v.Input
+		u.SetProjectRefresh((*highbay.DesignUpdateEditBranchProjectRefresh)(obj))
+		v.Input = u
 	case "undo":
 		actual, _ := body.Input.AsUndo()
 		var obj *highbay.DesignUpdateEditBranchUndo
@@ -64592,6 +65040,230 @@ func NewSubmitDesignChangeRequestForbidden(body *SubmitDesignChangeRequestForbid
 	return v
 }
 
+// NewRequestProposalRefreshDesignUpdateAccepted builds a "highbay" service
+// "request_proposal_refresh" endpoint result from a HTTP "Accepted" response.
+func NewRequestProposalRefreshDesignUpdateAccepted(body *RequestProposalRefreshResponseBody) *highbay.DesignUpdate {
+	v := &highbay.DesignUpdate{
+		UpdateID:   *body.UpdateID,
+		AcceptedAt: *body.AcceptedAt,
+		Source:     *body.Source,
+	}
+	v.Base = unmarshalDesignTextOriginResponseBodyToHighbayDesignTextOrigin(body.Base)
+	if body.Reply != nil {
+		v.Reply = unmarshalDesignAnswerResponseBodyToHighbayDesignAnswer(body.Reply)
+	}
+	switch string(body.Input.Kind()) {
+	case "change_request":
+		actual, _ := body.Input.AsChangeRequest()
+		var obj *highbay.DesignUpdateEditBranchChangeRequest
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditChangeRequestResponseBodyToHighbayDesignUpdateEditChangeRequest(actual)
+		}
+		u := v.Input
+		u.SetChangeRequest((*highbay.DesignUpdateEditBranchChangeRequest)(obj))
+		v.Input = u
+	case "document_edit":
+		actual, _ := body.Input.AsDocumentEdit()
+		var obj *highbay.DesignUpdateEditBranchDocumentEdit
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditDocumentEditResponseBodyToHighbayDesignUpdateEditDocumentEdit(actual)
+		}
+		u := v.Input
+		u.SetDocumentEdit((*highbay.DesignUpdateEditBranchDocumentEdit)(obj))
+		v.Input = u
+	case "answer":
+		actual, _ := body.Input.AsAnswer()
+		var obj *highbay.DesignUpdateEditBranchAnswer
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditAnswerResponseBodyToHighbayDesignUpdateEditAnswer(actual)
+		}
+		u := v.Input
+		u.SetAnswer((*highbay.DesignUpdateEditBranchAnswer)(obj))
+		v.Input = u
+	case "resolve_removal":
+		actual, _ := body.Input.AsResolveRemoval()
+		var obj *highbay.DesignUpdateEditBranchResolveRemoval
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditResolveRemovalResponseBodyToHighbayDesignUpdateEditResolveRemoval(actual)
+		}
+		u := v.Input
+		u.SetResolveRemoval((*highbay.DesignUpdateEditBranchResolveRemoval)(obj))
+		v.Input = u
+	case "resolve_question_answer":
+		actual, _ := body.Input.AsResolveQuestionAnswer()
+		var obj *highbay.DesignUpdateEditBranchResolveQuestionAnswer
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditResolveQuestionAnswerResponseBodyToHighbayDesignUpdateEditResolveQuestionAnswer(actual)
+		}
+		u := v.Input
+		u.SetResolveQuestionAnswer((*highbay.DesignUpdateEditBranchResolveQuestionAnswer)(obj))
+		v.Input = u
+	case "resolve_example_review":
+		actual, _ := body.Input.AsResolveExampleReview()
+		var obj *highbay.DesignUpdateEditBranchResolveExampleReview
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditResolveExampleReviewResponseBodyToHighbayDesignUpdateEditResolveExampleReview(actual)
+		}
+		u := v.Input
+		u.SetResolveExampleReview((*highbay.DesignUpdateEditBranchResolveExampleReview)(obj))
+		v.Input = u
+	case "resolve_preserved_review":
+		actual, _ := body.Input.AsResolvePreservedReview()
+		var obj *highbay.DesignUpdateEditBranchResolvePreservedReview
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditResolvePreservedReviewResponseBodyToHighbayDesignUpdateEditResolvePreservedReview(actual)
+		}
+		u := v.Input
+		u.SetResolvePreservedReview((*highbay.DesignUpdateEditBranchResolvePreservedReview)(obj))
+		v.Input = u
+	case "restore":
+		actual, _ := body.Input.AsRestore()
+		var obj *highbay.DesignUpdateEditBranchRestore
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditRestoreResponseBodyToHighbayDesignUpdateEditRestore(actual)
+		}
+		u := v.Input
+		u.SetRestore((*highbay.DesignUpdateEditBranchRestore)(obj))
+		v.Input = u
+	case "project_refresh":
+		actual, _ := body.Input.AsProjectRefresh()
+		var obj *highbay.DesignUpdateEditBranchProjectRefresh
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditProjectRefreshResponseBodyToHighbayDesignUpdateEditProjectRefresh(actual)
+		}
+		u := v.Input
+		u.SetProjectRefresh((*highbay.DesignUpdateEditBranchProjectRefresh)(obj))
+		v.Input = u
+	case "undo":
+		actual, _ := body.Input.AsUndo()
+		var obj *highbay.DesignUpdateEditBranchUndo
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditUndoResponseBodyToHighbayDesignUpdateEditUndo(actual)
+		}
+		u := v.Input
+		u.SetUndo((*highbay.DesignUpdateEditBranchUndo)(obj))
+		v.Input = u
+	}
+	switch string(body.Status.Kind()) {
+	case "pending":
+		actual, _ := body.Status.AsPending()
+		var obj *highbay.DesignUpdatePending
+		if actual != nil {
+			obj = unmarshalDesignUpdatePendingResponseBodyToHighbayDesignUpdatePending(actual)
+		}
+		u := v.Status
+		u.SetPending((*highbay.DesignUpdatePending)(obj))
+		v.Status = u
+	case "applying":
+		actual, _ := body.Status.AsApplying()
+		var obj *highbay.DesignUpdateApplying
+		if actual != nil {
+			obj = unmarshalDesignUpdateApplyingResponseBodyToHighbayDesignUpdateApplying(actual)
+		}
+		u := v.Status
+		u.SetApplying((*highbay.DesignUpdateApplying)(obj))
+		v.Status = u
+	case "needs_attention":
+		actual, _ := body.Status.AsNeedsAttention()
+		var obj *highbay.DesignUpdateAttention
+		if actual != nil {
+			obj = unmarshalDesignUpdateAttentionResponseBodyToHighbayDesignUpdateAttention(actual)
+		}
+		u := v.Status
+		u.SetNeedsAttention((*highbay.DesignUpdateAttention)(obj))
+		v.Status = u
+	case "applied":
+		actual, _ := body.Status.AsApplied()
+		var obj *highbay.DesignUpdateStateBranchApplied
+		if actual != nil {
+			obj = unmarshalDesignUpdateStateAppliedResponseBodyToHighbayDesignUpdateStateApplied(actual)
+		}
+		u := v.Status
+		u.SetApplied((*highbay.DesignUpdateStateBranchApplied)(obj))
+		v.Status = u
+	case "not_applied":
+		actual, _ := body.Status.AsNotApplied()
+		var obj *highbay.DesignUpdateNotApplied
+		if actual != nil {
+			obj = unmarshalDesignUpdateNotAppliedResponseBodyToHighbayDesignUpdateNotApplied(actual)
+		}
+		u := v.Status
+		u.SetNotApplied((*highbay.DesignUpdateNotApplied)(obj))
+		v.Status = u
+	case "cancelled":
+		actual, _ := body.Status.AsCancelled()
+		var obj *highbay.DesignUpdateCancelled
+		if actual != nil {
+			obj = unmarshalDesignUpdateCancelledResponseBodyToHighbayDesignUpdateCancelled(actual)
+		}
+		u := v.Status
+		u.SetCancelled((*highbay.DesignUpdateCancelled)(obj))
+		v.Status = u
+	}
+
+	return v
+}
+
+// NewRequestProposalRefreshNotFound builds a highbay service
+// request_proposal_refresh endpoint not_found error.
+func NewRequestProposalRefreshNotFound(body *RequestProposalRefreshNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRequestProposalRefreshConflict builds a highbay service
+// request_proposal_refresh endpoint conflict error.
+func NewRequestProposalRefreshConflict(body *RequestProposalRefreshConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRequestProposalRefreshUnprocessable builds a highbay service
+// request_proposal_refresh endpoint unprocessable error.
+func NewRequestProposalRefreshUnprocessable(body *RequestProposalRefreshUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewRequestProposalRefreshForbidden builds a highbay service
+// request_proposal_refresh endpoint forbidden error.
+func NewRequestProposalRefreshForbidden(body *RequestProposalRefreshForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewSubmitDesignUpdateDesignUpdateAccepted builds a "highbay" service
 // "submit_design_update" endpoint result from a HTTP "Accepted" response.
 func NewSubmitDesignUpdateDesignUpdateAccepted(body *SubmitDesignUpdateResponseBody) *highbay.DesignUpdate {
@@ -64676,6 +65348,15 @@ func NewSubmitDesignUpdateDesignUpdateAccepted(body *SubmitDesignUpdateResponseB
 		}
 		u := v.Input
 		u.SetRestore((*highbay.DesignUpdateEditBranchRestore)(obj))
+		v.Input = u
+	case "project_refresh":
+		actual, _ := body.Input.AsProjectRefresh()
+		var obj *highbay.DesignUpdateEditBranchProjectRefresh
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditProjectRefreshResponseBodyToHighbayDesignUpdateEditProjectRefresh(actual)
+		}
+		u := v.Input
+		u.SetProjectRefresh((*highbay.DesignUpdateEditBranchProjectRefresh)(obj))
 		v.Input = u
 	case "undo":
 		actual, _ := body.Input.AsUndo()
@@ -64963,6 +65644,15 @@ func NewCancelDesignUpdateDesignUpdateOK(body *CancelDesignUpdateResponseBody) *
 		u := v.Input
 		u.SetRestore((*highbay.DesignUpdateEditBranchRestore)(obj))
 		v.Input = u
+	case "project_refresh":
+		actual, _ := body.Input.AsProjectRefresh()
+		var obj *highbay.DesignUpdateEditBranchProjectRefresh
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditProjectRefreshResponseBodyToHighbayDesignUpdateEditProjectRefresh(actual)
+		}
+		u := v.Input
+		u.SetProjectRefresh((*highbay.DesignUpdateEditBranchProjectRefresh)(obj))
+		v.Input = u
 	case "undo":
 		actual, _ := body.Input.AsUndo()
 		var obj *highbay.DesignUpdateEditBranchUndo
@@ -65177,6 +65867,15 @@ func NewResolveDesignUpdateDesignUpdateOK(body *ResolveDesignUpdateResponseBody)
 		}
 		u := v.Input
 		u.SetRestore((*highbay.DesignUpdateEditBranchRestore)(obj))
+		v.Input = u
+	case "project_refresh":
+		actual, _ := body.Input.AsProjectRefresh()
+		var obj *highbay.DesignUpdateEditBranchProjectRefresh
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditProjectRefreshResponseBodyToHighbayDesignUpdateEditProjectRefresh(actual)
+		}
+		u := v.Input
+		u.SetProjectRefresh((*highbay.DesignUpdateEditBranchProjectRefresh)(obj))
 		v.Input = u
 	case "undo":
 		actual, _ := body.Input.AsUndo()
@@ -65393,6 +66092,15 @@ func NewUndoDesignUpdateDesignUpdateAccepted(body *UndoDesignUpdateResponseBody)
 		u := v.Input
 		u.SetRestore((*highbay.DesignUpdateEditBranchRestore)(obj))
 		v.Input = u
+	case "project_refresh":
+		actual, _ := body.Input.AsProjectRefresh()
+		var obj *highbay.DesignUpdateEditBranchProjectRefresh
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditProjectRefreshResponseBodyToHighbayDesignUpdateEditProjectRefresh(actual)
+		}
+		u := v.Input
+		u.SetProjectRefresh((*highbay.DesignUpdateEditBranchProjectRefresh)(obj))
+		v.Input = u
 	case "undo":
 		actual, _ := body.Input.AsUndo()
 		var obj *highbay.DesignUpdateEditBranchUndo
@@ -65607,6 +66315,15 @@ func NewRestoreDesignRevisionDesignUpdateAccepted(body *RestoreDesignRevisionRes
 		}
 		u := v.Input
 		u.SetRestore((*highbay.DesignUpdateEditBranchRestore)(obj))
+		v.Input = u
+	case "project_refresh":
+		actual, _ := body.Input.AsProjectRefresh()
+		var obj *highbay.DesignUpdateEditBranchProjectRefresh
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditProjectRefreshResponseBodyToHighbayDesignUpdateEditProjectRefresh(actual)
+		}
+		u := v.Input
+		u.SetProjectRefresh((*highbay.DesignUpdateEditBranchProjectRefresh)(obj))
 		v.Input = u
 	case "undo":
 		actual, _ := body.Input.AsUndo()
@@ -72820,6 +73537,30 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 		}
 
 	}
+	if body.ProposalRecovery != nil {
+
+		if err2 := body.ProposalRecovery.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.ProposalRecovery.Kind()) {
+			case "request_updated_proposal":
+				actual, _ := body.ProposalRecovery.AsRequestUpdatedProposal()
+				if actual != nil {
+					if err2 := validateProposalRecoveryRequestUpdatedProposalResponseBody(actual, "body.proposal_recovery.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "restore_proposal_source":
+				actual, _ := body.ProposalRecovery.AsRestoreProposalSource()
+				if actual != nil {
+					if err2 := validateProposalRecoveryRestoreProposalSourceResponseBody(actual, "body.proposal_recovery.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
 	if body.ProposalArchitecture != nil {
 		if err2 := validateProposalArchitectureResponseBody(body.ProposalArchitecture, "body.proposal_architecture"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -73074,6 +73815,13 @@ func ValidateChangeDesignAnswerResponseBody(body *ChangeDesignAnswerResponseBody
 				actual, _ := body.Input.AsRestore()
 				if actual != nil {
 					if err2 := validateDesignUpdateEditRestoreResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "project_refresh":
+				actual, _ := body.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditProjectRefreshResponseBody(actual, "body.input.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -73458,6 +74206,159 @@ func ValidateSubmitDesignChangeRequestResponseBody(body *SubmitDesignChangeReque
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "project_refresh":
+				actual, _ := body.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditProjectRefreshResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "undo":
+				actual, _ := body.Input.AsUndo()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditUndoResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.Status != nil {
+
+		if err2 := body.Status.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Status.Kind()) {
+			case "needs_attention":
+				actual, _ := body.Status.AsNeedsAttention()
+				if actual != nil {
+					if err2 := validateDesignUpdateAttentionResponseBody(actual, "body.status.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "applied":
+				actual, _ := body.Status.AsApplied()
+				if actual != nil {
+					if err2 := validateDesignUpdateStateAppliedResponseBody(actual, "body.status.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateRequestProposalRefreshResponseBody runs the validations defined on
+// RequestProposalRefreshResponseBody
+func ValidateRequestProposalRefreshResponseBody(body *RequestProposalRefreshResponseBody) (err error) {
+	if body.UpdateID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
+	}
+	if body.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Base == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base", "body"))
+	}
+	if body.Input == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	if body.Source != nil {
+		if !(*body.Source == "document" || *body.Source == "outside_file" || *body.Source == "answer" || *body.Source == "restore" || *body.Source == "undo" || *body.Source == "request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *body.Source, []any{"document", "outside_file", "answer", "restore", "undo", "request"}))
+		}
+	}
+	if body.Base != nil {
+		if err2 := validateDesignTextOriginResponseBody(body.Base, "body.base"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Reply != nil {
+		if err2 := validateDesignAnswerResponseBody(body.Reply, "body.reply"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Input != nil {
+
+		if err2 := body.Input.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Input.Kind()) {
+			case "change_request":
+				actual, _ := body.Input.AsChangeRequest()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditChangeRequestResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "document_edit":
+				actual, _ := body.Input.AsDocumentEdit()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditDocumentEditResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "answer":
+				actual, _ := body.Input.AsAnswer()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditAnswerResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "resolve_removal":
+				actual, _ := body.Input.AsResolveRemoval()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditResolveRemovalResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "resolve_question_answer":
+				actual, _ := body.Input.AsResolveQuestionAnswer()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditResolveQuestionAnswerResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "resolve_example_review":
+				actual, _ := body.Input.AsResolveExampleReview()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditResolveExampleReviewResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "resolve_preserved_review":
+				actual, _ := body.Input.AsResolvePreservedReview()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditResolvePreservedReviewResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "restore":
+				actual, _ := body.Input.AsRestore()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditRestoreResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "project_refresh":
+				actual, _ := body.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditProjectRefreshResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "undo":
 				actual, _ := body.Input.AsUndo()
 				if actual != nil {
@@ -73594,6 +74495,13 @@ func ValidateSubmitDesignUpdateResponseBody(body *SubmitDesignUpdateResponseBody
 				actual, _ := body.Input.AsRestore()
 				if actual != nil {
 					if err2 := validateDesignUpdateEditRestoreResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "project_refresh":
+				actual, _ := body.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditProjectRefreshResponseBody(actual, "body.input.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -73753,6 +74661,13 @@ func ValidateCancelDesignUpdateResponseBody(body *CancelDesignUpdateResponseBody
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "project_refresh":
+				actual, _ := body.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditProjectRefreshResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "undo":
 				actual, _ := body.Input.AsUndo()
 				if actual != nil {
@@ -73889,6 +74804,13 @@ func ValidateResolveDesignUpdateResponseBody(body *ResolveDesignUpdateResponseBo
 				actual, _ := body.Input.AsRestore()
 				if actual != nil {
 					if err2 := validateDesignUpdateEditRestoreResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "project_refresh":
+				actual, _ := body.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditProjectRefreshResponseBody(actual, "body.input.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -74031,6 +74953,13 @@ func ValidateUndoDesignUpdateResponseBody(body *UndoDesignUpdateResponseBody) (e
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "project_refresh":
+				actual, _ := body.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditProjectRefreshResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "undo":
 				actual, _ := body.Input.AsUndo()
 				if actual != nil {
@@ -74167,6 +75096,13 @@ func ValidateRestoreDesignRevisionResponseBody(body *RestoreDesignRevisionRespon
 				actual, _ := body.Input.AsRestore()
 				if actual != nil {
 					if err2 := validateDesignUpdateEditRestoreResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "project_refresh":
+				actual, _ := body.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditProjectRefreshResponseBody(actual, "body.input.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -90517,6 +91453,102 @@ func ValidateSubmitDesignChangeRequestForbiddenResponseBody(body *SubmitDesignCh
 	return
 }
 
+// ValidateRequestProposalRefreshNotFoundResponseBody runs the validations
+// defined on RequestProposalRefreshNotFoundResponseBody
+func ValidateRequestProposalRefreshNotFoundResponseBody(body *RequestProposalRefreshNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRequestProposalRefreshConflictResponseBody runs the validations
+// defined on RequestProposalRefreshConflictResponseBody
+func ValidateRequestProposalRefreshConflictResponseBody(body *RequestProposalRefreshConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRequestProposalRefreshUnprocessableResponseBody runs the validations
+// defined on RequestProposalRefreshUnprocessableResponseBody
+func ValidateRequestProposalRefreshUnprocessableResponseBody(body *RequestProposalRefreshUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateRequestProposalRefreshForbiddenResponseBody runs the validations
+// defined on RequestProposalRefreshForbiddenResponseBody
+func ValidateRequestProposalRefreshForbiddenResponseBody(body *RequestProposalRefreshForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateSubmitDesignUpdateNotFoundResponseBody runs the validations defined
 // on SubmitDesignUpdateNotFoundResponseBody
 func ValidateSubmitDesignUpdateNotFoundResponseBody(body *SubmitDesignUpdateNotFoundResponseBody) (err error) {
@@ -93076,6 +94108,13 @@ func ValidateDesignUpdateResponseBody(body *DesignUpdateResponseBody) (err error
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "project_refresh":
+				actual, _ := body.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditProjectRefreshResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "undo":
 				actual, _ := body.Input.AsUndo()
 				if actual != nil {
@@ -93212,6 +94251,13 @@ func validateDesignUpdateResponseBody(body *DesignUpdateResponseBody, path strin
 				actual, _ := body.Input.AsRestore()
 				if actual != nil {
 					if err2 := validateDesignUpdateEditRestoreResponseBody(actual, path+".input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "project_refresh":
+				actual, _ := body.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditProjectRefreshResponseBody(actual, path+".input.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -94118,6 +95164,101 @@ func ValidateDesignUpdateEditRestoreResponseBody(body *DesignUpdateEditRestoreRe
 func validateDesignUpdateEditRestoreResponseBody(body *DesignUpdateEditRestoreResponseBody, path string) (err error) {
 	if body.TargetRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target_revision", path))
+	}
+	return
+}
+
+// ValidateDesignUpdateEditProjectRefreshResponseBody runs the validations
+// defined on DesignUpdateEditProject_refresh
+func ValidateDesignUpdateEditProjectRefreshResponseBody(body *DesignUpdateEditProjectRefreshResponseBody) (err error) {
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if body.Source != nil {
+		if err2 := validateProposalSourceResponseBody(body.Source, "body.source"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Instructions != nil {
+		if utf8.RuneCountInString(*body.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *body.Instructions, utf8.RuneCountInString(*body.Instructions), 3500, false))
+		}
+	}
+	return
+}
+
+// validateDesignUpdateEditProjectRefreshResponseBody checks
+// DesignUpdateEditProject_refresh and reports errors using the path supplied
+// by its caller
+func validateDesignUpdateEditProjectRefreshResponseBody(body *DesignUpdateEditProjectRefreshResponseBody, path string) (err error) {
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", path))
+	}
+	if body.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", path))
+	}
+	if body.Source != nil {
+		if err2 := validateProposalSourceResponseBody(body.Source, path+".source"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Instructions != nil {
+		if utf8.RuneCountInString(*body.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".instructions", *body.Instructions, utf8.RuneCountInString(*body.Instructions), 3500, false))
+		}
+	}
+	return
+}
+
+// ValidateProposalSourceResponseBody runs the validations defined on
+// ProposalSource
+func ValidateProposalSourceResponseBody(body *ProposalSourceResponseBody) (err error) {
+	if body.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if body.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if body.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", *body.ProjectCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateChangeRevisionResponseBody(e, "body.earlier_revisions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateProposalSourceResponseBody checks ProposalSource and reports errors
+// using the path supplied by its caller
+func validateProposalSourceResponseBody(body *ProposalSourceResponseBody, path string) (err error) {
+	if body.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", path))
+	}
+	if body.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", path))
+	}
+	if body.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".project_commit", *body.ProjectCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateChangeRevisionResponseBody(e, path+".earlier_revisions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return
 }
@@ -99983,8 +101124,8 @@ func ValidateWorkspaceDesignUpdateActivityResponseBody(body *WorkspaceDesignUpda
 		}
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "change_request" || *body.Kind == "document_edit" || *body.Kind == "answer" || *body.Kind == "resolve_removal" || *body.Kind == "resolve_question_answer" || *body.Kind == "resolve_example_review" || *body.Kind == "resolve_preserved_review" || *body.Kind == "restore" || *body.Kind == "undo") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"change_request", "document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "undo"}))
+		if !(*body.Kind == "change_request" || *body.Kind == "document_edit" || *body.Kind == "answer" || *body.Kind == "resolve_removal" || *body.Kind == "resolve_question_answer" || *body.Kind == "resolve_example_review" || *body.Kind == "resolve_preserved_review" || *body.Kind == "restore" || *body.Kind == "project_refresh" || *body.Kind == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"change_request", "document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "project_refresh", "undo"}))
 		}
 	}
 	if body.Phase != nil {
@@ -100025,8 +101166,8 @@ func validateWorkspaceDesignUpdateActivityResponseBody(body *WorkspaceDesignUpda
 		}
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "change_request" || *body.Kind == "document_edit" || *body.Kind == "answer" || *body.Kind == "resolve_removal" || *body.Kind == "resolve_question_answer" || *body.Kind == "resolve_example_review" || *body.Kind == "resolve_preserved_review" || *body.Kind == "restore" || *body.Kind == "undo") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"change_request", "document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "undo"}))
+		if !(*body.Kind == "change_request" || *body.Kind == "document_edit" || *body.Kind == "answer" || *body.Kind == "resolve_removal" || *body.Kind == "resolve_question_answer" || *body.Kind == "resolve_example_review" || *body.Kind == "resolve_preserved_review" || *body.Kind == "restore" || *body.Kind == "project_refresh" || *body.Kind == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"change_request", "document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "project_refresh", "undo"}))
 		}
 	}
 	if body.Phase != nil {
@@ -113732,6 +114873,90 @@ func validateUnavailableDependencyComparisonResponseBody(body *UnavailableDepend
 	return
 }
 
+// ValidateProposalRecoveryRequestUpdatedProposalResponseBody runs the
+// validations defined on ProposalRecoveryRequest_updated_proposal
+func ValidateProposalRecoveryRequestUpdatedProposalResponseBody(body *ProposalRecoveryRequestUpdatedProposalResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+	}
+	if body.Source != nil {
+		if err2 := validateProposalSourceResponseBody(body.Source, "body.source"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateProposalRecoveryRequestUpdatedProposalResponseBody checks
+// ProposalRecoveryRequest_updated_proposal and reports errors using the path
+// supplied by its caller
+func validateProposalRecoveryRequestUpdatedProposalResponseBody(body *ProposalRecoveryRequestUpdatedProposalResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", path))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+	}
+	if body.Source != nil {
+		if err2 := validateProposalSourceResponseBody(body.Source, path+".source"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateProposalRecoveryRestoreProposalSourceResponseBody runs the
+// validations defined on ProposalRecoveryRestore_proposal_source
+func ValidateProposalRecoveryRestoreProposalSourceResponseBody(body *ProposalRecoveryRestoreProposalSourceResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+	}
+	if body.RelatedRevision != nil {
+		if err2 := validateChangeRevisionResponseBody(body.RelatedRevision, "body.related_revision"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateProposalRecoveryRestoreProposalSourceResponseBody checks
+// ProposalRecoveryRestore_proposal_source and reports errors using the path
+// supplied by its caller
+func validateProposalRecoveryRestoreProposalSourceResponseBody(body *ProposalRecoveryRestoreProposalSourceResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+	}
+	if body.RelatedRevision != nil {
+		if err2 := validateChangeRevisionResponseBody(body.RelatedRevision, path+".related_revision"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateProposalArchitectureResponseBody runs the validations defined on
 // ProposalArchitecture
 func ValidateProposalArchitectureResponseBody(body *ProposalArchitectureResponseBody) (err error) {
@@ -116770,6 +117995,9 @@ func ValidateDesignUpdateWorkApplyingResponseBody(body *DesignUpdateWorkApplying
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *body.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change"}))
 		}
 	}
+	if body.TargetCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_commit", *body.TargetCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
 	return
 }
 
@@ -116795,6 +118023,9 @@ func validateDesignUpdateWorkApplyingResponseBody(body *DesignUpdateWorkApplying
 		if !(*body.ApplyWith == "revise_change" || *body.ApplyWith == "refresh_story_then_revise_change" || *body.ApplyWith == "refresh_design_update_then_revise_change") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".apply_with", *body.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change"}))
 		}
+	}
+	if body.TargetCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_commit", *body.TargetCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -119312,6 +120543,72 @@ func validateDesignChangeTargetExampleRequestBody(body *DesignChangeTargetExampl
 	if utf8.RuneCountInString(body.ExampleKey) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".example_key", body.ExampleKey, utf8.RuneCountInString(body.ExampleKey), 1, true))
 	}
+	return
+}
+
+// ValidateProposalSourceRequestBody runs the validations defined on
+// ProposalSource
+func ValidateProposalSourceRequestBody(body *ProposalSourceRequestBody) (err error) {
+	if body.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", body.ProjectCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	for _, e := range body.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateChangeRevisionRequestBody(e, "body.earlier_revisions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateProposalSourceRequestBody checks ProposalSource and reports errors
+// using the path supplied by its caller
+func validateProposalSourceRequestBody(body *ProposalSourceRequestBody, path string) (err error) {
+	if body.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", path))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".project_commit", body.ProjectCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	for _, e := range body.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateChangeRevisionRequestBody(e, path+".earlier_revisions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateChangeRevisionRequestBody runs the validations defined on
+// ChangeRevision
+func ValidateChangeRevisionRequestBody(body *ChangeRevisionRequestBody) (err error) {
+	if utf8.RuneCountInString(body.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
+	}
+	if utf8.RuneCountInString(body.ChangeID) > 128 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 128, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+	return
+}
+
+// validateChangeRevisionRequestBody checks ChangeRevision and reports errors
+// using the path supplied by its caller
+func validateChangeRevisionRequestBody(body *ChangeRevisionRequestBody, path string) (err error) {
+	if utf8.RuneCountInString(body.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
+	}
+	if utf8.RuneCountInString(body.ChangeID) > 128 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 128, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
 	return
 }
 

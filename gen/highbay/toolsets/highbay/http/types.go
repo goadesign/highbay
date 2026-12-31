@@ -3709,6 +3709,17 @@ type (
 		// Full accepted Markdown, including an outside edit to a generated block.
 		Markdown *string `json:"markdown"`
 	}
+	// DesignUpdateEditProjectRefreshTransport is the internal JSON transport type for DesignUpdateEditProjectRefreshTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateEditProjectRefreshTransport struct {
+		// Exact source the owner selected for evaluation.
+		Source *ProposalSourceTransport `json:"source"`
+		// The owner's exact additional instructions for the Architect. Empty when the
+		// selected source describes the entire request.
+		Instructions *string `json:"instructions"`
+	}
 	// DesignUpdateEditResolveExampleReviewTransport is the internal JSON transport type for DesignUpdateEditResolveExampleReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3862,11 +3873,11 @@ type (
 		UpdateID *string `json:"update_id"`
 		// Current revision on which to prepare the result.
 		RequestRevision *string `json:"request_revision"`
-		// How the Architect publishes this update. Design change requests and
-		// evaluated updates to a separate drawing review use refresh_design_update on
-		// the assigned source. Other updates use refresh_story first when they affect
-		// the evaluated design. With either refresh, pass its succeeded op_id to
-		// revise_change.
+		// How the Architect publishes this update. Design change requests, proposal
+		// refreshes and evaluated updates to a separate drawing review use
+		// refresh_design_update on the assigned source. Other updates use
+		// refresh_story first when they affect the evaluated design. With either
+		// refresh, pass its succeeded op_id to revise_change.
 		ApplyWith *string `json:"apply_with"`
 		// Local, private source folder. When apply_with is
 		// refresh_design_update_then_revise_change, make the requested edits in this
@@ -3876,6 +3887,9 @@ type (
 		InputDirectory *string `json:"input_directory"`
 		// Local JSON file with the person's exact accepted input.
 		AcceptedInputPath *string `json:"accepted_input_path"`
+		// For a proposal refresh, the exact project commit Highbay prepared for
+		// evaluation in the assigned source.
+		TargetCommit *RepositoryCommitTransport `json:"target_commit,omitempty"`
 	}
 	// DesignUpdatesTransport is the internal JSON transport type for DesignUpdatesTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4490,6 +4504,17 @@ type (
 		// Where the verification tests came from: evaluator when using the operator's
 		// stored evaluator, or written_tests with their commit and a notice.
 		TestSource *VerificationTestSource `json:"test_source"`
+	}
+	// ProposalSourceTransport is the internal JSON transport type for ProposalSourceTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ProposalSourceTransport struct {
+		// Exact project commit the Architect will use.
+		ProjectCommit *RepositoryCommitTransport `json:"project_commit"`
+		// Exact additions and replacements in the proposal's design order. An empty
+		// list keeps the earlier designs the proposal already used.
+		EarlierRevisions []*ChangeRevisionTransport `json:"earlier_revisions"`
 	}
 	// ProposedRevisionTransport is the internal JSON transport type for ProposedRevisionTransport.
 	// It lives in the toolset-local http package and is used only for JSON

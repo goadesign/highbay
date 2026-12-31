@@ -8,7 +8,7 @@ import {
   type QuestionDraft,
   type DocumentEdits,
 } from "../../ui";
-import { matchesCorrectionRow, rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
+import { matchesCorrectionRow, proposalRefreshDraftKey, rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
 import { designNoteSaveNotice, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
@@ -122,6 +122,7 @@ interface ProposalViewProps {
   onSendNote: (options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean }) => void;
   onDismissNoteAttempt?: (attempt: PendingDesignNoteAttempt) => void;
   onCancelUnbackedNote?: () => void;
+  onOpenHistory?: (returnTo?: string, opener?: HTMLElement) => void;
 }
 
 // ProposalView presents the owner's evaluated facts and gate on one unified
@@ -133,7 +134,7 @@ export function ProposalView({
   availability, error, errorDetails, draft, observeInlineDrafts, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, prominentAgreement = true, reviewRecovery, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
   onDecision, reviewOpen, onToggleReview, onCloseReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
-  onCorrect, onDraftNote, onCancelNote, onSendNote, onDismissNoteAttempt, onCancelUnbackedNote,
+  onCorrect, onDraftNote, onCancelNote, onSendNote, onDismissNoteAttempt, onCancelUnbackedNote, onOpenHistory,
 }: ProposalViewProps) {
   const disabled = availability !== "available";
   const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
@@ -378,6 +379,7 @@ export function ProposalView({
         onDismissAttempt={onDismissNoteAttempt}
         onSendUnbacked={() => onSendNote({ allowUnbacked: true })}
         onCancelUnbacked={onCancelUnbackedNote}
+        onOpenHistory={onOpenHistory === undefined ? undefined : (opener) => onOpenHistory("your draft", opener)}
       />
     );
   }
@@ -727,6 +729,9 @@ export function ProposalView({
     return null;
   };
 
+  const currentRefresh = agreement?.proposalRecovery?.recovery;
+  const currentRefreshDraft = currentRefresh?.kind === "request_updated_proposal"
+    ? proposalRefreshDraftKey(draftScope, changeID, version.revision, currentRefresh.source) : undefined;
   const statusNotices = <>
     {commitStart}
     {reviewRecovery === undefined ? null : (
@@ -738,7 +743,8 @@ export function ProposalView({
     {openEdit?.keptNewerDraft ? <p className="overview-status" role="status">{proposalAnswerDiscardChanged}</p> : null}
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
-    <EarlierCorrectionDrafts key={changeID} scope={draftScope} changeID={changeID} current={version} />
+    <EarlierCorrectionDrafts key={changeID} scope={draftScope} changeID={changeID} current={version} refreshDraft={currentRefreshDraft}
+      onOpenHistory={onOpenHistory === undefined ? undefined : (opener) => onOpenHistory(undefined, opener)} />
     {unplaced.map(({ draft, removed }) => <UnsentAnswer key={draft.key} draft={draft}
       removed={removed} currentRevision={revision.request_revision} changeID={changeID}
       disabled={disabled} onNavigate={onNavigate} onSend={onSendUnsentAnswer} onSettled={rereadDrafts} />)}

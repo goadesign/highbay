@@ -252,6 +252,14 @@ func (c *ControlPlane) revisionProgramGrants(
 	if err != nil {
 		return nil, err
 	}
+	return c.bindProgramsInRevision(brief, plan, earlier)
+}
+
+// bindProgramsInRevision applies the evaluated command rules after removing
+// programs which an earlier request already landed in the project.
+func (c *ControlPlane) bindProgramsInRevision(
+	brief briefRecord, plan proposalProgramLayout, earlier earlierPrograms,
+) (map[string]proposalProgramGrant, error) {
 	plan.programs, plan.newCode = maps.Clone(plan.programs), slices.Clone(plan.newCode)
 	for key, grant := range earlier.merged {
 		if grant.location == plan.locations[key] && grant.modulePrefix == plan.programs[key].ModulePrefix {

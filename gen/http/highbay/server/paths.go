@@ -794,6 +794,11 @@ func SubmitDesignChangeRequestHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/design-change-requests", changeID)
 }
 
+// RequestProposalRefreshHighbayPath returns the URL path to the highbay service request_proposal_refresh HTTP endpoint.
+func RequestProposalRefreshHighbayPath(changeID string) string {
+	return fmt.Sprintf("/changes/%v/proposal-refreshes", changeID)
+}
+
 // SubmitDesignUpdateHighbayPath returns the URL path to the highbay service submit_design_update HTTP endpoint.
 func SubmitDesignUpdateHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/design-updates", changeID)

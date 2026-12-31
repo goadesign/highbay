@@ -6130,6 +6130,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 			"resolve_example_review",
 			"resolve_preserved_review",
 			"restore",
+			"project_refresh",
 			"undo",
 		},
 	},
@@ -7148,6 +7149,94 @@ var approveMergeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
 				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The owner asked the Architect to update the proposal using specific project and earlier design versions.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Exact source the owner selected for evaluation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("project_commit")},
+		JSONType:    "string",
+		Description: "Exact project commit the Architect will use.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions")},
+		JSONType:    "array",
+		Description: "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("instructions")},
+		JSONType:    "string",
+		Description: "The owner's exact additional instructions for the Architect. Empty when the selected source describes the entire request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
 			},
 		},
 	},
@@ -14628,6 +14717,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 			"resolve_example_review",
 			"resolve_preserved_review",
 			"restore",
+			"project_refresh",
 			"undo",
 		},
 	},
@@ -15646,6 +15736,94 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
 				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The owner asked the Architect to update the proposal using specific project and earlier design versions.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Exact source the owner selected for evaluation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("project_commit")},
+		JSONType:    "string",
+		Description: "Exact project commit the Architect will use.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions")},
+		JSONType:    "array",
+		Description: "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("instructions")},
+		JSONType:    "string",
+		Description: "The owner's exact additional instructions for the Architect. Empty when the selected source describes the entire request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
 			},
 		},
 	},
@@ -18093,6 +18271,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 			"resolve_example_review",
 			"resolve_preserved_review",
 			"restore",
+			"project_refresh",
 			"undo",
 		},
 	},
@@ -19111,6 +19290,94 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
 				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The owner asked the Architect to update the proposal using specific project and earlier design versions.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Exact source the owner selected for evaluation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("project_commit")},
+		JSONType:    "string",
+		Description: "Exact project commit the Architect will use.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions")},
+		JSONType:    "array",
+		Description: "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("instructions")},
+		JSONType:    "string",
+		Description: "The owner's exact additional instructions for the Architect. Empty when the selected source describes the entire request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
 			},
 		},
 	},
@@ -35879,6 +36146,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 			"resolve_example_review",
 			"resolve_preserved_review",
 			"restore",
+			"project_refresh",
 			"undo",
 		},
 	},
@@ -36897,6 +37165,94 @@ var getChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
 				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The owner asked the Architect to update the proposal using specific project and earlier design versions.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Exact source the owner selected for evaluation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("project_commit")},
+		JSONType:    "string",
+		Description: "Exact project commit the Architect will use.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions")},
+		JSONType:    "array",
+		Description: "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("instructions")},
+		JSONType:    "string",
+		Description: "The owner's exact additional instructions for the Architect. Empty when the selected source describes the entire request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
 			},
 		},
 	},
@@ -47216,6 +47572,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 			"resolve_example_review",
 			"resolve_preserved_review",
 			"restore",
+			"project_refresh",
 			"undo",
 		},
 	},
@@ -48234,6 +48591,94 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
 				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The owner asked the Architect to update the proposal using specific project and earlier design versions.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Exact source the owner selected for evaluation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("project_commit")},
+		JSONType:    "string",
+		Description: "Exact project commit the Architect will use.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions")},
+		JSONType:    "array",
+		Description: "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("instructions")},
+		JSONType:    "string",
+		Description: "The owner's exact additional instructions for the Architect. Empty when the selected source describes the entire request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
 			},
 		},
 	},
@@ -62864,6 +63309,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 			"resolve_example_review",
 			"resolve_preserved_review",
 			"restore",
+			"project_refresh",
 			"undo",
 		},
 	},
@@ -63882,6 +64328,94 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
 				Value:         "restore",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The owner asked the Architect to update the proposal using specific project and earlier design versions.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Exact source the owner selected for evaluation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("project_commit")},
+		JSONType:    "string",
+		Description: "Exact project commit the Architect will use.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions")},
+		JSONType:    "array",
+		Description: "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("source"), tools.FixedField("earlier_revisions"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("instructions")},
+		JSONType:    "string",
+		Description: "The owner's exact additional instructions for the Architect. Empty when the selected source describes the entire request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "project_refresh",
 			},
 		},
 	},
@@ -65108,7 +65642,7 @@ var takeDesignUpdateResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("apply_with")},
 		JSONType:    "string",
-		Description: "How the Architect publishes this update. Design change requests and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.",
+		Description: "How the Architect publishes this update. Design change requests, proposal refreshes and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -65131,6 +65665,17 @@ var takeDesignUpdateResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("accepted_input_path")},
 		JSONType:    "string",
 		Description: "Local JSON file with the person's exact accepted input.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("target_commit")},
+		JSONType:    "string",
+		Description: "For a proposal refresh, the exact project commit Highbay prepared for evaluation in the assigned source.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -82237,7 +82782,7 @@ func validateProposeChangeResultDesignUpdateTransportInputJSONValue(path string,
 	rawDiscriminator, discriminatorPresent := typed["kind"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"change_request", "document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "undo"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"change_request", "document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "project_refresh", "undo"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -82262,10 +82807,12 @@ func validateProposeChangeResultDesignUpdateTransportInputJSONValue(path string,
 		return validateProposeChangeResultDesignUpdateEditResolvePreservedReviewTransportJSONValue(path, branch, "The response to a proposal that no longer lists an agreed preserved behavior.")
 	case "restore":
 		return validateProposeChangeResultDesignUpdateEditRestoreTransportJSONValue(path, branch, "An earlier design the person wants to restore as a new proposal.")
+	case "project_refresh":
+		return validateProposeChangeResultDesignUpdateEditProjectRefreshTransportJSONValue(path, branch, "The owner asked the Architect to update the proposal using specific project and earlier design versions.")
 	case "undo":
 		return validateProposeChangeResultDesignUpdateEditUndoTransportJSONValue(path, branch, "An applied update the person wants to reverse while preserving later changes.")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"change_request", "document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "undo"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"change_request", "document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "project_refresh", "undo"})
 	}
 }
 
@@ -83351,6 +83898,94 @@ func validateProposeChangeResultDesignUpdateEditRestoreTransportJSONValue(path s
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"target_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdateEditProjectRefreshTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateEditProjectRefreshTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "instructions":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The owner's exact additional instructions for the Architect. Empty when the selected source describes the entire request.",
+			); err != nil {
+				return err
+			}
+		case "source":
+			if err := validateProposeChangeResultProposalSourceTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact source the owner selected for evaluation.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"instructions",
+				"source",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultProposalSourceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultProposalSourceTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "earlier_revisions":
+			if err := validateProposeChangeResultRootBasedOnJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.",
+			); err != nil {
+				return err
+			}
+		case "project_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact project commit the Architect will use.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"earlier_revisions",
+				"project_commit",
 			})
 		}
 	}
@@ -103069,7 +103704,7 @@ func validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(pa
 		case "apply_with":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "How the Architect publishes this update. Design change requests and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.",
+				typed[key], "How the Architect publishes this update. Design change requests, proposal refreshes and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.",
 			); err != nil {
 				return err
 			}
@@ -103087,6 +103722,13 @@ func validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(pa
 			); err != nil {
 				return err
 			}
+		case "target_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "For a proposal refresh, the exact project commit Highbay prepared for evaluation in the assigned source.",
+			); err != nil {
+				return err
+			}
 		case "update_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -103100,6 +103742,7 @@ func validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(pa
 				"apply_with",
 				"input_directory",
 				"request_revision",
+				"target_commit",
 				"update_id",
 			})
 		}
@@ -104844,6 +105487,15 @@ func decodeDesignUpdateTransportToDesignUpdate(v *toolhttp.DesignUpdateTransport
 		u := res.Input
 		u.SetRestore((*DesignUpdateEditRestore)(obj))
 		res.Input = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *DesignUpdateEditProjectRefresh
+		if actual != nil {
+			obj = decodeDesignUpdateEditProjectRefreshTransportToDesignUpdateEditProjectRefresh(actual)
+		}
+		u := res.Input
+		u.SetProjectRefresh((*DesignUpdateEditProjectRefresh)(obj))
+		res.Input = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
 		var obj *DesignUpdateEditUndo
@@ -105213,6 +105865,29 @@ func decodeAcceptPreservedChangeTransportToAcceptPreservedChange(v *toolhttp.Acc
 func decodeDesignUpdateEditRestoreTransportToDesignUpdateEditRestore(v *toolhttp.DesignUpdateEditRestoreTransport) *DesignUpdateEditRestore {
 	res := &DesignUpdateEditRestore{
 		TargetRevision: *v.TargetRevision,
+	}
+
+	return res
+}
+func decodeDesignUpdateEditProjectRefreshTransportToDesignUpdateEditProjectRefresh(v *toolhttp.DesignUpdateEditProjectRefreshTransport) *DesignUpdateEditProjectRefresh {
+	res := &DesignUpdateEditProjectRefresh{
+		Instructions: *v.Instructions,
+	}
+	res.Source = decodeProposalSourceTransportToProposalSource(v.Source)
+
+	return res
+}
+func decodeProposalSourceTransportToProposalSource(v *toolhttp.ProposalSourceTransport) *ProposalSource {
+	res := &ProposalSource{
+		ProjectCommit: RepositoryCommit(*v.ProjectCommit),
+	}
+	res.EarlierRevisions = make([]*ChangeRevision, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = decodeChangeRevisionTransportToChangeRevision(val)
 	}
 
 	return res
@@ -105881,6 +106556,15 @@ func encodeDesignUpdateToDesignUpdateTransport(v *DesignUpdate) *toolhttp.Design
 		u := inputValue
 		u.SetRestore((*toolhttp.DesignUpdateEditRestoreTransport)(obj))
 		inputValue = u
+	case "project_refresh":
+		actual, _ := v.Input.AsProjectRefresh()
+		var obj *toolhttp.DesignUpdateEditProjectRefreshTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditProjectRefreshToDesignUpdateEditProjectRefreshTransport(actual)
+		}
+		u := inputValue
+		u.SetProjectRefresh((*toolhttp.DesignUpdateEditProjectRefreshTransport)(obj))
+		inputValue = u
 	case "undo":
 		actual, _ := v.Input.AsUndo()
 		var obj *toolhttp.DesignUpdateEditUndoTransport
@@ -106263,6 +106947,29 @@ func encodeAcceptPreservedChangeToAcceptPreservedChangeTransport(v *AcceptPreser
 func encodeDesignUpdateEditRestoreToDesignUpdateEditRestoreTransport(v *DesignUpdateEditRestore) *toolhttp.DesignUpdateEditRestoreTransport {
 	res := &toolhttp.DesignUpdateEditRestoreTransport{
 		TargetRevision: &v.TargetRevision,
+	}
+
+	return res
+}
+func encodeDesignUpdateEditProjectRefreshToDesignUpdateEditProjectRefreshTransport(v *DesignUpdateEditProjectRefresh) *toolhttp.DesignUpdateEditProjectRefreshTransport {
+	res := &toolhttp.DesignUpdateEditProjectRefreshTransport{
+		Instructions: &v.Instructions,
+	}
+	res.Source = encodeProposalSourceToProposalSourceTransport(v.Source)
+
+	return res
+}
+func encodeProposalSourceToProposalSourceTransport(v *ProposalSource) *toolhttp.ProposalSourceTransport {
+	res := &toolhttp.ProposalSourceTransport{}
+	projectCommit := toolhttp.RepositoryCommitTransport(v.ProjectCommit)
+	res.ProjectCommit = &projectCommit
+	res.EarlierRevisions = make([]*toolhttp.ChangeRevisionTransport, len(v.EarlierRevisions))
+	for i, val := range v.EarlierRevisions {
+		if val == nil {
+			res.EarlierRevisions[i] = nil
+			continue
+		}
+		res.EarlierRevisions[i] = encodeChangeRevisionToChangeRevisionTransport(val)
 	}
 
 	return res
@@ -113276,6 +113983,10 @@ func decodeDesignUpdateWorkApplyingTransportToDesignUpdateWorkApplying(v *toolht
 		InputDirectory:    *v.InputDirectory,
 		AcceptedInputPath: *v.AcceptedInputPath,
 	}
+	if v.TargetCommit != nil {
+		targetCommit := RepositoryCommit(*v.TargetCommit)
+		res.TargetCommit = &targetCommit
+	}
 
 	return res
 }
@@ -113298,6 +114009,10 @@ func encodeDesignUpdateWorkApplyingToDesignUpdateWorkApplyingTransport(v *Design
 		ApplyWith:         &v.ApplyWith,
 		InputDirectory:    &v.InputDirectory,
 		AcceptedInputPath: &v.AcceptedInputPath,
+	}
+	if v.TargetCommit != nil {
+		targetCommit := toolhttp.RepositoryCommitTransport(*v.TargetCommit)
+		res.TargetCommit = &targetCommit
 	}
 
 	return res

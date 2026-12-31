@@ -190,6 +190,15 @@ var DesignChangeSubject = Type("DesignChangeSubject", func() {
 	Required("target")
 })
 
+// ProposalSource identifies the committed project and earlier designs the
+// owner chose for a new proposal.
+var ProposalSource = Type("ProposalSource", func() {
+	Description("Project commit and earlier designs the owner chose to add or replace before evaluation.")
+	Attribute("project_commit", RepositoryCommit, "Exact project commit the Architect will use.")
+	Attribute("earlier_revisions", ArrayOfRequired(ChangeRevision), "Exact additions and replacements in the proposal's design order. An empty list keeps the earlier designs the proposal already used.")
+	Required("project_commit", "earlier_revisions")
+})
+
 // designUpdateEdits defines the accepted inputs and the kinds shown in activity.
 var designUpdateEdits = []struct {
 	// name is the input kind recorded when a person saves an update.
@@ -274,6 +283,12 @@ var designUpdateEdits = []struct {
 		Attribute("target_revision", String, "Revision with the design to restore.")
 		Required("target_revision")
 	}},
+	{"project_refresh", func() {
+		Description("The owner asked the Architect to update the proposal using specific project and earlier design versions.")
+		Attribute("source", ProposalSource, "Exact source the owner selected for evaluation.")
+		Attribute("instructions", String, "The owner's exact additional instructions for the Architect. Empty when the selected source describes the entire request.", func() { MaxLength(3500) })
+		Required("source", "instructions")
+	}},
 	{"undo", func() {
 		Description("An applied update the person wants to reverse while preserving later changes.")
 		Attribute("target_update_id", String, "Applied update to reverse.")
@@ -349,11 +364,12 @@ var DesignUpdateAssignment = Type("DesignUpdateAssignment", func() {
 			Description("The update assigned to the Architect against an exact revision.")
 			Attribute("update_id", String, "Identifier of the accepted update to apply.")
 			Attribute("request_revision", String, "Current revision on which to prepare the result.")
-			Attribute("apply_with", String, "How the Architect publishes this update. Design change requests and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.", func() {
+			Attribute("apply_with", String, "How the Architect publishes this update. Design change requests, proposal refreshes and evaluated updates to a separate drawing review use refresh_design_update on the assigned source. Other updates use refresh_story first when they affect the evaluated design. With either refresh, pass its succeeded op_id to revise_change.", func() {
 				Enum("revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change")
 			})
 			Attribute("input_directory", String, "Local, private source folder. When apply_with is refresh_design_update_then_revise_change, make the requested edits in this folder and evaluate it with refresh_design_update. When apply_with is refresh_story_then_revise_change, apply the prepared input to the ordinary draft and evaluate that draft with refresh_story.")
 			Attribute("accepted_input_path", String, "Local JSON file with the person's exact accepted input.")
+			Attribute("target_commit", RepositoryCommit, "For a proposal refresh, the exact project commit Highbay prepared for evaluation in the assigned source.")
 			Required("update_id", "request_revision", "apply_with", "input_directory", "accepted_input_path")
 		})
 	})
@@ -393,6 +409,24 @@ func designUpdateMethods() {
 			designUpdateErrorResponses()
 		})
 	})
+	Method("request_proposal_refresh", func() {
+		Description("Queue a new proposal on the exact project commit and earlier revisions the owner saw. Highbay checks the proposal and selected source before saving work for the Architect. An exact retry returns the same Design update.")
+		Payload(func() {
+			Attribute("change_id", String, "Change Card owning the proposal.", func() { MinLength(1) })
+			Attribute("request_revision", String, "Exact proposal revision the owner was reading.", func() { Pattern("^[0-9a-f]{64}$") })
+			Attribute("source", ProposalSource, "Project commit and exact replacement earlier revisions shown to the owner.")
+			Attribute("instructions", String, "The owner's exact additional instructions for the Architect. Empty when the selected source describes the entire request.", func() { MaxLength(3500) })
+			Attribute("idempotency_key", String, "Retry key for this proposal, source and instructions.", func() { MinLength(1); MaxLength(128) })
+			Required("change_id", "request_revision", "source", "instructions", "idempotency_key")
+		})
+		Result(DesignUpdate)
+		designUpdateWriteErrors()
+		HTTP(func() {
+			POST("/changes/{change_id}/proposal-refreshes")
+			Response(StatusAccepted)
+			designUpdateErrorResponses()
+		})
+	})
 	Method("submit_design_update", func() {
 		Description("Save the edited Markdown as the next Design update for the change. A later save can name an earlier accepted update as its base while the Architect is applying it.")
 		Payload(func() {
@@ -428,7 +462,7 @@ func designUpdateMethods() {
 		})
 	})
 	Method("cancel_design_update", func() {
-		Description("Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. The person can also withdraw a change request while the Architect applies it. Return the saved outcome.")
+		Description("Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. The person can also withdraw a change request or proposal refresh while the Architect applies it. Return the saved outcome.")
 		Payload(func() {
 			designUpdateIdentity()
 			Required("change_id", "update_id")
@@ -498,7 +532,7 @@ func designUpdateMethods() {
 		})
 		Result(DesignUpdateAssignment)
 		designUpdateWriteErrors()
-		Tool("take_design_update", "Take the next saved Design update for the addressed change. An assignment returns the prepared source directory, accepted input file, request_revision and update_id. Its apply_with field names the next call. For refresh_design_update_then_revise_change, edit within input_directory and evaluate it with refresh_design_update. For either refresh, pass the succeeded op_id as story_refresh_op_id to revise_change. A waiting result identifies the update that needs the person's input.")
+		Tool("take_design_update", "Take the next saved Design update for the addressed change. An assignment returns the prepared source directory, accepted input file, request_revision and update_id. For a proposal refresh, target_commit names the selected project commit. The accepted input file lists the chosen earlier revisions in order and includes the owner's instructions. The prepared source includes those earlier designs. The apply_with field names the next call. For refresh_design_update_then_revise_change, make any needed changes in input_directory and evaluate it with refresh_design_update. For either refresh, pass the succeeded op_id as story_refresh_op_id to revise_change. A waiting result identifies the update that needs the person's input.")
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates/take")
 			Response(StatusOK)

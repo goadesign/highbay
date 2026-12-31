@@ -485,6 +485,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"get_repository_document":        {CallerUser},
 		"submit_design_update":           {CallerUser},
 		"submit_design_change_request":   {CallerUser},
+		"request_proposal_refresh":       {CallerUser},
 		"open_design_document":           {CallerUser},
 		"cancel_design_update":           {CallerUser},
 		"resolve_design_update":          {CallerUser},

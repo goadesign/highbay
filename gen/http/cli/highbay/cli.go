@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|replace-build|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|refresh-drawing-review|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|get-working-copy-update|get-working-copy-update-file|restore-missing-working-copy|resolve-working-copy-update|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|prepare-tests-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-proposal-dependency-file|start-architecture-repair|abandon-architecture-repair|continue-after-architecture-repair|list-proposal-import-files|get-proposal-import-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|retry-design-review|submit-design-review|record-dissent-response|save-diagram-layout|save-current-design-layout|submit-design-change-request|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|refresh-design-update|refresh-drawing-review|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-installed-agents|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|prepare-merge-review|list-merge-review-files|get-merge-review-file|run-baseline-check|rerun-baseline-check|retry-check-cleanup|confirm-check-stopped|stop-repository-check|retry-repository-check|get-baseline-test-failures|get-baseline-test-source|list-repository-finding-files|get-repository-finding-file|list-service-import-files|get-service-import-file|get-workspace|get-working-copy-update|get-working-copy-update-file|restore-missing-working-copy|resolve-working-copy-update|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|continue-repository-design|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|record-brief-source-reads|address-brief-correction|submit-brief-correction|withdraw-brief-correction|start-repository-migration|stop-repository-migration|resume-repository-migration|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-file-source|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|recover-repository-diff|discard-test-repair|get-test-repair-diff|get-test-repair-file|get-test-repair-file-source|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|list-build-ignored-collision-paths|list-build-working-copy-files|get-build-working-copy-file|list-service-commit-files|get-service-commit-file|set-aside-change|restore-set-aside-change|verify-build-target|list-target-verifications|run-checks-again|prepare-tests-again|propose-service-startup|approve-service-startup|review-verification|get-repository-document|get-revision-repository-document|list-proposal-command-files|get-proposal-command-file|get-proposal-dependency-file|start-architecture-repair|abandon-architecture-repair|continue-after-architecture-repair|list-proposal-import-files|get-proposal-import-file|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|retry-design-review|submit-design-review|record-dissent-response|save-diagram-layout|save-current-design-layout|submit-design-change-request|request-proposal-refresh|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -659,6 +659,10 @@ func ParseEndpoint(
 		highbaySubmitDesignChangeRequestBodyFlag     = new(cliStringFlag)
 		highbaySubmitDesignChangeRequestChangeIDFlag = new(cliStringFlag)
 
+		highbayRequestProposalRefreshFlags        = flag.NewFlagSet("request-proposal-refresh", flag.ExitOnError)
+		highbayRequestProposalRefreshBodyFlag     = new(cliStringFlag)
+		highbayRequestProposalRefreshChangeIDFlag = new(cliStringFlag)
+
 		highbaySubmitDesignUpdateFlags        = flag.NewFlagSet("submit-design-update", flag.ExitOnError)
 		highbaySubmitDesignUpdateBodyFlag     = new(cliStringFlag)
 		highbaySubmitDesignUpdateChangeIDFlag = new(cliStringFlag)
@@ -939,6 +943,8 @@ func ParseEndpoint(
 	highbaySaveCurrentDesignLayoutFlags.Var(highbaySaveCurrentDesignLayoutBodyFlag, "body", "")
 	highbaySubmitDesignChangeRequestFlags.Var(highbaySubmitDesignChangeRequestBodyFlag, "body", "")
 	highbaySubmitDesignChangeRequestFlags.Var(highbaySubmitDesignChangeRequestChangeIDFlag, "change-id", "Change Card owning the proposal.")
+	highbayRequestProposalRefreshFlags.Var(highbayRequestProposalRefreshBodyFlag, "body", "")
+	highbayRequestProposalRefreshFlags.Var(highbayRequestProposalRefreshChangeIDFlag, "change-id", "Change Card owning the proposal.")
 	highbaySubmitDesignUpdateFlags.Var(highbaySubmitDesignUpdateBodyFlag, "body", "")
 	highbaySubmitDesignUpdateFlags.Var(highbaySubmitDesignUpdateChangeIDFlag, "change-id", "Change Card receiving the edit.")
 	highbayOpenDesignDocumentFlags.Var(highbayOpenDesignDocumentBodyFlag, "body", "")
@@ -1129,6 +1135,7 @@ func ParseEndpoint(
 	highbaySaveDiagramLayoutFlags.Usage = highbaySaveDiagramLayoutUsage
 	highbaySaveCurrentDesignLayoutFlags.Usage = highbaySaveCurrentDesignLayoutUsage
 	highbaySubmitDesignChangeRequestFlags.Usage = highbaySubmitDesignChangeRequestUsage
+	highbayRequestProposalRefreshFlags.Usage = highbayRequestProposalRefreshUsage
 	highbaySubmitDesignUpdateFlags.Usage = highbaySubmitDesignUpdateUsage
 	highbayOpenDesignDocumentFlags.Usage = highbayOpenDesignDocumentUsage
 	highbayCancelDesignUpdateFlags.Usage = highbayCancelDesignUpdateUsage
@@ -1682,6 +1689,9 @@ func ParseEndpoint(
 			case "submit-design-change-request":
 				epf = highbaySubmitDesignChangeRequestFlags
 
+			case "request-proposal-refresh":
+				epf = highbayRequestProposalRefreshFlags
+
 			case "submit-design-update":
 				epf = highbaySubmitDesignUpdateFlags
 
@@ -2209,6 +2219,9 @@ func ParseEndpoint(
 			case "submit-design-change-request":
 				endpoint = c.SubmitDesignChangeRequest()
 				data, err = highbayc.BuildSubmitDesignChangeRequestPayload(highbaySubmitDesignChangeRequestBodyFlag.value, highbaySubmitDesignChangeRequestChangeIDFlag.value)
+			case "request-proposal-refresh":
+				endpoint = c.RequestProposalRefresh()
+				data, err = highbayc.BuildRequestProposalRefreshPayload(highbayRequestProposalRefreshBodyFlag.value, highbayRequestProposalRefreshChangeIDFlag.value)
 			case "submit-design-update":
 				endpoint = c.SubmitDesignUpdate()
 				data, err = highbayc.BuildSubmitDesignUpdatePayload(highbaySubmitDesignUpdateBodyFlag.value, highbaySubmitDesignUpdateChangeIDFlag.value)
@@ -2609,9 +2622,10 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save the arrangement of one of a Change Card's diagrams on the card. Merging the change writes it to diagram/layout.json.`)
 	fmt.Fprintln(os.Stderr, `    save-current-design-layout: Replace the whole arrangement of one Current design diagram in diagram/layout.json in the project folder, keeping the arrangements of other diagrams. An element or call that the request leaves out has no saved arrangement afterwards. Nothing is written unless the checked-out commit and the layout file are still the ones the user was shown. Highbay does not commit the file.`)
 	fmt.Fprintln(os.Stderr, `    submit-design-change-request: Save the owner's requested change on the current proposal. Highbay verifies the selected subject, queues the request for the Architect, and holds Agreement until the request produces a revised proposal or the owner withdraws it. An exact retry returns the same saved Design update.`)
+	fmt.Fprintln(os.Stderr, `    request-proposal-refresh: Queue a new proposal on the exact project commit and earlier revisions the owner saw. Highbay checks the proposal and selected source before saving work for the Architect. An exact retry returns the same Design update.`)
 	fmt.Fprintln(os.Stderr, `    submit-design-update: Save the edited Markdown as the next Design update for the change. A later save can name an earlier accepted update as its base while the Architect is applying it.`)
 	fmt.Fprintln(os.Stderr, `    open-design-document: Open the change owner's local editable copy of the latest accepted words. An earlier copy remains open for its editor and any later saves retain that copy's base.`)
-	fmt.Fprintln(os.Stderr, `    cancel-design-update: Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. The person can also withdraw a change request while the Architect applies it. Return the saved outcome.`)
+	fmt.Fprintln(os.Stderr, `    cancel-design-update: Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. The person can also withdraw a change request or proposal refresh while the Architect applies it. Return the saved outcome.`)
 	fmt.Fprintln(os.Stderr, `    resolve-design-update: Resolve an overlapping edit by putting the person's text back in the queue or accepting the Architect's text as the outcome.`)
 	fmt.Fprintln(os.Stderr, `    undo-design-update: Queue a reversal of one applied update while preserving edits accepted after it.`)
 	fmt.Fprintln(os.Stderr, `    restore-design-revision: Queue an earlier evaluated design as a further proposal on this change. If the proposal changes before the restore starts, the update waits for the person to review the newer design and request the restore again. An existing agreement and build remain readable at their original revisions.`)
@@ -5629,6 +5643,26 @@ func highbaySubmitDesignChangeRequestUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay submit-design-change-request --body '{\n      \"idempotency_key\": \"t9j\",\n      \"request_revision\": \"4e0cc2bd4236034591455b9892d8b0c13aa8dd525cb6715a552d37f50a6c47de\",\n      \"subject\": {\n         \"target\": {\n            \"example_key\": \"r\",\n            \"flow_key\": \"0\",\n            \"kind\": \"example\"\n         }\n      },\n      \"text\": \"fs7\"\n   }' --change-id \"8\"")
 }
 
+func highbayRequestProposalRefreshUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay request-proposal-refresh", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Queue a new proposal on the exact project commit and earlier revisions the owner saw. Highbay checks the proposal and selected source before saving work for the Architect. An exact retry returns the same Design update.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card owning the proposal.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay request-proposal-refresh --body '{\n      \"idempotency_key\": \"ws\",\n      \"instructions\": \"wzu\",\n      \"request_revision\": \"c8a1189c8621390de1b8a3a8068e0369d7b6be5e4b406e93d97b7cbfcfe82c8c\",\n      \"source\": {\n         \"earlier_revisions\": [\n            {\n               \"change_id\": \"q\",\n               \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n            },\n            {\n               \"change_id\": \"q\",\n               \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n            },\n            {\n               \"change_id\": \"q\",\n               \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n            }\n         ],\n         \"project_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\"\n      }\n   }' --change-id \"1u\"")
+}
+
 func highbaySubmitDesignUpdateUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay submit-design-update", os.Args[0])
@@ -5678,7 +5712,7 @@ func highbayCancelDesignUpdateUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. The person can also withdraw a change request while the Architect applies it. Return the saved outcome.`)
+	fmt.Fprintln(os.Stderr, `Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. The person can also withdraw a change request or proposal refresh while the Architect applies it. Return the saved outcome.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card owning the update.`)

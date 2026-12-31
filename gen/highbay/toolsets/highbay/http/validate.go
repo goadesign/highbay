@@ -6430,6 +6430,27 @@ func ValidateDesignUpdateEditDocumentEditTransport(body *DesignUpdateEditDocumen
 	return
 }
 
+// ValidateDesignUpdateEditProjectRefreshTransport runs the validations defined on DesignUpdateEditProjectRefreshTransport.
+func ValidateDesignUpdateEditProjectRefreshTransport(body *DesignUpdateEditProjectRefreshTransport) (err error) {
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Instructions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instructions", "body"))
+	}
+	if body.Source != nil {
+		if err2 := ValidateProposalSourceTransport(body.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Instructions != nil {
+		if utf8.RuneCountInString(*body.Instructions) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.instructions", *body.Instructions, utf8.RuneCountInString(*body.Instructions), 3500, false))
+		}
+	}
+	return
+}
+
 // ValidateDesignUpdateEditResolveExampleReviewTransport runs the validations defined on DesignUpdateEditResolveExampleReviewTransport.
 func ValidateDesignUpdateEditResolveExampleReviewTransport(body *DesignUpdateEditResolveExampleReviewTransport) (err error) {
 	if body.Previous == nil {
@@ -6726,6 +6747,13 @@ func ValidateDesignUpdateTransport(body *DesignUpdateTransport) (err error) {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "project_refresh":
+				actual, _ := body.Input.AsProjectRefresh()
+				if actual != nil {
+					if err2 := ValidateDesignUpdateEditProjectRefreshTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "undo":
 				actual, _ := body.Input.AsUndo()
 				if actual != nil {
@@ -6785,6 +6813,9 @@ func ValidateDesignUpdateWorkApplyingTransport(body *DesignUpdateWorkApplyingTra
 		if !(*body.ApplyWith == "revise_change" || *body.ApplyWith == "refresh_story_then_revise_change" || *body.ApplyWith == "refresh_design_update_then_revise_change") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *body.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change", "refresh_design_update_then_revise_change"}))
 		}
+	}
+	if body.TargetCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_commit", string(*body.TargetCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -7811,6 +7842,30 @@ func ValidatePromotionApprovalTransport(body *PromotionApprovalTransport) (err e
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateProposalSourceTransport runs the validations defined on ProposalSourceTransport.
+func ValidateProposalSourceTransport(body *ProposalSourceTransport) (err error) {
+	if body.ProjectCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_commit", "body"))
+	}
+	if body.EarlierRevisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("earlier_revisions", "body"))
+	}
+	if body.ProjectCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.project_commit", string(*body.ProjectCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.EarlierRevisions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.earlier_revisions", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateChangeRevisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return
 }

@@ -176,6 +176,7 @@ type Server struct {
 	SaveDiagramLayout               http.Handler
 	SaveCurrentDesignLayout         http.Handler
 	SubmitDesignChangeRequest       http.Handler
+	RequestProposalRefresh          http.Handler
 	SubmitDesignUpdate              http.Handler
 	OpenDesignDocument              http.Handler
 	CancelDesignUpdate              http.Handler
@@ -375,6 +376,7 @@ func New(
 			{"SaveDiagramLayout", "POST", "/studio/layout"},
 			{"SaveCurrentDesignLayout", "POST", "/studio/layout/current"},
 			{"SubmitDesignChangeRequest", "POST", "/changes/{change_id}/design-change-requests"},
+			{"RequestProposalRefresh", "POST", "/changes/{change_id}/proposal-refreshes"},
 			{"SubmitDesignUpdate", "POST", "/changes/{change_id}/design-updates"},
 			{"OpenDesignDocument", "POST", "/changes/{change_id}/design-document/open"},
 			{"CancelDesignUpdate", "POST", "/changes/{change_id}/design-updates/{update_id}/cancel"},
@@ -541,6 +543,7 @@ func New(
 		SaveDiagramLayout:               NewSaveDiagramLayoutHandler(e.SaveDiagramLayout, mux, decoder, encoder, errhandler, formatter),
 		SaveCurrentDesignLayout:         NewSaveCurrentDesignLayoutHandler(e.SaveCurrentDesignLayout, mux, decoder, encoder, errhandler, formatter),
 		SubmitDesignChangeRequest:       NewSubmitDesignChangeRequestHandler(e.SubmitDesignChangeRequest, mux, decoder, encoder, errhandler, formatter),
+		RequestProposalRefresh:          NewRequestProposalRefreshHandler(e.RequestProposalRefresh, mux, decoder, encoder, errhandler, formatter),
 		SubmitDesignUpdate:              NewSubmitDesignUpdateHandler(e.SubmitDesignUpdate, mux, decoder, encoder, errhandler, formatter),
 		OpenDesignDocument:              NewOpenDesignDocumentHandler(e.OpenDesignDocument, mux, decoder, encoder, errhandler, formatter),
 		CancelDesignUpdate:              NewCancelDesignUpdateHandler(e.CancelDesignUpdate, mux, decoder, encoder, errhandler, formatter),
@@ -714,6 +717,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.SaveDiagramLayout = m(s.SaveDiagramLayout)
 	s.SaveCurrentDesignLayout = m(s.SaveCurrentDesignLayout)
 	s.SubmitDesignChangeRequest = m(s.SubmitDesignChangeRequest)
+	s.RequestProposalRefresh = m(s.RequestProposalRefresh)
 	s.SubmitDesignUpdate = m(s.SubmitDesignUpdate)
 	s.OpenDesignDocument = m(s.OpenDesignDocument)
 	s.CancelDesignUpdate = m(s.CancelDesignUpdate)
@@ -886,6 +890,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountSaveDiagramLayoutHandler(mux, h.SaveDiagramLayout)
 	MountSaveCurrentDesignLayoutHandler(mux, h.SaveCurrentDesignLayout)
 	MountSubmitDesignChangeRequestHandler(mux, h.SubmitDesignChangeRequest)
+	MountRequestProposalRefreshHandler(mux, h.RequestProposalRefresh)
 	MountSubmitDesignUpdateHandler(mux, h.SubmitDesignUpdate)
 	MountOpenDesignDocumentHandler(mux, h.OpenDesignDocument)
 	MountCancelDesignUpdateHandler(mux, h.CancelDesignUpdate)
@@ -9091,6 +9096,59 @@ func NewSubmitDesignChangeRequestHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "submit_design_change_request")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRequestProposalRefreshHandler configures the mux to serve the "highbay"
+// service "request_proposal_refresh" endpoint.
+func MountRequestProposalRefreshHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/{change_id}/proposal-refreshes", f)
+}
+
+// NewRequestProposalRefreshHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "request_proposal_refresh" endpoint.
+func NewRequestProposalRefreshHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRequestProposalRefreshRequest(mux, decoder)
+		encodeResponse = EncodeRequestProposalRefreshResponse(encoder)
+		encodeError    = EncodeRequestProposalRefreshError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "request_proposal_refresh")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

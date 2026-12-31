@@ -68,7 +68,12 @@ export function createWorkspaceDraftRecovery(host: {
       companion.designNoteTextAtRisk(), ...proposalTextAtRisk().map(({ words }) => words), ...documents.documentTextAtRisk(),
     ].filter(Boolean).join("\n\n");
     const files = [...brief.state.files, ...agents.state.channelFiles].map(({ name }) => name);
-    return { words, files, checkRequest: request.checkRequest, arrangement: companion.hasTabOnlyDiagramDraft() };
+    return {
+      words,
+      files,
+      checkRequest: request.checkRequest || companion.hasTabOnlyEmptyPendingRequest(),
+      arrangement: companion.hasTabOnlyDiagramDraft(),
+    };
   }
 
   function offerReload() {

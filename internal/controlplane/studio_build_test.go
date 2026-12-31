@@ -1078,6 +1078,7 @@ func TestStudioBuildSmallChangeExistingSuiteAndSuccessorFlow(t *testing.T) {
 	require.NoError(t, err)
 	_, compared := view.DependencyChanges.AsCompared()
 	require.True(t, compared, "the newer checkout does not replace the proposal's dependency comparison")
+	assert.Equal(t, genhighbay.ProposalRecovery{}, view.ProposalRecovery, "the open Build can still use this proposal")
 	next, err := confirmStudioFixture(t, cp, userCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision, Answers: map[string]string{},
 		Examples: proposal.Examples, WaiveSkeptic: true,

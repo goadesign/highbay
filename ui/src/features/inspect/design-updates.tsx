@@ -5,6 +5,7 @@
 // version until the person goes back or opens the current one.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DesignChangeSubject, Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates, RevisionDecision } from "../../types";
+import { shortCommit } from "../../domain/adoption";
 import { designChangePosition } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { needsYouLabel } from "../../domain/roles";
@@ -22,6 +23,8 @@ interface DesignUpdatesProps {
   shownReceipt?: string;
   open: boolean;
   selected?: string;
+  returnTo?: string;
+  returnFocusTo?: HTMLElement;
   // availability keeps history server actions focusable during transient
   // reconnect; pending reflects an in-flight update mutation.
   availability?: ActionAvailability;
@@ -100,11 +103,12 @@ export function DesignUpdates(props: DesignUpdatesProps) {
     ]),
   ];
   return (
-    <DetailPane place="rail" title="History" returnTo="your request" onClose={props.onClose}>
+    <DetailPane place="rail" title="History" returnTo={props.returnTo ?? "your request"}
+      returnFocusTo={props.returnFocusTo} onClose={props.onClose}>
       {props.error === null ? null : <p className="dp-lead" role="alert">{props.error}</p>}
       {props.selected !== undefined && !props.updates.items.some(({ update_id }) => update_id === props.selected) ?
         <p className="dp-lead">This update is unavailable.</p> : current.length === 0 && history.length === 0 ? <p className="dp-lead">No design updates yet.</p> : null}
-      {current.every((item) => item.input.kind === "change_request") ? null : <p className="dp-lead">
+      {current.every((item) => item.input.kind === "change_request" || item.input.kind === "project_refresh") ? null : <p className="dp-lead">
         Pending updates must be resolved before you can agree.
       </p>}
       {rows}
@@ -144,7 +148,7 @@ function formatUpdatePath(filePath: string): string {
 function statusPill({ input, status }: DesignUpdate): { tone: string; label: string; sub?: string } {
   switch (status.state) {
     case "applied": {
-      if (input.kind === "change_request") return { tone: "ok", label: "Applied" };
+      if (input.kind === "change_request" || input.kind === "project_refresh") return { tone: "ok", label: "Applied" };
       const sub = [status.changes.length === 0 ? "Wording only" : "Updated design",
         status.reworded ? "Reworded by the Architect" : null].filter((part) => part !== null).join(" · ");
       return { tone: "ok", label: "Applied", sub };
@@ -154,7 +158,7 @@ function statusPill({ input, status }: DesignUpdate): { tone: string; label: str
     case "needs_attention":
       return { tone: "you", label: needsYouLabel };
     case "cancelled":
-      return { tone: "", label: input.kind === "change_request" ? "Withdrawn" : STATUS.cancelled };
+      return { tone: "", label: input.kind === "change_request" || input.kind === "project_refresh" ? "Withdrawn" : STATUS.cancelled };
     default:
       return { tone: "", label: STATUS[status.state] };
   }
@@ -199,7 +203,9 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   }, [actionBusy, current, canReviewAnswers]);
 
   const request = input.kind === "change_request" ? input : undefined;
-  const canCancel = status.state === "pending" || (request !== undefined && status.state === "applying") ||
+  const projectRefresh = input.kind === "project_refresh" ? input : undefined;
+  const withdrawableRequest = request !== undefined || projectRefresh !== undefined;
+  const canCancel = status.state === "pending" || (withdrawableRequest && status.state === "applying") ||
     (status.state === "needs_attention" && status.attention.kind !== "conflict");
   const path = input.kind === "document_edit" ? input.path : undefined;
   const title = path !== undefined ? formatUpdatePath(path)
@@ -207,8 +213,9 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
     : input.kind === "resolve_example_review" ? "Earlier example"
     : input.kind === "resolve_preserved_review" ? "Earlier preserved behavior"
     : input.kind === "answer" ? "Changed answer" : input.kind === "restore" ? "Restore a design"
+    : projectRefresh !== undefined ? "Updated proposal"
     : request !== undefined ? request.subject_title : "Undo an update";
-  const original = request === undefined || item.base.from.kind !== "revision" ? undefined : item.base.from.request_revision;
+  const original = !withdrawableRequest || item.base.from.kind !== "revision" ? undefined : item.base.from.request_revision;
   const subjectWalk = request === undefined ? undefined : requestWalk(request.subject.target);
   const originalAddress: WorkspaceAddress | undefined = original === undefined ? undefined : {
     kind: "change", id: controls.changeID,
@@ -218,9 +225,9 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   };
   const address = (revision: string): WorkspaceAddress => ({
     kind: "change", id: controls.changeID,
-    proposal: request === undefined
-      ? { revision, saved: true, design: { kind: "document", file: path } }
-      : { revision, saved: true, design: { kind: "overview" } },
+    proposal: withdrawableRequest
+      ? { revision, saved: true, design: { kind: "overview" } }
+      : { revision, saved: true, design: { kind: "document", file: path } },
   });
   const viewVersion = controls.onViewVersion ?? controls.onNavigate;
   const openUpdateLink = (next: WorkspaceAddress) => {
@@ -231,6 +238,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   const outside = source === "outside_file";
   const showTextToggle = input.kind === "document_edit";
   const showAppliedActions = status.state === "applied" && input.kind !== "resolve_question_answer";
+  const showUndoAction = input.kind !== "project_refresh";
   const showActions = showTextToggle || canCancel || showAppliedActions;
   return (
     <article className="he" data-selected={id === controls.selected || undefined}
@@ -238,20 +246,37 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
       onFocusCapture={(event) => { focusedControl.current = event.target; }}
       onBlurCapture={() => { focusedControl.current = null; }}>
       <div className="he-top" id={"design-update-" + id} ref={heading} tabIndex={-1}
-        data-request={request !== undefined || undefined}
+        data-request={withdrawableRequest || undefined}
         data-jump-highlight={id === controls.selected || undefined}>
-        {request === undefined ? <b>{title}</b> : (
+        {!withdrawableRequest ? <b>{title}</b> : (
           <div className="he-subject">
             <b>{originalAddress === undefined ? title : (
               <WorkspaceLink variant="accent" address={originalAddress}
-                label={`View original ${subjectLabel}`} onNavigate={openUpdateLink}>{title}</WorkspaceLink>
+                label={projectRefresh !== undefined ? "View original proposal" : `View original ${subjectLabel}`}
+                onNavigate={openUpdateLink}>{title}</WorkspaceLink>
             )}</b>
-            {request.flow_title === undefined ? null : <p className="he-meta">{request.flow_title}</p>}
+            {request?.flow_title === undefined ? null : <p className="he-meta">{request.flow_title}</p>}
+            {projectRefresh === undefined ? null : (
+              <p className="he-meta">Project commit <code title={projectRefresh.source.project_commit}>{shortCommit(projectRefresh.source.project_commit)}</code></p>
+            )}
           </div>
         )}
         <time dateTime={item.accepted_at}>{new Date(item.accepted_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
       </div>
       {outside ? <p className="he-meta">Changed on disk</p> : null}
+      {projectRefresh === undefined || projectRefresh.source.earlier_revisions.length === 0 ? null : (
+        <ol className="proposal-source-revisions" aria-label="Earlier revisions selected for this update">
+          {projectRefresh.source.earlier_revisions.map((ref) => <li key={ref.change_id}>
+            <WorkspaceLink address={{ kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision, saved: true } }}
+              onNavigate={openUpdateLink}>Earlier request{" "}
+              <code title={ref.request_revision}>{shortCommit(ref.request_revision)}</code>
+            </WorkspaceLink>
+          </li>)}
+        </ol>
+      )}
+      {projectRefresh === undefined || projectRefresh.instructions === "" ? null : (
+        <div className="words">{renderMessageMarkdown(projectRefresh.instructions, { softBreak: "space" })}</div>
+      )}
       <span className="st" data-tone={pill.tone === "" ? undefined : pill.tone}>
         {pill.label}
         {pill.sub === undefined ? null : <small> · {pill.sub}</small>}
@@ -326,23 +351,26 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
           ) : null}
           {canCancel ? (
             <WorkspaceWriteButton variant="secondary" availability={controls.availability} disabled={actionBusy}
-              aria-label={request === undefined ? undefined : `Withdraw request for ${subjectLabel}`}
+              aria-label={projectRefresh !== undefined ? "Withdraw updated proposal request"
+                : request === undefined ? undefined : `Withdraw request for ${subjectLabel}`}
               onClick={(event) => {
-              if (request !== undefined && document.activeElement === event.currentTarget) {
+              if (withdrawableRequest && document.activeElement === event.currentTarget) {
                 withdrawing.current = event.currentTarget;
               }
               controls.onCancel(id);
             }}>
-              {request === undefined ? "Cancel update" : "Withdraw request"}
+              {withdrawableRequest ? "Withdraw request" : "Cancel update"}
             </WorkspaceWriteButton>
           ) : null}
           {!showAppliedActions ? null : (
             <>
               <WorkspaceLink variant="accent" address={address(status.request_revision)}
-                onNavigate={request === undefined ? viewVersion : openUpdateLink}>
-                {request === undefined ? "View this version" : "View resulting version"}
+                onNavigate={withdrawableRequest ? openUpdateLink : viewVersion}>
+                {withdrawableRequest ? "View resulting version" : "View this version"}
               </WorkspaceLink>
-              <WorkspaceWriteButton variant="ghost" availability={controls.availability} disabled={actionBusy} onClick={() => controls.onUndo(id)}>Undo</WorkspaceWriteButton>
+              {!showUndoAction ? null : (
+                <WorkspaceWriteButton variant="ghost" availability={controls.availability} disabled={actionBusy} onClick={() => controls.onUndo(id)}>Undo</WorkspaceWriteButton>
+              )}
               {status.request_revision === controls.revision ? null : (
                 <WorkspaceWriteButton variant="ghost" availability={controls.availability} disabled={actionBusy}
                   onClick={() => controls.onRestore(status.request_revision)}>Restore this version</WorkspaceWriteButton>

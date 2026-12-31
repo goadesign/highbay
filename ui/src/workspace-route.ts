@@ -1,7 +1,7 @@
 // Shared route, build-target, stage, draft-storage, and scroll-boundary rules for /views.
 import { saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
-import type { CorrectionTarget, CorrectionVersion, DiscoverCorrectionTarget } from "./domain/corrections";
+import { proposalRefreshScope, type CorrectionTarget, type CorrectionVersion, type DiscoverCorrectionTarget } from "./domain/corrections";
 import type { DesignNoteStorageState, PendingDesignNoteAttempt } from "./domain/design-note-storage";
 import { designReadFailure, type SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
@@ -9,7 +9,7 @@ import { retryableRead, type Failure } from "./transport";
 import type { ActionAvailability } from "./ui";
 import type {
   BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DecisionSubmission, DesignUpdate,
-  OperationName, Operations, ProposedRevision, StudioSnapshot, SubmittedBrief, TeamSnapshot,
+  OperationName, Operations, ProposalSource, ProposedRevision, StudioSnapshot, SubmittedBrief, TeamSnapshot,
   TestFindings, VerificationReviewResult, WorkspaceOverview,
 } from "./types";
 
@@ -29,6 +29,7 @@ export type DesignNoteContext =
       target: DiscoverCorrectionTarget; replaces?: string }
   | ({ kind: "proposal_feedback"; revision: string; target: CorrectionTarget } &
       ({ mode: "ask"; location: string; team: Pick<TeamSnapshot, "team" | "channel"> } | { mode: "request" }))
+  | { kind: "proposal_refresh"; revision: string; source: ProposalSource }
   | { kind: "inspection"; revision: string; saved?: true; position: Extract<DesignPosition, { kind: "document" | "contracts" }> };
 
 // PendingDesignNoteOpen holds the editor the person asked to switch to while
@@ -100,7 +101,8 @@ export interface DesignNoteDraft extends DesignNoteStorageState {
 // whether a specific row editor can actually mount on its current presentation.
 export function isDesignNoteOwnerRevisionCurrent(
   note: Pick<DesignNoteDraft, "changeID" | "context"> | null, card: ChangeCard | undefined,
-  selected: SelectedChangeContent | null, workspace: Pick<WorkspaceOverview, "designing" | "ready_proposals">,
+  selected: SelectedChangeContent | null,
+  workspace: Pick<WorkspaceOverview, "designing" | "ready_proposals"> & { agreement_summaries?: WorkspaceOverview["agreement_summaries"] },
 ): boolean {
   if (note === null) return true;
   const { changeID, context } = note;
@@ -119,6 +121,16 @@ export function isDesignNoteOwnerRevisionCurrent(
       return context.replaces === undefined || selected.brief.feedback?.corrections.some((item) =>
         item.correction_id === context.replaces && item.disposition.type === "pending") === true;
     }
+    if (context.kind === "proposal_refresh") {
+      const recovery = selected.design?.snapshot.proposal_recovery;
+      return (ownerLatest === undefined || ownerLatest === context.revision) &&
+        selected.design !== undefined && selected.newerProposal === undefined &&
+        selected.design.revision.request_revision === context.revision &&
+        (selected.design.snapshot.subject_kind === "proposal" || selected.design.snapshot.subject_kind === "confirmed") &&
+        recovery?.kind === "request_updated_proposal" &&
+        proposalRefreshScope(changeID, context.revision, recovery.source) ===
+          proposalRefreshScope(changeID, context.revision, context.source);
+    }
     return (ownerLatest === undefined || ownerLatest === context.revision) &&
       selected.design !== undefined && selected.newerProposal === undefined &&
       selected.design.revision.request_revision === context.revision &&
@@ -132,7 +144,9 @@ export function isDesignNoteOwnerRevisionCurrent(
   const ownerLatest = changeID === card?.change_id
     ? (card.proposed_revision?.request_revision ?? card.request_revision)
     : (workspace.designing.find((item) => item.change_id === changeID)?.request_revision ??
-      workspace.ready_proposals.find((item) => item.change_id === changeID)?.request_revision);
+      workspace.ready_proposals.find((item) => item.change_id === changeID)?.request_revision ??
+      (context.kind === "proposal_refresh"
+        ? workspace.agreement_summaries?.find((item) => item.change_id === changeID)?.request_revision : undefined));
   return ownerLatest === context.revision;
 }
 

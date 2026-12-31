@@ -209,7 +209,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 		if source == nil {
 			err = c.recordRefreshedSnapshot(span, snapshot)
 		} else {
-			err = c.recordDrawingReviewSnapshot(ctx, baselineDesign.commit, snapshot)
+			err = c.recordIsolatedDesignSnapshot(ctx, baselineDesign.commit, snapshot)
 		}
 		if err != nil {
 			unlockLocks()
@@ -247,7 +247,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	rev, err := computeCanonicalRevisionWithEvidence(
 		card, principal.ID, designCommit, snapshot.designDeps,
 		canonicalStorySummariesFromItems(card.Stories), nil, dependencyReview,
-		architectureReview.revisionIdentity(baselineCommit),
+		architectureReview.revisionIdentity(baselineCommit), snapshot.madeFrom,
 	)
 	if err != nil {
 		unlockLocks()

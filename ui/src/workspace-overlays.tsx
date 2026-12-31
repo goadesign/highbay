@@ -490,6 +490,8 @@ export function WorkspaceOverlays({
           shownReceipt={shownReceipt?.kind === "update" ? shownReceipt.updateID : undefined}
           open={openedUpdates !== null || addressedUpdate !== undefined}
           selected={selectedUpdate}
+          returnTo={openedUpdates?.returnTo}
+          returnFocusTo={openedUpdates?.opener}
           availability={actionAvailability}
           pending={companionState.designUpdatePending}
           error={companionState.designUpdateError}

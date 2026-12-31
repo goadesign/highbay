@@ -22,10 +22,11 @@ func cloneMadeFromSnapshot(saved *madeFromSnapshot) *madeFromSnapshot {
 		return nil
 	}
 	cloned := &madeFromSnapshot{
-		Embedded:      maps.Clone(saved.Embedded),
-		Start:         saved.Start,
-		ProjectCommit: saved.ProjectCommit,
-		Entries:       maps.Clone(saved.Entries),
+		Embedded:            maps.Clone(saved.Embedded),
+		Start:               saved.Start,
+		ProjectCommit:       saved.ProjectCommit,
+		ReconcilesAgreement: saved.ReconcilesAgreement,
+		Entries:             maps.Clone(saved.Entries),
 	}
 	cloned.Start.FolderVersions = maps.Clone(saved.Start.FolderVersions)
 	for file, versions := range cloned.Entries {
@@ -39,19 +40,17 @@ func cloneMadeFromSnapshot(saved *madeFromSnapshot) *madeFromSnapshot {
 	return cloned
 }
 
-// recordDrawingReviewSnapshot records the exact starting design and evaluated
-// edits in order, including file additions and removals. Build checks the
-// resulting history before replacing any project files. The draft and card
-// locks serialize the shared write numbers and version files. Only the write
-// number advances in the ordinary draft's record.
-func (c *ControlPlane) recordDrawingReviewSnapshot(
+// recordIsolatedDesignSnapshot records the starting and evaluated versions for
+// an assigned source. The ordinary draft only supplies the next write number.
+// The caller holds the draft and card locks through the save.
+func (c *ControlPlane) recordIsolatedDesignSnapshot(
 	ctx context.Context, startingDesignCommit string, snapshot refreshedSnapshot,
 ) error {
 	ordinary, exists, err := c.cards.loadMadeFrom()
 	if err != nil {
 		return err
 	}
-	if !exists || startingDesignCommit == "" {
+	if !exists || startingDesignCommit == "" && snapshot.madeFrom.reviewedProjectCommit() == "" {
 		return architectureRepairUnavailable()
 	}
 	starting, _, err := c.cards.readAuthoredDesignInputs(ctx, startingDesignCommit)

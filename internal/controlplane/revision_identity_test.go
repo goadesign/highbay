@@ -4,12 +4,117 @@ package controlplane
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestProposalRefreshBindsReviewToSelectedCommit keeps older revision IDs
+// readable and rejects reuse of review evidence on another selected source.
+func TestProposalRefreshBindsReviewToSelectedCommit(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{})
+	card := &genhighbay.ChangeCard{ChangeID: "receipt", Status: StatusNeedsConfirmation, Summary: "Record receipts."}
+	const owner = "owner"
+	basis := &madeFromSnapshot{Start: madeFromStart{Write: 1, ProjectCommit: strings.Repeat("a", 40)}}
+	before := storedRevision{card: card, madeFrom: basis}
+	revision, err := computeCanonicalRevision(card, owner, "")
+	require.NoError(t, err)
+	legacy, err := computeCanonicalRevisionWithEvidence(card, owner, "", nil, nil, nil, nil, nil, basis)
+	require.NoError(t, err)
+	require.Equal(t, revision, legacy, "the existing commit recorded by an ordinary proposal retains its old identity")
+
+	selected := cloneMadeFromSnapshot(basis)
+	selected.Start.Origin = projectRefreshOrigin
+	after := storedRevision{card: card, madeFrom: selected}
+	next, err := computeCanonicalRevisionWithEvidence(card, owner, "", nil, nil, nil, nil, nil, selected)
+	require.NoError(t, err)
+	require.NotEqual(t, legacy, next)
+	card.RequestRevision = next
+	_, _, err = decodeRevision(card.ChangeID, owner, savedCardOf(card), "", nil, nil, nil, "", nil, nil, nil, selected)
+	require.NoError(t, err)
+	same, err := cp.cards.sameSkepticInputs(t.Context(), before, after)
+	require.NoError(t, err)
+	assert.False(t, same, "identical design text still needs a review of the explicitly selected source")
+
+	// Declining returns to the confirmed card. Repeating a refresh on the
+	// same source may publish the same revision ID but owes its own review.
+	after.draftSeq = 1
+	cp.applySkepticTransition(t.Context(), before, &after, true)
+	firstReview := after.skepticPass.ReviewID
+	require.NotEmpty(t, firstReview)
+	confirmed := *card
+	confirmed.Status = StatusConfirmed
+	restored := storedRevision{card: &confirmed, madeFrom: selected, skepticPass: after.skepticPass}
+	again := storedRevision{card: card, madeFrom: selected, draftSeq: 2}
+	cp.applySkepticTransition(t.Context(), restored, &again, true)
+	assert.Equal(t, after.card.RequestRevision, again.card.RequestRevision)
+	assert.NotEqual(t, firstReview, again.skepticPass.ReviewID)
+
+	altered := cloneMadeFromSnapshot(selected)
+	altered.Start.ProjectCommit = strings.Repeat("b", 40)
+	_, _, err = decodeRevision(card.ChangeID, owner, savedCardOf(card), "", nil, nil, nil, "", nil, nil, nil, altered)
+	require.ErrorContains(t, err, "does not match its request_revision")
+}
+
+// TestPredecessorRequiresRefreshedProjectSource prevents a later Build from
+// using a predecessor whose authored files match but whose project source moved.
+func TestPredecessorRequiresRefreshedProjectSource(t *testing.T) {
+	t.Parallel()
+	// Both Agreements keep the same authored design and promises.
+	card := genhighbay.ChangeCard{ChangeID: "orders", Status: StatusConfirmed, Summary: "Record orders."}
+	record := storedChangeCard{owner: "owner"}
+	moduleCommit := strings.Repeat("a", 40)
+	architecture := &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}
+	ordinary := &madeFromSnapshot{Start: madeFromStart{Write: 1, ProjectCommit: strings.Repeat("b", 40)}}
+	original := storedRevision{card: &card, designCommit: moduleCommit, architecture: architecture, madeFrom: ordinary}
+	var err error
+	card.RequestRevision, err = record.confirmedRevisionIdentity(&card, &original, nil, false)
+	require.NoError(t, err)
+	record.designHistory = map[string]savedHistoricalDesign{
+		card.RequestRevision: {Revision: revisionFileOf(original)},
+	}
+	priorProposal := card
+	priorProposal.Status = StatusNeedsConfirmation
+	priorProposal.RequestRevision, err = computeCanonicalRevision(&priorProposal, record.owner, moduleCommit)
+	require.NoError(t, err)
+	record.designHistory[priorProposal.RequestRevision] = savedHistoricalDesign{Revision: revisionFileOf(storedRevision{
+		card: &priorProposal, designCommit: moduleCommit, architecture: architecture, madeFrom: ordinary,
+	})}
+	ordinaryAgreement := record
+	ordinaryAgreement.card, ordinaryAgreement.designCommit = &card, moduleCommit
+	ordinaryAgreement.architecture, ordinaryAgreement.madeFrom = architecture, ordinary
+	equivalent, err := sameDesignCommitments(ordinaryAgreement, priorProposal.RequestRevision, card.RequestRevision)
+	require.NoError(t, err)
+	assert.True(t, equivalent, "an ordinary proposal can match its Agreement")
+
+	for _, tc := range []struct {
+		name, project string
+		matches       bool
+	}{
+		{"same project commit", ordinary.projectCommit(), true},
+		{"different project commit", strings.Repeat("c", 40), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			next := card
+			nextSource := &madeFromSnapshot{Start: madeFromStart{
+				Write: 2, ProjectCommit: tc.project, Origin: projectRefreshOrigin,
+			}}
+			refreshed := storedRevision{card: &next, designCommit: moduleCommit, architecture: architecture, madeFrom: nextSource}
+			next.RequestRevision, err = record.confirmedRevisionIdentity(&next, &refreshed, nil, false)
+			require.NoError(t, err)
+			require.NotEqual(t, card.RequestRevision, next.RequestRevision)
+			current := record
+			current.card, current.designCommit, current.architecture, current.madeFrom = &next, moduleCommit, architecture, nextSource
+			matches, err := sameDesignCommitments(current, card.RequestRevision, next.RequestRevision)
+			require.NoError(t, err)
+			assert.Equal(t, tc.matches, matches)
+		})
+	}
+}
 
 // TestConfirmedStudioChoicesKeepExactAgreementReferences reuses the ID of an
 // identical retake and reads both agreements after adopting A, B, then A again.
@@ -101,7 +206,7 @@ func TestSavedAgreementRejectsAddedChoices(t *testing.T) {
 	choices := []*genhighbay.DecisionAnswerState{
 		confirmedChoiceForIdentity("recipient", "Requester", "Send the receipt to the requester."),
 	}
-	_, _, err = decodeRevision(card.ChangeID, owner, savedCardOf(card), "", nil, nil, nil, "", nil, choices, nil)
+	_, _, err = decodeRevision(card.ChangeID, owner, savedCardOf(card), "", nil, nil, nil, "", nil, choices, nil, nil)
 	assert.ErrorContains(t, err, "does not match its request_revision")
 }
 
