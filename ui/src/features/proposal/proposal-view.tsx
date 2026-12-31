@@ -2,13 +2,13 @@
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
 import React, { useCallback, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
 import {
-  Button, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, isReturningToDesignReading, Ledger, LedgerRow, LinkButton, ModalDialog,
+  Button, DesignDiagram, DesignNoteSwitchSlot, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, isReturningToDesignReading, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceReloadContext, WorkspaceStage,
   renderMessageMarkdown, useDesignNoteReveal, useNarrowViewport, workspaceWriteAvailability,
   type QuestionDraft,
   type DocumentEdits,
 } from "../../ui";
-import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
+import { matchesCorrectionRow, rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
 import { designNoteSaveNotice, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
@@ -73,6 +73,7 @@ interface ProposalViewProps {
   deferred: boolean;
   original: React.ReactNode;
   feedback?: React.ReactNode;
+  editableFeedback?: boolean;
   architectWork?: React.ReactNode;
   architectSummary?: React.ReactNode; updateNotice?: React.ReactNode; commitStart?: React.ReactNode;
   receiptDrafts?: ReceiptDraftActions;
@@ -124,7 +125,7 @@ interface ProposalViewProps {
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
   draftScope, showEarlierDrafts, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates,
-  questionsToAnswer, deferred, original, feedback,
+  questionsToAnswer, deferred, original, feedback, editableFeedback = true,
   updateNotice, commitStart, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   availability, error, errorDetails, draft, observeInlineDrafts, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, prominentAgreement = true, reviewRecovery, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
@@ -140,14 +141,15 @@ export function ProposalView({
   // review record is not local state: reviewOpen is lifted to the stage body
   // so the same record stays open over Architecture after a tab switch.
   const readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision });
-  const activeProposalTarget = activeNote !== null && activeNote.changeID === changeID &&
-    activeNote.context.kind === "proposal_feedback" && activeNote.context.revision === revision.request_revision
-    ? activeNote.context.target : undefined;
-  const { revealingKey, reportRevealUnavailable } = useDesignNoteReveal();
+  const proposalTargetFor = (note: Pick<DesignNoteDraft, "changeID" | "context"> | null) =>
+    note !== null && note.changeID === changeID && note.context.kind === "proposal_feedback" &&
+      note.context.revision === revision.request_revision ? note.context.target : undefined;
+  const { resolvingTarget, switchTarget, reportRevealUnavailable, advanceDestination } = useDesignNoteReveal();
+  const resolvingProposalTarget = proposalTargetFor(resolvingTarget);
   const [openDetail, setDetail] = useState<{
     kind: "request" | "answers" | "assumptions" | "checks";
     opener?: HTMLButtonElement;
-  } | undefined>(() => (!reviewOpen && hasProposalAssumption(snapshot, activeProposalTarget) && !isReturningToDesignReading(readingKey)
+  } | undefined>(() => (!reviewOpen && hasProposalAssumption(snapshot, proposalTargetFor(activeNote)) && !isReturningToDesignReading(readingKey)
     ? { kind: "assumptions" } : undefined));
   const detail = openDetail?.kind;
   const reviewOpener = useRef<HTMLButtonElement>(null);
@@ -299,23 +301,26 @@ export function ProposalView({
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" ||
     onlyEvaluation || onlyReviewOrEditHolds || agreement.admission?.message !== undefined);
   const showPreview = readyToWalk && receiptChoices.size === 0 && stagedQuestion === undefined;
-  const overviewPlacement = activeProposalTarget === undefined ? undefined : proposalOverviewPlacement({
-    target: activeProposalTarget, snapshot, walkFlows, showPreview, decisionKey,
-    hasReceipt: receipt !== undefined, hasFeedback: feedback !== undefined, walkAddress, overviewAddress,
-  });
-  const revealingThisNote = activeNote !== null && activeProposalTarget !== undefined && revealingKey === activeNote.key;
+  const overviewPlacement = resolvingProposalTarget === undefined || resolvingTarget?.context.kind !== "proposal_feedback"
+    ? undefined : proposalOverviewPlacement({
+      target: resolvingProposalTarget, mode: resolvingTarget.context.mode, snapshot, walkFlows, showPreview, decisionKey,
+      hasReceipt: receipt !== undefined, hasFeedback: editableFeedback && feedback !== undefined,
+      editable: editableFeedback, walkAddress, overviewAddress,
+    });
   const placementTarget = overviewPlacement?.kind === "navigate" ? workspaceURL(overviewPlacement.address)
     : overviewPlacement?.kind === "unavailable" ? overviewPlacement.reason
     : overviewPlacement?.kind === "detail" ? overviewPlacement.detail : undefined;
   useEffect(() => {
-    if (!revealingThisNote || overviewPlacement === undefined) return;
+    if (resolvingTarget === null || resolvingProposalTarget === undefined || overviewPlacement === undefined) return;
     if (overviewPlacement.kind === "detail") {
       onCloseReview(changeID, revision.request_revision);
       setPreview(undefined);
       setDetail((current) => current?.kind === overviewPlacement.detail ? current : { kind: overviewPlacement.detail });
-    } else if (overviewPlacement.kind === "navigate") onNavigate(overviewPlacement.address);
-    else if (overviewPlacement.kind === "unavailable") reportRevealUnavailable(activeNote.key, overviewPlacement.reason);
-  }, [revealingThisNote, overviewPlacement?.kind, placementTarget, activeNote?.key, changeID, revision.request_revision, onCloseReview, onNavigate, reportRevealUnavailable]);
+    } else if (overviewPlacement.kind === "navigate") {
+      advanceDestination(resolvingTarget.key, workspaceURL(overviewPlacement.address));
+      onNavigate(overviewPlacement.address);
+    } else if (overviewPlacement.kind === "unavailable") reportRevealUnavailable(resolvingTarget.key, overviewPlacement.reason);
+  }, [resolvingTarget?.key, overviewPlacement?.kind, placementTarget, changeID, revision.request_revision, onCloseReview, onNavigate, advanceDestination, reportRevealUnavailable]);
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
   const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
@@ -363,7 +368,10 @@ export function ProposalView({
 
   function renderCorrectionBox(target: CorrectionTarget): React.ReactNode | undefined {
     const current = rowCorrection(activeNote, changeID, version, target);
-    if (current === null) return undefined;
+    if (current === null) {
+      return switchTarget !== null && editableFeedback && matchesCorrectionRow(switchTarget, changeID, version, target)
+        ? <DesignNoteSwitchSlot targetKey={switchTarget.key} /> : undefined;
+    }
     return (
       <RowRequest
         key={current.key}

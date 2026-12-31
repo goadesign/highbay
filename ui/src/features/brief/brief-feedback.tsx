@@ -1,7 +1,8 @@
 // Saved feedback stays visible after its outcome changes or a proposal opens.
-import React, { useId, useState } from "react";
-import type { BriefCorrection } from "../../types";
-import { LinkButton, ModalDialog } from "../../ui";
+import React, { useEffect, useId, useState } from "react";
+import { discoverSwitchSlotKey, isDiscoverCorrectionAvailable, type DiscoverCorrectionTarget } from "../../domain/corrections";
+import type { BriefCorrection, SubmittedBrief } from "../../types";
+import { DesignNoteSwitchSlot, LinkButton, ModalDialog, useDesignNoteReveal } from "../../ui";
 
 const correctionStatus: Record<BriefCorrection["disposition"]["type"], string> = {
   pending: "Waiting for the Architect",
@@ -12,6 +13,25 @@ const correctionStatus: Record<BriefCorrection["disposition"]["type"], string> =
   withdrawn: "Withdrawn",
   replaced: "Replaced by a later correction",
 };
+
+// useBriefSwitchSlot reports Discover correction unavailability and renders the
+// committed switch-slot marker on the matching editable row during a switch.
+export function useBriefSwitchSlot(
+  brief: Pick<SubmittedBrief, "change_id" | "outcomes" | "feedback">,
+  hasDesign: boolean,
+): (target: DiscoverCorrectionTarget) => React.ReactNode | undefined {
+  const { resolvingTarget, switchTarget, reportRevealUnavailable } = useDesignNoteReveal();
+  useEffect(() => {
+    if (resolvingTarget?.changeID === brief.change_id && resolvingTarget.context.kind === "correction" &&
+      !isDiscoverCorrectionAvailable(resolvingTarget.context, brief, hasDesign)) {
+      reportRevealUnavailable(resolvingTarget.key, "That item is no longer editable on this revision.");
+    }
+  }, [resolvingTarget, brief, hasDesign, reportRevealUnavailable]);
+  return (target) => {
+    const slotKey = discoverSwitchSlotKey(switchTarget, brief, hasDesign, target);
+    return slotKey === undefined ? undefined : <DesignNoteSwitchSlot targetKey={slotKey} />;
+  };
+}
 
 // briefCorrectionReceiptID identifies the receipt for a confirmed save.
 export function briefCorrectionReceiptID(correctionID: string): string {

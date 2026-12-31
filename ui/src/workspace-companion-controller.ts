@@ -24,7 +24,7 @@ import {
 import { keepDiagramLayouts } from "./domain/diagram-layout-storage";
 import { designChangeSubject, rememberProposalQuestion, type ProposalFeedbackSubject } from "./domain/proposal-feedback";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
-import type { DesignNoteCloseLoss, DesignNoteContext, DesignNoteDraft, PendingDesignNoteOpen, WorkspaceRequest } from "./workspace-route";
+import type { DesignNoteCloseLoss, DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
 import type { AgentsController } from "./workspace-agents-controller";
 import { canFocusCopyRecovery, writeClipboardText } from "./ui";
 
@@ -40,9 +40,6 @@ export interface CompanionControllerHost {
   announceStatus: (text: string) => void;
   address: () => WorkspaceAddress;
   navigateDesignNote: (destination: WorkspaceAddress) => void;
-  // validateDesignNoteSwitch confirms against the currently loaded owner that a
-  // pending switch target is still editable before any at-risk draft is discarded.
-  validateDesignNoteSwitch: (next: PendingDesignNoteOpen) => string | undefined;
   agents: Pick<AgentsController, "openChannel" | "rememberAcceptedMessage">;
 }
 
@@ -103,11 +100,12 @@ export function createCompanionController(host: CompanionControllerHost) {
   // retiredIDsByKey tracks settled IDs whose storage removal failed so they are
   // never shown again or reused for a deliberate new send.
   const retiredIDsByKey = new Map<string, Set<string>>();
-  // noteOpenSeq, noteSendSeq, and notePromptSeq isolate open sessions, sends,
-  // and prompt-focus transitions monotonically across the tab's lifetime.
+  // noteOpenSeq, noteSendSeq, notePromptSeq, and noteSwitchSeq isolate open
+  // sessions, sends, prompt-focus transitions, and pending switches monotonically.
   let noteOpenSeq = 0;
   let noteSendSeq = 0;
   let notePromptSeq = 0;
+  let noteSwitchSeq = 0;
 
   function inMemoryPendingFor(key: string): readonly { readonly id: string; readonly words: string; readonly storedOnce: boolean }[] {
     return inMemoryPendingByKey.get(key) ?? [];
@@ -289,11 +287,18 @@ export function createCompanionController(host: CompanionControllerHost) {
     return updated.ok;
   }
 
+  function setCloseGuard(note: DesignNoteDraft, closeGuard: NonNullable<DesignNoteDraft["closeGuard"]>, bumpPrompt = true): false {
+    state.designNote = {
+      ...note, closeGuard, pendingAttempts: pendingAttemptsFor(note.key, note.context), unbackedConfirm: undefined,
+      ...(bumpPrompt ? { closePromptTick: ++notePromptSeq } : {}),
+    };
+    host.render();
+    return false;
+  }
+
   // openDesignNote opens the note editor at its published plaintext key without
   // writing to browser storage. If another open note has unsaved words or an
   // unconfirmed in-tab-only send, it opens the copy-or-discard guard first.
-  // The owning route is resolved once at request time and preserved across
-  // guard confirmation so Back or tab changes never misplace the new editor.
   function openDesignNote(
     changeID: string, subject: string, context: DesignNoteContext, initialWords = "", destination?: WorkspaceAddress,
   ): boolean {
@@ -302,13 +307,9 @@ export function createCompanionController(host: CompanionControllerHost) {
     const resolvedDestination = destination ?? (context.kind === "inspection" ? undefined
       : context.kind === "correction" ? { kind: "change" as const, id: changeID, discover: true as const }
       : host.address());
-    const shouldNavigate = resolvedDestination !== undefined &&
-      workspaceURL(resolvedDestination) !== workspaceURL(host.address());
+    const shouldNavigate = resolvedDestination !== undefined && workspaceURL(resolvedDestination) !== workspaceURL(host.address());
     const current = state.designNote;
     if (current !== null && current.key === key) {
-      // Keep the already-open editor and any unsaved edits intact instead of
-      // re-reading storage/baseline; bump closePromptTick so the live textarea
-      // (or Cancel when unbackedConfirm is open) is revealed and focused.
       state.designNote = current.unbackedConfirm !== undefined
         ? { ...current, closePromptTick: ++notePromptSeq }
         : { ...current, closeGuard: undefined, closePromptTick: ++notePromptSeq };
@@ -319,25 +320,15 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (current !== null) {
       const loss = closeLossFor(current, liveUnstoredAttempts(current.key));
       if (lossExceedsShown(loss)) {
-        state.designNote = {
-          ...current,
-          closeGuard: { loss, pendingOpen: { changeID, subject, context, initialWords, destination: resolvedDestination } },
-          pendingAttempts: pendingAttemptsFor(current.key, current.context),
-          unbackedConfirm: undefined,
-          closePromptTick: ++notePromptSeq,
-        };
-        host.render();
-        return false;
+        return setCloseGuard(current, { loss, pendingOpen: { key, changeID, subject, context, initialWords, destination: resolvedDestination } });
       }
     }
-    const legacyRetryKey = legacyPublishedRetryKey(host.draftScope, context, key);
-    const opened = openDesignNoteDraft(key, initialWords, legacyRetryKey);
-    const pendingAttempts = pendingAttemptsFor(key, context);
+    const opened = openDesignNoteDraft(key, initialWords, legacyPublishedRetryKey(host.draftScope, context, key));
     noteOpenSeq++;
     state.designNote = {
       key, changeID, subject, words: opened.words, initialWords, error: null, context, sourceAddress: resolvedDestination,
       stored: opened.stored, legacyRetry: opened.legacyRetry, saveProblem: opened.saveProblem,
-      pendingAttempts,
+      pendingAttempts: pendingAttemptsFor(key, context),
     };
     if (shouldNavigate) host.navigateDesignNote(resolvedDestination);
     else host.render();
@@ -351,55 +342,63 @@ export function createCompanionController(host: CompanionControllerHost) {
     const edited = words !== note.words;
     state.designNote = {
       ...note, ...updated, words, closeGuard: undefined, unbackedConfirm: undefined,
-      error: edited ? null : note.error,
-      errorHint: edited ? undefined : note.errorHint,
+      error: edited ? null : note.error, errorHint: edited ? undefined : note.errorHint,
     };
     host.render();
   }
 
-  // closeDesignNote closes immediately when visible words are saved and no
-  // unconfirmed tab copy is at risk. Otherwise it opens the close/switch guard;
-  // confirm rechecks live loss against what the person saw before discarding
-  // only tab-only copies from memory and never deletes shared durable copies.
+  // closeDesignNote closes immediately when safe; plain confirm discards tab-only
+  // copies, while a pending switch preserves A until its destination owner confirms.
   function closeDesignNote(action?: "confirm" | "keep"): boolean {
     const note = state.designNote;
     if (note === null) return true;
     if (state.sendingDesignNote) return false;
     if (action === "keep") {
-      state.designNote = {
-        ...note, closeGuard: undefined, unbackedConfirm: undefined,
-        closePromptTick: ++notePromptSeq,
-      };
+      state.designNote = { ...note, closeGuard: undefined, unbackedConfirm: undefined, closePromptTick: ++notePromptSeq };
       host.render();
       return false;
     }
     const unstored = liveUnstoredAttempts(note.key);
     const loss = closeLossFor(note, unstored);
-    const refreshGuard = (closeGuard: NonNullable<DesignNoteDraft["closeGuard"]>) => {
-      state.designNote = {
-        ...note, closeGuard, pendingAttempts: pendingAttemptsFor(note.key, note.context),
-        unbackedConfirm: undefined, closePromptTick: ++notePromptSeq,
-      };
-      host.render();
-      return false;
-    };
     if (action !== "confirm") {
-      if (lossExceedsShown(loss)) return refreshGuard({ loss });
+      if (lossExceedsShown(loss)) return setCloseGuard(note, { loss });
     } else {
-      if (lossExceedsShown(loss, note.closeGuard?.loss)) return refreshGuard({ loss, pendingOpen: note.closeGuard?.pendingOpen });
-      const stopReason = note.closeGuard?.pendingOpen === undefined ? undefined
-        : host.validateDesignNoteSwitch(note.closeGuard.pendingOpen);
-      if (stopReason !== undefined) return refreshGuard({ loss, stopReason });
+      if (lossExceedsShown(loss, note.closeGuard?.loss)) return setCloseGuard(note, { loss, pendingOpen: note.closeGuard?.pendingOpen });
+      if (note.closeGuard?.pendingOpen !== undefined) return setCloseGuard(note, { ...note.closeGuard, resolvingSwitch: ++noteSwitchSeq }, false);
       for (const attempt of unstored) forgetInMemoryAttempt(note.key, attempt.id);
     }
-    const next = action === "confirm" ? note.closeGuard?.pendingOpen : undefined;
     noteOpenSeq++;
     state.designNote = null;
-    if (next !== undefined) {
-      return openDesignNote(next.changeID, next.subject, next.context, next.initialWords, next.destination);
-    }
     host.render();
     return true;
+  }
+
+  // commitDesignNoteSwitch retires the preserved draft and opens the pending
+  // target only after its actual destination editor owner confirms eligibility,
+  // rechecking that the exact switch is still current and live loss did not grow.
+  function commitDesignNoteSwitch(fromKey: string, resolvingSwitch: number): boolean {
+    const note = state.designNote;
+    if (note === null || state.sendingDesignNote || note.key !== fromKey ||
+      note.closeGuard?.resolvingSwitch !== resolvingSwitch || note.closeGuard.pendingOpen === undefined) return false;
+    const unstored = liveUnstoredAttempts(note.key);
+    const loss = closeLossFor(note, unstored);
+    if (lossExceedsShown(loss, note.closeGuard.loss)) return setCloseGuard(note, { loss, pendingOpen: note.closeGuard.pendingOpen });
+    const next = note.closeGuard.pendingOpen;
+    for (const attempt of unstored) forgetInMemoryAttempt(note.key, attempt.id);
+    noteOpenSeq++;
+    state.designNote = null;
+    const confirmedDestination = next.context.kind === "inspection" ? undefined : host.address();
+    return openDesignNote(next.changeID, next.subject, next.context, next.initialWords, confirmedDestination);
+  }
+
+  // stopDesignNoteSwitch halts an unresolved switch without discarding words
+  // or tab-only copies, showing stopReason when the destination refused it.
+  function stopDesignNoteSwitch(fromKey: string, resolvingSwitch: number, reason?: string): boolean {
+    const note = state.designNote;
+    if (note === null || state.sendingDesignNote || note.key !== fromKey ||
+      note.closeGuard?.resolvingSwitch !== resolvingSwitch) return false;
+    const loss = closeLossFor(note, liveUnstoredAttempts(note.key));
+    return setCloseGuard(note, reason === undefined ? { loss } : { loss, stopReason: reason });
   }
 
   // cancelUnbackedSend dismisses the storage-blocked send confirmation without sending.
@@ -972,7 +971,8 @@ export function createCompanionController(host: CompanionControllerHost) {
   return {
     state, resetSession, clearLayoutSession,
     trialDraftFor, setTrialDraft, refreshLiveTrial, updateLiveTrial,
-    openDesignNote, draftDesignNote, closeDesignNote, cancelUnbackedSend, dismissPendingDesignNoteAttempt,
+    openDesignNote, draftDesignNote, closeDesignNote, commitDesignNoteSwitch, stopDesignNoteSwitch,
+    cancelUnbackedSend, dismissPendingDesignNoteAttempt,
     hasUnsentDesignNote, designNoteTextAtRisk, designNoteStorageChanged, sendDesignNote,
     showDesignUpdates, toggleDesignUpdates, changeDesignUpdate,
     requestDesignAction, copyEditablePath,

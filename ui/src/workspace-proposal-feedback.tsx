@@ -2,7 +2,7 @@
 // exact subject currently on screen, and hosts the DesignNote inspection and
 // cross-view recovery modal (#workspace-design-note).
 import React, { useContext, useEffect, useRef } from "react";
-import type { CorrectionRow } from "./domain/corrections";
+import type { CorrectionRow, CorrectionTarget } from "./domain/corrections";
 import { canSubmitDesignNote, designNoteDeciding } from "./domain/design-note";
 import { designNoteSaveNotice } from "./domain/design-note-storage";
 import { workspaceURL, type WalkPosition, type WorkspaceAddress } from "./domain/journey";
@@ -11,14 +11,29 @@ import { ProposalFeedback } from "./features/proposal/proposal-feedback";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import type { ChangeCard, TeamSnapshot, WorkspaceOverview } from "./types";
 import {
-  DesignNoteCloseGuard, focusDesignNoteControl, ModalDialog, ProjectChannelAudience, Textarea,
+  DesignNoteCloseGuard, DesignNoteSwitchSlot, focusDesignNoteControl, ModalDialog, ProjectChannelAudience, Textarea,
   useDesignNoteReveal, useMountedDesignNoteEditor, WorkspaceReloadContext, WorkspaceWriteButton,
+  type DesignNoteTarget,
 } from "./ui";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
-  isDesignNoteSourceValid, type SelectedChangeContent, type WorkspaceActionAvailability,
+  isDesignNoteOwnerRevisionCurrent, type DesignNoteDraft, type SelectedChangeContent, type WorkspaceActionAvailability,
+  type WorkspaceStageName,
 } from "./workspace-route";
+
+// matchesProposalFeedbackSlot is the single identity rule shared by rendering
+// ProposalFeedback's editor, confirming an eligible switch slot, and reporting
+// explicit Walk unavailability (including Ask's exact resolved location).
+function matchesProposalFeedbackSlot(
+  note: Pick<DesignNoteDraft, "changeID" | "context"> | null,
+  slot: { changeID: string; revision: string; target: CorrectionTarget; location: string },
+): boolean {
+  if (note === null || note.changeID !== slot.changeID ||
+    note.context.kind !== "proposal_feedback" || note.context.revision !== slot.revision) return false;
+  if (JSON.stringify(note.context.target) !== JSON.stringify(slot.target)) return false;
+  return note.context.mode === "request" || note.context.location === slot.location;
+}
 
 export function WorkspaceProposalFeedback({
   changeID, revision, row, editable, availability, position, branch, draftScope, team, agents, companion,
@@ -40,47 +55,106 @@ export function WorkspaceProposalFeedback({
   const walk = position?.kind !== "flow" ? position : { ...position, tick: undefined, diagram: undefined };
   const location = workspaceURL({ kind: "change", id: changeID, proposal: walk === undefined
     ? { revision, saved: true, design: { kind: "overview" } } : { revision, saved: true, walk } });
-  const match = (saved: typeof subject) => saved.changeID === changeID && saved.revision === revision &&
-    JSON.stringify(saved.target) === JSON.stringify(row.target);
+  const slot = { changeID, revision, target: row.target, location };
   const { designNote, sentProposalRequest, sendingDesignNote } = companion.state;
-  const editor = designNote?.context.kind === "proposal_feedback" &&
-    (designNote.context.mode === "request" || designNote.context.location === location) &&
-    match({ changeID: designNote.changeID, revision: designNote.context.revision, target: designNote.context.target })
+  const { resolvingTarget, switchTarget, reportRevealUnavailable } = useDesignNoteReveal();
+  const editor = designNote !== null && designNote.context.kind === "proposal_feedback" &&
+    matchesProposalFeedbackSlot(designNote, slot)
     ? {
       key: designNote.key, mode: designNote.context.mode, words: designNote.words, error: designNote.error,
       errorHint: designNote.errorHint, saveNotice: designNoteSaveNotice(designNote), closeGuard: designNote.closeGuard,
       closePromptTick: designNote.closePromptTick,
       pendingAttempts: designNote.pendingAttempts, unbackedConfirm: designNote.unbackedConfirm,
     } : undefined;
+  const switchSlotMatch = switchTarget !== null && editable && matchesProposalFeedbackSlot(switchTarget, slot);
+  // WalkFlow mounts one WorkspaceProposalFeedback for the active flow, example,
+  // or step, and Overview mounts one for ["scope"]; a mismatch here (including
+  // Ask's resolved location after reevaluation or non-editable state) explicitly
+  // rejects the target.
+  const ownsResolvingSlot = position !== undefined ||
+    (resolvingTarget?.context.kind === "proposal_feedback" && resolvingTarget.context.target[0] === "scope");
+  const slotMismatch = ownsResolvingSlot && resolvingTarget !== null &&
+    resolvingTarget.changeID === changeID && resolvingTarget.context.kind === "proposal_feedback" &&
+    resolvingTarget.context.revision === revision && !(editable && matchesProposalFeedbackSlot(resolvingTarget, slot));
+  useEffect(() => {
+    if (slotMismatch && resolvingTarget !== null) {
+      reportRevealUnavailable(resolvingTarget.key, "That item isn’t editable in this view.");
+    }
+  }, [slotMismatch, resolvingTarget?.key, reportRevealUnavailable]);
   const threads = hasProposalQuestions(draftScope, team, changeID)
     ? proposalQuestionThreads(draftScope, team, { ...subject, location }, agents.mergedMessages(team)) : [];
-  return <ProposalFeedback key={JSON.stringify([changeID, revision, row.target])}
-    branch={branch} editable={editable} availability={availability}
-    saving={sendingDesignNote} editor={editor} threads={threads}
-    sentRequest={sentProposalRequest && match(sentProposalRequest.subject) ? sentProposalRequest.updateID : undefined}
-    onOpen={(mode) => companion.openDesignNote(changeID, mode === "ask" ? questionSubject : row.subject, mode === "ask"
-      ? { kind: "proposal_feedback", mode, revision, target: row.target, location, team }
-      : { kind: "proposal_feedback", mode, revision, target: row.target })}
-    onWords={companion.draftDesignNote} onCancel={companion.closeDesignNote} onSend={() => void companion.sendDesignNote()}
-    onRetryAttempt={(attempt) => void companion.sendDesignNote({ attempt })}
-    onDismissAttempt={companion.dismissPendingDesignNoteAttempt}
-    onSendUnbacked={() => void companion.sendDesignNote({ allowUnbacked: true })}
-    onCancelUnbacked={companion.cancelUnbackedSend}
-    onHistory={(updateID) => companion.showDesignUpdates(changeID, updateID)}
-    onOpenQuestion={agents.focusChannelMessage} />;
+  return (
+    <>
+      {switchSlotMatch ? <DesignNoteSwitchSlot targetKey={switchTarget.key} /> : null}
+      <ProposalFeedback key={JSON.stringify([changeID, revision, row.target])}
+        branch={branch} editable={editable} availability={availability}
+        saving={sendingDesignNote} editor={editor} threads={threads}
+        sentRequest={sentProposalRequest && sentProposalRequest.subject.changeID === changeID &&
+          sentProposalRequest.subject.revision === revision &&
+          JSON.stringify(sentProposalRequest.subject.target) === JSON.stringify(row.target)
+          ? sentProposalRequest.updateID : undefined}
+        onOpen={(mode) => companion.openDesignNote(changeID, mode === "ask" ? questionSubject : row.subject, mode === "ask"
+          ? { kind: "proposal_feedback", mode, revision, target: row.target, location, team }
+          : { kind: "proposal_feedback", mode, revision, target: row.target })}
+        onWords={companion.draftDesignNote} onCancel={companion.closeDesignNote} onSend={() => void companion.sendDesignNote()}
+        onRetryAttempt={(attempt) => void companion.sendDesignNote({ attempt })}
+        onDismissAttempt={companion.dismissPendingDesignNoteAttempt}
+        onSendUnbacked={() => void companion.sendDesignNote({ allowUnbacked: true })}
+        onCancelUnbacked={companion.cancelUnbackedSend}
+        onHistory={(updateID) => companion.showDesignUpdates(changeID, updateID)}
+        onOpenQuestion={agents.focusChannelMessage} />
+    </>
+  );
 }
 
-// WorkspaceDesignNoteModal renders Ask the Architect inspection questions and
-// cross-view recovery guards when an inline editor with at-risk text lives on
-// another view. Keep editing and Escape return focus to the real inline editor
-// when reachable, or cancel cleanly on the current view when the source is gone.
-export function WorkspaceDesignNoteModal({
-  address, card, selected, workspace, actionAvailability, companion, onNavigate,
+// nonOwningStageStopReason reports explicit route/load/revision unavailability
+// once a destination finishes loading, without treating a pending row ref as a
+// refusal while an owning stage is mounted.
+function nonOwningStageStopReason({
+  target, address, stage, card, selected, workspace, subjectLoadFailed,
 }: {
+  target: DesignNoteTarget;
   address: WorkspaceAddress;
+  stage?: WorkspaceStageName;
   card: ChangeCard | undefined;
   selected: SelectedChangeContent | null;
   workspace: Pick<WorkspaceOverview, "designing" | "ready_proposals">;
+  subjectLoadFailed: boolean;
+}): string | undefined {
+  if (subjectLoadFailed) {
+    return "Can’t confirm that item is still editable from this view.";
+  }
+  const onTargetChange = address.kind === "change" && address.id === target.changeID && stage !== "Build";
+  if (selected?.brief.change_id === target.changeID && !isDesignNoteOwnerRevisionCurrent(target, card, selected, workspace)) {
+    return "That item is no longer editable on this revision.";
+  }
+  if (!onTargetChange) {
+    return "Can’t confirm that item is still editable from this view.";
+  }
+  if (target.context.kind === "correction") {
+    return address.discover || selected?.design === undefined ? undefined
+      : "That item is no longer editable on this revision.";
+  }
+  if (target.context.kind === "proposal_feedback") {
+    if (address.discover || address.proposal?.saved === true || address.proposal?.design !== undefined || selected?.design === undefined) {
+      return "That item isn’t editable in this view.";
+    }
+  }
+  return undefined;
+}
+
+// WorkspaceDesignNoteModal renders Ask the Architect inspection questions and
+// cross-view recovery guards, coordinating the single target resolution shared
+// by direct opening, Keep editing, and confirmed pending switches.
+export function WorkspaceDesignNoteModal({
+  address, stage, card, selected, workspace, subjectLoadFailed = false, actionAvailability, companion, onNavigate,
+}: {
+  address: WorkspaceAddress;
+  stage?: WorkspaceStageName;
+  card: ChangeCard | undefined;
+  selected: SelectedChangeContent | null;
+  workspace: Pick<WorkspaceOverview, "designing" | "ready_proposals">;
+  subjectLoadFailed?: boolean;
   actionAvailability: WorkspaceActionAvailability;
   companion: CompanionController;
   onNavigate: (destination: WorkspaceAddress, content?: SelectedChangeContent | null) => void;
@@ -101,48 +175,162 @@ export function WorkspaceDesignNoteModal({
   });
   const textarea = useRef<HTMLTextAreaElement>(null);
   const guardSafeButton = useRef<HTMLButtonElement | null>(null);
-  const { revealingKey, revealUnavailable, requestReveal, clearReveal } = useDesignNoteReveal();
-  const unavailableReason = designNote !== null && revealUnavailable !== null && revealUnavailable.key === designNote.key
+  const {
+    activeResolution, mountedSwitchSlotKey, revealUnavailable,
+    requestReveal, clearReveal, reportRevealUnavailable,
+  } = useDesignNoteReveal();
+  const pendingSwitch = designNote !== null && designNote.closeGuard?.resolvingSwitch !== undefined &&
+    designNote.closeGuard.pendingOpen !== undefined
+    ? { fromKey: designNote.key, seq: designNote.closeGuard.resolvingSwitch, next: designNote.closeGuard.pendingOpen }
+    : null;
+  const unavailableReason = designNote !== null && revealUnavailable !== null &&
+    revealUnavailable.mode === "keep" && revealUnavailable.key === designNote.key
     ? revealUnavailable.reason : undefined;
   const saveNotice = designNote?.context.kind === "inspection" ? designNoteSaveNotice(designNote) : undefined;
   const mountedEditor = useMountedDesignNoteEditor(designNote?.key);
   const returnAddress = designNote?.sourceAddress !== undefined &&
-    isDesignNoteSourceValid(designNote, card, selected, workspace) ? designNote.sourceAddress : undefined;
+    isDesignNoteOwnerRevisionCurrent(designNote, card, selected, workspace) ? designNote.sourceAddress : undefined;
   const staleSource = designNote !== null && designNote.context.kind !== "inspection" &&
     (returnAddress === undefined || unavailableReason !== undefined);
   const open = designNote !== null &&
     (designNote.context.kind === "inspection" || (designNote.closeGuard !== undefined && mountedEditor === null));
 
+  const currentAddressURL = workspaceURL(address);
+  const changeLoading = address.kind === "change" && stage !== "Build" && !subjectLoadFailed &&
+    selected?.brief.change_id !== address.id;
   const wasOpen = useRef(open);
-  const prevNote = useRef<{ key: string; hadPendingSwitch: boolean } | null>(null);
+  const prevOpen = useRef<{ key: string; promptTick: number | undefined } | null>(null);
+  const navigateForTarget = (destination: WorkspaceAddress) => {
+    if (workspaceURL(destination) === currentAddressURL) return;
+    const sameChange = destination.kind === "change" && selected?.brief.change_id === destination.id &&
+      (destination.proposal === undefined || selected.design?.revision.request_revision === destination.proposal.revision)
+      ? selected : null;
+    onNavigate(destination, sameChange);
+  };
+
   // Runs strictly after child ModalDialog's useEffect closes the top-layer
   // <dialog> (clearing background inertness) and after navigate's focusStage().
   useEffect(() => {
     const closedNow = wasOpen.current && !open;
     wasOpen.current = open;
-    const switchedToInline = prevNote.current !== null && prevNote.current.hadPendingSwitch &&
-      designNote !== null && designNote.key !== prevNote.current.key &&
-      designNote.context.kind !== "inspection";
-    prevNote.current = designNote === null ? null : {
-      key: designNote.key,
-      hadPendingSwitch: designNote.closeGuard?.pendingOpen !== undefined,
-    };
-    if (switchedToInline && mountedEditor === null) {
-      requestReveal(designNote.key);
-      return;
-    }
-    if (revealingKey !== null) {
-      if (designNote === null || designNote.key !== revealingKey) {
-        clearReveal(revealingKey);
-      } else if (mountedEditor !== null) {
-        clearReveal(revealingKey);
-        if (designNote.closeGuard !== undefined) companion.closeDesignNote("keep");
-        focusDesignNoteControl(mountedEditor.field, mountedEditor.form(), mountedEditor.field);
+    const prev = prevOpen.current;
+    prevOpen.current = designNote === null ? null : { key: designNote.key, promptTick: designNote.closePromptTick };
+
+    // 1. Settle any explicit owner-reported unavailability first.
+    if (revealUnavailable !== null) {
+      if (revealUnavailable.mode === "switch") {
+        clearReveal(revealUnavailable.key);
+        if (pendingSwitch !== null && pendingSwitch.fromKey === revealUnavailable.fromKey &&
+          pendingSwitch.seq === revealUnavailable.resolvingSwitch) {
+          companion.stopDesignNoteSwitch(pendingSwitch.fromKey, pendingSwitch.seq, revealUnavailable.reason);
+        }
         return;
-      } else if (returnAddress === undefined) {
-        clearReveal(revealingKey);
+      }
+      if (revealUnavailable.mode === "open") {
+        clearReveal(revealUnavailable.key);
+        return;
       }
     }
+
+    // 2. Start resolution when a confirmed pending switch activates.
+    if (pendingSwitch !== null && (activeResolution?.target.mode !== "switch" ||
+      activeResolution.target.resolvingSwitch !== pendingSwitch.seq)) {
+      const target: DesignNoteTarget = {
+        mode: "switch",
+        fromKey: pendingSwitch.fromKey,
+        resolvingSwitch: pendingSwitch.seq,
+        key: pendingSwitch.next.key,
+        changeID: pendingSwitch.next.changeID,
+        context: pendingSwitch.next.context,
+        destination: pendingSwitch.next.destination,
+      };
+      const expectedURL = target.destination === undefined ? currentAddressURL : workspaceURL(target.destination);
+      requestReveal(target, currentAddressURL, expectedURL);
+      if (target.destination !== undefined) navigateForTarget(target.destination);
+      return;
+    }
+
+    // 3. Start direct-open resolution when a newly opened or re-opened inline note is not yet mounted.
+    const openedOrRepromptedInline = designNote !== null && designNote.context.kind !== "inspection" &&
+      designNote.closeGuard === undefined &&
+      (prev === null || prev.key !== designNote.key || prev.promptTick !== designNote.closePromptTick);
+    if (openedOrRepromptedInline) {
+      if (mountedEditor !== null) {
+        if (activeResolution?.target.key === designNote.key) clearReveal(designNote.key);
+        if (designNote.unbackedConfirm === undefined) {
+          focusDesignNoteControl(mountedEditor.field, mountedEditor.form(), mountedEditor.field);
+        }
+        return;
+      }
+      const target: DesignNoteTarget = {
+        mode: "open", key: designNote.key, changeID: designNote.changeID,
+        context: designNote.context, destination: designNote.sourceAddress,
+      };
+      const expectedURL = target.destination === undefined ? currentAddressURL : workspaceURL(target.destination);
+      requestReveal(target, currentAddressURL, expectedURL);
+      return;
+    }
+
+    // 4. Advance or cancel any active resolution target.
+    if (activeResolution !== null) {
+      const { target, arrived, userNavigatedAway } = activeResolution;
+      if (target.mode === "switch") {
+        if (pendingSwitch === null || pendingSwitch.fromKey !== target.fromKey ||
+          pendingSwitch.seq !== target.resolvingSwitch) {
+          clearReveal(target.key);
+          return;
+        }
+        if (userNavigatedAway) {
+          clearReveal(target.key);
+          companion.stopDesignNoteSwitch(pendingSwitch.fromKey, pendingSwitch.seq);
+          return;
+        }
+        if (!arrived || changeLoading) return;
+        if (target.context.kind === "inspection") {
+          if (isDesignNoteOwnerRevisionCurrent(target, card, selected, workspace)) {
+            clearReveal(target.key);
+            companion.commitDesignNoteSwitch(pendingSwitch.fromKey, pendingSwitch.seq);
+          } else {
+            reportRevealUnavailable(target.key, subjectLoadFailed
+              ? "Can’t confirm that item is still editable from this view."
+              : "That item is no longer editable on this revision.");
+          }
+          return;
+        }
+        if (mountedSwitchSlotKey === target.key) {
+          clearReveal(target.key);
+          companion.commitDesignNoteSwitch(pendingSwitch.fromKey, pendingSwitch.seq);
+          return;
+        }
+        const stop = nonOwningStageStopReason({
+          target, address, stage, card, selected, workspace, subjectLoadFailed,
+        });
+        if (stop !== undefined) reportRevealUnavailable(target.key, stop);
+        return;
+      }
+
+      if (designNote === null || designNote.key !== target.key || userNavigatedAway) {
+        clearReveal(target.key);
+        return;
+      }
+      if (!arrived) return;
+      if (mountedEditor !== null) {
+        clearReveal(target.key);
+        if (designNote.closeGuard !== undefined) companion.closeDesignNote("keep");
+        if (designNote.unbackedConfirm === undefined) {
+          focusDesignNoteControl(mountedEditor.field, mountedEditor.form(), mountedEditor.field);
+        }
+        return;
+      }
+      if (changeLoading) return;
+      const stop = nonOwningStageStopReason({
+        target, address, stage, card, selected, workspace, subjectLoadFailed,
+      });
+      if (stop !== undefined) reportRevealUnavailable(target.key, stop);
+      return;
+    }
+
+    // 5. Hand focus cleanly to an inline guard after the modal closes on Back.
     if (!open && closedNow && mountedEditor !== null && designNote?.closeGuard !== undefined) {
       const safeAction = mountedEditor.guardSafeAction();
       focusDesignNoteControl(
@@ -155,6 +343,10 @@ export function WorkspaceDesignNoteModal({
 
   function keepEditing() {
     if (designNote === null) return;
+    if (pendingSwitch !== null) {
+      clearReveal(pendingSwitch.next.key);
+      companion.stopDesignNoteSwitch(pendingSwitch.fromKey, pendingSwitch.seq);
+    }
     if (designNote.context.kind === "inspection") {
       companion.closeDesignNote("keep");
       textarea.current?.focus({ preventScroll: true });
@@ -165,11 +357,12 @@ export function WorkspaceDesignNoteModal({
       companion.closeDesignNote("keep");
       return;
     }
-    if (workspaceURL(returnAddress) !== workspaceURL(address)) {
-      const sameChange = selected?.brief.change_id === designNote.changeID ? selected : null;
-      onNavigate(returnAddress, sameChange);
-    }
-    requestReveal(designNote.key);
+    const target: DesignNoteTarget = {
+      mode: "keep", key: designNote.key, changeID: designNote.changeID,
+      context: designNote.context, destination: returnAddress,
+    };
+    requestReveal(target, currentAddressURL, workspaceURL(returnAddress));
+    navigateForTarget(returnAddress);
   }
 
   function onKeyDown(event: React.KeyboardEvent) {

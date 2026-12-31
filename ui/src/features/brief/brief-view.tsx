@@ -28,7 +28,7 @@ import type { GuideStageWork } from "../../workspace-stage-activity";
 import { rowCorrection, type CorrectionRow, type CorrectionVersion, type DiscoverCorrectionTarget } from "../../domain/corrections";
 import { designNoteSaveNotice, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import { ArchitectWork } from "./architect-work";
-import { BriefCorrectionReceipt, briefCorrectionReceiptID, briefWordingExcerpt, isLongBriefWording } from "./brief-feedback";
+import { BriefCorrectionReceipt, briefCorrectionReceiptID, briefWordingExcerpt, isLongBriefWording, useBriefSwitchSlot } from "./brief-feedback";
 import { BriefStartActions, MissedPlanRetryCard } from "./brief-start-actions";
 
 const scrollKeys = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "]);
@@ -551,9 +551,10 @@ export function BriefView({
     if (savedID !== undefined && !intent.signal.aborted) setSavedCorrectionFocus({ id: savedID, intent });
   }
 
+  const switchSlotFor = useBriefSwitchSlot(brief, hasDesign);
   function renderCorrectionBox(target: DiscoverCorrectionTarget): React.ReactNode | undefined {
     const current = rowNoteFor(target);
-    if (current === null) return undefined;
+    if (current === null) return switchSlotFor(target);
     const replacingSaved = current.context.kind === "correction" && current.context.replaces !== undefined;
     return <RowRequest key={current.key} editorKey={current.key} words={current.words} intent={replacingSaved ? "replacement" : "correction"}
       help={replacingSaved ? "Saving these words replaces your earlier correction."

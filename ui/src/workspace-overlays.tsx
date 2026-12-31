@@ -168,6 +168,7 @@ export interface WorkspaceOverlaysProps {
   home: string;
   card: ChangeCard | undefined;
   selected: SelectedChangeContent | null;
+  subjectLoadFailed?: boolean;
   mergedDesign: StudioSnapshot | null;
   session: BrowserSession;
   workspace: WorkspaceOverview;
@@ -257,7 +258,7 @@ export function WorkspaceOverlays({
   address, displayedChangeID, backgroundWork, stageAgents, showAgents, agentsAttention, agentsWorking, stage, disconnected = false, answerHandoff, proposalArrival,
   actionAvailability, buildAvailability, buildToPause,
   onClosePauseBuild, setAside, setAsideOutcome, setAsideOffers, onCloseSetAside, setAsideNotices, onDismissSetAsideNotice, home,
-  card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
+  card, selected, subjectLoadFailed = false, mergedDesign, session, workspace, working, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, request, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
   const disabled = actionAvailability !== "available";
@@ -524,7 +525,7 @@ export function WorkspaceOverlays({
         />
       )}
       <WorkspaceDesignNoteModal
-        address={address} card={card} selected={selected}
+        address={address} stage={stage} card={card} selected={selected} subjectLoadFailed={subjectLoadFailed}
         workspace={workspace} actionAvailability={actionAvailability}
         companion={companion} onNavigate={onNavigate}
       />

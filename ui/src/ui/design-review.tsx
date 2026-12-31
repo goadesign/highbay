@@ -8,8 +8,9 @@ import { canSubmitDesignNote, designNoteAtRiskTexts, designNoteDeciding, designN
 import {
   parsePendingAttemptKey, readDesignNoteWords, removePendingAttemptKeyIfUnchanged, type PendingDesignNoteAttempt,
 } from "../domain/design-note-storage";
+import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 import type { DecisionSubmission } from "../types";
-import type { DesignNoteCloseGuardState, UnbackedDesignNoteSend } from "../workspace-route";
+import type { DesignNoteCloseGuardState, DesignNoteContext, UnbackedDesignNoteSend } from "../workspace-route";
 import { isBehindDialog, ModalDialog } from "./dialog";
 import { Icon } from "./icon";
 import { Badge, Button, LinkButton, Textarea, type ActionAvailability } from "./primitives";
@@ -79,23 +80,50 @@ export interface MountedDesignNoteEditor {
   readonly guardActions: () => HTMLDivElement | null;
 }
 
-interface DesignNoteRevealState {
+// DesignNoteTarget identifies the single design-note editor target currently
+// being resolved for direct opening, Keep editing, or a pending switch.
+export interface DesignNoteTarget {
+  readonly mode: "open" | "keep" | "switch";
   readonly key: string;
+  readonly changeID: string;
+  readonly context: DesignNoteContext;
+  readonly destination?: WorkspaceAddress;
+  readonly fromKey?: string;
+  readonly resolvingSwitch?: number;
+}
+
+interface DesignNoteRevealState {
+  readonly target: DesignNoteTarget;
+  readonly originURL: string;
+  readonly expectedURL: string;
   readonly unavailableReason?: string;
 }
 
+interface MountedSwitchSlot {
+  readonly key: string;
+  readonly node: HTMLElement;
+}
+
 const DesignNoteEditorContext = createContext<{
+  readonly currentURL: string | undefined;
   readonly mounted: MountedDesignNoteEditor | null;
   readonly report: (key: string, editor: MountedDesignNoteEditor | null, removed?: HTMLTextAreaElement) => void;
+  readonly switchSlot: MountedSwitchSlot | null;
+  readonly reportSwitchSlot: (key: string, node: HTMLElement | null) => void;
   readonly reveal: DesignNoteRevealState | null;
-  readonly requestReveal: (key: string) => void;
+  readonly requestReveal: (target: DesignNoteTarget, originURL: string, expectedURL: string) => void;
+  readonly advanceDestination: (key: string, nextURL: string) => void;
   readonly clearReveal: (key: string) => void;
   readonly reportRevealUnavailable: (key: string, reason: string) => void;
 }>({
+  currentURL: undefined,
   mounted: null,
   report: () => {},
+  switchSlot: null,
+  reportSwitchSlot: () => {},
   reveal: null,
   requestReveal: () => {},
+  advanceDestination: () => {},
   clearReveal: () => {},
   reportRevealUnavailable: () => {},
 });
@@ -119,33 +147,55 @@ export function focusDesignNoteControl(
   focusTarget.focus({ preventScroll: true });
 }
 
-// DesignNoteEditorScope owns the single active inline RowRequest editor refs
-// and any in-flight Keep-editing or confirmed-switch reveal request at the
-// shared React parent of the stage and modal so owning views reveal exact
-// containers, report unavailable targets explicitly, and hand off focus cleanly.
-export function DesignNoteEditorScope({ children }: { children: React.ReactNode }) {
+// DesignNoteEditorScope owns the single active inline RowRequest editor refs,
+// the committed switch-slot ref for an unresolved switch, and the active target
+// resolution state shared across owning views and WorkspaceDesignNoteModal.
+export function DesignNoteEditorScope({ address, children }: { address?: WorkspaceAddress; children: React.ReactNode }) {
+  const currentURL = address === undefined ? undefined : workspaceURL(address);
   const [mounted, setMounted] = useState<MountedDesignNoteEditor | null>(null);
+  const [switchSlot, setSwitchSlot] = useState<MountedSwitchSlot | null>(null);
   const [reveal, setReveal] = useState<DesignNoteRevealState | null>(null);
   const report = useCallback((key: string, editor: MountedDesignNoteEditor | null, removed?: HTMLTextAreaElement) => {
     setMounted((current) => editor !== null
       ? (current?.key === key && current.field === editor.field ? current : editor)
       : current?.key === key && (removed === undefined || current.field === removed) ? null : current);
   }, []);
-  const requestReveal = useCallback((key: string) => {
-    setReveal({ key });
+  const reportSwitchSlot = useCallback((key: string, node: HTMLElement | null) => {
+    setSwitchSlot((current) => node !== null
+      ? (current?.key === key && current.node === node ? current : { key, node })
+      : current?.key === key ? null : current);
+  }, []);
+  const requestReveal = useCallback((target: DesignNoteTarget, originURL: string, expectedURL: string) => {
+    setReveal({ target, originURL, expectedURL });
+  }, []);
+  const advanceDestination = useCallback((key: string, nextURL: string) => {
+    setReveal((current) => current?.target.key === key
+      ? { ...current, originURL: current.expectedURL, expectedURL: nextURL } : current);
   }, []);
   const clearReveal = useCallback((key: string) => {
-    setReveal((current) => current?.key === key ? null : current);
+    setReveal((current) => current?.target.key === key ? null : current);
   }, []);
   const reportRevealUnavailable = useCallback((key: string, reason: string) => {
-    setReveal((current) => current?.key === key && current.unavailableReason === reason
-      ? current : current?.key === key ? { key, unavailableReason: reason } : current);
+    setReveal((current) => current?.target.key === key && current.unavailableReason === reason
+      ? current : current?.target.key === key ? { ...current, unavailableReason: reason } : current);
   }, []);
-  const value = useMemo(
-    () => ({ mounted, report, reveal, requestReveal, clearReveal, reportRevealUnavailable }),
-    [mounted, report, reveal, requestReveal, clearReveal, reportRevealUnavailable],
-  );
+  const value = useMemo(() => ({
+    currentURL, mounted, report, switchSlot, reportSwitchSlot, reveal, requestReveal,
+    advanceDestination, clearReveal, reportRevealUnavailable,
+  }), [currentURL, mounted, report, switchSlot, reportSwitchSlot, reveal, requestReveal,
+    advanceDestination, clearReveal, reportRevealUnavailable]);
   return <DesignNoteEditorContext.Provider value={value}>{children}</DesignNoteEditorContext.Provider>;
+}
+
+// DesignNoteSwitchSlot attaches a committed ref inside an eligible inline row
+// while a pending switch targets that exact row, proving the destination editor
+// can mount before any at-risk draft is discarded.
+export function DesignNoteSwitchSlot({ targetKey }: { targetKey: string }) {
+  const { reportSwitchSlot } = useContext(DesignNoteEditorContext);
+  const ref = useCallback((node: HTMLSpanElement | null) => {
+    reportSwitchSlot(targetKey, node);
+  }, [reportSwitchSlot, targetKey]);
+  return <span ref={ref} hidden />;
 }
 
 // useMountedDesignNoteEditor returns the live inline RowRequest refs currently
@@ -155,16 +205,30 @@ export function useMountedDesignNoteEditor(key: string | undefined): MountedDesi
   return key !== undefined && mounted?.key === key ? mounted : null;
 }
 
-// useDesignNoteReveal exposes the single in-flight reveal request and any
-// owner-reported unavailability shared between WorkspaceDesignNoteModal and
-// owning views.
+// useDesignNoteReveal exposes the single in-flight target resolution (gated on
+// arrival at expectedURL for stage views), any committed switch-slot proof, and
+// owner-reported unavailability shared with WorkspaceDesignNoteModal.
 export function useDesignNoteReveal() {
-  const { reveal, requestReveal, clearReveal, reportRevealUnavailable } = useContext(DesignNoteEditorContext);
+  const {
+    currentURL, switchSlot, reveal, requestReveal, advanceDestination, clearReveal, reportRevealUnavailable,
+  } = useContext(DesignNoteEditorContext);
+  const active = reveal !== null && reveal.unavailableReason === undefined ? reveal : null;
+  const arrived = active !== null && (currentURL === undefined || currentURL === active.expectedURL);
+  const userNavigatedAway = active !== null && currentURL !== undefined &&
+    currentURL !== active.originURL && currentURL !== active.expectedURL;
+  const resolvingTarget = arrived ? active.target : null;
   return {
-    revealingKey: reveal !== null && reveal.unavailableReason === undefined ? reveal.key : null,
+    activeResolution: active === null ? null : { target: active.target, arrived, userNavigatedAway },
+    resolvingTarget,
+    switchTarget: resolvingTarget?.mode === "switch" ? resolvingTarget : null,
+    mountedSwitchSlotKey: switchSlot?.key ?? null,
     revealUnavailable: reveal !== null && reveal.unavailableReason !== undefined
-      ? { key: reveal.key, reason: reveal.unavailableReason } : null,
+      ? {
+        key: reveal.target.key, mode: reveal.target.mode, fromKey: reveal.target.fromKey,
+        resolvingSwitch: reveal.target.resolvingSwitch, reason: reveal.unavailableReason,
+      } : null,
     requestReveal,
+    advanceDestination,
     clearReveal,
     reportRevealUnavailable,
   };

@@ -43,7 +43,7 @@ import { clearProposalAnswer, editProposalAnswer, hasUnsentProposalDraft, propos
   type StoredProposalAnswer, type SubmittedAnswerDraft } from "./domain/proposal-answer-storage";
 import {
   addressForBuildTarget, browserPause, buildRunActionState, buildVerdictAddress,
-  completedProposalArrival, designNoteSwitchStopReason, readBookmarkedVerdict, readOpenBuild, readSelectedChange,
+  completedProposalArrival, readBookmarkedVerdict, readOpenBuild, readSelectedChange,
   selectedDesignRevisionFor, showsOpenBuild, stageScrollKey,
   verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
@@ -157,7 +157,6 @@ function openWorkspace(
     announceStatus: (text) => { status.textContent = text; },
     address: () => address,
     navigateDesignNote: (next) => navigate(next, selected?.brief.change_id === (next.kind === "change" ? next.id : undefined) ? selected : null),
-    validateDesignNoteSwitch: (next) => designNoteSwitchStopReason(next, selected?.card, selected, workspace ?? { ready_proposals: [] }),
     agents,
   });
   const documentDrafts = keepDocumentDrafts({
@@ -813,7 +812,7 @@ function openWorkspace(
         {proposalError === null || address.kind !== "change" || address.proposal?.walk === undefined ? null : (
           <p className="recovery-banner" role="alert"><ProposalActionMessage notice={proposalError} onNavigate={navigate} /></p>
         )}
-        <DesignNoteEditorScope>
+        <DesignNoteEditorScope address={address}>
         <CopyUpdateReviews workspace={workspace} scope={{ visit, session }} availability={actionAvailability}
           endOpenBuild={endOpenBuild}
           request={request} onRefresh={() => void refresh()}>
@@ -940,7 +939,7 @@ function openWorkspace(
           onCloseSetAside={setAsides.close} setAsideNotices={setAsides.shownNotices()}
           onDismissSetAsideNotice={setAsides.dismissNotice}
           home={hasCurrentDesign || address.kind === "project-design" ? "Work" : session.project_name}
-          card={card} selected={selected} mergedDesign={mergedDesign} session={session} workspace={workspace} working={working} changes={changes}
+          card={card} selected={selected} subjectLoadFailed={shownSubjectError !== null} mergedDesign={mergedDesign} session={session} workspace={workspace} working={working} changes={changes}
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} settledWorkerHandles={settledWorkers}
           adoption={adoption} request={request} agents={agents} companion={companion} onNavigate={navigate} onRender={render}
         />
