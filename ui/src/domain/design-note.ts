@@ -1,0 +1,169 @@
+// Pure domain rules, addressing, and server-outcome mapping for DesignNote
+// editors (Discover corrections, Proposal change requests, and design questions).
+import { draftKey } from "../browser-storage";
+import type { BriefCorrection, DesignUpdate } from "../types";
+import type { DesignNoteCloseLoss, DesignNoteContext } from "../workspace-route";
+import { correctionDraftKey } from "./corrections";
+import { workspaceURL, type DesignPosition } from "./journey";
+import { proposalQuestionDraftKey } from "./proposal-feedback";
+
+// SettledNoteReply maps a definitive server outcome for an idempotent note
+// write to truthful UI state without inventing new work or dropping drafts.
+export interface SettledNoteReply {
+  // active is true while the server holds an active correction or update from this submission.
+  readonly active: boolean;
+  // clearDraft is true when the submitted words were queued or already addressed;
+  // withdrawn, replaced, and not-applied replays keep unsent words so the person
+  // can send a new request explicitly or edit them first.
+  readonly clearDraft: boolean;
+  readonly announcement: string;
+  readonly inlineError: string | null;
+  readonly errorHint?: string;
+}
+
+// isIdempotentDesignNote reports whether context uses an idempotency key.
+export function isIdempotentDesignNote(context: DesignNoteContext): boolean {
+  return context.kind === "correction" || (context.kind === "proposal_feedback" && context.mode === "request");
+}
+
+// designNoteDeciding reports whether a close, switch, or unbacked-send guard
+// is active and must block ordinary send controls, Ctrl/Cmd+Enter, and submit.
+export function designNoteDeciding(
+  note: { readonly closeGuard?: unknown; readonly unbackedConfirm?: unknown } | null | undefined,
+): boolean {
+  return Boolean(note?.closeGuard !== undefined || note?.unbackedConfirm !== undefined);
+}
+
+// lossExceedsShown reports whether closing now would lose any unsaved draft or
+// unconfirmed tab copy the person has not yet been warned about, independent of
+// how many unconfirmed attempts remain.
+export function lossExceedsShown(live: DesignNoteCloseLoss, shown?: DesignNoteCloseLoss): boolean {
+  if (shown === undefined) return live.draftAtRisk || live.unbackedIDs.length > 0;
+  if (live.draftAtRisk && !shown.draftAtRisk) return true;
+  const confirmed = new Set(shown.unbackedIDs);
+  return live.unbackedIDs.some((id) => !confirmed.has(id));
+}
+
+// designNoteAtRiskTexts lists every distinct non-empty text that closing or
+// switching would discard so the guard displays and copies the exact same loss.
+export function designNoteAtRiskTexts(
+  words: string,
+  unconfirmedAttempts?: readonly { readonly words: string }[],
+  draftAtRisk = true,
+): string[] {
+  const parts: string[] = [];
+  if (draftAtRisk && words !== "") parts.push(words);
+  for (const attempt of unconfirmedAttempts ?? []) {
+    if (attempt.words !== "" && !parts.includes(attempt.words)) {
+      parts.push(attempt.words);
+    }
+  }
+  return parts;
+}
+
+// designNoteGuardWords joins designNoteAtRiskTexts for clipboard copy.
+export function designNoteGuardWords(
+  words: string,
+  unconfirmedAttempts?: readonly { readonly words: string }[],
+  draftAtRisk = true,
+): string {
+  return designNoteAtRiskTexts(words, unconfirmedAttempts, draftAtRisk).join("\n\n");
+}
+
+// canSubmitDesignNote is the single submit rule shared by inline RowRequest,
+// modal #workspace-design-note, and companion.sendDesignNote.
+export function canSubmitDesignNote(options: {
+  readonly words: string;
+  readonly saving: boolean;
+  readonly available: boolean;
+  readonly closeGuard?: unknown;
+  readonly unbackedConfirm?: unknown;
+  readonly allowUnbacked?: boolean;
+  readonly blockedReason?: boolean;
+}): boolean {
+  if (options.saving || !options.available || options.blockedReason) return false;
+  if (options.closeGuard !== undefined) return false;
+  if (options.unbackedConfirm !== undefined && !options.allowUnbacked) return false;
+  return options.words.trim() !== "";
+}
+
+// designNoteAddressKey computes the published plaintext storage key for a note.
+export function designNoteAddressKey(
+  scope: string,
+  changeID: string,
+  subject: string,
+  context: DesignNoteContext,
+): string {
+  switch (context.kind) {
+    case "correction": {
+      const base = correctionDraftKey(scope, changeID, context.version, context.target);
+      return context.replaces === undefined ? base : `${base}:${JSON.stringify(context.replaces)}`;
+    }
+    case "proposal_feedback":
+      return context.mode === "ask"
+        ? proposalQuestionDraftKey(scope, { changeID, revision: context.revision, target: context.target, location: context.location })
+        : correctionDraftKey(scope, changeID, { kind: "proposal", revision: context.revision }, context.target);
+    case "inspection": {
+      // Preserve the existing draft key when the sent reference gains a saved version, section, or type.
+      const { position } = context;
+      const design: DesignPosition = position.kind === "document" ? { kind: "document", file: position.file } :
+        { kind: "contracts", serviceKey: position.serviceKey, exposure: position.exposure };
+      const location = workspaceURL({ kind: "change", id: changeID, proposal: {
+        revision: context.revision, saved: context.saved, design,
+      } });
+      return draftKey(scope, "design-note:") + location + ":" +
+        (position.kind === "document" ? subject.trim() : subject);
+    }
+  }
+}
+
+// describeChangeRequestReply maps the actual DesignUpdate status returned by
+// submit_design_change_request to truthful UI state so a terminal replay never
+// announces new work or drops unsent words.
+export function describeChangeRequestReply(status: DesignUpdate["status"]): SettledNoteReply {
+  switch (status.state) {
+    case "pending":
+    case "applying":
+      return { active: true, clearDraft: true, announcement: "Change request sent to the Architect.", inlineError: null };
+    case "needs_attention":
+      return { active: true, clearDraft: true, announcement: "Your change request needs attention in History.", inlineError: null };
+    case "applied":
+      return { active: false, clearDraft: true, announcement: "This earlier change request was already included in a newer proposal.", inlineError: null };
+    case "cancelled": {
+      const statusText = "That earlier request was withdrawn in History.";
+      const hint = "Choose Send change request again to send a new request.";
+      return { active: false, clearDraft: false, announcement: `${statusText} ${hint}`, inlineError: statusText, errorHint: hint };
+    }
+    case "not_applied": {
+      const statusText = "That earlier request was closed without being applied in History.";
+      const hint = "Choose Send change request again to send a new request.";
+      return { active: false, clearDraft: false, announcement: `${statusText} ${hint}`, inlineError: statusText, errorHint: hint };
+    }
+  }
+}
+
+// describeBriefCorrectionReply maps the actual BriefCorrection disposition
+// returned by submit_brief_correction so replaying a withdrawn or replaced
+// correction keeps unsent words and requires an explicit new save.
+export function describeBriefCorrectionReply(disposition: BriefCorrection["disposition"], replacing: boolean): SettledNoteReply {
+  const retryAction = replacing ? "Save replacement" : "Save correction";
+  switch (disposition.type) {
+    case "pending":
+    case "clarification_requested":
+      return { active: true, clearDraft: true, announcement: "Correction saved.", inlineError: null };
+    case "already_covered":
+    case "reworded":
+    case "outcome_removed":
+      return { active: false, clearDraft: true, announcement: "This earlier correction was already addressed.", inlineError: null };
+    case "withdrawn": {
+      const statusText = "That earlier correction was withdrawn.";
+      const hint = `Choose ${retryAction} again to send a new correction.`;
+      return { active: false, clearDraft: false, announcement: `${statusText} ${hint}`, inlineError: statusText, errorHint: hint };
+    }
+    case "replaced": {
+      const statusText = "That earlier correction was replaced.";
+      const hint = `Choose ${retryAction} again to send a new correction.`;
+      return { active: false, clearDraft: false, announcement: `${statusText} ${hint}`, inlineError: statusText, errorHint: hint };
+    }
+  }
+}

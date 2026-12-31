@@ -26,8 +26,9 @@ import type {
 import type { DesignNoteDraft, WorkspaceActionAvailability } from "../../workspace-route";
 import type { GuideStageWork } from "../../workspace-stage-activity";
 import { rowCorrection, type CorrectionRow, type CorrectionVersion, type DiscoverCorrectionTarget } from "../../domain/corrections";
+import { designNoteSaveNotice, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import { ArchitectWork } from "./architect-work";
-import { BriefCorrectionReceipt, briefCorrectionReceiptID, briefWordingExcerpt, isLongBriefWording } from "./brief-feedback";
+import { BriefCorrectionReceipt, briefCorrectionReceiptID, briefWordingExcerpt, isLongBriefWording, useBriefSwitchSlot } from "./brief-feedback";
 import { BriefStartActions, MissedPlanRetryCard } from "./brief-start-actions";
 
 const scrollKeys = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "]);
@@ -92,11 +93,13 @@ interface BriefViewProps {
   onStartSaved?: () => void;
   onPlanSaved?: () => void;
   onOpenModels: (opener: HTMLButtonElement) => void;
-  onCorrect: (row: CorrectionRow<DiscoverCorrectionTarget>, revision: number, replaces?: BriefCorrection) => void;
+  onCorrect: (row: CorrectionRow<DiscoverCorrectionTarget>, revision: number, replaces?: BriefCorrection) => boolean | void;
   onWithdrawCorrection: (correctionID: string, revision: number) => Promise<string | null>;
   onDraftNote: (words: string) => void;
-  onCancelNote: () => void;
-  onSendNote: () => Promise<string | undefined>;
+  onCancelNote: (action?: "confirm" | "keep") => boolean | void;
+  onSendNote: (options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean }) => Promise<string | undefined>;
+  onDismissNoteAttempt?: (attempt: PendingDesignNoteAttempt) => void;
+  onCancelUnbackedNote?: () => void;
   onRefresh?: () => void;
 }
 
@@ -143,6 +146,8 @@ export function BriefView({
   onDraftNote,
   onCancelNote,
   onSendNote,
+  onDismissNoteAttempt,
+  onCancelUnbackedNote,
   onRefresh,
 }: BriefViewProps) {
   const disabled = actionAvailability !== "available";
@@ -516,10 +521,10 @@ export function BriefView({
   }
 
   // Only the focused editor from this view can hand focus to the saved correction.
-  async function saveCorrection() {
+  async function saveCorrection(options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean }) {
     const editor = document.activeElement?.closest("form.row-request") ?? null;
     if (editor === null) {
-      await onSendNote();
+      await onSendNote(options);
       return;
     }
     correctionFocus.current?.abort();
@@ -539,38 +544,34 @@ export function BriefView({
     }, listener);
     let savedID: string | undefined;
     try {
-      savedID = await onSendNote();
+      savedID = await onSendNote(options);
     } finally {
       if (savedID === undefined) intent.abort();
     }
     if (savedID !== undefined && !intent.signal.aborted) setSavedCorrectionFocus({ id: savedID, intent });
   }
 
+  const switchSlotFor = useBriefSwitchSlot(brief, hasDesign);
   function renderCorrectionBox(target: DiscoverCorrectionTarget): React.ReactNode | undefined {
     const current = rowNoteFor(target);
-    if (current === null) return undefined;
+    if (current === null) return switchSlotFor(target);
     const replacingSaved = current.context.kind === "correction" && current.context.replaces !== undefined;
-    return (
-      <RowRequest
-        words={current.words}
-        help={replacingSaved ? "Saving these words replaces your earlier correction."
-          : "The Architect addresses saved corrections before the first proposal."}
-        intent={replacingSaved ? "replacement" : "correction"}
-        saving={sendingNote}
-        availability={hasDesign ? "unavailable" : actionAvailability}
-        error={current.error}
-        onWords={onDraftNote}
-        onCancel={onCancelNote}
-        onSend={() => void saveCorrection()}
-      />
-    );
+    return <RowRequest key={current.key} editorKey={current.key} words={current.words} intent={replacingSaved ? "replacement" : "correction"}
+      help={replacingSaved ? "Saving these words replaces your earlier correction."
+        : "The Architect addresses saved corrections before the first proposal."}
+      saving={sendingNote} availability={hasDesign ? "unavailable" : actionAvailability}
+      error={current.error} errorHint={current.errorHint} saveNotice={designNoteSaveNotice(current)}
+      closeGuard={current.closeGuard} closePromptTick={current.closePromptTick}
+      pendingAttempts={current.pendingAttempts} unbackedConfirm={current.unbackedConfirm}
+      onWords={onDraftNote} onCancel={onCancelNote} onSend={() => void saveCorrection()}
+      onRetryAttempt={(attempt) => void saveCorrection({ attempt })} onDismissAttempt={onDismissNoteAttempt}
+      onSendUnbacked={() => void saveCorrection({ allowUnbacked: true })} onCancelUnbacked={onCancelUnbackedNote} />;
   }
 
   function openCorrection(row: CorrectionRow<DiscoverCorrectionTarget>, replace?: BriefCorrection) {
     if (revision === undefined) return;
-    if (replace === undefined && rowNoteFor(row.target) !== null) onCancelNote();
-    else onCorrect(row, revision, replace);
-    setReplacing(undefined);
+    const changed = replace === undefined && rowNoteFor(row.target) !== null ? onCancelNote() : onCorrect(row, revision, replace);
+    if (changed !== false) setReplacing(undefined);
   }
 
   // cancelReplacement ends the choice that Replace correction in Corrections
@@ -599,11 +600,7 @@ export function BriefView({
       canEdit={canCorrect && replacing === undefined}
       onReplace={(opener) => {
         if (row !== undefined) openCorrection(row, correction);
-        else {
-          onCancelNote();
-          replaceOpener.current = opener;
-          setReplacing(correction);
-        }
+        else if (onCancelNote() !== false) { replaceOpener.current = opener; setReplacing(correction); }
       }} onWithdraw={() => void withdraw(correction.correction_id)} />;
   }
 
@@ -811,7 +808,8 @@ export function BriefView({
             </WorkspaceLink>
           </div>
         ) : null}
-        <EarlierCorrectionDrafts key={brief.change_id} scope={draftScope} changeID={brief.change_id} current={hasDesign ? undefined : version} />
+        <EarlierCorrectionDrafts key={brief.change_id} scope={draftScope} changeID={brief.change_id} current={hasDesign ? undefined : version}
+          retiredReplaces={(brief.feedback?.corrections ?? []).filter((c) => c.disposition.type !== "pending").map((c) => c.correction_id)} />
         {activeNote?.context.kind === "correction" && activeNote.changeID === brief.change_id &&
           activeNote.context.version.revision !== revision && activeNote.error !== null ? (
             <p className="workspace-error" role="alert">{activeNote.error}</p>

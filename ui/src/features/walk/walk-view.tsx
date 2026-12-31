@@ -6,7 +6,7 @@ import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { workspaceURL, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import {
-  Button, DesignDiagram, DesignMarkdown, Ledger, LedgerRow, LinkButton, PillSwitch, Popover, SplitPane, WorkspaceLink, WorkspaceStage,
+  Button, DesignDiagram, DesignMarkdown, Ledger, LedgerRow, LinkButton, PillSwitch, Popover, SplitPane, useDesignNoteReveal, WorkspaceLink, WorkspaceStage,
 } from "../../ui";
 import type { StudioFlow, StudioSnapshot } from "../../types";
 
@@ -52,6 +52,16 @@ export function WalkView({ changeID, revision, saved, earlier, overviewAddress, 
   const nextFlow = flow === undefined ? undefined : flows[flowIndex + 1];
   const prevFlow = previousIndex >= 0 ? flows[previousIndex] : undefined;
   const directFlows = flows.length <= 4;
+  const { resolvingTarget, reportRevealUnavailable } = useDesignNoteReveal();
+  const resolvingWalkKey = resolvingTarget !== null && resolvingTarget.changeID === changeID &&
+    resolvingTarget.context.kind === "proposal_feedback" && resolvingTarget.context.revision === revision
+    ? resolvingTarget.key : undefined;
+  const walkCannotHost = resolvingWalkKey !== undefined && (saved === true || position.kind === "scope" || flow === undefined);
+  useEffect(() => {
+    if (walkCannotHost && resolvingWalkKey !== undefined) {
+      reportRevealUnavailable(resolvingWalkKey, "That item isn’t editable in this view.");
+    }
+  }, [walkCannotHost, resolvingWalkKey, reportRevealUnavailable]);
   const goFromFlowList = (address: WorkspaceAddress) => {
     setFlowListOpen(false);
     onNavigate(address);
@@ -110,6 +120,7 @@ export function WalkView({ changeID, revision, saved, earlier, overviewAddress, 
         />
       ) : flow !== undefined ? (
         <WalkFlow flow={flow} name={flowName(flow)} position={position} snapshot={snapshot} disabled={disabled} note={note}
+          resolvingKey={walkCannotHost ? undefined : resolvingWalkKey}
           agreementDescribesFlow={agreementDescribesFlow}
           designAddress={designAddress} onNavigate={onNavigate}
           onPosition={(walk) => onNavigate(walkAddress(walk))} feedback={feedback}
@@ -201,7 +212,7 @@ function WalkReading({ boundary, index, snapshot, address, flowAddress, onNaviga
 }
 
 // WalkFlow presents the authored paths and highlights only the selected trace.
-function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, agreementDescribesFlow, designAddress, onNavigate, onPosition, feedback }: {
+function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, resolvingKey, agreementDescribesFlow, designAddress, onNavigate, onPosition, feedback }: {
   flow: StudioFlow;
   name: string;
   position: Extract<WalkPosition, { kind: "flow" }>;
@@ -209,12 +220,14 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
   disabled: boolean;
   navigation: React.ReactNode;
   note?: React.ReactNode;
+  resolvingKey?: string;
   agreementDescribesFlow?: boolean;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onPosition: (position: WalkPosition) => void;
   feedback?: WalkFeedback;
 }) {
+  const { reportRevealUnavailable } = useDesignNoteReveal();
   const original = position.stepKey === undefined ? undefined :
     designPathForStep(flow, snapshot.trace_ticks, position.stepKey, position.path);
   const path = original?.path ?? designPath(flow, snapshot.trace_ticks, position.path);
@@ -257,6 +270,12 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
   } : path?.example !== undefined ? {
     subject: `${name} · ${path.example.title}`, target: ["example", flow.key, path.example.key],
   } : { subject: name, target: ["flow", flow.key] };
+  const targetUnavailable = resolvingKey !== undefined && (path === undefined || feedback === undefined);
+  useEffect(() => {
+    if (targetUnavailable && resolvingKey !== undefined) {
+      reportRevealUnavailable(resolvingKey, "That item isn’t editable in this view.");
+    }
+  }, [targetUnavailable, resolvingKey, reportRevealUnavailable]);
   const shownPath = path?.example !== undefined ? { kind: "example" as const, key: path.example.key }
     : path?.branch !== undefined ? { kind: "branch" as const, key: path.branch } : undefined;
   const branch = row.target[0] === "flow" && shownPath?.kind === "branch" ? formatBranchLabel(shownPath.key) : undefined;

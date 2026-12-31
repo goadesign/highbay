@@ -22,6 +22,7 @@ import { designStartNotice } from "./domain/start-notice";
 import {
   checkRecoveryOffered, serviceCheckRequest, serviceCheckRetryable, type ServiceCheckRequest,
 } from "./domain/checkout-recovery";
+import type { PendingDesignNoteAttempt } from "./domain/design-note-storage";
 import type { DiscoverIntent, WorkspaceAddress } from "./domain/journey";
 import { migrationHoldsComposer, migrationOffersImportReview } from "./domain/migration";
 import type { Transport } from "./transport";
@@ -525,10 +526,12 @@ export interface WorkspaceBriefStageProps {
   ) => void;
   onSendBrief: (changeID: string) => void;
   onContinueDesign: (changeID: string, commit: string) => void;
-  onCorrect: (row: CorrectionRow<DiscoverCorrectionTarget>, revision: number, replaces?: BriefCorrection) => void;
+  onCorrect: (row: CorrectionRow<DiscoverCorrectionTarget>, revision: number, replaces?: BriefCorrection) => boolean | void;
   onDraftNote: (words: string) => void;
-  onCancelNote: () => void;
-  onSendNote: () => Promise<string | undefined>;
+  onCancelNote: (action?: "confirm" | "keep") => boolean | void;
+  onSendNote: (options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean }) => Promise<string | undefined>;
+  onDismissNoteAttempt?: (attempt: PendingDesignNoteAttempt) => void;
+  onCancelUnbackedNote?: () => void;
   onOpenModels: (opener: HTMLButtonElement) => void;
   onOpenTerminal: (role: TeamRoleState) => void;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -545,7 +548,7 @@ export function WorkspaceBriefStage({
   onChangeSavedService, onChangeSavedStrategy,
   onStartSavedBrief, onSendBrief, onContinueDesign,
   onCorrect, onDraftNote, onCancelNote,
-  onSendNote, onOpenModels, onOpenTerminal, onNavigate, onRefresh, request,
+  onSendNote, onDismissNoteAttempt, onCancelUnbackedNote, onOpenModels, onOpenTerminal, onNavigate, onRefresh, request,
 }: WorkspaceBriefStageProps): React.ReactElement {
   // A request with a design is started again on the design's own page, which
   // shows the checkout's checks and what the new commit changes. This page then
@@ -821,6 +824,8 @@ export function WorkspaceBriefStage({
       onDraftNote={onDraftNote}
       onCancelNote={onCancelNote}
       onSendNote={onSendNote}
+      onDismissNoteAttempt={onDismissNoteAttempt}
+      onCancelUnbackedNote={onCancelUnbackedNote}
       onRefresh={onRefresh}
     />
   );

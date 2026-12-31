@@ -2,6 +2,7 @@
 import { saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion, DiscoverCorrectionTarget } from "./domain/corrections";
+import type { DesignNoteStorageState, PendingDesignNoteAttempt } from "./domain/design-note-storage";
 import { designReadFailure, type SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
@@ -30,13 +31,109 @@ export type DesignNoteContext =
       ({ mode: "ask"; location: string; team: Pick<TeamSnapshot, "team" | "channel"> } | { mode: "request" }))
   | { kind: "inspection"; revision: string; saved?: true; position: Extract<DesignPosition, { kind: "document" | "contracts" }> };
 
-export interface DesignNoteDraft {
+// PendingDesignNoteOpen holds the editor the person asked to switch to while
+// confirming whether to keep, copy, or discard unsaved words in the open note.
+export interface PendingDesignNoteOpen {
+  key: string;
+  changeID: string;
+  subject: string;
+  context: DesignNoteContext;
+  initialWords: string;
+  // destination captures the owning workspace route when the editor is
+  // requested so a confirmed switch opens the original target even after Back.
+  destination?: WorkspaceAddress;
+}
+
+// UnbackedDesignNoteSend stages an idempotent send whose retry ID could not be
+// saved to browser storage so the person can cancel (safe default) or Send anyway.
+export interface UnbackedDesignNoteSend {
+  readonly id: string;
+  readonly words: string;
+}
+
+// DesignNoteCloseLoss snapshots the exact draft text and unconfirmed tab copies
+// at risk when a close or switch guard opened so confirm rechecks live.
+export interface DesignNoteCloseLoss {
+  readonly draftAtRisk: boolean;
+  readonly unbackedIDs: readonly string[];
+}
+
+// DesignNoteCloseGuardState holds an active close or switch confirmation so
+// every caller reads one cohesive guard state instead of separate booleans.
+export interface DesignNoteCloseGuardState {
+  readonly loss: DesignNoteCloseLoss;
+  readonly pendingOpen?: PendingDesignNoteOpen;
+  // resolvingSwitch holds the monotonic attempt ID while a confirmed switch
+  // waits for the destination editor owner to confirm before retiring words.
+  readonly resolvingSwitch?: number;
+  // stopReason explains why a pending switch stopped without discarding words.
+  readonly stopReason?: string;
+}
+
+export interface DesignNoteDraft extends DesignNoteStorageState {
   key: string;
   changeID: string;
   subject: string;
   words: string;
+  // initialWords is the server-supplied baseline passed when opening (such as
+  // Replace correction's already-saved wording), never a loaded browser draft.
+  readonly initialWords: string;
   error: string | null;
+  // errorHint adds the next-step send instruction only when the send action is visible and available.
+  errorHint?: string;
   context: DesignNoteContext;
+  // pendingAttempts holds unresolved durable and in-tab-only idempotent sends for this exact address.
+  pendingAttempts?: readonly PendingDesignNoteAttempt[];
+  // unbackedConfirm asks the person to Cancel or Send anyway when browser storage blocked saving a retry ID.
+  unbackedConfirm?: UnbackedDesignNoteSend;
+  // closeGuard asks the person to copy or confirm before closing or switching away from at-risk text.
+  closeGuard?: DesignNoteCloseGuardState;
+  // sourceAddress records the live workspace route that opened this inline editor
+  // so Keep editing returns to the exact view without guessing from target shape.
+  sourceAddress?: WorkspaceAddress;
+  // closePromptTick increments on every close, switch, keep-editing, or unbacked-send prompt so focus moves cleanly.
+  closePromptTick?: number;
+}
+
+// isDesignNoteOwnerRevisionCurrent checks revision and replacement-receipt
+// authority only (never mirroring view row or placement checks). Each view owns
+// whether a specific row editor can actually mount on its current presentation.
+export function isDesignNoteOwnerRevisionCurrent(
+  note: Pick<DesignNoteDraft, "changeID" | "context"> | null, card: ChangeCard | undefined,
+  selected: SelectedChangeContent | null, workspace: Pick<WorkspaceOverview, "designing" | "ready_proposals">,
+): boolean {
+  if (note === null) return true;
+  const { changeID, context } = note;
+  if (selected?.brief.change_id === changeID) {
+    const ownerLatest = changeID === card?.change_id
+      ? (card.proposed_revision?.request_revision ?? card.request_revision) : undefined;
+    if (context.kind === "inspection") {
+      return selected.design !== undefined && selected.design.revision.request_revision === context.revision &&
+        (context.saved === true || (selected.newerProposal === undefined &&
+          (ownerLatest === undefined || ownerLatest === context.revision)));
+    }
+    if (context.kind === "correction") {
+      const outcomes = selected.brief.outcomes;
+      if (selectedDesignRevisionFor(selected, workspace.ready_proposals, changeID) !== undefined ||
+        outcomes === undefined || outcomes.revision !== context.version.revision) return false;
+      return context.replaces === undefined || selected.brief.feedback?.corrections.some((item) =>
+        item.correction_id === context.replaces && item.disposition.type === "pending") === true;
+    }
+    return (ownerLatest === undefined || ownerLatest === context.revision) &&
+      selected.design !== undefined && selected.newerProposal === undefined &&
+      selected.design.revision.request_revision === context.revision &&
+      selected.design.snapshot.subject_kind === "proposal";
+  }
+  if (context.kind === "inspection") return false;
+  if (context.kind === "correction") {
+    return !workspace.ready_proposals.some((item) => item.change_id === changeID) &&
+      (card?.change_id === changeID || workspace.designing.some((item) => item.change_id === changeID));
+  }
+  const ownerLatest = changeID === card?.change_id
+    ? (card.proposed_revision?.request_revision ?? card.request_revision)
+    : (workspace.designing.find((item) => item.change_id === changeID)?.request_revision ??
+      workspace.ready_proposals.find((item) => item.change_id === changeID)?.request_revision);
+  return ownerLatest === context.revision;
 }
 
 export type BuildAction =

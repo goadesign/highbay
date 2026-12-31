@@ -14251,6 +14251,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onDecision: () => {},
     reviewOpen: false,
     onToggleReview: () => {},
+    onCloseReview: () => {},
     onAnswer: () => {},
     replacingBuild: false,
     onCorrect: () => {},
@@ -14460,6 +14461,27 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   reviewState.forSelection(liveAddress, firstDesign, false).onToggleReview();
   assert.equal(reviewState.forSelection(liveAddress, firstDesign, true).reviewOpen, false,
     "leaving Design closes the review even when Build shows the same change");
+  let reviewChanges = 0;
+  const scopedReview = createReviewOpenState(() => { reviewChanges++; });
+  const r1Selection = scopedReview.forSelection(liveAddress, firstDesign, false);
+  r1Selection.onCloseReview("chg-1", "r1");
+  assert.equal(scopedReview.forSelection(liveAddress, firstDesign, false).reviewOpen, false,
+    "closing an already-closed review never reopens it");
+  assert.equal(reviewChanges, 0, "idempotent close on closed review triggers no render");
+  r1Selection.onToggleReview();
+  assert.equal(scopedReview.forSelection(liveAddress, firstDesign, false).reviewOpen, true);
+  scopedReview.forSelection(liveAddress, firstDesign, false).onCloseReview("chg-1", "r2");
+  scopedReview.forSelection(liveAddress, firstDesign, false).onCloseReview("chg-2", "r1");
+  assert.equal(scopedReview.forSelection(liveAddress, firstDesign, false).reviewOpen, true,
+    "closing a different revision or change never closes the open review");
+  const changesBeforeClose = reviewChanges;
+  r1Selection.onCloseReview("chg-1", "r1");
+  assert.equal(scopedReview.forSelection(liveAddress, firstDesign, false).reviewOpen, false);
+  assert.equal(reviewChanges, changesBeforeClose + 1);
+  r1Selection.onCloseReview("chg-1", "r1");
+  assert.equal(scopedReview.forSelection(liveAddress, firstDesign, false).reviewOpen, false,
+    "repeating onCloseReview from a stale render stays closed");
+  assert.equal(reviewChanges, changesBeforeClose + 1, "repeated close triggers no extra render");
   const waitingProps = {
     ...proposalBaseProps,
     snapshot: {
@@ -16453,7 +16475,7 @@ test("the proposal editor settles only the observed draft when a write is refuse
       includes: [], newServiceCode: [], waiting: { agreeFirst: [], alreadyAgreed: [], notReady: [], changed: [], unreadable: [], missing: [] },
       coverage: { flows: [], affectedFlowKeys: new Set(), changeID: "change", revision: "current" } },
     walkFlows: [], overviewAddress: route,
-    designAddress: () => route, onToggleReview: noop,
+    designAddress: () => route, onToggleReview: noop, onCloseReview: noop,
   };
   const storageType = window.Storage.prototype;
   const store = storageType.setItem;
@@ -17551,6 +17573,8 @@ test("inspection questions preserve existing drafts and send the selected source
       return refuse ? { ok: false, kind: "server", status: 422, message: "Your draft is still in the editor." } : { ok: true };
     }, canAct: () => true,
     render() {}, announceStatus() {}, agents: { openChannel() {} },
+    address: () => ({ kind: "change", id: "refunds", proposal: { revision: "design-1", design: { kind: "document", file } } }),
+    navigateDesignNote() {},
   });
   const inspection = { kind: "inspection", revision: "design-1", position: { kind: "document", file, section: "retry-window" } };
   controller.openDesignNote("refunds", passage, inspection);
@@ -17593,18 +17617,25 @@ test("Discover resumes the same saved correction submission without posting a ch
   const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage, {
     crypto: { randomUUID: () => "correction-" + ++sequence },
   });
+  const { designNoteSaveNotice } = bundleChannelModule("src/domain/design-note-storage.ts", storage);
   const sent = [];
+  const announcements = [];
   let reloads = 0;
+  let nextReply = () => sent.length === 1
+    ? { ok: false, kind: "network", status: 0, message: "Response interrupted." }
+    : { ok: true, result: { correction_id: "saved", disposition: { type: "pending", value: {} } } };
   function controller() {
     return createCompanionController({
-      draftScope: "original", canAct: () => true, render() {}, announceStatus() {},
+      draftScope: "original", canAct: () => true, render() {},
+      announceStatus(text) { announcements.push(text); },
       agents: { openChannel() { assert.fail("a saved correction stays in Discover"); } },
+      address: () => ({ kind: "change", id: "orders", discover: true }),
+      navigateDesignNote() {},
       async refresh() { reloads++; return true; },
       async request(op, payload) {
         assert.equal(op, "submit_brief_correction");
         sent.push(JSON.parse(JSON.stringify(payload)));
-        return sent.length === 1 ? { ok: false, kind: "network", status: 0, message: "Response interrupted." }
-          : { ok: true, result: { correction_id: "saved" } };
+        return nextReply();
       },
     });
   }
@@ -17625,6 +17656,48 @@ test("Discover resumes the same saved correction submission without posting a ch
   assert.equal(reopened.state.designNote, null);
   assert.equal(storage.size, 0);
   assert.equal(reloads, 1);
+
+  // Brief-correction deltas: replaces uses a distinct draft and pending-request
+  // namespace, retired bare retry keys warn without reuse, and withdrawn/replaced/reworded
+  // replays stay truthful.
+  const baseContext = { kind: "correction", version: { kind: "discover", revision: 2 }, target: ["outcome", 3] };
+  const distinct = controller();
+  distinct.openDesignNote("orders", "Anyone can read the report.", baseContext);
+  distinct.draftDesignNote("Normal correction text.");
+  const rep = controller();
+  rep.openDesignNote("orders", "Anyone can read the report.", context);
+  assert.equal(rep.state.designNote.words, "", "replaces uses a distinct storage slot from a normal correction");
+  assert.notEqual(rep.state.designNote.key, distinct.state.designNote.key);
+
+  const legacyDraftKey = distinct.state.designNote.key;
+  const legacyRetryKey = "highbay.original.brief-correction-submission:" + legacyDraftKey;
+  storage.clear();
+  storage.set(legacyDraftKey, "Legacy correction words.");
+  storage.set(legacyRetryKey, "legacy-bare-uuid");
+  const legacyTab = controller();
+  legacyTab.openDesignNote("orders", "Anyone can read the report.", baseContext);
+  assert.equal(legacyTab.state.designNote.words, "Legacy correction words.");
+  assert.match(designNoteSaveNotice(legacyTab.state.designNote) ?? "", /earlier correction from a previous version/i);
+  nextReply = () => ({ ok: true, result: { correction_id: "w-1", disposition: { type: "withdrawn", value: {} } } });
+  assert.equal(await legacyTab.sendDesignNote(), undefined, "withdrawn replay does not return savedID");
+  assert.notEqual(sent.at(-1).idempotency_key, "legacy-bare-uuid", "legacy bare retry key is never reused");
+  assert.equal(storage.has(legacyRetryKey), false, "settled send cleans up retired legacy retry key");
+  assert.equal(legacyTab.state.designNote.words, "Legacy correction words.", "withdrawn replay keeps unsent words");
+  assert.equal(legacyTab.state.designNote.error, "That earlier correction was withdrawn.");
+  assert.match(legacyTab.state.designNote.errorHint ?? "", /Save correction/i);
+  const withdrawnKey = sent.at(-1).idempotency_key;
+  nextReply = () => ({ ok: true, result: { correction_id: "r-1", disposition: { type: "replaced", value: { by_correction_id: "c-2" } } } });
+  assert.equal(await legacyTab.sendDesignNote(), undefined, "replaced replay keeps unsent words and allocates a fresh key");
+  assert.notEqual(sent.at(-1).idempotency_key, withdrawnKey);
+  assert.equal(legacyTab.state.designNote.words, "Legacy correction words.");
+  assert.equal(legacyTab.state.designNote.error, "That earlier correction was replaced.");
+  assert.match(legacyTab.state.designNote.errorHint ?? "", /Save correction/i);
+  const replacedKey = sent.at(-1).idempotency_key;
+  nextReply = () => ({ ok: true, result: { correction_id: "a-1", disposition: { type: "reworded", value: {} } } });
+  assert.equal(await legacyTab.sendDesignNote(), undefined, "already-addressed replay clears draft without claiming a new save");
+  assert.notEqual(sent.at(-1).idempotency_key, replacedKey);
+  assert.equal(legacyTab.state.designNote, null);
+  assert.equal(announcements.at(-1), "This earlier correction was already addressed.");
 });
 
 test("proposal feedback keeps exact question threads and retries a change request with the same words and subject", async () => {
@@ -17646,6 +17719,8 @@ test("proposal feedback keeps exact question threads and retries a change reques
     return createCompanionController({
       draftScope: "original",
       canAct: () => true, render() {}, announceStatus() {}, async refresh() { return true; },
+      address: () => ({ kind: "change", id: "orders", proposal: { revision: "a".repeat(64) } }),
+      navigateDesignNote() {},
       agents: {
         openChannel() { assert.fail("proposal feedback should stay on its subject"); },
         rememberAcceptedMessage(message) { accepted.push(message); },
@@ -17657,7 +17732,7 @@ test("proposal feedback keeps exact question threads and retries a change reques
             failFirstRequest = false;
             return { ok: false, kind: "network", status: 0, message: "Response interrupted." };
           }
-          return { ok: true, result: { update_id: "accepted-" + sent.length } };
+          return { ok: true, result: { update_id: "accepted-" + sent.length, status: { state: "pending" } } };
         }
         assert.equal(op, "send_team_message");
         const seq = sent.length * 10;
@@ -17676,8 +17751,16 @@ test("proposal feedback keeps exact question threads and retries a change reques
   assert.equal(request.state.designNote.words, "", "the unaddressed legacy draft does not retarget itself");
   const words = "Notify by email.\n".repeat(190);
   request.draftDesignNote(words);
+  const draftKey = request.state.designNote.key;
+  assert.ok(draftKey.startsWith("highbay.original.design-correction:"), "editable notes stay in the published plaintext slot");
+  assert.equal(storage.get(draftKey), words);
   await request.sendDesignNote();
   assert.equal(request.state.designNote.error, "Response interrupted.");
+  const pendingKeys = [...storage.keys()].filter((k) => k.startsWith("highbay.original.pending-request.v1:"));
+  assert.equal(pendingKeys.length, 1, "unresolved attempt saves under its own independent pending-request.v1 key");
+  assert.ok(pendingKeys[0].endsWith(":request-1"));
+  assert.equal(storage.get(pendingKeys[0]), words);
+  assert.equal([...storage.keys()].some((k) => k.includes("proposal-request-submission:")), false, "no legacy bare retry keys written");
   const reopened = controller();
   reopened.openDesignNote("orders", "Notify customers", { ...context, mode: "request" });
   assert.equal(reopened.state.designNote.words, words);
@@ -17688,6 +17771,8 @@ test("proposal feedback keeps exact question threads and retries a change reques
   assert.equal(sent[1].payload.text, words);
   assert.equal(reopened.state.designNote, null);
   assert.equal(reopened.state.sentProposalRequest.updateID, "accepted-2");
+  assert.equal(storage.has(draftKey), false);
+  assert.equal([...storage.keys()].some((k) => k.startsWith("highbay.original.pending-request.v1:")), false);
   const other = controller();
   other.openDesignNote("orders", "Notify customers", { ...context, target: ["step", "notify-recipient", "send-message"], mode: "request" });
   other.draftDesignNote(words);
@@ -17749,6 +17834,692 @@ test("proposal feedback keeps exact question threads and retries a change reques
   assert.deepEqual(earlier, ["Check the delivery address.", "Unsent Walk correction."]);
 });
 
+test("design-note draft safety across tabs, storage failures, replays, and legacy entries", async (t) => {
+  // Compile the owning modules once and reset storage/reply state per scenario
+  // so every failure path is isolated and runnable by name without masking others.
+  let env = { storage: new Map(), failWrites: false, failReads: false, nextID: 0 };
+  const mockLocalStorage = {
+    get length() { return env.storage.size; },
+    key: (index) => { if (env.failReads) throw new Error("SecurityError"); return [...env.storage.keys()][index] ?? null; },
+    getItem: (key) => { if (env.failReads) throw new Error("SecurityError"); return env.storage.get(key) ?? null; },
+    setItem: (key, value) => { if (env.failWrites) throw new Error("QuotaExceededError"); env.storage.set(key, value); },
+    removeItem: (key) => { if (env.failWrites) throw new Error("QuotaExceededError"); env.storage.delete(key); },
+  };
+  const runtime = {
+    window: { localStorage: mockLocalStorage, addEventListener: () => {}, removeEventListener: () => {} },
+    crypto: { randomUUID: () => "note-id-" + ++env.nextID },
+  };
+  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", env.storage, runtime);
+  const { designNoteSaveNotice, pendingAttemptKey, pendingAttemptPrefix } = bundleChannelModule("src/domain/design-note-storage.ts", env.storage, runtime);
+  const { createWorkspaceDraftRecovery } = bundleChannelModule("src/workspace-draft-recovery.ts", env.storage, runtime);
+  const wrapRecovery = (companion) => createWorkspaceDraftRecovery({
+    draftScope: "original",
+    brief: { hasUnsavedDraft: () => false, briefDraftAtRisk: () => ({ words: "", checkRequest: false }), state: { files: [] } },
+    agents: { hasUnsavedDraft: () => false, channelTextAtRisk: () => "", activityTextAtRisk: () => [], state: { channelFiles: [] } },
+    companion,
+    documents: { unsent: () => [], documentTextAtRisk: () => [] },
+    proposal: () => ({ address: { kind: "project-design" }, revision: undefined, focused: null }),
+    reload() {}, render() {},
+  });
+  const revision = "a".repeat(64);
+  const requestContext = { kind: "proposal_feedback", mode: "request", revision, target: ["flow", "notify-sender"] };
+  const askContext = {
+    kind: "proposal_feedback", mode: "ask", revision, target: ["flow", "notify-sender"],
+    location: "/views?change=orders", team: { team: "team-original", channel: "#design" },
+  };
+
+  function freshScenario() {
+    env = { storage: new Map(), failWrites: false, failReads: false, nextID: 0 };
+    const sent = [];
+    const announcements = [];
+    let reply = () => ({ ok: true, result: { update_id: "u-" + sent.length, status: { state: "pending" } } });
+    const controller = () => createCompanionController({
+      draftScope: "original",
+      canAct: () => true, render() {}, announceStatus(text) { announcements.push(text); }, async refresh() { return true; },
+      address: () => ({ kind: "change", id: "orders", proposal: { revision } }),
+      navigateDesignNote() {},
+      agents: { openChannel() {}, rememberAcceptedMessage() {} },
+      request: async (op, payload) => {
+        sent.push({ op, payload });
+        if (op === "submit_design_change_request" || op === "submit_brief_correction") return reply(payload);
+        return { ok: true, result: {
+          id: "#design:" + sent.length, target: "#design", seq: sent.length * 10, sender_role: "you",
+          sender: "human", text: payload.text, sent_at_ms: 600 + sent.length,
+        } };
+      },
+    });
+    const open = (tab, ctx = requestContext, initialWords = "") => {
+      tab.openDesignNote("orders", "Notify customers", ctx, initialWords);
+      return tab.state.designNote.key;
+    };
+    return {
+      storage: env.storage, sent, announcements, controller, open,
+      setFailWrites(fail) { env.failWrites = fail; },
+      setFailReads(fail) { env.failReads = fail; },
+      setReply(fn) { reply = fn; },
+    };
+  }
+
+  await t.test("cross-tab stale edit, clear, send, ask, and close guard leave newer plaintext intact", async () => {
+    const s = freshScenario();
+    const tab1 = s.controller(), tab2 = s.controller();
+    const key = s.open(tab1);
+    tab1.draftDesignNote("Tab 1 words");
+    s.open(tab2);
+    tab2.draftDesignNote("Tab 2 newer words");
+    tab1.designNoteStorageChanged(key);
+    assert.equal(tab1.state.designNote.saveProblem, "changed");
+    assert.equal(tab1.designNoteTextAtRisk(), "Tab 1 words");
+    assert.match(designNoteSaveNotice(tab1.state.designNote) ?? "", /changed elsewhere/i);
+    tab1.draftDesignNote("Tab 1 stale edit");
+    assert.equal(s.storage.get(key), "Tab 2 newer words", "stale edit never overwrites Tab 2");
+    tab1.draftDesignNote("");
+    assert.equal(s.storage.get(key), "Tab 2 newer words", "stale clear never deletes Tab 2");
+    assert.equal(designNoteSaveNotice(tab1.state.designNote), "The newer draft is still saved.");
+    tab1.draftDesignNote("Tab 1 stale edit");
+    s.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost reply" }));
+    await tab2.sendDesignNote();
+    const tab2Key = s.sent.at(-1).payload.idempotency_key;
+    s.setReply(() => ({ ok: true, result: { update_id: "u-stale", status: { state: "pending" } } }));
+    await tab1.sendDesignNote();
+    assert.notEqual(s.sent.at(-1).payload.idempotency_key, tab2Key, "stale tab never reuses Tab 2 key for different text");
+    assert.equal(s.storage.get(key), "Tab 2 newer words", "stale settlement preserves Tab 2 plaintext draft");
+    assert.equal(s.storage.get(pendingAttemptKey("original", key, tab2Key)), "Tab 2 newer words",
+      "stale settlement preserves Tab 2 unresolved pending entry");
+    s.open(tab1);
+    tab2.draftDesignNote("Tab 2 latest words");
+    tab1.draftDesignNote("Tab 1 unsaved");
+    assert.equal(tab1.closeDesignNote(), false, "unsaved close opens guard");
+    assert.equal(tab1.closeDesignNote("confirm"), true);
+    assert.equal(s.storage.get(key), "Tab 2 latest words");
+    // Non-idempotent ask send also respects compare-against-observed plaintext.
+    const askKey = s.open(tab1, askContext);
+    tab1.draftDesignNote("Tab 1 question");
+    s.open(tab2, askContext);
+    tab2.draftDesignNote("Tab 2 newer question");
+    await tab1.sendDesignNote();
+    assert.equal(s.storage.get(askKey), "Tab 2 newer question", "stale ask send preserves Tab 2 plaintext");
+  });
+
+  await t.test("lost reply survives Tab B edit to W2 and explicit retry of W1 never overwrites W2", async () => {
+    const s = freshScenario();
+    const tabA = s.controller(), tabB = s.controller();
+    const key = s.open(tabA);
+    tabA.draftDesignNote("W1 original request");
+    s.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost reply" }));
+    await tabA.sendDesignNote();
+    const k1 = s.sent.at(-1).payload.idempotency_key;
+    s.open(tabB);
+    tabB.draftDesignNote("W2 newer draft");
+    assert.equal(s.storage.get(key), "W2 newer draft");
+    assert.equal(s.storage.get(pendingAttemptKey("original", key, k1)), "W1 original request",
+      "editing plaintext never erases an unresolved attempt's independent entry");
+    const countBeforeReopen = s.sent.length;
+    const reopened = s.controller();
+    s.open(reopened);
+    assert.equal(s.sent.length, countBeforeReopen, "reopening never passively replays a pending request");
+    assert.equal(reopened.state.designNote.words, "W2 newer draft");
+    assert.deepEqual(structuredClone(reopened.state.designNote.pendingAttempts), [{ id: k1, words: "W1 original request", durable: true }]);
+    s.setReply(() => ({ ok: true, result: { update_id: "u-1", status: { state: "pending" } } }));
+    await reopened.sendDesignNote({ attempt: reopened.state.designNote.pendingAttempts[0] });
+    assert.equal(s.sent.at(-1).payload.idempotency_key, k1);
+    assert.equal(s.sent.at(-1).payload.text, "W1 original request");
+    assert.equal(reopened.state.designNote.words, "W2 newer draft", "retrying W1 never overwrites or dismisses W2");
+    assert.equal(s.storage.get(key), "W2 newer draft");
+    assert.deepEqual(structuredClone(reopened.state.designNote.pendingAttempts), []);
+  });
+
+  await t.test("overlapping sends coexist independently and a late retry never dismisses or clears a newer note", async () => {
+    const s = freshScenario();
+    const tab1 = s.controller(), tab2 = s.controller();
+    const key = s.open(tab1);
+    tab1.draftDesignNote("First overlapping request");
+    let resolveFirst;
+    s.setReply(() => new Promise((resolve) => { resolveFirst = resolve; }));
+    const send1 = tab1.sendDesignNote();
+    const k1 = s.sent.at(-1).payload.idempotency_key;
+    s.open(tab2);
+    tab2.draftDesignNote("Second overlapping request");
+    s.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Second lost reply" }));
+    await tab2.sendDesignNote();
+    const k2 = s.sent.at(-1).payload.idempotency_key;
+    assert.notEqual(k1, k2);
+    // Edit tab1 while its earlier send is still in flight; late settlement must
+    // delete ONLY K1 and must NOT dismiss or overwrite tab1's newer draft.
+    tab1.draftDesignNote("Newer edit while K1 in flight");
+    resolveFirst({ ok: true, result: { update_id: "u-first", status: { state: "pending" } } });
+    await send1;
+    assert.equal(s.storage.has(pendingAttemptKey("original", key, k1)), false, "late settlement deletes its own entry");
+    assert.equal(s.storage.get(pendingAttemptKey("original", key, k2)), "Second overlapping request", "K1 settlement preserves K2");
+    assert.equal(tab1.state.designNote?.words, "Newer edit while K1 in flight", "late settlement never dismisses a newer note");
+    assert.deepEqual(structuredClone(tab1.state.designNote.pendingAttempts), [{ id: k2, words: "Second overlapping request", durable: true }]);
+    tab2.designNoteStorageChanged(pendingAttemptKey("original", key, k1));
+    assert.deepEqual(structuredClone(tab2.state.designNote.pendingAttempts), [{ id: k2, words: "Second overlapping request", durable: true }]);
+  });
+
+  await t.test("definitive 4xx and declared 503 refusals delete pending entry while 500 uncertainty preserves it", async () => {
+    const s = freshScenario();
+    const tab = s.controller();
+    const key = s.open(tab);
+    tab.draftDesignNote("Refused revision request");
+    for (const [reply, expectKept] of [
+      [{ ok: false, kind: "server", status: 409, message: "Proposal changed." }, false],
+      [{ ok: false, kind: "server", status: 503, body: { name: "unavailable", message: "Busy" }, message: "Busy" }, false],
+      [{ ok: false, kind: "server", status: 500, message: "Unexpected error" }, true],
+    ]) {
+      s.setReply(() => reply);
+      await tab.sendDesignNote();
+      const id = s.sent.at(-1).payload.idempotency_key;
+      assert.equal(s.storage.has(pendingAttemptKey("original", key, id)), expectKept);
+    }
+  });
+
+  await t.test("replaces keys never collide, no refresh deletes another revision, and Dismiss retires only its exact attempt", async () => {
+    const s = freshScenario();
+    const r2 = "b".repeat(64);
+    const discoverBase = { kind: "correction", version: { kind: "discover", revision: 1 }, target: ["scope"] };
+    const discoverReplace = { kind: "correction", version: { kind: "discover", revision: 1 }, target: ["scope"], replaces: "corr-1" };
+    const tab1 = s.controller(), tab2 = s.controller();
+    assert.equal("prunePendingDesignRequests" in tab1, false, "broad refresh prune API is removed");
+    assert.equal("pruneSelectedPendingDesignRequests" in tab1, false, "broad selected prune API is removed");
+    s.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost" }));
+    const baseKey = s.open(tab1, discoverBase);
+    tab1.draftDesignNote("Base correction");
+    await tab1.sendDesignNote();
+    const repKey = s.open(tab2, discoverReplace);
+    tab2.draftDesignNote("Replacement correction");
+    await tab2.sendDesignNote();
+    assert.equal(pendingAttemptPrefix("original", repKey).startsWith(pendingAttemptPrefix("original", baseKey)), false);
+    const checkBase = s.controller();
+    s.open(checkBase, discoverBase);
+    assert.equal(checkBase.state.designNote.pendingAttempts.length, 1);
+    assert.equal(checkBase.state.designNote.pendingAttempts[0].words, "Base correction");
+    // Unconfirmed send on newer revision R2 survives when another tab opens stale R1.
+    const r2Tab = s.controller();
+    const r2Key = s.open(r2Tab, { kind: "proposal_feedback", mode: "request", revision: r2, target: ["scope"] });
+    r2Tab.draftDesignNote("Newer R2 request");
+    await r2Tab.sendDesignNote();
+    const r2ID = s.sent.at(-1).payload.idempotency_key;
+    const staleR1Tab = s.controller();
+    s.open(staleR1Tab, requestContext);
+    assert.equal(s.storage.get(pendingAttemptKey("original", r2Key, r2ID)), "Newer R2 request",
+      "opening stale R1 never deletes Tab B's unconfirmed R2 entry");
+    // Explicit Dismiss retires ONLY that exact attempt without touching current edits or sibling attempts.
+    r2Tab.draftDesignNote("R2 second attempt");
+    await r2Tab.sendDesignNote();
+    const r2SecondID = s.sent.at(-1).payload.idempotency_key;
+    r2Tab.draftDesignNote("R2 live draft");
+    const firstAttempt = r2Tab.state.designNote.pendingAttempts.find((item) => item.id === r2ID);
+    r2Tab.dismissPendingDesignNoteAttempt(firstAttempt);
+    assert.equal(s.storage.has(pendingAttemptKey("original", r2Key, r2ID)), false, "dismissed attempt is removed");
+    assert.equal(s.storage.get(pendingAttemptKey("original", r2Key, r2SecondID)), "R2 second attempt", "sibling attempt survives");
+    assert.equal(r2Tab.state.designNote.words, "R2 live draft", "current draft survives");
+    assert.equal(s.storage.get(r2Key), "R2 live draft");
+    // Blocking storage reads before Delete saved copy surfaces the error, keeps
+    // the attempt visible/recoverable, and never silently retires a still-stored key.
+    const secondAttempt = r2Tab.state.designNote.pendingAttempts.find((item) => item.id === r2SecondID);
+    s.setFailReads(true);
+    r2Tab.dismissPendingDesignNoteAttempt(secondAttempt);
+    assert.match(r2Tab.state.designNote.error ?? "", /couldn’t delete the saved copy/i, "blocked dismiss reports visible error");
+    assert.equal(r2Tab.state.designNote.pendingAttempts.some((item) => item.id === r2SecondID), true, "blocked dismiss keeps attempt recoverable");
+    assert.equal(s.storage.get(pendingAttemptKey("original", r2Key, r2SecondID)), "R2 second attempt", "stored key still exists");
+    s.setFailReads(false);
+    r2Tab.designNoteStorageChanged(pendingAttemptKey("original", r2Key, r2SecondID));
+    assert.equal(r2Tab.state.designNote.pendingAttempts.some((item) => item.id === r2SecondID && item.durable), true,
+      "un-deleted attempt was not retired while reads were blocked");
+    r2Tab.dismissPendingDesignNoteAttempt(r2Tab.state.designNote.pendingAttempts.find((item) => item.id === r2SecondID));
+    assert.equal(s.storage.has(pendingAttemptKey("original", r2Key, r2SecondID)), false, "subsequent Delete saved copy removes it cleanly");
+    assert.equal(r2Tab.state.designNote.error, null, "successful delete clears prior delete error");
+
+    // Clicking Discard local copy (durable:false) must NEVER delete from browser
+    // storage even if storage access resumed immediately before the click.
+    const sScope = freshScenario();
+    const tabA = sScope.controller();
+    const tabB = sScope.controller();
+    const scopeKey = sScope.open(tabA);
+    tabA.draftDesignNote("Shared durable W1");
+    sScope.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost" }));
+    await tabA.sendDesignNote();
+    const durableK1 = sScope.sent.at(-1).payload.idempotency_key;
+    assert.equal(sScope.storage.get(pendingAttemptKey("original", scopeKey, durableK1)), "Shared durable W1");
+    // Reads fail in Tab A -> edit to W2 and trigger an ordinary send while storage is blocked
+    // so pendingAttempts refreshes K1 as durable:false (Discard local copy).
+    sScope.setFailReads(true);
+    sScope.setFailWrites(true);
+    tabA.draftDesignNote("Tab A newer W2");
+    await tabA.sendDesignNote();
+    tabA.cancelUnbackedSend();
+    const displayedLocalK1 = tabA.state.designNote.pendingAttempts.find((item) => item.id === durableK1);
+    assert.equal(displayedLocalK1?.durable, false, "blocked refresh displays K1 as local-only (Discard local copy)");
+    // Storage access recovers right before the click (with no storage event!).
+    sScope.setFailReads(false);
+    sScope.setFailWrites(false);
+    tabA.dismissPendingDesignNoteAttempt(displayedLocalK1);
+    assert.equal(sScope.storage.get(pendingAttemptKey("original", scopeKey, durableK1)), "Shared durable W1",
+      "Discard local copy must never delete the browser-wide saved copy when storage resumes");
+    assert.equal(tabA.state.designNote.pendingAttempts.some((item) => item.id === durableK1 && item.durable), true,
+      "after Discard local copy under resumed storage, K1 re-derives as durable Delete saved copy");
+    assert.match(tabA.state.designNote.error ?? "", /saved copy is still in browser storage/i);
+    // Tab B reloads and still sees K1!
+    sScope.open(tabB);
+    assert.equal(tabB.state.designNote.pendingAttempts.some((item) => item.id === durableK1 && item.durable), true,
+      "Tab B still recovers K1 after reload");
+    // Now explicit Delete saved copy (durable:true) deletes K1 cleanly and clears the notice.
+    tabA.dismissPendingDesignNoteAttempt(tabA.state.designNote.pendingAttempts.find((item) => item.id === durableK1));
+    assert.equal(sScope.storage.has(pendingAttemptKey("original", scopeKey, durableK1)), false,
+      "explicit Delete saved copy deletes the shared browser copy");
+    assert.equal(tabA.state.designNote.error, null, "Delete saved copy clears the saved-copy notice");
+  });
+
+  await t.test("storage-blocked first send offers Cancel or Send anyway, protects in-tab retry, and never prompts questions", async () => {
+    const s = freshScenario();
+    const tab = s.controller();
+    const recovery = wrapRecovery(tab);
+    s.setFailWrites(true);
+    s.open(tab);
+    tab.draftDesignNote("Unbacked send text");
+    await tab.sendDesignNote();
+    assert.equal(s.sent.length, 0, "storage-blocked send stages confirmation instead of sending");
+    assert.equal(tab.state.designNote.unbackedConfirm?.words, "Unbacked send text");
+    tab.cancelUnbackedSend();
+    assert.equal(tab.state.designNote.unbackedConfirm, undefined);
+    await tab.sendDesignNote();
+    const stagedID = tab.state.designNote.unbackedConfirm.id;
+    s.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost reply" }));
+    await tab.sendDesignNote({ allowUnbacked: true });
+    assert.equal(s.sent[0].payload.idempotency_key, stagedID);
+    assert.equal(tab.state.designNote.error, "Lost reply");
+    assert.match(tab.state.designNote.errorHint ?? "", /keep this tab open to retry without creating a duplicate/i);
+    assert.equal(tab.designNoteTextAtRisk(), "Unbacked send text");
+    assert.equal(recovery.unsaved(), true);
+    // Clearing the textarea after an unbacked send still triggers native beforeunload risk.
+    tab.draftDesignNote("");
+    assert.equal(tab.designNoteTextAtRisk(), "Unbacked send text");
+    assert.equal(recovery.unsaved(), true, "native beforeunload stays true after clearing textarea with unbacked send");
+    tab.draftDesignNote("Unbacked send text");
+    assert.equal(tab.closeDesignNote(), false, "unconfirmed in-tab send protects closing");
+    tab.closeDesignNote("keep");
+    s.setReply(() => ({ ok: true, result: { update_id: "u-in-tab", status: { state: "pending" } } }));
+    await tab.sendDesignNote();
+    assert.equal(s.sent[1].payload.idempotency_key, stagedID, "in-tab retry reuses the unbacked UUID");
+    assert.equal(tab.state.designNote, null);
+    assert.equal(tab.designNoteTextAtRisk(), "");
+    assert.equal(recovery.unsaved(), false);
+    s.open(tab, askContext);
+    tab.draftDesignNote("Question while storage blocked");
+    await tab.sendDesignNote();
+    assert.equal(s.sent.at(-1).op, "send_team_message", "questions never show unbacked retry prompt");
+
+    // Fully unavailable storage (reads + writes throw): never-saved tab-only
+    // attempt can be explicitly dropped via dismiss or confirmed close/switch with zero
+    // phantom post-close warning, while Keep editing, word edits, ordinary close, and
+    // mixed durable attempts stay preserved and stale guards recheck before confirming.
+    const sFullBlock = freshScenario();
+    const fbTab = sFullBlock.controller();
+    const fbRec = wrapRecovery(fbTab);
+    sFullBlock.setFailReads(true);
+    sFullBlock.setFailWrites(true);
+    sFullBlock.open(fbTab);
+    fbTab.draftDesignNote("Fully blocked unbacked W1");
+    await fbTab.sendDesignNote();
+    sFullBlock.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost reply" }));
+    await fbTab.sendDesignNote({ allowUnbacked: true });
+    const neverSavedID = sFullBlock.sent.at(-1).payload.idempotency_key;
+    // Word change and cancelled discard preserve K.
+    fbTab.draftDesignNote("Edited while blocked W2");
+    assert.equal(fbTab.state.designNote.pendingAttempts.some((a) => a.id === neverSavedID && !a.durable), true);
+    assert.equal(fbTab.closeDesignNote(), false);
+    fbTab.closeDesignNote("keep");
+    assert.equal(fbTab.state.designNote.pendingAttempts.some((a) => a.id === neverSavedID), true, "Keep editing preserves tab-only K");
+    // Explicit dismiss on a never-saved tab-only send succeeds even when reads throw.
+    fbTab.dismissPendingDesignNoteAttempt(fbTab.state.designNote.pendingAttempts.find((a) => a.id === neverSavedID));
+    assert.equal(fbTab.state.designNote.error, null, "never-saved tab-only dismiss succeeds under read-blocked storage");
+    assert.deepEqual(structuredClone(fbTab.state.designNote.pendingAttempts), []);
+    fbTab.draftDesignNote("");
+    assert.equal(fbRec.unsaved(), false, "no phantom beforeunload after dismissing never-saved attempt");
+    // Confirmed close drops a never-saved tab-only retry cleanly with zero phantom warning after close.
+    fbTab.draftDesignNote("Second fully blocked W3");
+    await fbTab.sendDesignNote();
+    await fbTab.sendDesignNote({ allowUnbacked: true });
+    assert.equal(fbTab.closeDesignNote(), false);
+    assert.equal(fbTab.closeDesignNote("confirm"), true, "confirmed close drops never-saved retry");
+    assert.equal(fbTab.state.designNote, null);
+    assert.equal(fbTab.designNoteTextAtRisk(), "", "no phantom reload text after confirmed close");
+    assert.equal(fbRec.unsaved(), false, "no phantom beforeunload after confirmed close");
+    // Settling a never-saved retry under fully blocked storage never retires its ID in retiredIDsByKey.
+    const fbKey = sFullBlock.open(fbTab);
+    fbTab.draftDesignNote("Third fully blocked W4");
+    await fbTab.sendDesignNote();
+    await fbTab.sendDesignNote({ allowUnbacked: true });
+    const settledNeverSavedID = sFullBlock.sent.at(-1).payload.idempotency_key;
+    sFullBlock.setReply(() => ({ ok: true, result: { update_id: "u-fb-settled", status: { state: "pending" } } }));
+    await fbTab.sendDesignNote();
+    assert.equal(fbTab.state.designNote, null);
+    sFullBlock.setFailReads(false);
+    sFullBlock.setFailWrites(false);
+    sFullBlock.storage.set(pendingAttemptKey("original", fbKey, settledNeverSavedID), "Third fully blocked W4");
+    sFullBlock.open(fbTab);
+    assert.equal(fbTab.state.designNote.pendingAttempts.some((a) => a.id === settledNeverSavedID), true,
+      "settling a never-saved retry never added its ID to retiredIDsByKey");
+    fbTab.dismissPendingDesignNoteAttempt(fbTab.state.designNote.pendingAttempts.find((a) => a.id === settledNeverSavedID));
+    assert.equal(fbTab.closeDesignNote(), true);
+
+    // Mixed attempts (durable K_saved + never-saved K_tab) & stale-guard live recheck.
+    const sMix = freshScenario();
+    const mixTab = sMix.controller();
+    const mixRec = wrapRecovery(mixTab);
+    const otherRowCtx = { kind: "proposal_feedback", mode: "request", revision, target: ["scope"] };
+    const otherKey = sMix.open(mixTab, otherRowCtx);
+    mixTab.draftDesignNote("Other row saved draft");
+    assert.equal(mixTab.closeDesignNote(), true);
+    const mixKey = sMix.open(mixTab);
+    mixTab.draftDesignNote("Durable W1");
+    sMix.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost reply" }));
+    await mixTab.sendDesignNote();
+    const kSaved = sMix.sent.at(-1).payload.idempotency_key;
+    // Ordinary close preserves durable K_saved in both storage and memory.
+    assert.equal(mixTab.closeDesignNote(), true, "ordinary close succeeds when durable K_saved is stored");
+    assert.equal(sMix.storage.get(pendingAttemptKey("original", mixKey, kSaved)), "Durable W1");
+    sMix.open(mixTab);
+    // Add a second never-saved K_tab under blocked writes while K_saved remains durable.
+    sMix.setFailWrites(true);
+    mixTab.draftDesignNote("Unbacked W2");
+    await mixTab.sendDesignNote();
+    await mixTab.sendDesignNote({ allowUnbacked: true });
+    const kTab = sMix.sent.at(-1).payload.idempotency_key;
+    sMix.setFailWrites(false);
+    // Open close guard when ONLY K_tab is unstored; then delete K_saved externally before confirm!
+    assert.equal(mixTab.closeDesignNote(), false);
+    sMix.storage.delete(pendingAttemptKey("original", mixKey, kSaved));
+    assert.equal(mixTab.closeDesignNote("confirm"), false,
+      "confirm rechecks live unstored attempts and re-prompts when K_saved also lost its storage copy");
+    // Restore K_saved in storage so ONLY K_tab is unstored; open guard & confirm drops ONLY K_tab.
+    sMix.storage.set(pendingAttemptKey("original", mixKey, kSaved), "Durable W1");
+    mixTab.closeDesignNote("keep");
+    mixTab.draftDesignNote("Saved W3");
+    assert.equal(mixTab.closeDesignNote(), false);
+    assert.equal(mixTab.closeDesignNote("confirm"), true);
+    assert.equal(mixTab.state.designNote, null);
+    assert.equal(sMix.storage.get(pendingAttemptKey("original", mixKey, kSaved)), "Durable W1", "confirmed close never deletes shared durable attempt");
+    assert.equal(sMix.storage.get(otherKey), "Other row saved draft", "confirmed close never discards another editor's draft");
+    assert.equal(mixRec.unsaved(), false, "no phantom warning when only durable K_saved remains");
+    sMix.open(mixTab);
+    assert.deepEqual(structuredClone(mixTab.state.designNote.pendingAttempts.map((a) => a.id)), [kSaved],
+      "reopening still shows durable K_saved and no dropped K_tab");
+
+    // Count-independent loss invariant: saved W2 + tab-only K1 opens guard
+    // authorizing only K1 discard; before confirm, K1 becomes readable in storage
+    // (unstored drops to 0) while W2 is replaced/removed in storage -> confirm
+    // must re-prompt instead of silently discarding the newly unsaved W2.
+    const sCount = freshScenario();
+    const cTab = sCount.controller();
+    const cKey = sCount.open(cTab);
+    cTab.draftDesignNote("Original K1 words");
+    sCount.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost" }));
+    await cTab.sendDesignNote();
+    const cK1 = sCount.sent.at(-1).payload.idempotency_key;
+    cTab.draftDesignNote("Saved draft W2");
+    assert.equal(sCount.storage.get(cKey), "Saved draft W2");
+    // Hide K1 from storage temporarily so guard opens with saved W2 + unstored K1.
+    sCount.storage.delete(pendingAttemptKey("original", cKey, cK1));
+    assert.equal(cTab.closeDesignNote(), false, "guard opens for unstored K1 while W2 is saved");
+    // Before confirm: K1 becomes readable again (unstored = []) AND W2 is replaced by another tab!
+    sCount.storage.set(pendingAttemptKey("original", cKey, cK1), "Original K1 words");
+    sCount.storage.set(cKey, "Peer tab replaced W2");
+    assert.equal(cTab.closeDesignNote("confirm"), false,
+      "confirm must re-prompt when W2 became unsaved even after unstored attempt count dropped to 0");
+    assert.equal(cTab.state.designNote?.words, "Saved draft W2", "newly unsaved W2 is preserved for copy/keep");
+    assert.equal(cTab.closeDesignNote("confirm"), true, "second confirm closes after person saw updated W2 loss");
+    assert.equal(sCount.storage.get(cKey), "Peer tab replaced W2", "confirm never touches peer tab saved draft");
+    assert.equal(sCount.storage.get(pendingAttemptKey("original", cKey, cK1)), "Original K1 words", "confirm never deletes durable K1");
+
+    // Blocker #2: while Tab A's Send anyway prompt is open, Tab B sends the same
+    // W with durable K2 and loses the reply; Tab A's Send anyway re-resolves K2.
+    const s2 = freshScenario();
+    const tabA = s2.controller(), tabB = s2.controller();
+    s2.setFailWrites(true);
+    const key2 = s2.open(tabA);
+    tabA.draftDesignNote("Shared blocked wording");
+    await tabA.sendDesignNote();
+    const reservedK1 = tabA.state.designNote.unbackedConfirm.id;
+    s2.setFailWrites(false);
+    s2.open(tabB);
+    tabB.draftDesignNote("Shared blocked wording");
+    const serverRows = new Set();
+    s2.setReply((payload) => {
+      serverRows.add(payload.idempotency_key);
+      return { ok: false, kind: "network", status: 0, message: "Lost reply" };
+    });
+    await tabB.sendDesignNote();
+    const durableK2 = s2.sent.at(-1).payload.idempotency_key;
+    assert.notEqual(durableK2, reservedK1);
+    s2.setFailWrites(true);
+    tabA.designNoteStorageChanged(pendingAttemptKey("original", key2, durableK2));
+    s2.setReply((payload) => {
+      serverRows.add(payload.idempotency_key);
+      return { ok: true, result: { update_id: "u-shared-k2", status: { state: "pending" } } };
+    });
+    await tabA.sendDesignNote({ allowUnbacked: true });
+    assert.equal(s2.sent.at(-1).payload.idempotency_key, durableK2, "Send anyway re-resolves Tab B's durable K2 instead of sending K1");
+    assert.equal(serverRows.size, 1, "only one server request row is queued across both tabs");
+  });
+
+  await t.test("server-supplied replacement baseline cancels and switches cleanly without hiding edits, conflicts, or unbacked sends", async () => {
+    const scopeCtx = { kind: "correction", version: { kind: "discover", revision: 1 }, target: ["scope"] };
+    const replaceCtx = { kind: "correction", version: { kind: "discover", revision: 1 }, target: ["outcome", 2], replaces: "corr-1" };
+    const savedServerWords = "Include only verified carrier scans.";
+
+    // 1. Untouched Replace correction closes on Cancel and switches cleanly while keeping another row's saved draft.
+    const s = freshScenario();
+    const tab = s.controller();
+    s.open(tab, scopeCtx);
+    tab.draftDesignNote("Include international carrier scans.");
+    const replaceKey = s.open(tab, replaceCtx, savedServerWords);
+    assert.equal(tab.state.designNote.words, savedServerWords);
+    assert.equal(s.storage.has(replaceKey), false, "opening a replacement never writes server text to storage");
+    assert.equal(tab.state.designNote.saveProblem, undefined);
+    assert.equal(tab.designNoteTextAtRisk(), "", "untouched server text is not at risk");
+    assert.equal(tab.closeDesignNote(), true, "Cancel closes untouched replacement immediately");
+    assert.equal(tab.state.designNote, null);
+    s.open(tab, scopeCtx);
+    assert.equal(tab.state.designNote.words, "Include international carrier scans.");
+    // Direct switch away from an untouched replacement also succeeds without prompting.
+    s.open(tab, replaceCtx, savedServerWords);
+    assert.equal(tab.openDesignNote("orders", "System scope", scopeCtx), true);
+    assert.equal(tab.state.designNote.words, "Include international carrier scans.");
+
+    // 2. Blocked storage: untouched replacement stays quiet and cancels; editing or sending unbacked still protects.
+    const sBlocked = freshScenario();
+    const bTab = sBlocked.controller();
+    sBlocked.setFailReads(true);
+    sBlocked.setFailWrites(true);
+    sBlocked.open(bTab, replaceCtx, savedServerWords);
+    assert.equal(bTab.state.designNote.saveProblem, undefined, "blocked storage warns only after editing server text");
+    assert.equal(bTab.designNoteTextAtRisk(), "");
+    assert.equal(bTab.closeDesignNote(), true);
+    // Editing under blocked storage triggers close/reload protection.
+    sBlocked.open(bTab, replaceCtx, savedServerWords);
+    bTab.draftDesignNote("Edited replacement under blocked storage.");
+    assert.equal(bTab.state.designNote.saveProblem, "storage");
+    assert.equal(bTab.designNoteTextAtRisk(), "Edited replacement under blocked storage.");
+    assert.equal(bTab.closeDesignNote(), false);
+    bTab.closeDesignNote("confirm");
+    // Unbacked send of untouched server text still protects the in-memory retry ID.
+    sBlocked.open(bTab, replaceCtx, savedServerWords);
+    await bTab.sendDesignNote();
+    assert.equal(bTab.state.designNote.unbackedConfirm?.words, savedServerWords);
+    sBlocked.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost reply" }));
+    await bTab.sendDesignNote({ allowUnbacked: true });
+    assert.equal(bTab.designNoteTextAtRisk(), savedServerWords, "unconfirmed in-tab send stays at risk even when words match baseline");
+    assert.equal(bTab.closeDesignNote(), false, "unconfirmed in-tab send blocks closing");
+    assert.equal(bTab.openDesignNote("orders", "System scope", scopeCtx), false, "unconfirmed in-tab send blocks switching");
+    sBlocked.setReply(() => ({ ok: true, result: { correction_id: "corr-2", disposition: { type: "pending" } } }));
+    bTab.closeDesignNote("keep");
+    await bTab.sendDesignNote();
+    assert.equal(bTab.state.designNote, null);
+    assert.equal(bTab.designNoteTextAtRisk(), "");
+
+    // 3. Loaded browser draft is NOT the server baseline, and genuine edits after another tab writes still conflict.
+    const sConflict = freshScenario();
+    const t1 = sConflict.controller(), t2 = sConflict.controller();
+    const k = sConflict.open(t1, replaceCtx, savedServerWords);
+    sConflict.open(t2, replaceCtx, savedServerWords);
+    t2.draftDesignNote("Tab 2 replacement draft");
+    t1.designNoteStorageChanged(k);
+    assert.equal(t1.state.designNote.saveProblem, undefined, "untouched baseline does not raise a false conflict");
+    t1.draftDesignNote("Tab 1 edited replacement");
+    assert.equal(sConflict.storage.get(k), "Tab 2 replacement draft", "conflict refuses to overwrite Tab 2");
+    assert.equal(t1.state.designNote.saveProblem, "changed");
+    assert.equal(t1.designNoteTextAtRisk(), "Tab 1 edited replacement");
+    assert.equal(t1.closeDesignNote(), false);
+    // Blocker #3: clicking Replace correction again on the same open editor keeps unsaved edits instead of reloading storage/baseline.
+    assert.equal(t1.openDesignNote("orders", "Notify customers", replaceCtx, savedServerWords), true);
+    assert.equal(t1.state.designNote.words, "Tab 1 edited replacement", "same-key reopen preserves unsaved replacement edits");
+    assert.equal(t1.state.designNote.saveProblem, "changed");
+    assert.equal(t1.state.designNote.closeGuard, undefined, "same-key reopen returns cleanly to editing this note");
+    // Reopening loads Tab 2's saved browser draft; if overwritten externally, that loaded draft is protected.
+    const t3 = sConflict.controller();
+    sConflict.open(t3, replaceCtx, savedServerWords);
+    assert.equal(t3.state.designNote.words, "Tab 2 replacement draft");
+    sConflict.storage.set(k, "Tab 4 newer replacement draft");
+    t3.designNoteStorageChanged(k);
+    assert.equal(t3.state.designNote.saveProblem, "changed");
+    assert.equal(t3.designNoteTextAtRisk(), "Tab 2 replacement draft");
+    assert.equal(t3.closeDesignNote(), false, "loaded browser draft is not treated as server baseline");
+  });
+
+  await t.test("older plaintext write, identical-word replay, cancelled race, retired ID, and legacy bare retry", async () => {
+    // 1. Older build writing published plaintext last: W2 stays in open new tab; W1 survives reload.
+    const s = freshScenario();
+    const newTab = s.controller();
+    const key = s.open(newTab);
+    newTab.draftDesignNote("W2 written on new build");
+    s.storage.set(key, "W1 written last on old tab");
+    newTab.designNoteStorageChanged(key);
+    assert.equal(newTab.state.designNote.saveProblem, "changed");
+    assert.equal(newTab.closeDesignNote(), false);
+    const reloaded = s.controller();
+    s.open(reloaded);
+    assert.equal(reloaded.state.designNote.words, "W1 written last on old tab");
+
+    // 2. Identical words across tabs reuse one pending entry:
+    //    (a) applied replay clears without new-work notice;
+    //    (b) Blocker #1: Tab A loses reply for K1, Tab B replays K1 (still pending) and removes K1 from storage,
+    //        then Tab A retries Send and still reuses K1 -> 1 server row;
+    //    (c) Tab B removes K1 while Tab A saves W2 -> Tab A treats K1 as tab-only risk on reload/leave until replayed.
+    const s2 = freshScenario();
+    const t1 = s2.controller(), t2 = s2.controller();
+    const k2 = s2.open(t1);
+    t1.draftDesignNote("Shared exact wording");
+    s2.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost" }));
+    await t1.sendDesignNote();
+    const sharedID = s2.sent.at(-1).payload.idempotency_key;
+    s2.open(t2);
+    s2.setReply(() => ({ ok: true, result: { update_id: "u-shared", status: { state: "applied" } } }));
+    await t2.sendDesignNote();
+    assert.equal(s2.sent.at(-1).payload.idempotency_key, sharedID);
+    assert.equal(t2.state.designNote, null);
+    assert.equal(t2.state.sentProposalRequest, null);
+    assert.equal(s2.announcements.at(-1), "This earlier change request was already included in a newer proposal.");
+    assert.equal(s2.storage.has(k2), false);
+
+    const s2b = freshScenario();
+    const ta = s2b.controller(), tb = s2b.controller();
+    const serverPending = new Map();
+    const k2b = s2b.open(ta);
+    ta.draftDesignNote("Shared pending wording");
+    s2b.setReply((payload) => {
+      serverPending.set(payload.idempotency_key, payload.text);
+      return { ok: false, kind: "network", status: 0, message: "Connection dropped" };
+    });
+    await ta.sendDesignNote();
+    const k1Pending = s2b.sent.at(-1).payload.idempotency_key;
+    s2b.open(tb);
+    s2b.setReply((payload) => {
+      serverPending.set(payload.idempotency_key, payload.text);
+      return { ok: true, result: { update_id: "u-pending-1", status: { state: "pending" } } };
+    });
+    await tb.sendDesignNote();
+    assert.equal(s2b.sent.at(-1).payload.idempotency_key, k1Pending);
+    assert.equal(s2b.storage.has(pendingAttemptKey("original", k2b, k1Pending)), false);
+    assert.equal(s2b.storage.has(k2b), false);
+    ta.designNoteStorageChanged(pendingAttemptKey("original", k2b, k1Pending));
+    ta.designNoteStorageChanged(k2b);
+    await ta.sendDesignNote();
+    assert.equal(s2b.sent.at(-1).payload.idempotency_key, k1Pending, "Tab A retains K1 after Tab B removes the shared storage key");
+    assert.equal(serverPending.size, 1, "server holds exactly one pending request row");
+    assert.equal(ta.state.designNote, null, "Tab A closes cleanly once K1 receives its definitive server reply");
+
+    const s2c = freshScenario();
+    const ta2 = s2c.controller(), tb2 = s2c.controller();
+    const recA2 = wrapRecovery(ta2);
+    const k2c = s2c.open(ta2);
+    ta2.draftDesignNote("Original W1");
+    s2c.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Connection dropped" }));
+    await ta2.sendDesignNote();
+    const k1Deleted = s2c.sent.at(-1).payload.idempotency_key;
+    s2c.open(tb2);
+    tb2.dismissPendingDesignNoteAttempt(tb2.state.designNote.pendingAttempts[0]);
+    assert.equal(s2c.storage.has(pendingAttemptKey("original", k2c, k1Deleted)), false);
+    ta2.designNoteStorageChanged(pendingAttemptKey("original", k2c, k1Deleted));
+    ta2.draftDesignNote("Different saved W2");
+    assert.equal(s2c.storage.get(k2c), "Different saved W2");
+    assert.equal(ta2.state.designNote.pendingAttempts.some((a) => a.id === k1Deleted && !a.durable), true,
+      "after peer removes K1 from storage, Tab A derives K1 as tab-only");
+    assert.equal(ta2.designNoteTextAtRisk(), "Original W1");
+    assert.equal(recA2.unsaved(), true, "reload/beforeunload protects unstored K1 even when W2 is saved");
+    assert.equal(ta2.closeDesignNote(), false, "close guard protects unstored K1");
+    ta2.closeDesignNote("keep");
+    s2c.setReply(() => ({ ok: true, result: { update_id: "u-after-dismiss", status: { state: "pending" } } }));
+    await ta2.sendDesignNote({ attempt: ta2.state.designNote.pendingAttempts[0] });
+    assert.equal(s2c.sent.at(-1).payload.idempotency_key, k1Deleted, "explicit retry still reuses K1");
+    assert.equal(ta2.state.designNote.words, "Different saved W2");
+    assert.equal(ta2.designNoteTextAtRisk(), "");
+
+    // 3. Late cancelled reply never resurrects an externally cleared slot.
+    const s3 = freshScenario();
+    const t3 = s3.controller();
+    const k3 = s3.open(t3);
+    t3.draftDesignNote("Cancel race words");
+    s3.setReply(() => { s3.storage.delete(k3); return { ok: true, result: { update_id: "u-c", status: { state: "cancelled" } } }; });
+    await t3.sendDesignNote();
+    assert.equal(s3.storage.has(k3), false);
+    assert.equal(t3.state.designNote.saveProblem, "changed");
+    assert.equal(t3.designNoteTextAtRisk(), "Cancel race words");
+
+    // 4. Write-blocked not_applied settlement retires ID so deliberate repeat allocates a fresh UUID.
+    const s4 = freshScenario();
+    const t4 = s4.controller();
+    const k4 = s4.open(t4);
+    t4.draftDesignNote("Retry after blocked write");
+    s4.setReply(() => { s4.setFailWrites(true); return { ok: true, result: { update_id: "u-b", status: { state: "not_applied" } } }; });
+    await t4.sendDesignNote();
+    const retiredID = s4.sent.at(-1).payload.idempotency_key;
+    assert.equal(t4.state.designNote.saveProblem, "storage");
+    assert.equal(s4.storage.get(pendingAttemptKey("original", k4, retiredID)), "Retry after blocked write");
+    assert.deepEqual(structuredClone(t4.state.designNote.pendingAttempts), []);
+    s4.setFailWrites(false);
+    s4.setReply(() => ({ ok: true, result: { update_id: "u-fresh", status: { state: "needs_attention" } } }));
+    await t4.sendDesignNote();
+    assert.notEqual(s4.sent.at(-1).payload.idempotency_key, retiredID);
+    assert.equal(t4.state.sentProposalRequest.updateID, "u-fresh");
+
+    // 5. JSON-looking plaintext stays verbatim and retired bare retry keys warn without reuse.
+    const s5 = freshScenario();
+    const legacyKey = s5.open(s5.controller());
+    const legacyRetry = "highbay.original.proposal-request-submission:" + legacyKey;
+    s5.storage.set(legacyKey, '{"words":"literal json text"}');
+    s5.storage.set(legacyRetry, "legacy-req-uuid");
+    const t5 = s5.controller();
+    s5.open(t5);
+    assert.equal(t5.state.designNote.words, '{"words":"literal json text"}');
+    assert.match(designNoteSaveNotice(t5.state.designNote) ?? "", /earlier change request from a previous version/i);
+    await t5.sendDesignNote();
+    assert.notEqual(s5.sent.at(-1).payload.idempotency_key, "legacy-req-uuid");
+    assert.equal(s5.storage.has(legacyRetry), false);
+  });
+});
+
 test("earlier correction recovery reads drafts on demand and shows one at a time", async () => {
   const localRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = localRequire("jsdom");
@@ -17780,8 +18551,8 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
   let read = 0;
   storagePrototype.key = (index) => { listed++; return readKey.call(localStorage, index); };
   storagePrototype.getItem = (key) => { read++; return readWords.call(localStorage, key); };
-  const render = (changeID) => React.act(() => root.render(React.createElement(EarlierCorrectionDrafts, {
-    key: changeID, scope: "sample", changeID,
+  const render = (changeID, props = {}) => React.act(() => root.render(React.createElement(EarlierCorrectionDrafts, {
+    key: changeID, scope: "sample", changeID, ...props,
   })));
   try {
     const drafts = Array.from({ length: 15 }, (_, index) => `Draft ${index + 1}\n${"Keep these words. ".repeat(40)}`);
@@ -17848,7 +18619,1784 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
     React.act(() => dialog.querySelector('button[aria-label="Close Earlier correction drafts"]').click());
     assert.ok(document.querySelector("dialog[open]") === null, "closing draft recovery dismisses its open dialog");
     assert.equal(localStorage.length, 15, "closing recovery keeps every saved draft");
+
+    // Published plaintext (including JSON-looking text) and off-view unconfirmed
+    // sends render on demand without reading before open; active-revision pending
+    // attempts stay out of EarlierCorrectionDrafts; explicit Dismiss removes only
+    // that exact pending-request entry without touching drafts or active entries.
+    const { correctionDraftKey } = bundleChannelModule("src/domain/corrections.ts", new Map(), runtime);
+    const { pendingAttemptKey } = bundleChannelModule("src/domain/design-note-storage.ts", new Map(), runtime);
+    localStorage.clear();
+    const readBeforePlain = read;
+    const rev1DraftKey = correctionDraftKey("sample", "orders", { kind: "discover", revision: 1 }, ["scope"]);
+    const rev2DraftKey = correctionDraftKey("sample", "orders", { kind: "discover", revision: 2 }, ["scope"]);
+    const retiredRepKey = `${rev2DraftKey}:${JSON.stringify("corr-1")}`;
+    const activePendingKey = pendingAttemptKey("sample", rev2DraftKey, "req-active");
+    const earlierPendingKey = pendingAttemptKey("sample", rev1DraftKey, "req-old");
+    const retiredRepPendingKey = pendingAttemptKey("sample", retiredRepKey, "req-rep");
+    localStorage.setItem(rev1DraftKey, "Plaintext earlier draft words.");
+    localStorage.setItem(activePendingKey, "Active rev 2 unconfirmed send.");
+    localStorage.setItem(earlierPendingKey, "Unconfirmed rev 1 send text.");
+    localStorage.setItem(retiredRepPendingKey, "Unconfirmed withdrawn replacement text.");
+    localStorage.setItem("highbay.sample.design-note:orders:literal-json", '{"words":"literal legacy json"}');
+    render("orders-plain");
+    render("orders", { current: { kind: "discover", revision: 2 }, retiredReplaces: ["corr-1"] });
+    assert.equal(read, readBeforePlain, "showing Earlier correction drafts reads no draft or pending words");
+    React.act(() => host.querySelector("button").click());
+    const plainDialog = document.querySelector("dialog[open]");
+    assert.ok(plainDialog !== null);
+    const plainPicker = plainDialog.querySelector('[role="combobox"]');
+    plainPicker.focus();
+    React.act(() => plainPicker.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    await React.act(() => nextTurn());
+    const plainChoices = [...document.querySelectorAll('[role="option"]')];
+    assert.equal(plainChoices.length, 4, "active rev 2 pending entry is excluded while earlier draft, rev 1 pending, retired replace, and literal JSON appear");
+    // Select the rev 1 unconfirmed send, verify truthful notice, and explicitly Dismiss only that entry.
+    const oldSendIdx = plainChoices.findIndex((el) => el.textContent.includes("Unconfirmed rev 1 send"));
+    assert.ok(oldSendIdx >= 0);
+    React.act(() => {
+      plainChoices[oldSendIdx].focus();
+      plainChoices[oldSendIdx].dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    assert.match(plainDialog.textContent, /check saved corrections first\. another tab may still be sending this correction/i);
+    assert.ok(plainChoices[oldSendIdx].textContent.includes("Unconfirmed rev 1 send text."), "picker uses excerpt directly");
+    const deleteCopyBtn = [...plainDialog.querySelectorAll("button")].find((b) => b.textContent.trim() === "Delete saved copy");
+    assert.ok(deleteCopyBtn, "unconfirmed send offers explicit Delete saved copy");
+    React.act(() => deleteCopyBtn.click());
+    assert.equal(localStorage.getItem(earlierPendingKey), null, "Delete saved copy deletes only that exact pending-request entry");
+    assert.equal(localStorage.getItem(activePendingKey), "Active rev 2 unconfirmed send.", "active pending entry stays intact");
+    assert.equal(localStorage.getItem(rev1DraftKey), "Plaintext earlier draft words.", "plaintext drafts stay intact");
+    assert.equal(localStorage.getItem(retiredRepPendingKey), "Unconfirmed withdrawn replacement text.", "sibling pending entry stays intact");
+    assert.equal(localStorage.getItem("highbay.sample.design-note:orders:literal-json"), '{"words":"literal legacy json"}');
+    React.act(() => plainDialog.querySelector('button[aria-label="Close Earlier correction drafts"]').click());
   } finally {
+    React.act(() => root.unmount());
+    window.close();
+    Object.assign(globalThis, previous);
+  }
+});
+
+test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard protects unsaved words", async () => {
+  const localRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = localRequire("jsdom");
+  const React = localRequire("react");
+  const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
+  const { document, localStorage } = window;
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+  const runtime = { window, document, IS_REACT_ACT_ENVIRONMENT: true };
+  for (const key of ["HTMLElement", "HTMLFormElement", "HTMLTextAreaElement", "HTMLAnchorElement", "HTMLButtonElement",
+    "Element", "Node", "DocumentFragment", "CustomEvent", "Event", "KeyboardEvent", "StorageEvent",
+    "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia"]) {
+    if (window[key] !== undefined) runtime[key] = window[key];
+  }
+  runtime.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const copied = [];
+  let failCopy = false;
+  const navigator = { clipboard: { writeText: async (words) => {
+    if (failCopy) throw new Error("NotAllowedError");
+    copied.push(words);
+  } } };
+  let uuidCounter = 0;
+  const built = buildSync({
+    stdin: {
+      contents: `
+        export { DesignNoteEditorScope, DesignNoteSwitchSlot, RowRequest, useDesignNoteReveal } from "./src/ui/design-review.tsx";
+        export { WorkspaceDesignNoteModal } from "./src/workspace-proposal-feedback.tsx";
+        export { designNoteSaveNotice, pendingAttemptKey } from "./src/domain/design-note-storage.ts";
+        export { createCompanionController } from "./src/workspace-companion-controller.ts";
+      `,
+      resolveDir: dirname, loader: "tsx", sourcefile: "row-request-guard-test.tsx",
+    },
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "@goadesign/model-viewer", "@xterm/xterm", "@xterm/addon-fit"],
+  });
+  const mod = { exports: {} };
+  const testRequire = (id) => id === "@goadesign/model-viewer"
+    ? { ModelViewer: React.forwardRef(() => React.createElement("div")) }
+    : id === "@xterm/xterm" ? { Terminal: class {} }
+      : id === "@xterm/addon-fit" ? { FitAddon: class {} }
+        : localRequire(id);
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod, exports: mod.exports, require: testRequire, console, setTimeout, clearTimeout,
+    URL, URLSearchParams, Intl, localStorage, navigator, ...runtime,
+    crypto: { randomUUID: () => `live-id-${++uuidCounter}` },
+  });
+  const {
+    DesignNoteEditorScope, DesignNoteSwitchSlot, RowRequest, useDesignNoteReveal,
+    WorkspaceDesignNoteModal, designNoteSaveNotice, pendingAttemptKey, createCompanionController,
+  } = mod.exports;
+  const host = document.getElementById("root");
+  const root = createRoot(host);
+  const rev = "a".repeat(64);
+  const address = { kind: "change", id: "orders", proposal: { revision: rev } };
+  const row1Context = { kind: "proposal_feedback", mode: "request", revision: rev, target: ["scope"] };
+  const row2Context = { kind: "proposal_feedback", mode: "request", revision: rev, target: ["flow", "confirm-billing"] };
+  let companion;
+  let editorAvailability = "available";
+  let row2Available = true;
+  const card = { change_id: "orders", request_revision: rev };
+  const workspaceSummary = { designing: [], ready_proposals: [{ change_id: "orders", request_revision: rev }] };
+  const selected = {
+    brief: { change_id: "orders", prompt: "Orders", attachments: [], actions: { start: false, plan: false } },
+    card,
+    design: {
+      revision: { request_revision: rev, summary: "Notify customers", ambiguities: [], answers: [], earlier_answer_reviews: [], question_carries: [] },
+      snapshot: {
+        change_id: "orders", request_revision: rev, subject_kind: "proposal", compared_with: "none",
+        actors: [], areas: [], flows: [{ key: "confirm-billing", title: "Confirm billing", complete: true, steps: [], examples: [], branches: [] }],
+        trace_ticks: [], decisions: [], decision_answers: [], decision_removals: [],
+        skeptic_findings: [], defects_to_recheck: [], changes: [],
+        services_views: [], system_context_views: [], landscape_views: [], service_contracts: [],
+        design_docs: { files: [], markdown_files: {}, source_files: {}, decision_docs: {}, service_docs: {} },
+      },
+      questionsToAnswer: new Set(),
+      deferred: false,
+    },
+  };
+  const targetMatches = (ctx, target) => ctx?.kind === "proposal_feedback" && JSON.stringify(ctx.target) === JSON.stringify(target);
+  const RowSlot = ({ target, available }) => {
+    const { resolvingTarget, switchTarget, reportRevealUnavailable } = useDesignNoteReveal();
+    const note = companion.state.designNote;
+    const isTarget = targetMatches(resolvingTarget?.context, target);
+    React.useEffect(() => {
+      if (isTarget && resolvingTarget !== null && !available) {
+        reportRevealUnavailable(resolvingTarget.key, "That item isn’t editable in this view.");
+      }
+    }, [isTarget, resolvingTarget?.key, available, reportRevealUnavailable]);
+    const showSwitchSlot = available && switchTarget !== null && targetMatches(switchTarget.context, target);
+    const activeHere = note !== null && targetMatches(note.context, target);
+    return React.createElement(React.Fragment, null,
+      showSwitchSlot ? React.createElement(DesignNoteSwitchSlot, { targetKey: switchTarget.key }) : null,
+      activeHere ? React.createElement(RowRequest, {
+        key: note.key,
+        editorKey: note.key,
+        intent: "request",
+        words: note.words,
+        saving: companion.state.sendingDesignNote,
+        availability: editorAvailability,
+        error: note.error,
+        errorHint: note.errorHint,
+        saveNotice: designNoteSaveNotice(note),
+        closeGuard: note.closeGuard,
+        closePromptTick: note.closePromptTick,
+        pendingAttempts: note.pendingAttempts,
+        unbackedConfirm: note.unbackedConfirm,
+        onWords: companion.draftDesignNote,
+        onCancel: companion.closeDesignNote,
+        onSend: () => void companion.sendDesignNote(),
+        onRetryAttempt: (attempt) => void companion.sendDesignNote({ attempt }),
+        onDismissAttempt: companion.dismissPendingDesignNoteAttempt,
+        onSendUnbacked: () => void companion.sendDesignNote({ allowUnbacked: true }),
+        onCancelUnbacked: companion.cancelUnbackedSend,
+      }) : null,
+    );
+  };
+  let acting = false;
+  const inAct = (fn) => {
+    if (acting) return fn();
+    acting = true;
+    try { return React.act(fn); } finally { acting = false; }
+  };
+  const renderEditor = () => inAct(() => {
+    root.render(React.createElement(DesignNoteEditorScope, { address },
+      React.createElement(RowSlot, { target: row1Context.target, available: true }),
+      React.createElement(RowSlot, { target: row2Context.target, available: row2Available }),
+      React.createElement(WorkspaceDesignNoteModal, {
+        address, stage: "Design", card, selected, workspace: workspaceSummary,
+        actionAvailability: editorAvailability, companion, onNavigate: () => {},
+      }),
+    ));
+  });
+  const sentPayloads = [];
+  let nextReply = () => ({ ok: true, result: { update_id: "u-" + sentPayloads.length, status: { state: "cancelled" } } });
+  companion = createCompanionController({
+    draftScope: "sample", canAct: () => true, render: renderEditor, announceStatus() {},
+    address: () => address,
+    navigateDesignNote() {},
+    agents: { openChannel() {}, rememberAcceptedMessage() {} },
+    refresh: async () => true,
+    request: async (_op, body) => { sentPayloads.push(body); return nextReply(body); },
+  });
+  const onStorage = (event) => companion.designNoteStorageChanged(event.key);
+  window.addEventListener("storage", onStorage);
+  const button = (label) => [...host.querySelectorAll("form.row-request button")].find((el) => el.textContent.trim() === label);
+  const tryBlockedSubmits = async () => {
+    const before = sentPayloads.length;
+    const area = host.querySelector("form.row-request textarea");
+    area.focus();
+    await React.act(async () => {
+      for (const init of [{ ctrlKey: true }, { metaKey: true }]) {
+        area.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", ...init, bubbles: true, cancelable: true }));
+      }
+      host.querySelector("form.row-request").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+      await Promise.resolve();
+    });
+    assert.equal(sentPayloads.length, before, "Ctrl/Cmd+Enter and form submit send nothing while a confirmation guard is open");
+  };
+  try {
+    companion.openDesignNote("orders", "Notify customers", row1Context);
+    companion.draftDesignNote("Tab 1 unsaved wording");
+    await React.act(async () => companion.sendDesignNote());
+    assert.match(host.textContent, /withdrawn in History\. Choose Send change request again/i);
+    editorAvailability = "unavailable";
+    renderEditor();
+    assert.doesNotMatch(host.textContent, /Choose Send change request again/i, "unavailable Send omits Send instruction");
+    editorAvailability = "available";
+    renderEditor();
+
+    const publishedKey = companion.state.designNote.key;
+    assert.ok(!publishedKey.includes(".v2:"));
+    localStorage.setItem(publishedKey, "Tab 2 saved wording");
+    React.act(() => window.dispatchEvent(new window.StorageEvent("storage", { key: publishedKey })));
+    assert.match(host.textContent, /changed elsewhere, so these words aren’t saved here/i);
+
+    // 1. Close guard: replaces Send/Cancel, demotes alert, blocks keyboard/submit after copy failure, restores on Keep editing.
+    React.act(() => button("Cancel").click());
+    assert.equal(document.activeElement === button("Keep editing"), true, "close guard focuses Keep editing");
+    assert.equal(Boolean(button("Send change request")), false);
+    assert.equal(host.textContent.match(/aren’t saved/gi)?.length, 1);
+    assert.equal(host.querySelector('[role="alert"]') === null, true, "close guard demotes prior alert");
+    assert.doesNotMatch(host.textContent, /Choose Send change request again/i);
+    failCopy = true;
+    await React.act(async () => button("Copy text").click());
+    assert.match(host.textContent, /Couldn’t copy\. Select and copy the text above\./);
+    await tryBlockedSubmits();
+    failCopy = false;
+    await React.act(async () => button("Copy text").click());
+    assert.deepEqual(copied, ["Tab 1 unsaved wording"]);
+    assert.match(host.textContent, /Copied\./);
+    React.act(() => button("Keep editing").click());
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      "Keep editing returns focus to textarea");
+    const beforeDeliberate = sentPayloads.length;
+    await React.act(async () => {
+      host.querySelector("form.row-request textarea").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+      await Promise.resolve();
+    });
+    assert.equal(sentPayloads.length, beforeDeliberate + 1, "Keep editing restores deliberate Ctrl+Enter send");
+
+    // 2. Switch guard: protects unsaved words before destination confirms (including unavailable destination),
+    // blocks submit, refocuses Keep editing, commits only via real DesignNoteSwitchSlot, and preserves Tab 2 across roundtrip.
+    assert.equal(companion.openDesignNote("orders", "Confirm billing", row2Context), false);
+    assert.ok(button("Switch without saving"));
+    assert.equal(document.activeElement === button("Keep editing"), true, "switch guard focuses Keep editing");
+    await tryBlockedSubmits();
+    React.act(() => { companion.openDesignNote("orders", "Confirm billing", row2Context); });
+    assert.equal(document.activeElement === button("Keep editing"), true, "repeat switch refocuses Keep editing");
+    // Missing/unavailable destination must refuse and keep Draft A words intact instead of discarding before confirmation.
+    row2Available = false;
+    renderEditor();
+    inAct(() => button("Switch without saving").click());
+    assert.equal(companion.state.designNote.key, publishedKey, "unavailable destination keeps Row 1 open");
+    assert.equal(companion.state.designNote.words, "Tab 1 unsaved wording", "unavailable destination preserves unsaved Draft A");
+    assert.match(host.textContent, /Couldn’t switch to “Confirm billing”\. That item isn’t editable in this view\./, "unavailable destination names the failed switch target clearly");
+    assert.equal(companion.state.designNote.closeGuard?.pendingOpen, undefined, "stopped switch clears dead pending target");
+    row2Available = true;
+    renderEditor();
+    inAct(() => button("Keep editing").click());
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      "Keep editing after refused switch returns focus to textarea");
+    companion.openDesignNote("orders", "Confirm billing", row2Context);
+    inAct(() => button("Switch without saving").click());
+    assert.notEqual(companion.state.designNote.key, publishedKey);
+    companion.draftDesignNote("Row 2 saved wording");
+    assert.equal(companion.openDesignNote("orders", "Notify customers", row1Context), true);
+    assert.equal(host.querySelector("form.row-request textarea").value, "Tab 2 saved wording");
+    assert.equal(companion.openDesignNote("orders", "Confirm billing", row2Context), true);
+    assert.equal(host.querySelector("form.row-request textarea").value, "Row 2 saved wording");
+
+    // 3. Lost reply: zero duplicate Retry for matching text; explicit Retry & Dismiss for edited draft preserve W2.
+    const sendsBeforeLost = sentPayloads.length;
+    nextReply = () => ({ ok: false, kind: "network", status: 0, message: "Connection dropped" });
+    await React.act(async () => { button("Send change request").click(); await Promise.resolve(); });
+    assert.equal(sentPayloads.length, sendsBeforeLost + 1);
+    const lostID = sentPayloads.at(-1).idempotency_key;
+    assert.equal(Boolean(button("Retry earlier request")), false, "zero duplicate Retry control when text matches");
+    companion.draftDesignNote("Row 2 edited wording W2");
+    assert.match(host.textContent, /Earlier request/);
+    assert.match(host.textContent, /Row 2 saved wording/);
+    assert.match(host.textContent, /Check History first\. Another tab may still be sending a request\./);
+    assert.ok(button("Delete saved copy"), "earlier request offers explicit Delete saved copy");
+    nextReply = () => ({ ok: true, result: { update_id: "u-replay", status: { state: "pending" } } });
+    await React.act(async () => button("Retry earlier request").click());
+    assert.equal(sentPayloads.at(-1).idempotency_key, lostID);
+    assert.equal(sentPayloads.at(-1).text, "Row 2 saved wording");
+    assert.equal(host.querySelector("form.row-request textarea").value, "Row 2 edited wording W2");
+    assert.equal(Boolean(button("Retry earlier request")), false);
+    // Explicit Delete saved copy removes an unconfirmed earlier attempt with zero RPCs while preserving current draft.
+    nextReply = () => ({ ok: false, kind: "network", status: 0, message: "Connection dropped" });
+    await React.act(async () => { button("Send change request").click(); await Promise.resolve(); });
+    companion.draftDesignNote("Row 2 third draft W3");
+    const sendsBeforeDeleteCopy = sentPayloads.length;
+    React.act(() => button("Delete saved copy").click());
+    assert.equal(sentPayloads.length, sendsBeforeDeleteCopy, "Delete saved copy sends zero RPCs");
+    assert.equal(Boolean(button("Retry earlier request")), false, "Delete saved copy removes only the deleted attempt");
+    assert.equal(host.querySelector("form.row-request textarea").value, "Row 2 third draft W3", "Delete saved copy preserves current draft");
+    companion.draftDesignNote("Row 2 edited wording W2");
+
+    // 4. Option A storage-blocked send: focuses Cancel, blocks keyboard/submit, pauses on reconnect, guards unconfirmed switch.
+    const originalSetItem = window.Storage.prototype.setItem;
+    window.Storage.prototype.setItem = () => { throw new Error("QuotaExceededError"); };
+    try {
+      const sendsBeforeUnbacked = sentPayloads.length;
+      await React.act(async () => button("Send change request").click());
+      assert.equal(sentPayloads.length, sendsBeforeUnbacked);
+      assert.equal(document.activeElement === button("Cancel"), true, "unbacked confirmation focuses Cancel");
+      await tryBlockedSubmits();
+      editorAvailability = "reconnecting";
+      renderEditor();
+      assert.equal(button("Send anyway").getAttribute("aria-disabled"), "true");
+      await React.act(async () => button("Send anyway").click());
+      assert.equal(sentPayloads.length, sendsBeforeUnbacked);
+      editorAvailability = "available";
+      renderEditor();
+      React.act(() => button("Cancel").click());
+      assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+        "Cancel unbacked confirmation returns focus to textarea");
+      await React.act(async () => { button("Send change request").click(); await Promise.resolve(); });
+      nextReply = () => ({ ok: false, kind: "network", status: 0, message: "Connection dropped" });
+      await React.act(async () => { button("Send anyway").click(); await Promise.resolve(); });
+      assert.equal(sentPayloads.length, sendsBeforeUnbacked + 1);
+      // Right after lost reply: editing state shows error + retry hint; close guard keeps error without repeating retry hint.
+      assert.match(host.textContent, /Connection dropped/);
+      assert.match(host.textContent, /Keep this tab open to retry without creating a duplicate/);
+      React.act(() => button("Cancel").click());
+      assert.match(host.textContent, /Connection dropped/, "meaningful connection error stays accessible during close guard");
+      assert.doesNotMatch(host.textContent, /Keep this tab open to retry/, "close guard does not repeat prior retry guidance");
+      assert.match(host.textContent, /Highbay couldn’t confirm your request\. Closing discards the copy in this tab\. It won’t cancel a request already received\. Check History before sending again\./);
+      assert.ok(button("Close and discard"));
+      React.act(() => button("Keep editing").click());
+      // Copy text covers BOTH current draft W3 and unbacked earlier W2 when they differ, and W2 when textarea is empty.
+      companion.draftDesignNote("Row 2 newer unsaved W3");
+      assert.ok(button("Discard local copy"), "in-tab unbacked attempt uses Discard local copy rather than Delete saved copy");
+      assert.equal(Boolean(button("Delete saved copy")), false);
+      assert.match(host.textContent, /Discarding a local copy only removes it from this tab and won’t cancel a request already received\./);
+      // Mixed durable + tab-only list distinguishes Delete saved copy from Discard local copy and explains both honestly.
+      const mixedDurableKey = pendingAttemptKey("sample", companion.state.designNote.key, "durable-mixed-id");
+      originalSetItem.call(localStorage, mixedDurableKey, "Row 2 earlier durable W0");
+      React.act(() => companion.designNoteStorageChanged(mixedDurableKey));
+      assert.ok(button("Delete saved copy"), "durable attempt in mixed list uses Delete saved copy");
+      assert.ok(button("Discard local copy"), "tab-only attempt in mixed list uses Discard local copy");
+      assert.match(host.textContent, /Deleting a saved copy or discarding a local copy only removes it locally and won’t cancel a request already received\./);
+      localStorage.removeItem(mixedDurableKey);
+      React.act(() => companion.designNoteStorageChanged(mixedDurableKey));
+      React.act(() => button("Cancel").click());
+      assert.match(host.textContent, /Highbay couldn’t confirm your request, and your current draft isn’t saved in this browser\. Closing discards your unsaved draft and the copy in this tab\. It won’t cancel a request already received\. Check History before sending again\./);
+      assert.ok(button("Close and discard"));
+      await React.act(async () => button("Copy text").click());
+      assert.equal(copied.at(-1), "Row 2 newer unsaved W3\n\nRow 2 edited wording W2",
+        "Copy text includes both the current draft and the unbacked earlier request");
+      React.act(() => button("Keep editing").click());
+      companion.draftDesignNote("");
+      React.act(() => button("Cancel").click());
+      assert.match(host.textContent, /Highbay couldn’t confirm your request\. Closing discards the copy in this tab\. It won’t cancel a request already received\. Check History before sending again\./);
+      assert.match(host.textContent, /Row 2 edited wording W2/, "inline guard shows hidden unconfirmed text when textarea is empty");
+      await React.act(async () => button("Copy text").click());
+      assert.equal(copied.at(-1), "Row 2 edited wording W2",
+        "Copy text copies the unbacked earlier request even after clearing the textarea");
+      // Escape while close guard is open returns cleanly to editing and focuses the textarea.
+      React.act(() => host.querySelector("form.row-request").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+      assert.equal(companion.state.designNote.closeGuard, undefined, "Escape in close guard cancels guard without discarding");
+      assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+        "Escape in close guard restores textarea focus");
+      // When the visible draft IS saved in storage and only an earlier unbacked attempt is at risk,
+      // Copy text copies only the at-risk unbacked attempt (matching the loss being confirmed).
+      window.Storage.prototype.setItem = originalSetItem;
+      companion.draftDesignNote("Row 2 saved draft not at risk");
+      React.act(() => button("Cancel").click());
+      assert.match(host.textContent, /Highbay couldn’t confirm your request\. Closing discards the copy in this tab\./);
+      await React.act(async () => button("Copy text").click());
+      assert.equal(copied.at(-1), "Row 2 edited wording W2", "Copy text omits saved draft words that are not at risk");
+      React.act(() => button("Keep editing").click());
+      window.Storage.prototype.setItem = () => { throw new Error("QuotaExceededError"); };
+      // Second unbacked attempt covers plural copy + unsaved edits on switch.
+      companion.draftDesignNote("Row 2 second unbacked W3b");
+      await React.act(async () => { button("Send change request").click(); await Promise.resolve(); });
+      await React.act(async () => { button("Send anyway").click(); await Promise.resolve(); });
+      // Re-opening the same row preserves unsaved edits and refocuses the textarea without a separate tick.
+      companion.draftDesignNote("Row 2 unsaved keep-focus W4");
+      button("Cancel").focus();
+      assert.equal(companion.openDesignNote("orders", "Confirm billing", row2Context), true);
+      assert.equal(host.querySelector("form.row-request textarea").value, "Row 2 unsaved keep-focus W4");
+      assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+        "same-key reopen refocuses the live textarea");
+      companion.openDesignNote("orders", "Notify customers", row1Context);
+      assert.match(host.textContent, /Highbay couldn’t confirm 2 requests, and your current draft isn’t saved in this browser\. Switching discards your unsaved draft and their copies in this tab\. It won’t cancel requests already received\. Check History before sending again\./);
+      inAct(() => button("Switch and discard").click());
+      assert.equal(companion.state.designNote.key, publishedKey, "confirmed Switch and discard commits through Row 1's real DesignNoteSwitchSlot");
+    } finally {
+      window.Storage.prototype.setItem = originalSetItem;
+    }
+
+    // 5. Editing clears stale withdrawal notice; Escape closes via guard without touching Tab 2's plaintext.
+    localStorage.setItem(publishedKey, "Tab 2 newer wording");
+    React.act(() => window.dispatchEvent(new window.StorageEvent("storage", { key: publishedKey })));
+    nextReply = () => ({ ok: true, result: { update_id: "u-cancel", status: { state: "cancelled" } } });
+    await React.act(async () => companion.sendDesignNote());
+    assert.match(host.textContent, /withdrawn in History/i);
+    companion.draftDesignNote("Tab 1 edited wording");
+    assert.doesNotMatch(host.textContent, /withdrawn in History/i);
+    React.act(() => host.querySelector("form.row-request").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+    React.act(() => button("Close without saving").click());
+    assert.equal(host.querySelector("form.row-request") === null, true, "Close without saving unmounts editor form");
+    assert.equal(localStorage.getItem(publishedKey), "Tab 2 newer wording");
+  } finally {
+    window.removeEventListener("storage", onStorage);
+    React.act(() => root.unmount());
+    window.close();
+    Object.assign(globalThis, previous);
+  }
+});
+
+test("cross-view recovery uses keyed mounted editors, retained source addresses, and confirmed destinations", async () => {
+  const localRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = localRequire("jsdom");
+  const React = localRequire("react");
+  const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/views", pretendToBeVisual: true });
+  const { document, localStorage } = window;
+  let scrollCalls = 0;
+  let scrolledElements = [];
+  window.HTMLElement.prototype.scrollIntoView = function scrollIntoView(opts) {
+    scrollCalls++;
+    scrolledElements.push({ el: this, opts });
+  };
+  const runtime = { window, document, IS_REACT_ACT_ENVIRONMENT: true };
+  for (const key of ["HTMLElement", "HTMLFormElement", "HTMLTextAreaElement", "HTMLAnchorElement", "HTMLButtonElement",
+    "Element", "Node", "DocumentFragment", "CustomEvent", "Event", "KeyboardEvent", "StorageEvent",
+    "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia"]) {
+    if (window[key] !== undefined) runtime[key] = window[key];
+  }
+  runtime.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  let uuidCounter = 0;
+  const built = buildSync({
+    stdin: {
+      contents: `
+        export { DesignNoteEditorScope, DesignNoteSwitchSlot, RowRequest, useDesignNoteReveal, useMountedDesignNoteEditor } from "./src/ui/design-review.tsx";
+        export { WorkspaceDesignNoteModal, WorkspaceProposalFeedback } from "./src/workspace-proposal-feedback.tsx";
+        export { ProposalFlows, ProposalPreview } from "./src/features/proposal/proposal-preview.tsx";
+        export { ProposalView } from "./src/features/proposal/proposal-view.tsx";
+        export { WalkView } from "./src/features/walk/walk-view.tsx";
+        export { BriefView } from "./src/features/brief/brief-view.tsx";
+        export { createCompanionController } from "./src/workspace-companion-controller.ts";
+        export { createReviewOpenState } from "./src/workspace-review.ts";
+        export { designNoteSaveNotice, pendingAttemptKey, savePendingDesignNoteAttempt } from "./src/domain/design-note-storage.ts";
+        export { editProposalAnswer, proposalAnswerEditTarget, proposalDecisionStorageKey, readProposalAnswer } from "./src/domain/proposal-answer-storage.ts";
+        export { rowCorrection } from "./src/domain/corrections.ts";
+        export { workspaceURL } from "./src/domain/journey.ts";
+      `,
+      resolveDir: dirname, loader: "tsx", sourcefile: "keyed-editor-recovery-test.tsx",
+    },
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "@goadesign/model-viewer", "@xterm/xterm", "@xterm/addon-fit"],
+  });
+  const mod = { exports: {} };
+  const testRequire = (id) => id === "@goadesign/model-viewer"
+    ? { ModelViewer: React.forwardRef(() => React.createElement("div")) }
+    : id === "@xterm/xterm" ? { Terminal: class {} }
+      : id === "@xterm/addon-fit" ? { FitAddon: class {} }
+        : localRequire(id);
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod, exports: mod.exports, require: testRequire, console, setTimeout, clearTimeout,
+    URL, URLSearchParams, Intl, localStorage, ...runtime, crypto: { randomUUID: () => `keyed-id-${++uuidCounter}` },
+  });
+  const {
+    DesignNoteEditorScope, DesignNoteSwitchSlot, RowRequest, useDesignNoteReveal, useMountedDesignNoteEditor,
+    WorkspaceDesignNoteModal, WorkspaceProposalFeedback, ProposalFlows, ProposalPreview, ProposalView, WalkView, BriefView,
+    createCompanionController, createReviewOpenState, designNoteSaveNotice, pendingAttemptKey, savePendingDesignNoteAttempt,
+    editProposalAnswer, proposalAnswerEditTarget, proposalDecisionStorageKey, readProposalAnswer, rowCorrection, workspaceURL,
+  } = mod.exports;
+
+  const host = document.getElementById("root");
+  const root = createRoot(host);
+  const origSetItem = window.Storage.prototype.setItem;
+  let blockWrites = false;
+  window.Storage.prototype.setItem = function setItem(k, v) {
+    if (blockWrites) throw new window.DOMException("QuotaExceededError", "QuotaExceededError");
+    return origSetItem.call(this, k, v);
+  };
+
+  let address = { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } };
+  let card = { change_id: "chg-1", request_revision: "rev-1" };
+  let stageMode = "row"; // "row" | "none" | "preview" | "flows" | "proposal" | "walk" | "brief" | "overlap" | "new-only"
+  let subjectLoadFailed = false;
+  let stageName = "Design";
+  let onNavigateStage = null;
+  const navigations = [];
+  let sends = 0;
+  const flowA = {
+    key: "flow-changed", title: "Changed flow", complete: true,
+    steps: [
+      { key: "s1", summary: "Verify approval", after: [], assumptions: ["Keep audit log"] },
+      { key: "s2", summary: "Send receipt", after: ["s1"], assumptions: [] },
+    ],
+    examples: [
+      { key: "case-a", title: "Case A", input: "Input A", expect: "Expect A" },
+      { key: "case-b", title: "Case B", input: "Input B", expect: "Expect B" },
+    ],
+    branches: [],
+  };
+  const flowUnchanged = {
+    key: "flow-unchanged", title: "Unchanged flow", complete: true,
+    steps: [{ key: "u1", summary: "Unchanged step", after: [], assumptions: [] }],
+    examples: [{ key: "ex-1", title: "Unchanged case", input: "In U", expect: "Out U" }],
+    branches: [],
+  };
+  let traceTicks = [
+    { flow_key: "flow-changed", example_key: "case-a", tick_index: 0, steps: [{ step_key: "s1", area_key: "a1" }] },
+    { flow_key: "flow-changed", example_key: "case-a", tick_index: 1, steps: [{ step_key: "s2", area_key: "a1" }] },
+    { flow_key: "flow-changed", example_key: "case-b", tick_index: 0, steps: [{ step_key: "s1", area_key: "a1" }] },
+    { flow_key: "flow-unchanged", example_key: "ex-1", tick_index: 0, steps: [{ step_key: "u1", area_key: "a1" }] },
+  ];
+  const makeSnapshot = () => ({
+    change_id: "chg-1", request_revision: "rev-1", subject_kind: "proposal", compared_with: "confirmed_revision",
+    actors: [], areas: [], flows: [flowA, flowUnchanged], trace_ticks: traceTicks,
+    decisions: [{
+      key: "dec-1", prompt: "Rollout policy?", assessment: { standing: { kind: "new" } },
+      options: [{ label: "Canary", detail: "Staged rollout", in_draft: true }, { label: "Immediate", detail: "Full deploy", in_draft: false }],
+    }],
+    decision_answers: [{ decision_key: "dec-1", answer: "Canary", status: "recorded" }],
+    decision_removals: [], skeptic_findings: [{ id: "f1", kind: "reviewed", title: "Audit check", skeptic_view: "Checked audit log", rechecks: [] }], defects_to_recheck: [],
+    changes: [], services_views: [], system_context_views: [], landscape_views: [], service_contracts: [],
+    design_docs: { files: [], markdown_files: {}, source_files: {}, decision_docs: {}, service_docs: {} },
+    agreement: { state: "ready", blockers: [] },
+  });
+  let snapshot = makeSnapshot();
+  const team = { team: "t1", channel: "c1", roles: [], recent_messages: [] };
+  const fakeAgents = { openChannel: () => {}, rememberAcceptedMessage: () => {}, mergedMessages: () => [], focusChannelMessage: () => {} };
+  let workspaceSummary = { designing: [], ready_proposals: [{ change_id: "chg-1", request_revision: "rev-1" }] };
+  let selected = {
+    brief: {
+      change_id: "chg-1", prompt: "Prompt", attachments: [], actions: { start: false, plan: false },
+      outcomes: { revision: 1, direction: { system_scope: "Scope", outcomes: ["O1"] } },
+      feedback: { corrections: [{ correction_id: "corr-1", text: "Old scope", original: "Scope", subject: { target: { type: "scope" } }, disposition: { type: "pending", value: { subject: { target: { type: "scope" } } } } }] },
+    },
+    card,
+    design: { revision: { request_revision: "rev-1", summary: "Summary", ambiguities: [], answers: [], earlier_answer_reviews: [], question_carries: [] }, snapshot, questionsToAnswer: new Set(), deferred: false },
+  };
+  const renderCallbacks = [];
+  let companion;
+  let review;
+  const btn = (rootEl, label) => [...rootEl.querySelectorAll("button")].find((b) => b.textContent.trim() === label);
+  let acting = false;
+  const inAct = (fn) => {
+    if (acting) return fn();
+    acting = true;
+    try { return React.act(fn); } finally { acting = false; }
+  };
+  const discardOpenNote = () => inAct(() => {
+    companion.closeDesignNote();
+    companion.closeDesignNote("confirm");
+  });
+  const RowSlot = ({ target }) => {
+    const { switchTarget } = useDesignNoteReveal();
+    const note = companion.state.designNote;
+    if (note === null || (note.context.kind !== "proposal_feedback" && note.context.kind !== "correction")) {
+      return null;
+    }
+    if (target !== undefined && JSON.stringify(note.context.target) !== JSON.stringify(target)) {
+      if (switchTarget !== null && switchTarget.context.kind === "proposal_feedback" &&
+        JSON.stringify(switchTarget.context.target) === JSON.stringify(target)) {
+        return React.createElement(DesignNoteSwitchSlot, { targetKey: switchTarget.key });
+      }
+      return null;
+    }
+    const intent = note.context.kind === "correction" ? (note.context.replaces ? "replacement" : "correction") : note.context.mode;
+    return React.createElement(React.Fragment, null,
+      switchTarget !== null && (target === undefined || (switchTarget.context.kind === "proposal_feedback" &&
+        JSON.stringify(switchTarget.context.target) === JSON.stringify(target)))
+        ? React.createElement(DesignNoteSwitchSlot, { targetKey: switchTarget.key }) : null,
+      React.createElement(RowRequest, {
+        key: note.key, editorKey: note.key, intent, words: note.words,
+        saving: companion.state.sendingDesignNote, availability: "available",
+        error: note.error, errorHint: note.errorHint, saveNotice: designNoteSaveNotice(note),
+        closeGuard: note.closeGuard, closePromptTick: note.closePromptTick,
+        pendingAttempts: note.pendingAttempts, unbackedConfirm: note.unbackedConfirm,
+        onWords: companion.draftDesignNote, onCancel: companion.closeDesignNote,
+        onSend: () => { sends++; void companion.sendDesignNote(); },
+      }),
+    );
+  };
+  const renderAll = () => inAct(() => {
+    const note = companion.state.designNote;
+    const renderRow = (target) => React.createElement(RowSlot, { target });
+    const Probe = () => {
+      const mounted = useMountedDesignNoteEditor(note?.key);
+      renderCallbacks.push(mounted);
+      return null;
+    };
+    const defaultRouteMode = (dest) => dest.kind !== "change" ? "none"
+      : dest.discover ? "brief"
+        : dest.proposal?.walk !== undefined ? "walk"
+          : dest.proposal?.design !== undefined ? "none"
+            : "proposal";
+    let stage = null;
+    if (stageMode === "row") stage = renderRow();
+    else if ((stageMode === "overlap" || stageMode === "new-only") && note !== null) {
+      stage = React.createElement(React.Fragment, null,
+        stageMode === "overlap" ? React.createElement("div", { id: "old-slot", key: "old" }, renderRow()) : null,
+        React.createElement("div", { id: "new-slot", key: "new" }, React.createElement(RowRequest, {
+          key: "new-instance", editorKey: note.key, intent: "request", words: note.words,
+          saving: false, availability: "available", error: null,
+          onWords: () => {}, onCancel: () => {}, onSend: () => {},
+        })),
+      );
+    } else if (stageMode === "preview") {
+      const version = { kind: "proposal", revision: "rev-1" };
+      stage = React.createElement(ProposalPreview, {
+        snapshot, flows: [flowA], walkAddress: (walk) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk } }),
+        readingKey: "chg-1:rev-1", designAddress: (design) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design } }),
+        onNavigate: () => {}, qualifiers: new Map(),
+        correction: {
+          disabled: false,
+          isOpen: (target) => rowCorrection(note, "chg-1", version, target) !== null,
+          onToggle: ({ subject, target }) => companion.openDesignNote("chg-1", subject, {
+            kind: "proposal_feedback", mode: "request", revision: "rev-1", target,
+          }),
+          render: (target) => renderRow(target),
+        },
+      });
+    } else if (stageMode === "flows") {
+      const version = { kind: "proposal", revision: "rev-1" };
+      stage = React.createElement(ProposalFlows, {
+        flows: [flowA, flowUnchanged], qualifiers: new Map(), disabled: false,
+        isCorrectionOpen: (target) => rowCorrection(note, "chg-1", version, target) !== null,
+        onToggleCorrection: ({ subject, target }) => companion.openDesignNote("chg-1", subject, {
+          kind: "proposal_feedback", mode: "request", revision: "rev-1", target,
+        }),
+        renderCorrectionBox: (target) => renderRow(target),
+      });
+    } else if (stageMode === "proposal" && selected?.design !== undefined) {
+      const propChangeID = selected.brief.change_id;
+      const propRev = selected.design.revision.request_revision;
+      const reviewProps = review.forSelection(address, selected, false);
+      const editable = selected.newerProposal === undefined && card?.change_id === propChangeID && card?.request_revision === propRev;
+      stage = React.createElement(ProposalView, {
+        draftScope: "keyed-test", showEarlierDrafts: false, changeID: propChangeID,
+        revision: selected.design.revision, snapshot, designUpdates: [], questionsToAnswer: new Set(), deferred: false,
+        original: React.createElement("p", null, "Prompt"),
+        agreement: {
+          state: "ready", onAgree: () => {}, blockers: [], availability: "available",
+          launchUnavailable: false, launchChoices: null, buildEffect: "agree_only", includes: [],
+          newServiceCode: [], holdFirst: false,
+          waiting: { notReady: [], agreeFirst: [], alreadyAgreed: [], changed: [], unreadable: [], missing: [] },
+          coverage: { flows: [flowA], affectedFlowKeys: new Set(["flow-changed"]), changeID: propChangeID, revision: propRev },
+          request: async () => ({ ok: true }), onNavigate: () => {}, onRefreshProposal: () => {},
+        },
+        walkFlows: [flowA], walkAddress: (walk) => ({ kind: "change", id: propChangeID, proposal: { revision: propRev, walk } }),
+        designAddress: (design) => ({ kind: "change", id: propChangeID, proposal: { revision: propRev, design } }),
+        overviewAddress: { kind: "change", id: propChangeID, proposal: { revision: propRev } },
+        onNavigate: (dest) => {
+          navigations.push(structuredClone(dest));
+          address = dest;
+          stageMode = onNavigateStage !== null ? onNavigateStage(dest) : defaultRouteMode(dest);
+          renderAll();
+        }, availability: "available", error: null,
+        draft: { words: "", saved: true }, activeNote: note, sendingNote: false,
+        onDraft: () => {}, onDecision: () => {}, ...reviewProps,
+        onAnswer: async () => true, onChangeAnswer: async () => true,
+        editableFeedback: editable,
+        feedback: React.createElement(WorkspaceProposalFeedback, {
+          changeID: propChangeID, revision: propRev, row: { subject: "Summary", target: ["scope"] },
+          editable, availability: "available", draftScope: "keyed-test", team, agents: fakeAgents, companion,
+        }),
+        onCorrect: ({ subject, target }) => companion.openDesignNote(propChangeID, subject, {
+          kind: "proposal_feedback", mode: "request", revision: propRev, target,
+        }),
+        onDraftNote: companion.draftDesignNote, onCancelNote: companion.closeDesignNote,
+        onSendNote: () => { sends++; },
+      });
+    } else if (stageMode === "walk" && selected?.design !== undefined && address.kind === "change" && address.proposal?.walk !== undefined) {
+      const editable = selected.newerProposal === undefined && card?.request_revision === "rev-1" && address.proposal.saved !== true;
+      stage = React.createElement(WalkView, {
+        changeID: "chg-1", revision: "rev-1", saved: address.proposal.saved,
+        overviewAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } },
+        position: address.proposal.walk, flows: [flowA, flowUnchanged], snapshot, disabled: false,
+        onNavigate: (dest) => {
+          navigations.push(structuredClone(dest));
+          address = dest;
+          stageMode = onNavigateStage !== null ? onNavigateStage(dest) : defaultRouteMode(dest);
+          renderAll();
+        },
+        feedback: (row, position, branch) => React.createElement(WorkspaceProposalFeedback, {
+          changeID: "chg-1", revision: "rev-1", row, editable, availability: "available",
+          position, branch, draftScope: "keyed-test", team, agents: fakeAgents, companion,
+        }),
+      });
+    } else if (stageMode === "brief" && selected?.brief !== undefined) {
+      stage = React.createElement(BriefView, {
+        brief: selected.brief, draftScope: "keyed-test", hasDesign: selected.design !== undefined,
+        actionAvailability: "available", roles: [], activeNote: note, sendingNote: false,
+        onCorrect: ({ subject, target }, rev, replaces) => companion.openDesignNote("chg-1", subject, {
+          kind: "correction", version: { kind: "discover", revision: rev }, target, replaces: replaces?.correction_id,
+        }, replaces?.text),
+        onDraftNote: companion.draftDesignNote, onCancelNote: companion.closeDesignNote,
+        onSendNote: async () => { sends++; return undefined; },
+        onWithdrawCorrection: async () => null, onOpenAttachment: () => {}, onNavigate: () => {},
+      });
+    }
+    root.render(React.createElement(DesignNoteEditorScope, { address },
+      stage,
+      React.createElement(Probe),
+      React.createElement(WorkspaceDesignNoteModal, {
+        address, stage: stageName, card, selected, subjectLoadFailed, workspace: workspaceSummary,
+        actionAvailability: "available", companion,
+        onNavigate: (dest, content) => {
+          navigations.push(structuredClone(dest));
+          const override = onNavigateStage !== null ? onNavigateStage(dest) : null;
+          if (override === "defer") return;
+          address = dest;
+          if (content === null) selected = null;
+          if (override !== null) stageMode = override;
+          else if (stageMode === "none" || stageMode === "walk" || stageMode === "proposal" || stageMode === "brief") {
+            stageMode = defaultRouteMode(dest);
+          }
+          renderAll();
+        },
+      }),
+    ));
+  });
+
+  review = createReviewOpenState(renderAll);
+  companion = createCompanionController({
+    draftScope: "keyed-test",
+    request: async () => ({ ok: false, status: 500, message: "The Highbay server did not answer." }),
+    refresh: async () => true,
+    refreshDesign: async () => true,
+    render: renderAll,
+    canAct: () => true,
+    readError: () => null,
+    announceStatus: () => {},
+    address: () => address,
+    navigateDesignNote: (dest) => {
+      navigations.push(structuredClone(dest));
+      address = dest;
+      if (onNavigateStage !== null) stageMode = onNavigateStage(dest);
+      else if (stageMode === "none") stageMode = dest.kind === "change" && dest.proposal?.walk !== undefined ? "walk"
+        : dest.kind === "change" && dest.discover ? "brief"
+          : dest.kind === "change" && dest.proposal?.design === undefined ? "proposal" : "row";
+      renderAll();
+    },
+    agents: fakeAgents,
+  });
+
+  try {
+    // 1. Unchanged flow Walk example retains its exact Walk address and returns keyed focus without sending.
+    const unchangedWalkAddr = {
+      kind: "change", id: "chg-1",
+      proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "flow-unchanged", path: { kind: "example", key: "ex-1" } } },
+    };
+    const contractsAddr = { kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: { kind: "contracts" } } };
+    address = unchangedWalkAddr;
+    stageMode = "row";
+    blockWrites = true;
+    companion.openDesignNote("chg-1", "Unchanged flow · Unchanged case", {
+      kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["example", "flow-unchanged", "ex-1"],
+    });
+    companion.draftDesignNote("Unchanged flow tab-only words");
+    assert.deepEqual(companion.state.designNote.sourceAddress, unchangedWalkAddr);
+    // Move to Contracts (row unmounts) -> trigger cross-view guard -> modal opens.
+    address = contractsAddr;
+    stageMode = "none";
+    renderAll();
+    companion.openDesignNote("chg-1", "Orders contract", {
+      kind: "inspection", revision: "rev-1", position: { kind: "contracts", serviceKey: "orders" },
+    });
+    const modal1 = document.getElementById("workspace-design-note");
+    assert.ok(modal1?.hasAttribute("open"), "unchanged Walk example opens cross-view recovery modal on Contracts");
+    navigations.length = 0;
+    inAct(() => btn(modal1, "Keep editing").click());
+    assert.deepEqual(navigations, [unchangedWalkAddr], "Keep editing returns to exact unchanged Walk example address, not bare Overview");
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      `keyed focus lands in returned Walk example textarea (active=${document.activeElement?.tagName}:${document.activeElement?.textContent?.trim()})`);
+    assert.equal(document.activeElement.value, "Unchanged flow tab-only words");
+    assert.equal(sends, 0, "Keep editing never sends");
+
+    // 2. Raw walk.tick (no stepKey) + Back closes modal immediately when the inline editor mounts,
+    // focuses inline Keep editing even when stage container held opener focus, without scrolling or resending.
+    const rawTickAddr = { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "flow-changed", tick: 1 } } };
+    discardOpenNote();
+    address = rawTickAddr;
+    stageMode = "row";
+    companion.openDesignNote("chg-1", "Verify approval", {
+      kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["step", "flow-changed", "s1"],
+    });
+    companion.draftDesignNote("Tick step unsaved draft");
+    address = contractsAddr;
+    stageMode = "none";
+    renderAll();
+    // Simulate focusStage() leaving focus on the persistent workspace container before modal opens.
+    host.tabIndex = -1;
+    host.focus();
+    companion.openDesignNote("chg-1", "Orders contract", {
+      kind: "inspection", revision: "rev-1", position: { kind: "contracts", serviceKey: "orders" },
+    });
+    assert.ok(document.getElementById("workspace-design-note")?.hasAttribute("open"), "modal open on Contracts for raw tick step");
+    // Browser Back returns to raw walk.tick URL and mounts the step editor -> modal closes,
+    // scrolls the inline guard above Agents (block: "nearest"), and focuses inline Keep editing!
+    scrollCalls = 0;
+    scrolledElements = [];
+    address = rawTickAddr;
+    stageMode = "row";
+    renderAll();
+    assert.equal(document.getElementById("workspace-design-note")?.hasAttribute("open"), false,
+      "Back to raw walk.tick closes modal immediately once the real step RowRequest mounts");
+    const tickKeepBtn = btn(host.querySelector("form.row-request"), "Keep editing");
+    assert.ok(tickKeepBtn, "inline guard stays live on raw walk.tick");
+    assert.equal(document.activeElement === tickKeepBtn, true,
+      `Back to raw walk.tick moves focus to inline Keep editing instead of stranding on stage/body (active=${document.activeElement?.tagName}:${document.activeElement?.id || document.activeElement?.textContent?.trim()})`);
+    assert.equal(scrollCalls, 1, "Back handoff scrolls inline guard cleanly into view above Agents");
+    assert.equal(scrolledElements[0].opts?.block, "nearest");
+    assert.equal(scrolledElements[0].el === host.querySelector("form.row-request"), true,
+      "normal-height guard card scrolls the enclosing form above Agents");
+    assert.deepEqual(
+      [...host.querySelectorAll("form.row-request .row-request-actions button")].map((b) => b.textContent.trim()),
+      ["Keep editing", "Copy text", "Switch without saving"],
+      "Tab order from Keep editing stays on safe inline decision actions without Send",
+    );
+    assert.equal(sends, 0);
+    // Walk scope has no feedback editor mounted -> modal MUST open instead of being suppressed!
+    address = { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "scope" } } };
+    stageMode = "none";
+    renderAll();
+    assert.ok(document.getElementById("workspace-design-note")?.hasAttribute("open"),
+      "Walk scope without mounted editor shows recovery modal instead of suppressing it");
+
+    // 3. Guided Walk ask with resolved path in context.location + Back to unqualified Walk URL closes modal and focuses inline Keep editing cleanly.
+    discardOpenNote();
+    const unqualifiedWalk = { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "flow-changed" } } };
+    address = unqualifiedWalk;
+    stageMode = "row";
+    companion.openDesignNote("chg-1", "Changed flow · Case A", {
+      kind: "proposal_feedback", mode: "ask", revision: "rev-1", target: ["example", "flow-changed", "case-a"],
+      location: "/views?change=chg-1&revision=rev-1&version=saved&flow=flow-changed&example=case-a",
+      team: { team: "t1", channel: "c1" },
+    });
+    companion.draftDesignNote("Guided Walk ask unsaved");
+    address = contractsAddr;
+    stageMode = "none";
+    renderAll();
+    host.focus();
+    companion.openDesignNote("chg-1", "Orders contract", {
+      kind: "inspection", revision: "rev-1", position: { kind: "contracts", serviceKey: "orders" },
+    });
+    assert.ok(document.getElementById("workspace-design-note")?.hasAttribute("open"));
+    scrollCalls = 0;
+    address = unqualifiedWalk;
+    stageMode = "row";
+    renderAll();
+    assert.equal(document.getElementById("workspace-design-note")?.hasAttribute("open"), false,
+      "Back to unqualified Guided Walk URL closes modal once actual ask editor mounts");
+    assert.equal(document.activeElement === btn(host.querySelector("form.row-request"), "Keep editing"), true,
+      "common owner also focuses inline Keep editing on Guided Walk ask row after Back");
+    assert.equal(scrollCalls, 1, "Back handoff on ask row scrolls inline guard above Agents");
+    assert.equal(sends, 0);
+
+    // 3b. Discover Brief correction row + Back from another view hands focus to inline Keep editing via the same common owner.
+    discardOpenNote();
+    const discoverAddr = { kind: "change", id: "chg-1", discover: true };
+    address = discoverAddr;
+    stageMode = "row";
+    companion.openDesignNote("chg-1", "Outcome 1", {
+      kind: "correction", version: { kind: "brief", revision: 1 }, target: ["outcome", 1],
+    });
+    companion.draftDesignNote("Brief correction tab-only words");
+    address = contractsAddr;
+    stageMode = "none";
+    renderAll();
+    host.focus();
+    companion.openDesignNote("chg-1", "Orders contract", {
+      kind: "inspection", revision: "rev-1", position: { kind: "contracts", serviceKey: "orders" },
+    });
+    assert.ok(document.getElementById("workspace-design-note")?.hasAttribute("open"));
+    scrollCalls = 0;
+    address = discoverAddr;
+    stageMode = "row";
+    renderAll();
+    assert.equal(document.getElementById("workspace-design-note")?.hasAttribute("open"), false,
+      "Back to Discover Brief closes modal once correction RowRequest mounts");
+    assert.equal(document.activeElement === btn(host.querySelector("form.row-request"), "Keep editing"), true,
+      "common owner focuses inline Keep editing on Discover Brief correction row after Back");
+    assert.equal(scrollCalls, 1, "Back handoff on Brief correction row scrolls inline guard above Agents");
+    assert.equal(sends, 0);
+
+    // 4 & 5. Same mounted ProposalView: Case A -> Case B -> Keep editing -> close, then live 1 assumption ->
+    // 1 review finding -> scope Request a change -> Keep editing, then second sequential Case B -> Case A -> Keep editing.
+    discardOpenNote();
+    const overviewAddr = { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } };
+    address = overviewAddr;
+    stageMode = "proposal";
+    renderAll();
+    inAct(() => host.querySelector('button[aria-label="Request a change to Changed flow · Case A"]').click());
+    companion.draftDesignNote("Case A unsaved words");
+    assert.equal(host.querySelector("form.row-request textarea")?.value, "Case A unsaved words");
+    // Switch pill to Case B (unmounts Case A editor) and click Case B's Request a change.
+    inAct(() => btn(host, "Case B").click());
+    assert.equal(Boolean(host.querySelector("form.row-request")), false, "switching pill unmounted Case A editor");
+    inAct(() => host.querySelector('button[aria-label="Request a change to Changed flow · Case B"]').click());
+    const pillModal = document.getElementById("workspace-design-note");
+    assert.ok(pillModal?.hasAttribute("open"), "same-Overview hidden Case A guard opens recovery modal instead of disappearing");
+    navigations.length = 0;
+    inAct(() => btn(pillModal, "Keep editing").click());
+    assert.deepEqual(navigations, [], "same-URL Keep editing does not push duplicate history entry");
+    assert.equal(document.getElementById("workspace-design-note")?.hasAttribute("open"), false);
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      `same-Overview Keep editing switches back to Case A and focuses its textarea (active=${document.activeElement?.tagName}:${document.activeElement?.textContent?.trim()})`);
+    assert.equal(document.activeElement.value, "Case A unsaved words");
+    assert.equal(sends, 0);
+    const case1PromptTick = companion.state.designNote.closePromptTick;
+
+    // Close Case A cleanly on the SAME mounted ProposalView, then run live Assumptions + Independent review (Case 2).
+    discardOpenNote();
+    inAct(() => btn(host, "1 assumption").click());
+    inAct(() => host.querySelector('button[aria-label*="Keep audit log"]').click());
+    companion.draftDesignNote("Assumption unsaved words");
+    assert.equal(host.querySelector("form.row-request textarea")?.value, "Assumption unsaved words", "assumption editor mounted inside Assumptions rail");
+    inAct(() => btn(host, "1 review finding").click());
+    assert.equal(review.forSelection(address, selected, false).reviewOpen, true, "clicking 1 review finding opened Independent review");
+    assert.equal(Boolean(host.querySelector("form.row-request")), false, "Independent review hid the assumption editor");
+    inAct(() => btn(host, "Request a change").click());
+    const revModal = document.getElementById("workspace-design-note");
+    assert.ok(revModal?.hasAttribute("open"), "hidden assumption editor guard opens recovery modal");
+    navigations.length = 0;
+    inAct(() => btn(revModal, "Keep editing").click());
+    assert.deepEqual(navigations, [], "same-Overview Keep editing for assumption never pushes navigation");
+    assert.equal(review.forSelection(address, selected, false).reviewOpen, false,
+      "Keep editing closed Independent review after prior Keep editing on same ProposalView");
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      `Keep editing focused the reopened assumption textarea (active=${document.activeElement?.tagName}:${document.activeElement?.textContent?.trim()})`);
+    assert.equal(document.activeElement.value, "Assumption unsaved words");
+    assert.ok(companion.state.designNote.closePromptTick > case1PromptTick,
+      "closePromptTick advances monotonically across separate notes");
+    assert.equal(sends, 0);
+
+    // Cross-tab Contracts with Independent review open -> Keep editing returns to Overview, closes review, opens Assumptions, focuses textarea.
+    inAct(() => btn(host, "1 review finding").click());
+    assert.equal(review.forSelection(address, selected, false).reviewOpen, true);
+    address = contractsAddr;
+    stageMode = "none";
+    renderAll();
+    assert.equal(review.forSelection(address, selected, false).reviewOpen, true, "Independent review stays open across Design tabs");
+    // Deliberate tab return to Overview while Independent review is open must keep review open without resurrecting Assumptions.
+    address = overviewAddr;
+    stageMode = "proposal";
+    renderAll();
+    assert.equal(review.forSelection(address, selected, false).reviewOpen, true, "deliberate return to Overview keeps Independent review open");
+    assert.equal(Boolean(host.querySelector("form.row-request")), false, "deliberate return does not resurrect hidden assumption editor");
+    inAct(() => host.querySelector('button[aria-label="Back to the diagram"]').click());
+    assert.equal(review.forSelection(address, selected, false).reviewOpen, false, "closing Independent review works cleanly");
+    assert.equal(Boolean(host.querySelector("form.row-request")), false, "closing Independent review returns to diagram instead of resurrecting Assumptions");
+    inAct(() => btn(host, "1 review finding").click());
+    assert.equal(review.forSelection(address, selected, false).reviewOpen, true);
+    // Now go back to Contracts with Independent review open and trigger Keep editing -> returns to Overview & reveals Assumptions!
+    address = contractsAddr;
+    stageMode = "none";
+    renderAll();
+    companion.openDesignNote("chg-1", "Orders contract", {
+      kind: "inspection", revision: "rev-1", position: { kind: "contracts", serviceKey: "orders" },
+    });
+    const crossTabModal = document.getElementById("workspace-design-note");
+    assert.ok(crossTabModal?.hasAttribute("open"), "Contracts modal opens over hidden assumption draft");
+    navigations.length = 0;
+    inAct(() => btn(crossTabModal, "Keep editing").click());
+    assert.deepEqual(navigations, [overviewAddr], "cross-tab Keep editing returns to Overview");
+    assert.equal(review.forSelection(address, selected, false).reviewOpen, false, "cross-tab Keep editing closed Independent review");
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      `cross-tab Keep editing focused reopened assumption textarea (active=${document.activeElement?.tagName}:${document.activeElement?.textContent?.trim()})`);
+    assert.equal(document.activeElement.value, "Assumption unsaved words");
+    assert.equal(sends, 0);
+
+    // Close Assumption cleanly on the SAME mounted ProposalView, then run a second sequential Case B -> Case A -> Keep editing.
+    discardOpenNote();
+    inAct(() => btn(host, "Case B").click());
+    inAct(() => host.querySelector('button[aria-label="Request a change to Changed flow · Case B"]').click());
+    companion.draftDesignNote("Case B second sequential words");
+    inAct(() => btn(host, "Case A").click());
+    assert.equal(Boolean(host.querySelector("form.row-request")), false, "switching back to Case A unmounted Case B editor");
+    inAct(() => host.querySelector('button[aria-label="Request a change to Changed flow · Case A"]').click());
+    const secondPillModal = document.getElementById("workspace-design-note");
+    assert.ok(secondPillModal?.hasAttribute("open"), "second sequential pill switch opens recovery modal");
+    inAct(() => btn(secondPillModal, "Keep editing").click());
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      `second sequential Keep editing switches back to Case B and focuses textarea (active=${document.activeElement?.tagName}:${document.activeElement?.textContent?.trim()})`);
+    assert.equal(document.activeElement.value, "Case B second sequential words");
+    assert.equal(sends, 0);
+
+    // 5b. Same mounted ProposalFlows in BOTH directions & BOTH outcomes:
+    // (i) step -> All flows -> Keep editing; (ii) flow in All flows -> open flow steps -> step request -> Keep editing;
+    // (iii) confirmed Switch without saving in both list->step and step->list directions even after same-page move.
+    discardOpenNote();
+    stageMode = "flows";
+    renderAll();
+    inAct(() => btn(host, "Changed flow").click());
+    inAct(() => host.querySelector('button[aria-label*="Verify approval"]').click());
+    companion.draftDesignNote("Flow 1 step unsaved");
+    inAct(() => btn(host, "All flows").click());
+    assert.equal(Boolean(host.querySelector("form.row-request")), false);
+    inAct(() => host.querySelector('button[aria-label="Request a change to Unchanged flow"]').click());
+    inAct(() => btn(document.getElementById("workspace-design-note"), "Keep editing").click());
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true, "ProposalFlows reveals Flow 1 step");
+    assert.equal(document.activeElement.value, "Flow 1 step unsaved");
+    discardOpenNote();
+    inAct(() => btn(host, "All flows").click());
+    inAct(() => btn(host, "Unchanged flow").click());
+    inAct(() => host.querySelector('button[aria-label*="Unchanged step"]').click());
+    companion.draftDesignNote("Flow 2 step unsaved");
+    inAct(() => btn(host, "All flows").click());
+    assert.equal(Boolean(host.querySelector("form.row-request")), false);
+    inAct(() => host.querySelector('button[aria-label="Request a change to Changed flow"]').click());
+    inAct(() => btn(document.getElementById("workspace-design-note"), "Keep editing").click());
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true, "ProposalFlows reveals Flow 2 step after Flow 1");
+    assert.equal(document.activeElement.value, "Flow 2 step unsaved");
+    // Opposite direction: flow-level note in All flows -> open flow steps -> request change on step -> Keep editing -> returns to All flows.
+    discardOpenNote();
+    inAct(() => btn(host, "All flows").click());
+    inAct(() => host.querySelector('button[aria-label="Request a change to Changed flow"]').click());
+    companion.draftDesignNote("Flow-level unsaved words");
+    assert.equal(host.querySelector("form.row-request textarea")?.value, "Flow-level unsaved words");
+    inAct(() => btn(host, "Changed flow").click());
+    assert.equal(Boolean(host.querySelector("form.row-request")), false, "drilling into flow steps hid flow-level editor");
+    inAct(() => host.querySelector('button[aria-label*="Verify approval"]').click());
+    const flowToStepModal = document.getElementById("workspace-design-note");
+    assert.ok(flowToStepModal?.hasAttribute("open"), "step request over hidden flow draft opens recovery modal");
+    inAct(() => btn(flowToStepModal, "Keep editing").click());
+    assert.equal(document.getElementById("workspace-design-note")?.hasAttribute("open"), false);
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      "Keep editing restores All flows and focuses the exact flow-level textarea");
+    assert.equal(document.activeElement.value, "Flow-level unsaved words");
+    assert.equal(sends, 0);
+    // Confirmed switch in ProposalFlows: flow draft -> drill into Changed flow -> request step s1 -> Switch without saving -> opens step s1 focused!
+    inAct(() => btn(host, "Changed flow").click());
+    inAct(() => host.querySelector('button[aria-label*="Verify approval"]').click());
+    inAct(() => btn(document.getElementById("workspace-design-note"), "Switch without saving").click());
+    assert.deepEqual(structuredClone(companion.state.designNote?.context.target), ["step", "flow-changed", "s1"]);
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      "confirmed Switch without saving opens and focuses the requested step editor");
+    assert.equal(sends, 0);
+    // Confirmed switch in opposite direction after same-page move: step s1 draft -> All flows -> request Unchanged flow -> drill back into Changed flow -> Switch without saving -> returns to All flows focused on Unchanged flow!
+    companion.draftDesignNote("Step s1 before flow switch");
+    inAct(() => btn(host, "All flows").click());
+    inAct(() => host.querySelector('button[aria-label="Request a change to Unchanged flow"]').click());
+    assert.ok(document.getElementById("workspace-design-note")?.hasAttribute("open"));
+    inAct(() => btn(host, "Changed flow").click());
+    inAct(() => btn(host.querySelector("form.row-request"), "Switch without saving").click());
+    assert.deepEqual(structuredClone(companion.state.designNote?.context.target), ["flow", "flow-unchanged"]);
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      "confirmed Switch without saving after returning to steps opens All flows and focuses Unchanged flow textarea");
+    assert.equal(sends, 0);
+
+    // 5c. Walk Step 1 -> Step 2 (Request & Ask) through real WalkView + WorkspaceProposalFeedback ->
+    // Back with switch guard -> Switch without saving navigates to Step 2 and commits via committed slot ref.
+    discardOpenNote();
+    const walkStep1 = { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "flow-changed", tick: 0 } } };
+    const walkStep2 = { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "flow-changed", tick: 1 } } };
+    for (const mode of ["request", "ask"]) {
+      discardOpenNote();
+      address = walkStep1;
+      stageMode = "walk";
+      renderAll();
+      inAct(() => btn(host, "Request a change").click());
+      companion.draftDesignNote(`Step 1 draft before ${mode} switch`);
+      // Navigate to Step 2 and request a change/question via the real Walk button.
+      address = walkStep2;
+      renderAll();
+      inAct(() => btn(host, mode === "ask" ? "Ask the Architect" : "Request a change").click());
+      assert.ok(document.getElementById("workspace-design-note")?.hasAttribute("open"), `Step 2 ${mode} opens switch modal`);
+      // Browser Back returns to Step 1 -> guard turns inline -> Switch without saving commits via real Walk Step 2 slot!
+      address = walkStep1;
+      renderAll();
+      assert.equal(document.getElementById("workspace-design-note")?.hasAttribute("open"), false, "Back closes modal onto inline guard");
+      navigations.length = 0;
+      inAct(() => btn(host.querySelector("form.row-request"), "Switch without saving").click());
+      assert.deepEqual(navigations, [walkStep2], `confirmed ${mode} switch after Back navigates to original requested Step 2`);
+      assert.deepEqual(structuredClone(companion.state.designNote?.context.target), ["step", "flow-changed", "s2"]);
+      assert.deepEqual(structuredClone(companion.state.designNote?.sourceAddress), walkStep2);
+      assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+        `confirmed ${mode} switch after Back focuses new Step 2 textarea`);
+      assert.equal(sends, 0);
+    }
+    // Stale revision before confirm: must NOT discard earlier draft!
+    discardOpenNote();
+    address = walkStep1;
+    stageMode = "walk";
+    renderAll();
+    inAct(() => btn(host, "Request a change").click());
+    companion.draftDesignNote("Protected draft before stale switch");
+    address = walkStep2;
+    renderAll();
+    inAct(() => btn(host, "Request a change").click());
+    address = walkStep1;
+    card = { change_id: "chg-1", request_revision: "rev-2" };
+    renderAll();
+    navigations.length = 0;
+    inAct(() => btn(host.querySelector("form.row-request"), "Switch without saving").click());
+    assert.equal(companion.state.designNote?.words, "Protected draft before stale switch", "stale switch preserves draft words");
+    assert.equal(companion.state.designNote?.closeGuard?.pendingOpen, undefined, "stopped switch clears dead pending target");
+    assert.match(document.body.textContent ?? "", /no longer editable/i, "stopped switch explains why");
+    assert.ok(btn(document.body, "Copy text"), "stopped switch keeps Copy text available");
+    card = { change_id: "chg-1", request_revision: "rev-1" };
+    // Load failure (subjectLoadFailed = true) during async cross-route switch: must preserve A and stop cleanly!
+    address = walkStep1;
+    stageMode = "walk";
+    renderAll();
+    companion.closeDesignNote("keep");
+    address = walkStep2;
+    renderAll();
+    inAct(() => btn(host, "Request a change").click());
+    address = walkStep1;
+    renderAll();
+    const savedSelected = selected;
+    selected = null;
+    subjectLoadFailed = true;
+    renderAll();
+    inAct(() => btn(document.body, "Switch without saving").click());
+    assert.equal(companion.state.designNote?.words, "Protected draft before stale switch", "load failure stops switch without discarding draft");
+    assert.match(document.body.textContent ?? "", /Couldn’t switch to “.*”\. Can’t confirm that item is still editable from this view\./);
+    subjectLoadFailed = false;
+    selected = savedSelected;
+    // Live Discover BriefView replacement receipt: pending commits via real BriefView slot; applied refuses and preserves A!
+    const savedDesign = selected.design;
+    const savedCard = card;
+    card = undefined;
+    selected = {
+      ...savedSelected,
+      card: undefined,
+      design: undefined,
+      brief: {
+        ...savedSelected.brief,
+        feedback: { corrections: [{ correction_id: "corr-1", text: "Old scope", original: "Scope", subject: { target: { type: "scope" } }, disposition: { type: "pending", value: { subject: { target: { type: "scope" } } } } }] },
+      },
+    };
+    workspaceSummary = { designing: [{ change_id: "chg-1", request_revision: "rev-1" }], ready_proposals: [] };
+    const replacesCtx = {
+      kind: "correction", version: { kind: "discover", revision: 1 }, target: ["scope"], replaces: "corr-1",
+    };
+    address = discoverAddr;
+    stageMode = "brief";
+    renderAll();
+    // Pending Discover replacement commits through real BriefView slot, then switching from Outcome 1 to an applied replacement refuses and preserves draft!
+    companion.openDesignNote("chg-1", "Scope", replacesCtx, "Old scope");
+    inAct(() => btn(document.getElementById("workspace-design-note"), "Switch without saving").click());
+    assert.equal(companion.state.designNote?.context.kind, "correction", "pending Discover replacement commits through real BriefView slot");
+    assert.equal(companion.state.designNote?.words, "Old scope");
+    const outcomeCtx = { kind: "correction", version: { kind: "discover", revision: 1 }, target: ["outcome", 1] };
+    companion.openDesignNote("chg-1", "Outcome 1", outcomeCtx);
+    companion.draftDesignNote("Protected outcome draft");
+    selected = {
+      ...selected,
+      brief: {
+        ...selected.brief,
+        feedback: { corrections: [{ correction_id: "corr-1", text: "Old scope", original: "Scope", subject: { target: { type: "scope" } }, disposition: { type: "applied" } }] },
+      },
+    };
+    companion.openDesignNote("chg-1", "Scope", replacesCtx, "Old scope");
+    renderAll();
+    inAct(() => btn(host.querySelector("form.row-request"), "Switch without saving").click());
+    assert.equal(companion.state.designNote?.words, "Protected outcome draft", "applied replacement receipt stops switch without discard");
+    assert.match(host.querySelector("form.row-request")?.textContent ?? "", /no longer editable/i);
+    // Out-of-range Discover outcome index on the current outcomes revision: BriefView's isDiscoverCorrectionAvailable refuses and preserves A!
+    companion.openDesignNote("chg-1", "Removed outcome", {
+      kind: "correction", version: { kind: "discover", revision: 1 }, target: ["outcome", 99],
+    });
+    inAct(() => btn(host.querySelector("form.row-request"), "Switch without saving").click());
+    assert.equal(companion.state.designNote?.words, "Protected outcome draft", "missing Discover outcome stops switch without discard");
+    assert.match(host.querySelector("form.row-request")?.textContent ?? "", /no longer editable/i);
+    card = savedCard;
+    selected = { ...savedSelected, card: savedCard, design: savedDesign };
+    workspaceSummary = { designing: [], ready_proposals: [{ change_id: "chg-1", request_revision: "rev-1" }] };
+
+    // 5c-bis. Ready proposal with staged answer -> tab-only Walk draft A -> request whole-flow change
+    // to unchanged flow B (evaluated example, no main trace) from in-progress Overview -> Tab 2 clears staged answer
+    // so ready Overview excludes flow B -> confirm Switch without saving MUST preserve A (never discard before B mounts),
+    // show flow B's explanation, Copy text, Keep editing (returns to Walk A), and independent Close without saving!
+    discardOpenNote();
+    blockWrites = false;
+    const solAnswerKey = proposalDecisionStorageKey("keyed-test", "chg-1", "rev-1", "dec-1");
+    editProposalAnswer(proposalAnswerEditTarget(solAnswerKey, readProposalAnswer(solAnswerKey)), { choice: "custom", words: "Staged in Tab 1" }, "Rollout policy?");
+    blockWrites = true;
+    address = walkStep1;
+    stageMode = "walk";
+    renderAll();
+    inAct(() => btn(host, "Request a change").click());
+    companion.draftDesignNote("Walk draft A preserved across Flow B switch");
+    // Move to Overview (in-progress because staged answer exists), view All flows, and click Request a change on unchanged flow B.
+    address = overviewAddr;
+    stageMode = "proposal";
+    renderAll();
+    if (btn(host, "All flows")) inAct(() => btn(host, "All flows").click());
+    inAct(() => host.querySelector('button[aria-label="Request a change to Unchanged flow"]').click());
+    assert.ok(document.getElementById("workspace-design-note")?.hasAttribute("open"), "Flow B request opens switch guard modal over Walk draft A");
+    // Tab 2 clears staged answer -> returning rerenders ProposalView into ready Overview (showPreview = true, excludes Flow B).
+    blockWrites = false;
+    localStorage.removeItem(solAnswerKey);
+    blockWrites = true;
+    renderAll();
+    inAct(() => btn(document.getElementById("workspace-design-note"), "Switch without saving").click());
+    const flowBModal = document.getElementById("workspace-design-note");
+    assert.ok(flowBModal?.hasAttribute("open"), "Flow B unavailable switch keeps A's modal open");
+    assert.equal(companion.state.designNote?.words, "Walk draft A preserved across Flow B switch", "Flow B switch NEVER discards Walk draft A");
+    assert.equal(companion.state.designNote?.closeGuard?.pendingOpen, undefined, "stopped Flow B switch clears dead pendingOpen");
+    assert.match(flowBModal.textContent ?? "", /Couldn’t switch to “Unchanged flow”\. That flow isn’t editable in this view\./, "shows Flow B owner stop reason naming the other flow");
+    assert.doesNotMatch(flowBModal.textContent ?? "", /change box|On another view/i, "omits internal change box jargon and view-location filler");
+    assert.equal(flowBModal.querySelector("blockquote")?.getAttribute("aria-label"), "Draft subject", "cross-view draft quote keeps an accessible title");
+    assert.ok(btn(flowBModal, "Copy text"), "keeps Copy text on stopped Flow B switch");
+    assert.ok(btn(flowBModal, "Close without saving"), "keeps independent explicit Close without saving");
+    navigations.length = 0;
+    inAct(() => btn(flowBModal, "Keep editing").click());
+    assert.deepEqual(navigations, [walkStep1], "Keep editing after stopped Flow B switch returns to Walk draft A");
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true);
+    assert.equal(document.activeElement.value, "Walk draft A preserved across Flow B switch");
+    assert.equal(sends, 0);
+
+    // 5c-ter. Raw Walk route reevaluation changes default case (case-a -> case-b) while step s1 survives ->
+    // WorkspaceProposalFeedback rejects Ask switch AND Keep editing because context.location no longer matches resolved location!
+    discardOpenNote();
+    const rawWalkStep1 = { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "flow-changed", tick: 0 } } };
+    address = rawWalkStep1;
+    stageMode = "walk";
+    renderAll();
+    inAct(() => btn(host, "Ask the Architect").click());
+    const originalAskLocation = companion.state.designNote.context.location;
+    assert.match(originalAskLocation, /case-a/, "initial raw Walk Ask resolves default case-a");
+    companion.draftDesignNote("Ask draft bound to case-a");
+    // Reevaluate: remove case-a ticks so raw Walk defaults to case-b while step s1 still exists at tick 0!
+    const savedTraceTicks = traceTicks;
+    traceTicks = traceTicks.filter((t) => t.example_key !== "case-a");
+    snapshot = makeSnapshot();
+    selected = { ...selected, design: { ...selected.design, snapshot } };
+    // First test Keep editing from Contracts: WorkspaceProposalFeedback must reject Ask because resolved location is now case-b!
+    address = contractsAddr;
+    stageMode = "none";
+    renderAll();
+    companion.openDesignNote("chg-1", "Orders contract", {
+      kind: "inspection", revision: "rev-1", position: { kind: "contracts", serviceKey: "orders" },
+    });
+    inAct(() => btn(document.getElementById("workspace-design-note"), "Keep editing").click());
+    const askDriftModal = document.getElementById("workspace-design-note");
+    assert.ok(askDriftModal?.hasAttribute("open"), "Walk Ask location drift keeps recovery modal open");
+    assert.match(askDriftModal.textContent ?? "", /isn’t editable in this view/i, "WorkspaceProposalFeedback rejects drifted Ask location");
+    assert.equal(companion.state.designNote?.words, "Ask draft bound to case-a", "Ask location drift preserves draft words");
+    // Next test Switch from another draft (on unchanged flow) to that drifted Ask context: must NOT discard A!
+    discardOpenNote();
+    address = unchangedWalkAddr;
+    stageMode = "walk";
+    renderAll();
+    inAct(() => btn(host, "Request a change").click());
+    companion.draftDesignNote("Draft A protected against Ask location drift");
+    companion.openDesignNote("chg-1", "Verify approval", {
+      kind: "proposal_feedback", mode: "ask", revision: "rev-1", target: ["step", "flow-changed", "s1"],
+      location: originalAskLocation, team,
+    }, "", rawWalkStep1);
+    inAct(() => btn(host.querySelector("form.row-request"), "Switch without saving").click());
+    assert.equal(companion.state.designNote?.words, "Draft A protected against Ask location drift",
+      "drifted Ask location stops switch without discarding draft A");
+    assert.match(document.getElementById("workspace-design-note")?.textContent ?? "", /isn’t editable in this view/i);
+    traceTicks = savedTraceTicks;
+    snapshot = makeSnapshot();
+    selected = { ...selected, design: { ...selected.design, snapshot } };
+    // Overview placement respects mode === "ask": an example Ask on Overview routes to Walk (not request-only ProposalPreview)
+    // and an Overview ["scope"] Ask with a mismatched location is explicitly rejected without discarding Draft A!
+    discardOpenNote();
+    address = unchangedWalkAddr;
+    stageMode = "walk";
+    renderAll();
+    inAct(() => btn(host, "Request a change").click());
+    companion.draftDesignNote("Draft A before Overview Ask check");
+    companion.openDesignNote("chg-1", "Summary", {
+      kind: "proposal_feedback", mode: "ask", revision: "rev-1", target: ["scope"],
+      location: "#change/chg-1/proposal/rev-1/walk?stale=1", team,
+    }, "", overviewAddr);
+    inAct(() => btn(host.querySelector("form.row-request"), "Switch without saving").click());
+    assert.equal(companion.state.designNote?.words, "Draft A before Overview Ask check",
+      "stale Overview scope Ask location stops switch without discarding Draft A");
+    assert.match(document.getElementById("workspace-design-note")?.textContent ?? "", /isn’t editable in this view/i);
+    const caseAWalkAddr = { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "flow-changed", path: { kind: "example", key: "case-a" } } } };
+    const caseAAskLoc = workspaceURL({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", saved: true, walk: { kind: "flow", flowKey: "flow-changed", path: { kind: "example", key: "case-a" } } } });
+    companion.openDesignNote("chg-1", "Changed flow · Case A", {
+      kind: "proposal_feedback", mode: "ask", revision: "rev-1", target: ["example", "flow-changed", "case-a"],
+      location: caseAAskLoc, team,
+    }, "", overviewAddr);
+    navigations.length = 0;
+    inAct(() => btn(document.getElementById("workspace-design-note"), "Switch without saving").click());
+    assert.deepEqual(navigations, [caseAWalkAddr], "Overview Ask for an example redirects to Walk instead of stalling on request-only ProposalPreview");
+    assert.equal(companion.state.designNote?.context.mode, "ask");
+    assert.deepEqual(structuredClone(companion.state.designNote?.context.target), ["example", "flow-changed", "case-a"]);
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true);
+
+    // 5c-quater. Live loss growth, user navigation cancellation, and stale completion during async cross-route load.
+    discardOpenNote();
+    address = walkStep1;
+    stageMode = "walk";
+    blockWrites = false;
+    renderAll();
+    inAct(() => btn(host, "Request a change").click());
+    const growNoteKey = companion.state.designNote.key;
+    companion.draftDesignNote("Saved draft before async switch");
+    // Create one unbacked in-memory attempt (so guard opens showing ONLY that attempt, draftAtRisk = false).
+    blockWrites = true;
+    await inAct(async () => {
+      await companion.sendDesignNote();
+      await companion.sendDesignNote({ allowUnbacked: true });
+    });
+    // Start switch to Overview scope while holding destination in loading state (selected = null).
+    companion.openDesignNote("chg-1", "Summary", {
+      kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["scope"],
+    }, "", overviewAddr);
+    const heldSelected = selected;
+    onNavigateStage = () => { selected = null; return "proposal"; };
+    inAct(() => btn(host.querySelector("form.row-request"), "Switch and discard").click());
+    assert.equal(companion.state.designNote?.key, growNoteKey, "while destination loads, A stays preserved");
+    assert.ok(companion.state.designNote?.closeGuard?.resolvingSwitch !== undefined, "switch is actively resolving while loading");
+    // While destination is still loading, peer tab removes A's saved plaintext draft -> draftAtRisk grows from false to true!
+    localStorage.removeItem(growNoteKey);
+    // Destination finishes loading and mounts ProposalView scope's DesignNoteSwitchSlot -> commitDesignNoteSwitch MUST recheck loss and ABORT!
+    onNavigateStage = null;
+    selected = heldSelected;
+    renderAll();
+    assert.equal(companion.state.designNote?.key, growNoteKey, "commitDesignNoteSwitch aborts when live loss grew during load");
+    assert.equal(companion.state.designNote?.closeGuard?.loss.draftAtRisk, true, "refreshed guard exposes newly at-risk draft");
+    assert.equal(companion.state.designNote?.closeGuard?.resolvingSwitch, undefined, "aborted switch clears resolvingSwitch");
+    // User navigation cancellation while async switch is loading: navigating to Work cancels switch and preserves A!
+    address = walkStep1;
+    stageMode = "walk";
+    renderAll();
+    onNavigateStage = () => { selected = null; return "proposal"; };
+    inAct(() => btn(host.querySelector("form.row-request"), "Switch and discard").click());
+    const cancelledSeq = companion.state.designNote?.closeGuard?.resolvingSwitch;
+    assert.ok(cancelledSeq !== undefined);
+    // User clicks Work while destination is still loading.
+    onNavigateStage = null;
+    address = { kind: "project" };
+    stageMode = "none";
+    renderAll();
+    assert.equal(companion.state.designNote?.key, growNoteKey, "user navigation cancels switch without discarding A");
+    assert.equal(companion.state.designNote?.closeGuard?.resolvingSwitch, undefined, "cancelled switch clears resolvingSwitch");
+    assert.equal(companion.state.designNote?.closeGuard?.pendingOpen, undefined, "cancelled switch won't auto-commit later");
+    // Stale completion after cancellation must be a strict no-op.
+    assert.equal(companion.commitDesignNoteSwitch(growNoteKey, cancelledSeq), false, "stale switch commit is ignored");
+    assert.equal(companion.stopDesignNoteSwitch(growNoteKey, cancelledSeq, "late"), false, "stale switch stop is ignored");
+    assert.equal(companion.state.designNote?.key, growNoteKey, "stale completions preserve A");
+    selected = heldSelected;
+    // Clicking Keep editing while an async switch is loading cancels the switch and returns focus to Walk A.
+    address = walkStep1;
+    stageMode = "walk";
+    renderAll();
+    companion.closeDesignNote("keep");
+    companion.openDesignNote("chg-1", "Summary", {
+      kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["scope"],
+    }, "", overviewAddr);
+    onNavigateStage = () => { selected = null; return "proposal"; };
+    inAct(() => btn(host.querySelector("form.row-request"), "Switch and discard").click());
+    assert.ok(companion.state.designNote?.closeGuard?.resolvingSwitch !== undefined);
+    onNavigateStage = null;
+    inAct(() => btn(document.getElementById("workspace-design-note"), "Keep editing").click());
+    assert.equal(companion.state.designNote?.key, growNoteKey, "Keep editing cancels resolving switch and preserves A while Walk reloads");
+    assert.equal(companion.state.designNote?.closeGuard?.resolvingSwitch, undefined, "Keep editing clears resolvingSwitch immediately");
+    // Walk change finishes loading -> mounts Walk A editor, clears guard, and focuses textarea!
+    selected = heldSelected;
+    renderAll();
+    assert.equal(companion.state.designNote?.closeGuard, undefined, "Keep editing clears guard after returning to Walk A");
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      "Keep editing focuses Walk A textarea after cancelling resolving switch");
+    // Same-key re-open from another view reveals and focuses A without resetting words.
+    companion.draftDesignNote("Edited words before same-key reopen");
+    address = contractsAddr;
+    stageMode = "none";
+    renderAll();
+    assert.equal(companion.openDesignNote("chg-1", "Verify approval", companion.state.designNote.context, "", walkStep1), true);
+    assert.equal(companion.state.designNote?.words, "Edited words before same-key reopen", "same-key reopen keeps unsaved edits");
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      "same-key reopen reveals and focuses live textarea");
+    // Deferred cross-route arrival: an intermediate render while Walk Step 1 is still mounted at originURL must NOT
+    // prematurely refuse Overview's target before the route commits (proves arrived URL gating).
+    companion.openDesignNote("chg-1", "Summary", {
+      kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["scope"],
+    }, "", overviewAddr);
+    onNavigateStage = () => "defer";
+    inAct(() => btn(host.querySelector("form.row-request"), "Switch and discard").click());
+    assert.equal(companion.state.designNote?.key, growNoteKey, "intermediate render before arrival keeps A untouched");
+    assert.ok(companion.state.designNote?.closeGuard?.resolvingSwitch !== undefined,
+      "Walk Step 1 at originURL does NOT falsely refuse Overview target before arrival");
+    onNavigateStage = null;
+    address = overviewAddr;
+    stageMode = "proposal";
+    renderAll();
+    assert.deepEqual(structuredClone(companion.state.designNote?.context.target), ["scope"],
+      "once destination arrives, switch commits cleanly onto Overview scope");
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true);
+
+    // 5d. Walk-ready Overview example draft + restored storage + staged answer flips Overview
+    // to in-progress (read-only Examples) -> Keep editing routes to exact Walk example preserving BOTH drafts + Back after return.
+    discardOpenNote();
+    address = overviewAddr;
+    stageMode = "proposal";
+    renderAll();
+    inAct(() => host.querySelector('button[aria-label="Request a change to Changed flow · Case A"]').click());
+    companion.draftDesignNote("Example draft before staged answer");
+    // Restore storage and stage an unsent answer at the exact storage key Edit answer uses.
+    blockWrites = false;
+    const answerKey = proposalDecisionStorageKey("keyed-test", "chg-1", "rev-1", "dec-1");
+    editProposalAnswer(proposalAnswerEditTarget(answerKey, readProposalAnswer(answerKey)), { choice: "custom", words: "Roll out per region" }, "Rollout policy?");
+    blockWrites = true;
+    address = contractsAddr;
+    stageMode = "none";
+    renderAll();
+    companion.openDesignNote("chg-1", "Orders contract", {
+      kind: "inspection", revision: "rev-1", position: { kind: "contracts", serviceKey: "orders" },
+    });
+    assert.ok(document.getElementById("workspace-design-note")?.hasAttribute("open"));
+    navigations.length = 0;
+    inAct(() => btn(document.getElementById("workspace-design-note"), "Keep editing").click());
+    const expectedWalkExample = {
+      kind: "change", id: "chg-1",
+      proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "flow-changed", path: { kind: "example", key: "case-a" } } },
+    };
+    assert.deepEqual(navigations.at(-1), expectedWalkExample,
+      "Keep editing resolves to exact Walk example owner when staged answer flipped Overview out of preview");
+    assert.equal(document.getElementById("workspace-design-note")?.hasAttribute("open"), false);
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      "Keep editing focuses the live Walk example textarea");
+    assert.equal(document.activeElement.value, "Example draft before staged answer");
+    assert.equal(readProposalAnswer(answerKey).words, "Roll out per region", "staged answer draft is preserved untouched");
+    assert.equal(sends, 0);
+    // Back after return: returning to Overview keeps staged answer visible and does NOT redirect loop back to Walk!
+    navigations.length = 0;
+    address = overviewAddr;
+    stageMode = "proposal";
+    renderAll();
+    assert.deepEqual(navigations, [], "Back after return to Overview never loops back to Walk");
+    assert.equal(readProposalAnswer(answerKey).words, "Roll out per region", "staged answer still intact after Back");
+    assert.equal(companion.state.designNote?.words, "Example draft before staged answer", "example draft still preserved in memory");
+    // Reverse flip (showPreview: false -> true): step draft on in-progress Overview -> clear staged answer -> Contracts -> Keep editing -> exact Walk step!
+    discardOpenNote();
+    inAct(() => btn(host, "Changed flow").click());
+    inAct(() => host.querySelector('button[aria-label*="Verify approval"]').click());
+    companion.draftDesignNote("Step draft before preview flip");
+    blockWrites = false;
+    localStorage.removeItem(answerKey);
+    blockWrites = true;
+    address = contractsAddr;
+    stageMode = "none";
+    renderAll();
+    companion.openDesignNote("chg-1", "Orders contract", {
+      kind: "inspection", revision: "rev-1", position: { kind: "contracts", serviceKey: "orders" },
+    });
+    navigations.length = 0;
+    inAct(() => btn(document.getElementById("workspace-design-note"), "Keep editing").click());
+    assert.deepEqual(navigations.at(-1), {
+      kind: "change", id: "chg-1",
+      proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "flow-changed", stepKey: "s1" } },
+    }, "reverse showPreview flip routes step draft cleanly to exact Walk step owner");
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true);
+    assert.equal(document.activeElement.value, "Step draft before preview flip");
+    assert.equal(sends, 0);
+    // 5e. Active whole-flow request for an off-preview flow stays open in ProposalFlows
+    // when a staged answer clears (staying on Overview AND returning via Keep editing from Contracts),
+    // has no effect on another change or revision, and restores ProposalPreview cleanly on close.
+    discardOpenNote();
+    blockWrites = false;
+    editProposalAnswer(proposalAnswerEditTarget(answerKey, readProposalAnswer(answerKey)), { choice: "custom", words: "Staged before unchanged flow edit" }, "Rollout policy?");
+    blockWrites = true;
+    address = overviewAddr;
+    stageMode = "proposal";
+    renderAll();
+    if (btn(host, "All flows")) inAct(() => btn(host, "All flows").click());
+    inAct(() => host.querySelector('button[aria-label="Request a change to Unchanged flow"]').click());
+    companion.draftDesignNote("Unchanged flow active words");
+    assert.equal(host.querySelector("form.row-request textarea")?.value, "Unchanged flow active words");
+    // 1) Clearing staged answer while staying on Overview renders truthful ready ProposalPreview
+    // while keeping the active Unchanged flow editor mounted in ActiveOverviewRequest.
+    blockWrites = false;
+    localStorage.removeItem(answerKey);
+    blockWrites = true;
+    renderAll();
+    assert.ok(btn(host, "Case A"), "clearing staged answer renders truthful ready ProposalPreview");
+    assert.equal(host.querySelectorAll("form.row-request").length, 1, "exactly one editor stays mounted for active Unchanged flow");
+    assert.equal(host.querySelector("form.row-request textarea")?.value, "Unchanged flow active words",
+      "clearing staged answer while staying on Overview keeps active whole-flow editor open");
+    assert.match(host.querySelector('section[aria-label="Change request: Unchanged flow"]')?.textContent ?? "", /Unchanged flow/,
+      "off-presentation card names the active Unchanged flow clearly");
+    assert.ok(btn(host, "1 assumption"), "other Overview tools remain accessible while active flow editor stays open");
+    assert.ok(btn(host, "1 review finding"), "review findings remain accessible while active flow editor stays open");
+    assert.ok(host.querySelector('a[href*="flow="]'), "Walk the design link remains accessible while active flow editor stays open");
+    // 2) No effect on another change: another change's Overview still renders ready ProposalPreview.
+    const savedSelectedChg1 = selected;
+    const savedCardChg1 = card;
+    card = { change_id: "chg-other", request_revision: "rev-1" };
+    selected = {
+      ...savedSelectedChg1,
+      brief: { ...savedSelectedChg1.brief, change_id: "chg-other" },
+      card,
+    };
+    address = { kind: "change", id: "chg-other", proposal: { revision: "rev-1" } };
+    renderAll();
+    assert.ok(btn(host, "Case A"), "active whole-flow note on chg-1 never alters another change's ProposalPreview");
+    assert.equal(host.querySelector("form.row-request") === null, true, "chg-1 note does not mount on chg-other");
+    card = savedCardChg1;
+    selected = savedSelectedChg1;
+    // 3) Returning from Contracts via Keep editing lands back in ProposalFlows focused on the exact textarea!
+    address = contractsAddr;
+    stageMode = "none";
+    renderAll();
+    companion.openDesignNote("chg-1", "Orders contract", {
+      kind: "inspection", revision: "rev-1", position: { kind: "contracts", serviceKey: "orders" },
+    });
+    const returnFlowModal = document.getElementById("workspace-design-note");
+    assert.ok(returnFlowModal?.hasAttribute("open"));
+    assert.ok(btn(returnFlowModal, "Keep editing"), "active off-preview flow offers Keep editing on same revision");
+    navigations.length = 0;
+    inAct(() => btn(returnFlowModal, "Keep editing").click());
+    assert.deepEqual(navigations, [overviewAddr], "Keep editing returns to Overview");
+    assert.equal(document.getElementById("workspace-design-note")?.hasAttribute("open"), false,
+      "Keep editing closes modal once ProposalFlows mounts the active whole-flow editor");
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      "Keep editing focuses the active whole-flow textarea on arrival");
+    assert.equal(document.activeElement.value, "Unchanged flow active words");
+    assert.equal(sends, 0);
+    // 4) Closing/discarding the active whole-flow request immediately restores ProposalPreview!
+    discardOpenNote();
+    assert.equal(host.querySelector("form.row-request") === null, true, "closed whole-flow request unmounts editor");
+    assert.ok(btn(host, "Case A"), "closing the active whole-flow request immediately restores ProposalPreview");
+    // 5) Owner-reported unavailable Keep editing safety net still keeps recovery modal open with Copy text and Cancel.
+    address = overviewAddr;
+    stageMode = "proposal";
+    companion.openDesignNote("chg-1", "Missing assumption", {
+      kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["assumption", "flow-changed", "s1", "No longer present"],
+    });
+    companion.draftDesignNote("Unavailable owner recovery words");
+    address = contractsAddr;
+    stageMode = "none";
+    renderAll();
+    companion.openDesignNote("chg-1", "Orders contract", {
+      kind: "inspection", revision: "rev-1", position: { kind: "contracts", serviceKey: "orders" },
+    });
+    inAct(() => btn(document.getElementById("workspace-design-note"), "Keep editing").click());
+    const unavailModal = document.getElementById("workspace-design-note");
+    assert.ok(unavailModal?.hasAttribute("open"), "owner-reported unavailable target keeps recovery modal open instead of dropping words");
+    assert.match(unavailModal.textContent ?? "", /no longer on this revision/i, "shows truthful owner unavailability reason");
+    assert.ok(btn(unavailModal, "Copy text"), "keeps Copy text available");
+    assert.ok(btn(unavailModal, "Cancel"), "replaces no-op Keep editing with safe Cancel");
+    assert.equal(Boolean(btn(unavailModal, "Keep editing")), false);
+    assert.equal(companion.state.designNote?.words, "Unavailable owner recovery words");
+    assert.equal(sends, 0);
+
+    // 5f. Staying on Overview across BOTH presentation flips (false->true step & Walk-origin step,
+    // true->false example) keeps live presentation truthful (never hides newly staged answers),
+    // keeps exactly one editor sustained across unrelated renders with focus & caret preserved
+    // (and zero stolen focus when working elsewhere), and never promotes invalid or stale targets.
+    discardOpenNote();
+    blockWrites = false;
+    editProposalAnswer(proposalAnswerEditTarget(answerKey, readProposalAnswer(answerKey)), { choice: "custom", words: "Staged before step edit" }, "Rollout policy?");
+    blockWrites = true;
+    address = overviewAddr;
+    stageMode = "proposal";
+    renderAll();
+    inAct(() => btn(host, "Changed flow").click());
+    inAct(() => host.querySelector('button[aria-label*="Verify approval"]').click());
+    companion.draftDesignNote("Step draft staying live on Overview");
+    {
+      const stepTa = host.querySelector("form.row-request textarea");
+      stepTa.focus();
+      stepTa.setSelectionRange(5, 11);
+      // Tab 2 clears staged answer -> ready ProposalPreview renders truthfully while active step editor survives.
+      blockWrites = false;
+      localStorage.removeItem(answerKey);
+      blockWrites = true;
+      renderAll();
+      assert.ok(btn(host, "Case A"), "false->true flip renders truthful ready ProposalPreview");
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "exactly one editor mounted after false->true step flip");
+      const movedTa = host.querySelector("form.row-request textarea");
+      assert.equal(movedTa?.value, "Step draft staying live on Overview", "step draft words stay live after false->true flip");
+      assert.equal(document.activeElement === movedTa, true, "active step editor preserves typing focus across false->true flip");
+      assert.equal(movedTa?.selectionStart, 5, "active step editor preserves selectionStart across false->true flip");
+      assert.equal(movedTa?.selectionEnd, 11, "active step editor preserves selectionEnd across false->true flip");
+      // Unrelated re-render sustains the off-presentation editor without dropping draft, focus, or caret.
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "unrelated render sustains active step editor");
+      assert.equal(host.querySelector("form.row-request textarea")?.value, "Step draft staying live on Overview");
+      assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true);
+      assert.equal(host.querySelector("form.row-request textarea")?.selectionStart, 5);
+      // Roundtrip false->true->false moves editor back to its native ProposalFlows step row (still exactly 1 editor).
+      blockWrites = false;
+      editProposalAnswer(proposalAnswerEditTarget(answerKey, readProposalAnswer(answerKey)), { choice: "custom", words: "Restaged answer" }, "Rollout policy?");
+      blockWrites = true;
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "roundtrip back to ProposalFlows keeps exactly one editor");
+      assert.equal(host.querySelector("form.row-request textarea")?.value, "Step draft staying live on Overview");
+      assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true);
+      assert.equal(host.querySelector("form.row-request textarea")?.selectionStart, 5);
+      // Working elsewhere on Overview: flipping showPreview must NOT steal focus into the textarea.
+      const elsewhereBtn = btn(host, "1 assumption");
+      elsewhereBtn.focus();
+      assert.equal(document.activeElement === elsewhereBtn, true);
+      blockWrites = false;
+      localStorage.removeItem(answerKey);
+      blockWrites = true;
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "unfocused step editor still stays reachable across flip");
+      assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), false, "presentation flip does not steal focus from someone working elsewhere");
+      discardOpenNote();
+      assert.equal(host.querySelectorAll("form.row-request").length, 0, "closing step editor clears off-presentation slot");
+      assert.ok(btn(host, "Case A"), "ready ProposalPreview stays clean after closing step editor");
+    }
+    // Direction B (true->false): active preview example stays live when Tab 2 stages an answer, without hiding the newly staged answer!
+    {
+      inAct(() => host.querySelector('button[aria-label="Request a change to Changed flow · Case A"]').click());
+      companion.draftDesignNote("Example draft staying live beside staged answer");
+      const exTa = host.querySelector("form.row-request textarea");
+      exTa.focus();
+      exTa.setSelectionRange(8, 13);
+      blockWrites = false;
+      editProposalAnswer(proposalAnswerEditTarget(answerKey, readProposalAnswer(answerKey)), { choice: "custom", words: "Staged from Tab 2" }, "Rollout policy?");
+      blockWrites = true;
+      renderAll();
+      assert.match(host.textContent ?? "", /Rollout policy\?/, "true->false flip shows newly staged answer question (never hidden)");
+      assert.equal(host.querySelector('textarea[aria-label="Your answer"]')?.value, "Staged from Tab 2", "newly staged answer value is visible");
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "exactly one editor mounted after true->false example flip");
+      const movedExTa = host.querySelector("form.row-request textarea");
+      assert.equal(movedExTa?.value, "Example draft staying live beside staged answer", "example draft words stay live beside newly staged answer");
+      assert.equal(document.activeElement === movedExTa, true, "active example editor preserves typing focus across true->false flip");
+      assert.equal(movedExTa?.selectionStart, 8, "active example editor preserves selectionStart across true->false flip");
+      assert.equal(movedExTa?.selectionEnd, 13, "active example editor preserves selectionEnd across true->false flip");
+      // Unrelated re-render sustains both newly staged answer and example editor.
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "unrelated render sustains active example editor");
+      assert.equal(host.querySelector('textarea[aria-label="Your answer"]')?.value, "Staged from Tab 2");
+      // Roundtrip true->false->true returns example editor to Cases to check card.
+      blockWrites = false;
+      localStorage.removeItem(answerKey);
+      blockWrites = true;
+      renderAll();
+      assert.ok(btn(host, "Case A"), "clearing staged answer returns to ready ProposalPreview");
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "roundtrip back to ProposalPreview keeps exactly one editor");
+      assert.equal(host.querySelector("form.row-request textarea")?.value, "Example draft staying live beside staged answer");
+      discardOpenNote();
+      assert.equal(host.querySelectorAll("form.row-request").length, 0);
+    }
+    // Walk-origin step editor already visible on in-progress Overview survives false->true flip + unrelated render.
+    {
+      blockWrites = false;
+      editProposalAnswer(proposalAnswerEditTarget(answerKey, readProposalAnswer(answerKey)), { choice: "custom", words: "Staged for Walk-origin check" }, "Rollout policy?");
+      blockWrites = true;
+      address = walkStep1;
+      stageMode = "walk";
+      renderAll();
+      inAct(() => btn(host, "Request a change").click());
+      companion.draftDesignNote("Walk-origin step edited on Overview");
+      address = overviewAddr;
+      stageMode = "proposal";
+      renderAll();
+      const walkOnOverviewTa = host.querySelector("form.row-request textarea");
+      assert.equal(walkOnOverviewTa?.value, "Walk-origin step edited on Overview", "Walk-origin step mounts on in-progress Overview");
+      walkOnOverviewTa.focus();
+      walkOnOverviewTa.setSelectionRange(4, 10);
+      blockWrites = false;
+      localStorage.removeItem(answerKey);
+      blockWrites = true;
+      renderAll();
+      assert.ok(btn(host, "Case A"), "ready ProposalPreview renders for Walk-origin step flip");
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "Walk-origin editor already visible on Overview stays mounted");
+      const movedWalkTa = host.querySelector("form.row-request textarea");
+      assert.equal(movedWalkTa?.value, "Walk-origin step edited on Overview");
+      assert.equal(document.activeElement === movedWalkTa, true);
+      assert.equal(movedWalkTa?.selectionStart, 4);
+      assert.equal(movedWalkTa?.selectionEnd, 10);
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "unrelated render sustains Walk-origin editor on Overview");
+      discardOpenNote();
+    }
+    // Invalid target or non-editable revision is never promoted into an Overview editor.
+    {
+      companion.openDesignNote("chg-1", "Missing step", {
+        kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["step", "flow-changed", "missing-step"],
+      }, "", overviewAddr);
+      companion.draftDesignNote("Invalid step words");
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 0, "invalid step target is never promoted on Overview");
+      discardOpenNote();
+      const savedSelForStale = selected;
+      selected = { ...savedSelForStale, newerProposal: "rev-2" };
+      companion.openDesignNote("chg-1", "Unchanged flow", {
+        kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["flow", "flow-unchanged"],
+      }, "", overviewAddr);
+      companion.draftDesignNote("Non-editable revision words");
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 0, "non-editable revision never promotes off-presentation editor or enables stale Send");
+      selected = savedSelForStale;
+      discardOpenNote();
+    }
+    assert.equal(sends, 0);
+
+    // 6. Walk architecture-blocker Request a design change preserves destination through guard -> cancel (no nav) & confirm (commits via real Overview scope slot).
+    discardOpenNote();
+    address = unchangedWalkAddr;
+    stageMode = "walk";
+    renderAll();
+    inAct(() => btn(host, "Request a change").click());
+    companion.draftDesignNote("Earlier flow unsaved draft");
+    navigations.length = 0;
+    const openedNow = companion.openDesignNote("chg-1", "Summary", {
+      kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["scope"],
+    }, "", overviewAddr);
+    assert.equal(openedNow, false, "blocked open triggers guard");
+    assert.deepEqual(navigations, [], "blocked open never navigates before confirmation");
+    companion.closeDesignNote("keep");
+    assert.deepEqual(navigations, [], "cancelling/keeping never navigates to requested destination");
+    companion.openDesignNote("chg-1", "Summary", {
+      kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["scope"],
+    }, "", overviewAddr);
+    inAct(() => btn(host.querySelector("form.row-request"), "Switch without saving").click());
+    assert.deepEqual(navigations, [overviewAddr], "confirmed switch navigates directly to the requested Overview scope editor");
+    assert.deepEqual(structuredClone(companion.state.designNote?.context.target), ["scope"]);
+    assert.deepEqual(structuredClone(companion.state.designNote?.sourceAddress), overviewAddr);
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      "confirmed switch to Overview scope commits through WorkspaceProposalFeedback and focuses scope textarea");
+    // Inline draft -> inspection modal switch commits through WorkspaceDesignNoteModal itself.
+    companion.draftDesignNote("Scope draft before inspection switch");
+    companion.openDesignNote("chg-1", "Orders contract", {
+      kind: "inspection", revision: "rev-1", position: { kind: "contracts", serviceKey: "orders" },
+    });
+    inAct(() => btn(host.querySelector("form.row-request"), "Switch without saving").click());
+    assert.equal(companion.state.designNote?.context.kind, "inspection", "inline-to-inspection switch commits cleanly");
+    assert.ok(document.getElementById("workspace-design-note")?.hasAttribute("open"));
+    discardOpenNote();
+    address = unchangedWalkAddr;
+    stageMode = "row";
+    companion.openDesignNote("chg-1", "Unchanged flow", {
+      kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["flow", "flow-unchanged"],
+    });
+
+    // 7. Overlapping mount/unmount preserves new RowRequest ownership when old row cleans up.
+    stageMode = "overlap";
+    renderAll();
+    const newField = host.querySelector("#new-slot textarea");
+    assert.equal(renderCallbacks.at(-1)?.field === newField, true, "new RowRequest owns mounted editor ref");
+    // Unmount old slot only -> new slot must stay registered (verifies removed-node check in DesignNoteEditorScope).
+    stageMode = "new-only";
+    renderAll();
+    assert.equal(renderCallbacks.at(-1)?.field === newField, true, "old RowRequest unmount preserves new mounted editor ref");
+
+    // 8. New revision still disables Keep editing and falls back to safe Cancel without navigation.
+    address = contractsAddr;
+    stageMode = "none";
+    card = { change_id: "chg-1", request_revision: "rev-2" };
+    renderAll();
+    companion.draftDesignNote("Stale revision draft");
+    companion.openDesignNote("chg-1", "Orders contract", {
+      kind: "inspection", revision: "rev-2", position: { kind: "contracts", serviceKey: "orders" },
+    });
+    const staleDlg = document.getElementById("workspace-design-note");
+    assert.equal(Boolean(btn(staleDlg, "Keep editing")), false, "new revision disables Keep editing");
+    assert.ok(btn(staleDlg, "Cancel"), "new revision offers safe Cancel");
+    navigations.length = 0;
+    inAct(() => btn(staleDlg, "Cancel").click());
+    assert.deepEqual(navigations, [], "Cancel on new revision never navigates");
+    assert.ok(companion.state.designNote !== null, "Cancel preserves draft for recovery");
+  } finally {
+    window.Storage.prototype.setItem = origSetItem;
     React.act(() => root.unmount());
     window.close();
     Object.assign(globalThis, previous);
@@ -23416,6 +25964,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     onDecision: () => {},
     reviewOpen: false,
     onToggleReview: () => {},
+    onCloseReview: () => {},
     onAnswer: () => {},
     replacingBuild: false,
     onCorrect: () => {},
@@ -24024,6 +26573,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     onDecision: noop,
     reviewOpen: false,
     onToggleReview: noop,
+    onCloseReview: noop,
     onDraft: noop,
     onAnswer: noop,
     replacingBuild: false,
@@ -29173,7 +31723,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             walkFlows: [], walkAddress: (walk) => ({ kind: "change", id: "chg-decline", proposal: { revision: "rev-1", walk } }),
             designAddress: (tab) => ({ kind: "change", id: "chg-decline", proposal: { revision: "rev-1", design: { tab } } }),
             overviewAddress: { kind: "change", id: "chg-decline", proposal: { revision: "rev-1" } },
-            onNavigate: () => {}, onDecision: () => {}, reviewOpen: false, onToggleReview: () => {},
+            onNavigate: () => {}, onDecision: () => {}, reviewOpen: false, onToggleReview: () => {}, onCloseReview: () => {},
             onAnswer: () => {}, onChangeAnswer: () => {}, replacingBuild: false,
             onDecline: () => { declines++; }, onCorrect: () => {}, onDraftNote: () => {}, onCancelNote: () => {}, onSendNote: () => {},
           })));
@@ -29214,6 +31764,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           const noteCompanion = createCompanionController({
             request: async () => { noteSends++; return { ok: true, result: {} }; },
             refresh: async () => true, render: () => {}, announceStatus: () => {},
+            address: () => ({ kind: "change", id: "orders", proposal: { revision: "r1" } }),
+            navigateDesignNote() {},
             agents: { openChannel: () => {}, rememberAcceptedMessage: () => {} },
             canAct: () => true, isSessionActive: () => true,
             draftScope: "orders",
@@ -29225,7 +31777,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           };
           const noteAdoption = createAdoptionController({});
           const noteAgents = createAgentsController({ draftScope: "orders", render: () => {} });
-          const renderAsk = (actionAvailability) => React.act(() => modalRoot.render(React.createElement(WorkspaceOverlays, {
+          let modalNavigations = [];
+          const renderAsk = (actionAvailability, extra = {}) => React.act(() => modalRoot.render(React.createElement(WorkspaceOverlays, {
             address: { kind: "project" }, backgroundWork: [], stageAgents: [], working: new Set(),
             disabled: actionAvailability !== "available", actionAvailability, buildAvailability: actionAvailability,
             buildToPause: undefined, onClosePauseBuild: () => {}, setAside: undefined, setAsideOffers: [],
@@ -29233,13 +31786,14 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             card: undefined, selected: null, mergedDesign: null,
             session: { project_name: "Orders", authenticated: true, workspace_dir: "/tmp/orders" },
             workspace: {
-              waiting: [], designing: [], merged: [], waiting_agreements: [], preparing_agreements: [],
+              waiting: [], designing: [], ready_proposals: [], merged: [], waiting_agreements: [], preparing_agreements: [],
               set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] },
               team: { team: "orders", channel: "#orders", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
             },
             changes: [], buildStatus: undefined, serviceTitles: new Map(), singleServiceKey: undefined,
             adoption: noteAdoption, agents: noteAgents, companion: noteCompanion,
-            onNavigate: () => {}, onRender: () => {},
+            onNavigate: (dest) => { modalNavigations.push(dest); }, onRender: () => {},
+            ...extra,
           })));
           await renderAsk("available");
           let askDlg = dom.window.document.getElementById("workspace-design-note");
@@ -29248,7 +31802,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           await renderAsk("reconnecting");
           askDlg = dom.window.document.getElementById("workspace-design-note");
           assert.match(askDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to Highbay…/);
-          assert.equal(dom.window.document.activeElement, askSendBtn, "Ask the Architect Send keeps focus during reconnect");
+          assert.equal(dom.window.document.activeElement === askSendBtn, true, "Ask the Architect Send keeps focus during reconnect");
           assert.equal(askSendBtn.disabled, false);
           assert.equal(askSendBtn.getAttribute("aria-disabled"), "true");
           await React.act(() => askSendBtn.click());
@@ -29276,6 +31830,207 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           await renderAsk("unavailable");
           assert.equal(btnNamed(dom.window.document.getElementById("workspace-design-note"), "Send to Architect").disabled, true,
             "lasting unavailability disables Send to Architect natively");
+          noteCompanion.state.designNote = {
+            key: "highbay.orders.design-note:orders",
+            changeID: "chg-1", revision: "rev-1", subject: "Orders service",
+            context: { kind: "inspection", position: { kind: "document", path: "docs/orders.md" } },
+            words: "Why split retries?", initialWords: "", error: null, saveProblem: "changed",
+            closeGuard: { loss: { draftAtRisk: true, unbackedIDs: [] } },
+          };
+          await renderAsk("available");
+          const guardedDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.equal(btnNamed(guardedDlg, "Send to Architect") === undefined, true, "unsaved close guard hides modal footer Send");
+          assert.ok(btnNamed(guardedDlg, "Keep editing"), "Ask the Architect modal renders DesignNoteCloseGuard");
+          assert.ok(btnNamed(guardedDlg, "Close without saving"));
+          // Focus textarea after copy failure; Ctrl+Enter, Cmd+Enter, and form submit must NOT send while deciding to close.
+          const sendsBeforeModalGuard = noteSends;
+          const guardedArea = guardedDlg.querySelector("textarea");
+          guardedArea.focus();
+          await React.act(async () => {
+            guardedArea.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+            guardedArea.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true }));
+            dom.window.document.getElementById("workspace-design-note-form").dispatchEvent(
+              new dom.window.Event("submit", { bubbles: true, cancelable: true }));
+            await Promise.resolve();
+          });
+          assert.equal(noteSends, sendsBeforeModalGuard,
+            "Ask the Architect modal blocks Ctrl/Cmd+Enter and form submit while unsaved close guard is open");
+          await React.act(() => btnNamed(guardedDlg, "Keep editing").click());
+          await renderAsk("available");
+          const restoredArea = dom.window.document.getElementById("workspace-design-note").querySelector("textarea");
+          restoredArea.focus();
+          await React.act(async () => {
+            restoredArea.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true }));
+            await Promise.resolve();
+          });
+          assert.equal(noteSends, sendsBeforeModalGuard + 1,
+            "Keep editing in Ask the Architect modal restores deliberate Cmd+Enter send");
+          // Switching from an inline unbacked send into Ask the Architect renders clear unconfirmed-request recovery copy.
+          const liveCard = { change_id: "chg-1", request_revision: "rev-1" };
+          const contractsAddr = { kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: { kind: "contracts" } } };
+          const makeSwitchNote = (overrides = {}) => ({
+            key: "highbay.orders.proposal-request:orders",
+            changeID: "chg-1", subject: "Notify customers",
+            context: { kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["scope"] },
+            sourceAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } },
+            words: "", initialWords: "", error: "The Highbay server did not answer.",
+            errorHint: "Keep this tab open to retry without creating a duplicate, or check History before sending from another tab.",
+            closeGuard: {
+              loss: { draftAtRisk: false, unbackedIDs: ["tab-only-1"] },
+              pendingOpen: {
+                changeID: "chg-1", subject: "Orders service", initialWords: "",
+                context: { kind: "inspection", revision: "rev-1", position: { kind: "document", file: "docs/orders.md" } },
+              },
+            },
+            pendingAttempts: [{ id: "tab-only-1", words: "Unbacked inline request", durable: false }],
+            ...overrides,
+          });
+          noteCompanion.state.designNote = makeSwitchNote();
+          await renderAsk("available", { address: contractsAddr, card: liveCard, changes: [liveCard] });
+          const switchRetryDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.match(switchRetryDlg.textContent, /Unconfirmed request/);
+          assert.equal(switchRetryDlg.querySelector("figcaption") === null, true, "cross-view recovery modal omits filler caption");
+          assert.equal(switchRetryDlg.querySelector("blockquote")?.getAttribute("aria-label"), "Request subject", "cross-view request quote keeps an accessible title");
+          assert.doesNotMatch(switchRetryDlg.textContent, /On another view|Request on another view|Unsaved draft on another view/, "cross-view recovery omits filler and repeated title caption");
+          assert.match(switchRetryDlg.textContent, /Unbacked inline request/, "modal shows the unconfirmed request text even when draft box is empty");
+          assert.equal(switchRetryDlg.querySelector("textarea") === null, true, "cross-view recovery modal does not render a second editable textarea");
+          assert.match(switchRetryDlg.textContent, /The Highbay server did not answer\./, "meaningful error stays accessible in modal guard");
+          assert.doesNotMatch(switchRetryDlg.textContent, /Keep this tab open to retry/, "modal guard omits repeated retry guidance");
+          assert.match(switchRetryDlg.textContent, /Highbay couldn’t confirm your request\. Switching discards the copy in this tab\. It won’t cancel a request already received\. Check History before sending again\./);
+          assert.equal(switchRetryDlg.querySelector("#workspace-design-note-audience") === null, true, "cross-view change-request guard hides Project channel audience notice");
+          assert.ok(btnNamed(switchRetryDlg, "Copy text"), "modal switch guard offers Copy text even when textarea is empty");
+          assert.ok(btnNamed(switchRetryDlg, "Switch and discard"), "modal switch guard uses Switch and discard");
+          assert.equal(dom.window.document.activeElement === btnNamed(switchRetryDlg, "Keep editing"), true,
+            "cross-view modal puts initial focus on safe Keep editing button, not subject quote");
+          // Reachable cross-view Keep editing navigates back to the original proposal view without sending.
+          modalNavigations = [];
+          await React.act(() => btnNamed(switchRetryDlg, "Keep editing").click());
+          assert.deepEqual(structuredClone(modalNavigations), [{ kind: "change", id: "chg-1", proposal: { revision: "rev-1" } }],
+            "cross-view Keep editing navigates back to the original proposal editor");
+          assert.equal(noteSends, sendsBeforeModalGuard + 1, "cross-view Keep editing never sends");
+          // Escape on a reachable cross-view guard also returns to the original editor without discarding or sending.
+          noteCompanion.state.designNote = makeSwitchNote();
+          modalNavigations = [];
+          await renderAsk("available", { address: contractsAddr, card: liveCard, changes: [liveCard] });
+          await React.act(() => {
+            dom.window.document.getElementById("workspace-design-note-form").dispatchEvent(
+              new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+          });
+          assert.deepEqual(structuredClone(modalNavigations), [{ kind: "change", id: "chg-1", proposal: { revision: "rev-1" } }],
+            "Escape on reachable cross-view guard returns to the original editor");
+          assert.notEqual(noteCompanion.state.designNote?.closeGuard, undefined,
+            "Escape keeps recovery open until the returned view mounts the real editor");
+          // Stale revision: no dead navigation, Cancel + Escape stay on current view without discarding.
+          const newerCard = { change_id: "chg-1", request_revision: "rev-2" };
+          noteCompanion.state.designNote = makeSwitchNote();
+          modalNavigations = [];
+          await renderAsk("available", { address: contractsAddr, card: newerCard, changes: [newerCard] });
+          const staleDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.equal(btnNamed(staleDlg, "Keep editing") === undefined, true, "stale revision omits broken Keep editing");
+          assert.ok(btnNamed(staleDlg, "Cancel"), "stale revision offers safe Cancel exit");
+          assert.equal(dom.window.document.activeElement === btnNamed(staleDlg, "Cancel"), true,
+            "stale cross-view modal puts initial focus on safe Cancel button");
+          assert.match(staleDlg.textContent, /no longer editable/);
+          await React.act(() => {
+            dom.window.document.getElementById("workspace-design-note-form").dispatchEvent(
+              new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+          });
+          assert.deepEqual(structuredClone(modalNavigations), [], "Escape on stale revision never invents navigation");
+          assert.ok(noteCompanion.state.designNote !== null, "Escape on stale revision keeps unconfirmed copy recoverable");
+          assert.equal(noteCompanion.state.designNote.closeGuard, undefined, "Escape on stale revision closes guard cleanly");
+          // Focused decision view hides overview editors, so cross-view modal opens and Keep editing returns to overview.
+          noteCompanion.state.designNote = makeSwitchNote();
+          modalNavigations = [];
+          await renderAsk("available", {
+            address: { kind: "change", id: "chg-1", proposal: { revision: "rev-1", decision: "d1" } },
+            card: liveCard, changes: [liveCard],
+            selected: {
+              brief: { change_id: "chg-1" },
+              design: { revision: { request_revision: "rev-1" }, snapshot: { subject_kind: "proposal", flows: [{ key: "kept-flow", steps: [{ key: "s1", assumptions: [] }], examples: [] }] } },
+            },
+          });
+          const decisionGuardDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.ok(btnNamed(decisionGuardDlg, "Keep editing"), "focused decision view opens cross-view recovery modal");
+          await React.act(() => btnNamed(decisionGuardDlg, "Keep editing").click());
+          assert.deepEqual(structuredClone(modalNavigations), [{ kind: "change", id: "chg-1", proposal: { revision: "rev-1" } }],
+            "Keep editing from focused decision view returns to proposal overview");
+          // Step request returns directly to its retained WalkView step address.
+          noteCompanion.state.designNote = makeSwitchNote({
+            context: { kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["step", "kept-flow", "s1"] },
+            sourceAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "kept-flow", stepKey: "s1" } } },
+          });
+          modalNavigations = [];
+          await renderAsk("available", {
+            address: contractsAddr, card: liveCard, changes: [liveCard],
+            selected: {
+              brief: { change_id: "chg-1" },
+              design: { revision: { request_revision: "rev-1" }, snapshot: { subject_kind: "proposal", flows: [{ key: "kept-flow", steps: [{ key: "s1", assumptions: [] }], examples: [] }] } },
+            },
+          });
+          await React.act(() => btnNamed(dom.window.document.getElementById("workspace-design-note"), "Keep editing").click());
+          assert.deepEqual(structuredClone(modalNavigations), [
+            { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "kept-flow", stepKey: "s1" } } },
+          ], "step request Keep editing returns directly to its WalkView step");
+          // Real same-revision stale transitions (applied Discover replacement on the same outcomes revision,
+          // and a confirmed proposal on the same card) omit Keep editing and offer safe Cancel with zero dead navigation.
+          noteCompanion.state.designNote = makeSwitchNote({
+            context: { kind: "correction", version: { kind: "discover", revision: 1 }, target: ["scope"], replaces: "corr-1" },
+            sourceAddress: { kind: "change", id: "chg-1", discover: true },
+          });
+          modalNavigations = [];
+          await renderAsk("available", {
+            address: contractsAddr, card: liveCard, changes: [liveCard],
+            selected: {
+              brief: {
+                change_id: "chg-1",
+                outcomes: { revision: 1, direction: { system_scope: "Scope", outcomes: ["O1"] } },
+                feedback: { corrections: [{ correction_id: "corr-1", disposition: { type: "applied" } }] },
+              },
+              design: undefined,
+            },
+          });
+          const appliedCorrDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.equal(btnNamed(appliedCorrDlg, "Keep editing") === undefined, true, "applied Discover replacement omits Keep editing");
+          assert.ok(btnNamed(appliedCorrDlg, "Cancel"), "applied Discover replacement offers safe Cancel exit");
+          assert.equal(dom.window.document.activeElement === btnNamed(appliedCorrDlg, "Cancel"), true,
+            "applied Discover replacement puts initial focus on safe Cancel button");
+          await React.act(() => btnNamed(appliedCorrDlg, "Cancel").click());
+          assert.deepEqual(structuredClone(modalNavigations), [], "Cancel on applied Discover replacement stays on current view");
+          assert.ok(noteCompanion.state.designNote !== null, "Cancel on applied Discover replacement preserves unconfirmed copy");
+          noteCompanion.state.designNote = makeSwitchNote();
+          modalNavigations = [];
+          await renderAsk("available", {
+            address: contractsAddr, card: liveCard, changes: [liveCard],
+            selected: {
+              brief: { change_id: "chg-1" },
+              design: { revision: { request_revision: "rev-1" }, snapshot: { subject_kind: "confirmed", flows: [{ key: "kept-flow", steps: [], examples: [] }] } },
+            },
+          });
+          const confirmedDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.equal(btnNamed(confirmedDlg, "Keep editing") === undefined, true, "confirmed design omits Keep editing");
+          assert.ok(btnNamed(confirmedDlg, "Cancel"), "confirmed design offers safe Cancel exit");
+          await React.act(() => btnNamed(confirmedDlg, "Cancel").click());
+          assert.deepEqual(structuredClone(modalNavigations), [], "Cancel on confirmed design stays on current view");
+          assert.ok(noteCompanion.state.designNote !== null, "Cancel on confirmed design preserves unconfirmed copy");
+          // Correction variant uses saved corrections wording.
+          noteCompanion.state.designNote = makeSwitchNote({
+            context: { kind: "correction", version: { kind: "discover", revision: 1 }, target: ["scope"] },
+            closeGuard: {
+              loss: { draftAtRisk: false, unbackedIDs: ["tab-c-1", "tab-c-2"] },
+              pendingOpen: {
+                changeID: "chg-1", subject: "Orders service", initialWords: "",
+                context: { kind: "inspection", revision: "rev-1", position: { kind: "document", file: "docs/orders.md" } },
+              },
+            },
+            pendingAttempts: [
+              { id: "tab-c-1", words: "Unbacked correction 1", durable: false },
+              { id: "tab-c-2", words: "Unbacked correction 2", durable: false },
+            ],
+          });
+          await renderAsk("available", { address: contractsAddr, card: liveCard, changes: [liveCard] });
+          const corrDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.match(corrDlg.textContent, /Unconfirmed corrections/);
+          assert.match(corrDlg.textContent, /Highbay couldn’t confirm 2 corrections\. Switching discards their copies in this tab\. It won’t cancel corrections already received\. Check saved corrections before sending again\./);
 
           // 6. Models sheet pauses server-immediate controls without dropping
           //    focus, keeps local model drafts editable with explicit Save
@@ -41180,7 +43935,7 @@ test("proposal dependency review covers quiet unchanged state, shared side pane,
         overviewAddress: { kind: "change", id: "chg-deps", proposal: { revision: "rev-1" } },
         walkAddress: (walk) => ({ kind: "change", id: "chg-deps", proposal: { revision: "rev-1", walk } }),
         designAddress: (position) => ({ kind: "change", id: "chg-deps", proposal: { revision: "rev-1", design: position } }),
-        onDecision() {}, onNavigate() {}, onToggleReview() {}, onRefresh() {}, onSubmitAnswer: async () => ({ ok: true }),
+        onDecision() {}, onNavigate() {}, onToggleReview() {}, onCloseReview() {}, onRefresh() {}, onSubmitAnswer: async () => ({ ok: true }),
         onClearAnswers() {}, onDecline() {}, onDefer() {}, onResume() {}, onRequestCorrection: async () => ({ ok: true }),
       })));
     };

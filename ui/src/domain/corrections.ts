@@ -1,6 +1,7 @@
 import { draftKey } from "../browser-storage";
-import type { BriefCorrectionSubject } from "../types";
-import type { DesignNoteDraft } from "../workspace-route";
+import type { BriefCorrectionSubject, SubmittedBrief } from "../types";
+import type { DesignNoteContext, DesignNoteDraft } from "../workspace-route";
+import { parsePendingAttemptKey } from "./design-note-storage";
 import { addressFromURL } from "./journey";
 
 // CorrectionVersion is the saved design or direction the person is reading.
@@ -40,31 +41,99 @@ function correctionVersionPrefix(scope: string, changeID: string, version: Corre
   return `${correctionPrefix(scope, changeID)}${versionKey(version)}:`;
 }
 
-// rowCorrection returns the open draft only for the same change, version and row.
-export function rowCorrection(note: DesignNoteDraft | null, changeID: string, version: CorrectionVersion, target: CorrectionTarget) {
-  if (note?.changeID !== changeID) return null;
+// matchesCorrectionRow reports whether note targets the exact change, version, and row.
+export function matchesCorrectionRow(
+  note: Pick<DesignNoteDraft, "changeID" | "context"> | null,
+  changeID: string,
+  version: CorrectionVersion,
+  target: CorrectionTarget,
+): boolean {
+  if (note?.changeID !== changeID) return false;
   const context = note.context;
   const matchesVersion = context.kind === "correction" ? versionKey(context.version) === versionKey(version) :
     context.kind === "proposal_feedback" && context.mode === "request" && version.kind === "proposal" &&
       context.revision === version.revision;
-  return matchesVersion && "target" in context && JSON.stringify(context.target) === JSON.stringify(target) ? note : null;
+  return matchesVersion && "target" in context && JSON.stringify(context.target) === JSON.stringify(target);
 }
 
-// earlierCorrectionFilter matches draft keys for this request whose row or version is no longer in view.
-export function earlierCorrectionFilter(scope: string, changeID: string, version?: CorrectionVersion): (key: string) => boolean {
+// rowCorrection returns the open draft only for the same change, version and row.
+export function rowCorrection(note: DesignNoteDraft | null, changeID: string, version: CorrectionVersion, target: CorrectionTarget) {
+  return matchesCorrectionRow(note, changeID, version, target) ? note : null;
+}
+
+// isDiscoverCorrectionAvailable reports whether BriefView can currently host a
+// Discover correction or replacement editor on brief's active outcomes revision.
+export function isDiscoverCorrectionAvailable(
+  context: Extract<DesignNoteContext, { kind: "correction" }>,
+  brief: Pick<SubmittedBrief, "outcomes" | "feedback">,
+  hasDesign: boolean,
+): boolean {
+  const outcomes = brief.outcomes;
+  if (hasDesign || outcomes === undefined || outcomes.revision !== context.version.revision) return false;
+  if (context.target[0] !== "scope" && (context.target[1] < 1 || context.target[1] > outcomes.direction.outcomes.length)) {
+    return false;
+  }
+  return context.replaces === undefined || brief.feedback?.corrections.some((item) =>
+    item.correction_id === context.replaces && item.disposition.type === "pending") === true;
+}
+
+// discoverSwitchSlotKey returns the pending switch key when brief can host
+// target's exact Discover row editor right now.
+export function discoverSwitchSlotKey(
+  switchTarget: (Pick<DesignNoteDraft, "key" | "changeID" | "context">) | null,
+  brief: Pick<SubmittedBrief, "change_id" | "outcomes" | "feedback">,
+  hasDesign: boolean,
+  target: DiscoverCorrectionTarget,
+): string | undefined {
+  if (switchTarget === null || switchTarget.changeID !== brief.change_id ||
+    switchTarget.context.kind !== "correction" || brief.outcomes === undefined) return undefined;
+  const version: CorrectionVersion = { kind: "discover", revision: brief.outcomes.revision };
+  return isDiscoverCorrectionAvailable(switchTarget.context, brief, hasDesign) &&
+    matchesCorrectionRow(switchTarget, brief.change_id, version, target) ? switchTarget.key : undefined;
+}
+
+// earlierCorrectionFilter matches saved plaintext drafts and unconfirmed
+// pending-request entries for this request whose revision, row, or positively
+// terminal replacement target is no longer active in view.
+export function earlierCorrectionFilter(
+  scope: string,
+  changeID: string,
+  version?: CorrectionVersion,
+  retiredReplacesIDs?: ReadonlySet<string>,
+): (key: string) => boolean {
   const legacy = draftKey(scope, `design-note:${changeID}:`);
   const prefix = correctionPrefix(scope, changeID);
   const current = version === undefined ? undefined : correctionVersionPrefix(scope, changeID, version);
   const walk = draftKey(scope, "design-note:/views?");
   const question = draftKey(scope, "proposal-question-draft:") + `[${JSON.stringify(changeID)},`;
   const currentQuestion = version?.kind === "proposal" ? question + `${JSON.stringify(version.revision)},` : undefined;
+  function matchesRetiredReplace(addressKey: string): boolean {
+    if (current === undefined || retiredReplacesIDs === undefined || retiredReplacesIDs.size === 0) return false;
+    if (!addressKey.startsWith(current)) return false;
+    const tail = addressKey.slice(current.length);
+    const sep = tail.lastIndexOf("]:");
+    if (sep < 0) return false;
+    try {
+      const replaces: unknown = JSON.parse(tail.slice(sep + 2));
+      return typeof replaces === "string" && retiredReplacesIDs.has(replaces);
+    } catch {
+      return false;
+    }
+  }
+  function matchesAddress(addressKey: string): boolean {
+    if (addressKey.startsWith(legacy)) return true;
+    if (addressKey.startsWith(prefix)) {
+      if (current === undefined || !addressKey.startsWith(current)) return true;
+      return matchesRetiredReplace(addressKey);
+    }
+    if (addressKey.startsWith(question)) return currentQuestion === undefined || !addressKey.startsWith(currentQuestion);
+    if (!addressKey.startsWith(walk)) return false;
+    const parsed = addressFromURL(addressKey.slice(walk.length));
+    return parsed.kind === "change" && parsed.id === changeID && parsed.proposal?.walk?.kind === "flow";
+  }
   return (key) => {
-    if (key.startsWith(legacy)) return true;
-    if (key.startsWith(prefix)) return current === undefined || !key.startsWith(current);
-    if (key.startsWith(question)) return currentQuestion === undefined || !key.startsWith(currentQuestion);
-    if (!key.startsWith(walk)) return false;
-    const address = addressFromURL(key.slice(walk.length));
-    return address.kind === "change" && address.id === changeID && address.proposal?.walk?.kind === "flow";
+    const pending = parsePendingAttemptKey(scope, key);
+    return pending !== null ? matchesAddress(pending.addressKey) : matchesAddress(key);
   };
 }
 

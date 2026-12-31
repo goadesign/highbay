@@ -71,6 +71,7 @@ export interface WorkspaceStageBodyProps {
   projectName: string;
   reviewOpen: boolean;
   onToggleReview: () => void;
+  onCloseReview: (changeID: string, revision: string) => void;
   mergeNotice?: ProjectMergeNotice;
   proposalArrival?: ProposalArrival;
   address: WorkspaceAddress;
@@ -192,7 +193,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     onAgreeProposal, onDeferProposal, onUpdateProposal, requestActions, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
     onSendBrief, onContinueDesign, composer, hasUnsavedRequest, planningDraftReady, requestSend, adoption,
-    reviewOpen, onToggleReview,
+    reviewOpen, onToggleReview, onCloseReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
     openCopyReview,
   } = props;
@@ -695,9 +696,15 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         currentDesign, saved: shownVersion.saved, snapshot: design.snapshot, visit,
         designAddress: (position) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: position } }),
         onRequestDesignChange: !editableFeedback || subjectError !== null ? undefined : () => {
-          companion.openDesignNote(changeID, design.revision.summary,
-            { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] });
-          if (address.proposal?.walk !== undefined || address.proposal?.design !== undefined) onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
+          const overviewDestination = address.proposal?.walk !== undefined || address.proposal?.design !== undefined
+            ? { kind: "change" as const, id: changeID, proposal: { revision: requestRevision } } : undefined;
+          companion.openDesignNote(
+            changeID,
+            design.revision.summary,
+            { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] },
+            "",
+            overviewDestination,
+          );
         },
         architectAction: ((): ArchitectRefreshAction | undefined => {
           const recovery = architectRefreshRecovery(workspace.team.roles, workspace.activity);
@@ -886,8 +893,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           kind: "change", id: changeID, proposal: { revision: savedCard.request_revision, saved: true },
         }) : undefined}
         onDecision={(decision) => onNavigate({ kind: "change", id: changeID, proposal: { ...shownVersion, decision } }, selected)}
-        reviewOpen={reviewOpen}
-        onToggleReview={onToggleReview}
+        reviewOpen={reviewOpen} onToggleReview={onToggleReview} onCloseReview={onCloseReview}
         onAnswer={async (question, answer, nextDecision, submittedDraft) => {
           const afterAnswer: WorkspaceAddress = nextDecision === undefined
             ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };
@@ -915,12 +921,15 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           )}
         feedback={renderProposalFeedback(changeID, requestRevision, { subject: design.revision.summary, target: ["scope"] },
           editableFeedback, proposalAvailability)}
+        editableFeedback={editableFeedback && selected.newerProposal === undefined}
         onCorrect={({ subject, target }) => companion.openDesignNote(changeID, subject, {
           kind: "proposal_feedback", mode: "request", revision: requestRevision, target,
         })}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
-        onSendNote={() => void companion.sendDesignNote()}
+        onSendNote={(options) => void companion.sendDesignNote(options)}
+        onDismissNoteAttempt={companion.dismissPendingDesignNoteAttempt}
+        onCancelUnbackedNote={companion.cancelUnbackedSend}
       />
     );
   }
@@ -959,6 +968,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
         onSendNote={companion.sendDesignNote}
+        onDismissNoteAttempt={companion.dismissPendingDesignNoteAttempt}
+        onCancelUnbackedNote={companion.cancelUnbackedSend}
         onOpenModels={agents.openModels}
         onOpenTerminal={agents.openTerminal}
         onNavigate={onNavigate}

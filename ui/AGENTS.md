@@ -312,8 +312,8 @@ To review the real UI interactively without LLMs or Docker, run:
 | `TechnicalDetails` | Keep a program's own output for a failure the person did not cause behind a closed toggle, in monospace. Place it after the view's recovery actions; a refusal written for the person stays visible instead. |
 | `tokenizeSource` | Split Go source into lines of comment, string, number, keyword, and identifier tokens with their byte columns. |
 | `patchLines` | Read unified diff text, a whole patch or one file's hunks, into `SourceCode` lines with each line's role. Lines inside a hunk are read by the hunk header's line counts, never by their text, so an added line that reads `+++ b/x` keeps its mark and no hunk line is taken for a file header. |
-| `Ledger`, `LedgerRow`, `RowRequest`, `RowRequestLegend` | List design items inside an elevated card and open an inline correction request directly beneath a row. A row offers the request icon, named "Request a change to" its subject; `RowRequestLegend` names that icon in words once, above the first list in a view that offers it. |
-| `EarlierCorrectionDrafts` | Show saved correction text from an earlier version or an unknown row so the person can copy it into an addressed correction. |
+| `Ledger`, `LedgerRow`, `RowRequest`, `RowRequestLegend`, `DesignNoteCloseGuard`, `DesignNoteEditorScope`, `DesignNoteSwitchSlot`, `DesignNoteTarget`, `focusDesignNoteControl`, `useDesignNoteReveal`, `useMountedDesignNoteEditor` | List design items inside an elevated card and open an inline correction request directly beneath a row. A row offers the request icon, named "Request a change to" its subject; `RowRequestLegend` names that icon in words once, above the first list in a view that offers it. `DesignNoteCloseGuard` guards closing or switching away from an inline note or modal question whose visible words or unconfirmed in-tab copies are not saved in browser storage, offering Keep editing, Copy text, and Close/Switch without saving or Close/Switch and discard. `DesignNoteEditorScope`, `DesignNoteSwitchSlot`, `DesignNoteTarget`, `useDesignNoteReveal`, `useMountedDesignNoteEditor`, and `focusDesignNoteControl` track the active mounted `RowRequest` refs and committed destination switch-slot proof by note key, coordinate owner-driven target resolution and unavailability reporting, and scroll editors or guard actions above the Agents bar/panel before focusing without global DOM selectors. |
+| `EarlierCorrectionDrafts` | Show saved correction text and off-view unconfirmed sends from an earlier version, unknown row, or positively terminal replacement so the person can copy them or explicitly delete obsolete saved copies without automatic pruning or replay. |
 | `SavedVerificationReply` | Let the person recover the original words and attachments of a reply beside its failed check, or confirm discarding the draft. Build and Evidence use the same read-only controls. |
 | `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |
 | `FlowTimeline`, `FlowStepLane`, `PillSwitch` | Present a causal flow timeline, a horizontal event-storming flow lane, or an accessible pill toggle group. |
@@ -358,9 +358,13 @@ Keep this key tied to the exact file, version and view.
 
 Run the build to enforce these boundaries and regenerate the embedded page.
 
-In tests that inspect live DOM nodes, assert a boolean comparison for node
-identity or exact absence (`null` or `undefined`). Give the assertion a message
-that names the expected behavior so failure output contains no live DOM tree.
+In tests that inspect live DOM nodes, never pass a DOM node or query result
+directly to `assert.equal` or `assert.notEqual` (even against `null` or
+`undefined`): Node's failure formatter traverses live JSDOM and React fiber
+trees, consuming gigabytes of RAM and concealing the failure. Assert a boolean
+comparison instead (`assert.equal(el === expected, true, ...)` or
+`assert.equal(el === null, true, ...)` / `assert.equal(btn === undefined, true, ...)`),
+with a message that names the expected behavior.
 When a simulated controller call or hand-swapped snapshot could hide a wiring
 or lifecycle defect, test the flow through the rendered component's live
 callback and real state reader—covering the user action, the actual saved or
