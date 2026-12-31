@@ -7414,6 +7414,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     line-height: 1.35;
     overflow-wrap: anywhere;
   }
+  .decision-impact-list:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .decision-impact-list:focus:not(:focus-visible) {
+    outline: none;
+  }
   .decision-impact-reason {
     margin: 0;
   }
@@ -151643,14 +151650,20 @@ fallback
 let preview = (0, import_react103.useMemo)(
 () => decision === void 0 ? void 0 : buildDecisionDiagramPreview(snapshot, decision, option),
 [snapshot, decision, option]
-), drawing = JSON.stringify([decision?.key, option?.label]), [chosen, setChosen] = (0, import_react103.useState)(), selectedKey = chosen?.drawing === drawing ? chosen.key : void 0, select = (key) => setChosen({ drawing, key }), [drawnItems, setDrawnItems] = (0, import_react103.useState)(null), closeRef = (0, import_react103.useRef)(null), canShowPreview = previewOpen && preview !== void 0 && (preview.viewKey !== void 0 || preview.impactLines.length > 0);
-!previewOpen && chosen !== void 0 && setChosen(void 0);
+), opened = JSON.stringify([snapshot.change_id, decision?.key, option?.label]), drawing = JSON.stringify([snapshot.request_revision, opened]), [drawingState, setDrawingState] = (0, import_react103.useState)(), { selectedKey, drawnItems } = drawingState?.drawing === drawing ? drawingState : { selectedKey: void 0, drawnItems: null }, updateDrawing = (0, import_react103.useCallback)((change) => {
+setDrawingState((current) => ({ ...current?.drawing === drawing ? current : { drawing, drawnItems: null }, ...change }));
+}, [drawing]), select = (key) => updateDrawing({ selectedKey: key }), reportDrawnItems = (0, import_react103.useCallback)((items) => updateDrawing({ drawnItems: items }), [updateDrawing]), closeRef = (0, import_react103.useRef)(null), canShowPreview = previewOpen && preview !== void 0 && (preview.viewKey !== void 0 || preview.impactLines.length > 0);
+!previewOpen && drawingState !== void 0 && setDrawingState(void 0);
 let wordsOnlyRef = (0, import_react103.useRef)(!1);
 canShowPreview && (wordsOnlyRef.current = preview.viewKey === void 0);
 let wordsOnly = wordsOnlyRef.current;
 (0, import_react103.useEffect)(() => {
 canShowPreview && !inSheet && window.requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: !0 }));
 }, [canShowPreview, inSheet]);
+let changesRef = (0, import_react103.useRef)(null), focusedRef = (0, import_react103.useRef)(null);
+(0, import_react103.useLayoutEffect)(() => {
+focusedRef.current === null || focusedRef.current.isConnected || (focusedRef.current = null, document.activeElement === document.body && changesRef.current?.focus({ preventScroll: !0 }));
+});
 let railRef = (0, import_react103.useRef)(null), openedRef = (0, import_react103.useRef)(void 0);
 (0, import_react103.useLayoutEffect)(() => {
 let rail = railRef.current;
@@ -151664,12 +151677,12 @@ if (rail.querySelector(".diagram-card") !== null || !opening && !rail.contains(d
 let lead = rail.closest("main")?.querySelector(":scope > .stage-lead");
 !(opening && lead instanceof HTMLElement && rail.getBoundingClientRect().left < lead.getBoundingClientRect().right) && rail.scrollHeight <= rail.clientHeight + 1 && rail.scrollWidth <= rail.clientWidth + 1 || onLeaveRail();
 };
-if (measure(openedRef.current !== drawing), openedRef.current = drawing, typeof ResizeObserver > "u") return;
+if (measure(openedRef.current !== opened), openedRef.current = opened, typeof ResizeObserver > "u") return;
 let observer = new ResizeObserver(() => measure(!1));
 observer.observe(rail);
 let stage = rail.querySelector(".ui-design-diagram-stage");
 return stage !== null && observer.observe(stage), () => observer.disconnect();
-}, [canShowPreview, inSheet, selectedKey, drawing, onLeaveRail]), (0, import_react103.useEffect)(() => {
+}, [canShowPreview, inSheet, selectedKey, opened, drawing, onLeaveRail]), (0, import_react103.useEffect)(() => {
 if (!canShowPreview || inSheet) return;
 let onKeyDown = (event) => {
 event.defaultPrevented || event.key !== "Escape" || document.querySelector("dialog[open], [role=menu][data-state=open]") !== null || (event.preventDefault(), onClosePreview());
@@ -151687,9 +151700,20 @@ option.no_structural_change ? /* @__PURE__ */ (0, import_jsx_runtime136.jsxs)(im
 let call = key === void 0 ? void 0 : preview?.proposedCalls.find((item) => item.key === key);
 if (!(call === void 0 || preview?.viewKey !== void 0 && drawnItems === null))
 return undrawnCallReason(call, preview?.viewKey === void 0 ? void 0 : drawnItems ?? void 0);
-}, previewBody = canShowPreview ? /* @__PURE__ */ (0, import_jsx_runtime136.jsxs)("div", { className: "decision-preview-body", "data-pane": inSheet ? "sheet" : "rail", children: [
+}, previewBody = canShowPreview && option !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime136.jsxs)(
+"div",
+{
+className: "decision-preview-body",
+"data-pane": inSheet ? "sheet" : "rail",
+onFocus: (event) => {
+focusedRef.current = event.target;
+},
+onBlur: () => {
+focusedRef.current = null;
+},
+children: [
 inSheet ? previewed : null,
-preview.impactLines.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime136.jsx)("ul", { className: "decision-impact-list", children: preview.impactLines.map(({ text, key }, index2) => {
+preview.impactLines.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime136.jsx)("ul", { ref: changesRef, className: "decision-impact-list", tabIndex: -1, "aria-label": "What changes with ".concat(option.label), children: preview.impactLines.map(({ text, key }, index2) => {
 let reason = undrawnReason(key);
 return /* @__PURE__ */ (0, import_jsx_runtime136.jsxs)("li", { children: [
 key === void 0 || drawnItems?.some((item) => item.key === key) !== !0 ? text : /* @__PURE__ */ (0, import_jsx_runtime136.jsx)(
@@ -151709,7 +151733,7 @@ preview.viewKey === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime136.js
 DesignDiagram,
 {
 selection: { key: selectedKey, onChange: select },
-onDrawnItems: setDrawnItems,
+onDrawnItems: reportDrawnItems,
 embedded: !0,
 embeddedAction: preview.architectureViewKey === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime136.jsx)(
 WorkspaceLink,
@@ -151735,7 +151759,9 @@ highlightedKeys: preview.highlightedKeys.size > 0 ? preview.highlightedKeys : vo
 },
 drawing
 )
-] }) : null;
+]
+}
+) : null;
 return canShowPreview && !inSheet ? /* @__PURE__ */ (0, import_jsx_runtime136.jsxs)(
 "div",
 {
