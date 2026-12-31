@@ -2,6 +2,7 @@
 // exact subject currently on screen.
 import React from "react";
 import type { CorrectionRow } from "./domain/corrections";
+import { designNoteSaveNotice } from "./domain/design-note-storage";
 import { workspaceURL, type WalkPosition } from "./domain/journey";
 import { hasProposalQuestions, proposalQuestionThreads } from "./domain/proposal-feedback";
 import { ProposalFeedback } from "./features/proposal/proposal-feedback";
@@ -36,7 +37,10 @@ export function WorkspaceProposalFeedback({
   const editor = designNote?.context.kind === "proposal_feedback" &&
     (designNote.context.mode === "request" || designNote.context.location === location) &&
     match({ changeID: designNote.changeID, revision: designNote.context.revision, target: designNote.context.target })
-    ? { mode: designNote.context.mode, words: designNote.words, error: designNote.error } : undefined;
+    ? {
+      mode: designNote.context.mode, words: designNote.words, error: designNote.error,
+      errorHint: designNote.errorHint, saveNotice: designNoteSaveNotice(designNote), closingUnsaved: designNote.closingUnsaved,
+    } : undefined;
   const threads = hasProposalQuestions(draftScope, team, changeID)
     ? proposalQuestionThreads(draftScope, team, { ...subject, location }, agents.mergedMessages(team)) : [];
   return <ProposalFeedback key={JSON.stringify([changeID, revision, row.target])}

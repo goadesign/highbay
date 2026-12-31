@@ -20,10 +20,11 @@ import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import {
-  ArrivalToast, Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, ProjectChannelAudience,
+  ArrivalToast, Button, CopyRecoveryDialog, DesignNoteCloseGuard, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray, ProjectChannelAudience,
   Select, TerminalPane, Textarea, WorkspaceReloadContext, WorkspaceWriteButton, finishLiveLayout, useAgentsWaiting, useFocusOnRemoval,
 } from "./ui";
 import { activeRepositoryChecks, baselineEvidenceForOperation } from "./domain/adoption";
+import { designNoteSaveNotice } from "./domain/design-note-storage";
 import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import { displayFilePath } from "./domain/file-paths";
 import { agentStartResolved, matchesStart } from "./domain/launch-choices";
@@ -357,6 +358,8 @@ export function WorkspaceOverlays({
     : session.draft_scope;
   const canSendInspectionLocally = newerProposal === undefined && (designNote?.words.trim() ?? "") !== "";
   const sendingInspectionQuestion = companionState.sendingDesignNote;
+  const inspectionTextarea = useRef<HTMLTextAreaElement>(null);
+  const inspectionSaveNotice = designNote?.context.kind === "inspection" ? designNoteSaveNotice(designNote) : undefined;
   // A page from an earlier build keeps the question and sends nothing until Reload.
   const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
   const canSubmitInspectionNow = actionAvailability === "available" && !requiresReload && canSendInspectionLocally && !sendingInspectionQuestion;
@@ -531,24 +534,16 @@ export function WorkspaceOverlays({
         />
       )}
       <ModalDialog
-        id="workspace-design-note"
-        open={designNote !== null && designNote.context.kind === "inspection"}
-        title="Ask the Architect"
-        availability={actionAvailability}
-        dismissible={!sendingInspectionQuestion}
+        id="workspace-design-note" open={designNote !== null && designNote.context.kind === "inspection"}
+        title="Ask the Architect" availability={actionAvailability}
+        dismissible={!sendingInspectionQuestion && !designNote?.closingUnsaved}
         onClose={companion.closeDesignNote}
-        footer={
-          <WorkspaceWriteButton
-            variant="primary"
-            type="submit"
-            form="workspace-design-note-form"
-            availability={actionAvailability}
-            busy={sendingInspectionQuestion}
-            disabled={!canSendInspectionLocally}
-          >
+        footer={designNote?.closingUnsaved ? undefined : (
+          <WorkspaceWriteButton variant="primary" type="submit" form="workspace-design-note-form"
+            availability={actionAvailability} busy={sendingInspectionQuestion} disabled={!canSendInspectionLocally}>
             {sendingInspectionQuestion ? "Sending…" : "Send to Architect"}
           </WorkspaceWriteButton>
-        }
+        )}
       >
         {designNote?.context.kind !== "inspection" ? null : (
           <>
@@ -564,37 +559,37 @@ export function WorkspaceOverlays({
             {newerProposal === undefined ? null : (
               <ProposalVersionNotice onReview={() => {
                 companion.closeDesignNote();
-                onNavigate({ kind: "change", id: designNote.changeID, proposal: { revision: newerProposal } });
+                if (companion.state.designNote === null) onNavigate({ kind: "change", id: designNote.changeID, proposal: { revision: newerProposal } });
               }} />
             )}
-            <form
-              id="workspace-design-note-form"
-              className="document-question-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (canSubmitInspectionNow) void companion.sendDesignNote();
-              }}
-            >
-              <Textarea
-                aria-label="Question"
-                aria-describedby="workspace-design-note-audience workspace-design-note-included"
-                placeholder="Write your question"
-                value={designNote.words}
-                rows={4}
-                maxLength={3000}
-                readOnly={sendingInspectionQuestion}
+            <form id="workspace-design-note-form" className="document-question-form" onSubmit={(event) => {
+              event.preventDefault();
+              if (canSubmitInspectionNow) void companion.sendDesignNote();
+            }}>
+              <Textarea ref={inspectionTextarea} aria-label="Question" placeholder="Write your question"
+                aria-describedby={!designNote.closingUnsaved && inspectionSaveNotice !== undefined
+                  ? "workspace-design-note-audience workspace-design-note-included workspace-design-note-save-notice"
+                  : "workspace-design-note-audience workspace-design-note-included"}
+                value={designNote.words} rows={4} maxLength={3000} readOnly={sendingInspectionQuestion}
                 onChange={(event) => companion.draftDesignNote(event.currentTarget.value)}
                 onKeyDown={(event) => {
                   if (event.nativeEvent.isComposing) return;
-                  if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canSubmitInspectionNow) {
-                    event.preventDefault();
-                    void companion.sendDesignNote();
-                  }
-                }}
-              />
+                  if (event.key === "Escape" && !sendingInspectionQuestion) { event.preventDefault(); event.stopPropagation(); companion.closeDesignNote(); }
+                  else if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canSubmitInspectionNow) { event.preventDefault(); void companion.sendDesignNote(); }
+                }} />
               <ProjectChannelAudience id="workspace-design-note-audience" notify="Architect and anyone you @mention" />
+              {designNote.error === null ? null : designNote.closingUnsaved
+                ? <p className="row-request-help">{designNote.error}</p>
+                : <p role="alert" className="workspace-error">{designNote.error}</p>}
+              {designNote.closingUnsaved ? (
+                <DesignNoteCloseGuard words={designNote.words} onKeep={() => {
+                  companion.closeDesignNote("keep");
+                  inspectionTextarea.current?.focus({ preventScroll: true });
+                }} onDiscardClose={() => companion.closeDesignNote("confirm")} />
+              ) : inspectionSaveNotice === undefined ? null : (
+                <p id="workspace-design-note-save-notice" role="status" className="row-request-help">{inspectionSaveNotice}</p>
+              )}
             </form>
-            {designNote.error === null ? null : <p role="alert" className="workspace-error">{designNote.error}</p>}
           </>
         )}
       </ModalDialog>

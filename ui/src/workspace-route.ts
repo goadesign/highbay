@@ -2,6 +2,7 @@
 import { saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import type { CorrectionTarget, CorrectionVersion, DiscoverCorrectionTarget } from "./domain/corrections";
+import type { DesignNoteStorageState } from "./domain/design-note-storage";
 import { designReadFailure, type SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
@@ -30,13 +31,17 @@ export type DesignNoteContext =
       ({ mode: "ask"; location: string; team: Pick<TeamSnapshot, "team" | "channel"> } | { mode: "request" }))
   | { kind: "inspection"; revision: string; saved?: true; position: Extract<DesignPosition, { kind: "document" | "contracts" }> };
 
-export interface DesignNoteDraft {
+export interface DesignNoteDraft extends DesignNoteStorageState {
   key: string;
   changeID: string;
   subject: string;
   words: string;
   error: string | null;
+  // errorHint adds the next-step send instruction only when the send action is visible and available.
+  errorHint?: string;
   context: DesignNoteContext;
+  // closingUnsaved asks the person to copy or confirm before closing unsaved words.
+  closingUnsaved?: boolean;
 }
 
 export type BuildAction =

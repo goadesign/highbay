@@ -1,4 +1,5 @@
 import { draftKey } from "../browser-storage";
+import { stripDesignNoteVersion } from "./design-note-storage";
 import type { BriefCorrectionSubject } from "../types";
 import type { DesignNoteDraft } from "../workspace-route";
 import { addressFromURL } from "./journey";
@@ -50,7 +51,8 @@ export function rowCorrection(note: DesignNoteDraft | null, changeID: string, ve
   return matchesVersion && "target" in context && JSON.stringify(context.target) === JSON.stringify(target) ? note : null;
 }
 
-// earlierCorrectionFilter matches draft keys for this request whose row or version is no longer in view.
+// earlierCorrectionFilter matches legacy plaintext and v2 structured draft keys
+// for this request whose row or version is no longer in view.
 export function earlierCorrectionFilter(scope: string, changeID: string, version?: CorrectionVersion): (key: string) => boolean {
   const legacy = draftKey(scope, `design-note:${changeID}:`);
   const prefix = correctionPrefix(scope, changeID);
@@ -59,12 +61,13 @@ export function earlierCorrectionFilter(scope: string, changeID: string, version
   const question = draftKey(scope, "proposal-question-draft:") + `[${JSON.stringify(changeID)},`;
   const currentQuestion = version?.kind === "proposal" ? question + `${JSON.stringify(version.revision)},` : undefined;
   return (key) => {
-    if (key.startsWith(legacy)) return true;
-    if (key.startsWith(prefix)) return current === undefined || !key.startsWith(current);
-    if (key.startsWith(question)) return currentQuestion === undefined || !key.startsWith(currentQuestion);
-    if (!key.startsWith(walk)) return false;
-    const address = addressFromURL(key.slice(walk.length));
-    return address.kind === "change" && address.id === changeID && address.proposal?.walk?.kind === "flow";
+    const address = stripDesignNoteVersion(scope, key);
+    if (address.startsWith(legacy)) return true;
+    if (address.startsWith(prefix)) return current === undefined || !address.startsWith(current);
+    if (address.startsWith(question)) return currentQuestion === undefined || !address.startsWith(currentQuestion);
+    if (!address.startsWith(walk)) return false;
+    const parsed = addressFromURL(address.slice(walk.length));
+    return parsed.kind === "change" && parsed.id === changeID && parsed.proposal?.walk?.kind === "flow";
   };
 }
 

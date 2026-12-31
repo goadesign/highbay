@@ -962,7 +962,7 @@ function openWorkspace(
     },
     asksBeforeLeaving: () => !sessionCtrl.state.confirmedReload && drafts.unsaved(),
     followHistory: onPopState,
-    storageChanged: companion.diagramLayoutStorageChanged,
+    storageChanged: (key) => { companion.diagramLayoutStorageChanged(key); companion.designNoteStorageChanged(key); },
   });
 
   return {

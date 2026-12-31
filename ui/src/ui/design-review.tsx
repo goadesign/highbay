@@ -1,9 +1,10 @@
 // These components show design items and let the person ask the Architect to
 // change a specific outcome, flow step, or assumption directly inline.
 import React, { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import { storedValue } from "../browser-storage";
+import { writeClipboardText } from "./clipboard-recovery";
 import { ProjectChannelAudience } from "./project-channel-audience";
 import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion } from "../domain/corrections";
+import { readDesignNoteWords } from "../domain/design-note-storage";
 import type { DecisionSubmission } from "../types";
 import { ModalDialog } from "./dialog";
 import { Icon } from "./icon";
@@ -74,9 +75,49 @@ export interface RowRequestProps {
   // the send button focusable without acting.
   availability: ActionAvailability;
   error: string | null;
+  // errorHint adds the next-step send instruction only when Send is visible and available.
+  errorHint?: string;
+  // saveNotice warns when storage diverged, failed, or holds a retired legacy retry ID.
+  saveNotice?: string;
+  // closingUnsaved protects visible words that aren't saved in browser storage on Cancel/Escape.
+  closingUnsaved?: boolean;
   onWords: (words: string) => void;
-  onCancel: () => void;
+  onCancel: (action?: "confirm" | "keep") => void;
   onSend: () => void;
+}
+
+// DesignNoteCloseGuard lets the person copy unsaved text or confirm closing
+// without touching another tab's saved draft in browser storage.
+export function DesignNoteCloseGuard({
+  words, onKeep, onDiscardClose,
+}: {
+  words: string;
+  onKeep: () => void;
+  onDiscardClose: () => void;
+}) {
+  const [copyStatus, setCopyStatus] = useState<{ words: string; message: string }>();
+  const keepButton = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    keepButton.current?.focus();
+    keepButton.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
+  async function copyUnsent() {
+    const copied = await writeClipboardText(words);
+    setCopyStatus({ words, message: copied ? "Copied." : "Couldn’t copy. Select and copy the text above." });
+  }
+  return (
+    <>
+      <p className="row-request-help" role="status">
+        <strong>These words aren’t saved in this browser.</strong> Copy them before closing.
+      </p>
+      <div className="row-request-actions">
+        <Button ref={keepButton} variant="secondary" type="button" onClick={onKeep}>Keep editing</Button>
+        <Button variant="secondary" type="button" onClick={() => void copyUnsent()}>Copy unsent text</Button>
+        <Button variant="ghost" type="button" onClick={onDiscardClose}>Close without saving</Button>
+        {copyStatus?.words === words ? <span role="status">{copyStatus.message}</span> : null}
+      </div>
+    </>
+  );
 }
 
 // EarlierCorrectionDrafts keeps words from an earlier or unknown target available to copy.
@@ -99,7 +140,7 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
   function openDrafts() {
     const options: SelectOption[] = [];
     for (const key of earlierCorrectionKeys(matches)) {
-      const words = storedValue(key);
+      const words = readDesignNoteWords(scope, key);
       if (words === null || words === "") continue;
       const line = words.trim().split(/\r?\n/, 1)[0];
       const excerpt = line.match(/^.{1,80}(?=\s|$)/u)?.[0];
@@ -108,7 +149,7 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
     }
     const first = options[0];
     if (first === undefined) setAvailable(false);
-    else setReading({ options, key: first.value, words: storedValue(first.value) });
+    else setReading({ options, key: first.value, words: readDesignNoteWords(scope, first.value) });
   }
 
   // Keep the clipboard result with the selection that started the copy, even
@@ -140,7 +181,7 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
         {reading === undefined ? null : (
           <>
             {reading.options.length < 2 ? null : <Select aria-label="Earlier correction draft" value={reading.key}
-              options={reading.options} onValueChange={(key) => setReading({ options: reading.options, key, words: storedValue(key) })} />}
+              options={reading.options} onValueChange={(key) => setReading({ options: reading.options, key, words: readDesignNoteWords(scope, key) })} />}
             {reading.words === null ? <p className="overview-status">This draft is no longer available.</p> : (
               <blockquote className="unsent-answer-quote unsent-answer-words">{reading.words}</blockquote>
             )}
@@ -154,10 +195,11 @@ export function EarlierCorrectionDrafts({ scope, changeID, current }: { scope: s
 // RowRequest renders DDD's inline request box directly beneath a clicked row.
 export function RowRequest({
   words, help,
-  intent, saving, availability, error, onWords, onCancel, onSend,
+  intent, saving, availability, error, errorHint, saveNotice, closingUnsaved, onWords, onCancel, onSend,
 }: RowRequestProps) {
   const fieldID = useId();
   const helpID = useId();
+  const noticeID = useId();
   const audienceID = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -197,8 +239,11 @@ export function RowRequest({
       <Textarea
         ref={textareaRef}
         id={fieldID}
-        aria-describedby={[guidance === undefined ? undefined : helpID, intent === "ask" ? audienceID : undefined]
-          .filter((value) => value !== undefined).join(" ") || undefined}
+        aria-describedby={[
+          guidance === undefined ? undefined : helpID,
+          !closingUnsaved && saveNotice !== undefined ? noticeID : undefined,
+          intent === "ask" ? audienceID : undefined,
+        ].filter((value) => value !== undefined).join(" ") || undefined}
         value={words}
         rows={2}
         maxLength={3000}
@@ -214,18 +259,38 @@ export function RowRequest({
         }}
       />
       {intent === "ask" ? <ProjectChannelAudience id={audienceID} notify="Architect and anyone you @mention" /> : null}
-      {error === null ? null : <p role="alert" className="workspace-error">{error}</p>}
-      <div className="row-request-actions">
-        <Button variant="secondary" type="submit" availability={writes} busy={saving}
-          disabled={!saving && words.trim() === ""}>
-          {intent === "correction" || intent === "replacement"
-            ? (saving ? "Saving…" : intent === "replacement" ? "Save replacement" : "Save correction") : saving ? "Sending…"
-            : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : "Send to Architect"}
-        </Button>
-        <Button variant="ghost" type="button" disabled={saving} onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
+      {error === null ? null : closingUnsaved ? (
+        <p className="row-request-help">{error}</p>
+      ) : (
+        <p role="alert" className="workspace-error">
+          {canSend && errorHint !== undefined ? `${error} ${errorHint}` : error}
+        </p>
+      )}
+      {closingUnsaved ? (
+        <DesignNoteCloseGuard
+          words={words}
+          onKeep={() => {
+            onCancel("keep");
+            textareaRef.current?.focus({ preventScroll: true });
+          }}
+          onDiscardClose={() => onCancel("confirm")}
+        />
+      ) : (
+        <>
+          {saveNotice === undefined ? null : <p id={noticeID} role="status" className="row-request-help">{saveNotice}</p>}
+          <div className="row-request-actions">
+            <Button variant="secondary" type="submit" availability={writes} busy={saving}
+              disabled={!saving && words.trim() === ""}>
+              {intent === "correction" || intent === "replacement"
+                ? (saving ? "Saving…" : intent === "replacement" ? "Save replacement" : "Save correction") : saving ? "Sending…"
+                : intent === "ask" ? "Send question" : intent === "request" ? "Send change request" : "Send to Architect"}
+            </Button>
+            <Button variant="ghost" type="button" disabled={saving} onClick={() => onCancel()}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      )}
     </form>
   );
 }

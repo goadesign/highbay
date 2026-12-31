@@ -26,6 +26,7 @@ import type {
 import type { DesignNoteDraft, WorkspaceActionAvailability } from "../../workspace-route";
 import type { GuideStageWork } from "../../workspace-stage-activity";
 import { rowCorrection, type CorrectionRow, type CorrectionVersion, type DiscoverCorrectionTarget } from "../../domain/corrections";
+import { designNoteSaveNotice } from "../../domain/design-note-storage";
 import { ArchitectWork } from "./architect-work";
 import { BriefCorrectionReceipt, briefCorrectionReceiptID, briefWordingExcerpt, isLongBriefWording } from "./brief-feedback";
 import { BriefStartActions, MissedPlanRetryCard } from "./brief-start-actions";
@@ -95,7 +96,7 @@ interface BriefViewProps {
   onCorrect: (row: CorrectionRow<DiscoverCorrectionTarget>, revision: number, replaces?: BriefCorrection) => void;
   onWithdrawCorrection: (correctionID: string, revision: number) => Promise<string | null>;
   onDraftNote: (words: string) => void;
-  onCancelNote: () => void;
+  onCancelNote: (action?: "confirm" | "keep") => void;
   onSendNote: () => Promise<string | undefined>;
   onRefresh?: () => void;
 }
@@ -550,20 +551,12 @@ export function BriefView({
     const current = rowNoteFor(target);
     if (current === null) return undefined;
     const replacingSaved = current.context.kind === "correction" && current.context.replaces !== undefined;
-    return (
-      <RowRequest
-        words={current.words}
-        help={replacingSaved ? "Saving these words replaces your earlier correction."
-          : "The Architect addresses saved corrections before the first proposal."}
-        intent={replacingSaved ? "replacement" : "correction"}
-        saving={sendingNote}
-        availability={hasDesign ? "unavailable" : actionAvailability}
-        error={current.error}
-        onWords={onDraftNote}
-        onCancel={onCancelNote}
-        onSend={() => void saveCorrection()}
-      />
-    );
+    return <RowRequest words={current.words} intent={replacingSaved ? "replacement" : "correction"}
+      help={replacingSaved ? "Saving these words replaces your earlier correction."
+        : "The Architect addresses saved corrections before the first proposal."}
+      saving={sendingNote} availability={hasDesign ? "unavailable" : actionAvailability}
+      error={current.error} errorHint={current.errorHint} saveNotice={designNoteSaveNotice(current)} closingUnsaved={current.closingUnsaved}
+      onWords={onDraftNote} onCancel={onCancelNote} onSend={() => void saveCorrection()} />;
   }
 
   function openCorrection(row: CorrectionRow<DiscoverCorrectionTarget>, replace?: BriefCorrection) {

@@ -25,7 +25,7 @@ export { DesignCheckLocation, type DocumentEdits } from "./design-check-location
 export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown";
 export { SplitPane } from "./split-pane";
 export {
-  EarlierCorrectionDrafts, Ledger, LedgerRow, QuestionCard, RowRequest, RowRequestLegend, type QuestionDraft,
+  DesignNoteCloseGuard, EarlierCorrectionDrafts, Ledger, LedgerRow, QuestionCard, RowRequest, RowRequestLegend, type QuestionDraft,
 } from "./design-review";
 export { SavedVerificationReply } from "./saved-verification-reply";
 export { DesignDiagram, type AgreedDiagramExport } from "./design-diagram";

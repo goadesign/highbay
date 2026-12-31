@@ -7,7 +7,14 @@ import type { WorkspaceActionAvailability } from "../../workspace-route";
 
 interface ProposalFeedbackProps {
   branch?: string;
-  editor?: { mode: "ask" | "request"; words: string; error: string | null };
+  editor?: {
+    mode: "ask" | "request";
+    words: string;
+    error: string | null;
+    errorHint?: string;
+    saveNotice?: string;
+    closingUnsaved?: boolean;
+  };
   threads: ReturnType<typeof proposalQuestionThreads>;
   sentRequest?: string;
   editable: boolean;
@@ -15,7 +22,7 @@ interface ProposalFeedbackProps {
   saving: boolean;
   onOpen: (mode: "ask" | "request") => void;
   onWords: (words: string) => void;
-  onCancel: () => void;
+  onCancel: (action?: "confirm" | "keep") => void;
   onSend: () => void;
   onHistory: (id: string) => void;
   onOpenQuestion: (id: string, trigger: HTMLButtonElement) => void;
@@ -32,10 +39,12 @@ export function ProposalFeedback({
   // lasting reason or another note being sent keeps it closed.
   const opens = availability === "unavailable" || saving;
 
-  function cancel() {
+  function cancel(action?: "confirm" | "keep") {
     const button = editor?.mode === "ask" ? askButton : requestButton;
-    onCancel();
-    window.requestAnimationFrame(() => button.current?.focus({ preventScroll: true }));
+    onCancel(action);
+    if (action !== "keep") {
+      window.requestAnimationFrame?.(() => button.current?.focus({ preventScroll: true }));
+    }
   }
 
   return <div className="proposal-feedback">
@@ -50,6 +59,7 @@ export function ProposalFeedback({
       help={branch === undefined ? undefined : editor.mode === "ask"
         ? `About the “${branch}” branch.` : "This request applies to the whole flow."}
       saving={saving} availability={editable ? availability : "unavailable"} error={editor.error}
+      errorHint={editor.errorHint} saveNotice={editor.saveNotice} closingUnsaved={editor.closingUnsaved}
       onWords={onWords} onCancel={cancel} onSend={onSend} />}
     {sentRequest === undefined ? null : <div className="workspace-actions">
       <span>Change request sent</span>

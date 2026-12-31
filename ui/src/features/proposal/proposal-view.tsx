@@ -9,6 +9,7 @@ import {
   type DocumentEdits,
 } from "../../ui";
 import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
+import { designNoteSaveNotice } from "../../domain/design-note-storage";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
 import { changeRevisionKey, type AnswerReceiptAddress, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
@@ -112,7 +113,7 @@ interface ProposalViewProps {
   onDecline?: () => void;
   onCorrect: (row: CorrectionRow) => void;
   onDraftNote: (words: string) => void;
-  onCancelNote: () => void;
+  onCancelNote: (action?: "confirm" | "keep") => void;
   onSendNote: () => void;
 }
 
@@ -341,7 +342,7 @@ export function ProposalView({
         intent="request"
         words={current.words}
         saving={sendingNote} availability={availability}
-        error={current.error}
+        error={current.error} errorHint={current.errorHint} saveNotice={designNoteSaveNotice(current)} closingUnsaved={current.closingUnsaved}
         onWords={onDraftNote}
         onCancel={onCancelNote}
         onSend={onSendNote}

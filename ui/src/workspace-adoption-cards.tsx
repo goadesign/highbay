@@ -527,7 +527,7 @@ export interface WorkspaceBriefStageProps {
   onContinueDesign: (changeID: string, commit: string) => void;
   onCorrect: (row: CorrectionRow<DiscoverCorrectionTarget>, revision: number, replaces?: BriefCorrection) => void;
   onDraftNote: (words: string) => void;
-  onCancelNote: () => void;
+  onCancelNote: (action?: "confirm" | "keep") => void;
   onSendNote: () => Promise<string | undefined>;
   onOpenModels: (opener: HTMLButtonElement) => void;
   onOpenTerminal: (role: TeamRoleState) => void;

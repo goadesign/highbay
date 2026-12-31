@@ -17627,18 +17627,23 @@ test("Discover resumes the same saved correction submission without posting a ch
   const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", storage, {
     crypto: { randomUUID: () => "correction-" + ++sequence },
   });
+  const { designNoteSaveNotice } = bundleChannelModule("src/domain/design-note-storage.ts", storage);
   const sent = [];
+  const announcements = [];
   let reloads = 0;
+  let nextReply = () => sent.length === 1
+    ? { ok: false, kind: "network", status: 0, message: "Response interrupted." }
+    : { ok: true, result: { correction_id: "saved", disposition: { type: "pending", value: {} } } };
   function controller() {
     return createCompanionController({
-      draftScope: "original", canAct: () => true, render() {}, announceStatus() {},
+      draftScope: "original", canAct: () => true, render() {},
+      announceStatus(text) { announcements.push(text); },
       agents: { openChannel() { assert.fail("a saved correction stays in Discover"); } },
       async refresh() { reloads++; return true; },
       async request(op, payload) {
         assert.equal(op, "submit_brief_correction");
         sent.push(JSON.parse(JSON.stringify(payload)));
-        return sent.length === 1 ? { ok: false, kind: "network", status: 0, message: "Response interrupted." }
-          : { ok: true, result: { correction_id: "saved" } };
+        return nextReply();
       },
     });
   }
@@ -17659,6 +17664,47 @@ test("Discover resumes the same saved correction submission without posting a ch
   assert.equal(reopened.state.designNote, null);
   assert.equal(storage.size, 0);
   assert.equal(reloads, 1);
+
+  // Brief-correction deltas: replaces uses a distinct slot, legacy bare retry
+  // keys warn and are never reused, and withdrawn/replaced/reworded replays stay truthful.
+  const baseContext = { kind: "correction", version: { kind: "discover", revision: 2 }, target: ["outcome", 3] };
+  const distinct = controller();
+  distinct.openDesignNote("orders", "Anyone can read the report.", baseContext);
+  distinct.draftDesignNote("Normal correction text.");
+  const rep = controller();
+  rep.openDesignNote("orders", "Anyone can read the report.", context);
+  assert.equal(rep.state.designNote.words, "", "replaces uses a distinct storage slot from a normal correction");
+  assert.notEqual(rep.state.designNote.key, distinct.state.designNote.key);
+
+  const legacyDraftKey = distinct.state.designNote.key.replace("highbay.original.v2:", "highbay.original.");
+  const legacyRetryKey = "highbay.original.brief-correction-submission:" + legacyDraftKey;
+  storage.clear();
+  storage.set(legacyDraftKey, "Legacy correction words.");
+  storage.set(legacyRetryKey, "legacy-bare-uuid");
+  const legacyTab = controller();
+  legacyTab.openDesignNote("orders", "Anyone can read the report.", baseContext);
+  assert.equal(legacyTab.state.designNote.words, "Legacy correction words.");
+  assert.match(designNoteSaveNotice(legacyTab.state.designNote) ?? "", /earlier correction from a previous version/i);
+  nextReply = () => ({ ok: true, result: { correction_id: "w-1", disposition: { type: "withdrawn", value: {} } } });
+  assert.equal(await legacyTab.sendDesignNote(), undefined, "withdrawn replay does not return savedID");
+  assert.notEqual(sent.at(-1).idempotency_key, "legacy-bare-uuid", "legacy bare retry key is never reused");
+  assert.equal(storage.has(legacyRetryKey), false, "settled send cleans up retired legacy retry key");
+  assert.equal(legacyTab.state.designNote.words, "Legacy correction words.", "withdrawn replay keeps unsent words");
+  assert.equal(legacyTab.state.designNote.error, "That earlier correction was withdrawn.");
+  assert.match(legacyTab.state.designNote.errorHint ?? "", /Save correction/i);
+  const withdrawnKey = sent.at(-1).idempotency_key;
+  nextReply = () => ({ ok: true, result: { correction_id: "r-1", disposition: { type: "replaced", value: { by_correction_id: "c-2" } } } });
+  assert.equal(await legacyTab.sendDesignNote(), undefined, "replaced replay keeps unsent words and allocates a fresh key");
+  assert.notEqual(sent.at(-1).idempotency_key, withdrawnKey);
+  assert.equal(legacyTab.state.designNote.words, "Legacy correction words.");
+  assert.equal(legacyTab.state.designNote.error, "That earlier correction was replaced.");
+  assert.match(legacyTab.state.designNote.errorHint ?? "", /Save correction/i);
+  const replacedKey = sent.at(-1).idempotency_key;
+  nextReply = () => ({ ok: true, result: { correction_id: "a-1", disposition: { type: "reworded", value: {} } } });
+  assert.equal(await legacyTab.sendDesignNote(), undefined, "already-addressed replay clears draft without claiming a new save");
+  assert.notEqual(sent.at(-1).idempotency_key, replacedKey);
+  assert.equal(legacyTab.state.designNote, null);
+  assert.equal(announcements.at(-1), "This earlier correction was already addressed.");
 });
 
 test("proposal feedback keeps exact question threads and retries a change request with the same words and subject", async () => {
@@ -17691,7 +17737,7 @@ test("proposal feedback keeps exact question threads and retries a change reques
             failFirstRequest = false;
             return { ok: false, kind: "network", status: 0, message: "Response interrupted." };
           }
-          return { ok: true, result: { update_id: "accepted-" + sent.length } };
+          return { ok: true, result: { update_id: "accepted-" + sent.length, status: { state: "pending" } } };
         }
         assert.equal(op, "send_team_message");
         const seq = sent.length * 10;
@@ -17710,8 +17756,13 @@ test("proposal feedback keeps exact question threads and retries a change reques
   assert.equal(request.state.designNote.words, "", "the unaddressed legacy draft does not retarget itself");
   const words = "Notify by email.\n".repeat(190);
   request.draftDesignNote(words);
+  const v2Key = request.state.designNote.key;
+  assert.ok(v2Key.startsWith("highbay.original.v2:"), "design notes write under one versioned v2 slot");
+  assert.deepEqual(JSON.parse(storage.get(v2Key)), { words });
   await request.sendDesignNote();
   assert.equal(request.state.designNote.error, "Response interrupted.");
+  assert.deepEqual(JSON.parse(storage.get(v2Key)), { words, submission: "request-1" });
+  assert.equal([...storage.keys()].some((k) => k.includes("proposal-request-submission:")), false, "no legacy bare retry keys written");
   const reopened = controller();
   reopened.openDesignNote("orders", "Notify customers", { ...context, mode: "request" });
   assert.equal(reopened.state.designNote.words, words);
@@ -17722,6 +17773,7 @@ test("proposal feedback keeps exact question threads and retries a change reques
   assert.equal(sent[1].payload.text, words);
   assert.equal(reopened.state.designNote, null);
   assert.equal(reopened.state.sentProposalRequest.updateID, "accepted-2");
+  assert.equal(storage.has(v2Key), false);
   const other = controller();
   other.openDesignNote("orders", "Notify customers", { ...context, target: ["step", "notify-recipient", "send-message"], mode: "request" });
   other.draftDesignNote(words);
@@ -17781,6 +17833,207 @@ test("proposal feedback keeps exact question threads and retries a change reques
   const earlier = [...earlierCorrectionKeys(earlierCorrectionFilter("original", "orders", { kind: "proposal", revision }))]
     .map((key) => storage.get(key)).sort();
   assert.deepEqual(earlier, ["Check the delivery address.", "Unsent Walk correction."]);
+});
+
+test("design-note draft safety across tabs, storage failures, replays, and legacy entries", async (t) => {
+  // Compile the owning modules once and reset storage/reply state per scenario
+  // so every failure path is isolated and runnable by name without masking others.
+  let env = { storage: new Map(), failWrites: false, nextID: 0 };
+  const mockLocalStorage = {
+    get length() { return env.storage.size; },
+    key: (index) => [...env.storage.keys()][index] ?? null,
+    getItem: (key) => env.storage.get(key) ?? null,
+    setItem: (key, value) => { if (env.failWrites) throw new Error("QuotaExceededError"); env.storage.set(key, value); },
+    removeItem: (key) => { if (env.failWrites) throw new Error("QuotaExceededError"); env.storage.delete(key); },
+  };
+  const runtime = {
+    window: { localStorage: mockLocalStorage, addEventListener: () => {}, removeEventListener: () => {} },
+    crypto: { randomUUID: () => "note-id-" + ++env.nextID },
+  };
+  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", env.storage, runtime);
+  const { designNoteSaveNotice } = bundleChannelModule("src/domain/design-note-storage.ts", env.storage, runtime);
+  const revision = "a".repeat(64);
+  const requestContext = { kind: "proposal_feedback", mode: "request", revision, target: ["flow", "notify-sender"] };
+
+  function freshScenario() {
+    env = { storage: new Map(), failWrites: false, nextID: 0 };
+    const sent = [];
+    const announcements = [];
+    let reply = () => ({ ok: true, result: { update_id: "u-" + sent.length, status: { state: "pending" } } });
+    const controller = () => createCompanionController({
+      draftScope: "original",
+      canAct: () => true, render() {}, announceStatus(text) { announcements.push(text); }, async refresh() { return true; },
+      agents: { openChannel() {}, rememberAcceptedMessage() {} },
+      request: async (op, payload) => {
+        sent.push({ op, payload });
+        if (op === "submit_design_change_request") return reply(payload);
+        return { ok: true, result: {
+          id: "#design:" + sent.length, target: "#design", seq: sent.length * 10, sender_role: "you",
+          sender: "human", text: payload.text, sent_at_ms: 600 + sent.length,
+        } };
+      },
+    });
+    return {
+      storage: env.storage, sent, announcements, controller,
+      setFailWrites(fail) { env.failWrites = fail; },
+      setReply(fn) { reply = fn; },
+    };
+  }
+
+  await t.test("cross-tab stale edit, clear, send, and close guard leave another tab's newer v2 draft intact", async () => {
+    const s = freshScenario();
+    const tab1 = s.controller();
+    const tab2 = s.controller();
+    tab1.openDesignNote("orders", "Notify customers", requestContext);
+    tab1.draftDesignNote("Tab 1 words");
+    const v2Key = tab1.state.designNote.key;
+    tab2.openDesignNote("orders", "Notify customers", requestContext);
+    tab2.draftDesignNote("Tab 2 newer words");
+    tab1.designNoteStorageChanged(v2Key);
+    assert.equal(tab1.state.designNote.saveProblem, "changed");
+    assert.equal(tab1.designNoteTextAtRisk(), "Tab 1 words");
+    assert.match(designNoteSaveNotice(tab1.state.designNote) ?? "", /changed elsewhere/i);
+    tab1.draftDesignNote("Tab 1 stale edit");
+    assert.deepEqual(JSON.parse(s.storage.get(v2Key)), { words: "Tab 2 newer words" }, "stale edit never overwrites Tab 2");
+    tab1.closeDesignNote();
+    assert.equal(tab1.state.designNote.closingUnsaved, true, "first close opens copy-or-close guard when unsaved");
+    tab1.closeDesignNote("keep");
+    assert.equal(tab1.state.designNote.closingUnsaved, false);
+    tab1.draftDesignNote("");
+    assert.deepEqual(JSON.parse(s.storage.get(v2Key)), { words: "Tab 2 newer words" }, "stale clear never deletes Tab 2");
+    assert.equal(tab1.state.designNote.saveProblem, "clear_changed");
+    assert.equal(designNoteSaveNotice(tab1.state.designNote), "The newer draft is still saved.");
+    tab1.draftDesignNote("Tab 1 stale edit");
+    s.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost reply" }));
+    await tab2.sendDesignNote();
+    const tab2Key = s.sent.at(-1).payload.idempotency_key;
+    s.setReply(() => ({ ok: true, result: { update_id: "u-stale", status: { state: "pending" } } }));
+    await tab1.sendDesignNote();
+    assert.notEqual(s.sent.at(-1).payload.idempotency_key, tab2Key, "stale tab never reuses Tab 2 key for different text");
+    assert.deepEqual(JSON.parse(s.storage.get(v2Key)), { words: "Tab 2 newer words", submission: tab2Key },
+      "stale tab settlement leaves Tab 2 stored entry intact");
+    tab1.openDesignNote("orders", "Notify customers", requestContext);
+    tab2.draftDesignNote("Tab 2 latest words");
+    tab1.draftDesignNote("Tab 1 unsaved");
+    tab1.closeDesignNote();
+    assert.equal(tab1.state.designNote.closingUnsaved, true);
+    tab1.closeDesignNote("confirm");
+    assert.equal(tab1.state.designNote, null);
+    assert.deepEqual(JSON.parse(s.storage.get(v2Key)), { words: "Tab 2 latest words" });
+  });
+
+  await t.test("identical words across tabs share one submission key and applied replay clears without new-work notice", async () => {
+    const s = freshScenario();
+    const tab1 = s.controller();
+    const tab2 = s.controller();
+    tab1.openDesignNote("orders", "Notify customers", requestContext);
+    tab1.draftDesignNote("Shared exact wording");
+    const v2Key = tab1.state.designNote.key;
+    s.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost reply" }));
+    await tab1.sendDesignNote();
+    const sharedKey = s.sent.at(-1).payload.idempotency_key;
+    tab2.openDesignNote("orders", "Notify customers", requestContext);
+    s.setReply(() => ({ ok: true, result: { update_id: "u-shared", status: { state: "applied" } } }));
+    await tab2.sendDesignNote();
+    assert.equal(s.sent.at(-1).payload.idempotency_key, sharedKey, "identical text reuses the stored submission ID");
+    assert.equal(tab2.state.designNote, null);
+    assert.equal(tab2.state.sentProposalRequest, null, "applied replay does not claim a newly queued request");
+    assert.equal(s.announcements.at(-1), "This earlier change request was already included in a newer proposal.");
+    assert.equal(s.storage.has(v2Key), false);
+  });
+
+  await t.test("late cancelled reply never resurrects a slot another tab cleared", async () => {
+    const s = freshScenario();
+    const tab = s.controller();
+    tab.openDesignNote("orders", "Notify customers", requestContext);
+    tab.draftDesignNote("Cancel race words");
+    const v2Key = tab.state.designNote.key;
+    s.setReply(() => {
+      s.storage.delete(v2Key);
+      return { ok: true, result: { update_id: "u-cancel", status: { state: "cancelled" } } };
+    });
+    await tab.sendDesignNote();
+    assert.equal(s.storage.has(v2Key), false, "cancelled reply does not resurrect an externally cleared slot");
+    assert.equal(tab.state.designNote.words, "Cancel race words");
+    assert.equal(tab.state.designNote.saveProblem, "changed");
+    assert.equal(tab.designNoteTextAtRisk(), "Cancel race words");
+    assert.match(tab.state.designNote.error, /withdrawn in History/i);
+  });
+
+  await t.test("write-blocked not_applied settlement retires the settled key so explicit retry allocates a fresh key", async () => {
+    const s = freshScenario();
+    const tab = s.controller();
+    tab.openDesignNote("orders", "Notify customers", requestContext);
+    tab.draftDesignNote("Retry after blocked write");
+    const v2Key = tab.state.designNote.key;
+    s.setReply(() => {
+      s.setFailWrites(true);
+      return { ok: true, result: { update_id: "u-blocked", status: { state: "not_applied" } } };
+    });
+    await tab.sendDesignNote();
+    const retiredKey = s.sent.at(-1).payload.idempotency_key;
+    assert.equal(tab.state.designNote.retiredSubmission, retiredKey);
+    assert.equal(tab.state.designNote.saveProblem, "storage");
+    assert.deepEqual(JSON.parse(s.storage.get(v2Key)), { words: "Retry after blocked write", submission: retiredKey });
+    s.setReply(() => ({ ok: true, result: { update_id: "u-fresh", status: { state: "needs_attention" } } }));
+    await tab.sendDesignNote();
+    assert.notEqual(s.sent.at(-1).payload.idempotency_key, retiredKey, "deliberate resend never reuses a retired settled ID");
+    assert.equal(tab.state.sentProposalRequest.updateID, "u-fresh");
+    assert.equal(s.announcements.at(-1), "Your change request needs attention in History.");
+  });
+
+  await t.test("malformed v2 entry is never treated as missing or silently overwritten", async () => {
+    const s = freshScenario();
+    const probe = s.controller();
+    probe.openDesignNote("orders", "Notify customers", requestContext);
+    const v2Key = probe.state.designNote.key;
+    s.storage.set(v2Key, "{corrupt-v2");
+    const tab = s.controller();
+    tab.openDesignNote("orders", "Notify customers", requestContext);
+    assert.equal(tab.state.designNote.saveProblem, "changed");
+    tab.draftDesignNote("Do not clobber corrupt v2");
+    assert.equal(s.storage.get(v2Key), "{corrupt-v2", "malformed v2 entry stays untouched on edit");
+    tab.draftDesignNote("");
+    assert.equal(s.storage.get(v2Key), "{corrupt-v2", "malformed v2 entry stays untouched on clear");
+  });
+
+  await t.test("legacy JSON-looking plaintext stays verbatim and retired bare retry keys warn without reuse", async () => {
+    const s = freshScenario();
+    const probe = s.controller();
+    probe.openDesignNote("orders", "Notify customers", requestContext);
+    const v2Key = probe.state.designNote.key;
+    const legacyKey = v2Key.replace("highbay.original.v2:", "highbay.original.");
+    const legacyRetry = "highbay.original.proposal-request-submission:" + legacyKey;
+    s.storage.set(legacyKey, '{"words":"literal json text"}');
+    s.storage.set(legacyRetry, "legacy-req-uuid");
+    const tab = s.controller();
+    tab.openDesignNote("orders", "Notify customers", requestContext);
+    assert.equal(tab.state.designNote.words, '{"words":"literal json text"}', "legacy JSON-looking text stays verbatim");
+    assert.equal(s.storage.has(v2Key), false, "opening legacy note does not write to storage");
+    assert.match(designNoteSaveNotice(tab.state.designNote) ?? "", /earlier change request from a previous version/i);
+    await tab.sendDesignNote();
+    assert.notEqual(s.sent.at(-1).payload.idempotency_key, "legacy-req-uuid");
+    assert.equal(s.storage.has(legacyKey), false);
+    assert.equal(s.storage.has(legacyRetry), false);
+  });
+
+  await t.test("non-idempotent ask send leaves another tab's newer v2 draft intact", async () => {
+    const s = freshScenario();
+    const askContext = {
+      kind: "proposal_feedback", mode: "ask", revision, target: ["flow", "notify-sender"],
+      location: "/views?change=orders", team: { team: "team-original", channel: "#design" },
+    };
+    const tab1 = s.controller();
+    const tab2 = s.controller();
+    tab1.openDesignNote("orders", "Notify customers", askContext);
+    tab1.draftDesignNote("Tab 1 question");
+    const askV2Key = tab1.state.designNote.key;
+    tab2.openDesignNote("orders", "Notify customers", askContext);
+    tab2.draftDesignNote("Tab 2 newer question");
+    await tab1.sendDesignNote();
+    assert.deepEqual(JSON.parse(s.storage.get(askV2Key)), { words: "Tab 2 newer question" },
+      "stale ask send never clears another tab's newer v2 draft");
+  });
 });
 
 test("earlier correction recovery reads drafts on demand and shows one at a time", async () => {
@@ -17882,7 +18135,157 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
     React.act(() => dialog.querySelector('button[aria-label="Close Earlier correction drafts"]').click());
     assert.ok(document.querySelector("dialog[open]") === null, "closing draft recovery dismisses its open dialog");
     assert.equal(localStorage.length, 15, "closing recovery keeps every saved draft");
+
+    // Structured v2 drafts decode cleanly, malformed v2 entries are skipped,
+    // and legacy JSON-looking plaintext renders verbatim without reading before open.
+    const { correctionDraftKey } = bundleChannelModule("src/domain/corrections.ts", new Map(), runtime);
+    const { designNoteStorageKey } = bundleChannelModule("src/domain/design-note-storage.ts", new Map(), runtime);
+    localStorage.clear();
+    const readBeforeV2 = read;
+    const validV2Key = designNoteStorageKey("sample", correctionDraftKey("sample", "orders", { kind: "discover", revision: 1 }, ["scope"]));
+    const brokenV2Key = designNoteStorageKey("sample", correctionDraftKey("sample", "orders", { kind: "discover", revision: 1 }, ["outcome", 1]));
+    localStorage.setItem(validV2Key, JSON.stringify({ words: "Structured v2 draft words.", submission: "sub-99" }));
+    localStorage.setItem(brokenV2Key, "{broken-v2");
+    localStorage.setItem("highbay.sample.design-note:orders:literal-json", '{"words":"literal legacy json"}');
+    render("orders-v2");
+    render("orders");
+    assert.equal(read, readBeforeV2, "showing Earlier correction drafts for v2 entries reads no draft words");
+    React.act(() => host.querySelector("button").click());
+    const v2Dialog = document.querySelector("dialog[open]");
+    assert.ok(v2Dialog !== null);
+    assert.equal(v2Dialog.querySelector("blockquote").textContent, "Structured v2 draft words.");
+    const v2Picker = v2Dialog.querySelector('[role="combobox"]');
+    v2Picker.focus();
+    React.act(() => v2Picker.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    await React.act(() => nextTurn());
+    const v2Choices = [...document.querySelectorAll('[role="option"]')];
+    assert.equal(v2Choices.length, 2, "malformed v2 entry is skipped while valid v2 and legacy plaintext remain");
+    React.act(() => {
+      v2Choices[1].focus();
+      v2Choices[1].dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    assert.equal(v2Dialog.querySelector("blockquote").textContent, '{"words":"literal legacy json"}');
+    React.act(() => v2Dialog.querySelector('button[aria-label="Close Earlier correction drafts"]').click());
   } finally {
+    React.act(() => root.unmount());
+    window.close();
+    Object.assign(globalThis, previous);
+  }
+});
+
+test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard protects unsaved words", async () => {
+  const localRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = localRequire("jsdom");
+  const React = localRequire("react");
+  const { window } = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/", pretendToBeVisual: true });
+  const { document, localStorage } = window;
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+  const runtime = { window, document, IS_REACT_ACT_ENVIRONMENT: true };
+  for (const key of ["HTMLElement", "HTMLFormElement", "HTMLTextAreaElement", "Element", "Node", "DocumentFragment",
+    "CustomEvent", "Event", "KeyboardEvent", "StorageEvent", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame"]) {
+    runtime[key] = window[key];
+  }
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const copied = [];
+  let failCopy = false;
+  const navigator = { clipboard: { writeText: async (words) => {
+    if (failCopy) throw new Error("NotAllowedError");
+    copied.push(words);
+  } } };
+  const { RowRequest } = bundleChannelModule("src/ui/design-review.tsx", new Map(), { ...runtime, navigator });
+  const { designNoteSaveNotice } = bundleChannelModule("src/domain/design-note-storage.ts", new Map(), runtime);
+  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", new Map(), {
+    ...runtime, crypto: { randomUUID: () => "live-id-1" },
+  });
+  const host = document.getElementById("root");
+  const root = createRoot(host);
+  let companion;
+  let editorAvailability = "available";
+  const renderEditor = () => React.act(() => {
+    const note = companion.state.designNote;
+    root.render(note === null ? null : React.createElement(RowRequest, {
+      intent: "request",
+      words: note.words,
+      saving: companion.state.sendingDesignNote,
+      availability: editorAvailability,
+      error: note.error,
+      errorHint: note.errorHint,
+      saveNotice: designNoteSaveNotice(note),
+      closingUnsaved: note.closingUnsaved,
+      onWords: companion.draftDesignNote,
+      onCancel: companion.closeDesignNote,
+      onSend: () => void companion.sendDesignNote(),
+    }));
+  });
+  companion = createCompanionController({
+    draftScope: "sample", canAct: () => true, render: renderEditor, announceStatus() {},
+    agents: { openChannel() {}, rememberAcceptedMessage() {} },
+    refresh: async () => true,
+    request: async () => ({ ok: true, result: { update_id: "u-1", status: { state: "cancelled" } } }),
+  });
+  const onStorage = (event) => companion.designNoteStorageChanged(event.key);
+  window.addEventListener("storage", onStorage);
+  try {
+    companion.openDesignNote("orders", "Notify customers", {
+      kind: "proposal_feedback", mode: "request", revision: "a".repeat(64), target: ["scope"],
+    });
+    companion.draftDesignNote("Tab 1 unsaved wording");
+    await React.act(async () => companion.sendDesignNote());
+    assert.match(host.textContent, /withdrawn in History\. Choose Send change request again/i,
+      "when Send is visible and available, withdrawn status includes the Send instruction");
+    editorAvailability = "unavailable";
+    renderEditor();
+    assert.match(host.textContent, /withdrawn in History\./i);
+    assert.doesNotMatch(host.textContent, /Choose Send change request again/i,
+      "unavailable editor keeps factual status without instructing an unavailable Send");
+    editorAvailability = "available";
+    renderEditor();
+
+    const v2Key = companion.state.designNote.key;
+    localStorage.setItem(v2Key, JSON.stringify({ words: "Tab 2 saved wording" }));
+    React.act(() => window.dispatchEvent(new window.StorageEvent("storage", { key: v2Key })));
+    assert.match(host.textContent, /changed elsewhere, so these words aren’t saved here/i);
+
+    const button = (label) => [...host.querySelectorAll("button")].find((el) => el.textContent.trim() === label);
+    React.act(() => button("Cancel").click());
+    assert.ok(button("Keep editing"), "Cancel opens inline DesignNoteCloseGuard");
+    assert.ok(button("Copy unsent text"));
+    assert.ok(button("Close without saving"));
+    assert.equal(button("Send change request"), undefined, "guard replaces primary Send/Cancel row cleanly");
+    assert.equal(button("Cancel"), undefined);
+    assert.equal(host.textContent.match(/aren’t saved/gi)?.length, 1, "guard hides duplicate saveNotice line");
+    assert.match(host.textContent, /withdrawn in History\./i, "unedited withdrawn status remains calm context during close guard");
+    assert.doesNotMatch(host.textContent, /Choose Send change request again/i, "close guard omits Send instruction while Send is hidden");
+    assert.equal(host.querySelector('[role="alert"]'), null, "close guard demotes red alert so close choice stays focused");
+    assert.equal(document.activeElement, button("Keep editing"), "focus moves to Keep editing when Cancel unmounts");
+
+    failCopy = true;
+    await React.act(async () => button("Copy unsent text").click());
+    assert.match(host.textContent, /Couldn’t copy\. Select and copy the text above\./);
+    failCopy = false;
+    await React.act(async () => button("Copy unsent text").click());
+    assert.deepEqual(copied, ["Tab 1 unsaved wording"]);
+    assert.match(host.textContent, /Copied\./);
+
+    React.act(() => button("Keep editing").click());
+    assert.equal(document.activeElement, host.querySelector("textarea"), "Keep editing returns focus to textarea");
+    assert.equal(host.querySelector("textarea").value, "Tab 1 unsaved wording");
+    assert.ok(button("Send change request"));
+    assert.match(host.textContent, /Choose Send change request again/i, "Keep editing restores Send instruction beside Send");
+
+    // Editing text clears the earlier withdrawal notice so it never describes new words.
+    companion.draftDesignNote("Tab 1 edited wording");
+    assert.doesNotMatch(host.textContent, /withdrawn in History/i, "editing words clears stale earlier-submission notice");
+
+    React.act(() => host.querySelector("form").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+    assert.ok(button("Close without saving"), "Escape triggers the same unsaved close guard");
+    React.act(() => button("Close without saving").click());
+    assert.equal(host.querySelector("form"), null, "Close without saving dismisses editor");
+    assert.deepEqual(JSON.parse(localStorage.getItem(v2Key)), { words: "Tab 2 saved wording" },
+      "closing without saving leaves Tab 2's stored draft untouched");
+  } finally {
+    window.removeEventListener("storage", onStorage);
     React.act(() => root.unmount());
     window.close();
     Object.assign(globalThis, previous);
@@ -28581,6 +28984,17 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           await renderAsk("unavailable");
           assert.equal(btnNamed(dom.window.document.getElementById("workspace-design-note"), "Send to Architect").disabled, true,
             "lasting unavailability disables Send to Architect natively");
+          noteCompanion.state.designNote = {
+            key: "highbay.orders.v2:design-note:orders",
+            changeID: "chg-1", revision: "rev-1", subject: "Orders service",
+            context: { kind: "inspection", position: { kind: "document", path: "docs/orders.md" } },
+            words: "Why split retries?", error: null, saveProblem: "changed", closingUnsaved: true,
+          };
+          await renderAsk("available");
+          const guardedDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.equal(btnNamed(guardedDlg, "Send to Architect"), undefined, "unsaved close guard hides modal footer Send");
+          assert.ok(btnNamed(guardedDlg, "Keep editing"), "Ask the Architect modal renders DesignNoteCloseGuard");
+          assert.ok(btnNamed(guardedDlg, "Close without saving"));
 
           // 6. Models sheet pauses server-immediate controls without dropping
           //    focus, keeps local model drafts editable with explicit Save
