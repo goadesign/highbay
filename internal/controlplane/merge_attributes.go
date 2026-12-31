@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
 // repositoryAttributeFiles selects nested attribute paths without excluding
@@ -31,7 +33,10 @@ func checkWorktreeAttributes(ctx context.Context, repo string) (retErr error) {
 		return err
 	}
 	if name, _, _ := strings.Cut(others, "\x00"); name != "" {
-		return refuseMergeAttributes(fmt.Sprintf("the worktree's untracked %q", name))
+		return genhighbay.MakeMergeConflict(fmt.Errorf(
+			"Git can read the untracked attributes file %q. Highbay allows only tracked attributes files with supported GitHub Linguist labels.",
+			name,
+		))
 	}
 	index, err := runMergeGit(ctx, repo, os.DevNull, "", "ls-files", "--stage", "-z", "--", repositoryAttributeFiles)
 	if err != nil || index == "" {
@@ -47,18 +52,18 @@ func checkWorktreeAttributes(ctx context.Context, repo string) (retErr error) {
 		fields := strings.Fields(meta)
 		source := fmt.Sprintf("the index's %q", name)
 		if len(fields) != 3 || name == "" || fields[2] != "0" || !commitIDPattern.MatchString(fields[1]) {
-			return refuseMergeAttributes(source)
+			return refuseRepositoryAttributes(source)
 		}
 		entry := committedTreeEntry{mode: fields[0], oid: fields[1]}
 		if !entry.regular() {
-			return refuseMergeAttributes(source)
+			return refuseRepositoryAttributes(source)
 		}
 		data, err := runGitRead(ctx, repo, "cat-file", "blob", entry.oid)
 		if err != nil {
 			return err
 		}
 		if !metadataAttributes(string(data)) {
-			return refuseMergeAttributes(source)
+			return refuseRepositoryAttributes(source)
 		}
 		if err := checkLiveAttributes(root, name); err != nil {
 			return err
@@ -79,7 +84,7 @@ func checkLiveAttributes(root *os.Root, name string) (retErr error) {
 	}
 	refusal := fmt.Sprintf("the worktree's %q", name)
 	if !info.Mode().IsRegular() {
-		return refuseMergeAttributes(refusal)
+		return refuseRepositoryAttributes(refusal)
 	}
 	file, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
@@ -91,14 +96,14 @@ func checkLiveAttributes(root *os.Root, name string) (retErr error) {
 		return err
 	}
 	if !os.SameFile(info, opened) || !opened.Mode().IsRegular() {
-		return refuseMergeAttributes(refusal)
+		return refuseRepositoryAttributes(refusal)
 	}
 	data, err := io.ReadAll(io.LimitReader(file, gitReadMaxOutput+1))
 	if err != nil {
 		return err
 	}
 	if len(data) > gitReadMaxOutput || !metadataAttributes(string(data)) {
-		return refuseMergeAttributes(refusal)
+		return refuseRepositoryAttributes(refusal)
 	}
 	return nil
 }
@@ -125,11 +130,20 @@ func checkCommitAttributes(ctx context.Context, repo string, commits []string) e
 				return err
 			}
 			if !regular || !metadataAttributes(string(data)) {
-				return refuseMergeAttributes(fmt.Sprintf("%q in commit %s", name, commit))
+				return refuseRepositoryAttributes(fmt.Sprintf("%q in commit %s", name, commit))
 			}
 		}
 	}
 	return nil
+}
+
+// refuseRepositoryAttributes identifies the copy Git can read and describes
+// the tracked attribute files Highbay accepts without returning their contents.
+func refuseRepositoryAttributes(source string) error {
+	return genhighbay.MakeMergeConflict(fmt.Errorf(
+		"Highbay could not verify %s. It requires a resolved, regular attributes file with only supported GitHub Linguist labels.",
+		source,
+	))
 }
 
 // metadataAttributes accepts only a subset of Git's attribute syntax. Git

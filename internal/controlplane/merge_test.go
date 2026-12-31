@@ -250,10 +250,10 @@ func TestMergeChangeRefusesUnsafeOrStaleInputs(t *testing.T) {
 			f.cp.workspaceMu.Lock()
 			t.Cleanup(f.cp.workspaceMu.Unlock)
 		}},
-		{name: "worktree hooks", refusal: "merge_conflict", message: "hooks from the project working tree", change: func(t *testing.T, f *mergeFixture) {
+		{name: "worktree hooks", refusal: "merge_conflict", message: "hooks outside this working tree", change: func(t *testing.T, f *mergeFixture) {
 			productionBuildGit(t, f.repo, "config", "core.hooksPath", ".githooks")
 		}},
-		{name: "hook symlink into worktree", refusal: "merge_conflict", message: "hooks from the project working tree", change: func(t *testing.T, f *mergeFixture) {
+		{name: "hook symlink into worktree", refusal: "merge_conflict", message: "including their symlink targets", change: func(t *testing.T, f *mergeFixture) {
 			hooks := t.TempDir()
 			productionBuildGit(t, f.repo, "config", "core.hooksPath", hooks)
 			require.NoError(t, os.Symlink(filepath.Join(f.repo, "candidate.txt"), filepath.Join(hooks, "post-merge")))
@@ -314,20 +314,22 @@ func TestMergeChangeChecksLiveApprovalAndPublication(t *testing.T) {
 
 func TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree(t *testing.T) {
 	for _, tc := range []struct {
-		name, detail string
+		name, detail, requirement string
 	}{
-		{name: "info attributes", detail: "local info/attributes"},
-		{name: "ignored live attributes", detail: "nested/.gitattributes"},
-		{name: "modified live attributes", detail: "worktree's \"nested/.gitattributes\""},
-		{name: "staged attributes", detail: "index's \"nested/.gitattributes\""},
-		{name: "candidate attributes", detail: "nested/.gitattributes"},
-		{name: "opaque candidate attributes", detail: "nested/.gitattributes"},
-		{name: "suite attributes", detail: "nested/.gitattributes"},
-		{name: "global attributes", detail: "global Git attributes file"},
-		{name: "default merge driver", detail: "merge.fixture.driver"},
-		{name: "command hook", detail: "hook.fixture.command"},
-		{name: "worktree config include", detail: "configuration from the project working tree"},
-		{name: "worktree global config", detail: "configuration from the project working tree"},
+		{name: "info attributes", detail: "local info/attributes", requirement: "even if it is empty"},
+		{name: "ignored live attributes", detail: "nested/.gitattributes", requirement: "untracked"},
+		{name: "modified live attributes", detail: "worktree's \"nested/.gitattributes\"", requirement: "GitHub Linguist labels"},
+		{name: "staged attributes", detail: "index's \"nested/.gitattributes\"", requirement: "GitHub Linguist labels"},
+		{name: "candidate attributes", detail: "nested/.gitattributes", requirement: "GitHub Linguist labels"},
+		{name: "opaque candidate attributes", detail: "nested/.gitattributes", requirement: "GitHub Linguist labels"},
+		{name: "suite attributes", detail: "nested/.gitattributes", requirement: "GitHub Linguist labels"},
+		{name: "global attributes", detail: "global Git attributes file", requirement: "even if it is empty"},
+		{name: "ambiguous global attributes", detail: "global Git attributes file", requirement: "one unambiguous location"},
+		{name: "worktree global attributes", detail: "global Git attributes file", requirement: "a checkout can change it"},
+		{name: "default merge driver", detail: "merge.fixture.driver", requirement: "Git's built-in default merge behavior"},
+		{name: "command hook", detail: "hook.fixture.command", requirement: "installed Git hooks"},
+		{name: "worktree config include", detail: "configuration from the project working tree", requirement: "paths that lead to it"},
+		{name: "worktree global config", detail: "configuration from the project working tree", requirement: "paths that lead to it"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newMergeFixture(t, "written", "conflict")
@@ -359,6 +361,10 @@ func TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree(t *testi
 				path := filepath.Join(t.TempDir(), "attributes")
 				require.NoError(t, os.WriteFile(path, []byte(attrs), 0o600))
 				productionBuildGit(t, f.repo, "config", "core.attributesFile", path)
+			case "ambiguous global attributes":
+				productionBuildGit(t, f.repo, "config", "core.attributesFile", filepath.Join(t.TempDir(), "attributes\nrules"))
+			case "worktree global attributes":
+				productionBuildGit(t, f.repo, "config", "core.attributesFile", filepath.Join(f.repo, "attributes"))
 			case "default merge driver":
 				productionBuildGit(t, f.repo, "config", "merge.default", "fixture")
 			case "command hook":
@@ -379,7 +385,7 @@ func TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree(t *testi
 
 			result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 			requireMergeRefusal(t, err, "merge_conflict", tc.detail)
-			assert.Contains(t, err.Error(), "before trying again")
+			assert.Contains(t, err.Error(), tc.requirement)
 			assert.NotContains(t, err.Error(), "manually")
 			assert.NotContains(t, err.Error(), marker)
 			assert.Nil(t, result)

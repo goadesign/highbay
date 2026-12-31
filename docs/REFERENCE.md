@@ -6049,10 +6049,10 @@ labels CSS files on GitHub. The supported keys are `linguist-detectable`,
 `linguist-vendored`. Highbay checks each copy in the working tree, the index,
 and the commits involved in the operation.
 
-Highbay refuses other attribute rules, untracked attribute files, and rules
-from local, global, or system attribute files. Server merge also refuses a
-custom default merge driver, command hooks, and Git configuration stored in or
-included from the working tree. These settings can run content handlers while
+Highbay refuses other attribute rules and untracked attribute files. It also
+refuses local, global, or system attribute files, even if empty. Server merge
+refuses a custom default merge driver, command hooks, and Git configuration
+stored in or included from the working tree. These settings can run content handlers while
 Git reads or merges the candidate. Unused filter or driver definitions,
 external configuration includes, installed filesystem hooks, and commit
 signing remain supported. A refusal leaves the branch and tracked files

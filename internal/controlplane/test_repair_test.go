@@ -919,10 +919,11 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, ready.TestRepair.Message, "an unrelated error from the earlier review is not a Git refusal")
 	attributes := filepath.Join(repo, ".git", "info", "attributes")
-	require.NoError(t, os.WriteFile(attributes, []byte("*.go -text\n"), 0o600))
+	require.NoError(t, os.WriteFile(attributes, nil, 0o600))
 	refusal := postRepositoryApproval(t, cp, user, genhighbayhttp.ApproveTestRepairHighbayPath(string(approval.RepairID)),
 		string(approval.CandidateCommit), approval.CheckOpID)
 	assert.Contains(t, refusal.Message, "Git's local info/attributes file")
+	assert.Contains(t, refusal.Message, "even if it is empty")
 	assert.NotContains(t, refusal.Message, "manually")
 	refused, err := cp.GetWorkspace(user)
 	require.NoError(t, err)

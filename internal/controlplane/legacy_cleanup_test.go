@@ -594,7 +594,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	adoptionTestGit(t, repo, "config", "--local", "core.hooksPath", ".githooks")
 	refusal := postRepositoryApproval(t, cp, user, genhighbayhttp.ApproveLegacyCleanupHighbayPath(string(approval.CleanupID)),
 		string(approval.CandidateCommit), approval.CheckOpID)
-	assert.Contains(t, refusal.Message, "hooks from the project working tree")
+	assert.Contains(t, refusal.Message, "hooks outside this working tree")
 	assert.NotContains(t, refusal.Message, "manually")
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)

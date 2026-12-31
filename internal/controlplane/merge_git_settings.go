@@ -91,7 +91,9 @@ func checkMergeConfig(ctx context.Context, repo, commonDir string, localPaths []
 		return err
 	}
 	if key, _, _ := strings.Cut(hooks, "\x00"); key != "" {
-		return genhighbay.MakeMergeConflict(fmt.Errorf("Git has a command hook configured by %q. Review that hook before trying again.", key))
+		return genhighbay.MakeMergeConflict(fmt.Errorf(
+			"Git can run the command hook configured by %q. Highbay requires installed Git hooks outside the working tree.", key,
+		))
 	}
 	includes, err := readMergeConfig(ctx, repo, "--show-origin", "--type=path", "--get-regexp",
 		`^(include\.path|includeif\..*\.path)$`)
@@ -146,7 +148,10 @@ func checkMergeConfigLocation(repo, commonDir, path string) error {
 		return err
 	}
 	if inside {
-		return genhighbay.MakeMergeConflict(errors.New("Git reads configuration from the project working tree. Review where the configuration is stored before trying again."))
+		return genhighbay.MakeMergeConflict(errors.New(
+			"Git reads configuration from the project working tree, where a checkout can replace it. " +
+				"Highbay requires that configuration and the paths that lead to it to be outside the working tree.",
+		))
 	}
 	return nil
 }
@@ -186,7 +191,10 @@ func checkMergeAttributes(ctx context.Context, repo, commonDir, infoPath string,
 			continue
 		}
 		if strings.Contains(name, "\n") {
-			return refuseMergeAttributes(source.label + " with an ambiguous path")
+			return genhighbay.MakeMergeConflict(fmt.Errorf(
+				"Git reported an ambiguous path for %s. Highbay requires one unambiguous location where Git finds no attributes file.",
+				source.label,
+			))
 		}
 		if !filepath.IsAbs(name) {
 			name = repo + string(filepath.Separator) + name
@@ -196,7 +204,10 @@ func checkMergeAttributes(ctx context.Context, repo, commonDir, infoPath string,
 			return err
 		}
 		if owned {
-			return refuseMergeAttributes(source.label + " inside the worktree")
+			return genhighbay.MakeMergeConflict(fmt.Errorf(
+				"Git looks for %s inside the working tree, where a checkout can change it. "+
+					"Highbay requires a location outside the working tree where Git finds no attributes file.", source.label,
+			))
 		}
 		if err := checkMergeAttributesFile(name, source.label); err != nil {
 			return err
@@ -222,7 +233,10 @@ func checkMergeAttributesFile(path, description string) error {
 	if err != nil {
 		return err
 	}
-	return refuseMergeAttributes(description)
+	return genhighbay.MakeMergeConflict(fmt.Errorf(
+		"Highbay cannot check out safely with %s present, even if it is empty. Keep any rules your project requires.",
+		description,
+	))
 }
 
 // checkDefaultMergeDriver handles the sole external driver selection that
@@ -237,13 +251,10 @@ func checkDefaultMergeDriver(ctx context.Context, repo string) error {
 	if err != nil || command == "" {
 		return err
 	}
-	return genhighbay.MakeMergeConflict(fmt.Errorf("Git's merge.default selects the custom driver configured by %q. Review that driver before trying again.", key))
-}
-
-// refuseMergeAttributes identifies the source Git may read instead of
-// returning its configuration contents to the browser.
-func refuseMergeAttributes(source string) error {
-	return genhighbay.MakeMergeConflict(fmt.Errorf("Git can read attribute rules from %s. Review those rules before trying again.", source))
+	return genhighbay.MakeMergeConflict(fmt.Errorf(
+		"Git's merge.default selects the custom driver configured by %q. Highbay requires Git's built-in default merge behavior.",
+		key,
+	))
 }
 
 // mergeHooksPath permits hooks owned by the local Git installation and refuses
@@ -290,7 +301,10 @@ func checkMergeHookPath(repo, commonDir, path string) error {
 		return err
 	}
 	if owned {
-		return genhighbay.MakeMergeConflict(errors.New("Git is configured to load hooks from the project working tree. Review the hooks path before trying again."))
+		return genhighbay.MakeMergeConflict(errors.New(
+			"Highbay requires Git hooks outside this working tree, including their symlink targets. " +
+				"A checkout can replace hooks stored here.",
+		))
 	}
 	return nil
 }
