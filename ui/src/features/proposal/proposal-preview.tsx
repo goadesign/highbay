@@ -38,16 +38,19 @@ export function ProposalPreview({
   detailPane?: React.ReactNode;
 }) {
   const [picked, setPicked] = useState<{ flowKey: string; exampleKey?: string } | undefined>(() => {
+    const href = returningProposalLink(readingKey);
+    if (href !== undefined) {
+      const destination = addressFromURL(new URL(href).search);
+      const walk = destination.kind === "change" ? destination.proposal?.walk : undefined;
+      if (walk?.kind === "flow") {
+        return { flowKey: walk.flowKey, exampleKey: walk.path?.kind === "example" ? walk.path.key : undefined };
+      }
+    }
     for (const item of flows) {
       const openExample = item.examples.find((entry) => correction?.isOpen(["example", item.key, entry.key]));
       if (openExample !== undefined) return { flowKey: item.key, exampleKey: openExample.key };
     }
-    const href = returningProposalLink(readingKey);
-    if (href === undefined) return undefined;
-    const destination = addressFromURL(new URL(href).search);
-    const walk = destination.kind === "change" ? destination.proposal?.walk : undefined;
-    if (walk?.kind !== "flow") return undefined;
-    return { flowKey: walk.flowKey, exampleKey: walk.path?.kind === "example" ? walk.path.key : undefined };
+    return undefined;
   });
   const [showUnchanged, setShowUnchanged] = useState(false);
   const changed = new Set(flows.map(({ key }) => key));

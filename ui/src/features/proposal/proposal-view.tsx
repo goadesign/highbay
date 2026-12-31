@@ -2,7 +2,7 @@
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
 import React, { useCallback, useContext, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
 import {
-  Button, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
+  Button, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, isReturningToDesignReading, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceReloadContext, WorkspaceStage,
   renderMessageMarkdown, useNarrowViewport, workspaceWriteAvailability,
   type QuestionDraft,
@@ -138,13 +138,14 @@ export function ProposalView({
   // toggles its kind; the rail pane replaces the rail's own content. The
   // review record is not local state: reviewOpen is lifted to the stage body
   // so the same record stays open over Architecture after a tab switch.
+  const readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision });
   const hasOpenAssumptionNote = activeNote !== null && activeNote.changeID === changeID &&
     activeNote.context.kind === "proposal_feedback" && activeNote.context.revision === revision.request_revision &&
     activeNote.context.target[0] === "assumption";
   const [openDetail, setDetail] = useState<{
     kind: "request" | "answers" | "assumptions" | "checks";
     opener?: HTMLButtonElement;
-  } | undefined>(() => (hasOpenAssumptionNote ? { kind: "assumptions" } : undefined));
+  } | undefined>(() => (hasOpenAssumptionNote && !isReturningToDesignReading(readingKey) ? { kind: "assumptions" } : undefined));
   const effectiveDetail = openDetail ?? (hasOpenAssumptionNote && activeNote.closeGuard !== undefined
     ? { kind: "assumptions" as const } : undefined);
   const detail = effectiveDetail?.kind;
@@ -807,7 +808,6 @@ export function ProposalView({
     {agreementBlock}
     {feedback}
   </>;
-  const readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision });
 
   // Unified Design Studio header shared across walk-ready and in-progress states.
   // Show the submitted request among the reading tools when the diagram

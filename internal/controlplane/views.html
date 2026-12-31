@@ -152181,15 +152181,16 @@ architectWork,
 detailPane
 }) {
 let [picked, setPicked] = (0, import_react105.useState)(() => {
+let href = returningProposalLink(readingKey);
+if (href !== void 0) {
+let destination = addressFromURL(new URL(href).search), walk = destination.kind === "change" ? destination.proposal?.walk : void 0;
+if (walk?.kind === "flow")
+return { flowKey: walk.flowKey, exampleKey: walk.path?.kind === "example" ? walk.path.key : void 0 };
+}
 for (let item of flows) {
 let openExample = item.examples.find((entry) => correction?.isOpen(["example", item.key, entry.key]));
 if (openExample !== void 0) return { flowKey: item.key, exampleKey: openExample.key };
 }
-let href = returningProposalLink(readingKey);
-if (href === void 0) return;
-let destination = addressFromURL(new URL(href).search), walk = destination.kind === "change" ? destination.proposal?.walk : void 0;
-if (walk?.kind === "flow")
-return { flowKey: walk.flowKey, exampleKey: walk.path?.kind === "example" ? walk.path.key : void 0 };
 }), [showUnchanged, setShowUnchanged] = (0, import_react105.useState)(!1), changed = new Set(flows.map(({ key }) => key)), unchanged = snapshot.flows.filter(({ key }) => !changed.has(key)), caseFlows = flows.filter((item) => item.examples.length > 0), flowName = (flow) => [flow.title, qualifiers.get(flow)].filter(Boolean).join(" \xB7 "), caseSections = [
 { title: "Cases to check", flows: caseFlows.filter((flow) => flow.complete) },
 {
@@ -153115,7 +153116,7 @@ onSendNote,
 onDismissNoteAttempt,
 onCancelUnbackedNote
 }) {
-let disabled = availability !== "available", requiresReload = (0, import_react108.useContext)(WorkspaceReloadContext) !== void 0, writes = workspaceWriteAvailability(availability, requiresReload), [declining, setDeclining] = (0, import_react108.useState)(!1), hasOpenAssumptionNote = activeNote !== null && activeNote.changeID === changeID && activeNote.context.kind === "proposal_feedback" && activeNote.context.revision === revision.request_revision && activeNote.context.target[0] === "assumption", [openDetail, setDetail] = (0, import_react108.useState)(() => hasOpenAssumptionNote ? { kind: "assumptions" } : void 0), effectiveDetail = openDetail ?? (hasOpenAssumptionNote && activeNote.closeGuard !== void 0 ? { kind: "assumptions" } : void 0), detail = effectiveDetail?.kind, reviewOpener = (0, import_react108.useRef)(null), showDetail = (kind, opener) => {
+let disabled = availability !== "available", requiresReload = (0, import_react108.useContext)(WorkspaceReloadContext) !== void 0, writes = workspaceWriteAvailability(availability, requiresReload), [declining, setDeclining] = (0, import_react108.useState)(!1), readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision }), hasOpenAssumptionNote = activeNote !== null && activeNote.changeID === changeID && activeNote.context.kind === "proposal_feedback" && activeNote.context.revision === revision.request_revision && activeNote.context.target[0] === "assumption", [openDetail, setDetail] = (0, import_react108.useState)(() => hasOpenAssumptionNote && !isReturningToDesignReading(readingKey) ? { kind: "assumptions" } : void 0), effectiveDetail = openDetail ?? (hasOpenAssumptionNote && activeNote.closeGuard !== void 0 ? { kind: "assumptions" } : void 0), detail = effectiveDetail?.kind, reviewOpener = (0, import_react108.useRef)(null), showDetail = (kind, opener) => {
 reviewOpen && onToggleReview(), setDetail({ kind, opener });
 }, toggleDetail = (kind, opener) => {
 detail === kind ? setDetail(void 0) : showDetail(kind, opener);
@@ -153695,7 +153696,7 @@ canDecline ? /* @__PURE__ */ (0, import_jsx_runtime140.jsx)(Button, { variant: "
 revision.revision_note === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime140.jsx)("p", { className: "proposal-revision-note", children: revision.revision_note }),
 agreementBlock,
 feedback
-] }), readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision }), showPreview = readyToWalk && savedReceipt === null && stagedQuestion === void 0, studioHeader = /* @__PURE__ */ (0, import_jsx_runtime140.jsx)(
+] }), showPreview = readyToWalk && savedReceipt === null && stagedQuestion === void 0, studioHeader = /* @__PURE__ */ (0, import_jsx_runtime140.jsx)(
 DesignStudioHeader,
 {
 title: revision.summary,
