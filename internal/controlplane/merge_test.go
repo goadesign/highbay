@@ -250,10 +250,10 @@ func TestMergeChangeRefusesUnsafeOrStaleInputs(t *testing.T) {
 			f.cp.workspaceMu.Lock()
 			t.Cleanup(f.cp.workspaceMu.Unlock)
 		}},
-		{name: "worktree hooks", refusal: "merge_conflict", message: "tracked working tree", change: func(t *testing.T, f *mergeFixture) {
+		{name: "worktree hooks", refusal: "merge_conflict", message: "hooks from the project working tree", change: func(t *testing.T, f *mergeFixture) {
 			productionBuildGit(t, f.repo, "config", "core.hooksPath", ".githooks")
 		}},
-		{name: "hook symlink into worktree", refusal: "merge_conflict", message: "tracked working tree", change: func(t *testing.T, f *mergeFixture) {
+		{name: "hook symlink into worktree", refusal: "merge_conflict", message: "hooks from the project working tree", change: func(t *testing.T, f *mergeFixture) {
 			hooks := t.TempDir()
 			productionBuildGit(t, f.repo, "config", "core.hooksPath", hooks)
 			require.NoError(t, os.Symlink(filepath.Join(f.repo, "candidate.txt"), filepath.Join(hooks, "post-merge")))
@@ -379,7 +379,8 @@ func TestMergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree(t *testi
 
 			result, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 			requireMergeRefusal(t, err, "merge_conflict", tc.detail)
-			assert.Contains(t, err.Error(), "merge the approved commits manually")
+			assert.Contains(t, err.Error(), "before trying again")
+			assert.NotContains(t, err.Error(), "manually")
 			assert.NotContains(t, err.Error(), marker)
 			assert.Nil(t, result)
 			assert.Empty(t, f.team.stopped)

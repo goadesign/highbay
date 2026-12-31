@@ -62,7 +62,7 @@ func checkMergeConfig(ctx context.Context, repo, commonDir string, localPaths []
 		return err
 	}
 	if key, _, _ := strings.Cut(hooks, "\x00"); key != "" {
-		return genhighbay.MakeMergeConflict(fmt.Errorf("Git has a command hook configured by %q. Review the hook and merge the approved commits manually.", key))
+		return genhighbay.MakeMergeConflict(fmt.Errorf("Git has a command hook configured by %q. Review that hook before trying again.", key))
 	}
 	includes, err := readMergeConfig(ctx, repo, "--show-origin", "--type=path", "--get-regexp",
 		`^(include\.path|includeif\..*\.path)$`)
@@ -117,7 +117,7 @@ func checkMergeConfigLocation(repo, commonDir, path string) error {
 		return err
 	}
 	if inside {
-		return genhighbay.MakeMergeConflict(errors.New("Git reads configuration from the project working tree. Review the configuration and merge the approved commits manually."))
+		return genhighbay.MakeMergeConflict(errors.New("Git reads configuration from the project working tree. Review where the configuration is stored before trying again."))
 	}
 	return nil
 }
@@ -181,7 +181,7 @@ func checkMergeAttributes(ctx context.Context, repo, commonDir, infoPath string,
 }
 
 // checkMergeAttributesFile permits an absent file or Git's explicit no-rules
-// file. Other attribute sources require a manual merge.
+// file. Highbay refuses publication with any other file at this source.
 func checkMergeAttributesFile(path, description string) error {
 	if path == "" || path == os.DevNull {
 		return nil
@@ -208,13 +208,13 @@ func checkDefaultMergeDriver(ctx context.Context, repo string) error {
 	if err != nil || command == "" {
 		return err
 	}
-	return genhighbay.MakeMergeConflict(fmt.Errorf("Git's merge.default selects the custom driver configured by %q. Review the driver and merge the approved commits manually.", key))
+	return genhighbay.MakeMergeConflict(fmt.Errorf("Git's merge.default selects the custom driver configured by %q. Review that driver before trying again.", key))
 }
 
 // refuseMergeAttributes identifies the source Git may read instead of
 // returning its configuration contents to the browser.
 func refuseMergeAttributes(source string) error {
-	return genhighbay.MakeMergeConflict(fmt.Errorf("Git can read attribute rules from %s. Review the attributes and merge the approved commits manually.", source))
+	return genhighbay.MakeMergeConflict(fmt.Errorf("Git can read attribute rules from %s. Review those rules before trying again.", source))
 }
 
 // mergeHooksPath permits hooks owned by the local Git installation and refuses
@@ -261,7 +261,7 @@ func checkMergeHookPath(repo, commonDir, path string) error {
 		return err
 	}
 	if owned {
-		return genhighbay.MakeMergeConflict(errors.New("Git hooks for this merge are in the tracked working tree. Move the hooks outside the working tree or merge manually."))
+		return genhighbay.MakeMergeConflict(errors.New("Git is configured to load hooks from the project working tree. Review the hooks path before trying again."))
 	}
 	return nil
 }
