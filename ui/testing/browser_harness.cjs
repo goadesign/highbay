@@ -7430,6 +7430,53 @@ async function activateLogControl(tab, control) {
   }
 }
 
+// pressInAgents clicks one control of the Agents panel with real pointer input,
+// after the panel is in place. A control pressed while the panel slides in can
+// move before the release, and then the click goes to something else. name says
+// which control was missed, and the error says where each event landed.
+async function pressInAgents(tab, control, name) {
+  if ((await until(tab, `(${AGENTS_DOCK_SETTLED}) && Boolean(${control})`)).timed_out) {
+    throw new Error(`Agents did not settle open with ${name}.`);
+  }
+  const target = await evaluate(tab, `(() => {
+    const button = ${control};
+    if (!button || button.disabled || !(${AGENTS_DOCK_SETTLED})) return null;
+    button.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const bounds = button.getBoundingClientRect();
+    const x = bounds.left + bounds.width / 2;
+    const y = bounds.top + bounds.height / 2;
+    if (!button.contains(document.elementFromPoint(x, y))) return null;
+    // Record whether this button received each event without measuring layout
+    // or looking for a new button between the press and release.
+    const recording = new AbortController();
+    const seen = {};
+    for (const type of ['pointerdown', 'pointerup', 'click']) {
+      window.addEventListener(type, (event) => {
+        seen[type] = {
+          hit: event.target instanceof Node && button.contains(event.target),
+          connected: button.isConnected,
+        };
+      }, { capture: true, once: true, signal: recording.signal });
+    }
+    window.__agentsPress = { button, seen, stop: () => recording.abort() };
+    return { x, y };
+  })()`);
+  if (target === null) throw new Error(`A pointer cannot reach ${name} in the settled Agents panel.`);
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await tab.dt.send("Input.dispatchMouseEvent", { ...target, type, button: "left", clickCount: 1 }, tab.sessionId);
+  }
+  const landed = await evaluate(tab, `(() => {
+    const { button, seen, stop } = window.__agentsPress;
+    stop();
+    delete window.__agentsPress;
+    const bounds = button.getBoundingClientRect();
+    return { ...seen, top: bounds.top, bottom: bounds.bottom, settled: ${AGENTS_DOCK_SETTLED} };
+  })()`);
+  if (!landed.click?.hit) {
+    throw new Error(`The click on ${name} missed it: ${JSON.stringify({ pressedAt: target.y, ...landed })}`);
+  }
+}
+
 // checkExpandedTerminalKeyboard proves an expanded terminal shows its last
 // rows, that Ctrl+Shift+Escape leaves the terminal for All agents, and that
 // Tab and Shift+Tab reach only what is in view: the panel and the top bar.
@@ -10026,7 +10073,7 @@ async function checkFindingSourceResize(tab) {
     }
     await setViewport(tab, 823, 844);
     await checkPlace("sheet", "when it returned as a sheet after Agents covered it");
-    await activateLogControl(tab, "document.querySelector('#highbay-dock-close')");
+    await pressInAgents(tab, "document.querySelector('#highbay-dock-close')", "Collapse");
     await setViewport(tab, 824, 844);
     await checkPlace("side", "returning to the side after closing Agents");
     const scroll = await evaluate(tab, `(() => {
@@ -10157,45 +10204,7 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
   const terminalAction = `Array.from(document.querySelectorAll('#highbay-agents [data-activity-role] button'))
     .find((button) => button.textContent.trim() === 'Open terminal' &&
       button.closest('[data-activity-role]').textContent.includes('Test repair'))`;
-  // The button is mounted while the dock slides in. Take its pointer coordinates
-  // once it is in place, so both halves of the gesture use the same target.
-  if ((await until(tab, `(${AGENTS_DOCK_SETTLED}) && Boolean(${terminalAction})`)).timed_out) {
-    throw new Error("Activity did not settle open with the repair terminal action.");
-  }
-  const target = await evaluate(tab, `(() => {
-    window.__repairTerminalClick?.stop();
-    const button = ${terminalAction};
-    if (!button || button.disabled || !(${AGENTS_DOCK_SETTLED})) return null;
-    button.scrollIntoView({ block: 'center', behavior: 'instant' });
-    const bounds = button.getBoundingClientRect();
-    const x = bounds.left + bounds.width / 2;
-    const y = bounds.top + bounds.height / 2;
-    if (!button.contains(document.elementFromPoint(x, y))) return null;
-    // Record whether the original button received each event without measuring
-    // layout or looking for a new button between the press and release.
-    const cleanup = new AbortController();
-    const seen = {};
-    const stop = () => {
-      cleanup.abort();
-      delete window.__repairTerminalClick;
-    };
-    const onEvent = (event) => {
-      seen[event.type] = {
-        hit: event.target instanceof Node && (event.target === button || button.contains(event.target)),
-        connected: button.isConnected,
-      };
-    };
-    for (const type of ['pointerdown', 'pointerup', 'click']) {
-      window.addEventListener(type, onEvent, { capture: true, once: true, signal: cleanup.signal });
-    }
-    window.addEventListener('pagehide', stop, { once: true, signal: cleanup.signal });
-    window.__repairTerminalClick = { button, seen, stop };
-    return { x, y };
-  })()`);
-  if (target === null) throw new Error("A pointer cannot reach Open terminal in the settled Activity panel.");
-  for (const type of ["mousePressed", "mouseReleased"]) {
-    await tab.dt.send("Input.dispatchMouseEvent", { ...target, type, button: "left", clickCount: 1 }, tab.sessionId);
-  }
+  await pressInAgents(tab, terminalAction, "Open terminal");
   const liveTerminal = `document.querySelector('#highbay-agents[data-terminal][data-state="open"] .xterm-helper-textarea')`;
   const state = `(() => {
     const saved = window.__coveredStartingFile;
@@ -10220,24 +10229,14 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
       const focus = document.activeElement;
       const focusArea = focus === null ? 'none' : focus === input ? 'terminal input' :
         dock?.contains(focus) ? 'Agents' : pane?.contains(focus) ? 'checked source' : 'elsewhere';
-      const click = window.__repairTerminalClick;
-      const activation = click === undefined ? null : {
-        down: click.seen.pointerdown ?? null,
-        up: click.seen.pointerup ?? null,
-        click: click.seen.click ?? null,
-        connected: click.button.isConnected,
-        sameButton: (${terminalAction}) === click.button,
-        disabled: Boolean(click.button.disabled),
-      };
-      click?.stop();
       return { width: innerWidth, height: innerHeight, dockState: dock?.dataset.state ?? 'absent',
         dockTab: dock?.dataset.tab ?? null, terminalSelected: dock?.hasAttribute('data-terminal') === true,
         terminalMounted: Boolean(dock?.querySelector('.workspace-terminal')), terminalInput: Boolean(input),
-        sourcePresent: Boolean(pane), sourceVisible: ${sourceVisible}, focus: focusArea, activation };
+        sourcePresent: Boolean(pane), sourceVisible: ${sourceVisible}, focus: focusArea };
     })()`);
     throw new Error("The desktop repair terminal and checked source did not appear together: " + JSON.stringify(observed));
   }
-  const besideTerminal = await evaluate(tab, `(window.__repairTerminalClick?.stop(), ${state})`);
+  const besideTerminal = await evaluate(tab, state);
 
   await setViewport(tab, 390, 844, true);
   if ((await until(tab, `Boolean(${liveTerminal}) && document.querySelector('#highbay-agents').offsetHeight >= innerHeight * 0.95`)).timed_out) {
@@ -10316,7 +10315,7 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
   }
   // Open Agents next to the desktop reader, then close it at phone width.
   const collapse = `document.querySelector('#highbay-dock-close')`;
-  await activateLogControl(tab, collapse);
+  await pressInAgents(tab, collapse, "Collapse");
   if ((await until(tab, `document.activeElement === (${agents}) && ${atReadingPlace} &&
     !document.querySelector('#highbay-agents[data-state="closing"]')`)).timed_out) {
     throw new Error("The desktop dock did not return focus to Agents.");
@@ -10327,7 +10326,7 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
   if ((await until(tab, `${readerWaiting} && ${visibleAgentFocus}`)).timed_out) {
     throw new Error("The open phone Activity panel did not keep its focused surface.");
   }
-  await activateLogControl(tab, collapse);
+  await pressInAgents(tab, collapse, "Collapse");
   if ((await until(tab, `${atReadingPlace} && ${readerFocused} && !document.querySelector('#highbay-agents[data-state="closing"]')`)).timed_out) {
     throw new Error("Closing phone Agents did not restore the checked file and focus: " + JSON.stringify(await evaluate(tab, state)));
   }
