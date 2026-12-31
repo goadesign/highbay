@@ -4685,26 +4685,28 @@ Highbay creates a child folder named for the service. A named child must match
 and `prompt.txt`, keeping an existing `README.md` outside the starter commit),
 and unrelated symlinks. In a Git repository with no commits, in-place mode
 adds the starter as the first commit on the current branch and keeps the
-repository's Git settings. Keep existing notes untracked, or commit them
-before you start. Unstage any staged files you want to keep untracked. If a
-starter file would replace an existing path, Highbay reports the path before
-creating the commit. In a clean documentation-only repository with commits,
-in-place mode keeps its history and adds the starter commit on top. Before
-saving pending starter work, Highbay checks
-[repository attribute rules](#repository-attribute-rules) on the
-prepared commits. If an attribute source (such as local `info/attributes`, a
-global or system attributes file, or an untracked `.gitattributes`) blocks
-checkout at that point, `init_project` refuses with `conflict` (`409`) without
-updating the branch or saving pending state, so it is safe to review the
-reported source and call `init_project` again. If a blocking attribute source
-appears after pending starter state is saved, `init_project` refuses with
-`conflict` (`409`), states whether the branch updated, and keeps the pending
-record: repeat `init_project` calls report that pending setup, and when the
-branch and working tree are unchanged, restarting Highbay finishes setup once
-the blocking source is resolved. If the branch or working tree changed while
-setup was pending, Highbay preserves those commits and edits and refuses with
-`conflict` (`409`); inspect the branch or working tree as reported rather than
-expecting restart to finish a moved branch.
+repository's Git settings. Keep existing notes untracked, or commit only
+documentation before you start. Unstage any staged files you want to keep in
+the working tree. If a starter file would replace an existing path, Highbay
+reports the path before creating the first commit. In a clean
+documentation-only repository with commits, in-place mode keeps its history
+and adds the starter commit on top.
+
+Highbay checks [repository attribute rules](#repository-attribute-rules)
+before building the starter. It rechecks the repository and the prepared
+commits before saving pending setup. If a local `info/attributes`, global
+or system attributes file, or untracked `.gitattributes` blocks setup at
+these checks, `init_project` returns `conflict` (`409`) before updating the
+branch or saving pending setup. Move an untracked `.gitattributes` out of
+the working tree. For other attribute sources, follow the instruction
+in the refusal. Call `init_project` again after resolving the reported file.
+
+Once Highbay saves pending setup, a refusal tells you what interrupted it
+and leaves the pending setup available. If a file or attribute source blocks
+checkout, follow the refusal's instructions and restart Highbay to finish.
+Keep the current branch and its commit in place while resolving these
+files. If a different commit already moved the branch, Highbay preserves the
+new commit and tells you how to set aside the pending setup.
 
 For other folders, in-place mode refuses a folder that already holds a Go or
 Highbay project entry (`go.mod`, `go.sum`,

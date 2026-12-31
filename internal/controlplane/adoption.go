@@ -699,7 +699,7 @@ func (c *ControlPlane) workspaceAdoption(
 		return f.Severity == repoclass.SeverityBlocker
 	}):
 	case insp.Class == repoclass.ClassNew && insp.Git.Dirty:
-		changesToCommit = "Commit the working tree changes before initializing this Git repository."
+		changesToCommit = starterCleanDocumentation
 	case insp.Class == repoclass.ClassNew:
 		readiness = "write_request"
 	case !insp.Class.IsGo() || target.Commit == "":

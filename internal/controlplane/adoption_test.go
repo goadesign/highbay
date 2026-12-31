@@ -609,7 +609,7 @@ func TestInitOnCommittedDocumentation(t *testing.T) {
 				})
 			})
 			_, err = initInPlaceForTest(cp)
-			require.ErrorContains(t, err, "commit the working tree changes")
+			require.ErrorContains(t, err, "commit only documentation changes")
 			assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 			require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("Original"), 0o600))
 			cp.initStepHook = func(step string) {
@@ -626,6 +626,15 @@ func TestInitOnCommittedDocumentation(t *testing.T) {
 			require.True(t, present)
 			require.NotNil(t, pending.ExistingStarter)
 			require.NoError(t, cp.Close())
+			require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("Staged notes"), 0o600))
+			adoptionTestGit(t, root, "add", "README.md")
+			staged := adoptionTestGit(t, root, "ls-files", "--stage")
+			err = reopenStarterErr(t, opts)
+			require.ErrorContains(t, err, "without making a commit")
+			assert.ErrorContains(t, err, "Restart Highbay to finish the pending setup.")
+			assert.Equal(t, staged, adoptionTestGit(t, root, "ls-files", "--stage"))
+			require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("Original"), 0o600))
+			adoptionTestGit(t, root, "add", "README.md")
 			reopened := newControlPlane(t, opts)
 			final, present, err := reopened.readWorkspaceRecord()
 			require.NoError(t, err)
@@ -708,6 +717,19 @@ func TestInitOnUnbornRepository(t *testing.T) {
 					assert.NoFileExists(t, filepath.Join(root, "go.sum"))
 				}
 				require.NoError(t, cp.Close())
+				if tc.point == "after_wal" {
+					collision := filepath.Join(root, "go.mod")
+					require.NoError(t, os.WriteFile(collision, []byte("module example.com/preserved\n"), 0o600))
+					err := reopenStarterErr(t, opts)
+					require.ErrorContains(t, err, `The starter would replace "go.mod".`)
+					assert.ErrorContains(t, err, "Restart Highbay to finish the pending setup.")
+					assert.NoFileExists(t, filepath.Join(root, ".git", "refs", "heads", "source"))
+					assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+					words, err := os.ReadFile(collision)
+					require.NoError(t, err)
+					assert.Equal(t, "module example.com/preserved\n", string(words))
+					require.NoError(t, os.Rename(collision, filepath.Join(t.TempDir(), "go.mod")))
+				}
 				if tc.point == "after_unborn_ref" {
 					attrPath := writeInertStarterAttributes(t, root)
 					assertStarterAttrConflict(
@@ -760,7 +782,7 @@ func TestUnbornRepositoryStarterCollision(t *testing.T) {
 	require.NoError(t, os.WriteFile(second, []byte("My project instructions\n"), 0o600))
 	cp := newControlPlane(t, opts)
 	_, err := initInPlaceForTest(cp)
-	require.EqualError(t, err, `The starter would replace ".gitignore", "docs/design/index.md". Move or rename the existing paths, then initialize again.`)
+	require.EqualError(t, err, `The starter would replace ".gitignore", "docs/design/index.md". Move or rename the existing paths. Run init_project again when ready.`)
 	assert.True(t, isConflictError(err))
 	assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 	assert.NoFileExists(t, filepath.Join(root, ".git", "refs", "heads", "source"))
@@ -795,7 +817,8 @@ func TestUnbornRepositoryStagingBlocksInitialization(t *testing.T) {
 	require.Len(t, view.Adoption.Repository.Findings, 1)
 	finding := view.Adoption.Repository.Findings[0]
 	assert.Equal(t, "blocker", finding.Severity)
-	assert.Contains(t, finding.Detail, "Commit or unstage")
+	assert.Contains(t, finding.Detail, "Unstage files you want to keep")
+	assert.Contains(t, finding.Detail, "commit only documentation")
 	_, err = initInPlaceForTest(cp)
 	require.ErrorContains(t, err, finding.Detail)
 	assert.Equal(t, staged, adoptionTestGit(t, root, "ls-files", "--stage"))
@@ -959,18 +982,36 @@ func TestInitOnExistingRepoGitAttributes(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		name      string
-		committed bool
-		viaHTTP   bool
+		name              string
+		committed         bool
+		viaHTTP           bool
+		untracked         bool
+		duringPreparation bool
 	}{
 		{name: "initial/unborn"},
 		{name: "initial/committed_http", committed: true, viaHTTP: true},
+		{name: "initial/untracked_attributes", untracked: true},
+		{name: "attributes_added_during_preparation", duringPreparation: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			opts, original := newStarterRepo(t, tc.committed)
 			root := opts.WorkspaceDir
-			attrPath := writeInertStarterAttributes(t, root)
+			var attrPath string
+			if tc.untracked {
+				attrPath = filepath.Join(root, ".gitattributes")
+				require.NoError(t, os.WriteFile(attrPath, []byte("docs/** linguist-documentation\n"), 0o600))
+			} else if !tc.duringPreparation {
+				attrPath = writeInertStarterAttributes(t, root)
+			}
+			var preparationCommands int
+			opts.InitRunner = func(ctx context.Context, dir, logPath string, args ...string) error {
+				preparationCommands++
+				if attrPath == "" {
+					attrPath = writeInertStarterAttributes(t, root)
+				}
+				return runInitWithRealGit(ctx, dir, logPath, args...)
+			}
 			cp := newControlPlane(t, opts)
 			if tc.viaHTTP {
 				code, resp := postInitHTTP(t, cp, opts.Team.Owner)
@@ -980,6 +1021,12 @@ func TestInitOnExistingRepoGitAttributes(t *testing.T) {
 				assert.Contains(t, resp.Message, "Starter setup stopped before updating the branch.")
 				assert.Contains(t, resp.Message, "Run init_project again when ready.")
 				assert.NotContains(t, resp.Message, "and retry")
+			} else if tc.untracked {
+				_, err := initInPlaceForTest(cp)
+				require.True(t, isConflictError(err), "expected a starter conflict, got %v", err)
+				assert.ErrorContains(t, err, `untracked attributes file ".gitattributes"`)
+				assert.ErrorContains(t, err, "Move it out of the working tree.")
+				assert.ErrorContains(t, err, "Run init_project again when ready.")
 			} else {
 				_, err := initInPlaceForTest(cp)
 				assertStarterAttrConflict(
@@ -988,10 +1035,18 @@ func TestInitOnExistingRepoGitAttributes(t *testing.T) {
 					"Run init_project again when ready.",
 				)
 			}
+			if tc.duringPreparation {
+				assert.Positive(t, preparationCommands)
+			} else {
+				assert.Zero(t, preparationCommands)
+			}
 			assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 			assert.NoFileExists(t, filepath.Join(root, "go.mod"))
 			if tc.committed {
 				assert.Equal(t, original, adoptionTestGit(t, root, "rev-parse", "HEAD"))
+			} else {
+				assert.NoFileExists(t, filepath.Join(root, ".git", "refs", "heads", "source"))
+				assert.Empty(t, adoptionTestGit(t, root, "ls-files", "--stage"))
 			}
 			require.NoError(t, cp.Close())
 			reopened := newControlPlane(t, opts)
@@ -1057,7 +1112,7 @@ func TestInitOnExistingRepoGitAttributes(t *testing.T) {
 				assert.Equal(t, "conflict", resp.Name)
 				assert.Contains(t, resp.Message, "pending starter setup")
 				assert.Contains(t, resp.Message, "restart Highbay to finish it")
-				assert.Contains(t, resp.Message, "if the branch changed, inspect the branch")
+				assert.Contains(t, resp.Message, "If the branch changed, inspect the branch")
 			}
 			require.NoError(t, cp.Close())
 			assertStarterAttrConflict(

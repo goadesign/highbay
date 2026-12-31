@@ -37,7 +37,7 @@ func checkWorktreeAttributes(ctx context.Context, repo string) (retErr error) {
 	}
 	if name, _, _ := strings.Cut(others, "\x00"); name != "" {
 		return genhighbay.MakeMergeConflict(fmt.Errorf(
-			"Git can read the untracked attributes file %q. Highbay allows only tracked attributes files with supported GitHub Linguist labels.",
+			"Git can read the untracked attributes file %q. Move it out of the working tree.",
 			name,
 		))
 	}

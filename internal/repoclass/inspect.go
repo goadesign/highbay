@@ -568,7 +568,7 @@ func classifyNonGoOrNew(
 		if insp.UnbornRoot() && insp.Git.Dirty {
 			addFinding(insp, FindingUncommittedChanges, SeverityBlocker,
 				"Files staged for the first commit",
-				"Commit or unstage the staged files before initializing this Git repository.")
+				"Unstage files you want to keep in the working tree, or commit only documentation, before initializing this Git repository.")
 		} else if insp.Git.Dirty {
 			addFinding(insp, FindingUncommittedChanges, SeverityWarning,
 				"Uncommitted changes in working tree",

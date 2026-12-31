@@ -184,6 +184,15 @@ func mergePathWithin(root, path string) bool {
 // only repository attributes that describe files without selecting commands
 // or changing their contents. Callers own any recovery next step.
 func checkMergeAttributes(ctx context.Context, repo, commonDir, infoPath string, commits []string) error {
+	if err := checkCurrentGitAttributes(ctx, repo, commonDir, infoPath); err != nil {
+		return err
+	}
+	return checkCommitAttributes(ctx, repo, commits)
+}
+
+// checkCurrentGitAttributes checks attribute sources already present in Git's
+// configuration, index, and working tree before a candidate commit exists.
+func checkCurrentGitAttributes(ctx context.Context, repo, commonDir, infoPath string) error {
 	if err := checkMergeAttributesFile(infoPath, "Git's local info/attributes file"); err != nil {
 		return err
 	}
@@ -223,10 +232,7 @@ func checkMergeAttributes(ctx context.Context, repo, commonDir, infoPath string,
 		}
 	}
 
-	if err := checkWorktreeAttributes(ctx, repo); err != nil {
-		return err
-	}
-	return checkCommitAttributes(ctx, repo, commits)
+	return checkWorktreeAttributes(ctx, repo)
 }
 
 // checkMergeAttributesFile permits an absent file or Git's explicit no-rules

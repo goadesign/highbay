@@ -532,20 +532,19 @@ replaced or ambiguous post-publication workspace fails closed while preserving
 its saved record and staging directory.
 
 When the bound folder already has a Git repository, the existing-repository
-publisher checks repository attribute rules on the prepared commits before
-writing the pending record (refusing with `conflict` without updating the
-branch or saving pending state so `init_project` is safe to run again after
-reviewing the reported source), then records the Git directory identity, the
-selected branch and the starter commit before updating the branch. For a branch
-with no commits, it creates the ref only while it is absent, then checks out
-the starter. If a blocking attribute source appears after the pending record is
-saved, Highbay refuses with `conflict` (including on repeat `init_project`
-calls) and keeps the pending record; on restart, if the recorded branch and
-working tree are unchanged, it rechecks the branch, attribute rules and index,
-fills any missing starter files without overwriting existing paths, and writes
-the workspace identity once checkout completes. If the branch or working tree
-changed concurrently, Highbay preserves those changes and refuses with
-`conflict` rather than overwriting them on restart.
+inspection checks Git's existing attribute sources before building the
+starter. Before saving pending setup, the publisher repeats that inspection
+and checks the prepared commits. A refusal at either check leaves the
+branch and pending state untouched. To begin publication, Highbay records the
+Git directory identity, the selected branch and the starter commit. For a
+branch with no commits it creates the ref only while it is absent, then
+checks out the starter. Publication rechecks the attribute sources and exact
+commits before checking out files. After a refusal, startup resumes from
+the same record, checks the branch and index, and fills missing starter files
+without overwriting existing paths. Once checkout completes, it writes the
+workspace identity and finalizes the record. If the branch or working tree
+changed concurrently, Highbay preserves those changes and returns a
+`conflict` with the recovery action for the saved state.
 
 `highbay verification set` and `highbay promotion set` validate a settings file and copy it into the state folder. The server reads both at start, so a change applies when Highbay is started again.
 
