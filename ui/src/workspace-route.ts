@@ -52,6 +52,9 @@ export interface DesignNoteDraft extends DesignNoteStorageState {
   changeID: string;
   subject: string;
   words: string;
+  // initialWords is the server-supplied baseline passed when opening (such as
+  // Replace correction's already-saved wording), never a loaded browser draft.
+  readonly initialWords: string;
   error: string | null;
   // errorHint adds the next-step send instruction only when the send action is visible and available.
   errorHint?: string;

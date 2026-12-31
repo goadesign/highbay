@@ -96053,7 +96053,7 @@ return result.status === "ok" && result.raw !== "" ? result.raw : null;
 }
 function openDesignNoteDraft(addressKey, initialWords, legacyRetryKey) {
 let legacyRetry = legacyRetryKey === void 0 ? void 0 : readLegacySlot(legacyRetryKey), current = readRawSlot(addressKey);
-return current.status === "blocked" ? { words: initialWords, stored: void 0, saveProblem: initialWords === "" ? void 0 : "storage", legacyRetry } : current.status === "ok" ? { words: current.raw, stored: current.raw, legacyRetry } : { words: initialWords, stored: null, legacyRetry };
+return current.status === "blocked" ? { words: initialWords, stored: void 0, legacyRetry } : current.status === "ok" ? { words: current.raw, stored: current.raw, legacyRetry } : { words: initialWords, stored: null, legacyRetry };
 }
 function editDesignNoteDraft(addressKey, nextWords, state) {
 let current = readRawSlot(addressKey);
@@ -96064,13 +96064,13 @@ if (stored == null) return !0;
 let current = readRawSlot(addressKey);
 return current.status === "missing" ? !0 : current.status === "ok" && current.raw === stored ? saveStoredValue(addressKey, null) : current.status !== "blocked";
 }
-function isDesignNoteDraftSavedInStorage(addressKey, words) {
-if (words === "") return !0;
+function isDesignNoteDraftSaved(addressKey, words, baseline) {
+if (words === "" || words === baseline) return !0;
 let current = readRawSlot(addressKey);
 return current.status === "ok" && current.raw === words;
 }
-function isDesignNoteAtRisk(addressKey, words, inMemoryPending) {
-return !isDesignNoteDraftSavedInStorage(addressKey, words) || inMemoryPending.some((attempt) => !attempt.durable);
+function isDesignNoteAtRisk(addressKey, words, inMemoryPending, baseline) {
+return !isDesignNoteDraftSaved(addressKey, words, baseline) || inMemoryPending.some((attempt) => !attempt.durable);
 }
 function pendingAttemptPrefix(scope, addressKey) {
 let scopePrefix = draftKey(scope, ""), suffix = addressKey.startsWith(scopePrefix) ? addressKey.slice(scopePrefix.length) : addressKey;
@@ -135559,7 +135559,7 @@ return state.trialCommit === candidateCommit && ((updated.ok || updated.status =
 function openDesignNote(changeID, subject, context, initialWords = "") {
 if (state.sendingDesignNote) return !1;
 let key = designNoteAddressKey(host.draftScope, changeID, subject, context), current = state.designNote;
-if (current !== null && current.key !== key && isDesignNoteAtRisk(current.key, current.words, inMemoryPendingFor(current.key)))
+if (current !== null && current.key !== key && isDesignNoteAtRisk(current.key, current.words, inMemoryPendingFor(current.key), current.initialWords))
 return state.designNote = {
 ...current,
 closingUnsaved: !0,
@@ -135573,6 +135573,7 @@ key,
 changeID,
 subject,
 words: opened.words,
+initialWords,
 error: null,
 context,
 stored: opened.stored,
@@ -135602,7 +135603,7 @@ if (note === null) return !0;
 if (state.sendingDesignNote) return !1;
 if (action === "keep")
 return state.designNote = { ...note, closingUnsaved: !1, pendingOpen: void 0, unbackedConfirm: void 0 }, host.render(), !1;
-if (action !== "confirm" && isDesignNoteAtRisk(note.key, note.words, inMemoryPendingFor(note.key)))
+if (action !== "confirm" && isDesignNoteAtRisk(note.key, note.words, inMemoryPendingFor(note.key), note.initialWords))
 return state.designNote = {
 ...note,
 closingUnsaved: !0,
@@ -135629,7 +135630,7 @@ saveProblem: removed ? note.saveProblem : "storage"
 }
 function designNoteTextAtRisk() {
 let parts = [], note = state.designNote;
-note !== null && note.words !== "" && !isDesignNoteDraftSavedInStorage(note.key, note.words) && parts.push(note.words);
+note !== null && !isDesignNoteDraftSaved(note.key, note.words, note.initialWords) && parts.push(note.words);
 for (let attempts of inMemoryPendingByKey.values())
 for (let attempt of attempts)
 !attempt.durable && !parts.includes(attempt.words) && parts.push(attempt.words);
@@ -135639,7 +135640,7 @@ function designNoteStorageChanged(changedKey) {
 let note = state.designNote;
 if (note === null) return;
 let next = note;
-if ((changedKey === null || changedKey === note.key) && note.words !== "" && !isDesignNoteDraftSavedInStorage(note.key, note.words) && note.saveProblem !== "changed" && (next = { ...next, saveProblem: "changed" }), isIdempotentDesignNote(note.context) && (changedKey === null || changedKey.startsWith(pendingAttemptPrefix(host.draftScope, note.key)))) {
+if ((changedKey === null || changedKey === note.key) && !isDesignNoteDraftSaved(note.key, note.words, note.initialWords) && note.saveProblem !== "changed" && (next = { ...next, saveProblem: "changed" }), isIdempotentDesignNote(note.context) && (changedKey === null || changedKey.startsWith(pendingAttemptPrefix(host.draftScope, note.key)))) {
 let refreshed = pendingAttemptsFor(note.key, note.context), prev = note.pendingAttempts ?? [];
 (refreshed.length !== prev.length || refreshed.some((item, i2) => item.id !== prev[i2]?.id || item.words !== prev[i2]?.words || item.durable !== prev[i2]?.durable)) && (next = { ...next, pendingAttempts: refreshed });
 }
@@ -135792,7 +135793,7 @@ errorHint: void 0
 }
 return;
 }
-let unsaved = sendingNote.words !== "" && !isDesignNoteDraftSavedInStorage(sendingNote.key, sendingNote.words);
+let unsaved = !isDesignNoteDraftSaved(sendingNote.key, sendingNote.words, sendingNote.initialWords);
 state.designNote = {
 ...current,
 pendingAttempts: remaining,

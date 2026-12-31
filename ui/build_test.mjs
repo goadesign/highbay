@@ -17839,11 +17839,11 @@ test("proposal feedback keeps exact question threads and retries a change reques
 test("design-note draft safety across tabs, storage failures, replays, and legacy entries", async (t) => {
   // Compile the owning modules once and reset storage/reply state per scenario
   // so every failure path is isolated and runnable by name without masking others.
-  let env = { storage: new Map(), failWrites: false, nextID: 0 };
+  let env = { storage: new Map(), failWrites: false, failReads: false, nextID: 0 };
   const mockLocalStorage = {
     get length() { return env.storage.size; },
-    key: (index) => [...env.storage.keys()][index] ?? null,
-    getItem: (key) => env.storage.get(key) ?? null,
+    key: (index) => { if (env.failReads) throw new Error("SecurityError"); return [...env.storage.keys()][index] ?? null; },
+    getItem: (key) => { if (env.failReads) throw new Error("SecurityError"); return env.storage.get(key) ?? null; },
     setItem: (key, value) => { if (env.failWrites) throw new Error("QuotaExceededError"); env.storage.set(key, value); },
     removeItem: (key) => { if (env.failWrites) throw new Error("QuotaExceededError"); env.storage.delete(key); },
   };
@@ -17861,7 +17861,7 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
   };
 
   function freshScenario() {
-    env = { storage: new Map(), failWrites: false, nextID: 0 };
+    env = { storage: new Map(), failWrites: false, failReads: false, nextID: 0 };
     const sent = [];
     const announcements = [];
     let reply = () => ({ ok: true, result: { update_id: "u-" + sent.length, status: { state: "pending" } } });
@@ -17878,13 +17878,14 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
         } };
       },
     });
-    const open = (tab, ctx = requestContext) => {
-      tab.openDesignNote("orders", "Notify customers", ctx);
+    const open = (tab, ctx = requestContext, initialWords = "") => {
+      tab.openDesignNote("orders", "Notify customers", ctx, initialWords);
       return tab.state.designNote.key;
     };
     return {
       storage: env.storage, sent, announcements, controller, open,
       setFailWrites(fail) { env.failWrites = fail; },
+      setFailReads(fail) { env.failReads = fail; },
       setReply(fn) { reply = fn; },
     };
   }
@@ -18075,6 +18076,85 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     tab.draftDesignNote("Question while storage blocked");
     await tab.sendDesignNote();
     assert.equal(s.sent.at(-1).op, "send_team_message", "questions never show unbacked retry prompt");
+  });
+
+  await t.test("server-supplied replacement baseline cancels and switches cleanly without hiding edits, conflicts, or unbacked sends", async () => {
+    const scopeCtx = { kind: "correction", version: { kind: "discover", revision: 1 }, target: ["scope"] };
+    const replaceCtx = { kind: "correction", version: { kind: "discover", revision: 1 }, target: ["outcome", 2], replaces: "corr-1" };
+    const savedServerWords = "Include only verified carrier scans.";
+
+    // 1. Untouched Replace correction closes on Cancel and switches cleanly while keeping another row's saved draft.
+    const s = freshScenario();
+    const tab = s.controller();
+    s.open(tab, scopeCtx);
+    tab.draftDesignNote("Include international carrier scans.");
+    const replaceKey = s.open(tab, replaceCtx, savedServerWords);
+    assert.equal(tab.state.designNote.words, savedServerWords);
+    assert.equal(s.storage.has(replaceKey), false, "opening a replacement never writes server text to storage");
+    assert.equal(tab.state.designNote.saveProblem, undefined);
+    assert.equal(tab.designNoteTextAtRisk(), "", "untouched server text is not at risk");
+    assert.equal(tab.closeDesignNote(), true, "Cancel closes untouched replacement immediately");
+    assert.equal(tab.state.designNote, null);
+    s.open(tab, scopeCtx);
+    assert.equal(tab.state.designNote.words, "Include international carrier scans.");
+    // Direct switch away from an untouched replacement also succeeds without prompting.
+    s.open(tab, replaceCtx, savedServerWords);
+    assert.equal(tab.openDesignNote("orders", "System scope", scopeCtx), true);
+    assert.equal(tab.state.designNote.words, "Include international carrier scans.");
+
+    // 2. Blocked storage: untouched replacement stays quiet and cancels; editing or sending unbacked still protects.
+    const sBlocked = freshScenario();
+    const bTab = sBlocked.controller();
+    sBlocked.setFailReads(true);
+    sBlocked.setFailWrites(true);
+    sBlocked.open(bTab, replaceCtx, savedServerWords);
+    assert.equal(bTab.state.designNote.saveProblem, undefined, "blocked storage warns only after editing server text");
+    assert.equal(bTab.designNoteTextAtRisk(), "");
+    assert.equal(bTab.closeDesignNote(), true);
+    // Editing under blocked storage triggers close/reload protection.
+    sBlocked.open(bTab, replaceCtx, savedServerWords);
+    bTab.draftDesignNote("Edited replacement under blocked storage.");
+    assert.equal(bTab.state.designNote.saveProblem, "storage");
+    assert.equal(bTab.designNoteTextAtRisk(), "Edited replacement under blocked storage.");
+    assert.equal(bTab.closeDesignNote(), false);
+    bTab.closeDesignNote("confirm");
+    // Unbacked send of untouched server text still protects the in-memory retry ID.
+    sBlocked.open(bTab, replaceCtx, savedServerWords);
+    await bTab.sendDesignNote();
+    assert.equal(bTab.state.designNote.unbackedConfirm?.words, savedServerWords);
+    sBlocked.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost reply" }));
+    await bTab.sendDesignNote({ allowUnbacked: true });
+    assert.equal(bTab.designNoteTextAtRisk(), savedServerWords, "unconfirmed in-tab send stays at risk even when words match baseline");
+    assert.equal(bTab.closeDesignNote(), false, "unconfirmed in-tab send blocks closing");
+    assert.equal(bTab.openDesignNote("orders", "System scope", scopeCtx), false, "unconfirmed in-tab send blocks switching");
+    sBlocked.setReply(() => ({ ok: true, result: { correction_id: "corr-2", disposition: { type: "pending" } } }));
+    bTab.closeDesignNote("keep");
+    await bTab.sendDesignNote();
+    assert.equal(bTab.state.designNote, null);
+    assert.equal(bTab.designNoteTextAtRisk(), "");
+
+    // 3. Loaded browser draft is NOT the server baseline, and genuine edits after another tab writes still conflict.
+    const sConflict = freshScenario();
+    const t1 = sConflict.controller(), t2 = sConflict.controller();
+    const k = sConflict.open(t1, replaceCtx, savedServerWords);
+    sConflict.open(t2, replaceCtx, savedServerWords);
+    t2.draftDesignNote("Tab 2 replacement draft");
+    t1.designNoteStorageChanged(k);
+    assert.equal(t1.state.designNote.saveProblem, undefined, "untouched baseline does not raise a false conflict");
+    t1.draftDesignNote("Tab 1 edited replacement");
+    assert.equal(sConflict.storage.get(k), "Tab 2 replacement draft", "conflict refuses to overwrite Tab 2");
+    assert.equal(t1.state.designNote.saveProblem, "changed");
+    assert.equal(t1.designNoteTextAtRisk(), "Tab 1 edited replacement");
+    assert.equal(t1.closeDesignNote(), false);
+    // Reopening loads Tab 2's saved browser draft; if overwritten externally, that loaded draft is protected.
+    const t3 = sConflict.controller();
+    sConflict.open(t3, replaceCtx, savedServerWords);
+    assert.equal(t3.state.designNote.words, "Tab 2 replacement draft");
+    sConflict.storage.set(k, "Tab 4 newer replacement draft");
+    t3.designNoteStorageChanged(k);
+    assert.equal(t3.state.designNote.saveProblem, "changed");
+    assert.equal(t3.designNoteTextAtRisk(), "Tab 2 replacement draft");
+    assert.equal(t3.closeDesignNote(), false, "loaded browser draft is not treated as server baseline");
   });
 
   await t.test("older plaintext write, identical-word replay, cancelled race, retired ID, and legacy bare retry", async () => {

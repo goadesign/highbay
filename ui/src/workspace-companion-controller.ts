@@ -12,7 +12,7 @@ import {
 } from "./domain/design-note";
 import {
   clearLegacyRetrySlot, clearSavedDesignNoteDraft, editDesignNoteDraft, isDesignNoteAtRisk,
-  isDesignNoteDraftSavedInStorage, legacyPublishedRetryKey, openDesignNoteDraft, pendingAttemptPrefix,
+  isDesignNoteDraftSaved, legacyPublishedRetryKey, openDesignNoteDraft, pendingAttemptPrefix,
   readPendingDesignNoteAttempts, removePendingDesignNoteAttempt, savePendingDesignNoteAttempt,
   type PendingDesignNoteAttempt,
 } from "./domain/design-note-storage";
@@ -251,7 +251,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     const key = designNoteAddressKey(host.draftScope, changeID, subject, context);
     const current = state.designNote;
     if (current !== null && current.key !== key &&
-      isDesignNoteAtRisk(current.key, current.words, inMemoryPendingFor(current.key))) {
+      isDesignNoteAtRisk(current.key, current.words, inMemoryPendingFor(current.key), current.initialWords)) {
       state.designNote = {
         ...current, closingUnsaved: true, unbackedConfirm: undefined,
         pendingOpen: { changeID, subject, context, initialWords },
@@ -265,7 +265,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     const pendingAttempts = pendingAttemptsFor(key, context);
     noteOpenSeq++;
     state.designNote = {
-      key, changeID, subject, words: opened.words, error: null, context,
+      key, changeID, subject, words: opened.words, initialWords, error: null, context,
       stored: opened.stored, legacyRetry: opened.legacyRetry, saveProblem: opened.saveProblem,
       pendingAttempts,
     };
@@ -298,7 +298,7 @@ export function createCompanionController(host: CompanionControllerHost) {
       host.render();
       return false;
     }
-    if (action !== "confirm" && isDesignNoteAtRisk(note.key, note.words, inMemoryPendingFor(note.key))) {
+    if (action !== "confirm" && isDesignNoteAtRisk(note.key, note.words, inMemoryPendingFor(note.key), note.initialWords)) {
       state.designNote = {
         ...note, closingUnsaved: true, pendingOpen: undefined, unbackedConfirm: undefined,
         closePromptTick: (note.closePromptTick ?? 0) + 1,
@@ -341,7 +341,7 @@ export function createCompanionController(host: CompanionControllerHost) {
   function designNoteTextAtRisk(): string {
     const parts: string[] = [];
     const note = state.designNote;
-    if (note !== null && note.words !== "" && !isDesignNoteDraftSavedInStorage(note.key, note.words)) {
+    if (note !== null && !isDesignNoteDraftSaved(note.key, note.words, note.initialWords)) {
       parts.push(note.words);
     }
     for (const attempts of inMemoryPendingByKey.values()) {
@@ -359,7 +359,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (note === null) return;
     let next = note;
     if (changedKey === null || changedKey === note.key) {
-      if (note.words !== "" && !isDesignNoteDraftSavedInStorage(note.key, note.words) && note.saveProblem !== "changed") {
+      if (!isDesignNoteDraftSaved(note.key, note.words, note.initialWords) && note.saveProblem !== "changed") {
         next = { ...next, saveProblem: "changed" };
       }
     }
@@ -586,7 +586,7 @@ export function createCompanionController(host: CompanionControllerHost) {
       }
       return;
     }
-    const unsaved = sendingNote.words !== "" && !isDesignNoteDraftSavedInStorage(sendingNote.key, sendingNote.words);
+    const unsaved = !isDesignNoteDraftSaved(sendingNote.key, sendingNote.words, sendingNote.initialWords);
     state.designNote = {
       ...current, pendingAttempts: remaining, legacyRetry,
       saveProblem: !removed ? "storage" : current.saveProblem ?? (unsaved ? "changed" : undefined),

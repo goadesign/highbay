@@ -90,7 +90,7 @@ export function openDesignNoteDraft(
   const legacyRetry = legacyRetryKey === undefined ? undefined : readLegacySlot(legacyRetryKey);
   const current = readRawSlot(addressKey);
   if (current.status === "blocked") {
-    return { words: initialWords, stored: undefined, saveProblem: initialWords === "" ? undefined : "storage", legacyRetry };
+    return { words: initialWords, stored: undefined, legacyRetry };
   }
   if (current.status === "ok") return { words: current.raw, stored: current.raw, legacyRetry };
   return { words: initialWords, stored: null, legacyRetry };
@@ -129,9 +129,12 @@ export function clearSavedDesignNoteDraft(addressKey: string, stored: string | n
   return current.status !== "blocked";
 }
 
-// isDesignNoteDraftSavedInStorage reports whether reloading now restores visible draft text.
-export function isDesignNoteDraftSavedInStorage(addressKey: string, words: string): boolean {
-  if (words === "") return true;
+// isDesignNoteDraftSaved reports whether closing, switching, or reloading now
+// leaves no user-edited draft words at risk of loss. Empty text and untouched
+// server-supplied baseline text (such as Replace correction's saved wording)
+// already exist outside browser storage; a loaded browser draft is never the baseline.
+export function isDesignNoteDraftSaved(addressKey: string, words: string, baseline: string): boolean {
+  if (words === "" || words === baseline) return true;
   const current = readRawSlot(addressKey);
   return current.status === "ok" && current.raw === words;
 }
@@ -142,8 +145,9 @@ export function isDesignNoteAtRisk(
   addressKey: string,
   words: string,
   inMemoryPending: readonly PendingDesignNoteAttempt[],
+  baseline: string,
 ): boolean {
-  return !isDesignNoteDraftSavedInStorage(addressKey, words) || inMemoryPending.some((attempt) => !attempt.durable);
+  return !isDesignNoteDraftSaved(addressKey, words, baseline) || inMemoryPending.some((attempt) => !attempt.durable);
 }
 
 // pendingAttemptPrefix builds a collision-free namespace for all unresolved
