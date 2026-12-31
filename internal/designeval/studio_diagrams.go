@@ -24,9 +24,8 @@ type (
 
 	// studioDiagramMembership is the exact set of nodes and edges in a scope.
 	studioDiagramMembership struct {
-		nodes    map[string]bool
-		edges    map[string]bool
-		systemID string
+		nodes map[string]bool
+		edges map[string]bool
 	}
 
 	// defaultDiagramRole pairs a Model element tag with Highbay's default light
@@ -50,6 +49,11 @@ type (
 		dashed bool
 	}
 )
+
+// generatedCallGap is the space, in diagram units, on each side of a call's
+// label in the views Highbay generates. Half of Model's default still keeps
+// labels and arrows apart, and lets both ends of a call fit a small preview.
+const generatedCallGap = 40
 
 var (
 	// defaultDiagramRoles defines the C4 role colors and shapes applied to
@@ -108,8 +112,15 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	if err := json.Unmarshal([]byte(snapshot.ModelJSON), &design); err != nil {
 		return fmt.Errorf("decode evaluated Model for diagrams: %w", err)
 	}
-	if design.Views == nil || design.Model == nil {
+	if design.Model == nil {
 		return nil
+	}
+	originalViewsNil := design.Views == nil
+	if originalViewsNil {
+		if len(snapshot.Decisions) == 0 {
+			return nil
+		}
+		design.Views = &mdl.Views{}
 	}
 	styled := applyDefaultDiagramStyles(&design)
 	views := design.Views
@@ -154,11 +165,8 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 		paths[tick.FlowKey][label] = append(paths[tick.FlowKey][label], tick)
 	}
 
-	var systemID string
-	if len(views.ContainerViews) > 0 {
-		systemID = views.ContainerViews[0].SoftwareSystemID
-	}
-	proposal := proposalDiagramMembership(snapshot, index, systemID)
+	systemID := serviceSystemID(design.Model)
+	proposal := proposalDiagramMembership(snapshot, index)
 	renderedFlows := slices.Clone(snapshot.Flows)
 	for i, original := range snapshot.Flows {
 		if len(paths[original.Key]) == 0 {
@@ -185,22 +193,24 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	snapshot.Flows = renderedFlows
 
 	proposal.expand(index.edges)
+	syntheticViews := map[string]string{}
 	if len(proposal.nodes) > 0 {
 		key := index.newKey("proposal", "")
 		scope := &mdl.ViewProps{Title: "Proposal scope", Key: key, ElementViews: proposal.elements()}
 		for _, id := range slices.Sorted(maps.Keys(proposal.edges)) {
 			scope.RelationshipViews = append(scope.RelationshipViews, &mdl.RelationshipView{ID: id})
 		}
-		if systemID == "" {
-			views.LandscapeViews = append(views.LandscapeViews, &mdl.LandscapeView{ViewProps: scope})
-		} else {
-			views.ContainerViews = append(views.ContainerViews, &mdl.ContainerView{
-				ViewProps: scope, SoftwareSystemID: systemID,
-			})
-		}
+		// A container view outlines the system of every container it shows. The
+		// browser reads the owner of new containers from SoftwareSystemID.
+		addGeneratedContainerView(&design, scope, systemID)
 		snapshot.ProposalViewKey = &key
+		syntheticViews[syntheticContainerViewSignature(systemID, proposal)] = key
 	}
-	if !styled && snapshot.ProposalViewKey == nil && len(views.DynamicViews) == authoredDynamicViews {
+	addedOptionViews := populateOptionDiagramViews(snapshot, &design, index, systemID, syntheticViews)
+	if originalViewsNil && snapshot.ProposalViewKey == nil && len(views.DynamicViews) == authoredDynamicViews && !addedOptionViews {
+		return nil
+	}
+	if !styled && snapshot.ProposalViewKey == nil && len(views.DynamicViews) == authoredDynamicViews && !addedOptionViews {
 		return nil
 	}
 	encoded, err := json.Marshal(design)
@@ -209,6 +219,232 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	}
 	snapshot.ModelJSON = string(encoded)
 	return nil
+}
+
+// populateOptionDiagramViews builds read-derived preview container views for
+// each decision option that can be drawn on the model, keeping ownership and
+// endpoint selection in this single server owner without mutating ProposalViewKey.
+func populateOptionDiagramViews(
+	snapshot *genhighbay.StudioSnapshot,
+	design *mdl.Design,
+	index studioDiagramIndex,
+	systemID string,
+	syntheticViews map[string]string,
+) bool {
+	if len(snapshot.Decisions) == 0 {
+		return false
+	}
+	areas := make(map[string]string, len(snapshot.Areas))
+	for _, area := range snapshot.Areas {
+		areas[area.Key] = studioValue(area.ContainerKey)
+	}
+	flows := make(map[string]*genhighbay.StudioFlow, len(snapshot.Flows))
+	for _, flow := range snapshot.Flows {
+		flows[flow.Key] = flow
+	}
+	nodeSystem := make(map[string]string, len(index.nodes))
+	for _, node := range index.nodes {
+		nodeSystem[node.id] = node.systemID
+	}
+
+	added := false
+	renderedDecisions := slices.Clone(snapshot.Decisions)
+	for di, originalDecision := range snapshot.Decisions {
+		decision := *originalDecision
+		decision.Options = make([]*genhighbay.RevisionOption, len(originalDecision.Options))
+		for oi, originalOption := range originalDecision.Options {
+			option := *originalOption
+			option.DiagramViewKey = nil
+			scope, drawable := optionDiagramScope(
+				originalDecision, originalOption, index, areas, flows, snapshot.PulseStreams, nodeSystem, systemID,
+			)
+			if drawable {
+				sig := syntheticContainerViewSignature(systemID, scope)
+				key, exists := syntheticViews[sig]
+				if !exists {
+					key = index.newKey("option", originalDecision.Key+"\x00"+strconv.Itoa(oi))
+					// Several options can share this view, and a downloaded diagram
+					// carries its title, so the title names no single option.
+					props := &mdl.ViewProps{
+						Title: "Option scope", Key: key, ElementViews: scope.elements(),
+					}
+					for _, id := range slices.Sorted(maps.Keys(scope.edges)) {
+						props.RelationshipViews = append(props.RelationshipViews, &mdl.RelationshipView{ID: id})
+					}
+					addGeneratedContainerView(design, props, systemID)
+					syntheticViews[sig] = key
+					added = true
+				}
+				option.DiagramViewKey = &key
+			}
+			decision.Options[oi] = &option
+		}
+		renderedDecisions[di] = &decision
+	}
+	snapshot.Decisions = renderedDecisions
+	return added
+}
+
+// addGeneratedContainerView adds a view Highbay derives from the Model and
+// places its boxes with generatedCallGap. Authored views keep their spacing.
+func addGeneratedContainerView(design *mdl.Design, props *mdl.ViewProps, systemID string) {
+	props.AutoLayout = &mdl.AutoLayout{RankSep: new(generatedCallGap)}
+	if design.LayoutSpacingOverrides == nil {
+		design.LayoutSpacingOverrides = map[string]mdl.LayoutSpacingOverrides{}
+	}
+	design.LayoutSpacingOverrides[props.Key] = mdl.LayoutSpacingOverrides{Rank: true}
+	design.Views.ContainerViews = append(design.Views.ContainerViews, &mdl.ContainerView{
+		ViewProps: props, SoftwareSystemID: systemID,
+	})
+}
+
+// optionDiagramScope selects the exact existing Model elements and edges
+// needed to preview one option, without first-authored-view fallback or
+// blanket neighbor expansion.
+func optionDiagramScope(
+	decision *genhighbay.RevisionDecision,
+	option *genhighbay.RevisionOption,
+	index studioDiagramIndex,
+	areas map[string]string,
+	flows map[string]*genhighbay.StudioFlow,
+	streams []*genhighbay.StudioPulseStream,
+	nodeSystem map[string]string,
+	systemID string,
+) (studioDiagramMembership, bool) {
+	scope := studioDiagramMembership{nodes: map[string]bool{}, edges: map[string]bool{}}
+	addsNew := false
+	addsInternal := false
+	for _, delta := range option.Deltas {
+		switch delta.Op {
+		case "adds_container":
+			if node := index.nodes[delta.Target]; node.id != "" {
+				scope.addNode(node.id)
+			} else {
+				addsNew = true
+				if studioValue(delta.ContainerKind) != "external" {
+					addsInternal = true
+				}
+			}
+		case "changes_container", "removes_container":
+			scope.addNode(index.nodes[delta.Target].id)
+		case "adds_call", "changes_call", "removes_call":
+			scope.addNode(index.nodes[delta.Target].id)
+			if dest := studioValue(delta.Detail); dest != "" {
+				scope.addNode(index.nodes[dest].id)
+			}
+		case "adds_stream":
+			// No contract ties a stream's key to a Model box, so a box with that
+			// key stays out. Only a stream the design doesn't declare is drawn.
+			if !slices.ContainsFunc(streams, func(stream *genhighbay.StudioPulseStream) bool {
+				return stream.Key == delta.Target
+			}) {
+				addsNew = true
+				addsInternal = true
+			}
+		case "adds_confirmation":
+			// Step keys are unique only within a flow; resolve strictly against
+			// the decision's owning flow (matching ConfirmationSnapKey scope).
+			if flow := flows[decision.FlowKey]; flow != nil {
+				if step := findStudioStep(flow, delta.Target); step != nil {
+					scope.addNode(index.nodes[areas[studioValue(step.AreaKey)]].id)
+				}
+			}
+		case "moves_area":
+			scope.addNode(index.nodes[areas[delta.Target]].id)
+			if dest := studioValue(delta.Detail); dest != "" {
+				scope.addNode(index.nodes[dest].id)
+			}
+		}
+	}
+
+	// Collect existing edges only among elements the option actually touched so
+	// an implied system-level edge (such as Orders -> Stripe) never leaks onto
+	// an owner boundary anchor added solely to frame a newly proposed service.
+	addEdgesBetween(scope, index.edges)
+	// Ensure the unique service-owning system is present so ModelViewer can
+	// draw newly proposed internal elements inside its boundary without pulling
+	// in unrelated existing containers.
+	if addsInternal && systemID != "" && !scopeHasSystem(scope, nodeSystem, systemID) {
+		scope.addNode(systemID)
+	}
+	return scope, len(scope.nodes) > 0 || addsNew
+}
+
+// findStudioStep locates a flow step by key.
+func findStudioStep(flow *genhighbay.StudioFlow, stepKey string) *genhighbay.StudioFlowStep {
+	for _, step := range flow.Steps {
+		if step.Key == stepKey {
+			return step
+		}
+	}
+	return nil
+}
+
+// scopeHasSystem reports whether scope already includes systemID or any
+// container belonging to systemID.
+func scopeHasSystem(scope studioDiagramMembership, nodeSystem map[string]string, systemID string) bool {
+	if scope.nodes[systemID] {
+		return true
+	}
+	for id := range scope.nodes {
+		if nodeSystem[id] == systemID {
+			return true
+		}
+	}
+	return false
+}
+
+// addEdgesBetween includes only existing relationships whose endpoints are
+// both already in scope.
+func addEdgesBetween(scope studioDiagramMembership, edges map[string]*mdl.Relationship) {
+	for _, edge := range edges {
+		if scope.nodes[edge.SourceID] && scope.nodes[edge.DestinationID] {
+			scope.edges[edge.ID] = true
+		}
+	}
+}
+
+// syntheticContainerViewSignature uniquely identifies a generated container
+// view's owner, elements, and edges so identical option views share one entry.
+func syntheticContainerViewSignature(systemID string, scope studioDiagramMembership) string {
+	var b strings.Builder
+	b.WriteString(systemID)
+	b.WriteByte('\x00')
+	for _, id := range slices.Sorted(maps.Keys(scope.nodes)) {
+		b.WriteString(id)
+		b.WriteByte(',')
+	}
+	b.WriteByte('\x00')
+	for _, id := range slices.Sorted(maps.Keys(scope.edges)) {
+		b.WriteString(id)
+		b.WriteByte(',')
+	}
+	return b.String()
+}
+
+// serviceSystemID returns the system that owns the design's services: the only
+// internal system with a container bound to a Goa service or, before any
+// container is bound, the only internal system. It returns an empty string when
+// several systems qualify, because the design then does not say which of them
+// a new container belongs to.
+func serviceSystemID(model *mdl.Model) string {
+	var internal, owners []string
+	for _, system := range model.Systems {
+		if system.Location == mdl.LocationExternal {
+			continue
+		}
+		internal = append(internal, system.ID)
+		if slices.ContainsFunc(system.Containers, func(container *mdl.Container) bool { return container.ServiceName != "" }) {
+			owners = append(owners, system.ID)
+		}
+	}
+	if len(owners) == 0 {
+		owners = internal
+	}
+	if len(owners) != 1 {
+		return ""
+	}
+	return owners[0]
 }
 
 // applyDefaultDiagramStyles prefixes required Model base tags when absent,
@@ -559,9 +795,9 @@ func proposalDiagramFlows(snapshot *genhighbay.StudioSnapshot) map[string]bool {
 
 // proposalDiagramMembership adds current C4 elements and edges affected directly by a change.
 func proposalDiagramMembership(
-	snapshot *genhighbay.StudioSnapshot, index studioDiagramIndex, systemID string,
+	snapshot *genhighbay.StudioSnapshot, index studioDiagramIndex,
 ) studioDiagramMembership {
-	scope := studioDiagramMembership{nodes: map[string]bool{}, edges: map[string]bool{}, systemID: systemID}
+	scope := studioDiagramMembership{nodes: map[string]bool{}, edges: map[string]bool{}}
 	areas := make(map[string]string, len(snapshot.Areas))
 	for _, area := range snapshot.Areas {
 		areas[area.Key] = studioValue(area.ContainerKey)
@@ -595,27 +831,22 @@ func proposalDiagramMembership(
 
 // addNode records resolved elements that this scope can draw as participants.
 func (scope studioDiagramMembership) addNode(id string) {
-	if id != "" && id != scope.systemID {
+	if id != "" {
 		scope.nodes[id] = true
 	}
 }
 
 // addEdge includes the endpoints of a relationship visible in this scope.
 func (scope studioDiagramMembership) addEdge(edge *mdl.Relationship) {
-	if edge.SourceID != scope.systemID && edge.DestinationID != scope.systemID {
-		scope.addNode(edge.SourceID)
-		scope.addNode(edge.DestinationID)
-	}
+	scope.addNode(edge.SourceID)
+	scope.addNode(edge.DestinationID)
 }
 
 // expand adds the direct neighbors of the changed elements and the edges
-// between included elements. A container view draws its system as a boundary.
+// between included elements, including calls to or from the owning system.
 func (scope studioDiagramMembership) expand(edges map[string]*mdl.Relationship) {
 	var neighbors []string
 	for _, edge := range edges {
-		if edge.SourceID == scope.systemID || edge.DestinationID == scope.systemID {
-			continue
-		}
 		if scope.nodes[edge.SourceID] || scope.nodes[edge.DestinationID] {
 			neighbors = append(neighbors, edge.SourceID, edge.DestinationID)
 		}

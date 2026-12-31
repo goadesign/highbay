@@ -58,6 +58,9 @@
   --diagram-stream-stroke: light-dark(#7e5bef, #a78bfa);
   --diagram-rel-stroke: light-dark(#5b6b82, #8b9db5);
   --diagram-async-stroke: light-dark(#6d52b8, #a78bfa);
+  --diagram-natural-height: 360px;
+  --diagram-reading-height: 240px;
+  --overview-pane-top-offset: 24px;
   --term-bg: #0b1220;
   --term-text: #dbe4f0;
   --term-dim: #94a3b8;
@@ -151,6 +154,10 @@
   --answer-editor-clearance: 0px;
   --activity-panel-w: 384px;
   --select-opening-height: 380px;
+  /* The padding a page keeps below its content. A pane that follows the scroll reaches into it. */
+  --stage-end-space: 48px;
+  /* The stage's own height (stage.tsx), below every header and notice and above the Agents panel. */
+  --stage-h: 100dvh;
   --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
   --dock-default-height: min(300px, 60dvh);
   --dock-preferred-height: initial;

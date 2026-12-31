@@ -1038,6 +1038,28 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 	})
 }
 
+// TestStudioExportViewExcludesOptionPreviewViews verifies that preview-only
+// option diagram keys never become exportable agreed-design views while real
+// Architecture and Proposal scope views remain exportable.
+func TestStudioExportViewExcludesOptionPreviewViews(t *testing.T) {
+	t.Parallel()
+	snapshot := &genhighbay.StudioSnapshot{
+		ProposalViewKey: new("highbay-proposal-0123456789abcdef"),
+		ServicesViews:   []*genhighbay.StudioModelView{{ViewKey: "orders-services"}},
+		Decisions: []*genhighbay.RevisionDecision{{
+			Key: "dec_mail", FlowKey: "notify", Prompt: "Add Mailer?",
+			Options: []*genhighbay.RevisionOption{{
+				Label:          "Dedicated Mailer",
+				DiagramViewKey: new("highbay-option-0123456789abcdef"),
+			}},
+		}},
+	}
+	assert.False(t, studioExportView(snapshot, "highbay-option-0123456789abcdef", false))
+	assert.False(t, studioExportView(snapshot, "highbay-option-0123456789abcdef", true))
+	assert.True(t, studioExportView(snapshot, "orders-services", false))
+	assert.True(t, studioExportView(snapshot, "highbay-proposal-0123456789abcdef", false))
+}
+
 // copyIncidentsRepo creates a committed incidents design with the pinned
 // module versions so the baseline layout test reads the live evaluated model.
 func copyIncidentsRepo(t *testing.T) string {
