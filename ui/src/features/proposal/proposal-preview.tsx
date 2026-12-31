@@ -3,15 +3,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Button, DesignDiagram, DesignMarkdown, DesignStudioHeader, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton,
-  PillSwitch, returningProposalLink, RowRequestLegend, SplitPane, useDesignNoteReveal, WorkspaceLink, WorkspaceStage,
+  PillSwitch, returningProposalLink, RowRequestLegend, SplitPane, useDesignNoteReveal, useMountedDesignNoteEditor,
+  WorkspaceLink, WorkspaceStage,
   type DesignNoteTarget,
 } from "../../ui";
 import { designPath, diagramChanges, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
 import type { CorrectionRow, CorrectionTarget } from "../../domain/corrections";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
-import { addressFromURL, changeRevisionKey, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
+import { addressFromURL, changeRevisionKey, workspaceURL, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type { StudioFlow, StudioSnapshot } from "../../types";
+import type { DesignNoteDraft } from "../../workspace-route";
 
 // ProposalOverviewPlacement names how ProposalView's active presentation hosts
 // a proposal-feedback target: via an inline selection on this Overview, via
@@ -100,6 +102,104 @@ export function proposalOverviewPlacement({
   return { kind: "unavailable", reason: "That item isn’t editable in this view." };
 }
 
+// isInlineOverviewPlacement reports whether placement mounts its editor
+// directly in the current Overview presentation rather than navigating or failing.
+export function isInlineOverviewPlacement(placement: ProposalOverviewPlacement): boolean {
+  return placement.kind !== "navigate" && placement.kind !== "unavailable";
+}
+
+// offPresentationOverviewPlacement returns the active note's placement when
+// the current Overview presentation hides its row but the opposite Overview
+// presentation has a real inline home for that exact target.
+export function offPresentationOverviewPlacement(
+  options: Omit<Parameters<typeof proposalOverviewPlacement>[0], "mode"> & {
+    readonly activeKey: string;
+    readonly sourceAddress?: WorkspaceAddress;
+    readonly mountedKey?: string;
+    readonly resolvingTarget?: { readonly key: string; readonly mode: "open" | "keep" | "switch" } | null;
+  },
+): ProposalOverviewPlacement | undefined {
+  const current = proposalOverviewPlacement({ ...options, mode: "request" });
+  if (isInlineOverviewPlacement(current)) return undefined;
+  const other = proposalOverviewPlacement({ ...options, mode: "request", showPreview: !options.showPreview });
+  if (!isInlineOverviewPlacement(other)) return undefined;
+  const activeHere = options.mountedKey === options.activeKey ||
+    (current.kind === "unavailable" && (
+      (options.resolvingTarget?.key === options.activeKey && options.resolvingTarget.mode !== "switch") ||
+      (options.sourceAddress !== undefined && workspaceURL(options.sourceAddress) === workspaceURL(options.overviewAddress))
+    ));
+  return activeHere ? current : undefined;
+}
+
+// useProposalOverviewReveal coordinates ProposalView's Overview target reveal
+// and off-presentation active-request hosting through proposalOverviewPlacement.
+export function useProposalOverviewReveal({
+  changeID, revision, activeNote, snapshot, walkFlows, showPreview, decisionKey, hasReceipt, hasFeedback, editable,
+  walkAddress, overviewAddress, onOpenAssumptions, onNavigate,
+}: {
+  changeID: string;
+  revision: string;
+  activeNote: DesignNoteDraft | null;
+  snapshot: StudioSnapshot;
+  walkFlows: readonly StudioFlow[];
+  showPreview: boolean;
+  decisionKey?: string;
+  hasReceipt: boolean;
+  hasFeedback: boolean;
+  editable: boolean;
+  walkAddress: (position: WalkPosition) => WorkspaceAddress;
+  overviewAddress: WorkspaceAddress;
+  onOpenAssumptions: () => void;
+  onNavigate: (address: WorkspaceAddress) => void;
+}): {
+  switchTarget: DesignNoteTarget | null;
+  activeOffPresentationTarget: CorrectionTarget | undefined;
+} {
+  const { resolvingTarget, switchTarget, reportRevealUnavailable, advanceDestination } = useDesignNoteReveal();
+  const mountedEditor = useMountedDesignNoteEditor(activeNote?.key);
+  const targetFor = (note: Pick<DesignNoteDraft, "changeID" | "context"> | null) =>
+    note !== null && note.changeID === changeID && note.context.kind === "proposal_feedback" &&
+      note.context.revision === revision ? note.context.target : undefined;
+  const placementBase = { snapshot, walkFlows, showPreview, decisionKey, hasReceipt, hasFeedback, editable, walkAddress, overviewAddress };
+  const activeProposalTarget = activeNote?.context.kind === "proposal_feedback" && activeNote.context.mode === "request"
+    ? targetFor(activeNote) : undefined;
+  const showOffPresentation = activeNote !== null && activeProposalTarget !== undefined &&
+    offPresentationOverviewPlacement({
+      ...placementBase, target: activeProposalTarget, activeKey: activeNote.key,
+      sourceAddress: activeNote.sourceAddress, mountedKey: mountedEditor?.key, resolvingTarget,
+    }) !== undefined;
+  const resolvingProposalTarget = targetFor(resolvingTarget);
+  const overviewPlacement = resolvingProposalTarget === undefined || resolvingTarget?.context.kind !== "proposal_feedback"
+    ? undefined : proposalOverviewPlacement({ ...placementBase, target: resolvingProposalTarget, mode: resolvingTarget.context.mode });
+  const placementTarget = overviewPlacement?.kind === "navigate" ? workspaceURL(overviewPlacement.address)
+    : overviewPlacement?.kind === "unavailable" ? overviewPlacement.reason
+    : overviewPlacement?.kind === "detail" ? overviewPlacement.detail : undefined;
+  useEffect(() => {
+    if (resolvingTarget === null || resolvingProposalTarget === undefined || overviewPlacement === undefined) return;
+    if (showOffPresentation && resolvingTarget.key === activeNote?.key) return;
+    if (overviewPlacement.kind === "detail") onOpenAssumptions();
+    else if (overviewPlacement.kind === "navigate") {
+      advanceDestination(resolvingTarget.key, workspaceURL(overviewPlacement.address));
+      onNavigate(overviewPlacement.address);
+    } else if (overviewPlacement.kind === "unavailable") reportRevealUnavailable(resolvingTarget.key, overviewPlacement.reason);
+  }, [resolvingTarget?.key, overviewPlacement?.kind, placementTarget, showOffPresentation, activeNote?.key,
+    onOpenAssumptions, onNavigate, advanceDestination, reportRevealUnavailable]);
+  return { switchTarget, activeOffPresentationTarget: showOffPresentation ? activeProposalTarget : undefined };
+}
+
+// ActiveOverviewRequest keeps an active change request mounted on Overview
+// when another tab swaps Overview to the presentation that hides its row.
+export function ActiveOverviewRequest({ subject, request }: { subject: string; request: React.ReactNode }) {
+  return (
+    <section className="proposal-section" aria-label={`Change request: ${subject}`}>
+      <div className="walk-section-head">
+        <h2>{subject}</h2>
+      </div>
+      {request}
+    </section>
+  );
+}
+
 // proposalPreviewSelectionForOpen resolves the active case-pill selection that
 // exposes whichever example editor is open or currently being resolved.
 function proposalPreviewSelectionForOpen(
@@ -143,9 +243,10 @@ function proposalFlowsSelectionForOpen(
 // ProposalPreview distinguishes which examples can become generated tests.
 export function ProposalPreview({
   snapshot, flows, questionsToAnswer, walkAddress, readingKey, designAddress, onNavigate,
-  qualifiers, correction, decision, metadata = [], boundary, architectWork, detailPane,
+  qualifiers, correction, decision, activeRequest, metadata = [], boundary, architectWork, detailPane,
 }: {
   decision?: React.ReactNode;
+  activeRequest?: React.ReactNode;
   snapshot: StudioSnapshot;
   flows: StudioFlow[];
   questionsToAnswer?: ReadonlySet<string>;
@@ -215,6 +316,7 @@ export function ProposalPreview({
         primary={
           <div className="walk-ready-main">
           {decision === undefined ? null : <div className="proposal-decision">{decision}</div>}
+          {activeRequest}
         {caseSections.filter((section) => section.flows.length > 0).map((section) => (
           <section key={section.title} className="proposal-section" aria-label={section.title}>
             <div className="walk-section-head">

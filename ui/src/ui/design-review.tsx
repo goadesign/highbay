@@ -104,10 +104,20 @@ interface MountedSwitchSlot {
   readonly node: HTMLElement;
 }
 
+interface DesignNoteFocusHandoff {
+  readonly key: string;
+  readonly wasFocused: boolean;
+  readonly selectionStart: number;
+  readonly selectionEnd: number;
+  readonly selectionDirection: "forward" | "backward" | "none" | undefined;
+}
+
 const DesignNoteEditorContext = createContext<{
   readonly currentURL: string | undefined;
   readonly mounted: MountedDesignNoteEditor | null;
-  readonly report: (key: string, editor: MountedDesignNoteEditor | null, removed?: HTMLTextAreaElement) => void;
+  readonly report: (
+    key: string, editor: MountedDesignNoteEditor | null, removed?: HTMLTextAreaElement,
+  ) => DesignNoteFocusHandoff | undefined;
   readonly switchSlot: MountedSwitchSlot | null;
   readonly reportSwitchSlot: (key: string, node: HTMLElement | null) => void;
   readonly reveal: DesignNoteRevealState | null;
@@ -118,7 +128,7 @@ const DesignNoteEditorContext = createContext<{
 }>({
   currentURL: undefined,
   mounted: null,
-  report: () => {},
+  report: () => undefined,
   switchSlot: null,
   reportSwitchSlot: () => {},
   reveal: null,
@@ -155,10 +165,33 @@ export function DesignNoteEditorScope({ address, children }: { address?: Workspa
   const [mounted, setMounted] = useState<MountedDesignNoteEditor | null>(null);
   const [switchSlot, setSwitchSlot] = useState<MountedSwitchSlot | null>(null);
   const [reveal, setReveal] = useState<DesignNoteRevealState | null>(null);
-  const report = useCallback((key: string, editor: MountedDesignNoteEditor | null, removed?: HTMLTextAreaElement) => {
+  const handoffRef = useRef<DesignNoteFocusHandoff | null>(null);
+  useEffect(() => {
+    handoffRef.current = null;
+  });
+  const report = useCallback((
+    key: string, editor: MountedDesignNoteEditor | null, removed?: HTMLTextAreaElement,
+  ): DesignNoteFocusHandoff | undefined => {
+    let handoff: DesignNoteFocusHandoff | undefined;
+    if (editor !== null) {
+      if (handoffRef.current?.key === key) {
+        handoff = handoffRef.current;
+        handoffRef.current = null;
+      }
+    } else if (removed !== undefined) {
+      const direction = removed.selectionDirection;
+      handoffRef.current = {
+        key,
+        wasFocused: removed.ownerDocument.activeElement === removed,
+        selectionStart: removed.selectionStart,
+        selectionEnd: removed.selectionEnd,
+        selectionDirection: direction === "forward" || direction === "backward" || direction === "none" ? direction : undefined,
+      };
+    }
     setMounted((current) => editor !== null
       ? (current?.key === key && current.field === editor.field ? current : editor)
       : current?.key === key && (removed === undefined || current.field === removed) ? null : current);
+    return handoff;
   }, []);
   const reportSwitchSlot = useCallback((key: string, node: HTMLElement | null) => {
     setSwitchSlot((current) => node !== null
@@ -530,13 +563,15 @@ export function RowRequest({
   const prevFieldRef = useRef<HTMLTextAreaElement | null>(null);
   const guardSafeButtonRef = useRef<HTMLButtonElement | null>(null);
   const guardActionsRef = useRef<HTMLDivElement | null>(null);
+  const mountHandoffRef = useRef<DesignNoteFocusHandoff | undefined>(undefined);
+  const firstPromptEffectRef = useRef(true);
   const { report: reportEditor } = useContext(DesignNoteEditorContext);
   const setTextarea = useCallback((node: HTMLTextAreaElement | null) => {
     textareaRef.current = node;
     if (editorKey === undefined) return;
     if (node !== null) {
       prevFieldRef.current = node;
-      reportEditor(editorKey, {
+      mountHandoffRef.current = reportEditor(editorKey, {
         key: editorKey,
         field: node,
         form: () => formRef.current,
@@ -563,7 +598,17 @@ export function RowRequest({
     : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
 
   useEffect(() => {
+    const handoff = mountHandoffRef.current;
+    mountHandoffRef.current = undefined;
+    const initialMount = firstPromptEffectRef.current;
+    firstPromptEffectRef.current = false;
     if (deciding || isBehindDialog(textareaRef.current)) return;
+    if (initialMount && handoff !== undefined) {
+      if (!handoff.wasFocused) return;
+      focusDesignNoteControl(textareaRef.current, formRef.current, textareaRef.current);
+      textareaRef.current?.setSelectionRange(handoff.selectionStart, handoff.selectionEnd, handoff.selectionDirection);
+      return;
+    }
     focusDesignNoteControl(textareaRef.current, formRef.current, textareaRef.current);
   }, [closePromptTick]);
 

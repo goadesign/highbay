@@ -96994,8 +96994,25 @@ let preferred = scrollTarget ?? fallbackScrollTarget ?? focusTarget, rect = pref
 (rect !== void 0 && limit > 0 && rect.height > limit * 0.6 ? fallbackScrollTarget ?? focusTarget : preferred).scrollIntoView?.({ block: "nearest" }), focusTarget.focus({ preventScroll: !0 });
 }
 function DesignNoteEditorScope({ address, children }) {
-let currentURL = address === void 0 ? void 0 : workspaceURL(address), [mounted, setMounted] = (0, import_react26.useState)(null), [switchSlot, setSwitchSlot] = (0, import_react26.useState)(null), [reveal, setReveal] = (0, import_react26.useState)(null), report = (0, import_react26.useCallback)((key, editor, removed) => {
-setMounted((current) => editor !== null ? current?.key === key && current.field === editor.field ? current : editor : current?.key === key && (removed === void 0 || current.field === removed) ? null : current);
+let currentURL = address === void 0 ? void 0 : workspaceURL(address), [mounted, setMounted] = (0, import_react26.useState)(null), [switchSlot, setSwitchSlot] = (0, import_react26.useState)(null), [reveal, setReveal] = (0, import_react26.useState)(null), handoffRef = (0, import_react26.useRef)(null);
+(0, import_react26.useEffect)(() => {
+handoffRef.current = null;
+});
+let report = (0, import_react26.useCallback)((key, editor, removed) => {
+let handoff2;
+if (editor !== null)
+handoffRef.current?.key === key && (handoff2 = handoffRef.current, handoffRef.current = null);
+else if (removed !== void 0) {
+let direction = removed.selectionDirection;
+handoffRef.current = {
+key,
+wasFocused: removed.ownerDocument.activeElement === removed,
+selectionStart: removed.selectionStart,
+selectionEnd: removed.selectionEnd,
+selectionDirection: direction === "forward" || direction === "backward" || direction === "none" ? direction : void 0
+};
+}
+return setMounted((current) => editor !== null ? current?.key === key && current.field === editor.field ? current : editor : current?.key === key && (removed === void 0 || current.field === removed) ? null : current), handoff2;
 }, []), reportSwitchSlot = (0, import_react26.useCallback)((key, node2) => {
 setSwitchSlot((current) => node2 !== null ? current?.key === key && current.node === node2 ? current : { key, node: node2 } : current?.key === key ? null : current);
 }, []), requestReveal = (0, import_react26.useCallback)((target, originURL, expectedURL) => {
@@ -97270,10 +97287,10 @@ onDismissAttempt,
 onSendUnbacked,
 onCancelUnbacked
 }) {
-let fieldID = (0, import_react26.useId)(), helpID = (0, import_react26.useId)(), noticeID = (0, import_react26.useId)(), audienceID = (0, import_react26.useId)(), formRef = (0, import_react26.useRef)(null), textareaRef = (0, import_react26.useRef)(null), prevFieldRef = (0, import_react26.useRef)(null), guardSafeButtonRef = (0, import_react26.useRef)(null), guardActionsRef = (0, import_react26.useRef)(null), { report: reportEditor } = (0, import_react26.useContext)(DesignNoteEditorContext), setTextarea = (0, import_react26.useCallback)((node2) => {
+let fieldID = (0, import_react26.useId)(), helpID = (0, import_react26.useId)(), noticeID = (0, import_react26.useId)(), audienceID = (0, import_react26.useId)(), formRef = (0, import_react26.useRef)(null), textareaRef = (0, import_react26.useRef)(null), prevFieldRef = (0, import_react26.useRef)(null), guardSafeButtonRef = (0, import_react26.useRef)(null), guardActionsRef = (0, import_react26.useRef)(null), mountHandoffRef = (0, import_react26.useRef)(void 0), firstPromptEffectRef = (0, import_react26.useRef)(!0), { report: reportEditor } = (0, import_react26.useContext)(DesignNoteEditorContext), setTextarea = (0, import_react26.useCallback)((node2) => {
 if (textareaRef.current = node2, editorKey !== void 0) {
 if (node2 !== null)
-prevFieldRef.current = node2, reportEditor(editorKey, {
+prevFieldRef.current = node2, mountHandoffRef.current = reportEditor(editorKey, {
 key: editorKey,
 field: node2,
 form: () => formRef.current,
@@ -97293,7 +97310,17 @@ closeGuard,
 unbackedConfirm
 }), isCorrection = intent === "correction" || intent === "replacement", otherPendingAttempts = (pendingAttempts ?? []).filter((attempt) => attempt.words !== words), guidance = intent === "request" ? "".concat(help === void 0 ? "" : help + " ", "If you send this request, you can agree and build once the Architect updates the design or you withdraw it in History.") : help ?? (intent === void 0 ? "Sends your note to the Architect. A revised proposal comes back for review." : void 0);
 return (0, import_react26.useEffect)(() => {
-deciding || isBehindDialog(textareaRef.current) || focusDesignNoteControl(textareaRef.current, formRef.current, textareaRef.current);
+let handoff2 = mountHandoffRef.current;
+mountHandoffRef.current = void 0;
+let initialMount = firstPromptEffectRef.current;
+if (firstPromptEffectRef.current = !1, !(deciding || isBehindDialog(textareaRef.current))) {
+if (initialMount && handoff2 !== void 0) {
+if (!handoff2.wasFocused) return;
+focusDesignNoteControl(textareaRef.current, formRef.current, textareaRef.current), textareaRef.current?.setSelectionRange(handoff2.selectionStart, handoff2.selectionEnd, handoff2.selectionDirection);
+return;
+}
+focusDesignNoteControl(textareaRef.current, formRef.current, textareaRef.current);
+}
 }, [closePromptTick]), /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)(
 "form",
 {
@@ -153125,6 +153152,59 @@ return walkPath !== void 0 && walkPath.example === void 0 ? { kind: "navigate", 
 }
 return { kind: "unavailable", reason: "That item isn\u2019t editable in this view." };
 }
+function isInlineOverviewPlacement(placement) {
+return placement.kind !== "navigate" && placement.kind !== "unavailable";
+}
+function offPresentationOverviewPlacement(options) {
+let current = proposalOverviewPlacement({ ...options, mode: "request" });
+if (isInlineOverviewPlacement(current)) return;
+let other = proposalOverviewPlacement({ ...options, mode: "request", showPreview: !options.showPreview });
+return isInlineOverviewPlacement(other) && (options.mountedKey === options.activeKey || current.kind === "unavailable" && (options.resolvingTarget?.key === options.activeKey && options.resolvingTarget.mode !== "switch" || options.sourceAddress !== void 0 && workspaceURL(options.sourceAddress) === workspaceURL(options.overviewAddress))) ? current : void 0;
+}
+function useProposalOverviewReveal({
+changeID,
+revision,
+activeNote,
+snapshot,
+walkFlows,
+showPreview,
+decisionKey,
+hasReceipt,
+hasFeedback,
+editable,
+walkAddress,
+overviewAddress,
+onOpenAssumptions,
+onNavigate
+}) {
+let { resolvingTarget, switchTarget, reportRevealUnavailable, advanceDestination } = useDesignNoteReveal(), mountedEditor = useMountedDesignNoteEditor(activeNote?.key), targetFor = (note) => note !== null && note.changeID === changeID && note.context.kind === "proposal_feedback" && note.context.revision === revision ? note.context.target : void 0, placementBase = { snapshot, walkFlows, showPreview, decisionKey, hasReceipt, hasFeedback, editable, walkAddress, overviewAddress }, activeProposalTarget = activeNote?.context.kind === "proposal_feedback" && activeNote.context.mode === "request" ? targetFor(activeNote) : void 0, showOffPresentation = activeNote !== null && activeProposalTarget !== void 0 && offPresentationOverviewPlacement({
+...placementBase,
+target: activeProposalTarget,
+activeKey: activeNote.key,
+sourceAddress: activeNote.sourceAddress,
+mountedKey: mountedEditor?.key,
+resolvingTarget
+}) !== void 0, resolvingProposalTarget = targetFor(resolvingTarget), overviewPlacement = resolvingProposalTarget === void 0 || resolvingTarget?.context.kind !== "proposal_feedback" ? void 0 : proposalOverviewPlacement({ ...placementBase, target: resolvingProposalTarget, mode: resolvingTarget.context.mode }), placementTarget = overviewPlacement?.kind === "navigate" ? workspaceURL(overviewPlacement.address) : overviewPlacement?.kind === "unavailable" ? overviewPlacement.reason : overviewPlacement?.kind === "detail" ? overviewPlacement.detail : void 0;
+return (0, import_react106.useEffect)(() => {
+resolvingTarget === null || resolvingProposalTarget === void 0 || overviewPlacement === void 0 || showOffPresentation && resolvingTarget.key === activeNote?.key || (overviewPlacement.kind === "detail" ? onOpenAssumptions() : overviewPlacement.kind === "navigate" ? (advanceDestination(resolvingTarget.key, workspaceURL(overviewPlacement.address)), onNavigate(overviewPlacement.address)) : overviewPlacement.kind === "unavailable" && reportRevealUnavailable(resolvingTarget.key, overviewPlacement.reason));
+}, [
+resolvingTarget?.key,
+overviewPlacement?.kind,
+placementTarget,
+showOffPresentation,
+activeNote?.key,
+onOpenAssumptions,
+onNavigate,
+advanceDestination,
+reportRevealUnavailable
+]), { switchTarget, activeOffPresentationTarget: showOffPresentation ? activeProposalTarget : void 0 };
+}
+function ActiveOverviewRequest({ subject, request }) {
+return /* @__PURE__ */ (0, import_jsx_runtime140.jsxs)("section", { className: "proposal-section", "aria-label": "Change request: ".concat(subject), children: [
+/* @__PURE__ */ (0, import_jsx_runtime140.jsx)("div", { className: "walk-section-head", children: /* @__PURE__ */ (0, import_jsx_runtime140.jsx)("h2", { children: subject }) }),
+request
+] });
+}
 function proposalPreviewSelectionForOpen(flows, isOpen, resolvingTarget) {
 if (resolvingTarget?.context.kind === "proposal_feedback" && resolvingTarget.context.target[0] === "example") {
 let [, flowKey, exampleKey] = resolvingTarget.context.target;
@@ -153159,6 +153239,7 @@ onNavigate,
 qualifiers,
 correction,
 decision,
+activeRequest,
 metadata = [],
 boundary,
 architectWork,
@@ -153197,6 +153278,7 @@ maxRatio: 0.72,
 label: "Resize design overview and architecture panes",
 primary: /* @__PURE__ */ (0, import_jsx_runtime140.jsxs)("div", { className: "walk-ready-main", children: [
 decision === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime140.jsx)("div", { className: "proposal-decision", children: decision }),
+activeRequest,
 caseSections.filter((section2) => section2.flows.length > 0).map((section2) => /* @__PURE__ */ (0, import_jsx_runtime140.jsxs)("section", { className: "proposal-section", "aria-label": section2.title, children: [
 /* @__PURE__ */ (0, import_jsx_runtime140.jsxs)("div", { className: "walk-section-head", children: [
 /* @__PURE__ */ (0, import_jsx_runtime140.jsx)("h2", { children: section2.title }),
@@ -154116,7 +154198,7 @@ onSendNote,
 onDismissNoteAttempt,
 onCancelUnbackedNote
 }) {
-let disabled = availability !== "available", requiresReload = (0, import_react109.useContext)(WorkspaceReloadContext) !== void 0, writes = workspaceWriteAvailability(availability, requiresReload), [declining, setDeclining] = (0, import_react109.useState)(!1), readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision }), proposalTargetFor = (note) => note !== null && note.changeID === changeID && note.context.kind === "proposal_feedback" && note.context.revision === revision.request_revision ? note.context.target : void 0, { resolvingTarget, switchTarget, reportRevealUnavailable, advanceDestination } = useDesignNoteReveal(), resolvingProposalTarget = proposalTargetFor(resolvingTarget), [openDetail, setDetail] = (0, import_react109.useState)(() => !reviewOpen && hasProposalAssumption(snapshot, proposalTargetFor(activeNote)) && !isReturningToDesignReading(readingKey) ? { kind: "assumptions" } : void 0), detail = openDetail?.kind, reviewOpener = (0, import_react109.useRef)(null), showDetail = (kind, opener) => {
+let disabled = availability !== "available", requiresReload = (0, import_react109.useContext)(WorkspaceReloadContext) !== void 0, writes = workspaceWriteAvailability(availability, requiresReload), [declining, setDeclining] = (0, import_react109.useState)(!1), readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision }), activeProposalTarget = activeNote !== null && activeNote.changeID === changeID && activeNote.context.kind === "proposal_feedback" && activeNote.context.revision === revision.request_revision ? activeNote.context.target : void 0, [openDetail, setDetail] = (0, import_react109.useState)(() => !reviewOpen && hasProposalAssumption(snapshot, activeProposalTarget) && !isReturningToDesignReading(readingKey) ? { kind: "assumptions" } : void 0), detail = openDetail?.kind, reviewOpener = (0, import_react109.useRef)(null), showDetail = (kind, opener) => {
 onCloseReview(changeID, revision.request_revision), setDetail({ kind, opener });
 }, toggleDetail = (kind, opener) => {
 detail === kind ? setDetail(void 0) : showDetail(kind, opener);
@@ -154163,9 +154245,12 @@ return shown2.conflict?.decision_key === key || shown2.saveProblem === "clear_st
 )), blockers = snapshot.agreement?.blockers ?? [], designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "architecture_evidence" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example"), designCheckBlockers = designChecks.length === 0 ? [] : [
 ...designChecks,
 ...blockers.filter((item) => item.kind === "dependencies_unavailable")
-], onlyEvaluation = blockers.length > 0 && blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed"), reviewBlockers = blockers.filter(({ kind }) => kind !== "pending_design_updates"), onlyReviewOrEditHolds = blockers.length > 0 && (reviewBlockers.length === 0 || onlyReviewHolds(reviewBlockers)), readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation || onlyReviewOrEditHolds || agreement.admission?.message !== void 0), keepFlowsForActiveRequest = editableFeedback && decisionKey === void 0 && snapshot.flows.some((flow) => !walkFlows.some((walk) => walk.key === flow.key) && rowCorrection(activeNote, changeID, version2, ["flow", flow.key]) !== null), showPreview = readyToWalk && receiptChoices.size === 0 && stagedQuestion === void 0 && !keepFlowsForActiveRequest, overviewPlacement = resolvingProposalTarget === void 0 || resolvingTarget?.context.kind !== "proposal_feedback" ? void 0 : proposalOverviewPlacement({
-target: resolvingProposalTarget,
-mode: resolvingTarget.context.mode,
+], onlyEvaluation = blockers.length > 0 && blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed"), reviewBlockers = blockers.filter(({ kind }) => kind !== "pending_design_updates"), onlyReviewOrEditHolds = blockers.length > 0 && (reviewBlockers.length === 0 || onlyReviewHolds(reviewBlockers)), readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation || onlyReviewOrEditHolds || agreement.admission?.message !== void 0), showPreview = readyToWalk && receiptChoices.size === 0 && stagedQuestion === void 0, openAssumptionsForNote = (0, import_react109.useCallback)(() => {
+onCloseReview(changeID, revision.request_revision), setPreview(void 0), setDetail((current) => current?.kind === "assumptions" ? current : { kind: "assumptions" });
+}, [changeID, revision.request_revision, onCloseReview]), { switchTarget, activeOffPresentationTarget } = useProposalOverviewReveal({
+changeID,
+revision: revision.request_revision,
+activeNote,
 snapshot,
 walkFlows,
 showPreview,
@@ -154174,12 +154259,10 @@ hasReceipt: receipt !== void 0,
 hasFeedback: editableFeedback && feedback !== void 0,
 editable: editableFeedback,
 walkAddress,
-overviewAddress
-}), placementTarget = overviewPlacement?.kind === "navigate" ? workspaceURL(overviewPlacement.address) : overviewPlacement?.kind === "unavailable" ? overviewPlacement.reason : overviewPlacement?.kind === "detail" ? overviewPlacement.detail : void 0;
-(0, import_react109.useEffect)(() => {
-resolvingTarget === null || resolvingProposalTarget === void 0 || overviewPlacement === void 0 || (overviewPlacement.kind === "detail" ? (onCloseReview(changeID, revision.request_revision), setPreview(void 0), setDetail((current) => current?.kind === overviewPlacement.detail ? current : { kind: overviewPlacement.detail })) : overviewPlacement.kind === "navigate" ? (advanceDestination(resolvingTarget.key, workspaceURL(overviewPlacement.address)), onNavigate(overviewPlacement.address)) : overviewPlacement.kind === "unavailable" && reportRevealUnavailable(resolvingTarget.key, overviewPlacement.reason));
-}, [resolvingTarget?.key, overviewPlacement?.kind, placementTarget, changeID, revision.request_revision, onCloseReview, onNavigate, advanceDestination, reportRevealUnavailable]);
-let runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running"), evaluationRunning = runningBlocker !== void 0, checksLabel = runningBlocker !== void 0 ? agreementBlockerPersonText(runningBlocker) : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
+overviewAddress,
+onOpenAssumptions: openAssumptionsForNote,
+onNavigate
+}), runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running"), evaluationRunning = runningBlocker !== void 0, checksLabel = runningBlocker !== void 0 ? agreementBlockerPersonText(runningBlocker) : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
 for (let update of designUpdates)
 if (!(update.status.state !== "pending" && update.status.state !== "applying")) {
 for (let answer of savedUpdateAnswers(update)) savedAnswers.set(answer.decision_key, update.status.state);
@@ -154217,7 +154300,7 @@ editorKey: current.key,
 intent: "request",
 words: current.words,
 saving: sendingNote,
-availability,
+availability: editableFeedback ? availability : "unavailable",
 error: current.error,
 errorHint: current.errorHint,
 saveNotice: designNoteSaveNotice(current),
@@ -154732,7 +154815,7 @@ designUpdatesAction
 ] })
 ] })
 }
-);
+), offPresentationRequest = activeNote !== null && activeOffPresentationTarget !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime143.jsx)(ActiveOverviewRequest, { subject: activeNote.subject, request: renderCorrectionBox(activeOffPresentationTarget) }) : void 0;
 if (showPreview)
 return /* @__PURE__ */ (0, import_jsx_runtime143.jsxs)(WorkspaceStage, { layout: "overview", view: "proposal", readyWalk: !0, proposalReadingKey: readingKey, children: [
 studioHeader,
@@ -154740,6 +154823,7 @@ studioHeader,
 ProposalPreview,
 {
 decision,
+activeRequest: offPresentationRequest,
 snapshot,
 flows: walkFlows,
 questionsToAnswer,
@@ -154782,6 +154866,7 @@ repairs.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime143.jsxs)("section", 
 agreementLeads ? decision : null,
 metadataItems.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime143.jsx)("nav", { className: "walk-foot", "aria-label": "Design details", children: metadataItems }) : null,
 agreementLeads || receipt !== void 0 ? null : feedback,
+offPresentationRequest,
 snapshot.flows.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime143.jsx)(
 ProposalFlows,
 {

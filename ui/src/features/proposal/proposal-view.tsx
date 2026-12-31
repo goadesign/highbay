@@ -1,10 +1,10 @@
 // The Design studio keeps every proposal tab, inline decision stepper, live
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
-import React, { useCallback, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
+import React, { useCallback, useContext, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
 import {
   Button, DesignDiagram, DesignNoteSwitchSlot, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, isReturningToDesignReading, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceReloadContext, WorkspaceStage,
-  renderMessageMarkdown, useDesignNoteReveal, useNarrowViewport, workspaceWriteAvailability,
+  renderMessageMarkdown, useNarrowViewport, workspaceWriteAvailability,
   type QuestionDraft,
   type DocumentEdits,
 } from "../../ui";
@@ -12,7 +12,7 @@ import { matchesCorrectionRow, rowCorrection, type CorrectionRow, type Correctio
 import { designNoteSaveNotice, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
-import { changeRevisionKey, workspaceURL, type AnswerReceiptAddress, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
+import { changeRevisionKey, type AnswerReceiptAddress, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import {
   carryProposalAnswer, discardProposalAnswer, editProposalAnswer, hasProposalAnswerDraft, proposalAnswerEditTarget, proposalAnswerSource,
   proposalAnswerDiscardChanged, proposalAnswerSaveNotice, proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswerComparison,
@@ -32,7 +32,10 @@ import {
 import { ProposalAgreement, ProposalDesignChecks, type ProposalAgreementProps } from "./proposal-agreement";
 import { architectureOnlyAgreementBlocker } from "./proposal-architecture";
 import { ProposalCarriedAnswers } from "./proposal-carried-answers";
-import { hasProposalAssumption, ProposalFlows, proposalOverviewPlacement, ProposalPreview, ProposalWalkLink } from "./proposal-preview";
+import {
+  ActiveOverviewRequest, hasProposalAssumption, ProposalFlows, ProposalPreview, ProposalWalkLink,
+  useProposalOverviewReveal,
+} from "./proposal-preview";
 import { ProposalReviewRecovery, type ProposalReviewRecoveryProps } from "./proposal-review-recovery";
 import { ReviewRecordContent, reviewRecordSubtitle } from "./review-record";
 import { finishInlineAnswer, proposalAnswerDrafts, type ReadInlineAnswerDrafts } from "./proposal-answer-drafts";
@@ -141,15 +144,13 @@ export function ProposalView({
   // review record is not local state: reviewOpen is lifted to the stage body
   // so the same record stays open over Architecture after a tab switch.
   const readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision });
-  const proposalTargetFor = (note: Pick<DesignNoteDraft, "changeID" | "context"> | null) =>
-    note !== null && note.changeID === changeID && note.context.kind === "proposal_feedback" &&
-      note.context.revision === revision.request_revision ? note.context.target : undefined;
-  const { resolvingTarget, switchTarget, reportRevealUnavailable, advanceDestination } = useDesignNoteReveal();
-  const resolvingProposalTarget = proposalTargetFor(resolvingTarget);
+  const activeProposalTarget = activeNote !== null && activeNote.changeID === changeID &&
+    activeNote.context.kind === "proposal_feedback" && activeNote.context.revision === revision.request_revision
+    ? activeNote.context.target : undefined;
   const [openDetail, setDetail] = useState<{
     kind: "request" | "answers" | "assumptions" | "checks";
     opener?: HTMLButtonElement;
-  } | undefined>(() => (!reviewOpen && hasProposalAssumption(snapshot, proposalTargetFor(activeNote)) && !isReturningToDesignReading(readingKey)
+  } | undefined>(() => (!reviewOpen && hasProposalAssumption(snapshot, activeProposalTarget) && !isReturningToDesignReading(readingKey)
     ? { kind: "assumptions" } : undefined));
   const detail = openDetail?.kind;
   const reviewOpener = useRef<HTMLButtonElement>(null);
@@ -298,30 +299,17 @@ export function ProposalView({
     (reviewBlockers.length === 0 || onlyReviewHolds(reviewBlockers));
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" ||
     onlyEvaluation || onlyReviewOrEditHolds || agreement.admission?.message !== undefined);
-  const keepFlowsForActiveRequest = editableFeedback && decisionKey === undefined &&
-    snapshot.flows.some((flow) => !walkFlows.some((walk) => walk.key === flow.key) &&
-      rowCorrection(activeNote, changeID, version, ["flow", flow.key]) !== null);
-  const showPreview = readyToWalk && receiptChoices.size === 0 && stagedQuestion === undefined && !keepFlowsForActiveRequest;
-  const overviewPlacement = resolvingProposalTarget === undefined || resolvingTarget?.context.kind !== "proposal_feedback"
-    ? undefined : proposalOverviewPlacement({
-      target: resolvingProposalTarget, mode: resolvingTarget.context.mode, snapshot, walkFlows, showPreview, decisionKey,
-      hasReceipt: receipt !== undefined, hasFeedback: editableFeedback && feedback !== undefined,
-      editable: editableFeedback, walkAddress, overviewAddress,
-    });
-  const placementTarget = overviewPlacement?.kind === "navigate" ? workspaceURL(overviewPlacement.address)
-    : overviewPlacement?.kind === "unavailable" ? overviewPlacement.reason
-    : overviewPlacement?.kind === "detail" ? overviewPlacement.detail : undefined;
-  useEffect(() => {
-    if (resolvingTarget === null || resolvingProposalTarget === undefined || overviewPlacement === undefined) return;
-    if (overviewPlacement.kind === "detail") {
-      onCloseReview(changeID, revision.request_revision);
-      setPreview(undefined);
-      setDetail((current) => current?.kind === overviewPlacement.detail ? current : { kind: overviewPlacement.detail });
-    } else if (overviewPlacement.kind === "navigate") {
-      advanceDestination(resolvingTarget.key, workspaceURL(overviewPlacement.address));
-      onNavigate(overviewPlacement.address);
-    } else if (overviewPlacement.kind === "unavailable") reportRevealUnavailable(resolvingTarget.key, overviewPlacement.reason);
-  }, [resolvingTarget?.key, overviewPlacement?.kind, placementTarget, changeID, revision.request_revision, onCloseReview, onNavigate, advanceDestination, reportRevealUnavailable]);
+  const showPreview = readyToWalk && receiptChoices.size === 0 && stagedQuestion === undefined;
+  const openAssumptionsForNote = useCallback(() => {
+    onCloseReview(changeID, revision.request_revision);
+    setPreview(undefined);
+    setDetail((current) => current?.kind === "assumptions" ? current : { kind: "assumptions" });
+  }, [changeID, revision.request_revision, onCloseReview]);
+  const { switchTarget, activeOffPresentationTarget } = useProposalOverviewReveal({
+    changeID, revision: revision.request_revision, activeNote, snapshot, walkFlows, showPreview, decisionKey,
+    hasReceipt: receipt !== undefined, hasFeedback: editableFeedback && feedback !== undefined,
+    editable: editableFeedback, walkAddress, overviewAddress, onOpenAssumptions: openAssumptionsForNote, onNavigate,
+  });
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
   const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
@@ -379,7 +367,7 @@ export function ProposalView({
         editorKey={current.key}
         intent="request"
         words={current.words}
-        saving={sendingNote} availability={availability}
+        saving={sendingNote} availability={editableFeedback ? availability : "unavailable"}
         error={current.error} errorHint={current.errorHint} saveNotice={designNoteSaveNotice(current)}
         closeGuard={current.closeGuard} closePromptTick={current.closePromptTick}
         pendingAttempts={current.pendingAttempts} unbackedConfirm={current.unbackedConfirm}
@@ -869,12 +857,15 @@ export function ProposalView({
     />
   );
 
+  const offPresentationRequest = activeNote !== null && activeOffPresentationTarget !== undefined
+    ? <ActiveOverviewRequest subject={activeNote.subject} request={renderCorrectionBox(activeOffPresentationTarget)} /> : undefined;
   if (showPreview) {
     return (
       <WorkspaceStage layout="overview" view="proposal" readyWalk proposalReadingKey={readingKey}>
         {studioHeader}
         <ProposalPreview
           decision={decision}
+          activeRequest={offPresentationRequest}
           snapshot={snapshot}
           flows={walkFlows}
           questionsToAnswer={questionsToAnswer}
@@ -943,6 +934,7 @@ export function ProposalView({
             <nav className="walk-foot" aria-label="Design details">{metadataItems}</nav>
           ) : null}
           {agreementLeads || receipt !== undefined ? null : feedback}
+          {offPresentationRequest}
           {snapshot.flows.length > 0 ? (
             <ProposalFlows
               flows={snapshot.flows}

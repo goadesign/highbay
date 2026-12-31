@@ -20107,17 +20107,18 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     inAct(() => host.querySelector('button[aria-label="Request a change to Unchanged flow"]').click());
     companion.draftDesignNote("Unchanged flow active words");
     assert.equal(host.querySelector("form.row-request textarea")?.value, "Unchanged flow active words");
-    // 1) Clearing staged answer while staying on Overview keeps ProposalFlows editor open and key actions accessible.
+    // 1) Clearing staged answer while staying on Overview renders truthful ready ProposalPreview
+    // while keeping the active Unchanged flow editor mounted in ActiveOverviewRequest.
     blockWrites = false;
     localStorage.removeItem(answerKey);
     blockWrites = true;
     renderAll();
+    assert.ok(btn(host, "Case A"), "clearing staged answer renders truthful ready ProposalPreview");
+    assert.equal(host.querySelectorAll("form.row-request").length, 1, "exactly one editor stays mounted for active Unchanged flow");
     assert.equal(host.querySelector("form.row-request textarea")?.value, "Unchanged flow active words",
       "clearing staged answer while staying on Overview keeps active whole-flow editor open");
-    assert.equal(host.querySelector('button[aria-label="Request a change to Unchanged flow"]')?.getAttribute("aria-expanded"), "true",
-      "ProposalFlows list still renders the active Unchanged flow row expanded after staged answer clears");
-    assert.equal(host.querySelector('button[aria-label="Request a change to Unchanged flow"]')?.closest("li")?.contains(host.querySelector("form.row-request")), true,
-      "the rendered Flows list row contains the active editor after staged answer clears");
+    assert.match(host.querySelector('section[aria-label="Change request: Unchanged flow"]')?.textContent ?? "", /Unchanged flow/,
+      "off-presentation card names the active Unchanged flow clearly");
     assert.ok(btn(host, "1 assumption"), "other Overview tools remain accessible while active flow editor stays open");
     assert.ok(btn(host, "1 review finding"), "review findings remain accessible while active flow editor stays open");
     assert.ok(host.querySelector('a[href*="flow="]'), "Walk the design link remains accessible while active flow editor stays open");
@@ -20180,6 +20181,153 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     assert.ok(btn(unavailModal, "Cancel"), "replaces no-op Keep editing with safe Cancel");
     assert.equal(Boolean(btn(unavailModal, "Keep editing")), false);
     assert.equal(companion.state.designNote?.words, "Unavailable owner recovery words");
+    assert.equal(sends, 0);
+
+    // 5f. Staying on Overview across BOTH presentation flips (false->true step & Walk-origin step,
+    // true->false example) keeps live presentation truthful (never hides newly staged answers),
+    // keeps exactly one editor sustained across unrelated renders with focus & caret preserved
+    // (and zero stolen focus when working elsewhere), and never promotes invalid or stale targets.
+    discardOpenNote();
+    blockWrites = false;
+    editProposalAnswer(proposalAnswerEditTarget(answerKey, readProposalAnswer(answerKey)), { choice: "custom", words: "Staged before step edit" }, "Rollout policy?");
+    blockWrites = true;
+    address = overviewAddr;
+    stageMode = "proposal";
+    renderAll();
+    inAct(() => btn(host, "Changed flow").click());
+    inAct(() => host.querySelector('button[aria-label*="Verify approval"]').click());
+    companion.draftDesignNote("Step draft staying live on Overview");
+    {
+      const stepTa = host.querySelector("form.row-request textarea");
+      stepTa.focus();
+      stepTa.setSelectionRange(5, 11);
+      // Tab 2 clears staged answer -> ready ProposalPreview renders truthfully while active step editor survives.
+      blockWrites = false;
+      localStorage.removeItem(answerKey);
+      blockWrites = true;
+      renderAll();
+      assert.ok(btn(host, "Case A"), "false->true flip renders truthful ready ProposalPreview");
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "exactly one editor mounted after false->true step flip");
+      const movedTa = host.querySelector("form.row-request textarea");
+      assert.equal(movedTa?.value, "Step draft staying live on Overview", "step draft words stay live after false->true flip");
+      assert.equal(document.activeElement === movedTa, true, "active step editor preserves typing focus across false->true flip");
+      assert.equal(movedTa?.selectionStart, 5, "active step editor preserves selectionStart across false->true flip");
+      assert.equal(movedTa?.selectionEnd, 11, "active step editor preserves selectionEnd across false->true flip");
+      // Unrelated re-render sustains the off-presentation editor without dropping draft, focus, or caret.
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "unrelated render sustains active step editor");
+      assert.equal(host.querySelector("form.row-request textarea")?.value, "Step draft staying live on Overview");
+      assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true);
+      assert.equal(host.querySelector("form.row-request textarea")?.selectionStart, 5);
+      // Roundtrip false->true->false moves editor back to its native ProposalFlows step row (still exactly 1 editor).
+      blockWrites = false;
+      editProposalAnswer(proposalAnswerEditTarget(answerKey, readProposalAnswer(answerKey)), { choice: "custom", words: "Restaged answer" }, "Rollout policy?");
+      blockWrites = true;
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "roundtrip back to ProposalFlows keeps exactly one editor");
+      assert.equal(host.querySelector("form.row-request textarea")?.value, "Step draft staying live on Overview");
+      assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true);
+      assert.equal(host.querySelector("form.row-request textarea")?.selectionStart, 5);
+      // Working elsewhere on Overview: flipping showPreview must NOT steal focus into the textarea.
+      const elsewhereBtn = btn(host, "1 assumption");
+      elsewhereBtn.focus();
+      assert.equal(document.activeElement === elsewhereBtn, true);
+      blockWrites = false;
+      localStorage.removeItem(answerKey);
+      blockWrites = true;
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "unfocused step editor still stays reachable across flip");
+      assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), false, "presentation flip does not steal focus from someone working elsewhere");
+      discardOpenNote();
+      assert.equal(host.querySelectorAll("form.row-request").length, 0, "closing step editor clears off-presentation slot");
+      assert.ok(btn(host, "Case A"), "ready ProposalPreview stays clean after closing step editor");
+    }
+    // Direction B (true->false): active preview example stays live when Tab 2 stages an answer, without hiding the newly staged answer!
+    {
+      inAct(() => host.querySelector('button[aria-label="Request a change to Changed flow · Case A"]').click());
+      companion.draftDesignNote("Example draft staying live beside staged answer");
+      const exTa = host.querySelector("form.row-request textarea");
+      exTa.focus();
+      exTa.setSelectionRange(8, 13);
+      blockWrites = false;
+      editProposalAnswer(proposalAnswerEditTarget(answerKey, readProposalAnswer(answerKey)), { choice: "custom", words: "Staged from Tab 2" }, "Rollout policy?");
+      blockWrites = true;
+      renderAll();
+      assert.match(host.textContent ?? "", /Rollout policy\?/, "true->false flip shows newly staged answer question (never hidden)");
+      assert.equal(host.querySelector('textarea[aria-label="Your answer"]')?.value, "Staged from Tab 2", "newly staged answer value is visible");
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "exactly one editor mounted after true->false example flip");
+      const movedExTa = host.querySelector("form.row-request textarea");
+      assert.equal(movedExTa?.value, "Example draft staying live beside staged answer", "example draft words stay live beside newly staged answer");
+      assert.equal(document.activeElement === movedExTa, true, "active example editor preserves typing focus across true->false flip");
+      assert.equal(movedExTa?.selectionStart, 8, "active example editor preserves selectionStart across true->false flip");
+      assert.equal(movedExTa?.selectionEnd, 13, "active example editor preserves selectionEnd across true->false flip");
+      // Unrelated re-render sustains both newly staged answer and example editor.
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "unrelated render sustains active example editor");
+      assert.equal(host.querySelector('textarea[aria-label="Your answer"]')?.value, "Staged from Tab 2");
+      // Roundtrip true->false->true returns example editor to Cases to check card.
+      blockWrites = false;
+      localStorage.removeItem(answerKey);
+      blockWrites = true;
+      renderAll();
+      assert.ok(btn(host, "Case A"), "clearing staged answer returns to ready ProposalPreview");
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "roundtrip back to ProposalPreview keeps exactly one editor");
+      assert.equal(host.querySelector("form.row-request textarea")?.value, "Example draft staying live beside staged answer");
+      discardOpenNote();
+      assert.equal(host.querySelectorAll("form.row-request").length, 0);
+    }
+    // Walk-origin step editor already visible on in-progress Overview survives false->true flip + unrelated render.
+    {
+      blockWrites = false;
+      editProposalAnswer(proposalAnswerEditTarget(answerKey, readProposalAnswer(answerKey)), { choice: "custom", words: "Staged for Walk-origin check" }, "Rollout policy?");
+      blockWrites = true;
+      address = walkStep1;
+      stageMode = "walk";
+      renderAll();
+      inAct(() => btn(host, "Request a change").click());
+      companion.draftDesignNote("Walk-origin step edited on Overview");
+      address = overviewAddr;
+      stageMode = "proposal";
+      renderAll();
+      const walkOnOverviewTa = host.querySelector("form.row-request textarea");
+      assert.equal(walkOnOverviewTa?.value, "Walk-origin step edited on Overview", "Walk-origin step mounts on in-progress Overview");
+      walkOnOverviewTa.focus();
+      walkOnOverviewTa.setSelectionRange(4, 10);
+      blockWrites = false;
+      localStorage.removeItem(answerKey);
+      blockWrites = true;
+      renderAll();
+      assert.ok(btn(host, "Case A"), "ready ProposalPreview renders for Walk-origin step flip");
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "Walk-origin editor already visible on Overview stays mounted");
+      const movedWalkTa = host.querySelector("form.row-request textarea");
+      assert.equal(movedWalkTa?.value, "Walk-origin step edited on Overview");
+      assert.equal(document.activeElement === movedWalkTa, true);
+      assert.equal(movedWalkTa?.selectionStart, 4);
+      assert.equal(movedWalkTa?.selectionEnd, 10);
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 1, "unrelated render sustains Walk-origin editor on Overview");
+      discardOpenNote();
+    }
+    // Invalid target or non-editable revision is never promoted into an Overview editor.
+    {
+      companion.openDesignNote("chg-1", "Missing step", {
+        kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["step", "flow-changed", "missing-step"],
+      }, "", overviewAddr);
+      companion.draftDesignNote("Invalid step words");
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 0, "invalid step target is never promoted on Overview");
+      discardOpenNote();
+      const savedSelForStale = selected;
+      selected = { ...savedSelForStale, newerProposal: "rev-2" };
+      companion.openDesignNote("chg-1", "Unchanged flow", {
+        kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["flow", "flow-unchanged"],
+      }, "", overviewAddr);
+      companion.draftDesignNote("Non-editable revision words");
+      renderAll();
+      assert.equal(host.querySelectorAll("form.row-request").length, 0, "non-editable revision never promotes off-presentation editor or enables stale Send");
+      selected = savedSelForStale;
+      discardOpenNote();
+    }
     assert.equal(sends, 0);
 
     // 6. Walk architecture-blocker Request a design change preserves destination through guard -> cancel (no nav) & confirm (commits via real Overview scope slot).
