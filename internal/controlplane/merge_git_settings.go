@@ -58,7 +58,7 @@ func refusedRepositoryApply(err error, checkOpID string) (*repositoryApplyRefusa
 	if !ok || failure.Name != "merge_conflict" {
 		return nil, err
 	}
-	refusal := genhighbay.MakeConflict(fmt.Errorf("Highbay did not apply the checked commit. %s", failure.Message))
+	refusal := genhighbay.MakeConflict(fmt.Errorf("The checked commit wasn't applied. %s", failure.Message))
 	return &repositoryApplyRefusal{CheckOpID: checkOpID, Message: refusal.Message}, refusal
 }
 
@@ -234,8 +234,8 @@ func checkMergeAttributesFile(path, description string) error {
 		return err
 	}
 	return genhighbay.MakeMergeConflict(fmt.Errorf(
-		"Highbay cannot check out safely with %s present, even if it is empty. "+
-			"If you do not need the rules in this file, move it out of Git's search path and retry.",
+		"Highbay can't check out with %s present, even if it is empty. "+
+			"If you don't need its rules, move it out of Git's search path and retry.",
 		description,
 	))
 }
@@ -303,8 +303,8 @@ func checkMergeHookPath(repo, commonDir, path string) error {
 	}
 	if owned {
 		return genhighbay.MakeMergeConflict(errors.New(
-			"Highbay requires Git hooks outside this working tree, including their symlink targets. " +
-				"A checkout can replace hooks stored here. Install the hooks your project needs outside the working tree, then retry.",
+			"A checkout can replace Git hooks stored with the project files. " +
+				"Install required hooks outside this working tree, including their symlink targets, then retry.",
 		))
 	}
 	return nil
