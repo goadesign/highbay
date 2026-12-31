@@ -7403,7 +7403,7 @@ paths:
             tags:
                 - highbay
             summary: save_current_design_layout highbay
-            description: Write the arrangement of one Current design diagram to diagram/layout.json in the project folder, keeping the arrangements of other diagrams. Nothing is written unless the checked-out commit and the layout file are still the ones the user was shown. Highbay does not commit the file.
+            description: Replace the whole arrangement of one Current design diagram in diagram/layout.json in the project folder, keeping the arrangements of other diagrams. An element or call that the request leaves out has no saved arrangement afterwards. Nothing is written unless the checked-out commit and the layout file are still the ones the user was shown. Highbay does not commit the file.
             operationId: highbay#save_current_design_layout
             parameters:
                 - name: save_current_design_layout_request_body
@@ -7437,7 +7437,7 @@ paths:
                             timeout: false
                 "409":
                     description: |-
-                        conflict: The checked-out commit or diagram/layout.json is no longer the one the user was shown. Reload Current design before saving again.
+                        conflict: The checked-out commit or diagram/layout.json is no longer the one the user was shown. The message names the file with another program's version when that version is not at diagram/layout.json. Reload Current design before saving again.
 
                         working_copy_busy: A Git merge, rebase, cherry-pick or revert is in progress, or Highbay is updating the project folder. Save again when it finishes.
                     schema:

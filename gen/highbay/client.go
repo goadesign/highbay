@@ -2932,7 +2932,7 @@ func (c *Client) SaveDiagramLayout(ctx context.Context, p *SaveDiagramLayoutPayl
 // SaveCurrentDesignLayout calls the "save_current_design_layout" endpoint of
 // the "highbay" service.
 // SaveCurrentDesignLayout may return the following errors:
-//   - "conflict" (type *goa.ServiceError): The checked-out commit or diagram/layout.json is no longer the one the user was shown. Reload Current design before saving again.
+//   - "conflict" (type *goa.ServiceError): The checked-out commit or diagram/layout.json is no longer the one the user was shown. The message names the file with another program's version when that version is not at diagram/layout.json. Reload Current design before saving again.
 //   - "working_copy_busy" (type *goa.ServiceError): A Git merge, rebase, cherry-pick or revert is in progress, or Highbay is updating the project folder. Save again when it finishes.
 //   - "unprocessable" (type *goa.ServiceError): The arrangement is invalid, diagram/layout.json would become larger than Highbay can read, or the file is deleted but still tracked, ignored by Git, or not a regular file.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

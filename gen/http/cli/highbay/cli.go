@@ -2607,7 +2607,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    submit-design-review: Save the Skeptic's findings and assigned defect rechecks for the exact revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A waived review is saved against the Agreement that adopted it. Highbay checks the next work before accepting a new report and returns that work in the same envelope as get_skeptic_assignment. An exact replay returns the current work or confirms prior acceptance if Highbay cannot read the next assignment.`)
 	fmt.Fprintln(os.Stderr, `    record-dissent-response: Record the Architect's reason for keeping a proposal after a dissent. The saved finding keeps the Skeptic's original observation.`)
 	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save the arrangement of one of a Change Card's diagrams on the card. Merging the change writes it to diagram/layout.json.`)
-	fmt.Fprintln(os.Stderr, `    save-current-design-layout: Write the arrangement of one Current design diagram to diagram/layout.json in the project folder, keeping the arrangements of other diagrams. Nothing is written unless the checked-out commit and the layout file are still the ones the user was shown. Highbay does not commit the file.`)
+	fmt.Fprintln(os.Stderr, `    save-current-design-layout: Replace the whole arrangement of one Current design diagram in diagram/layout.json in the project folder, keeping the arrangements of other diagrams. An element or call that the request leaves out has no saved arrangement afterwards. Nothing is written unless the checked-out commit and the layout file are still the ones the user was shown. Highbay does not commit the file.`)
 	fmt.Fprintln(os.Stderr, `    submit-design-change-request: Save the owner's requested change on the current proposal. Highbay verifies the selected subject, queues the request for the Architect, and holds Agreement until the request produces a revised proposal or the owner withdraws it. An exact retry returns the same saved Design update.`)
 	fmt.Fprintln(os.Stderr, `    submit-design-update: Save the edited Markdown as the next Design update for the change. A later save can name an earlier accepted update as its base while the Architect is applying it.`)
 	fmt.Fprintln(os.Stderr, `    open-design-document: Open the change owner's local editable copy of the latest accepted words. An earlier copy remains open for its editor and any later saves retain that copy's base.`)
@@ -5599,7 +5599,7 @@ func highbaySaveCurrentDesignLayoutUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Write the arrangement of one Current design diagram to diagram/layout.json in the project folder, keeping the arrangements of other diagrams. Nothing is written unless the checked-out commit and the layout file are still the ones the user was shown. Highbay does not commit the file.`)
+	fmt.Fprintln(os.Stderr, `Replace the whole arrangement of one Current design diagram in diagram/layout.json in the project folder, keeping the arrangements of other diagrams. An element or call that the request leaves out has no saved arrangement afterwards. Nothing is written unless the checked-out commit and the layout file are still the ones the user was shown. Highbay does not commit the file.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)

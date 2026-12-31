@@ -4225,17 +4225,22 @@ Saves the arrangement of a diagram of the project's current design. **Save
 layout** under **Current design** calls it. To arrange a proposal's diagram, use
 [`save_diagram_layout`](#save_diagram_layout).
 
-Writes the arrangement into `diagram/layout.json` in the project folder.
-Arrangements of other views, and elements the request leaves out, stay as they
-are. The file can already have uncommitted changes when the snapshot showed
+Replaces the view's whole arrangement in `diagram/layout.json` in the project
+folder. Send everything the viewer's `onSaveLayout` hands over: a call it draws
+straight has no entry, so an earlier bend of that call is removed. Entries for
+elements the view no longer has are removed too. Arrangements of other views
+stay as they are. The file can already have uncommitted changes when the snapshot showed
 them, so a person can save again without committing first. Other changed files
 do not matter. Highbay does not commit: the user commits the file.
 
-A refused save writes nothing.
+A refused save leaves the file as the last program wrote it. The exception is a
+`conflict` that says Highbay could not put another program's version back: the
+file then has your arrangement, and the message names the file with the other
+version.
 
 | Refusal | When |
 | --- | --- |
-| `conflict` (`409`) | The project moved to another commit, or `diagram/layout.json` changed, after the diagram was drawn. When another program edited the file twice during the save, the message names the file that holds the second edit. |
+| `conflict` (`409`) | The project moved to another commit, or `diagram/layout.json` changed, after the diagram was drawn. When another program changed the file more than once during the save, one version can end up in a separate file, usually `diagram/layout.json.conflict-<id>`. The message names it. Highbay never deletes that file. |
 | `working_copy_busy` (`409`) | A Git merge, rebase, cherry-pick or revert waits to be finished or aborted, or Highbay is updating the project folder. |
 | `unprocessable` (`422`) | `diagram/layout.json` is deleted in the project folder but still in Git, is ignored by Git, or is a link or another kind of file. Or the file with this arrangement would be larger than 1 MiB, the most Highbay can read. If it still lists diagrams that the project no longer has, delete those entries and read the snapshot again before you save again. Also a blank `view_key`, an invalid layout, or a server that is stopping. |
 

@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"math"
 	"os"
 	"os/exec"
@@ -81,6 +82,10 @@ var (
 	// errDiagramLayoutConflict reports that diagram/layout.json appeared or
 	// changed after it was read for a save.
 	errDiagramLayoutConflict = errors.New("diagram/layout.json changed in the working tree before publication")
+	// errDiagramLayoutNotRestored reports that a refused save's arrangement
+	// is still at diagram/layout.json, because the version it displaced could
+	// not be swapped back.
+	errDiagramLayoutNotRestored = errors.New("the displaced diagram/layout.json could not be restored")
 	// errDiagramLayoutCommitChanged reports that the project moved to another
 	// commit after the one a save was checked against.
 	errDiagramLayoutCommitChanged = errors.New("the checked-out commit changed before publication")
@@ -91,6 +96,9 @@ var (
 	// publishDiagramLayout immediately after the directory-FD pre-check
 	// and before swapping an existing diagram/layout.json.
 	testBeforeExchangeDiagramLayout func()
+	// testAfterExchangeDiagramLayout is an optional test hook invoked inside
+	// publishDiagramLayout immediately after that swap.
+	testAfterExchangeDiagramLayout func()
 	// testBeforeRollbackExchange is an optional test hook invoked inside
 	// rollbackExchangedLayoutFile immediately before its restoration swap.
 	testBeforeRollbackExchange func()
@@ -165,14 +173,18 @@ func (c *ControlPlane) SaveDiagramLayout(
 	return &genhighbay.SaveDiagramLayoutResult{LayoutJSON: merged}, nil
 }
 
-// SaveCurrentDesignLayout writes the arrangement of p.ViewKey into the
-// project's diagram/layout.json and keeps the arrangements of other views. It
-// writes nothing unless HEAD is p.HeadCommit and the file is the one
+// SaveCurrentDesignLayout makes p.ViewLayoutJSON the whole arrangement of
+// p.ViewKey in the project's diagram/layout.json and keeps the arrangements of
+// other views. The viewer has no entry for a call it draws straight, so the
+// save also removes what the request leaves out: a kept bend would come back.
+//
+// It writes nothing unless HEAD is p.HeadCommit and the file is the one
 // p.LayoutDigest identifies, both when the save starts and just before the
 // file is replaced. Git takes no part in that: a Git command can still move
 // HEAD between the last check and the replacement, and the arrangement is then
-// an uncommitted change in the new checkout.
-// A merged file larger than Highbay can read back is refused as well.
+// an uncommitted change in the new checkout. When another program changes the
+// file during the replacement, the save is refused and no version of that
+// program is deleted. A file larger than Highbay can read back is refused too.
 func (c *ControlPlane) SaveCurrentDesignLayout(
 	ctx context.Context,
 	p *genhighbay.SaveCurrentDesignLayoutPayload,
@@ -255,28 +267,27 @@ func (c *ControlPlane) SaveCurrentDesignLayout(
 		}
 		return nil
 	}
-	merged, err := marshalPrettyMergedLayout(saved, map[string]json.RawMessage{viewKey: viewLayout})
+	views := make(map[string]json.RawMessage, len(saved)+1)
+	maps.Copy(views, saved)
+	views[viewKey] = viewLayout
+	content, err := marshalProjectLayout(views)
 	if err != nil {
 		return nil, genhighbay.MakeUnprocessable(err)
 	}
 	// Every reader refuses a larger file, so writing one would hide the saved
 	// arrangements and block the next save.
-	if len(merged) > maxLayoutFileBytes {
+	if len(content) > maxLayoutFileBytes {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf(
 			"The layout was not saved: diagram/layout.json would be larger than %d MiB, the most Highbay can read. "+
 				"The file and its other arrangements are unchanged. If it still lists diagrams that the project no longer has, "+
 				"delete those entries, reload Current design to read the smaller file, then save.",
 			maxLayoutFileBytes>>20))
 	}
-	preserved, err := publishDiagramLayout(project, shown, merged, sameCommit)
+	preserved, err := publishDiagramLayout(project, shown, content, sameCommit)
 	if err != nil {
 		return nil, layoutSaveError(err, preserved)
 	}
-	written, err := decodeStrictRawObject(merged)
-	if err != nil {
-		return nil, fmt.Errorf("decode saved %s: %w", diagramLayoutPath, err)
-	}
-	digests, err := viewLayoutDigests(written)
+	digests, err := viewLayoutDigests(views)
 	if err != nil {
 		return nil, err
 	}
@@ -311,12 +322,16 @@ func layoutCommitConflict() error {
 }
 
 // layoutSaveError maps a failure to read or replace diagram/layout.json to the
-// save's declared errors. preserved is the path of another program's edit that
-// could not be put back in place.
+// save's declared errors. preserved is the path of another program's version
+// that is no longer at diagram/layout.json.
 func layoutSaveError(err error, preserved string) error {
 	switch {
 	case errors.Is(err, errDiagramLayoutCommitChanged):
 		return layoutCommitConflict()
+	case errors.Is(err, errDiagramLayoutNotRestored):
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"diagram/layout.json changed while Highbay was saving, and Highbay could not put the other version back. "+
+				"diagram/layout.json has your arrangement, and the other version is at %s.", preserved))
 	case errors.Is(err, errDiagramLayoutConflict) && preserved != "":
 		return genhighbay.MakeConflict(fmt.Errorf(
 			"diagram/layout.json changed while Highbay was saving. Nothing was saved, and the other version is at %s.", preserved))
@@ -539,7 +554,13 @@ func marshalPrettyMergedLayout(base, override map[string]json.RawMessage) ([]byt
 	if err != nil {
 		return nil, err
 	}
-	raw, err := json.MarshalIndent(merged, "", "  ")
+	return marshalProjectLayout(merged)
+}
+
+// marshalProjectLayout encodes the arrangements of all views as the project's
+// diagram/layout.json, indented and with a trailing newline.
+func marshalProjectLayout(views map[string]json.RawMessage) ([]byte, error) {
+	raw, err := json.MarshalIndent(views, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode %s: %w", diagramLayoutPath, err)
 	}
@@ -780,6 +801,9 @@ func publishDiagramLayout(
 			}
 			return "", errors.Join(fmt.Errorf("publish %s: %w", diagramLayoutPath, err), cleanupErr)
 		}
+		if hook := testAfterExchangeDiagramLayout; hook != nil {
+			hook()
+		}
 		if !layoutEntryMatches(dirFD, tmpName, expected) {
 			preserved, rbErr := rollbackExchangedLayoutFile(dirFD, tmpName, staged)
 			return preserved, errors.Join(errDiagramLayoutConflict, rbErr)
@@ -794,23 +818,25 @@ func publishDiagramLayout(
 	return "", nil
 }
 
-// rollbackExchangedLayoutFile attempts a single restoration swap when
-// "layout.json" still holds our untouched staged file, unlinks tmpName only
-// when it provably holds our staged file (or superseded pre-swap state), and
-// otherwise renames tmpName to a visible diagram/layout.json.conflict-<id>
-// path so concurrent editor bytes are never unlinked.
+// rollbackExchangedLayoutFile undoes a swap that displaced a version of
+// diagram/layout.json nobody had read, now at tmpName. It swaps that version
+// back only while "layout.json" is still our staged file. If another program
+// has replaced or deleted "layout.json" since, that stays, and the displaced
+// version gets a visible name instead. It returns the path of any version that
+// is no longer at "layout.json". Only our own staged file is ever deleted.
 func rollbackExchangedLayoutFile(dirFD int, tmpName string, staged expectedDiagramLayoutTarget) (string, error) {
 	if !layoutEntryMatches(dirFD, "layout.json", staged) {
-		return "", unlinkIfExistsAt(dirFD, tmpName)
+		return preserveDisplacedLayoutFile(dirFD, tmpName), nil
 	}
 	if hook := testBeforeRollbackExchange; hook != nil {
 		hook()
 	}
 	if err := renameat.Exchange(dirFD, tmpName, dirFD, "layout.json"); err != nil {
-		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, unix.ENOENT) {
-			return "", unlinkIfExistsAt(dirFD, tmpName)
+		preserved := preserveDisplacedLayoutFile(dirFD, tmpName)
+		if layoutEntryMatches(dirFD, "layout.json", staged) {
+			return preserved, errors.Join(errDiagramLayoutNotRestored, err)
 		}
-		return preserveDisplacedLayoutFile(dirFD, tmpName), err
+		return preserved, nil
 	}
 	if layoutEntryMatches(dirFD, tmpName, staged) {
 		return "", unlinkIfExistsAt(dirFD, tmpName)
@@ -818,9 +844,9 @@ func rollbackExchangedLayoutFile(dirFD int, tmpName string, staged expectedDiagr
 	return preserveDisplacedLayoutFile(dirFD, tmpName), nil
 }
 
-// preserveDisplacedLayoutFile renames tmpName inside dirFD to a non-hidden
-// recoverable filename without overwriting any existing entry, returning its
-// repository-relative path so no concurrent editor write is ever deleted.
+// preserveDisplacedLayoutFile renames tmpName inside dirFD to a visible
+// recovery name without overwriting any entry. It returns the path that holds
+// the file, which is still tmpName when the rename fails.
 func preserveDisplacedLayoutFile(dirFD int, tmpName string) string {
 	conflictName := "layout.json.conflict-" + newOperationID()[:12]
 	if renameat.NoReplace(dirFD, tmpName, dirFD, conflictName) == nil {

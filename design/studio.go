@@ -979,10 +979,10 @@ func studioMethods() {
 	})
 
 	Method("save_current_design_layout", func() {
-		Description("Write the arrangement of one Current design diagram to diagram/layout.json in the project folder, keeping the arrangements of other diagrams. Nothing is written unless the checked-out commit and the layout file are still the ones the user was shown. Highbay does not commit the file.")
+		Description("Replace the whole arrangement of one Current design diagram in diagram/layout.json in the project folder, keeping the arrangements of other diagrams. An element or call that the request leaves out has no saved arrangement afterwards. Nothing is written unless the checked-out commit and the layout file are still the ones the user was shown. Highbay does not commit the file.")
 		Payload(SaveCurrentDesignLayoutPayload)
 		Result(SaveCurrentDesignLayoutResult)
-		Error("conflict", ErrorResult, "The checked-out commit or diagram/layout.json is no longer the one the user was shown. Reload Current design before saving again.")
+		Error("conflict", ErrorResult, "The checked-out commit or diagram/layout.json is no longer the one the user was shown. The message names the file with another program's version when that version is not at diagram/layout.json. Reload Current design before saving again.")
 		Error("working_copy_busy", ErrorResult, "A Git merge, rebase, cherry-pick or revert is in progress, or Highbay is updating the project folder. Save again when it finishes.")
 		Error("unprocessable", ErrorResult, "The arrangement is invalid, diagram/layout.json would become larger than Highbay can read, or the file is deleted but still tracked, ignored by Git, or not a regular file.")
 		HTTP(func() {
