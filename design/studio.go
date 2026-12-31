@@ -984,7 +984,7 @@ func studioMethods() {
 		Result(SaveCurrentDesignLayoutResult)
 		Error("conflict", ErrorResult, "The checked-out commit or diagram/layout.json is no longer the one the user was shown. Reload Current design before saving again.")
 		Error("working_copy_busy", ErrorResult, "A Git merge, rebase, cherry-pick or revert is in progress, or Highbay is updating the project folder. Save again when it finishes.")
-		Error("unprocessable", ErrorResult, "The arrangement is invalid, or diagram/layout.json cannot hold it because the file is deleted but still tracked, ignored by Git, or not a regular file.")
+		Error("unprocessable", ErrorResult, "The arrangement is invalid, diagram/layout.json would become larger than Highbay can read, or the file is deleted but still tracked, ignored by Git, or not a regular file.")
 		HTTP(func() {
 			POST("/studio/layout/current")
 			Response(StatusOK)

@@ -3659,7 +3659,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, toggleChannel: noop, toggleTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflict: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflicts: [] }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
     onNavigate: noop,
     onRefresh: noop,
     onRender: noop,
@@ -7895,7 +7895,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: () => {}, openTerminal: () => {}, toggleChannel: () => {}, toggleTerminal: () => {}, replyToMessage: () => {}, askArchitect: () => {}, refreshOptions: () => {} },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflict: null }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: () => null, changeDiagramLayout: () => {}, discardDiagramLayoutDraft: () => {}, saveDiagramLayout: () => {} },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflicts: [] }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: () => null, changeDiagramLayout: () => {}, discardDiagramLayoutDraft: () => {}, saveDiagramLayout: () => {} },
     onNavigate: () => {},
     onRefresh: () => {},
     onRender: () => {},
@@ -8174,7 +8174,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: () => {}, openTerminal: () => {}, toggleChannel: () => {}, toggleTerminal: () => {}, replyToMessage: () => {}, askArchitect: () => {}, refreshOptions: () => {} },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflict: null }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: () => null, changeDiagramLayout: () => {}, discardDiagramLayoutDraft: () => {}, saveDiagramLayout: () => {} },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflicts: [] }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: () => null, changeDiagramLayout: () => {}, discardDiagramLayoutDraft: () => {}, saveDiagramLayout: () => {} },
     onNavigate: () => {},
     onRefresh: () => {},
     onRender: () => {},
@@ -14766,7 +14766,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflict: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflicts: [] }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
     onNavigate: noop,
     onRefresh: noop,
     onRender: noop,
@@ -16024,7 +16024,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         designUpdatePending: false,
         layoutSave: null,
         layoutError: null,
-        layoutConflict: null,
+        layoutConflicts: [],
       },
       trialDraftFor: () => ({ serviceKey: "", words: "", modelDraft: null }),
       setTrialDraft: () => {},
@@ -19229,7 +19229,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, toggleChannel: noop, toggleTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflict: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflicts: [] }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
     onNavigate: noop,
     onRefresh: noop,
     onRender: noop,
@@ -32149,8 +32149,9 @@ test("arranging continues while the same diagram of the same commit is open", as
       snapshot: { ...snapshot, head_commit: head }, request: {}, onRefresh: () => {}, position, subject: undefined,
       onNavigate: ({ design }) => { opened = design; },
       layout: {
-        draft: () => null, tabOnly: () => false, onChange: () => {}, onSave: () => {}, onDiscard: () => {},
-        saving: () => false, error: () => null, notice: () => null,
+        read: (diagram) => ({ drawn: { diagram, edit: 1, draft: null }, unsaved: [], listed: false }),
+        tabOnly: () => false, onChange: () => {}, onSave: () => {}, onDiscard: () => {},
+        saving: () => null, error: () => null, conflict: () => null, notice: () => null,
       },
     });
     const { rootElement, cleanup, rerender } = await renderInspectComponent(
@@ -32184,12 +32185,6 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
 
   // 1. Domain draft classification, key-order/edge-delete containment, and legacy key isolation.
   const draftDomain = bundleForTest("src/domain/diagram-layout-draft.ts");
-  assert.equal(
-    draftDomain.diagramLayoutStorageKey("proj", commitA, "services"),
-    "highbay.proj.diagram-layout-v2:" + JSON.stringify([commitA, "services"]),
-  );
-  assert.equal(draftDomain.parseDiagramLayoutDraft('{"intake":{"x":10,"y":20}}'), null,
-    "legacy plain ViewLayout drafts without baseDigest are ignored");
   assert.equal(draftDomain.savedViewContainsDraft(
     JSON.stringify({ services: { intake: { y: 20, x: 0 }, "e-1-deleted": true } }),
     "services",
@@ -32247,6 +32242,7 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
       addEventListener: () => {},
       removeEventListener: () => {},
     },
+    crypto: webcrypto,
   };
   const { createCompanionController } = bundleChannelModule(
     "src/workspace-companion-controller.ts", storage, storageRuntime,
@@ -32319,6 +32315,9 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     agents: { openChannel() {}, rememberAcceptedMessage() {} },
   });
   controller.followCommit(commitA);
+  const editor = controller.diagramLayoutEditor;
+  const drawn = (commit, viewKey = "services") => editor.read({ commit, viewKey }, "{}").drawn;
+  const arrange = (commit, baseDigest, viewKey, layout) => editor.onChange(drawn(commit, viewKey), baseDigest, layout);
 
   const { rootElement, cleanup, rerender } = await renderInspectComponent(
     "src/features/inspect/inspect-view.tsx", "InspectView", viewProps(),
@@ -32369,7 +32368,7 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     assert.deepEqual(JSON.parse(JSON.stringify(requests[0].payload)), {
       head_commit: commitA, layout_digest: fileD1, view_key: "services", view_layout_json: moveA1,
     });
-    assert.equal(controller.diagramLayoutDraft(commitA, "services"), null, "saved draft cleared on 200 OK");
+    assert.equal(drawn(commitA).draft, null, "saved draft cleared on 200 OK");
     assert.equal(statuses.at(-1), "Saved diagram/layout.json.");
     // layout_digest changed on the same commit: FittedDiagram stays mounted (preserves zoom/pan).
     assert.equal(mountCount, 2, "mount count only incremented when Arrange toggled, not on layout_digest change");
@@ -32406,18 +32405,17 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     currentSnapshot = { ...shownOfB, head_commit: "c".repeat(40) };
     await syncView();
     assert.deepEqual(notices(), [elsewhere + "Your changes are kept in this browser."], "a further move still names the arrangement's commit");
-    const draftKeyOfA = draftDomain.diagramLayoutStorageKey("proj", commitA, "services");
-    const draftOfA = storage.get(draftKeyOfA);
+    const draftKeyOfA = [...storage.keys()].find((key) => key !== legacyKey);
     storage.delete(draftKeyOfA);
+    controller.diagramLayoutStorageChanged(draftKeyOfA);
     await syncView();
     assert.deepEqual(notices(), []);
     storageBlocked = true;
-    controller.changeDiagramLayout(commitA, viewD2, "services", moveA2);
+    arrange(commitA, viewD2, "services", moveA2);
     await syncView();
     assert.deepEqual(notices(), [elsewhere + "Your changes are kept only in this tab, until you reload or close it."]);
     storageBlocked = false;
-    controller.discardDiagramLayoutDraft(commitA, "services");
-    storage.set(draftKeyOfA, draftOfA);
+    arrange(commitA, viewD2, "services", moveA2);
     currentSnapshot = shownOfA;
     await syncView();
     assert.deepEqual(notices(), []);
@@ -32450,7 +32448,7 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     assert.ok(mountCount > mountsBeforeSwitch, "head_commit change mounts a fresh viewer");
     assert.equal(buttonNamed("Save layout") === undefined, true, "commit B must never offer Save for commit A's draft");
     assert.deepEqual(notices(), [elsewhere + "Your changes are kept in this browser."]);
-    assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, moveA2);
+    assert.equal(drawn(commitA).draft?.layout, moveA2);
     // Back on A, Save works again, so the earlier refusal is no longer shown,
     // also when another diagram of the layout file has changed meanwhile.
     const snapshotOfB = currentSnapshot;
@@ -32467,8 +32465,8 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     const lateMoveA = JSON.stringify(lateMoveAObj);
     await act(async () => staleCallbackFromA("services", lateMoveAObj));
     await syncView();
-    assert.equal(controller.diagramLayoutDraft(commitB, "services"), null, "delayed A callback never writes to B");
-    assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, lateMoveA);
+    assert.equal(drawn(commitB).draft, null, "delayed A callback never writes to B");
+    assert.equal(drawn(commitA).draft?.layout, lateMoveA);
 
     // Returning to commit A while not arranging mounts one fresh viewer and restores A's draft;
     // non-conflict error on A does not bleed onto B.
@@ -32519,7 +32517,7 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
 
     // Genuine conflict on THIS diagram: exits Arrange, shows saved layout by default,
     // toggles preview + Save my arrangement, surfaces working_copy_busy even in conflict mode,
-    // resets preview when layout_digest changes again, and discards cleanly with Use saved layout.
+    // resets preview when layout_digest changes again, and discards cleanly.
     currentSnapshot = {
       ...baseSnapshot,
       head_commit: commitA,
@@ -32567,14 +32565,14 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     await syncView();
     assert.equal(buttonNamed("Preview my arrangement") !== undefined, true, "new layout_digest resets preview");
     const reqsBeforeDiscard = requests.length;
-    await act(async () => buttonNamed("Use saved layout").click());
+    await act(async () => buttonNamed("Discard my arrangement").click());
     await syncView();
-    assert.equal(requests.length, reqsBeforeDiscard, "Use saved layout writes nothing");
-    assert.equal(controller.diagramLayoutDraft(commitA, "services"), null);
+    assert.equal(requests.length, reqsBeforeDiscard, "discarding writes nothing");
+    assert.equal(drawn(commitA).draft, null);
 
     // Lost write response / already-saved matching layout clears draft and announces status.
     const matchedMove = JSON.stringify({ intake: { x: 600, y: 700 } });
-    controller.changeDiagramLayout(commitA, viewD1, "services", matchedMove);
+    arrange(commitA, viewD1, "services", matchedMove);
     currentSnapshot = {
       ...baseSnapshot,
       head_commit: commitA,
@@ -32583,7 +32581,7 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
       layout_json: JSON.stringify({ services: { intake: { y: 700, x: 600 } } }),
     };
     await syncView();
-    assert.equal(controller.diagramLayoutDraft(commitA, "services"), null, "matched draft auto-discarded");
+    assert.equal(drawn(commitA).draft, null, "matched draft auto-discarded");
     assert.equal(statuses.at(-1), "The saved layout already matches your arrangement.");
 
     // Move during in-flight save through the live ModelViewer callback (while
@@ -32629,16 +32627,14 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     resolveRefresh(true);
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     await syncView();
-    assert.deepEqual(JSON.parse(JSON.stringify(controller.diagramLayoutDraft(commitA, "services"))), {
-      baseDigest: viewD2, layout: moveInFlight2,
-    }, "newer move during save keeps its layout and advances baseDigest");
+    assert.deepEqual([drawn(commitA).draft.baseDigest, drawn(commitA).draft.layout], [viewD2, moveInFlight2], "newer move during save keeps its layout and advances baseDigest");
     assert.equal(buttonNamed("Save layout")?.disabled, false, "follow-up Save layout re-enables for the newer move");
     assert.equal(buttonNamed("Finish arranging") !== undefined, true, "Arrange mode stays active after save completes");
     assert.equal(statuses.at(-1), "Saved diagram/layout.json.");
     onRefreshImpl = async () => true;
 
     // One save runs at a time, so the diagram of another view waits for it.
-    controller.changeDiagramLayout(commitA, "", "context", JSON.stringify({ app: { x: 7, y: 8 } }));
+    arrange(commitA, "", "context", JSON.stringify({ app: { x: 7, y: 8 } }));
     await act(async () => { buttonNamed("Save layout").click(); });
     viewPosition = { kind: "architecture", viewKey: "context" };
     await syncView();
@@ -32648,25 +32644,25 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     await syncView();
     assert.equal(buttonNamed("Save layout")?.disabled, false);
     assert.equal(rootElement.querySelector('[role="alert"]')?.textContent, undefined, "an error stays with the diagram it is about");
-    controller.discardDiagramLayoutDraft(commitA, "context");
+    editor.onDiscard(drawn(commitA, "context"));
     viewPosition = { kind: "architecture", viewKey: "services" };
     await syncView();
 
     // Blocked localStorage (including quota failing after an earlier persisted move)
     // falls back to per-tab memory, surfaces warning, sets unsaved flag, and saves the latest move.
-    controller.discardDiagramLayoutDraft(commitA, "services");
+    editor.onDiscard(drawn(commitA, "services"));
     const earlierPersisted = JSON.stringify({ intake: { x: 44, y: 44 } });
-    controller.changeDiagramLayout(commitA, viewD2, "services", earlierPersisted);
+    arrange(commitA, viewD2, "services", earlierPersisted);
     storageBlocked = true;
     const tabMove = JSON.stringify({ intake: { x: 55, y: 66 } });
     currentSnapshot = {
       ...baseSnapshot, head_commit: commitA, layout_digest: fileD2, view_layout_digests: { services: viewD2 },
     };
-    controller.changeDiagramLayout(commitA, viewD2, "services", tabMove);
+    arrange(commitA, viewD2, "services", tabMove);
     await syncView();
-    assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, tabMove, "in-memory fallback wins over stale storage");
+    assert.equal(drawn(commitA).draft?.layout, tabMove, "in-memory fallback wins over stale storage");
     assert.equal(controller.hasTabOnlyDiagramDraft(), true);
-    assert.match(rootElement.textContent, /only kept in this tab because browser storage is unavailable\. Reloading or closing this tab loses it\./);
+    assert.match(rootElement.textContent, /only kept in this tab\. Reloading or closing this tab loses it\./);
 
     // Reload asks before it loses an arrangement only this tab holds. Keep
     // editing keeps it. Saving or discarding one diagram's arrangement leaves
@@ -32689,9 +32685,9 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     assert.equal(recovery.state.dialog?.arrangement, true, "Reload dropped the arrangement without asking");
     assert.equal(reloads, 0);
     recovery.dismissReload();
-    assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, tabMove, "Keep editing lost the arrangement");
+    assert.equal(drawn(commitA).draft?.layout, tabMove, "Keep editing lost the arrangement");
     assert.equal(recovery.unsaved(), true, "leaving the page would lose the arrangement without asking");
-    controller.changeDiagramLayout(commitA, "", "context", JSON.stringify({ app: { x: 7, y: 8 } }));
+    arrange(commitA, "", "context", JSON.stringify({ app: { x: 7, y: 8 } }));
     let finishSave;
     nextResponse = () => new Promise((resolve) => { finishSave = resolve; });
     await act(async () => { buttonNamed("Save layout").click(); });
@@ -32703,10 +32699,10 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     });
     await syncView();
     assert.equal(requests.at(-1).payload.view_layout_json, tabMove);
-    assert.equal(controller.diagramLayoutEditor.tabOnly(commitA, "services"), false, "successful save clears tab-only state");
-    assert.equal(controller.diagramLayoutEditor.tabOnly(commitA, "context"), true, "the save cleared another diagram's warning");
+    assert.equal(drawn(commitA).draft, null, "a successful save keeps no unsaved arrangement");
+    assert.equal(editor.tabOnly(drawn(commitA, "context").draft), true, "the save cleared another diagram's warning");
     assert.equal(recovery.unsaved(), true);
-    controller.discardDiagramLayoutDraft(commitA, "context");
+    editor.onDiscard(drawn(commitA, "context"));
     assert.equal(controller.hasTabOnlyDiagramDraft(), false);
     assert.equal(recovery.unsaved(), false, "a saved or discarded arrangement still held the page open");
     recovery.confirmReload();
@@ -32734,19 +32730,375 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     const rendersBefore = renderCount;
     listeners.get("storage")({ key: "unrelated-key" });
     assert.equal(renderCount, rendersBefore);
-    listeners.get("storage")({ key: draftDomain.diagramLayoutStorageKey("proj", commitA, "services") });
+    listeners.get("storage")({ key: draftKeyOfA });
     assert.equal(renderCount, rendersBefore + 1);
 
     // Reconnect clears in-flight layout session state without wiping trialDraft or localStorage drafts.
     controller.setTrialDraft(commitA, { words: "Keep my live trial input" });
-    controller.changeDiagramLayout(commitA, viewD2, "services", tabMove);
-    controller.state.layoutError = { commit: commitA, viewKey: "services", message: "transient" };
+    arrange(commitA, viewD2, "services", tabMove);
+    controller.state.layoutError = { diagram: { commit: commitA, viewKey: "services" }, message: "transient" };
     controller.clearLayoutSession();
     assert.equal(controller.state.layoutError, null);
     assert.equal(controller.state.trialDraft.words, "Keep my live trial input", "clearLayoutSession preserves trialDraft");
-    assert.equal(controller.diagramLayoutDraft(commitA, "services")?.layout, tabMove, "clearLayoutSession keeps browser draft");
+    assert.equal(drawn(commitA).draft?.layout, tabMove, "clearLayoutSession keeps browser draft");
     assert.equal(storage.get(legacyKey), legacyVal, "legacy diagram-layout: key never overwritten");
   } finally { await cleanup(); }
+});
+
+// Several tabs can hold different unsaved arrangements of one diagram. Every
+// control acts on the arrangement it was drawn with, whatever another tab has
+// stored since, and only the person drops an arrangement.
+test("tabs keep separate unsaved arrangements of one diagram", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  // Each case is on a commit of its own, so the one mounted page starts afresh.
+  let head = "";
+  const [file1, file2, file3, view1, view2, view3] = ["1", "2", "3", "4", "5", "6"].map((digit) => digit.repeat(64));
+  const at = (x) => ({ intake: { x, y: 0 } });
+  const design = (x, file, view) => ({
+    subject_kind: "repository_head", head_commit: head, layout_digest: file, view_layout_digests: { services: view },
+    layout_json: JSON.stringify({ services: at(x) }), model_json: "{}", flows: [], services_views: [{ view_key: "services" }],
+    system_context_views: [], landscape_views: [], service_contracts: [], pulse_streams: [], pulse_pools: [], changes: [],
+    compared_with: "none", design_docs: { files: [], source_files: {}, markdown_files: {} }, diagnostics: [],
+    refresh_state: "succeeded", stale: false, trace_ticks: [],
+  });
+  const settle = () => act(async () => { for (let turn = 0; turn < 5; turn++) await Promise.resolve(); });
+
+  // One case is one browser: its tabs share storage and hear of a write only
+  // when the case delivers the event. refuse makes the browser refuse to store
+  // or to remove an entry.
+  const window = { localStorage: undefined, addEventListener() {}, removeEventListener() {} };
+  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", new Map(), { window, crypto: webcrypto });
+  function browser(commit) {
+    head = commit.repeat(40);
+    const diagram = { commit: head, viewKey: "services" };
+    const storage = new Map();
+    const refuse = { store: false, remove: false };
+    window.localStorage = {
+      get length() { return storage.size; },
+      key: (index) => [...storage.keys()][index] ?? null,
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => {
+        if (refuse.store) throw new Error("QuotaExceededError");
+        storage.set(key, value);
+      },
+      removeItem: (key) => {
+        if (refuse.remove) throw new Error("SecurityError");
+        storage.delete(key);
+      },
+    };
+    // openTab is a tab that shows Current design. answer replies to a save, and
+    // the page then reads the design that the reply leaves in the folder.
+    const openTab = (snapshot) => {
+      const tab = { snapshot, sent: [], answer: null };
+      const controller = createCompanionController({
+        draftScope: "proj",
+        request: (_op, payload) => {
+          tab.sent.push(JSON.parse(payload.view_layout_json).intake.x);
+          return new Promise((resolve) => {
+            tab.answer = (outcome, next = tab.snapshot) => { tab.snapshot = next; resolve(outcome); };
+          });
+        },
+        refresh: async () => true, refreshDesign: async () => true, render: () => {}, canAct: () => true, readError: () => null,
+        announceStatus: () => {}, agents: { openChannel() {}, rememberAcceptedMessage() {} },
+      });
+      controller.followCommit(head);
+      const editor = controller.diagramLayoutEditor;
+      const read = () => editor.read(diagram, tab.snapshot.layout_json);
+      const x = (draft) => draft === null ? null : JSON.parse(draft.layout).intake.x;
+      read();
+      return Object.assign(tab, {
+        controller, editor,
+        move: (to) => editor.onChange(read().drawn, tab.snapshot.view_layout_digests.services, JSON.stringify(at(to))),
+        hear: (key = "highbay.proj.diagram-layout-v2:") => controller.diagramLayoutStorageChanged(key),
+        drawn: () => x(read().drawn.draft),
+        bases: () => Object.fromEntries(read().unsaved.map((draft) => [x(draft), draft.baseDigest])),
+      });
+    };
+    return { storage, refuse, openTab };
+  }
+
+  // onScreen shows a tab in the page and gives use what a person sees and does.
+  let shown = browser("0").openTab(design(1, file1, view1));
+  let viewer;
+  const props = () => ({
+    snapshot: shown.snapshot, request: {}, onRefresh: () => {}, position: { kind: "architecture", viewKey: "services" },
+    subject: undefined, onNavigate: () => {}, layout: shown.editor,
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent(
+    "src/features/inspect/inspect-view.tsx", "InspectView", props(), { onModelViewerProps: (next) => { viewer = next; } },
+  );
+  const { document, KeyboardEvent, HTMLElement } = rootElement.ownerDocument.defaultView;
+  HTMLElement.prototype.scrollIntoView = () => {};
+  const show = async () => { await settle(); await rerender(props()); await rerender(props()); };
+  const button = (name) => [...rootElement.querySelectorAll(".arch-toolbar button")].find((entry) => entry.textContent.trim() === name);
+  const has = (name) => button(name) !== undefined;
+  const press = async (name) => {
+    assert.ok(has(name), `no ${name} among ${rootElement.querySelector(".arch-toolbar").textContent}`);
+    await act(async () => button(name).click());
+    await show();
+  };
+  const drag = async (to) => { await act(async () => viewer.onSaveLayout("services", at(to))); await show(); };
+  const x = () => JSON.parse(viewer.layoutJson).services.intake.x;
+  const texts = (role) => [...rootElement.querySelectorAll(`.arch-toolbar [role="${role}"]`)].map((entry) => entry.textContent);
+  const enter = (element) => act(async () => {
+    element.focus();
+    element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  const list = () => rootElement.querySelector('[aria-label="Arrangement"]');
+  const options = async () => { await enter(list()); return [...document.querySelectorAll('[role="option"]')]; };
+  const pick = async (option) => { await enter(option); await show(); };
+  const onScreen = async (tab) => { shown = tab; await show(); };
+  const saved = (digest) => ({ ok: true, result: { view_layout_digest: digest } });
+  const refused = (name, status, message) => ({ ok: false, kind: "server", status, body: { name }, message });
+
+  try {
+    // Another tab stores its arrangement before this tab hears of it. Save sends
+    // the one on screen, and the other keeps the version it started from.
+    let { storage, refuse, openTab } = browser("1");
+    let here = openTab(design(1, file1, view1));
+    let there = openTab(here.snapshot);
+    await onScreen(here);
+    await press("Arrange layout");
+    // The second move arrives before the page has drawn the first.
+    await act(async () => viewer.onSaveLayout("services", at(9)));
+    await drag(10);
+    assert.deepEqual([storage.size, list() === null, has("Discard my arrangement")], [1, true, false], "one arrangement needs no list");
+    there.hear();
+    there.move(20);
+    await press("Save layout");
+    assert.deepEqual(here.sent, [10]);
+    // It stores another move while the save runs, and this tab moves on too.
+    there.move(21);
+    here.hear();
+    await drag(11);
+    here.answer(saved(view2), design(10, file2, view2));
+    await show();
+    assert.equal(x(), 11, "a move made during the save stays on screen");
+    assert.deepEqual(here.bases(), { 11: view2, 21: view1 });
+    // Dropping this one shows the file, with the other tab's still available.
+    await press("Discard my arrangement");
+    assert.equal(x(), 10);
+    assert.deepEqual(there.bases(), { 21: view1 });
+    assert.equal(has("Discard my arrangement"), false, "nothing to discard while the saved layout is on screen");
+    const [savedLayout, other] = await options();
+    assert.equal(savedLayout.textContent, "Saved layout");
+    await pick(other);
+    assert.equal(x(), 21, "choosing an arrangement draws it");
+    assert.match(texts("status")[0], /^Previewing your unsaved arrangement\. Saving replaces/);
+    await pick((await options())[0]);
+    assert.equal(x(), 10);
+    assert.deepEqual(there.bases(), { 21: view1 }, "looking at an arrangement drops nothing");
+
+    // A conflict: the other tab continues the arrangement before this one hears
+    // of it. Discard and the automatic cleanup drop only what was on screen.
+    for (const [how, commit, savedX] of [["discard", "2", 2], ["cleanup", "3", 10]]) {
+      ({ storage, refuse, openTab } = browser(commit));
+      here = openTab(design(1, file1, view1));
+      here.move(10);
+      there = openTab(here.snapshot);
+      assert.equal(there.drawn(), 10, "a single arrangement opens in a new tab");
+      await onScreen(here);
+      here.snapshot = design(savedX, file2, view2);
+      if (how === "discard") await show();
+      there.move(20);
+      if (how === "discard") await press("Discard my arrangement");
+      else await show();
+      assert.deepEqual([here.drawn(), there.bases()], [null, { 20: view1 }], how);
+      here.hear();
+      await show();
+      assert.ok(list() !== null, `${how}: the other arrangement is available`);
+    }
+
+    // The other tab continues the arrangement that this one is saving. It stays
+    // on screen here, also when the save is refused.
+    ({ storage, refuse, openTab } = browser("9"));
+    here = openTab(design(1, file1, view1));
+    here.move(10);
+    there = openTab(here.snapshot);
+    await onScreen(here);
+    await press("Save layout");
+    there.move(20);
+    here.hear();
+    here.answer(refused("working_copy_busy", 409, "A merge is in progress."));
+    await show();
+    assert.deepEqual([x(), here.bases()], [10, { 10: view1, 20: view1 }]);
+    // A reconnect ends the wait for a save. Its late answer changes neither what
+    // the person chose since nor the version that arrangement started from.
+    await press("Save layout");
+    here.controller.clearLayoutSession();
+    await show();
+    await pick((await options()).at(1));
+    assert.equal(x(), 20);
+    here.answer(saved(view2), design(10, file2, view2));
+    await show();
+    assert.deepEqual([here.drawn(), here.bases()], [20, { 20: view1 }]);
+
+    // The browser refuses a move. Neither the other tab's writes, nor the removal
+    // of the older entry, nor clearing all browser data takes it from this tab.
+    ({ storage, refuse, openTab } = browser("4"));
+    here = openTab(design(1, file1, view1));
+    here.move(10);
+    const [older] = storage.keys();
+    refuse.store = true;
+    here.move(11);
+    assert.deepEqual([here.drawn(), here.bases()], [11, { 11: view1 }], "the older entry is not another arrangement");
+    assert.equal(openTab(here.snapshot).drawn(), 10, "a reload loses the last move, not all of them");
+    storage.delete(older);
+    here.hear(older);
+    storage.clear();
+    here.hear(null);
+    await onScreen(here);
+    assert.equal(here.drawn(), 11);
+    assert.deepEqual(texts("status"), ["This arrangement is only kept in this tab. Reloading or closing this tab loses it."]);
+    refuse.store = false;
+    await press("Arrange layout");
+    await drag(12);
+    assert.deepEqual([texts("status"), here.controller.hasTabOnlyDiagramDraft(), storage.size], [[], false, 1]);
+    // All browser data is cleared while this arrangement is on screen.
+    storage.clear();
+    here.hear(null);
+    assert.deepEqual([here.drawn(), here.controller.hasTabOnlyDiagramDraft()], [12, true]);
+
+    // The browser refuses a move made during a save. The saved arrangement's
+    // entry goes, because the file now has it.
+    ({ storage, refuse, openTab } = browser("a"));
+    here = openTab(design(1, file1, view1));
+    here.move(10);
+    await onScreen(here);
+    await press("Save layout");
+    refuse.store = true;
+    here.move(11);
+    here.answer(saved(view2), design(10, file2, view2));
+    await show();
+    assert.deepEqual([here.bases(), storage.size], [{ 11: view2 }, 0]);
+
+    // The browser stores a move but refuses to remove the entry it continues.
+    ({ storage, refuse, openTab } = browser("5"));
+    here = openTab(design(1, file1, view1));
+    here.move(10);
+    refuse.remove = true;
+    here.move(11);
+    here.hear();
+    assert.deepEqual([here.bases(), storage.size], [{ 11: view1 }, 2]);
+    refuse.remove = false;
+    here.move(12);
+    assert.deepEqual([here.bases(), storage.size], [{ 12: view1 }, 1], "the next move removes what is left");
+
+    // Two tabs left different arrangements. A new tab shows the saved layout and
+    // lets the person look at both. Values it can't read are not arrangements.
+    ({ storage, refuse, openTab } = browser("6"));
+    here = openTab(design(1, file1, view1));
+    there = openTab(here.snapshot);
+    here.move(10);
+    there.move(20);
+    const key = (...name) => "highbay.proj.diagram-layout-v2:" + JSON.stringify(name);
+    storage.set(key(head, "services"), JSON.stringify({ baseDigest: view1, layout: JSON.stringify(at(30)) }));
+    storage.set(key(head, "services", "unreadable"), "{");
+    storage.set(key(head, "services", "undated"), JSON.stringify({ baseDigest: view1, layout: JSON.stringify(at(31)) }));
+    const reopened = openTab(here.snapshot);
+    await onScreen(reopened);
+    assert.equal(x(), 1);
+    const names = (await options()).map((option) => option.textContent);
+    assert.equal(names.length, 3);
+    const seen = [];
+    await pick((await options())[1]);
+    seen.push(x());
+    await pick((await options())[2]);
+    seen.push(x());
+    assert.deepEqual(seen.toSorted(), [10, 20]);
+    await press("Discard my arrangement");
+    assert.equal(x(), 1);
+    await pick((await options())[1]);
+    assert.equal(x(), seen[0], "the arrangement that was not discarded is still there");
+    assert.ok(list() !== null, "the list stays after its last arrangement was chosen");
+    await press("Discard my arrangement");
+    assert.deepEqual([list() === null, has("Save layout")], [true, false]);
+
+    // The file changes under the arrangement on screen while another one exists.
+    // With the saved layout drawn, no control can drop an arrangement, and
+    // arranging starts from what is drawn.
+    ({ storage, refuse, openTab } = browser("b"));
+    here = openTab(design(1, file1, view1));
+    there = openTab(here.snapshot);
+    here.move(10);
+    there.move(20);
+    here.hear();
+    await onScreen(here);
+    assert.equal(x(), 10);
+    here.snapshot = design(2, file2, view2);
+    await show();
+    assert.deepEqual([x(), texts("status")], [2, ["The saved layout changed since you started arranging. Showing the saved layout."]]);
+    assert.deepEqual(["Discard my arrangement", "Preview my arrangement", "Save layout"].filter(has), []);
+    await press("Arrange layout");
+    await drag(30);
+    assert.deepEqual(here.bases(), { 10: view1, 20: view1, 30: view2 });
+
+    // The server names the file that holds another program's version. The person
+    // still sees where it is while previewing and after moving a box.
+    const recovery = "diagram/layout.json changed while Highbay was saving. Nothing was saved, and the other version is at diagram/layout.json.conflict-1.";
+    ({ storage, refuse, openTab } = browser("7"));
+    here = openTab(design(1, file1, view1));
+    here.move(10);
+    await onScreen(here);
+    await press("Save layout");
+    here.answer(refused("conflict", 409, recovery), design(2, file2, view2));
+    await show();
+    assert.deepEqual([texts("alert"), texts("status")], [[recovery], ["Showing the saved layout."]]);
+    await press("Preview my arrangement");
+    assert.deepEqual(texts("alert"), [recovery]);
+    await press("Save my arrangement");
+    here.answer(refused("working_copy_busy", 409, "A merge is in progress."));
+    await show();
+    assert.deepEqual(texts("alert"), [recovery, "A merge is in progress."], "another refusal hides the location");
+    here.snapshot = design(2, file3, view1);
+    await show();
+    await press("Arrange layout");
+    await drag(11);
+    assert.deepEqual(texts("alert"), [recovery]);
+    here.snapshot = design(11, file1, view3);
+    await show();
+    assert.deepEqual([here.drawn(), texts("alert")], [null, [recovery]], "the automatic cleanup hides the location");
+    await drag(12);
+    await press("Save layout");
+    here.answer(saved(view2), design(12, file2, view2));
+    await show();
+    assert.deepEqual(texts("alert"), []);
+    await drag(13);
+    await press("Save layout");
+    here.answer(refused("conflict", 409, recovery), design(3, file3, view3));
+    await show();
+    assert.deepEqual(texts("alert"), [recovery]);
+    await press("Discard my arrangement");
+    assert.deepEqual(texts("alert"), []);
+
+    // The file would become too large. The arrangement stays through the refusal,
+    // the person's edit of the file, and a reload, and then saves.
+    ({ storage, refuse, openTab } = browser("8"));
+    here = openTab(design(1, file1, view1));
+    here.move(10);
+    await onScreen(here);
+    await press("Save layout");
+    here.answer(refused("unprocessable", 422, "The layout was not saved: the file would be larger than 1 MiB."));
+    await show();
+    assert.deepEqual([here.drawn(), texts("alert")], [10, ["The layout was not saved: the file would be larger than 1 MiB."]]);
+    here = openTab(design(1, file2, view1));
+    await onScreen(here);
+    assert.equal(x(), 10);
+    await press("Save layout");
+    here.answer(saved(view2), design(10, file3, view2));
+    await show();
+    assert.deepEqual([x(), has("Save layout"), storage.size], [10, false, 0]);
+  } finally { await cleanup(); }
+
+  // Names stay distinct within a minute and on another day.
+  const { arrangementNames } = bundleForTest("src/domain/diagram-layout-draft.ts");
+  const now = new Date(2026, 6, 14, 14, 30).getTime();
+  const format = (time, options) => new Intl.DateTimeFormat(undefined, options).format(time);
+  const times = [now - 60_000, now - 120_000, now - 119_000, now - 86_400_000];
+  assert.deepEqual([...arrangementNames(times.map((changedAt) => ({ changedAt })), now)], [
+    format(times[0], { timeStyle: "short" }), format(times[1], { timeStyle: "medium" }), format(times[2], { timeStyle: "medium" }),
+    format(times[3], { dateStyle: "medium", timeStyle: "short" }),
+  ].map((time) => `Unsaved, ${time}`));
 });
 
 // The viewer has one highlight for the page's selection and for what the

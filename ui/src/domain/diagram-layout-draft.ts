@@ -1,39 +1,68 @@
-// Commit- and view-bound diagram layout drafts for repository HEAD.
-// Drafts use a dedicated storage prefix ("diagram-layout-v2:") so any draft
-// saved by an earlier build under "diagram-layout:" is neither read nor
-// overwritten, and store only the server's per-view base digest rather than
-// a second copy of the saved arrangement.
-import { draftKey } from "../browser-storage";
+// Unsaved arrangements of the repository's current design, bound to the commit
+// and the diagram they were made on. diagram-layout-storage.ts keeps them.
 
-// DiagramLayoutDraft pairs one diagram's unsaved ViewLayout JSON with the
-// server-supplied digest of that view's saved arrangement when editing started.
-export interface DiagramLayoutDraft {
-  readonly baseDigest: string;
-  readonly layout: string;
-}
-
-// DiagramLayoutSave names the diagram whose arrangement is being saved.
-export interface DiagramLayoutSave {
+// ArrangedDiagram is one diagram of one commit.
+export interface ArrangedDiagram {
   readonly commit: string;
   readonly viewKey: string;
 }
 
+// DiagramLayoutDraft is one unsaved arrangement. It never changes: a move
+// makes a new one with its own id. baseDigest is the server's digest of the
+// diagram's saved arrangement when the person started. changedAt is the time
+// of the last move, in milliseconds.
+export interface DiagramLayoutDraft extends ArrangedDiagram {
+  readonly id: string;
+  readonly baseDigest: string;
+  readonly layout: string;
+  readonly changedAt: number;
+}
+
+// DrawnArrangement is what a tab drew for a diagram: an unsaved arrangement,
+// or the saved layout when draft is null. Every control hands back the one it
+// was drawn with, so it acts on what the person saw. edit stays the same while
+// the person keeps moving things and changes when the tab draws another one.
+export interface DrawnArrangement {
+  readonly diagram: ArrangedDiagram;
+  readonly edit: number;
+  readonly draft: DiagramLayoutDraft | null;
+}
+
+// DiagramArrangements is what the toolbar shows for one diagram. unsaved holds
+// the unsaved arrangements, the newest first. listed says whether the person
+// needs a list to choose between them and the saved layout.
+export interface DiagramArrangements {
+  readonly drawn: DrawnArrangement;
+  readonly unsaved: readonly DiagramLayoutDraft[];
+  readonly listed: boolean;
+}
+
 // DiagramLayoutEditor binds InspectView's Current design diagram toolbar to
-// commit- and view-scoped draft persistence, saving, and conflict recovery.
-// One save runs at a time: saving returns it, also while another diagram is
-// open. error takes the digest of the layout file on screen, so that a refused
-// save is explained only while the file differs from the one it was sent for.
-// notice says where an unsaved arrangement of the diagram is when the project
-// has moved away from its commit.
+// the arrangements this tab keeps. One save runs at a time: saving returns its
+// diagram, also while another one is open. onChoose draws another arrangement
+// and returns its edit. onMatched drops one that the saved layout already
+// contains. error explains a failed save. conflict is the server's reason for
+// refusing one because the commit or the file had changed. It can name the
+// file that holds another program's version, so it stays until a save
+// succeeds, the person drops the last unsaved arrangement of the diagram, or
+// the project moves. notice says where an unsaved arrangement is when the
+// project has moved away from its commit.
 export interface DiagramLayoutEditor {
-  draft: (commit: string, viewKey: string) => DiagramLayoutDraft | null;
-  tabOnly: (commit: string, viewKey: string) => boolean;
-  onChange: (commit: string, baseDigest: string, viewKey: string, value: string) => void;
-  onSave: (commit: string, layoutDigest: string, viewKey: string) => void;
-  onDiscard: (commit: string, viewKey: string, statusMessage?: string) => void;
-  saving: () => DiagramLayoutSave | null;
-  error: (commit: string, layoutDigest: string, viewKey: string, inConflict?: boolean) => string | null;
-  notice: (commit: string, viewKey: string) => string | null;
+  read: (diagram: ArrangedDiagram, savedLayoutJSON: string) => DiagramArrangements;
+  tabOnly: (draft: DiagramLayoutDraft) => boolean;
+  onChange: (drawn: DrawnArrangement, baseDigest: string, layout: string) => void;
+  onChoose: (diagram: ArrangedDiagram, draft: DiagramLayoutDraft | null) => number;
+  onSave: (drawn: DrawnArrangement, layoutDigest: string) => void;
+  onDiscard: (drawn: DrawnArrangement) => void;
+  onMatched: (drawn: DrawnArrangement) => void;
+  saving: () => ArrangedDiagram | null;
+  error: (diagram: ArrangedDiagram) => string | null;
+  conflict: (diagram: ArrangedDiagram) => string | null;
+  notice: (diagram: ArrangedDiagram) => string | null;
+}
+
+export function sameDiagram(left: ArrangedDiagram, right: ArrangedDiagram): boolean {
+  return left.commit === right.commit && left.viewKey === right.viewKey;
 }
 
 // DiagramLayoutDraftState classifies a stored draft against the latest
@@ -44,22 +73,9 @@ export type DiagramLayoutDraftState =
   | { readonly kind: "current"; readonly draft: DiagramLayoutDraft }
   | { readonly kind: "conflict"; readonly draft: DiagramLayoutDraft };
 
-const DRAFT_STORAGE_NAME = "diagram-layout-v2:";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
+// isRecord narrows decoded JSON to an object.
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-// diagramLayoutStoragePrefix returns the authenticated storage prefix for all
-// versioned repository-HEAD diagram drafts in this project scope.
-export function diagramLayoutStoragePrefix(scope: string): string {
-  return draftKey(scope, DRAFT_STORAGE_NAME);
-}
-
-// diagramLayoutStorageKey scopes one diagram draft strictly to its displayed
-// commit and view key under the versioned prefix.
-export function diagramLayoutStorageKey(scope: string, commit: string, viewKey: string): string {
-  return diagramLayoutStoragePrefix(scope) + JSON.stringify([commit, viewKey]);
 }
 
 // parseViewLayout decodes a single ViewLayout JSON object or returns null when
@@ -80,26 +96,6 @@ export function savedViewLayout(layoutJSON: string, viewKey: string): Record<str
   if (layouts === null) return {};
   const view = layouts[viewKey];
   return isRecord(view) ? view : {};
-}
-
-// parseDiagramLayoutDraft narrows a stored draft entry, ignoring malformed
-// strings and legacy plain-ViewLayout values that carry no baseDigest.
-export function parseDiagramLayoutDraft(raw: string | null): DiagramLayoutDraft | null {
-  if (raw === null || raw === "") return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) return null;
-    if (typeof parsed.baseDigest !== "string" || typeof parsed.layout !== "string") return null;
-    if (parseViewLayout(parsed.layout) === null) return null;
-    return { baseDigest: parsed.baseDigest, layout: parsed.layout };
-  } catch {
-    return null;
-  }
-}
-
-// serializeDiagramLayoutDraft encodes a versioned draft for browser storage.
-export function serializeDiagramLayoutDraft(draft: DiagramLayoutDraft): string {
-  return JSON.stringify({ baseDigest: draft.baseDigest, layout: draft.layout });
 }
 
 // sameLayoutValue compares two decoded ViewLayout entry values structurally,
@@ -186,4 +182,18 @@ export function overlayViewLayout(
   const current = parseViewLayout(draftLayoutJSON);
   if (current === null) return savedLayoutJSON === "" ? "{}" : savedLayoutJSON;
   return JSON.stringify({ ...layouts, [viewKey]: current });
+}
+
+// arrangementNames names unsaved arrangements by the time of their last move.
+// It adds the date for an earlier day, and the seconds when two share a minute.
+export function arrangementNames(drafts: readonly DiagramLayoutDraft[], now = Date.now()): string[] {
+  const today = new Date(now).toDateString();
+  const time = ({ changedAt }: DiagramLayoutDraft, timeStyle: "short" | "medium") => new Intl.DateTimeFormat(undefined, {
+    dateStyle: new Date(changedAt).toDateString() === today ? undefined : "medium", timeStyle,
+  }).format(changedAt);
+  const minutes = drafts.map((draft) => time(draft, "short"));
+  return drafts.map((draft, index) => {
+    const shared = minutes.filter((minute) => minute === minutes[index]).length > 1;
+    return `Unsaved, ${shared ? time(draft, "medium") : minutes[index]}`;
+  });
 }

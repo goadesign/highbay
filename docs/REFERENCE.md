@@ -4216,10 +4216,10 @@ The layout replaces that view's layout on the card; merging the change commits
 it (see [`merge_change`](#merge_change)). A merge writes only the positions,
 bend points and deleted routes saved on the card, and keeps the project's other
 positions. Agreeing to a newer version keeps the layouts saved until then with
-the earlier version. Send `{}` to remove a view's layout from the card, which leaves
-the project's positions for that view unchanged.
-`layout_json` is the repository's `diagram/layout.json` with the card's layouts
-merged in, view by view and element by element.
+the earlier version. Send `{}` to remove a view's layout from the card, which
+leaves the project's positions for that view unchanged. `layout_json` is the
+repository's `diagram/layout.json` with the card's layouts merged in, view by
+view and element by element.
 
 | Refusal | When |
 | --- | --- |
@@ -4252,7 +4252,7 @@ A refused save writes nothing.
 | --- | --- |
 | `conflict` (`409`) | The project moved to another commit, or `diagram/layout.json` changed, after the diagram was drawn. When another program edited the file twice during the save, the message names the file that holds the second edit. |
 | `working_copy_busy` (`409`) | A Git merge, rebase, cherry-pick or revert waits to be finished or aborted, or Highbay is updating the project folder. |
-| `unprocessable` (`422`) | `diagram/layout.json` is deleted in the project folder but still in Git, is ignored by Git, or is a link or another kind of file. Also a blank `view_key`, an invalid layout, or a server that is stopping. |
+| `unprocessable` (`422`) | `diagram/layout.json` is deleted in the project folder but still in Git, is ignored by Git, or is a link or another kind of file. Or the file with this arrangement would be larger than 1 MiB, the most Highbay can read. If it still lists diagrams that the project no longer has, delete those entries and read the snapshot again before you save again. Also a blank `view_key`, an invalid layout, or a server that is stopping. |
 
 Highbay checks the commit and the file again just before it replaces the file.
 Git does not take part in that check. If a Git command switches commits in the
