@@ -7,7 +7,8 @@ import {
 } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import {
-  arrangementNames, classifyDiagramLayoutDraft, overlayViewLayout, type DiagramLayoutDraftState, type DiagramLayoutEditor,
+  arrangementNames, classifyDiagramLayoutDraft, overlayViewLayout, removesSavedPositions,
+  type DiagramLayoutDraftState, type DiagramLayoutEditor,
 } from "../../domain/diagram-layout-draft";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
@@ -322,8 +323,8 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   // only one, so they also reach it while the saved layout is on screen.
   const targetDraft = arrangements?.listed === true ? shownDraft : pendingDraft;
   const layoutError = drawn === undefined || editor === undefined ? null : editor.error(drawn.diagram);
-  const layoutConflict = drawn === undefined || editor === undefined ? null : editor.conflict(drawn.diagram);
-  const layoutNotice = drawn === undefined || editor === undefined || layoutError !== null || layoutConflict !== null
+  const layoutConflicts = drawn === undefined || editor === undefined ? [] : editor.conflicts(drawn.diagram);
+  const layoutNotice = drawn === undefined || editor === undefined || layoutError !== null || layoutConflicts.length > 0
     ? null : editor.notice(drawn.diagram);
   // Unsaved moves belong to one diagram of one commit, so arranging ends when
   // either changes or when an external edit creates a conflict on this view.
@@ -433,7 +434,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
                   <p role="status">
                     {previewing
                       ? "Previewing your unsaved arrangement. Saving replaces the saved layout."
-                      : layoutConflict !== null ? "Showing the saved layout."
+                      : layoutConflicts.length > 0 ? "Showing the saved layout."
                         : "The saved layout changed since you started arranging. Showing the saved layout."}
                   </p>
                   {arrangements.listed ? null : (
@@ -472,7 +473,17 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
               {targetDraft === null || !editor.tabOnly(targetDraft) ? null : (
                 <p role="status">This arrangement is only kept in this tab. Reloading or closing this tab loses it.</p>
               )}
-              {layoutConflict === null ? null : <p role="alert" className="workspace-error">{layoutConflict}</p>}
+              {shownDraft === null || view === undefined ||
+                !removesSavedPositions(snapshot.layout_json, view.view_key, shownDraft.layout) ? null : (
+                <p role="status">
+                  Saving removes some positions from the file. To keep a copy, back up <code>diagram/layout.json</code> first.
+                </p>
+              )}
+              {layoutConflicts.length === 0 ? null : (
+                <div role="alert" className="workspace-error">
+                  {layoutConflicts.map((message) => <p key={message}>{message}</p>)}
+                </div>
+              )}
               {layoutError === null ? null : <p role="alert" className="workspace-error">{layoutError}</p>}
               {layoutNotice === null ? null : <p role="status">{layoutNotice}</p>}
             </div>

@@ -32151,7 +32151,7 @@ test("arranging continues while the same diagram of the same commit is open", as
       layout: {
         read: (diagram) => ({ drawn: { diagram, edit: 1, draft: null }, unsaved: [], listed: false }),
         tabOnly: () => false, onChange: () => {}, onSave: () => {}, onDiscard: () => {},
-        saving: () => null, error: () => null, conflict: () => null, notice: () => null,
+        saving: () => null, error: () => null, conflicts: () => [], notice: () => null,
       },
     });
     const { rootElement, cleanup, rerender } = await renderInspectComponent(
@@ -32183,41 +32183,30 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
   const viewD2 = "5".repeat(64);
   const viewD3 = "6".repeat(64);
 
-  // 1. Domain draft classification, key-order/edge-delete containment, and legacy key isolation.
-  const draftDomain = bundleForTest("src/domain/diagram-layout-draft.ts");
-  assert.equal(draftDomain.savedViewContainsDraft(
-    JSON.stringify({ services: { intake: { y: 20, x: 0 }, "e-1-deleted": true } }),
-    "services",
-    JSON.stringify({ intake: { x: -0, y: 20 }, "e-1-deleted": true }),
-  ), true, "matches regardless of key order or -0");
-  assert.equal(draftDomain.savedViewContainsDraft(
-    JSON.stringify({ services: { "e-1": [{ x: 1, y: 2 }], "e-1-deleted": true } }),
-    "services",
-    JSON.stringify({ "e-1-deleted": true }),
-  ), false, "deleting an edge requires the saved view to have cleared e-<key>");
-  assert.equal(draftDomain.savedViewContainsDraft(
-    JSON.stringify({ services: { "e-1": [{ x: 1, y: 2 }], "e-1-deleted": true } }),
-    "services",
-    JSON.stringify({ "e-1": [{ x: 1, y: 2 }] }),
-  ), false, "routing an edge requires the saved view to have cleared e-<key>-deleted");
-  assert.equal(draftDomain.classifyDiagramLayoutDraft({
-    savedLayoutJSON: JSON.stringify({ services: { intake: { x: 10, y: 20 } } }),
-    viewKey: "services",
-    savedViewDigest: viewD2,
-    draft: { baseDigest: viewD1, layout: JSON.stringify({ intake: { x: 10, y: 20 } }) },
-  }).kind, "matched");
-  assert.equal(draftDomain.classifyDiagramLayoutDraft({
-    savedLayoutJSON: JSON.stringify({ services: { intake: { x: 99, y: 20 } } }),
-    viewKey: "services",
-    savedViewDigest: viewD2,
-    draft: { baseDigest: viewD1, layout: JSON.stringify({ intake: { x: 10, y: 20 } }) },
-  }).kind, "conflict");
-  assert.equal(draftDomain.classifyDiagramLayoutDraft({
-    savedLayoutJSON: JSON.stringify({ services: { intake: { x: 99, y: 20 } } }),
-    viewKey: "services",
-    savedViewDigest: viewD1,
-    draft: { baseDigest: viewD1, layout: JSON.stringify({ intake: { x: 10, y: 20 } }) },
-  }).kind, "current");
+  // 1. An arrangement is saved only when the file has exactly that view. Its
+  //    saved positions that the arrangement lacks are the ones a save removes.
+  const { classifyDiagramLayoutDraft, removesSavedPositions } = bundleForTest("src/domain/diagram-layout-draft.ts");
+  const at = (x) => ({ x, y: 20 });
+  const bend = [{ x: 1, y: 2, auto: true }];
+  for (const [what, saved, arrangement, kind, removes] of [
+    ["the same entries in another order", { intake: { y: 20, x: 0 }, "e-1-deleted": true }, { "e-1-deleted": true, intake: at(-0) }, "matched", false],
+    ["another position", { intake: at(99) }, { intake: at(10) }, "conflict", false],
+    ["a saved bend on a line drawn straight", { intake: at(10), "e-1": bend }, { intake: at(10) }, "conflict", false],
+    ["a saved mark on a line drawn straight", { intake: at(10), "e-1-deleted": true }, { intake: at(10) }, "conflict", false],
+    ["another bend", { intake: at(10), "e-1": bend }, { intake: at(10), "e-1": [{ x: 1, y: 3, auto: true }] }, "conflict", false],
+    ["a bend that both have", { intake: at(10), "e-held": bend }, { intake: at(10), "e-held": bend }, "matched", false],
+    ["a saved item that the diagram lacks", { intake: at(10), billing: at(5) }, { intake: at(10) }, "conflict", true],
+    ["a saved item whose name is now a line's", { intake: at(10), "e-mail": at(5) }, { intake: at(10), "e-mail": bend }, "conflict", true],
+    ["no saved view", undefined, { intake: at(10) }, "conflict", false],
+  ]) {
+    const savedLayoutJSON = JSON.stringify({ context: { app: at(1) }, ...(saved === undefined ? {} : { services: saved }) });
+    const layout = JSON.stringify(arrangement);
+    const state = (savedViewDigest) => classifyDiagramLayoutDraft({
+      savedLayoutJSON, viewKey: "services", savedViewDigest, draft: { baseDigest: viewD1, layout },
+    }).kind;
+    assert.deepEqual([state(viewD2), state(viewD1)], [kind, kind === "matched" ? "matched" : "current"], what);
+    assert.equal(removesSavedPositions(savedLayoutJSON, "services", layout), removes, what);
+  }
 
   // 2. End-to-end controller + InspectView wiring: normal save, commit switch,
   //    stale viewer callback, another-view save, conflict preview + working_copy_busy,
@@ -32754,9 +32743,9 @@ test("tabs keep separate unsaved arrangements of one diagram", async () => {
   let head = "";
   const [file1, file2, file3, view1, view2, view3] = ["1", "2", "3", "4", "5", "6"].map((digit) => digit.repeat(64));
   const at = (x) => ({ intake: { x, y: 0 } });
-  const design = (x, file, view) => ({
+  const design = (x, file, view, more = {}) => ({
     subject_kind: "repository_head", head_commit: head, layout_digest: file, view_layout_digests: { services: view },
-    layout_json: JSON.stringify({ services: at(x) }), model_json: "{}", flows: [], services_views: [{ view_key: "services" }],
+    layout_json: JSON.stringify({ services: { ...at(x), ...more } }), model_json: "{}", flows: [], services_views: [{ view_key: "services" }],
     system_context_views: [], landscape_views: [], service_contracts: [], pulse_streams: [], pulse_pools: [], changes: [],
     compared_with: "none", design_docs: { files: [], source_files: {}, markdown_files: {} }, diagnostics: [],
     refresh_state: "succeeded", stale: false, trace_ticks: [],
@@ -32839,7 +32828,8 @@ test("tabs keep separate unsaved arrangements of one diagram", async () => {
   };
   const drag = async (to) => { await act(async () => viewer.onSaveLayout("services", at(to))); await show(); };
   const x = () => JSON.parse(viewer.layoutJson).services.intake.x;
-  const texts = (role) => [...rootElement.querySelectorAll(`.arch-toolbar [role="${role}"]`)].map((entry) => entry.textContent);
+  const texts = (role) => [...rootElement.querySelectorAll(`.arch-toolbar [role="${role}"]`)]
+    .flatMap((entry) => entry.matches("p") ? [entry] : [...entry.querySelectorAll("p")]).map((entry) => entry.textContent);
   const enter = (element) => act(async () => {
     element.focus();
     element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -33033,6 +33023,45 @@ test("tabs keep separate unsaved arrangements of one diagram", async () => {
     await drag(30);
     assert.deepEqual(here.bases(), { 10: view1, 20: view1, 30: view2 });
 
+    // Another program only bent a line that this arrangement draws straight.
+    // The person still chooses, and the preview shows what the save will write.
+    const bend = { "e-1": [{ x: 5, y: 5 }] };
+    ({ storage, refuse, openTab } = browser("c"));
+    here = openTab(design(1, file1, view1));
+    here.move(10);
+    await onScreen(here);
+    here.snapshot = design(10, file2, view2, bend);
+    await show();
+    assert.deepEqual([here.drawn(), texts("status")],
+      [10, ["The saved layout changed since you started arranging. Showing the saved layout."]]);
+    await press("Preview my arrangement");
+    assert.deepEqual(JSON.parse(viewer.layoutJson).services, at(10), "the preview keeps the other program's bend");
+    await press("Save my arrangement");
+    here.answer(saved(view3), design(10, file3, view3));
+    await show();
+    assert.deepEqual([here.drawn(), has("Save layout"), JSON.parse(viewer.layoutJson).services], [null, false, at(10)]);
+
+    // A save that removes an item's saved position says so beside its button.
+    const removes = "Saving removes some positions from the file. To keep a copy, back up diagram/layout.json first.";
+    ({ storage, refuse, openTab } = browser("d"));
+    here = openTab(design(1, file1, view1, { billing: { x: 3, y: 3 } }));
+    await onScreen(here);
+    assert.deepEqual(texts("status"), [], "nothing to save yet");
+    await press("Arrange layout");
+    await drag(10);
+    assert.deepEqual([has("Save layout"), texts("status")], [true, [removes]]);
+    here.snapshot = design(2, file3, view3, { billing: { x: 3, y: 3 } });
+    await show();
+    assert.equal(texts("status").includes(removes), false, "the saved layout is on screen, with no Save");
+    await press("Preview my arrangement");
+    assert.deepEqual([has("Save my arrangement"), texts("status").at(-1)], [true, removes]);
+    await press("Save my arrangement");
+    here.answer(saved(view2), design(10, file2, view2));
+    await show();
+    await press("Arrange layout");
+    await drag(11);
+    assert.deepEqual([has("Save layout"), texts("status")], [true, []], "moving a box removes nothing");
+
     // The server names the file that holds another program's version. The person
     // still sees where it is while previewing and after moving a box.
     const recovery = "diagram/layout.json changed while Highbay was saving. Nothing was saved, and the other version is at diagram/layout.json.conflict-1.";
@@ -33050,17 +33079,23 @@ test("tabs keep separate unsaved arrangements of one diagram", async () => {
     here.answer(refused("working_copy_busy", 409, "A merge is in progress."));
     await show();
     assert.deepEqual(texts("alert"), [recovery, "A merge is in progress."], "another refusal hides the location");
-    here.snapshot = design(2, file3, view1);
-    await show();
+    // Two ordinary conflicts, then one that leaves a second file. The last one
+    // could not put the other version back, so the file has this arrangement.
+    const ordinary = "diagram/layout.json changed after this diagram was drawn. Nothing was saved.";
+    const kept = "diagram/layout.json has your arrangement, and the other version is at diagram/layout.json.conflict-2.";
+    for (const [message, savedX, file, view] of [[ordinary, 3, file3, view3], [ordinary, 4, file1, view2], [kept, 10, file2, view3]]) {
+      if (!has("Save my arrangement")) await press("Preview my arrangement");
+      await press("Save my arrangement");
+      here.answer(refused("conflict", 409, message), design(savedX, file, view));
+      await show();
+      if (message === ordinary) assert.deepEqual(texts("alert"), [recovery, ordinary], "a later conflict hides the location");
+    }
+    assert.deepEqual([here.drawn(), texts("alert")], [null, [recovery, ordinary, kept]], "the automatic cleanup hides a location");
     await press("Arrange layout");
-    await drag(11);
-    assert.deepEqual(texts("alert"), [recovery]);
-    here.snapshot = design(11, file1, view3);
-    await show();
-    assert.deepEqual([here.drawn(), texts("alert")], [null, [recovery]], "the automatic cleanup hides the location");
     await drag(12);
+    assert.deepEqual(texts("alert"), [recovery, ordinary, kept], "moving a box hides a location");
     await press("Save layout");
-    here.answer(saved(view2), design(12, file2, view2));
+    here.answer(saved(view2), design(12, file3, view2));
     await show();
     assert.deepEqual(texts("alert"), []);
     await drag(13);

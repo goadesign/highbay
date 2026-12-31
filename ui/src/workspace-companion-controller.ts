@@ -70,8 +70,8 @@ export function createCompanionController(host: CompanionControllerHost) {
     layoutError: null as LayoutRefusal | null,
     // layoutCommits lists the commits Current design has shown, the newest last.
     layoutCommits: [] as string[],
-    // layoutConflicts holds the last refusal of each diagram whose commit or
-    // layout file had changed. Each can name another program's version.
+    // layoutConflicts holds the different refusals of each diagram whose commit
+    // or layout file had changed. Each can name a file with another version.
     layoutConflicts: [] as LayoutRefusal[],
     supportOpen: false,
     supportRefreshing: false,
@@ -448,8 +448,12 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (state.layoutError !== null && sameDiagram(state.layoutError.diagram, diagram)) state.layoutError = null;
   }
 
-  function clearLayoutConflict(diagram: ArrangedDiagram) {
+  function clearLayoutConflicts(diagram: ArrangedDiagram) {
     state.layoutConflicts = state.layoutConflicts.filter((refused) => !sameDiagram(refused.diagram, diagram));
+  }
+
+  function layoutConflicts(diagram: ArrangedDiagram): readonly string[] {
+    return state.layoutConflicts.filter((refused) => sameDiagram(refused.diagram, diagram)).map(({ message }) => message);
   }
 
   function changeDiagramLayout(drawn: DrawnArrangement, baseDigest: string, layout: string) {
@@ -467,13 +471,13 @@ export function createCompanionController(host: CompanionControllerHost) {
   function discardDiagramLayout(drawn: DrawnArrangement) {
     layouts.drop(drawn);
     clearLayoutError(drawn.diagram);
-    if (layouts.unsaved(drawn.diagram).length === 0) clearLayoutConflict(drawn.diagram);
+    if (layouts.unsaved(drawn.diagram).length === 0) clearLayoutConflicts(drawn.diagram);
     host.render();
   }
 
-  // finishMatchedLayout ends an arrangement that the saved layout already has,
-  // as after a save whose answer was lost. A refusal the person may not have
-  // read stays.
+  // finishMatchedLayout ends an arrangement that is already the saved layout,
+  // as after a save whose answer was lost, or one that could not put another
+  // program's version back. A refusal the person may not have read stays.
   function finishMatchedLayout(drawn: DrawnArrangement) {
     layouts.drop(drawn);
     clearLayoutError(drawn.diagram);
@@ -498,7 +502,7 @@ export function createCompanionController(host: CompanionControllerHost) {
       view_layout_json: draft.layout,
     });
     if (saved.ok) {
-      clearLayoutConflict(diagram);
+      clearLayoutConflicts(diagram);
       // The arrangement on screen now starts from the saved one, also after a
       // move made during the save or while the page reads the design again.
       layouts.rebase(drawn, draft, entries, saved.result.view_layout_digest);
@@ -513,8 +517,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     }
     if (saved.body?.name === "conflict") {
       await host.refreshDesign();
-      clearLayoutConflict(diagram);
-      state.layoutConflicts.push({ diagram, message: saved.message });
+      if (!layoutConflicts(diagram).includes(saved.message)) state.layoutConflicts.push({ diagram, message: saved.message });
     } else if (state.layoutSave === drawn && saved.kind !== "session" && saved.kind !== "aborted") {
       state.layoutError = { diagram, message: saved.message };
     }
@@ -545,7 +548,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     onMatched: finishMatchedLayout,
     saving: () => state.layoutSave?.diagram ?? null,
     error: (diagram) => state.layoutError !== null && sameDiagram(state.layoutError.diagram, diagram) ? state.layoutError.message : null,
-    conflict: (diagram) => state.layoutConflicts.find((refused) => sameDiagram(refused.diagram, diagram))?.message ?? null,
+    conflicts: layoutConflicts,
     notice: diagramLayoutElsewhere,
   };
 

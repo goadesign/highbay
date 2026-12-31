@@ -3381,6 +3381,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     white-space: pre-line;
     overflow-wrap: anywhere;
   }
+  .workspace-error > p + p {
+    margin-block-start: var(--s2);
+  }
   .workspace-status {
     width: min(calc(100% - 32px), 704px);
     margin: 32px auto;
@@ -7100,9 +7103,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .answer-receipt-draft-body > .ui-textarea:read-only {
     background: var(--surface-2);
-  }
-  .answer-receipt-draft-body > .workspace-error > p + p {
-    margin-block-start: var(--s2);
   }
   .answer-conflict {
     display: grid;
@@ -134849,28 +134849,16 @@ return leftKeys.length !== rightKeys.length ? !1 : leftKeys.every(
 }
 return !1;
 }
-function savedViewContainsDraft(savedLayoutJSON, viewKey, draftLayoutJSON) {
-let draft = parseViewLayout(draftLayoutJSON);
-if (draft === null) return !1;
-let saved = savedViewLayout(savedLayoutJSON, viewKey);
-for (let [key, value] of Object.entries(draft)) {
-if (!Object.prototype.hasOwnProperty.call(saved, key) || !sameLayoutValue(saved[key], value))
-return !1;
-if (key.startsWith("e-") && key.endsWith("-deleted") && value === !0) {
-let edgeKey = key.slice(0, -8);
-if (!Object.prototype.hasOwnProperty.call(draft, edgeKey) && Array.isArray(saved[edgeKey]))
-return !1;
-} else if (key.startsWith("e-") && !key.endsWith("-deleted") && Array.isArray(value)) {
-let deletedKey = "".concat(key, "-deleted");
-if (!Object.prototype.hasOwnProperty.call(draft, deletedKey) && typeof saved[deletedKey] == "boolean")
-return !1;
+function isSavedLayout(savedLayoutJSON, viewKey, layout) {
+return sameLayoutValue(savedViewLayout(savedLayoutJSON, viewKey), parseViewLayout(layout));
 }
-}
-return !0;
+function removesSavedPositions(savedLayoutJSON, viewKey, layout) {
+let kept = parseViewLayout(layout) ?? {};
+return Object.entries(savedViewLayout(savedLayoutJSON, viewKey)).some(([item, saved]) => isRecord2(saved) && !(Object.prototype.hasOwnProperty.call(kept, item) && isRecord2(kept[item])));
 }
 function classifyDiagramLayoutDraft(params) {
 let { savedLayoutJSON, viewKey, savedViewDigest, draft } = params;
-return draft === null ? { kind: "none" } : savedViewContainsDraft(savedLayoutJSON, viewKey, draft.layout) ? { kind: "matched" } : draft.baseDigest === savedViewDigest ? { kind: "current", draft } : { kind: "conflict", draft };
+return draft === null ? { kind: "none" } : isSavedLayout(savedLayoutJSON, viewKey, draft.layout) ? { kind: "matched" } : draft.baseDigest === savedViewDigest ? { kind: "current", draft } : { kind: "conflict", draft };
 }
 function overlayViewLayout(savedLayoutJSON, viewKey, draftLayoutJSON) {
 if (draftLayoutJSON === null) return savedLayoutJSON === "" ? "{}" : savedLayoutJSON;
@@ -134929,7 +134917,7 @@ draft !== null && drafts.push(draft);
 return newestFirst(drafts);
 }
 function read(diagram, savedLayoutJSON) {
-let all = unsaved(diagram), pending = all.filter((draft) => !savedViewContainsDraft(savedLayoutJSON, diagram.viewKey, draft.layout)), record2 = drawnByDiagram.get(diagramKey(diagram)) ?? draw(diagram, pending.length > 1 ? null : pending[0] ?? all[0] ?? null), others = pending.filter((draft) => draft.id !== record2.draft?.id);
+let all = unsaved(diagram), pending = all.filter((draft) => !isSavedLayout(savedLayoutJSON, diagram.viewKey, draft.layout)), record2 = drawnByDiagram.get(diagramKey(diagram)) ?? draw(diagram, pending.length > 1 ? null : pending[0] ?? all[0] ?? null), others = pending.filter((draft) => draft.id !== record2.draft?.id);
 return {
 drawn: { diagram, edit: record2.edit, draft: record2.draft },
 unsaved: newestFirst(record2.draft === null ? others : [record2.draft, ...others]),
@@ -135037,8 +135025,8 @@ layoutSave: null,
 layoutError: null,
 // layoutCommits lists the commits Current design has shown, the newest last.
 layoutCommits: [],
-// layoutConflicts holds the last refusal of each diagram whose commit or
-// layout file had changed. Each can name another program's version.
+// layoutConflicts holds the different refusals of each diagram whose commit
+// or layout file had changed. Each can name a file with another version.
 layoutConflicts: [],
 supportOpen: !1,
 supportRefreshing: !1,
@@ -135211,8 +135199,11 @@ commit === void 0 || commit === state.layoutCommits.at(-1) || (state.layoutCommi
 function clearLayoutError(diagram) {
 state.layoutError !== null && sameDiagram(state.layoutError.diagram, diagram) && (state.layoutError = null);
 }
-function clearLayoutConflict(diagram) {
+function clearLayoutConflicts(diagram) {
 state.layoutConflicts = state.layoutConflicts.filter((refused) => !sameDiagram(refused.diagram, diagram));
+}
+function layoutConflicts(diagram) {
+return state.layoutConflicts.filter((refused) => sameDiagram(refused.diagram, diagram)).map(({ message }) => message);
 }
 function changeDiagramLayout(drawn, baseDigest, layout) {
 layouts.change(drawn, baseDigest, layout), clearLayoutError(drawn.diagram), host.render();
@@ -135222,7 +135213,7 @@ let edit = layouts.choose(diagram, draft);
 return host.render(), edit;
 }
 function discardDiagramLayout(drawn) {
-layouts.drop(drawn), clearLayoutError(drawn.diagram), layouts.unsaved(drawn.diagram).length === 0 && clearLayoutConflict(drawn.diagram), host.render();
+layouts.drop(drawn), clearLayoutError(drawn.diagram), layouts.unsaved(drawn.diagram).length === 0 && clearLayoutConflicts(drawn.diagram), host.render();
 }
 function finishMatchedLayout(drawn) {
 layouts.drop(drawn), clearLayoutError(drawn.diagram), host.announceStatus("The saved layout already matches your arrangement."), host.render();
@@ -135240,10 +135231,10 @@ view_key: diagram.viewKey,
 view_layout_json: draft.layout
 });
 if (saved.ok) {
-clearLayoutConflict(diagram), layouts.rebase(drawn, draft, entries, saved.result.view_layout_digest), state.layoutSave === drawn && (host.announceStatus("Saved diagram/layout.json."), await host.refreshDesign()), layouts.current(drawn)?.layout === draft.layout && layouts.drop(drawn), state.layoutSave === drawn && (state.layoutSave = null), host.render();
+clearLayoutConflicts(diagram), layouts.rebase(drawn, draft, entries, saved.result.view_layout_digest), state.layoutSave === drawn && (host.announceStatus("Saved diagram/layout.json."), await host.refreshDesign()), layouts.current(drawn)?.layout === draft.layout && layouts.drop(drawn), state.layoutSave === drawn && (state.layoutSave = null), host.render();
 return;
 }
-saved.body?.name === "conflict" ? (await host.refreshDesign(), clearLayoutConflict(diagram), state.layoutConflicts.push({ diagram, message: saved.message })) : state.layoutSave === drawn && saved.kind !== "session" && saved.kind !== "aborted" && (state.layoutError = { diagram, message: saved.message }), state.layoutSave === drawn && (state.layoutSave = null), host.render();
+saved.body?.name === "conflict" ? (await host.refreshDesign(), layoutConflicts(diagram).includes(saved.message) || state.layoutConflicts.push({ diagram, message: saved.message })) : state.layoutSave === drawn && saved.kind !== "session" && saved.kind !== "aborted" && (state.layoutError = { diagram, message: saved.message }), state.layoutSave === drawn && (state.layoutSave = null), host.render();
 }
 function diagramLayoutElsewhere({ commit, viewKey }) {
 let unsaved = (left2) => layouts.unsaved({ commit: left2, viewKey }), left = state.layoutCommits.filter((shown2) => shown2 !== commit && unsaved(shown2).length > 0).at(-1);
@@ -135263,7 +135254,7 @@ onDiscard: discardDiagramLayout,
 onMatched: finishMatchedLayout,
 saving: () => state.layoutSave?.diagram ?? null,
 error: (diagram) => state.layoutError !== null && sameDiagram(state.layoutError.diagram, diagram) ? state.layoutError.message : null,
-conflict: (diagram) => state.layoutConflicts.find((refused) => sameDiagram(refused.diagram, diagram))?.message ?? null,
+conflicts: layoutConflicts,
 notice: diagramLayoutElsewhere
 };
 function openSupport() {
@@ -148654,7 +148645,7 @@ savedLayoutJSON: snapshot.layout_json,
 viewKey: view.view_key,
 savedViewDigest,
 draft: drawn.draft
-}), pendingDraft = draftState.kind === "current" || draftState.kind === "conflict" ? draftState.draft : null, shownDraft = draftState.kind === "conflict" && !previewing ? null : pendingDraft, targetDraft = arrangements?.listed === !0 ? shownDraft : pendingDraft, layoutError = drawn === void 0 || editor === void 0 ? null : editor.error(drawn.diagram), layoutConflict = drawn === void 0 || editor === void 0 ? null : editor.conflict(drawn.diagram), layoutNotice = drawn === void 0 || editor === void 0 || layoutError !== null || layoutConflict !== null ? null : editor.notice(drawn.diagram);
+}), pendingDraft = draftState.kind === "current" || draftState.kind === "conflict" ? draftState.draft : null, shownDraft = draftState.kind === "conflict" && !previewing ? null : pendingDraft, targetDraft = arrangements?.listed === !0 ? shownDraft : pendingDraft, layoutError = drawn === void 0 || editor === void 0 ? null : editor.error(drawn.diagram), layoutConflicts = drawn === void 0 || editor === void 0 ? [] : editor.conflicts(drawn.diagram), layoutNotice = drawn === void 0 || editor === void 0 || layoutError !== null || layoutConflicts.length > 0 ? null : editor.notice(drawn.diagram);
 (0, import_react94.useEffect)(() => {
 setEditing(!1);
 }, [headCommit, view?.view_key]), (0, import_react94.useEffect)(() => {
@@ -148726,7 +148717,7 @@ setPreviewed({ edit: editor.onChoose(drawn.diagram, chosen), layoutDigest });
 }
 ) : null,
 draftState.kind !== "conflict" ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)(import_jsx_runtime124.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "status", children: previewing ? "Previewing your unsaved arrangement. Saving replaces the saved layout." : layoutConflict !== null ? "Showing the saved layout." : "The saved layout changed since you started arranging. Showing the saved layout." }),
+/* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "status", children: previewing ? "Previewing your unsaved arrangement. Saving replaces the saved layout." : layoutConflicts.length > 0 ? "Showing the saved layout." : "The saved layout changed since you started arranging. Showing the saved layout." }),
 arrangements.listed ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)(
 Button,
 {
@@ -148771,7 +148762,12 @@ children: "Discard my arrangement"
 }
 ),
 targetDraft === null || !editor.tabOnly(targetDraft) ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "status", children: "This arrangement is only kept in this tab. Reloading or closing this tab loses it." }),
-layoutConflict === null ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "alert", className: "workspace-error", children: layoutConflict }),
+shownDraft === null || view === void 0 || !removesSavedPositions(snapshot.layout_json, view.view_key, shownDraft.layout) ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsxs)("p", { role: "status", children: [
+"Saving removes some positions from the file. To keep a copy, back up ",
+/* @__PURE__ */ (0, import_jsx_runtime124.jsx)("code", { children: "diagram/layout.json" }),
+" first."
+] }),
+layoutConflicts.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("div", { role: "alert", className: "workspace-error", children: layoutConflicts.map((message) => /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { children: message }, message)) }),
 layoutError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "alert", className: "workspace-error", children: layoutError }),
 layoutNotice === null ? null : /* @__PURE__ */ (0, import_jsx_runtime124.jsx)("p", { role: "status", children: layoutNotice })
 ] })
