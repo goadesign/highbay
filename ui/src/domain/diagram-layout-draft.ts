@@ -37,16 +37,27 @@ export interface DiagramArrangements {
   readonly listed: boolean;
 }
 
+// LayoutRefusal is the server's reason for not saving a diagram's arrangement.
+export interface LayoutRefusal {
+  readonly diagram: ArrangedDiagram;
+  readonly message: string;
+  // attempt numbers the refused saves, so the same reason counts as new again.
+  readonly attempt: number;
+  // earlier is true once a later save of the diagram was refused too.
+  readonly earlier: boolean;
+  // conflict is true when the commit or the layout file had changed. The
+  // message can name another file that holds a version of the layout, so it
+  // stays until a save succeeds, the person drops the last unsaved arrangement
+  // of the diagram, or the project moves. Other reasons end with the next move.
+  readonly conflict: boolean;
+}
+
 // DiagramLayoutEditor binds InspectView's Current design diagram toolbar to
 // the arrangements this tab keeps. One save runs at a time: saving returns its
 // diagram, also while another one is open. onChoose draws another arrangement
 // and returns its edit. onMatched drops one that is already the saved layout.
-// error explains a failed save. conflicts are the server's different reasons
-// for refusing one because the commit or the file had changed, the oldest
-// first. Each can name another file that holds a version of the layout, so they
-// stay until a save succeeds, the person drops the last unsaved arrangement of
-// the diagram, or the project moves. notice says where an unsaved arrangement
-// is when the project has moved away from its commit.
+// refusals explain the saves that failed, the newest first. notice says where
+// an unsaved arrangement is when the project has moved away from its commit.
 export interface DiagramLayoutEditor {
   read: (diagram: ArrangedDiagram, savedLayoutJSON: string) => DiagramArrangements;
   tabOnly: (draft: DiagramLayoutDraft) => boolean;
@@ -56,8 +67,7 @@ export interface DiagramLayoutEditor {
   onDiscard: (drawn: DrawnArrangement) => void;
   onMatched: (drawn: DrawnArrangement) => void;
   saving: () => ArrangedDiagram | null;
-  error: (diagram: ArrangedDiagram) => string | null;
-  conflicts: (diagram: ArrangedDiagram) => readonly string[];
+  refusals: (diagram: ArrangedDiagram) => readonly LayoutRefusal[];
   notice: (diagram: ArrangedDiagram) => string | null;
 }
 

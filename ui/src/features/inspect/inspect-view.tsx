@@ -322,9 +322,8 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   // targetDraft is the arrangement the controls act on. Without a list there is
   // only one, so they also reach it while the saved layout is on screen.
   const targetDraft = arrangements?.listed === true ? shownDraft : pendingDraft;
-  const layoutError = drawn === undefined || editor === undefined ? null : editor.error(drawn.diagram);
-  const layoutConflicts = drawn === undefined || editor === undefined ? [] : editor.conflicts(drawn.diagram);
-  const layoutNotice = drawn === undefined || editor === undefined || layoutError !== null || layoutConflicts.length > 0
+  const layoutRefusals = drawn === undefined || editor === undefined ? [] : editor.refusals(drawn.diagram);
+  const layoutNotice = drawn === undefined || editor === undefined || layoutRefusals.length > 0
     ? null : editor.notice(drawn.diagram);
   // Unsaved moves belong to one diagram of one commit, so arranging ends when
   // either changes or when an external edit creates a conflict on this view.
@@ -434,7 +433,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
                   <p role="status">
                     {previewing
                       ? "Previewing your unsaved arrangement. Saving replaces the saved layout."
-                      : layoutConflicts.length > 0 ? "Showing the saved layout."
+                      : layoutRefusals.some(({ conflict }) => conflict) ? "Showing the saved layout."
                         : "The saved layout changed since you started arranging. Showing the saved layout."}
                   </p>
                   {arrangements.listed ? null : (
@@ -479,12 +478,13 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
                   Saving removes some positions from the file. To keep a copy, back up <code>diagram/layout.json</code> first.
                 </p>
               )}
-              {layoutConflicts.length === 0 ? null : (
-                <div role="alert" className="workspace-error">
-                  {layoutConflicts.map((message) => <p key={message}>{message}</p>)}
+              {layoutRefusals.length === 0 ? null : (
+                <div className="workspace-error">
+                  {layoutRefusals.map(({ attempt, message, earlier }) => earlier
+                    ? <p key={attempt}><strong>Earlier save:</strong> {message}</p>
+                    : <p key={attempt} role="alert">{message}</p>)}
                 </div>
               )}
-              {layoutError === null ? null : <p role="alert" className="workspace-error">{layoutError}</p>}
               {layoutNotice === null ? null : <p role="status">{layoutNotice}</p>}
             </div>
           )}

@@ -3659,7 +3659,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, toggleChannel: noop, toggleTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflicts: [] }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutRefusals: [] }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
     onNavigate: noop,
     onRefresh: noop,
     onRender: noop,
@@ -7895,7 +7895,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: () => {}, openTerminal: () => {}, toggleChannel: () => {}, toggleTerminal: () => {}, replyToMessage: () => {}, askArchitect: () => {}, refreshOptions: () => {} },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflicts: [] }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: () => null, changeDiagramLayout: () => {}, discardDiagramLayoutDraft: () => {}, saveDiagramLayout: () => {} },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutRefusals: [] }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: () => null, changeDiagramLayout: () => {}, discardDiagramLayoutDraft: () => {}, saveDiagramLayout: () => {} },
     onNavigate: () => {},
     onRefresh: () => {},
     onRender: () => {},
@@ -8174,7 +8174,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: () => {}, openTerminal: () => {}, toggleChannel: () => {}, toggleTerminal: () => {}, replyToMessage: () => {}, askArchitect: () => {}, refreshOptions: () => {} },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflicts: [] }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: () => null, changeDiagramLayout: () => {}, discardDiagramLayoutDraft: () => {}, saveDiagramLayout: () => {} },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutRefusals: [] }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: () => null, changeDiagramLayout: () => {}, discardDiagramLayoutDraft: () => {}, saveDiagramLayout: () => {} },
     onNavigate: () => {},
     onRefresh: () => {},
     onRender: () => {},
@@ -14766,7 +14766,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflicts: [] }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutRefusals: [] }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
     onNavigate: noop,
     onRefresh: noop,
     onRender: noop,
@@ -16023,8 +16023,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         editablePath: null,
         designUpdatePending: false,
         layoutSave: null,
-        layoutError: null,
-        layoutConflicts: [],
+        layoutRefusals: [],
       },
       trialDraftFor: () => ({ serviceKey: "", words: "", modelDraft: null }),
       setTrialDraft: () => {},
@@ -19229,7 +19228,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     serviceTitles: new Map(),
     singleServiceKey: undefined,
     agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, toggleChannel: noop, toggleTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
-    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutError: null, layoutConflicts: [] }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
+    companion: { state: { designNote: null, sentProposalRequest: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, layoutSave: null, layoutRefusals: [] }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: () => null, changeDiagramLayout: noop, discardDiagramLayoutDraft: noop, saveDiagramLayout: noop },
     onNavigate: noop,
     onRefresh: noop,
     onRender: noop,
@@ -32151,7 +32150,7 @@ test("arranging continues while the same diagram of the same commit is open", as
       layout: {
         read: (diagram) => ({ drawn: { diagram, edit: 1, draft: null }, unsaved: [], listed: false }),
         tabOnly: () => false, onChange: () => {}, onSave: () => {}, onDiscard: () => {},
-        saving: () => null, error: () => null, conflicts: () => [], notice: () => null,
+        saving: () => null, refusals: () => [], notice: () => null,
       },
     });
     const { rootElement, cleanup, rerender } = await renderInspectComponent(
@@ -32725,9 +32724,10 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     // Reconnect clears in-flight layout session state without wiping trialDraft or localStorage drafts.
     controller.setTrialDraft(commitA, { words: "Keep my live trial input" });
     arrange(commitA, viewD2, "services", tabMove);
-    controller.state.layoutError = { diagram: { commit: commitA, viewKey: "services" }, message: "transient" };
+    const refusal = { diagram: { commit: commitA, viewKey: "services" }, message: "transient", attempt: 2, earlier: false, conflict: false };
+    controller.state.layoutRefusals = [refusal, { ...refusal, message: "conflict", attempt: 1, earlier: true, conflict: true }];
     controller.clearLayoutSession();
-    assert.equal(controller.state.layoutError, null);
+    assert.deepEqual(controller.state.layoutRefusals.map(({ message }) => message), ["conflict"]);
     assert.equal(controller.state.trialDraft.words, "Keep my live trial input", "clearLayoutSession preserves trialDraft");
     assert.equal(drawn(commitA).draft?.layout, tabMove, "clearLayoutSession keeps browser draft");
     assert.equal(storage.get(legacyKey), legacyVal, "legacy diagram-layout: key never overwritten");
@@ -32828,8 +32828,11 @@ test("tabs keep separate unsaved arrangements of one diagram", async () => {
   };
   const drag = async (to) => { await act(async () => viewer.onSaveLayout("services", at(to))); await show(); };
   const x = () => JSON.parse(viewer.layoutJson).services.intake.x;
-  const texts = (role) => [...rootElement.querySelectorAll(`.arch-toolbar [role="${role}"]`)]
-    .flatMap((entry) => entry.matches("p") ? [entry] : [...entry.querySelectorAll("p")]).map((entry) => entry.textContent);
+  const texts = (role) => [...rootElement.querySelectorAll(`.arch-toolbar [role="${role}"]`)].map((entry) => entry.textContent);
+  // refusals lists the reasons for failed saves in order, and marks the ones
+  // that a screen reader announces.
+  const refusalLines = () => [...rootElement.querySelectorAll(".arch-toolbar .workspace-error > p")];
+  const refusals = () => refusalLines().map((line) => (line.matches('[role="alert"]') ? "alert: " : "") + line.textContent);
   const enter = (element) => act(async () => {
     element.focus();
     element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -33037,6 +33040,12 @@ test("tabs keep separate unsaved arrangements of one diagram", async () => {
     await press("Preview my arrangement");
     assert.deepEqual(JSON.parse(viewer.layoutJson).services, at(10), "the preview keeps the other program's bend");
     await press("Save my arrangement");
+    here.answer(refused("working_copy_busy", 409, "A merge is in progress."));
+    await show();
+    await press("Show saved layout");
+    assert.deepEqual(texts("status"), ["The saved layout changed since you started arranging. Showing the saved layout."]);
+    await press("Preview my arrangement");
+    await press("Save my arrangement");
     here.answer(saved(view3), design(10, file3, view3));
     await show();
     assert.deepEqual([here.drawn(), has("Save layout"), JSON.parse(viewer.layoutJson).services], [null, false, at(10)]);
@@ -33072,39 +33081,45 @@ test("tabs keep separate unsaved arrangements of one diagram", async () => {
     await press("Save layout");
     here.answer(refused("conflict", 409, recovery), design(2, file2, view2));
     await show();
-    assert.deepEqual([texts("alert"), texts("status")], [[recovery], ["Showing the saved layout."]]);
+    assert.deepEqual([refusals(), texts("status")], [["alert: " + recovery], ["Showing the saved layout."]]);
     await press("Preview my arrangement");
-    assert.deepEqual(texts("alert"), [recovery]);
+    assert.deepEqual(refusals(), ["alert: " + recovery]);
     await press("Save my arrangement");
     here.answer(refused("working_copy_busy", 409, "A merge is in progress."));
     await show();
-    assert.deepEqual(texts("alert"), [recovery, "A merge is in progress."], "another refusal hides the location");
+    assert.deepEqual(refusals(), ["alert: A merge is in progress.", "Earlier save: " + recovery], "another refusal hides the location");
     // Two ordinary conflicts, then one that leaves a second file. The last one
     // could not put the other version back, so the file has this arrangement.
+    // Only the new line is announced, also when it repeats the last one.
     const ordinary = "diagram/layout.json changed after this diagram was drawn. Nothing was saved.";
     const kept = "diagram/layout.json has your arrangement, and the other version is at diagram/layout.json.conflict-2.";
     for (const [message, savedX, file, view] of [[ordinary, 3, file3, view3], [ordinary, 4, file1, view2], [kept, 10, file2, view3]]) {
       if (!has("Save my arrangement")) await press("Preview my arrangement");
+      const before = refusalLines();
       await press("Save my arrangement");
+      assert.equal(refusals().at(-1), "Earlier save: " + recovery, "starting a save announces an earlier refusal");
       here.answer(refused("conflict", 409, message), design(savedX, file, view));
       await show();
-      if (message === ordinary) assert.deepEqual(texts("alert"), [recovery, ordinary], "a later conflict hides the location");
+      const [latest, ...earlier] = refusalLines();
+      assert.deepEqual([before.includes(latest), earlier.every((line) => before.includes(line))], [false, true], "announced lines");
+      if (message === ordinary) assert.deepEqual(refusals(), ["alert: " + ordinary, "Earlier save: " + recovery], "a later conflict hides the location");
     }
-    assert.deepEqual([here.drawn(), texts("alert")], [null, [recovery, ordinary, kept]], "the automatic cleanup hides a location");
+    const all = ["alert: " + kept, "Earlier save: " + ordinary, "Earlier save: " + recovery];
+    assert.deepEqual([here.drawn(), refusals()], [null, all], "the automatic cleanup hides a location");
     await press("Arrange layout");
     await drag(12);
-    assert.deepEqual(texts("alert"), [recovery, ordinary, kept], "moving a box hides a location");
+    assert.deepEqual(refusals(), all, "moving a box hides a location");
     await press("Save layout");
     here.answer(saved(view2), design(12, file3, view2));
     await show();
-    assert.deepEqual(texts("alert"), []);
+    assert.deepEqual(refusals(), []);
     await drag(13);
     await press("Save layout");
     here.answer(refused("conflict", 409, recovery), design(3, file3, view3));
     await show();
-    assert.deepEqual(texts("alert"), [recovery]);
+    assert.deepEqual(refusals(), ["alert: " + recovery]);
     await press("Discard my arrangement");
-    assert.deepEqual(texts("alert"), []);
+    assert.deepEqual(refusals(), []);
 
     // The file would become too large. The arrangement stays through the refusal,
     // the person's edit of the file, and a reload, and then saves.
@@ -33116,6 +33131,9 @@ test("tabs keep separate unsaved arrangements of one diagram", async () => {
     here.answer(refused("unprocessable", 422, "The layout was not saved: the file would be larger than 1 MiB."));
     await show();
     assert.deepEqual([here.drawn(), texts("alert")], [10, ["The layout was not saved: the file would be larger than 1 MiB."]]);
+    await press("Arrange layout");
+    await drag(10);
+    assert.deepEqual(refusals(), [], "the reason outlives the next move");
     here = openTab(design(1, file2, view1));
     await onScreen(here);
     assert.equal(x(), 10);
