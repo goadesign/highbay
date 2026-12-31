@@ -2780,6 +2780,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   #highbay-workspace-view > :is(.workspace-top, .change-header, .project-header-band, .recovery-banner) {
     flex: none;
   }
+  #highbay-workspace-view > main {
+    flex: 1;
+  }
   #highbay-workspace-view > .workspace-top {
     margin-inline-end: calc(-1 * (var(--workspace-dock-w) + var(--workspace-pane-w)));
   }
@@ -3217,7 +3220,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex: none;
   }
   .workspace-main {
-    flex: 1;
     width: min(100%, 700px);
     margin-inline: auto;
     --stage-end-space: 72px;
@@ -9361,7 +9363,6 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 @layer layouts {
   .walk-page {
     --activity-col-w: 100%;
-    flex: 1;
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
@@ -94198,7 +94199,7 @@ displayLabel
 Button,
 {
 ref: showButtonRef,
-variant: "ghost",
+variant: "secondary",
 "aria-expanded": mobileExpanded,
 onClick: () => {
 openedFromShelfRef.current = !0, onMobileSheetChange?.(!0), setMobileExpanded(!0), window.requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: !0 }));
