@@ -17,7 +17,7 @@ export type DiffMarkKind = "added" | "changed" | "removed";
 export type DiagramSnapshot = Pick<
   StudioSnapshot,
   | "model_json" | "service_contracts" | "subject_kind" | "change_id" | "request_revision" | "head_commit"
-  | "flows" | "pulse_streams" | "pulse_pools" | "design_docs" | "areas" | "changes" | "trace_ticks"
+  | "layout_json" | "flows" | "pulse_streams" | "pulse_pools" | "design_docs" | "areas" | "changes" | "trace_ticks"
 >;
 
 export interface SelectionRelation {

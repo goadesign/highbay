@@ -46,7 +46,8 @@ interface DesignDiagramProps extends Pick<ModelViewerProps,
   onAskSelection?: (subject: string) => void;
   selection?: { key?: string; onChange: (key?: string) => void };
   focusSelection?: { token: number; onReturnFocus?: () => boolean };
-  arrangement?: { saved: string; editing?: boolean; onChange?: (viewKey: string, layoutJson: string) => void };
+  // The arrangement Architecture's editor shows in place of the snapshot's saved positions.
+  arrangement?: { shown: string; editing?: boolean; onChange?: (viewKey: string, layoutJson: string) => void };
   // True while the Independent review overlay pane covers the stage's
   // right edge. Fits centre the diagram in the uncovered remainder,
   // measured from the pane's own rectangle (diagram-room.ts) so the pane's
@@ -136,8 +137,11 @@ function FittedDiagram({
   const actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost";
   const compact = !sequence && !arrangement?.editing && !fullDetails;
   const fullDiagram = !effectiveEmbedded && !sequence;
-  const useArrangement = !sequence && !compact && arrangement !== undefined;
-  const captureArrangement = useArrangement ? arrangement.onChange : undefined;
+  // A full spatial diagram keeps the positions saved with the design it draws.
+  // Sequence, Compact and option previews place their own items.
+  const positioned = !sequence && !compact && props.proposed === undefined;
+  const layoutJson = positioned ? arrangement?.shown ?? snapshot.layout_json : undefined;
+  const captureArrangement = positioned ? arrangement?.onChange : undefined;
   const legend = useMemo(
     () => sequence || drawnItems === null ? undefined : diagramLegendData(drawnItems),
     [sequence, drawnItems],
@@ -718,7 +722,7 @@ function FittedDiagram({
             </LinkButton> : null}
             <div className="workspace-actions">
               {headerControls}
-              {useArrangement && arrangement.editing ? (
+              {positioned && arrangement?.editing ? (
                 <Button variant="ghost" disabled={!ready || resetting} onClick={() => void resetArrangement()}>
                   {resetting ? "Resetting…" : "Reset layout"}
                 </Button>
@@ -764,7 +768,7 @@ function FittedDiagram({
                 selectedKey={selectedKey ?? null} onSelect={chooseInDiagram}
                 minimumMarkedStrokeWidth={1.5}
                 onDrawnItems={sequence ? undefined : reportDrawnItems}
-                layoutJson={useArrangement ? arrangement.saved : undefined}
+                layoutJson={layoutJson}
                 onSaveLayout={captureArrangement === undefined ? undefined : (view, layout) => {
                   captureArrangement(view, JSON.stringify(layout));
                 }} />
