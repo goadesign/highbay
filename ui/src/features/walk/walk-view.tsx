@@ -375,7 +375,6 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
                 )}
                 <a className="walk-pane-link" href="#walk-steps">↑ Back to steps</a>
               </>}
-              arrangement={{ saved: snapshot.layout_json }}
               presentation={sequence ? "sequence" : undefined} highlightedKeys={sequence ? undefined : highlighted} />
           </div>
         </section>
