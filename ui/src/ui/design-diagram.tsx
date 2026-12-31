@@ -121,7 +121,9 @@ function FittedDiagram({
   onAskSelection, selection, focusSelection, arrangement, overlayOpen = false, ...props
 }: DesignDiagramProps) {
   const exportAgreed = useContext(AgreedDiagramExportContext);
-  if (snapshot.subject_kind === "confirmed" && exportAgreed === undefined) {
+  // An option preview draws a choice, not the agreement, even on an agreed design.
+  const drawsAgreement = snapshot.subject_kind === "confirmed" && props.proposed === undefined;
+  if (drawsAgreement && exportAgreed === undefined) {
     throw new Error("An agreed design's diagram requires AgreedDiagramExportContext");
   }
   const figure = useRef<HTMLElement | null>(null);
@@ -667,7 +669,7 @@ function FittedDiagram({
     setExporting(true);
     try {
       let svg: string | undefined;
-      if (snapshot.subject_kind === "confirmed") {
+      if (drawsAgreement) {
         if (exportAgreed === undefined || snapshot.change_id === undefined || snapshot.request_revision === undefined) {
           throw new Error("the agreed design has no export address");
         }

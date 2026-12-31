@@ -95152,8 +95152,8 @@ arrangement,
 overlayOpen = !1,
 ...props
 }) {
-let exportAgreed = (0, import_react21.useContext)(AgreedDiagramExportContext);
-if (snapshot.subject_kind === "confirmed" && exportAgreed === void 0)
+let exportAgreed = (0, import_react21.useContext)(AgreedDiagramExportContext), drawsAgreement = snapshot.subject_kind === "confirmed" && props.proposed === void 0;
+if (drawsAgreement && exportAgreed === void 0)
 throw new Error("An agreed design's diagram requires AgreedDiagramExportContext");
 let figure = (0, import_react21.useRef)(null), host = (0, import_react21.useRef)(null), scroller = (0, import_react21.useRef)(null), viewer = (0, import_react21.useRef)(null), cardSlot = (0, import_react21.useRef)(null), backdrop = (0, import_react21.useRef)(null), maximizeButton = (0, import_react21.useRef)(null), panned = (0, import_react21.useRef)(!1), userZoomed = (0, import_react21.useRef)(!1), fitWhole = (0, import_react21.useRef)(!1), viewTransition = (0, import_react21.useRef)({}), resizeViewport = (0, import_react21.useRef)(void 0), [fullDetails, setFullDetails] = (0, import_react21.useState)(!0), [maximized, setMaximized] = (0, import_react21.useState)(!1), maximizePresence = usePresence2(maximized, backdrop), [ready, setReady] = (0, import_react21.useState)(!1), [smallLabels, setSmallLabels] = (0, import_react21.useState)(!1), [mobileSheetOpen, setMobileSheetOpen] = (0, import_react21.useState)(!1), [exporting, setExporting] = (0, import_react21.useState)(!1), [resetting, setResetting] = (0, import_react21.useState)(!1), [exportError, setExportError] = (0, import_react21.useState)(null), [previewKey, setPreviewKey] = (0, import_react21.useState)(), [paneInsetRight, setPaneInsetRight] = (0, import_react21.useState)(0), viewportInsetRight = overlayOpen ? paneInsetRight : 0, observedInsetRight = (0, import_react21.useRef)(viewportInsetRight);
 useClientLayoutEffect(() => {
@@ -95407,7 +95407,7 @@ async function download() {
 setExportError(null), setExporting(!0);
 try {
 let svg;
-if (snapshot.subject_kind === "confirmed") {
+if (drawsAgreement) {
 if (exportAgreed === void 0 || snapshot.change_id === void 0 || snapshot.request_revision === void 0)
 throw new Error("the agreed design has no export address");
 let exported = await exportAgreed({

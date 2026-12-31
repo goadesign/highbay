@@ -2,6 +2,7 @@
 // server contract and authored schemas for additional composition cases.
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
+import { resolveObjectURL } from "node:buffer";
 import { webcrypto } from "node:crypto";
 import { once } from "node:events";
 import fs from "node:fs";
@@ -31872,7 +31873,7 @@ async function renderInspectComponent(entry, exportName, props, options = {}) {
         // Clicking the stand-in selects its one box, as a person does in the drawing.
         return {
           ModelViewer: React.forwardRef((viewerProps, ref) => {
-            React.useImperativeHandle(ref, () => ({ fit() { options.onFit?.(); } }));
+            React.useImperativeHandle(ref, () => ({ fit() { options.onFit?.(); }, exportSVG: options.exportSVG }));
             React.useEffect(() => {
               options.onModelViewerMount?.(viewerProps);
             }, []);
@@ -31888,7 +31889,7 @@ async function renderInspectComponent(entry, exportName, props, options = {}) {
       }
       return uiRequireLocal(name);
     },
-    AbortController, document: dom.window.document, URL, URLSearchParams, console, process,
+    AbortController, Blob, document: dom.window.document, URL, URLSearchParams, console, process,
     queueMicrotask, setTimeout, clearTimeout, setInterval, clearInterval,
     navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement,
     HTMLFormElement: dom.window.HTMLFormElement, SVGElement: dom.window.SVGElement,
@@ -33687,6 +33688,61 @@ test("agreed diagrams in flows and documents download from the server", async ()
       { ...address, view_key: "region", presentation: "spatial" },
       { ...address, view_key: "main", presentation: "sequence" },
     ]);
+  } finally { await cleanup(); }
+});
+
+// The agreement can be saved in another tab while this question stays open. The
+// option's drawing isn't in the agreement, so only the page can save it.
+test("an option preview on an agreed design downloads its own drawing", async () => {
+  const option = {
+    label: "Add Mailer", in_draft: false, no_structural_change: false, diagram_view_key: "option-scope",
+    deltas: [{ op: "adds_container", target: "mailer", container_kind: "service" }],
+  };
+  const requests = [];
+  const saved = [];
+  const props = (subject_kind) => ({
+    exportAgreed: async (input) => {
+      requests.push({ ...input });
+      return { ok: false, kind: "unprocessable", status: 422, message: "The agreed design has no such diagram." };
+    },
+    snapshot: {
+      subject_kind, change_id: "orders", request_revision: "a".repeat(64), layout_json: "{}",
+      model_json: JSON.stringify({
+        model: { softwareSystems: [{ id: "sys", name: "Orders", containers: [{ id: "api", name: "Order API" }] }] },
+        views: { containerViews: [{ key: "option-scope", softwareSystemId: "sys", elements: [{ id: "api" }] }] },
+      }),
+      services_views: [], system_context_views: [], landscape_views: [], flows: [], areas: [], service_contracts: [],
+    },
+    option, decision: { key: "receipt", prompt: "How should receipts go out?", options: [option] },
+    inSheet: false, previewOpen: true, onClosePreview: noopNavigate, onLeaveRail: noopNavigate,
+    designAddress: inspectAddress, onNavigate: noopNavigate, fallback: null,
+  });
+  const { rootElement, cleanup, rerender } = await renderInspectComponent({
+    loader: "tsx",
+    contents: `
+      import React from "react";
+      import { DecisionImpactRail } from "./src/features/proposal/decision-stepper.tsx";
+      import { AgreedDiagramExportContext } from "./src/ui";
+      export function OptionPreview({ exportAgreed, ...props }) {
+        return <AgreedDiagramExportContext.Provider value={exportAgreed}><DecisionImpactRail {...props} /></AgreedDiagramExportContext.Provider>;
+      }`,
+  }, "OptionPreview", props("proposal"), { exportSVG: () => "<svg>option scope</svg>" });
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  try {
+    rootElement.ownerDocument.defaultView.HTMLAnchorElement.prototype.click = function () {
+      saved.push(resolveObjectURL(this.href).text());
+    };
+    const download = async () => {
+      const button = [...rootElement.querySelectorAll("button")].find((item) => item.textContent === "Download SVG without proposed changes");
+      await act(async () => { button.click(); });
+      assert.equal(rootElement.querySelector("[role=alert]")?.textContent, undefined, "the download reports no problem");
+      return Promise.all(saved.splice(0));
+    };
+    await act(async () => { rootElement.querySelector('[aria-label="Maximize diagram"]').click(); });
+    assert.deepEqual(await download(), ["<svg>option scope</svg>"]);
+    await rerender(props("confirmed"));
+    assert.deepEqual(await download(), ["<svg>option scope</svg>"], "agreeing keeps the option's own file");
+    assert.deepEqual(requests, [], "the server is never asked for a drawing that the agreement doesn't have");
   } finally { await cleanup(); }
 });
 
