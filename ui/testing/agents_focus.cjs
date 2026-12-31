@@ -274,6 +274,24 @@ async function testAgentsFocus(t) {
       await fixture.act(() => fixture.setQuickAvailability("unavailable"));
       assert.equal(input.disabled, true, "a hard-unavailable session still disables editing");
     }));
+  await t.test("Escape closes a dialog before the Quick message behind it", () =>
+    withView(outputFiles[0].text, async ({ win, fixture, find }) => {
+      const escape = async (target) => {
+        const key = new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+        await fixture.act(async () => { target.dispatchEvent(key); });
+        return key.defaultPrevented;
+      };
+      await fixture.act(async () => activate(find(agents)));
+      const models = find("#models-opener");
+      await fixture.act(async () => activate(find("#quick-opener")));
+      await fixture.act(async () => activate(models));
+      // The browser closes a dialog only when the page leaves Escape alone.
+      assert.equal(await escape(find("#fixture-models[open]")), false, "Quick message kept Escape from the dialog over it");
+      find(".quick-message-popover");
+      await fixture.act(async () => find("#fixture-models-close").click());
+      assert.equal(await escape(find('textarea[aria-label="Quick message"]')), true);
+      assert.equal(win.document.querySelector(".quick-message-popover"), null, "Escape no longer closes Quick message");
+    }));
   await t.test("switching terminal before recovery focus leaves the new terminal in control", () =>
     withView(outputFiles[0].text, async ({ win, fixture, find }) => {
       const runRecovery = await interleaveAgentsAction(win, fixture, find, { deferredOpener: agents, action: terminal });

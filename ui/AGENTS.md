@@ -278,6 +278,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `SplitPane` | Render a resizable desktop two-pane layout with pointer drag, keyboard resizing, double-click reset, persistence, and mobile single-column collapse. |
 | `Icon` | Add a decorative shape to an already named control. |
 | `ModalDialog` | Open a centered dialog or right-hand side sheet using the browser's modal behavior. |
+| `isBehindDialog` | Check this before a page-level Escape handler acts. While another dialog covers the control, leave Escape alone so the browser closes that dialog first. |
 | `CopyRecoveryDialog` | On a refused explicit copy, open the exact requested text in a selected read-only field and return focus to the initiating control on close. |
 | `CopyRecoveryText` | Show the exact text the person needs to keep in an existing dialog. Focusing the read-only field selects its contents for copying. |
 | `WorkspaceReloadContext` | Keep the same reload action reachable in the workspace bar and in action dialogs once the open page's build differs from the server's. |

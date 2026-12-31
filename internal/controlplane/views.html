@@ -139649,7 +139649,7 @@ if ((0, import_react70.useEffect)(() => {
 if (!open2) return;
 inputRef.current?.focus({ preventScroll: !0 });
 let onEscape = (event) => {
-event.defaultPrevented || event.key !== "Escape" || document.querySelector("[data-radix-popper-content-wrapper]") === null && (event.preventDefault(), onCloseRef.current());
+event.defaultPrevented || event.key !== "Escape" || isBehindDialog(inputRef.current) || document.querySelector("[data-radix-popper-content-wrapper]") === null && (event.preventDefault(), onCloseRef.current());
 };
 return document.addEventListener("keydown", onEscape), () => {
 document.removeEventListener("keydown", onEscape);

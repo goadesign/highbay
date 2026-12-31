@@ -33,7 +33,7 @@ export { DesignStudioHeader, type DesignStudioHeaderProps, type DesignStudioTab 
 export { FlowStepLane } from "./flow-lane";
 export { FlowTimeline, PillSwitch } from "./flow-timeline";
 export { Icon } from "./icon";
-export { ModalDialog } from "./dialog";
+export { ModalDialog, isBehindDialog } from "./dialog";
 export { DetailPane, type DetailPanePlace, type DetailPaneProps } from "./detail-pane";
 export { SourceCode } from "./source-code";
 export { ServiceImportSource } from "./service-import-source";
