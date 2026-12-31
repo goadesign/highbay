@@ -14079,6 +14079,13 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     subject_kind: "proposal",
     change_id: "chg-1",
     request_revision: "rev-1",
+    flows: [],
+    pulse_streams: [],
+    pulse_pools: [],
+    design_docs: { files: [], has_modular_index: false, service_docs: {}, decision_docs: {}, refs: [], markdown_files: {}, source_files: {} },
+    areas: [],
+    changes: [],
+    trace_ticks: [],
   };
   const addr = (design) => ({ kind: "project-design", design });
   const fullHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
@@ -14093,7 +14100,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.ok(fullHtml.includes('class="model-legend"'), "spatial diagram must render Diagram key legend");
   assert.ok(fullHtml.includes('data-diagram-full="true"'), "full Architecture diagram must set data-diagram-full");
   assert.ok(fullHtml.includes(">Person<"), "legend must include visible Person role");
-  assert.ok(fullHtml.includes(">Service<"), "legend must include visible Service role");
+  assert.ok(fullHtml.includes(">Container<"), "the key names the generic container swatch");
+  assert.equal(fullHtml.includes(">Service<"), false, "an unbound model does not add a Service entry to the key");
   assert.ok(fullHtml.includes(">State store<"), "legend must include visible State store role");
   assert.ok(fullHtml.includes(">Event stream<"), "legend must include visible Event stream role");
   assert.ok(fullHtml.includes(">Outside system<"), "legend must include visible Outside system role");
@@ -17990,7 +17998,9 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
         in_draft: false,
         diagram_view_key: "view-billing",
         deltas: [
-          { op: "adds_container", target: "svc-retry-worker", container_kind: "worker", summary: "Adds background retry worker" },
+          { op: "adds_container", target: "svc-retry-worker", container_kind: "service", summary: "Adds background retry worker" },
+          { op: "adds_container", target: "agent-reviewer", container_kind: "agent" },
+          { op: "adds_container", target: "receipt-gateway", container_kind: "mcp" },
           { op: "adds_call", target: "svc-orders", detail: "svc-retry-worker", transport: "grpc", operation: "EnqueueRetry" },
           { op: "adds_stream", target: "stream-payment-failed", detail: "payments.failed" },
           { op: "adds_confirmation", target: "step-charge" },
@@ -18065,6 +18075,8 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     decision_removals: [],
     decision_answers: [],
     changes: [],
+    pulse_streams: [],
+    pulse_pools: [],
     trace_ticks: [],
     design_docs: { files: [], markdown_files: {}, service_docs: {} },
     goa_sources: [],
@@ -18078,7 +18090,10 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.equal(deltaPreview.architectureViewKey, "view-billing", "Open Architecture picks the real view covering all existing endpoints");
   assert.equal(deltaPreview.highlightedKeys.size, 0,
     "structural delta previews omit highlightedKeys so blue highlight never paints over green/amber/red diff marks");
-  assert.ok(deltaPreview.proposed.elements.some((el) => el.key === "svc-retry-worker"), "adds_container creates proposed element");
+  assert.equal(deltaPreview.proposed.elements.find((el) => el.key === "svc-retry-worker")?.kind, "Service",
+    "an explicit service proposal names its declared kind");
+  assert.equal(deltaPreview.proposed.elements.find((el) => el.key === "agent-reviewer")?.kind, "Agent");
+  assert.equal(deltaPreview.proposed.elements.find((el) => el.key === "receipt-gateway")?.kind, "MCP server");
   assert.ok(deltaPreview.proposed.elements.some((el) => el.key === "stream-payment-failed"), "adds_stream creates proposed stream element");
   assert.ok(deltaPreview.proposed.relationships.some((rel) => rel.sourceKey === "svc-orders" && rel.destinationKey === "svc-retry-worker"),
     "adds_call creates proposed relationship");
@@ -18121,13 +18136,18 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     };
   };
   const unowned = {
-    parents: { "svc-retry-worker": null, "stream-payment-failed": null, "ext-mail": null },
-    unspecified: ["This preview can’t show which system Retry Worker and Payment Failed belong to."],
+    parents: {
+      "svc-retry-worker": null, "agent-reviewer": null, "receipt-gateway": null, "stream-payment-failed": null, "ext-mail": null,
+    },
+    unspecified: ["This preview can’t show which system Retry Worker, Reviewer, Receipt Gateway, and Payment Failed belong to."],
   };
   assert.deepEqual(owners("opt-orders"), {
     viewKey: "opt-orders",
     architectureViewKey: "view-billing",
-    parents: { "svc-retry-worker": "sys-1", "stream-payment-failed": "sys-1", "ext-mail": null },
+    parents: {
+      "svc-retry-worker": "sys-1", "agent-reviewer": "sys-1", "receipt-gateway": "sys-1",
+      "stream-payment-failed": "sys-1", "ext-mail": null,
+    },
     unspecified: [],
   }, "Story-only option preserves known owner even when proposal_view_key is absent, and Open Architecture stays on a real view");
   assert.deepEqual(
@@ -19364,9 +19384,15 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { JSDOM } = uiRequire("jsdom");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const built = buildSync({
-    entryPoints: [path.join(dirname, "src/ui/design-diagram.tsx")],
+    stdin: { contents: `
+      export { addressFromURL } from "./src/domain/journey.ts";
+      export { ContractsView } from "./src/features/inspect/contracts-view.tsx";
+      export { DesignDiagram, computeCenteredZoomLayout } from "./src/ui/design-diagram.tsx";
+      export { createDesignMarkdownResolvers } from "./src/ui/design-markdown.tsx";
+    `, resolveDir: dirname, loader: "tsx" },
     bundle: true,
     format: "cjs",
     platform: "node",
@@ -19388,7 +19414,7 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
       return uiRequire(name);
     },
   });
-  const { DesignDiagram } = mod.exports;
+  const { addressFromURL, ContractsView, DesignDiagram, createDesignMarkdownResolvers } = mod.exports;
 
   const modelJSON = JSON.stringify({
     model: {
@@ -19403,30 +19429,47 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
             {
               id: "c1", key: "orders", name: "Orders", description: "Accepts customer orders.", technology: "Go, Goa v3", tags: "Element,Container",
               relationships: [
-                { id: "r1", key: "orders/billing", sourceId: "c1", destinationId: "c2", description: "Authorizes payment", technology: "gRPC", tags: "Relationship" },
-                { id: "r2", key: "orders/order_events", sourceId: "c1", destinationId: "c3", description: "Publishes order lifecycle events", technology: "Pulse", tags: "Relationship,Async" },
-                { id: "r4", key: "orders/settlement_jobs", sourceId: "c1", destinationId: "c4", description: "Dispatches nightly settlement jobs", technology: "Pulse", tags: "Relationship,Async" },
+                { id: "r1", key: "orders/billing", sourceId: "c1", destinationId: "c2", description: "Authorizes payment", technology: "gRPC", tags: "Relationship", transport: "grpc", calls: ["authorize"] },
+                { id: "r2", key: "orders/order_events", sourceId: "c1", destinationId: "c3", description: "Publishes order lifecycle events", technology: "Pulse", tags: "Relationship,Async", publishes: [{ stream: "order_events", topics: ["order.created"] }] },
+                {
+                  id: "r2b", key: "orders/order_events_sub", sourceId: "c1", destinationId: "c3", description: "Cancels and watches orders", technology: "Pulse", tags: "Relationship,Async",
+                  publishes: [{ stream: "order_events", topics: ["order.cancelled"] }, { stream: "draft_stream", topics: ["draft.pending"] }],
+                  subscribes: [{ stream: "order_events" }],
+                },
+                { id: "r4", key: "orders/settlement_jobs", sourceId: "c1", destinationId: "c4", description: "Dispatches nightly settlement jobs", technology: "Pulse", tags: "Relationship,Async", dispatches: [{ pool: "settlement_jobs", jobs: ["settle_batch"] }] },
+                { id: "r5a", key: "orders/audit_login", sourceId: "c1", destinationId: "ext2", description: "Writes login events", technology: "HTTPS", tags: "Relationship" },
+                { id: "r5b", key: "orders/audit_payout", sourceId: "c1", destinationId: "ext2", description: "Writes payout events", technology: "HTTPS", tags: "Relationship" },
+                { id: "r6", key: "orders/mail_receipt", sourceId: "c1", destinationId: "ext3", description: "Sends order receipts", technology: "HTTPS", tags: "Relationship" },
+                { id: "r5", key: "orders/web-client", sourceId: "c1", destinationId: "c5", description: "Shows checkout updates", tags: "Relationship" },
               ],
             },
             {
               id: "c2", key: "billing", name: "Billing", description: "Captures card payments.", technology: "Go, Goa v3", tags: "Element,Container",
               relationships: [
-                { id: "r3", key: "billing/payments", sourceId: "c2", destinationId: "ext1", description: "Charges customer cards", technology: "HTTPS", tags: "Relationship" },
+                { id: "r3", key: "billing/payments_auth", sourceId: "c2", destinationId: "ext1", description: "Authorizes customer cards", technology: "HTTPS", tags: "Relationship", transport: "http", calls: ["Authorize"] },
+                { id: "r3b", key: "billing/payments_cap", sourceId: "c2", destinationId: "ext1", description: "Captures settled charges", technology: "HTTPS", tags: "Relationship", transport: "http", calls: ["Capture"] },
               ],
             },
             { id: "c3", key: "order_events", name: "order_events", description: "Order lifecycle stream.", tags: "Element,Container,Event stream" },
             { id: "c4", key: "settlement_jobs", name: "settlement_jobs", description: "Nightly settlement jobs.", tags: "Element,Container,State store" },
+            {
+              id: "c5", key: "web-client", name: "Web Client", tags: "Element,Container,Service",
+              components: [{ id: "c6", key: "receipt-template", name: "Receipt template", tags: "Element,Component" }],
+            },
           ],
         },
         { id: "ext1", key: "payments", name: "Payments", description: "External payment processor.", tags: "Element,Software System,External" },
+        { id: "ext2", key: "audit", name: "Audit", description: "External audit log.", tags: "Element,Software System,External" },
+        { id: "ext3", key: "mail", name: "Mailer", description: "External email service.", tags: "Element,Software System,External" },
       ],
     },
     views: {
       containerViews: [{
         key: "services",
-        elements: [{ id: "p1" }, { id: "c1" }, { id: "c2" }, { id: "c3" }, { id: "c4" }, { id: "ext1" }],
-        relationships: [{ id: "r-shopper" }, { id: "r1" }, { id: "r2" }, { id: "r3" }, { id: "r4" }],
+        elements: [{ id: "p1" }, { id: "c1" }, { id: "c2" }, { id: "c3" }, { id: "c4" }, { id: "c5" }, { id: "ext1" }, { id: "ext2" }, { id: "ext3" }],
+        relationships: [{ id: "r-shopper" }, { id: "r1" }, { id: "r2" }, { id: "r2b" }, { id: "r3" }, { id: "r3b" }, { id: "r4" }, { id: "r5a" }, { id: "r5b" }, { id: "r6" }],
       }],
+      componentViews: [{ key: "web-components", containerId: "c5", elements: [{ id: "c6" }], relationships: [] }],
     },
   });
 
@@ -19482,7 +19525,7 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
     trace_ticks: [{
       flow_key: "place_order",
       tick_index: 1,
-      steps: [{ step_key: "s-auth", area_key: "area-orders", container_key: "orders", c4_edge_keys: ["orders/billing", "billing/payments"] }],
+      steps: [{ step_key: "s-auth", area_key: "area-orders", container_key: "orders", c4_edge_keys: ["orders/billing", "billing/payments_auth", "orders/order_events"] }],
     }],
     pulse_streams: [{
       key: "order_events",
@@ -19490,7 +19533,10 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
       max_len: 1000,
       unbounded: false,
       types: [],
-      topics: { "order.created": { type_name: "OrderCreated", description: "Emitted on accepted orders." } },
+      topics: {
+        "order.created": { type_name: "OrderCreated", description: "Emitted on accepted orders." },
+        "order.cancelled": { type_name: "OrderCancelled", description: "Emitted when an order is cancelled." },
+      },
     }],
     pulse_pools: [{
       key: "settlement_jobs",
@@ -19521,14 +19567,21 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
         types: [],
         agents: [{ agent_id: "order_advisor", max_tool_calls: 6, max_execution_seconds: 30, max_recovery_turns: 2 }],
         agent_tools: [{ id: "t1", name: "lookup_order", toolset: "orders", description: "Looks up an order.", args_schema: "{}", return_schema: "{}", requires_confirmation: false, bounded_result: true }],
-        publishes: [{ stream_key: "order_events", topic: "order.created" }],
-        subscribes: [],
+        publishes: [
+          { stream_key: "order_events", topic: "order.created" },
+          { stream_key: "order_events", topic: "order.cancelled" },
+        ],
+        subscribes: [
+          { stream_key: "order_events", topic: "order.cancelled" },
+        ],
         dispatches: [{ pool_key: "settlement_jobs", job_type: "settle_batch" }],
         processes: [],
         clients: [
           { caller_service: "orders", target_key: "billing", kind: "grpc", package_name: "billing", doc_symbol: "orders->billing", operations: ["authorize"] },
-          { caller_service: "orders", target_key: "order_events", kind: "pulse_stream", package_name: "order_events", doc_symbol: "orders->order_events", operations: ["order.created"] },
+          { caller_service: "orders", target_key: "order_events", kind: "pulse_stream", package_name: "order_events", doc_symbol: "orders->order_events", operations: ["order.created", "order.cancelled"] },
           { caller_service: "orders", target_key: "settlement_jobs", kind: "pulse_pool", package_name: "settlement_jobs", doc_symbol: "orders->settlement_jobs", operations: ["settle_batch"] },
+          { caller_service: "orders", target_key: "audit", kind: "external", package_name: "audit", doc_symbol: "orders->audit", operations: [] },
+          { caller_service: "orders", target_key: "mail", kind: "external", package_name: "mail", doc_symbol: "orders->mail", operations: [] },
         ],
       },
       {
@@ -19578,6 +19631,7 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
 
   // 1. Service card: In this proposal, Owns, Methods (badges + descriptions + clickable all-N link), Called by, Calls, Events, Jobs, Agents, Flows + Maximize.
   const ordersHtml = renderFor("orders");
+  assert.ok(ordersHtml.includes('class="diagram-card-tags"><span>Service</span>'), "the bound Orders contract is a Service");
   assert.ok(ordersHtml.includes("aria-label=\"Maximize diagram\""), "Diagram header renders Maximize control");
   assert.ok(ordersHtml.includes("In this proposal") && ordersHtml.includes("Captures split shipments per warehouse."));
   assert.ok(ordersHtml.includes("<h4>Owns</h4>") && ordersHtml.includes("Customer orders, Line items"));
@@ -19585,10 +19639,176 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
   assert.ok(ordersHtml.includes("All 7 methods in Contracts"), "overflow methods link to Contracts");
   assert.ok(ordersHtml.includes("<h4>Called by</h4>") && ordersHtml.includes("Shopper"));
   assert.ok(ordersHtml.includes("<h4>Calls</h4>") && ordersHtml.includes("billing") && ordersHtml.includes("authorize"));
-  assert.ok(ordersHtml.includes("<h4>Events</h4>") && ordersHtml.includes("order_events/order.created"));
+  assert.ok(ordersHtml.includes("<h4>Events</h4>") && ordersHtml.includes("Publishes and subscribes to") && ordersHtml.includes("order_events/order.created"));
+  assert.equal((ordersHtml.match(/order_events\/order\.cancelled/g) ?? []).length, 1,
+    "Service card links a published-and-subscribed topic once under its merged role");
+  assert.equal((ordersHtml.match(/order_events\/order\.created/g) ?? []).length, 1,
+    "Service card keeps publish-only topic in its own group without duplicating links");
   assert.ok(ordersHtml.includes("<h4>Jobs</h4>") && ordersHtml.includes("settlement_jobs/settle_batch"));
   assert.ok(ordersHtml.includes("<h4>Agents</h4>") && ordersHtml.includes("order_advisor") && ordersHtml.includes("1 tool"));
   assert.ok(ordersHtml.includes("<h4>Flows</h4>") && ordersHtml.includes("Place an order") && ordersHtml.includes(">Trace<"));
+  assert.ok(ordersHtml.includes("Sends order receipts"), "single empty-operations outgoing arrow still describes its client package");
+  assert.equal(ordersHtml.includes("Writes login events"), false,
+    "multiple empty-operations outgoing arrows must not borrow the first arrow's description");
+
+  const [ordersContract, billingContract] = snapshot.service_contracts;
+  const sharedName = {
+    ...snapshot,
+      service_contracts: [ordersContract, { ...billingContract, service_key: "web-client" }],
+  };
+  const clientHtml = renderFor("web-client", { snapshot: sharedName });
+  assert.ok(clientHtml.includes('class="diagram-card-tags"><span>Container</span>') && clientHtml.includes("<h3>Web Client</h3>"),
+    "an author's style tag and another container's service name do not make Web Client a Service");
+  // Architecture selects Model items only. A key that names just a Goa service,
+  // stream or pool selects nothing, and Contracts still opens the draft service.
+  const [orderEvents] = snapshot.pulse_streams, [settlementJobs] = snapshot.pulse_pools;
+  const unboundSnapshot = {
+    ...snapshot,
+    service_contracts: [ordersContract, { ...billingContract, service_key: "refunds", title: "Refunds", container_key: undefined }],
+    pulse_streams: [{ ...orderEvents, key: "refund_events" }],
+    pulse_pools: [{ ...settlementJobs, key: "refund_jobs" }],
+  };
+  for (const key of ["refunds", "refund_events", "refund_jobs"]) {
+    assert.equal(renderFor(key, { snapshot: unboundSnapshot }).includes("diagram-card-panel"), false,
+      `${key} has no box, so the diagram shows no details for it`);
+  }
+  // A change's key is unique only within its kind.
+  const proposalLines = (key, changes) => {
+    const [, section = ""] = renderFor(key, { snapshot: { ...sharedName, changes } }).split("<h4>In this proposal</h4>");
+    return changes.map((change) => change.after).filter((line) => section.includes(line));
+  };
+  const sharedKeyChanges = [
+    { kind: "container", key: "web-client", change: "changed", title: "Web Client", after: "Shows refund progress." },
+    { kind: "service", key: "web-client", change: "changed", title: "Billing", after: "Refunds a payment." },
+    { kind: "method", key: "refund", parent_key: "web-client", change: "added", title: "refund", after: "Adds the refund call." },
+  ];
+  assert.deepEqual(proposalLines("web-client", sharedKeyChanges), ["Shows refund progress."],
+    "Web Client shows only its own change");
+  assert.deepEqual(proposalLines("billing", sharedKeyChanges), ["Refunds a payment.", "Adds the refund call."],
+    "Billing shows only its service's changes");
+  const componentHtml = renderFor("receipt-template", { viewKey: "web-components" });
+  assert.ok(componentHtml.includes('class="diagram-card-tags"><span>Component</span>') && componentHtml.includes("<h3>Receipt template</h3>"),
+    "a selected component keeps its own Model type");
+
+  const crossedModel = JSON.parse(modelJSON);
+  const [{ containers: [ordersNode, billingNode, , , webNode] }] = crossedModel.model.softwareSystems;
+  ordersNode.serviceName = "payments";
+  billingNode.serviceName = "web-client";
+  billingNode.relationships.push({
+    id: "billing-orders", key: "billing/orders", sourceId: "c2", destinationId: "c1",
+    description: "Records the payment on the order.", transport: "http", calls: ["op_1"], tags: "Relationship",
+  });
+  webNode.relationships = [
+    { id: "web-orders", key: "web/orders", sourceId: "c5", destinationId: "c1",
+      description: "Submits new web orders.", transport: "http", calls: ["op_1"], tags: "Relationship" },
+    { id: "web-order-status", key: "web/order-status", sourceId: "c5", destinationId: "c1",
+      description: "Shows queued status instead.", tags: "Relationship" },
+    { id: "web-payments", key: "web/payments", sourceId: "c5", destinationId: "ext1",
+      description: "Opens the payment site.", tags: "Relationship" },
+  ];
+  const [crossedView] = crossedModel.views.containerViews;
+  crossedView.relationships.push(...[
+    "r5", "billing-orders", "web-orders", "web-order-status", "web-payments",
+  ].map((id) => ({ id })));
+  const [firstMethod, ...otherMethods] = ordersContract.methods;
+  const paymentClientSymbol = "@client:web-client.payments";
+  const crossed = {
+    ...sharedName,
+    model_json: JSON.stringify(crossedModel),
+    service_contracts: [{
+      ...ordersContract, service_key: "payments",
+      clients: ordersContract.clients.map((client) => ({ ...client, caller_service: "payments" })),
+      methods: [{
+        ...firstMethod,
+        callers: [
+          { caller_key: "web-client", relationship_key: "web/orders" },
+          { caller_key: "billing", service_key: "web-client", relationship_key: "billing/orders" },
+        ],
+      }, ...otherMethods],
+    }, {
+      ...sharedName.service_contracts[1],
+      clients: billingContract.clients.map((client) => ({
+        ...client, caller_service: "web-client", doc_symbol: paymentClientSymbol,
+      })),
+    }],
+  };
+  const readMarkup = (html) => {
+    const window = new JSDOM().window;
+    try {
+      return new window.DOMParser().parseFromString(html, "text/html");
+    } finally { window.close(); }
+  };
+  const readRows = (selected, heading, snapshot = crossed) =>
+    [...readMarkup(renderFor(selected, { snapshot })).querySelectorAll(".diagram-card-panel h4")]
+      .find((item) => item.textContent === heading).parentElement.querySelectorAll("li");
+  const [webCaller, billingCaller] = readRows("orders", "Called by");
+  assert.equal(webCaller?.querySelector("strong")?.textContent, "Web Client", "the unbound caller uses its own Model display name");
+  assert.equal(webCaller.querySelector("a") === null, true, "the web client cannot link to the identically named service");
+  assert.equal(webCaller.querySelector(".diagram-card-inline-detail")?.textContent.trim(), "— Submits new web orders.",
+    "the declared relationship supplies the description even when another arrow has the same source");
+  const billingLink = billingCaller?.querySelector("a");
+  assert.equal(billingLink !== undefined && billingLink !== null, true, "the second caller retains its service link");
+  assert.equal(billingLink.textContent, "Billing contract", "the caller link names its diagram peer and destination");
+  assert.ok(billingCaller.textContent.includes("Records the payment on the order."));
+  assert.equal(billingCaller.querySelector("code")?.textContent, "web-client", "the Goa service ID remains copyable");
+  assert.equal([...readRows("orders", "Called by")].some((row) => row.querySelector("strong")?.textContent === "Shopper"), true,
+    "an incoming arrow without a declared method still names its caller");
+  const callerAddress = addressFromURL(new URL(billingLink.href, "http://localhost").search);
+  const renderContracts = (snapshot, position) => readMarkup(renderToStaticMarkup(React.createElement(ContractsView, {
+    snapshot, position,
+    address: (position) => ({ kind: "change", id: "chg-orders", proposal: { revision: "rev-1", design: position } }),
+    onNavigate: () => {},
+  })));
+  assert.equal(renderContracts(unboundSnapshot, { kind: "contracts", serviceKey: "refunds" }).querySelector(".ct-view h2 code")?.textContent,
+    "refunds", "Contracts opens a draft service that has no box");
+  const contractDoc = renderContracts(crossed, callerAddress.proposal.design);
+  assert.equal(contractDoc.querySelector(".ct-view h2 code")?.textContent, "web-client");
+  assert.match(contractDoc.querySelector(".ct-view h2")?.textContent, /Billing/, "the Contracts address opens Billing's own contract");
+  assert.equal(contractDoc.querySelector(".ct-clients a[href*='service=payments']") === null, true,
+    "the external payment client cannot link to the unrelated payments service");
+  assert.match(contractDoc.querySelector(".ct-clients dt")?.textContent, /^Payments/, "the client uses the outside system's authored name");
+
+  const orderMethod = { kind: "contracts", serviceKey: "payments", exposure: firstMethod.exposure_key };
+  const declaredCalls = (doc) => [...doc.querySelectorAll(".ct-callers a")].map((link) => [
+    link.textContent.trim(), new URL(link.href, "http://localhost").searchParams.get("element"),
+  ]);
+  const methodDoc = renderContracts(crossed, orderMethod);
+  assert.equal(methodDoc.querySelector(".ct-callers")?.parentElement.querySelector("h3")?.textContent, "Declared calls in Architecture");
+  assert.deepEqual(declaredCalls(methodDoc), [
+    ["Web Client · Submits new web orders.", "web/orders"],
+    ["Billing · Records the payment on the order.", "billing/orders"],
+  ], "the method names each caller and links its own declared relationship");
+
+  const [commerce] = crossedModel.model.softwareSystems;
+  commerce.containers = commerce.containers.filter((node) => node.id !== webNode.id);
+  crossedModel.model.softwareSystems.push({
+    id: "s-portal", key: "portal", name: "Customer Portal", tags: "Element,Software System",
+    containers: [{ ...webNode, name: "Billing", relationships: webNode.relationships.map((rel) =>
+      rel.key === "web/orders" ? { ...rel, description: "Records the payment on the order." } : rel) }],
+  });
+  const duplicateNames = { ...crossed, model_json: JSON.stringify(crossedModel) };
+  assert.deepEqual(declaredCalls(renderContracts(duplicateNames, orderMethod)), [
+    ["Billing · Records the payment on the order. · web/orders", "web/orders"],
+    ["Billing · Records the payment on the order. · billing/orders", "billing/orders"],
+  ], "even identically named callers with identical descriptions have distinct links");
+  const repeatedNames = [...readRows("orders", "Called by", duplicateNames)].filter((row) => row.textContent.includes("Billing"));
+  assert.deepEqual(repeatedNames.map((row) => [...row.querySelectorAll("code")].at(-1)?.textContent), ["web-client", "billing"],
+    "the diagram distinguishes identically named peers by their own Model IDs");
+
+  const webDestination = [...readRows("orders", "Calls")].find((item) => item.textContent.includes("Shows checkout updates"));
+  assert.equal(webDestination?.querySelector("strong")?.textContent, "Web Client");
+  assert.equal(webDestination.querySelector("a") === null, true, "a Model-only outgoing arrow has no service link");
+  const paymentIncoming = [...readRows("payments", "How flows use it")].find((item) => item.textContent.includes("Opens the payment site"));
+  assert.equal(paymentIncoming?.querySelector("strong")?.textContent, "Web Client",
+    "the outside system shows both callers when their service and Model keys collide");
+  const webArrow = readMarkup(renderFor("web/payments", { snapshot: crossed }));
+  assert.equal([...webArrow.querySelectorAll(".diagram-card-panel a")].some((link) => link.getAttribute("href").includes("contracts")), false,
+    "the unbound arrow cannot borrow either endpoint's identically named service");
+  const resolver = createDesignMarkdownResolvers({
+    snapshot: crossed, address: (position) => ({ kind: "project-design", design: position }), onNavigate: () => {},
+  });
+  const clientChip = readMarkup(renderToStaticMarkup(resolver.symbol("client", paymentClientSymbol, "payment-client")));
+  assert.equal(clientChip.querySelector("a") === null, true, "the client symbol cannot open the contract of an unrelated payments service");
 
   // 2. Service-to-service relationship card: Calls (method + badge + desc), Flow steps that use it, Open in Contracts.
   const relHtml = renderFor("orders/billing");
@@ -19597,26 +19817,94 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
   assert.ok(relHtml.includes("<h4>Flow steps that use it</h4>") && relHtml.includes("Step 2. Authorize payment"));
   assert.ok(relHtml.includes("Open in Contracts"));
 
-  // 3. External relationship card: client operations + flow steps.
-  const extRelHtml = renderFor("billing/payments");
-  assert.ok(extRelHtml.includes("<h4>Calls</h4>") && extRelHtml.includes("<code>Authorize</code>") && extRelHtml.includes("<code>Capture</code>"));
-  assert.ok(extRelHtml.includes("<h4>Flow steps that use it</h4>"));
+  // 3. External relationship cards sharing one coalesced client package keep per-arrow operations and exact trace_ticks flow steps.
+  const authRelHtml = renderFor("billing/payments_auth");
+  assert.ok(authRelHtml.includes("<h4>Calls</h4>") && authRelHtml.includes("<code>Authorize</code>"));
+  assert.equal(authRelHtml.includes("<code>Capture</code>"), false, "Authorizes arrow must not leak Captures from coalesced client package");
+  assert.ok(authRelHtml.includes("<h4>Flow steps that use it</h4>") && authRelHtml.includes("Step 2. Authorize payment"));
+  assert.ok(authRelHtml.includes('service=billing">Billing contract'), "an arrow to an outside system names the service whose contract opens");
 
-  // 4. Event stream card: Topics + Publisher and subscriber + Open in Contracts.
+  const capRelHtml = renderFor("billing/payments_cap");
+  assert.ok(capRelHtml.includes("<h4>Calls</h4>") && capRelHtml.includes("<code>Capture</code>"));
+  assert.equal(capRelHtml.includes("<code>Authorize</code>"), false, "Captures arrow must not leak Authorizes from coalesced client package");
+  assert.equal(capRelHtml.includes("<h4>Flow steps that use it</h4>"), false, "Captures arrow must not borrow unticked or sibling flow steps");
+
+  // Service and outside-system cards keep the complete coalesced client package operations.
+  const billingHtml = renderFor("billing");
+  assert.ok(billingHtml.includes("<code>Authorize</code>") && billingHtml.includes("<code>Capture</code>"));
+
+  // Proposed arrow must never borrow saved client operations or flow steps.
+  const proposedHtml = renderFor("prop-billing-payments", {
+    proposed: {
+      elements: [],
+      relationships: [{ key: "prop-billing-payments", sourceKey: "billing", destinationKey: "payments", description: "Proposed retry check", technology: "HTTPS" }],
+    },
+  });
+  assert.ok(proposedHtml.includes("Proposed retry check"));
+  assert.equal(proposedHtml.includes("<code>Authorize</code>") || proposedHtml.includes("<code>Capture</code>"), false,
+    "proposed arrow must not borrow saved client operations");
+  assert.equal(proposedHtml.includes("<h4>Flow steps that use it</h4>"), false, "proposed arrow must not borrow saved flow steps");
+
+  // 4. A box shows the stream its arrows use: topics, publishers, subscribers and the stream's contract.
   const streamHtml = renderFor("order_events");
-  assert.ok(streamHtml.includes("<h4>Topics</h4>") && streamHtml.includes("OrderCreated"));
-  assert.ok(streamHtml.includes("Publisher and subscriber") && streamHtml.includes("orders") && streamHtml.includes("billing"));
+  assert.ok(streamHtml.includes("<h4>Event stream</h4>") && streamHtml.includes(">Topics<") && streamHtml.includes("OrderCreated"));
+  assert.ok(streamHtml.includes(">Published by<") && streamHtml.includes(">Subscribed by<") && streamHtml.includes("orders") && streamHtml.includes("billing"));
   assert.ok(streamHtml.includes("service=stream%3Aorder_events"));
 
-  // 5. Job pool card: Jobs + Dispatcher and worker + Open in Contracts.
+  // 5. A box shows the job pool its arrows use: jobs, dispatchers, processors and the pool's contract.
   const poolHtml = renderFor("settlement_jobs");
-  assert.ok(poolHtml.includes("<h4>Jobs</h4>") && poolHtml.includes("SettleBatch"));
-  assert.ok(poolHtml.includes("Dispatcher and worker") && poolHtml.includes("orders") && poolHtml.includes("billing"));
+  assert.ok(poolHtml.includes("<h4>Job pool</h4>") && poolHtml.includes(">Jobs<") && poolHtml.includes("SettleBatch"));
+  assert.ok(poolHtml.includes(">Dispatched by<") && poolHtml.includes(">Processed by<") && poolHtml.includes("orders") && poolHtml.includes("billing"));
   assert.ok(poolHtml.includes("service=pool%3Asettlement_jobs"));
 
-  // 6. Outside system card: How flows use it.
+  // 5b. Only an arrow ties a stream or pool to a box. Here the box the arrows
+  // reach has a key of its own, and an unrelated store has the stream's key.
+  const separateKeys = JSON.parse(modelJSON);
+  const [{ containers: separateBoxes }] = separateKeys.model.softwareSystems;
+  const [separateOrders, , eventLog, , store] = separateBoxes;
+  Object.assign(eventLog, { key: "event_log", name: "Event log" });
+  Object.assign(store, { key: "order_events", name: "Order archive", tags: "Element,Container,State store" });
+  separateOrders.relationships.find((item) => item.key === "orders/settlement_jobs").destinationId = eventLog.id;
+  separateOrders.relationships.push({
+    id: "r7", key: "orders/receipt-template", sourceId: separateOrders.id, destinationId: "c6",
+    description: "Renders and announces receipts", tags: "Relationship", calls: ["Render"], publishes: [{ stream: "order_events" }],
+  });
+  const [limitChange, storeChange] = [
+    { kind: "stream", key: "order_events", title: "order_events", change: "changed", before: "max 500 events", after: "max 1000 events" },
+    { kind: "container", key: "order_events", title: "Order archive", change: "changed", after: "Keeps orders for a year." },
+  ];
+  const separate = { ...snapshot, model_json: JSON.stringify(separateKeys), changes: [limitChange, storeChange] };
+  const panelText = (key) => readMarkup(renderFor(key, { snapshot: separate })).querySelector(".diagram-card-content");
+  const resourceKeys = (panel) => [...panel.querySelectorAll(".diagram-card-row > a")]
+    .map((link) => new URL(link.getAttribute("href"), "http://highbay.test").searchParams.get("service"))
+    .filter((key) => /^(stream|pool):/.test(key));
+  const eventLogPanel = panelText("event_log");
+  assert.deepEqual(resourceKeys(eventLogPanel), ["stream:order_events", "pool:settlement_jobs"],
+    "the box lists once each stream and pool that its arrows use");
+  assert.ok(eventLogPanel.textContent.includes("Changed") && eventLogPanel.textContent.includes("Before: max 500 events"),
+    "the changed stream says what it was before");
+  assert.equal(eventLogPanel.textContent.includes("In this proposal"), false, "a changed stream does not change the box");
+  assert.ok(eventLogPanel.textContent.includes("Place an order"), "the flow that publishes to the stream stays listed");
+  const storePanel = panelText("order_events");
+  assert.deepEqual(["Event stream", "OrderCreated", "max 1000 events", "max 500 events"].filter((text) => storePanel.textContent.includes(text)), [],
+    "a store shows nothing about a stream that only shares its key");
+  assert.ok(storePanel.textContent.includes("Keeps orders for a year."), "the store shows its own change");
+  const ordersCalls = [...panelText("orders").querySelectorAll("h4")].find((heading) => heading.textContent === "Calls").parentElement;
+  assert.deepEqual(["Order archive", "Receipt template", "Event log"].filter((name) => ordersCalls.textContent.includes(name)),
+    ["Order archive", "Receipt template"], "an arrow that only uses a stream or pool is not a call, but one that also calls is");
+  const { designChangePosition, diagramChanges } = bundleForTest("src/domain/design-path.ts");
+  assert.deepEqual({ ...diagramChanges(separate) }, { order_events: "changed" });
+  assert.deepEqual({ ...diagramChanges({ ...separate, changes: [limitChange, { ...limitChange, kind: "pool" }] }) }, {},
+    "a changed stream or pool marks no box");
+  assert.deepEqual(["stream", "pool"].map((kind) => ({ ...designChangePosition({ ...limitChange, kind }) })), [
+    { kind: "contracts", serviceKey: "stream:order_events" }, { kind: "contracts", serviceKey: "pool:order_events" },
+  ]);
+  assert.deepEqual({ ...designChangePosition({ ...limitChange, change: "removed" }) }, { kind: "changes" },
+    "a removed stream stays on Changes, because Contracts no longer holds it");
+
+  // 6. Outside system card: How flows use it (retains coalesced operations).
   const outsideHtml = renderFor("payments");
-  assert.ok(outsideHtml.includes("<h4>How flows use it</h4>") && outsideHtml.includes("billing") && outsideHtml.includes("Authorize"));
+  assert.ok(outsideHtml.includes("<h4>How flows use it</h4>") && outsideHtml.includes("billing") && outsideHtml.includes("Authorize") && outsideHtml.includes("Capture"));
 
   // 7. Person card: Starts flows (only triggered/started flows) + Reaches + non-starting Flows.
   const personHtml = renderFor("shopper");
@@ -19627,19 +19915,71 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
   assert.ok(laterFlowsSection.includes("Resolve short payment"), "later-step participation appears under Flows");
   assert.ok(personHtml.includes("<h4>Reaches</h4>") && personHtml.includes("orders"));
 
-  // 7b. Async relationship cards retain authored Events/Jobs & action even when
-  // production-shaped pulse_stream/pulse_pool client packages are also present.
+  // 7b. Async relationship cards keep only each arrow's own Pulse declarations,
+  // group overlapping verbs into one link per topic/job with the source actor,
+  // expand empty topic lists, and leave undeclared draft streams unlinked.
   const asyncRelHtml = renderFor("orders/order_events");
   assert.ok(asyncRelHtml.includes("Orders → order_events"), "async relationship card names endpoints");
-  assert.ok(asyncRelHtml.includes("<h4>Events</h4>") && asyncRelHtml.includes("Publishes") && asyncRelHtml.includes("order_events/order.created"),
-    "async stream relationship card retains Events and Publishes over flattened pulse_stream client");
+  assert.ok(asyncRelHtml.includes("<h4>Events</h4>") && asyncRelHtml.includes("Orders publishes") && asyncRelHtml.includes("order_events/order.created"),
+    "async stream relationship card names the source actor and retains Events over flattened pulse_stream client");
+  assert.equal(asyncRelHtml.includes("order.cancelled") || asyncRelHtml.includes("Orders subscribes") || asyncRelHtml.includes("and subscribes"), false,
+    "publish-only stream arrow must not leak sibling stream topics or subscribe direction");
   assert.equal(asyncRelHtml.includes("<h4>Calls</h4>"), false, "stream relationship card must not fall back to generic Calls");
+
+  const asyncSubRelHtml = renderFor("orders/order_events_sub");
+  assert.ok(asyncSubRelHtml.includes("Orders publishes and subscribes to") && asyncSubRelHtml.includes("order_events/order.cancelled"),
+    "partial-overlap arrow merges topics present in both publishes and subscribes");
+  assert.ok(asyncSubRelHtml.includes("Orders subscribes to") && asyncSubRelHtml.includes("order_events/order.created"),
+    "empty Pulse topic list expands to all evaluated topics on that stream");
+  assert.equal((asyncSubRelHtml.match(/order_events\/order\.cancelled/g) ?? []).length, 1,
+    "overlapping topic renders exactly one Contracts link");
+  assert.equal((asyncSubRelHtml.match(/order_events\/order\.created/g) ?? []).length, 1,
+    "subscribe-only topic renders exactly one Contracts link");
+  assert.ok(asyncSubRelHtml.includes("Orders publishes") && asyncSubRelHtml.includes("<code>draft_stream/draft.pending</code>"),
+    "undeclared draft stream stays in publish-only group as plain code");
+  assert.equal(asyncSubRelHtml.includes("service=stream%3Adraft_stream"), false, "undeclared draft stream must not link to Contracts");
+  assert.ok(asyncSubRelHtml.includes('service=orders">Orders contract'),
+    "an arrow that uses two streams names its source, even when Contracts holds only one of them");
 
   const poolRelHtml = renderFor("orders/settlement_jobs");
   assert.ok(poolRelHtml.includes("Orders → settlement_jobs"), "pool relationship card names endpoints");
-  assert.ok(poolRelHtml.includes("<h4>Jobs</h4>") && poolRelHtml.includes("Dispatches") && poolRelHtml.includes("settlement_jobs/settle_batch"),
-    "async pool relationship card retains Jobs and Dispatches over flattened pulse_pool client");
+  assert.ok(poolRelHtml.includes("<h4>Jobs</h4>") && poolRelHtml.includes("Orders dispatches") && poolRelHtml.includes("settlement_jobs/settle_batch"),
+    "async pool relationship card names the source actor and retains Jobs over flattened pulse_pool client");
   assert.equal(poolRelHtml.includes("<h4>Calls</h4>"), false, "pool relationship card must not fall back to generic Calls");
+
+  // 7c. An arrow links to the one item it uses, or else names the box whose
+  // contract opens. A box that only shares a stream's or pool's key is neither.
+  const linkedModel = JSON.parse(modelJSON);
+  const [{ containers: [linkedOrders, , , , linkedWeb] }] = linkedModel.model.softwareSystems;
+  const published = [{ stream: "order_events", topics: ["order.created"] }];
+  const dispatched = [{ pool: "settlement_jobs", jobs: ["settle_batch"] }];
+  const linkCases = [
+    ["an arrow that only draws a use of a box named like a stream", linkedOrders, "c3", {}, ["Orders contract", "orders"]],
+    ["an arrow that only draws a use of a box named like a pool", linkedOrders, "c4", {}, ["Orders contract", "orders"]],
+    ["an arrow that declares nothing", linkedOrders, "c2", {}, ["Billing contract", "billing"]],
+    ["one stream", linkedOrders, "c2", { publishes: published }, ["Open in Contracts", "stream:order_events"]],
+    ["one pool", linkedOrders, "c2", { dispatches: dispatched }, ["Open in Contracts", "pool:settlement_jobs"]],
+    ["one declared stream with a topic it doesn't have", linkedOrders, "c2",
+      { publishes: [{ stream: "order_events", topics: ["order.refunded"] }] }, ["Open in Contracts", "stream:order_events"]],
+    ["one undeclared stream", linkedOrders, "c2", { publishes: [{ stream: "draft_stream", topics: ["draft.pending"] }] }, ["Orders contract", "orders"]],
+    ["a stream and a pool, which the arrow's source declares", linkedOrders, "c2",
+      { publishes: published, dispatches: dispatched }, ["Orders contract", "orders"]],
+    ["a stream and a pool from a box without a service", linkedWeb, "c2",
+      { publishes: published, dispatches: dispatched }, undefined],
+  ];
+  linkCases.forEach(([, source, destinationId, actions], index) => {
+    source.relationships = [...source.relationships ?? [], {
+      id: `link-${index}`, key: `link/${index}`, sourceId: source.id, destinationId, description: "Uses it", tags: "Relationship", ...actions,
+    }];
+    linkedModel.views.containerViews[0].relationships.push({ id: `link-${index}` });
+  });
+  const openedLinks = linkCases.map(([label], index) => {
+    const card = readMarkup(renderFor(`link/${index}`, { snapshot: { ...snapshot, model_json: JSON.stringify(linkedModel) } }));
+    return [label, ...[...card.querySelectorAll(".diagram-card-panel footer a")].map((link) => [
+      link.textContent.trim(), new URL(link.getAttribute("href"), "http://highbay.test").searchParams.get("service"),
+    ])];
+  });
+  assert.deepEqual(openedLinks, linkCases.map(([label, , , , want]) => want === undefined ? [label] : [label, want]));
 
   // 8. Embedded diagram also exposes Maximize button, and sequence presentation sets data attribute.
   const embeddedSeqHtml = renderFor("orders", { embedded: true, presentation: "sequence" });
@@ -19689,6 +20029,162 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
   const expectedShortCenterY = 600 / 2 - (10 + 240 / 2) * shortSeq.scale;
   assert.ok(Math.abs(shortSeq.ty - expectedShortCenterY) < 0.01,
     `short sequence must stay vertically centered (${expectedShortCenterY}), got ${shortSeq.ty}`);
+});
+
+test("Incidents diagram arrows isolate sibling calls, Pulse events/jobs, and derived system edges", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/ui/design-diagram.tsx")],
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod, exports: mod.exports, URL, URLSearchParams,
+    require(name) {
+      if (name === "react") return React;
+      if (name === "react/jsx-runtime") return jsxRuntime;
+      if (name === "@goadesign/model-viewer") {
+        return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+      }
+      return uiRequire(name);
+    },
+  });
+  const { DesignDiagram } = mod.exports;
+
+  const incidentsModelJSON = fs.readFileSync(path.join(dirname, "../examples/incidents/diagram/design.json"), "utf8");
+  const incidentsModel = JSON.parse(incidentsModelJSON);
+  const platform = incidentsModel.model.softwareSystems.find((sys) => sys.key === "incident_platform");
+  const deployCtrl = incidentsModel.model.softwareSystems.find((sys) => sys.key === "deploy_controller");
+  const impliedRollbackEdge = platform.relationships.find((rel) => rel.key === undefined && rel.destinationId === deployCtrl.id);
+  assert.ok(impliedRollbackEdge?.id, "Incidents model includes a derived system-context rollback edge");
+
+  const incidentsSnapshot = {
+    subject_kind: "repository_head",
+    model_json: incidentsModelJSON,
+    areas: [],
+    changes: [],
+    design_docs: { files: [], has_modular_index: false, service_docs: {}, decision_docs: {}, refs: [], markdown_files: {}, source_files: {} },
+    flows: [{
+      key: "auto_triage_and_rollback",
+      title: "Correlate alert spike and gate canary rollback",
+      story: "Live Incident Response",
+      diagram_view_key: "seq-triage",
+      complete: true,
+      decisions: [], branches: [], examples: [],
+      steps: [
+        { key: "agent_triages", kind: "reaction", summary: "Incident Commander inspects bounded error spans and proposes rollback", area_key: "autonomous_mitigation", after: [], assumptions: [], calls: [{ service_key: "intake", operation: "read_error_spans" }], publishes: [], dispatches: [], processes: [], is_outcome: false, requires_confirmation: false },
+        { key: "execute_rollback", kind: "reaction", summary: "Deploy controller rolls back suspect canary after responder confirmation", area_key: "autonomous_mitigation", after: ["agent_triages"], assumptions: [], calls: [], publishes: [{ stream_key: "incident_events", topic: "mitigation.completed" }], dispatches: [], processes: [], is_outcome: true, requires_confirmation: true },
+      ],
+    }],
+    trace_ticks: [
+      { flow_key: "auto_triage_and_rollback", tick_index: 5, steps: [{ step_key: "agent_triages", area_key: "autonomous_mitigation", container_key: "commander", c4_edge_keys: ["read_spans_mcp"] }] },
+      { flow_key: "auto_triage_and_rollback", tick_index: 6, steps: [{ step_key: "execute_rollback", area_key: "autonomous_mitigation", container_key: "commander", c4_edge_keys: ["pub_mitigation_completed"] }] },
+    ],
+    pulse_streams: [{
+      key: "incident_events", description: "Incident lifecycle events.", max_len: 10000, unbounded: false, types: [],
+      topics: {
+        "incident.opened": { type_name: "IncidentOpenedEvent" },
+        "incident.correlated": { type_name: "IncidentCorrelatedEvent" },
+        "mitigation.completed": { type_name: "MitigationCompletedEvent" },
+      },
+    }],
+    pulse_pools: [{
+      key: "diagnostic_jobs", description: "Diagnostic worker pool.", max_queued_jobs: 500, types: [],
+      jobs: { diff_recent_deploy: { type_name: "DiagnosticJobPayload" }, scan_trace_anomalies: { type_name: "DiagnosticJobPayload" } },
+    }],
+    service_contracts: [
+      {
+        service_key: "intake", container_key: "intake", title: "Incident Intake", transports: ["http", "sse", "mcp", "pulse"],
+        area_keys: [], owned_state: [], types: [], agents: [], agent_tools: [], publishes: [], subscribes: [], dispatches: [], processes: [], clients: [],
+        methods: [{
+          name: "read_error_spans", doc_symbol: "intake.read_error_spans", exposure_key: "mcp_tool/read_error_spans", kind: "mcp_tool",
+          description: "Read a bounded page of error spans.", access: [],
+          callers: [{ caller_key: "commander", service_key: "commander", relationship_key: "read_spans_mcp" }],
+          errors: [], wire: { request_fields: [], responses: [] },
+        }],
+      },
+      {
+        service_key: "correlator", container_key: "correlator", title: "Signal Correlator", transports: ["grpc", "pulse"],
+        area_keys: [], owned_state: [], methods: [], types: [], agents: [], agent_tools: [],
+        publishes: [{ stream_key: "incident_events", topic: "incident.correlated" }],
+        subscribes: [{ stream_key: "incident_events", topic: "incident.opened" }],
+        dispatches: [
+          { pool_key: "diagnostic_jobs", job_type: "diff_recent_deploy" },
+          { pool_key: "diagnostic_jobs", job_type: "scan_trace_anomalies" },
+        ],
+        processes: [
+          { pool_key: "diagnostic_jobs", job_type: "diff_recent_deploy" },
+          { pool_key: "diagnostic_jobs", job_type: "scan_trace_anomalies" },
+        ],
+        clients: [],
+      },
+      {
+        service_key: "commander", container_key: "commander", title: "Incident Commander", transports: ["http", "pulse"],
+        area_keys: [], owned_state: [], methods: [], types: [], agents: [], agent_tools: [],
+        publishes: [{ stream_key: "incident_events", topic: "mitigation.completed" }], subscribes: [], dispatches: [], processes: [],
+        clients: [
+          { caller_service: "commander", target_key: "intake", kind: "mcp", package_name: "intake", doc_symbol: "commander->intake", operations: ["read_error_spans"] },
+          { caller_service: "commander", target_key: "deploy_controller", kind: "external", package_name: "deployctrl", doc_symbol: "commander->deployctrl", operations: ["execute_canary_rollback", "pin_feature_flag"] },
+        ],
+      },
+    ],
+  };
+
+  const renderEdge = (selectedKey, viewKey = "containers") => renderToStaticMarkup(React.createElement(DesignDiagram, {
+    scope: "Architecture · Services", snapshot: incidentsSnapshot, viewKey,
+    selection: { key: selectedKey, onChange: () => {} },
+    address: (position) => ({ kind: "project-design", design: position }),
+    onNavigate: () => {},
+  }));
+
+  // 1. Pulse event arrow between commander and intake keeps its mitigation-completed role distinct from reading error spans.
+  const pubHtml = renderEdge("pub_mitigation_completed");
+  assert.ok(pubHtml.includes("<h4>Events</h4>") && pubHtml.includes("Incident Commander publishes") && pubHtml.includes("incident_events/mitigation.completed"));
+  assert.ok(pubHtml.includes('service=stream%3Aincident_events">Open in Contracts'));
+  assert.equal(pubHtml.includes("read_error_spans") || pubHtml.includes("<h4>Calls</h4>"), false,
+    "mitigation-completed Pulse arrow must not leak sibling MCP read_error_spans call");
+  assert.ok(pubHtml.includes("Deploy controller rolls back suspect canary"), "Pulse arrow shows its mitigation-completion step");
+  assert.equal(pubHtml.includes("inspects bounded error spans"), false, "Pulse arrow must not show the error-span reading step");
+
+  // 2. Sibling MCP arrow keeps reading error spans distinct from mitigation completion.
+  const mcpHtml = renderEdge("read_spans_mcp");
+  assert.ok(mcpHtml.includes("<h4>Calls</h4>") && mcpHtml.includes("<code>read_error_spans</code>") && mcpHtml.includes("MCP tool"));
+  assert.equal(mcpHtml.includes("mitigation.completed") || mcpHtml.includes("<h4>Events</h4>"), false);
+  assert.ok(mcpHtml.includes("inspects bounded error spans"), "MCP arrow shows the error-span reading step");
+  assert.equal(mcpHtml.includes("Deploy controller rolls back suspect canary"), false);
+
+  // 3. Multi-kind Pulse arrow and Service card merge identical Dispatches/Processes into one link per job with explicit actor;
+  // disjoint Pulse arrows group each verb under the source actor.
+  const corrHtml = renderEdge("pub_incident_correlated");
+  assert.ok(corrHtml.includes("<h4>Events</h4>") && corrHtml.includes("Signal Correlator publishes") && corrHtml.includes("incident_events/incident.correlated"));
+  assert.ok(corrHtml.includes("<h4>Jobs</h4>") && corrHtml.includes("Signal Correlator dispatches and processes"));
+  assert.equal((corrHtml.match(/diagnostic_jobs\/diff_recent_deploy/g) ?? []).length, 1,
+    "dispatched-and-processed job renders once on the arrow card");
+  assert.equal((corrHtml.match(/diagnostic_jobs\/scan_trace_anomalies/g) ?? []).length, 1,
+    "second dispatched-and-processed job renders once on the arrow card");
+
+  const openedHtml = renderEdge("pub_incident_opened");
+  assert.ok(openedHtml.includes("Incident Intake publishes") && openedHtml.includes("incident_events/incident.opened"));
+  assert.ok(openedHtml.includes("Incident Intake subscribes to") && openedHtml.includes("incident_events/incident.correlated") && openedHtml.includes("incident_events/mitigation.completed"));
+
+  const corrBoxHtml = renderEdge("correlator");
+  assert.ok(corrBoxHtml.includes("<h4>Jobs</h4>") && corrBoxHtml.includes("Dispatches and processes"));
+  assert.equal((corrBoxHtml.match(/diagnostic_jobs\/diff_recent_deploy/g) ?? []).length, 1,
+    "Service card links a dispatched-and-processed job once");
+  assert.equal((corrBoxHtml.match(/diagnostic_jobs\/scan_trace_anomalies/g) ?? []).length, 1,
+    "Service card links the second dispatched-and-processed job once");
+
+  const personHtml = renderEdge("watch_timeline");
+  assert.ok(personHtml.includes("<h4>Calls</h4>") && personHtml.includes("<code>ingest_alert</code>") && personHtml.includes("<code>stream_timeline</code>"));
+  assert.ok(personHtml.includes('service=intake">Incident Intake contract'));
+
+  const impliedHtml = renderEdge(impliedRollbackEdge.id, "landscape");
+  assert.ok(impliedHtml.includes("Incident Platform → Deploy Controller"));
+  assert.equal(impliedHtml.includes("<h4>Calls</h4>") || impliedHtml.includes("<h4>Events</h4>") || impliedHtml.includes("<h4>Flow steps that use it</h4>"), false);
 });
 
 test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa source scrolls matches into upper viewport", () => {
@@ -22545,21 +23041,23 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   };
   const cardHtml = renderToStaticMarkup(React.createElement(DiagramSelectionCard, {
     floating: false,
-    itemKey: "svc-orders",
-    record: { kind: "Container", name: "Orders", incoming: [], outgoing: [] },
-    service: ordersService,
-    stream: undefined,
-    pool: undefined,
+    selected: {
+      origin: "saved", itemKey: "svc-orders", service: ordersService,
+      record: { kind: "Container", name: "Orders", incoming: [], outgoing: [] },
+    },
     diffMark: undefined,
     stageRef: { current: null },
     snapshot: {
       subject_kind: "agreed",
+      model_json: "",
       service_contracts: [ordersService],
       pulse_streams: [{ key: "order-events", title: "Order events", unbounded: true, max_len: 0, topics: ["order.placed"] }],
       pulse_pools: [],
       flows: [],
       areas: [],
       changes: [],
+      trace_ticks: [],
+      design_docs: { files: [], has_modular_index: false, service_docs: {}, decision_docs: {}, refs: [], markdown_files: {}, source_files: {} },
     },
     address: (position) => ({ kind: "project-design", design: position }),
     onNavigate: () => {},
@@ -31950,8 +32448,8 @@ test("a proposed diagram item shows the option's facts and never saved facts tha
   });
   const client = (target_key, kind) => ({ target_key, kind, doc_symbol: `${kind}.Client`, operations: ["saved_operation"] });
   const base = {
-    subject_kind: "proposal", flows: [], areas: [], pulse_pools: [], pulse_streams: [],
-    changes: [{ kind: "service", key, title: "Orders", change: "modified", after: "saved change" }],
+    subject_kind: "proposal", flows: [], areas: [], pulse_pools: [], pulse_streams: [], trace_ticks: [], design_docs: { service_docs: {} },
+    changes: [{ kind: "service", key, title: "Orders", change: "changed", after: "saved change" }],
     model_json: JSON.stringify({ model: { softwareSystems: [{ id: "s", name: "Shop", containers: [
       { id: "w", key: "web", name: "Web Client" }, { id: "b", key: "billing", name: "Billing Server" }, { id: "o", key, name: "Order Desk" },
     ] }] }, views: {} }),
@@ -31989,7 +32487,7 @@ test("a proposed diagram item shows the option's facts and never saved facts tha
   // A box the draft already holds keeps its saved details when the option marks it.
   const marked = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", {
     embedded: true, scope: "Preview", viewKey: "main", address: inspectAddress, onNavigate: noopNavigate,
-    snapshot: { ...base, service_contracts: [service("orders", key)] }, proposed: { elements: [], relationships: [] }, diffMarks: { [key]: "added" },
+    snapshot: { ...base, service_contracts: [service("orders", key)], changes: [{ ...base.changes[0], key: "orders" }] }, proposed: { elements: [], relationships: [] }, diffMarks: { [key]: "added" },
   });
   try {
     await act(async () => marked.rootElement.querySelector(".mdl-viewer").click());
@@ -33265,6 +33763,7 @@ test("Escape closes a dialog over the diagram before the diagram's selection", a
     snapshot: {
       model_json: JSON.stringify({ model: { softwareSystems: [{ id: "shop", name: "Shop", containers: [{ id: "intake", name: "Intake" }] }] } }),
       service_contracts: [], request_revision: "", head_commit: "a".repeat(40),
+      flows: [], areas: [], changes: [], pulse_streams: [], pulse_pools: [], trace_ticks: [], design_docs: { service_docs: {} },
     },
     selection: { key: "intake", onChange: (next) => chosen.push(next) },
   });

@@ -4,9 +4,10 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ModelViewer, type ModelViewerHandle, type ModelViewerProps } from "@goadesign/model-viewer";
 import type { DesignPosition, WorkspaceAddress } from "../domain/journey";
+import { isRecord } from "../domain/model-items";
 import { AgreedDiagramExportContext } from "./agreed-diagram-export";
 import {
-  DIFF_MARK_META, DiagramSelectionCard, isRecord, placeDiagramCard, selectionRecord, splitTags,
+  DIFF_MARK_META, DiagramSelectionCard, diagramSelection, placeDiagramCard, splitTags,
   type DiagramSnapshot, type DiffMarkKind,
 } from "./diagram-card";
 import {
@@ -87,7 +88,7 @@ const UNREADABLE_VIEW: DiagramViewFacts = { legend: { roles: [], edges: [], mark
 const LEGEND_ROLES: readonly LegendRoleSpec[] = [
   { tag: "Person", label: "Person", shape: "person", bg: "var(--diagram-person-bg)", stroke: "var(--diagram-person-stroke)" },
   { tag: "Software System", label: "This system", shape: "rounded", bg: "var(--diagram-system-bg)", stroke: "var(--diagram-system-stroke)" },
-  { tag: "Container", label: "Service", shape: "rounded", bg: "var(--diagram-service-bg)", stroke: "var(--diagram-service-stroke)" },
+  { tag: "Container", label: "Container", shape: "rounded", bg: "var(--diagram-service-bg)", stroke: "var(--diagram-service-stroke)" },
   { tag: "State store", label: "State store", shape: "cylinder", bg: "var(--diagram-store-bg)", stroke: "var(--diagram-store-stroke)" },
   { tag: "Event stream", label: "Event stream", shape: "pipe", bg: "var(--diagram-stream-bg)", stroke: "var(--diagram-stream-stroke)" },
   { tag: "External", label: "Outside system", shape: "box", bg: "var(--diagram-external-bg)", stroke: "var(--diagram-external-stroke)" },
@@ -191,13 +192,7 @@ function FittedDiagram({
   }, [overlayOpen]);
   const selectedKey = selection === undefined ? previewKey : selection.key;
   const select = selection === undefined ? setPreviewKey : selection.onChange;
-  const record = selectedKey === undefined ? undefined : selectionRecord(snapshot.model_json, selectedKey, props.proposed);
-  const savedKey = record?.origin === "proposed" ? undefined : selectedKey;
-  const service = savedKey === undefined ? undefined :
-    snapshot.service_contracts.find((item) => item.container_key === savedKey) ??
-    snapshot.service_contracts.find((item) => item.service_key === savedKey);
-  const stream = savedKey === undefined ? undefined : snapshot.pulse_streams?.find((item) => item.key === savedKey);
-  const pool = savedKey === undefined ? undefined : snapshot.pulse_pools?.find((item) => item.key === savedKey);
+  const selected = selectedKey === undefined ? undefined : diagramSelection(snapshot, selectedKey, props.proposed);
   const sequence = props.presentation === "sequence";
   const effectiveEmbedded = embedded && !maximized;
   // The maximized view carries its own caption with the picker behind it.
@@ -223,12 +218,11 @@ function FittedDiagram({
     }
     return filtered.size > 0 ? filtered : undefined;
   }, [props.highlightedKeys, props.diffMarks]);
-  const hasSelection = selectedKey !== undefined && (record !== undefined || service !== undefined || stream !== undefined || pool !== undefined);
-  const selectedDiffMark = selectedKey === undefined ? undefined : props.diffMarks?.[selectedKey];
+  const hasSelection = selected !== undefined;
   const selectionPresence = usePresence(hasSelection, cardSlot);
   const observedKey = useRef(selectedKey);
   const measureDiagram = useRef<(() => void) | undefined>(undefined);
-  const cardDetails = hasSelection ? { itemKey: selectedKey, record, service, stream, pool, diffMark: selectedDiffMark } : undefined;
+  const cardDetails = selected === undefined ? undefined : { selected, diffMark: props.diffMarks?.[selected.itemKey] };
   const lastCardDetails = useRef(cardDetails);
   useClientLayoutEffect(() => {
     if (cardDetails !== undefined) lastCardDetails.current = cardDetails;

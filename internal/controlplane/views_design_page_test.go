@@ -1135,8 +1135,11 @@ const cmdr = await openPage(origin, {
   storage: page.win.localStorage,
 });
 await until(() => cmdr.text(".ct-pane").includes("Clients it uses"), "commander clients section missing");
-const clientTarget = cmdr.$$(".ct-clients a").find((el) => el.textContent.trim() === "intake");
-expect(clientTarget && clientTarget.search.includes("service=intake"), "container_key client target did not link to intake");
+const clientTarget = cmdr.$$(".ct-clients a").find((el) => el.textContent.trim() === "Incident Intake contract");
+expect(clientTarget && clientTarget.search.includes("service=intake"), "the named client target did not link to intake");
+expect(clientTarget.parentElement.textContent.includes("Goa service intake"), "the client row hid the service ID");
+clientTarget.click();
+await until(() => cmdr.text(".ct-view h2").includes("Incident Intake"), "the client link did not open Incident Intake's contract");
 cmdr.close();
 ct.close();
 const edit = page.$('article button[aria-label="Edit paragraph"]');

@@ -530,6 +530,17 @@ main[data-section="architecture"] .ui-design-diagram:not([data-maximized="true"]
   color: var(--muted);
 }
 
+.diagram-card-group + .diagram-card-group {
+  margin-block-start: 8px;
+}
+
+.diagram-card-content .diagram-card-group-label {
+  margin-block-end: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
 .diagram-card-content ul {
   list-style: none;
   display: grid;

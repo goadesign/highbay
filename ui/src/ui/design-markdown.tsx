@@ -4,6 +4,7 @@ import React, { useLayoutEffect, useRef } from "react";
 import { architectureViews } from "../domain/design-path";
 import { documentParts } from "../domain/document-text";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../domain/journey";
+import { serviceContractForClient } from "../domain/service-contracts";
 import type { StudioSnapshot } from "../types";
 import { DesignDiagram } from "./design-diagram";
 import { restoreDocumentReadingPlace } from "./document-reading-place";
@@ -252,9 +253,7 @@ function resolveDesignSymbol(
       for (const service of snapshot.service_contracts) {
         const client = service.clients.find((item) => item.doc_symbol === target);
         if (client !== undefined) {
-          const destService =
-            snapshot.service_contracts.find((item) => item.container_key === client.target_key) ??
-            snapshot.service_contracts.find((item) => item.service_key === client.target_key);
+          const destService = serviceContractForClient(snapshot.service_contracts, client);
           if (destService === undefined) {
             return { label: target, mono: true };
           }
