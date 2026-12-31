@@ -556,6 +556,9 @@ shows the alternatives and records your choice as a **design decision**.
 When a proposal has open questions, the **Design** overview shows the first
 question. Select an option to send it. Use **See what changes** to preview an
 option's effect before choosing it, or enter your own words and select **Send**.
+The preview lists each change in words. When the diagram shows the box or call
+that a change is about, select the change to find it there and read its details.
+If the diagram leaves out a proposed call, that item explains why.
 A question that is not linked to a flow says above its options that everyone
 in Project channel can read your answer and that choosing an option posts it
 immediately. Your answer notifies the Architect. The post quotes the question

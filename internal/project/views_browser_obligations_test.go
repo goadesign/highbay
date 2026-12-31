@@ -20,6 +20,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testbrowser"
 )
 
 // checkAgreedObligationsInBrowser seeds two agreed changes whose revisions
@@ -28,7 +29,7 @@ import (
 // and captures the step across viewports and themes when a capture
 // directory is set.
 func checkAgreedObligationsInBrowser(t *testing.T) {
-	executable := findBrowser(t)
+	executable := FindTestBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
 		missingPageTool(t, "node is required to drive the browser through DevTools")
@@ -102,9 +103,9 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 
 	link, err := vp.link()
 	require.NoError(t, err)
-	browser := startBrowser(t, executable, t.TempDir())
+	browser := testbrowser.Start(t, executable, t.TempDir())
 	facts := driveBrowser(t, node, harness, browserInput{
-		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link, Obligations: true,
+		DevTools: browser.DevTools(), Origin: vp.state.Origin(), Link: link, Obligations: true,
 		ObligationsTargets: []obligationsTargetInput{
 			{Name: "one", ChangeID: oneID, Revision: oneRevision, AgreedRevision: oneAgreed,
 				Heading: "This revision changes 1 thing you agreed to", AnswerLabel: "Accept dropping it"},
@@ -128,7 +129,7 @@ func checkAgreedObligationsInBrowser(t *testing.T) {
 	assert.Contains(t, facts.Obligations.Answered[0].Receipt, "Cross-tenant order lookups return 404 Not Found.")
 	assert.Contains(t, facts.Obligations.Answered[0].Receipt, "Accept dropping it")
 	assert.NotContains(t, facts.Obligations.Answered[0].Receipt, "Store credit never expires.")
-	browser.stopAndCheck(t)
+	browser.StopAndCheck(t)
 }
 
 // installAgreementReplacement lets the test publish a newer proposal while the

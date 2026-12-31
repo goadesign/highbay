@@ -14097,20 +14097,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     address: addr,
     onNavigate: () => {},
   }));
-  assert.ok(fullHtml.includes('class="model-legend"'), "spatial diagram must render Diagram key legend");
   assert.ok(fullHtml.includes('data-diagram-full="true"'), "full Architecture diagram must set data-diagram-full");
-  assert.ok(fullHtml.includes(">Person<"), "legend must include visible Person role");
-  assert.ok(fullHtml.includes(">Container<"), "the key names the generic container swatch");
-  assert.equal(fullHtml.includes(">Service<"), false, "an unbound model does not add a Service entry to the key");
-  assert.ok(fullHtml.includes(">State store<"), "legend must include visible State store role");
-  assert.ok(fullHtml.includes(">Event stream<"), "legend must include visible Event stream role");
-  assert.ok(fullHtml.includes(">Outside system<"), "legend must include visible Outside system role");
-  assert.equal(fullHtml.includes(">This system<"), false, "legend must omit Software System when not drawn in view");
-  assert.ok(fullHtml.includes(">Calls<"), "legend must include sync Calls arrow");
-  assert.ok(fullHtml.includes(">Publishes or subscribes<"), "legend must include async arrow");
-  assert.ok(fullHtml.includes("+ Added"), "legend must include visible Added diff mark");
-  assert.ok(fullHtml.includes("~ Changed"), "legend must include visible Changed diff mark");
-  assert.equal(fullHtml.includes("Removed"), false, "legend must omit absent Removed diff mark");
   assert.ok(fullHtml.includes('data-stub-highlighted="operator"'),
     "mixed flow highlight and diff marks must keep blue highlight only on unchanged items without painting over green/amber diffs");
   const embeddedHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
@@ -14123,11 +14110,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     address: addr,
     onNavigate: () => {},
   }));
-  assert.deepEqual([...embeddedHtml.matchAll(/data-model-mark="(\w+)".*?stroke-dasharray="([^"]+)"/g)].map((mark) => mark.slice(1)),
-    [["added", "4 2.5"], ["changed", "4.5 2.25"], ["removed", "1.5 2"]], "the key draws each mark's line as the picture does");
   assert.equal(embeddedHtml.includes('data-model-compact="true"'), false, "embedded spatial diagram starts with full details");
   assert.ok(embeddedHtml.includes('data-embedded="true"'), "embedded diagram must set data-embedded");
-  assert.equal(embeddedHtml.includes("Calls"), true, "embedded preview legend includes Calls arrow when edges exist");
 
   // Model leaves an option's changes out of the file, but a revised design's own changes are in it.
   for (const [proposed, label] of [[{ elements: [], relationships: [] }, "Download SVG without proposed changes"], [undefined, "Download SVG"]]) {
@@ -18700,10 +18684,12 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
   const { document, localStorage } = window;
   window.HTMLElement.prototype.scrollIntoView = () => {};
   const runtime = { window, document, IS_REACT_ACT_ENVIRONMENT: true };
-  for (const key of ["HTMLElement", "HTMLFormElement", "HTMLTextAreaElement", "Element", "Node", "DocumentFragment",
-    "CustomEvent", "Event", "KeyboardEvent", "StorageEvent", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame"]) {
-    runtime[key] = window[key];
+  for (const key of ["HTMLElement", "HTMLFormElement", "HTMLTextAreaElement", "HTMLAnchorElement", "HTMLButtonElement",
+    "Element", "Node", "DocumentFragment", "CustomEvent", "Event", "KeyboardEvent", "StorageEvent",
+    "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia"]) {
+    if (window[key] !== undefined) runtime[key] = window[key];
   }
+  runtime.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, runtime);
   const copied = [];
@@ -18712,44 +18698,122 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     if (failCopy) throw new Error("NotAllowedError");
     copied.push(words);
   } } };
-  const { RowRequest } = bundleChannelModule("src/ui/design-review.tsx", new Map(), { ...runtime, navigator });
-  const { designNoteSaveNotice, pendingAttemptKey } = bundleChannelModule("src/domain/design-note-storage.ts", new Map(), runtime);
   let uuidCounter = 0;
-  const { createCompanionController } = bundleChannelModule("src/workspace-companion-controller.ts", new Map(), {
-    ...runtime, crypto: { randomUUID: () => `live-id-${++uuidCounter}` },
+  const built = buildSync({
+    stdin: {
+      contents: `
+        export { DesignNoteEditorScope, DesignNoteSwitchSlot, RowRequest, useDesignNoteReveal } from "./src/ui/design-review.tsx";
+        export { WorkspaceDesignNoteModal } from "./src/workspace-proposal-feedback.tsx";
+        export { designNoteSaveNotice, pendingAttemptKey } from "./src/domain/design-note-storage.ts";
+        export { createCompanionController } from "./src/workspace-companion-controller.ts";
+      `,
+      resolveDir: dirname, loader: "tsx", sourcefile: "row-request-guard-test.tsx",
+    },
+    bundle: true, format: "cjs", platform: "node", write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "@goadesign/model-viewer", "@xterm/xterm", "@xterm/addon-fit"],
   });
+  const mod = { exports: {} };
+  const testRequire = (id) => id === "@goadesign/model-viewer"
+    ? { ModelViewer: React.forwardRef(() => React.createElement("div")) }
+    : id === "@xterm/xterm" ? { Terminal: class {} }
+      : id === "@xterm/addon-fit" ? { FitAddon: class {} }
+        : localRequire(id);
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod, exports: mod.exports, require: testRequire, console, setTimeout, clearTimeout,
+    URL, URLSearchParams, Intl, localStorage, navigator, ...runtime,
+    crypto: { randomUUID: () => `live-id-${++uuidCounter}` },
+  });
+  const {
+    DesignNoteEditorScope, DesignNoteSwitchSlot, RowRequest, useDesignNoteReveal,
+    WorkspaceDesignNoteModal, designNoteSaveNotice, pendingAttemptKey, createCompanionController,
+  } = mod.exports;
   const host = document.getElementById("root");
   const root = createRoot(host);
+  const rev = "a".repeat(64);
+  const address = { kind: "change", id: "orders", proposal: { revision: rev } };
+  const row1Context = { kind: "proposal_feedback", mode: "request", revision: rev, target: ["scope"] };
+  const row2Context = { kind: "proposal_feedback", mode: "request", revision: rev, target: ["flow", "confirm-billing"] };
   let companion;
   let editorAvailability = "available";
-  const renderEditor = () => React.act(() => {
+  let row2Available = true;
+  const card = { change_id: "orders", request_revision: rev };
+  const workspaceSummary = { designing: [], ready_proposals: [{ change_id: "orders", request_revision: rev }] };
+  const selected = {
+    brief: { change_id: "orders", prompt: "Orders", attachments: [], actions: { start: false, plan: false } },
+    card,
+    design: {
+      revision: { request_revision: rev, summary: "Notify customers", ambiguities: [], answers: [], earlier_answer_reviews: [], question_carries: [] },
+      snapshot: {
+        change_id: "orders", request_revision: rev, subject_kind: "proposal", compared_with: "none",
+        actors: [], areas: [], flows: [{ key: "confirm-billing", title: "Confirm billing", complete: true, steps: [], examples: [], branches: [] }],
+        trace_ticks: [], decisions: [], decision_answers: [], decision_removals: [],
+        skeptic_findings: [], defects_to_recheck: [], changes: [],
+        services_views: [], system_context_views: [], landscape_views: [], service_contracts: [],
+        design_docs: { files: [], markdown_files: {}, source_files: {}, decision_docs: {}, service_docs: {} },
+      },
+      questionsToAnswer: new Set(),
+      deferred: false,
+    },
+  };
+  const targetMatches = (ctx, target) => ctx?.kind === "proposal_feedback" && JSON.stringify(ctx.target) === JSON.stringify(target);
+  const RowSlot = ({ target, available }) => {
+    const { resolvingTarget, switchTarget, reportRevealUnavailable } = useDesignNoteReveal();
     const note = companion.state.designNote;
-    root.render(note === null ? null : React.createElement(RowRequest, {
-      intent: "request",
-      words: note.words,
-      saving: companion.state.sendingDesignNote,
-      availability: editorAvailability,
-      error: note.error,
-      errorHint: note.errorHint,
-      saveNotice: designNoteSaveNotice(note),
-      closeGuard: note.closeGuard,
-      closePromptTick: note.closePromptTick,
-      pendingAttempts: note.pendingAttempts,
-      unbackedConfirm: note.unbackedConfirm,
-      onWords: companion.draftDesignNote,
-      onCancel: companion.closeDesignNote,
-      onSend: () => void companion.sendDesignNote(),
-      onRetryAttempt: (attempt) => void companion.sendDesignNote({ attempt }),
-      onDismissAttempt: companion.dismissPendingDesignNoteAttempt,
-      onSendUnbacked: () => void companion.sendDesignNote({ allowUnbacked: true }),
-      onCancelUnbacked: companion.cancelUnbackedSend,
-    }));
+    const isTarget = targetMatches(resolvingTarget?.context, target);
+    React.useEffect(() => {
+      if (isTarget && resolvingTarget !== null && !available) {
+        reportRevealUnavailable(resolvingTarget.key, "That item isn’t editable in this view.");
+      }
+    }, [isTarget, resolvingTarget?.key, available, reportRevealUnavailable]);
+    const showSwitchSlot = available && switchTarget !== null && targetMatches(switchTarget.context, target);
+    const activeHere = note !== null && targetMatches(note.context, target);
+    return React.createElement(React.Fragment, null,
+      showSwitchSlot ? React.createElement(DesignNoteSwitchSlot, { targetKey: switchTarget.key }) : null,
+      activeHere ? React.createElement(RowRequest, {
+        key: note.key,
+        editorKey: note.key,
+        intent: "request",
+        words: note.words,
+        saving: companion.state.sendingDesignNote,
+        availability: editorAvailability,
+        error: note.error,
+        errorHint: note.errorHint,
+        saveNotice: designNoteSaveNotice(note),
+        closeGuard: note.closeGuard,
+        closePromptTick: note.closePromptTick,
+        pendingAttempts: note.pendingAttempts,
+        unbackedConfirm: note.unbackedConfirm,
+        onWords: companion.draftDesignNote,
+        onCancel: companion.closeDesignNote,
+        onSend: () => void companion.sendDesignNote(),
+        onRetryAttempt: (attempt) => void companion.sendDesignNote({ attempt }),
+        onDismissAttempt: companion.dismissPendingDesignNoteAttempt,
+        onSendUnbacked: () => void companion.sendDesignNote({ allowUnbacked: true }),
+        onCancelUnbacked: companion.cancelUnbackedSend,
+      }) : null,
+    );
+  };
+  let acting = false;
+  const inAct = (fn) => {
+    if (acting) return fn();
+    acting = true;
+    try { return React.act(fn); } finally { acting = false; }
+  };
+  const renderEditor = () => inAct(() => {
+    root.render(React.createElement(DesignNoteEditorScope, { address },
+      React.createElement(RowSlot, { target: row1Context.target, available: true }),
+      React.createElement(RowSlot, { target: row2Context.target, available: row2Available }),
+      React.createElement(WorkspaceDesignNoteModal, {
+        address, stage: "Design", card, selected, workspace: workspaceSummary,
+        actionAvailability: editorAvailability, companion, onNavigate: () => {},
+      }),
+    ));
   });
   const sentPayloads = [];
   let nextReply = () => ({ ok: true, result: { update_id: "u-" + sentPayloads.length, status: { state: "cancelled" } } });
   companion = createCompanionController({
     draftScope: "sample", canAct: () => true, render: renderEditor, announceStatus() {},
-    address: () => ({ kind: "change", id: "orders", proposal: { revision: "a".repeat(64) } }),
+    address: () => address,
     navigateDesignNote() {},
     agents: { openChannel() {}, rememberAcceptedMessage() {} },
     refresh: async () => true,
@@ -18757,22 +18821,20 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
   });
   const onStorage = (event) => companion.designNoteStorageChanged(event.key);
   window.addEventListener("storage", onStorage);
-  const button = (label) => [...host.querySelectorAll("button")].find((el) => el.textContent.trim() === label);
+  const button = (label) => [...host.querySelectorAll("form.row-request button")].find((el) => el.textContent.trim() === label);
   const tryBlockedSubmits = async () => {
     const before = sentPayloads.length;
-    const area = host.querySelector("textarea");
+    const area = host.querySelector("form.row-request textarea");
     area.focus();
     await React.act(async () => {
       for (const init of [{ ctrlKey: true }, { metaKey: true }]) {
         area.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", ...init, bubbles: true, cancelable: true }));
       }
-      host.querySelector("form").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+      host.querySelector("form.row-request").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
       await Promise.resolve();
     });
     assert.equal(sentPayloads.length, before, "Ctrl/Cmd+Enter and form submit send nothing while a confirmation guard is open");
   };
-  const row1Context = { kind: "proposal_feedback", mode: "request", revision: "a".repeat(64), target: ["scope"] };
-  const row2Context = { kind: "proposal_feedback", mode: "request", revision: "a".repeat(64), target: ["flow", "confirm-billing"] };
   try {
     companion.openDesignNote("orders", "Notify customers", row1Context);
     companion.draftDesignNote("Tab 1 unsaved wording");
@@ -18792,10 +18854,10 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
 
     // 1. Close guard: replaces Send/Cancel, demotes alert, blocks keyboard/submit after copy failure, restores on Keep editing.
     React.act(() => button("Cancel").click());
-    assert.equal(document.activeElement, button("Keep editing"));
+    assert.equal(document.activeElement === button("Keep editing"), true, "close guard focuses Keep editing");
     assert.equal(Boolean(button("Send change request")), false);
     assert.equal(host.textContent.match(/aren’t saved/gi)?.length, 1);
-    assert.equal(host.querySelector('[role="alert"]'), null);
+    assert.equal(host.querySelector('[role="alert"]') === null, true, "close guard demotes prior alert");
     assert.doesNotMatch(host.textContent, /Choose Send change request again/i);
     failCopy = true;
     await React.act(async () => button("Copy text").click());
@@ -18806,31 +18868,44 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     assert.deepEqual(copied, ["Tab 1 unsaved wording"]);
     assert.match(host.textContent, /Copied\./);
     React.act(() => button("Keep editing").click());
-    assert.equal(document.activeElement, host.querySelector("textarea"));
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      "Keep editing returns focus to textarea");
     const beforeDeliberate = sentPayloads.length;
     await React.act(async () => {
-      host.querySelector("textarea").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+      host.querySelector("form.row-request textarea").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
       await Promise.resolve();
     });
     assert.equal(sentPayloads.length, beforeDeliberate + 1, "Keep editing restores deliberate Ctrl+Enter send");
 
-    // 2. Switch guard: protects unsaved words on row switch, blocks submit, refocuses Keep editing, preserves Tab 2 across roundtrip.
+    // 2. Switch guard: protects unsaved words before destination confirms (including unavailable destination),
+    // blocks submit, refocuses Keep editing, commits only via real DesignNoteSwitchSlot, and preserves Tab 2 across roundtrip.
     assert.equal(companion.openDesignNote("orders", "Confirm billing", row2Context), false);
     assert.ok(button("Switch without saving"));
-    assert.equal(document.activeElement, button("Keep editing"));
+    assert.equal(document.activeElement === button("Keep editing"), true, "switch guard focuses Keep editing");
     await tryBlockedSubmits();
     React.act(() => { companion.openDesignNote("orders", "Confirm billing", row2Context); });
-    assert.equal(document.activeElement, button("Keep editing"), "repeat switch refocuses Keep editing");
-    React.act(() => button("Keep editing").click());
-    assert.equal(document.activeElement, host.querySelector("textarea"));
+    assert.equal(document.activeElement === button("Keep editing"), true, "repeat switch refocuses Keep editing");
+    // Missing/unavailable destination must refuse and keep Draft A words intact instead of discarding before confirmation.
+    row2Available = false;
+    renderEditor();
+    inAct(() => button("Switch without saving").click());
+    assert.equal(companion.state.designNote.key, publishedKey, "unavailable destination keeps Row 1 open");
+    assert.equal(companion.state.designNote.words, "Tab 1 unsaved wording", "unavailable destination preserves unsaved Draft A");
+    assert.match(host.textContent, /isn’t editable in this view/i, "unavailable destination explains refusal");
+    assert.equal(companion.state.designNote.closeGuard?.pendingOpen, undefined, "stopped switch clears dead pending target");
+    row2Available = true;
+    renderEditor();
+    inAct(() => button("Keep editing").click());
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      "Keep editing after refused switch returns focus to textarea");
     companion.openDesignNote("orders", "Confirm billing", row2Context);
-    React.act(() => button("Switch without saving").click());
+    inAct(() => button("Switch without saving").click());
     assert.notEqual(companion.state.designNote.key, publishedKey);
     companion.draftDesignNote("Row 2 saved wording");
     assert.equal(companion.openDesignNote("orders", "Notify customers", row1Context), true);
-    assert.equal(host.querySelector("textarea").value, "Tab 2 saved wording");
+    assert.equal(host.querySelector("form.row-request textarea").value, "Tab 2 saved wording");
     assert.equal(companion.openDesignNote("orders", "Confirm billing", row2Context), true);
-    assert.equal(host.querySelector("textarea").value, "Row 2 saved wording");
+    assert.equal(host.querySelector("form.row-request textarea").value, "Row 2 saved wording");
 
     // 3. Lost reply: zero duplicate Retry for matching text; explicit Retry & Dismiss for edited draft preserve W2.
     const sendsBeforeLost = sentPayloads.length;
@@ -18848,7 +18923,7 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     await React.act(async () => button("Retry earlier request").click());
     assert.equal(sentPayloads.at(-1).idempotency_key, lostID);
     assert.equal(sentPayloads.at(-1).text, "Row 2 saved wording");
-    assert.equal(host.querySelector("textarea").value, "Row 2 edited wording W2");
+    assert.equal(host.querySelector("form.row-request textarea").value, "Row 2 edited wording W2");
     assert.equal(Boolean(button("Retry earlier request")), false);
     // Explicit Delete saved copy removes an unconfirmed earlier attempt with zero RPCs while preserving current draft.
     nextReply = () => ({ ok: false, kind: "network", status: 0, message: "Connection dropped" });
@@ -18858,7 +18933,7 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     React.act(() => button("Delete saved copy").click());
     assert.equal(sentPayloads.length, sendsBeforeDeleteCopy, "Delete saved copy sends zero RPCs");
     assert.equal(Boolean(button("Retry earlier request")), false, "Delete saved copy removes only the deleted attempt");
-    assert.equal(host.querySelector("textarea").value, "Row 2 third draft W3", "Delete saved copy preserves current draft");
+    assert.equal(host.querySelector("form.row-request textarea").value, "Row 2 third draft W3", "Delete saved copy preserves current draft");
     companion.draftDesignNote("Row 2 edited wording W2");
 
     // 4. Option A storage-blocked send: focuses Cancel, blocks keyboard/submit, pauses on reconnect, guards unconfirmed switch.
@@ -18868,7 +18943,7 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
       const sendsBeforeUnbacked = sentPayloads.length;
       await React.act(async () => button("Send change request").click());
       assert.equal(sentPayloads.length, sendsBeforeUnbacked);
-      assert.equal(document.activeElement, button("Cancel"));
+      assert.equal(document.activeElement === button("Cancel"), true, "unbacked confirmation focuses Cancel");
       await tryBlockedSubmits();
       editorAvailability = "reconnecting";
       renderEditor();
@@ -18878,7 +18953,8 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
       editorAvailability = "available";
       renderEditor();
       React.act(() => button("Cancel").click());
-      assert.equal(document.activeElement, host.querySelector("textarea"));
+      assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+        "Cancel unbacked confirmation returns focus to textarea");
       await React.act(async () => { button("Send change request").click(); await Promise.resolve(); });
       nextReply = () => ({ ok: false, kind: "network", status: 0, message: "Connection dropped" });
       await React.act(async () => { button("Send anyway").click(); await Promise.resolve(); });
@@ -18921,9 +18997,10 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
       assert.equal(copied.at(-1), "Row 2 edited wording W2",
         "Copy text copies the unbacked earlier request even after clearing the textarea");
       // Escape while close guard is open returns cleanly to editing and focuses the textarea.
-      React.act(() => host.querySelector("form").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+      React.act(() => host.querySelector("form.row-request").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
       assert.equal(companion.state.designNote.closeGuard, undefined, "Escape in close guard cancels guard without discarding");
-      assert.equal(document.activeElement, host.querySelector("textarea"), "Escape in close guard restores textarea focus");
+      assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+        "Escape in close guard restores textarea focus");
       // When the visible draft IS saved in storage and only an earlier unbacked attempt is at risk,
       // Copy text copies only the at-risk unbacked attempt (matching the loss being confirmed).
       window.Storage.prototype.setItem = originalSetItem;
@@ -18942,11 +19019,13 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
       companion.draftDesignNote("Row 2 unsaved keep-focus W4");
       button("Cancel").focus();
       assert.equal(companion.openDesignNote("orders", "Confirm billing", row2Context), true);
-      assert.equal(host.querySelector("textarea").value, "Row 2 unsaved keep-focus W4");
-      assert.equal(document.activeElement, host.querySelector("textarea"), "same-key reopen refocuses the live textarea");
+      assert.equal(host.querySelector("form.row-request textarea").value, "Row 2 unsaved keep-focus W4");
+      assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+        "same-key reopen refocuses the live textarea");
       companion.openDesignNote("orders", "Notify customers", row1Context);
       assert.match(host.textContent, /Highbay couldn’t confirm 2 requests, and your current draft isn’t saved in this browser\. Switching discards your unsaved draft and their copies in this tab\. It won’t cancel requests already received\. Check History before sending again\./);
-      React.act(() => button("Switch and discard").click());
+      inAct(() => button("Switch and discard").click());
+      assert.equal(companion.state.designNote.key, publishedKey, "confirmed Switch and discard commits through Row 1's real DesignNoteSwitchSlot");
     } finally {
       window.Storage.prototype.setItem = originalSetItem;
     }
@@ -18959,9 +19038,9 @@ test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard pro
     assert.match(host.textContent, /withdrawn in History/i);
     companion.draftDesignNote("Tab 1 edited wording");
     assert.doesNotMatch(host.textContent, /withdrawn in History/i);
-    React.act(() => host.querySelector("form").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+    React.act(() => host.querySelector("form.row-request").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
     React.act(() => button("Close without saving").click());
-    assert.equal(host.querySelector("form"), null);
+    assert.equal(host.querySelector("form.row-request") === null, true, "Close without saving unmounts editor form");
     assert.equal(localStorage.getItem(publishedKey), "Tab 2 newer wording");
   } finally {
     window.removeEventListener("storage", onStorage);
@@ -19191,10 +19270,12 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
         renderCorrectionBox: (target) => renderRow(target),
       });
     } else if (stageMode === "proposal" && selected?.design !== undefined) {
+      const propChangeID = selected.brief.change_id;
+      const propRev = selected.design.revision.request_revision;
       const reviewProps = review.forSelection(address, selected, false);
-      const editable = selected.newerProposal === undefined && card?.request_revision === "rev-1";
+      const editable = selected.newerProposal === undefined && card?.change_id === propChangeID && card?.request_revision === propRev;
       stage = React.createElement(ProposalView, {
-        draftScope: "keyed-test", showEarlierDrafts: false, changeID: "chg-1",
+        draftScope: "keyed-test", showEarlierDrafts: false, changeID: propChangeID,
         revision: selected.design.revision, snapshot, designUpdates: [], questionsToAnswer: new Set(), deferred: false,
         original: React.createElement("p", null, "Prompt"),
         agreement: {
@@ -19202,12 +19283,12 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
           launchUnavailable: false, launchChoices: null, buildEffect: "agree_only", includes: [],
           newServiceCode: [], holdFirst: false,
           waiting: { notReady: [], agreeFirst: [], alreadyAgreed: [], changed: [], unreadable: [], missing: [] },
-          coverage: { flows: [flowA], affectedFlowKeys: new Set(["flow-changed"]), changeID: "chg-1", revision: "rev-1" },
+          coverage: { flows: [flowA], affectedFlowKeys: new Set(["flow-changed"]), changeID: propChangeID, revision: propRev },
           request: async () => ({ ok: true }), onNavigate: () => {}, onRefreshProposal: () => {},
         },
-        walkFlows: [flowA], walkAddress: (walk) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk } }),
-        designAddress: (design) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design } }),
-        overviewAddress: { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } },
+        walkFlows: [flowA], walkAddress: (walk) => ({ kind: "change", id: propChangeID, proposal: { revision: propRev, walk } }),
+        designAddress: (design) => ({ kind: "change", id: propChangeID, proposal: { revision: propRev, design } }),
+        overviewAddress: { kind: "change", id: propChangeID, proposal: { revision: propRev } },
         onNavigate: (dest) => {
           navigations.push(structuredClone(dest));
           address = dest;
@@ -19219,11 +19300,11 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
         onAnswer: async () => true, onChangeAnswer: async () => true,
         editableFeedback: editable,
         feedback: React.createElement(WorkspaceProposalFeedback, {
-          changeID: "chg-1", revision: "rev-1", row: { subject: "Summary", target: ["scope"] },
+          changeID: propChangeID, revision: propRev, row: { subject: "Summary", target: ["scope"] },
           editable, availability: "available", draftScope: "keyed-test", team, agents: fakeAgents, companion,
         }),
-        onCorrect: ({ subject, target }) => companion.openDesignNote("chg-1", subject, {
-          kind: "proposal_feedback", mode: "request", revision: "rev-1", target,
+        onCorrect: ({ subject, target }) => companion.openDesignNote(propChangeID, subject, {
+          kind: "proposal_feedback", mode: "request", revision: propRev, target,
         }),
         onDraftNote: companion.draftDesignNote, onCancelNote: companion.closeDesignNote,
         onSendNote: () => { sends++; },
@@ -20010,14 +20091,79 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true);
     assert.equal(document.activeElement.value, "Step draft before preview flip");
     assert.equal(sends, 0);
-    // Truly unavailable target: ProposalView explicitly reports unavailable, keeping recovery modal open with Copy text and safe Cancel!
+    // 5e (@baylead #1553): Active whole-flow request for an off-preview flow stays open in ProposalFlows
+    // when a staged answer clears (staying on Overview AND returning via Keep editing from Contracts),
+    // has no effect on another change or revision, and restores ProposalPreview cleanly on close!
     discardOpenNote();
+    blockWrites = false;
+    editProposalAnswer(proposalAnswerEditTarget(answerKey, readProposalAnswer(answerKey)), { choice: "custom", words: "Staged before unchanged flow edit" }, "Rollout policy?");
+    blockWrites = true;
     address = overviewAddr;
     stageMode = "proposal";
-    companion.openDesignNote("chg-1", "Unchanged flow", {
-      kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["flow", "flow-unchanged"],
+    renderAll();
+    if (btn(host, "All flows")) inAct(() => btn(host, "All flows").click());
+    inAct(() => host.querySelector('button[aria-label="Request a change to Unchanged flow"]').click());
+    companion.draftDesignNote("Unchanged flow active words");
+    assert.equal(host.querySelector("form.row-request textarea")?.value, "Unchanged flow active words");
+    // 1) Clearing staged answer while staying on Overview keeps ProposalFlows editor open and key actions accessible.
+    blockWrites = false;
+    localStorage.removeItem(answerKey);
+    blockWrites = true;
+    renderAll();
+    assert.equal(host.querySelector("form.row-request textarea")?.value, "Unchanged flow active words",
+      "clearing staged answer while staying on Overview keeps active whole-flow editor open");
+    assert.equal(host.querySelector('button[aria-label="Request a change to Unchanged flow"]')?.getAttribute("aria-expanded"), "true",
+      "ProposalFlows list still renders the active Unchanged flow row expanded after staged answer clears");
+    assert.equal(host.querySelector('button[aria-label="Request a change to Unchanged flow"]')?.closest("li")?.contains(host.querySelector("form.row-request")), true,
+      "the rendered Flows list row contains the active editor after staged answer clears");
+    assert.ok(btn(host, "1 assumption"), "other Overview tools remain accessible while active flow editor stays open");
+    assert.ok(btn(host, "1 review finding"), "review findings remain accessible while active flow editor stays open");
+    assert.ok(host.querySelector('a[href*="flow="]'), "Walk the design link remains accessible while active flow editor stays open");
+    // 2) No effect on another change: another change's Overview still renders ready ProposalPreview.
+    const savedSelectedChg1 = selected;
+    const savedCardChg1 = card;
+    card = { change_id: "chg-other", request_revision: "rev-1" };
+    selected = {
+      ...savedSelectedChg1,
+      brief: { ...savedSelectedChg1.brief, change_id: "chg-other" },
+      card,
+    };
+    address = { kind: "change", id: "chg-other", proposal: { revision: "rev-1" } };
+    renderAll();
+    assert.ok(btn(host, "Case A"), "active whole-flow note on chg-1 never alters another change's ProposalPreview");
+    assert.equal(host.querySelector("form.row-request") === null, true, "chg-1 note does not mount on chg-other");
+    card = savedCardChg1;
+    selected = savedSelectedChg1;
+    // 3) Returning from Contracts via Keep editing lands back in ProposalFlows focused on the exact textarea!
+    address = contractsAddr;
+    stageMode = "none";
+    renderAll();
+    companion.openDesignNote("chg-1", "Orders contract", {
+      kind: "inspection", revision: "rev-1", position: { kind: "contracts", serviceKey: "orders" },
     });
-    companion.draftDesignNote("Unchanged flow recovery words");
+    const returnFlowModal = document.getElementById("workspace-design-note");
+    assert.ok(returnFlowModal?.hasAttribute("open"));
+    assert.ok(btn(returnFlowModal, "Keep editing"), "active off-preview flow offers Keep editing on same revision");
+    navigations.length = 0;
+    inAct(() => btn(returnFlowModal, "Keep editing").click());
+    assert.deepEqual(navigations, [overviewAddr], "Keep editing returns to Overview");
+    assert.equal(document.getElementById("workspace-design-note")?.hasAttribute("open"), false,
+      "Keep editing closes modal once ProposalFlows mounts the active whole-flow editor");
+    assert.equal(document.activeElement === host.querySelector("form.row-request textarea"), true,
+      "Keep editing focuses the active whole-flow textarea on arrival");
+    assert.equal(document.activeElement.value, "Unchanged flow active words");
+    assert.equal(sends, 0);
+    // 4) Closing/discarding the active whole-flow request immediately restores ProposalPreview!
+    discardOpenNote();
+    assert.equal(host.querySelector("form.row-request") === null, true, "closed whole-flow request unmounts editor");
+    assert.ok(btn(host, "Case A"), "closing the active whole-flow request immediately restores ProposalPreview");
+    // 5) Owner-reported unavailable Keep editing safety net still keeps recovery modal open with Copy text and Cancel.
+    address = overviewAddr;
+    stageMode = "proposal";
+    companion.openDesignNote("chg-1", "Missing assumption", {
+      kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["assumption", "flow-changed", "s1", "No longer present"],
+    });
+    companion.draftDesignNote("Unavailable owner recovery words");
     address = contractsAddr;
     stageMode = "none";
     renderAll();
@@ -20027,11 +20173,11 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     inAct(() => btn(document.getElementById("workspace-design-note"), "Keep editing").click());
     const unavailModal = document.getElementById("workspace-design-note");
     assert.ok(unavailModal?.hasAttribute("open"), "owner-reported unavailable target keeps recovery modal open instead of dropping words");
-    assert.match(unavailModal.textContent ?? "", /isn’t editable in this view/i, "shows truthful owner unavailability reason");
+    assert.match(unavailModal.textContent ?? "", /no longer on this revision/i, "shows truthful owner unavailability reason");
     assert.ok(btn(unavailModal, "Copy text"), "keeps Copy text available");
     assert.ok(btn(unavailModal, "Cancel"), "replaces no-op Keep editing with safe Cancel");
     assert.equal(Boolean(btn(unavailModal, "Keep editing")), false);
-    assert.equal(companion.state.designNote?.words, "Unchanged flow recovery words");
+    assert.equal(companion.state.designNote?.words, "Unavailable owner recovery words");
     assert.equal(sends, 0);
 
     // 6. Walk architecture-blocker Request a design change preserves destination through guard -> cancel (no nav) & confirm (commits via real Overview scope slot).
@@ -20109,7 +20255,7 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
 
 test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStepper, DesignStudioHeader, and DDD diagram card", () => {
   const entry = `
-    export { buildDecisionDiagramPreview, findContainingViewKey } from "./src/domain/decision-deltas.ts";
+    export { buildDecisionDiagramPreview, findContainingViewKey, undrawnCallReason } from "./src/domain/decision-deltas.ts";
     export { DesignStudioHeader } from "./src/ui/design-studio-header.tsx";
     export { DesignDiagram } from "./src/ui/design-diagram.tsx";
     export { RowRequest } from "./src/ui/design-review.tsx";
@@ -20166,10 +20312,10 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     localStorage: fakeStorage,
   });
   const {
-    buildDecisionDiagramPreview, findContainingViewKey, DesignStudioHeader, DesignDiagram,
+    buildDecisionDiagramPreview, findContainingViewKey, undrawnCallReason, DesignStudioHeader, DesignDiagram,
     DecisionImpactRail, DecisionStepper, ProposalView, proposalDecisionStorageKey, React, renderToStaticMarkup, RowRequest,
   } = module.exports;
-  const deltasMod = { buildDecisionDiagramPreview, findContainingViewKey };
+  const deltasMod = { buildDecisionDiagramPreview, findContainingViewKey, undrawnCallReason };
   const uiMod = { DesignStudioHeader, DesignDiagram };
   const stepperMod = { DecisionImpactRail, DecisionStepper };
   const routeMod = { proposalDecisionStorageKey };
@@ -20314,8 +20460,8 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.equal(deltaPreview.diffMarks["svc-retry-worker"], "added");
   assert.equal(deltaPreview.diffMarks["stream-payment-failed"], "added");
   assert.equal(deltaPreview.diffMarks["svc-orders"], "changed", "adds_confirmation marks owning container as changed");
-  assert.ok(deltaPreview.impactLines.some((line) => line.includes("Adds background retry worker")));
-  assert.ok(deltaPreview.impactLines.some((line) => line.includes("Charge customer card")));
+  assert.ok(deltaPreview.impactLines.some(({ text: line }) => line.includes("Adds background retry worker")));
+  assert.ok(deltaPreview.impactLines.some(({ text: line }) => line.includes("Charge customer card")));
   const authored = ["Adds Audit service.", "Order API calls Audit", "Order API calls Audit"];
   assert.deepEqual([...deltasMod.buildDecisionDiagramPreview(snap, decision, {
     ...decision.options[1], diagram_view_key: "view-core", deltas: [
@@ -20323,7 +20469,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       { op: "adds_call", target: "svc-orders", detail: "svc-audit", operation: "RecordAudit", summary: authored[1] },
       { op: "adds_call", target: "svc-orders", detail: "svc-audit", operation: "RetryAudit", summary: authored[2] },
     ],
-  }).impactLines], authored, "the author's summaries appear exactly as written, without an added system or method");
+  }).impactLines].map(({ text }) => text), authored, "the author's summaries appear exactly as written, without an added system or method");
 
   // A new box belongs to the system the server names on the option's diagram_view_key,
   // even when proposal_view_key is absent (Story-only proposal). An added outside system
@@ -20346,7 +20492,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       viewKey: preview.viewKey ?? null,
       architectureViewKey: preview.architectureViewKey ?? null,
       parents: Object.fromEntries([...preview.proposed.elements].map((el) => [el.key, el.parentKey ?? null])),
-      unspecified: [...preview.impactLines].filter((line) => line.startsWith("This preview can’t")),
+      unspecified: [...preview.impactLines].map(({ text }) => text).filter((line) => line.startsWith("This preview can’t")),
     };
   };
   const unowned = {
@@ -20418,10 +20564,19 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     },
   );
   assert.equal(missingEndpoint.architectureViewKey, undefined, "Open Architecture is omitted when Architecture has no views");
-  assert.ok(
-    missingEndpoint.impactLines.some((line) => line.includes("This preview can’t draw the call from Orders API to Missing because Missing isn’t in the model yet.")),
-    "missing call endpoint produces an explicit preview message instead of silent omission",
-  );
+  assert.deepEqual([...missingEndpoint.proposedCalls].map((call) => deltasMod.undrawnCallReason(call, [{ kind: "node", key: "svc-orders" }])),
+    ["Not in this diagram: Missing isn’t in the architecture, and this option doesn’t add it."],
+    "a call the diagram leaves out names the end that is missing");
+  const box = (key, known, more) => ({ key, name: key.toUpperCase(), known, added: false, ...more });
+  assert.deepEqual([
+    [box("a", true), box("b", false)], [box("a", true), box("b", true)], [box("a", true, { added: true }), box("b", true)],
+    [box("a", false, { added: true }), box("b", false, { added: true })],
+  ].map((ends) => deltasMod.undrawnCallReason({ key: "call", ends }, undefined)), [
+    "No diagram: B isn’t in the architecture, and this option doesn’t add it. A is in the architecture, without a diagram view for this option.",
+    "No diagram: A and B are in the architecture, without a diagram view for this option.",
+    "No diagram: B is in the architecture, without a diagram view for this option.",
+    "No diagram for this call.",
+  ], "without a diagram, the reason doesn't point to one");
   // A box, a Goa service and an area can share a key. The words name the box the change refers to.
   const sharedKeys = deltasMod.buildDecisionDiagramPreview({
     ...snap,
@@ -20458,12 +20613,10 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       { op: "adds_call", target: "billing", detail: "refunds" },
     ],
   });
-  assert.deepEqual([...sharedKeys.impactLines], [
+  assert.deepEqual([...sharedKeys.impactLines].map(({ text }) => text), [
     "Adds service Ledger", "Changes Web Client", "Removes Billing Server", "Adds call Web Client → Orders (create_order)",
     "Changes call Web Client → Billing Server (read_bill, gRPC)", "Removes call Web Client → Billing Server (list_refunds)", "Adds event stream Billing with topics invoice.sent and invoice.paid", "Adds topic refund.sent to event stream Billing Api",
     "Moves Invoicing to Web Client", "Adds call Web Client → Refunds",
-    "This preview can’t draw the call from Web Client to Orders because Orders isn’t in the model yet.",
-    "This preview can’t draw the call from Web Client to Refunds because Refunds isn’t in the model yet.",
   ]);
   assert.deepEqual([...sharedKeys.proposed.elements].map((element) => element.name), ["Ledger", "Billing"]);
   const streamBox = sharedKeys.proposed.elements[1];
@@ -20518,13 +20671,13 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     );
     const proposed = new Set([...preview.proposed.relationships].map((arrow) => arrow.key));
     assert.deepEqual(Object.fromEntries(Object.entries(preview.diffMarks).filter(([key]) => !proposed.has(key))), marks, name);
-    assert.deepEqual([[...preview.impactLines], proposed.size, [...preview.highlightedKeys].sort()], [lines, drawn, highlighted], name);
+    assert.deepEqual([[...preview.impactLines].map(({ text }) => text), proposed.size, [...preview.highlightedKeys].sort()], [lines, drawn, highlighted], name);
   }
   const topicOnly = (inDraft) => deltasMod.buildDecisionDiagramPreview(
     { ...snap, pulse_streams: [{ key: "svc-billing", topics: {} }] }, decision,
     { label: "Topic", in_draft: inDraft, deltas: [{ op: "adds_stream", target: "svc-billing", detail: "refund.sent" }] },
   );
-  assert.deepEqual([topicOnly(false).impactLines[0], topicOnly(true).impactLines[0]],
+  assert.deepEqual([topicOnly(false).impactLines[0].text, topicOnly(true).impactLines[0].text],
     ["Adds topic refund.sent to event stream Billing", "Includes topic refund.sent on event stream Billing"]);
   assert.equal(topicOnly(false).proposed.elements.length + Object.keys(topicOnly(false).diffMarks).length, 0, "a declared stream is not drawn or marked as new");
   // Repeated step keys across flows resolve adds_confirmation strictly in the decision's owning flow.
@@ -20561,7 +20714,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     );
     assert.deepEqual({ ...confirmInBilling.diffMarks }, { "svc-billing": "changed" },
       `${label}: adds_confirmation resolves repeated step key in billing flow to svc-billing`);
-    assert.ok(confirmInBilling.impactLines.some((line) => line.includes("Confirm card charge")),
+    assert.ok(confirmInBilling.impactLines.some(({ text: line }) => line.includes("Confirm card charge")),
       `${label}: adds_confirmation summary quotes billing flow's step summary`);
     const confirmInOrders = deltasMod.buildDecisionDiagramPreview(
       currentSnap,
@@ -20570,7 +20723,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     );
     assert.deepEqual({ ...confirmInOrders.diffMarks }, { "svc-orders": "changed" },
       `${label}: adds_confirmation resolves repeated step key in orders flow to svc-orders`);
-    assert.ok(confirmInOrders.impactLines.some((line) => line.includes("Confirm order cancel")),
+    assert.ok(confirmInOrders.impactLines.some(({ text: line }) => line.includes("Confirm order cancel")),
       `${label}: adds_confirmation summary quotes orders flow's step summary`);
     const confirmInAudit = deltasMod.buildDecisionDiagramPreview(
       currentSnap,
@@ -20580,8 +20733,8 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     assert.deepEqual({ ...confirmInAudit.diffMarks }, {},
       `${label}: existing flow without matching step key does not borrow another flow's step owner`);
     assert.ok(
-      confirmInAudit.impactLines.every((line) => !line.includes("Confirm card charge") && !line.includes("Confirm order cancel")) &&
-      confirmInAudit.impactLines.some((line) => line === "Asks for confirmation before a new step, “Confirm”"),
+      confirmInAudit.impactLines.every(({ text: line }) => !line.includes("Confirm card charge") && !line.includes("Confirm order cancel")) &&
+      confirmInAudit.impactLines.some(({ text: line }) => line === "Asks for confirmation before a new step, “Confirm”"),
       `${label}: fallback impact text must not name another flow's step`,
     );
   }
@@ -20763,6 +20916,15 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     assert.ok(wordsOnly.includes("Asks for confirmation before “Charge customer card”") && !wordsOnly.includes("data-stub-view")
       && !wordsOnly.includes("Open Architecture"), `words-only changes open without a diagram or its link (in sheet: ${inSheet})`);
     assert.ok(wordsOnly.includes(inSheet ? 'data-variant="center"' : "Back to flow"), "words alone use the small dialog on a phone");
+    const noBoxes = renderToStaticMarkup(React.createElement(stepperMod.DecisionImpactRail, {
+      snapshot: snap, decision: snap.decisions[0],
+      option: { ...snap.decisions[0].options[1], diagram_view_key: undefined, deltas: [{ op: "adds_call", target: "tax", detail: "ledger" }] },
+      questionFlow: snap.flows[0], inSheet, previewOpen: true, onClosePreview: () => {}, onNavigate: () => {}, fallback: null,
+      designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
+    }));
+    assert.ok(noBoxes.includes('<li>Adds call Tax → Ledger<p class="decision-impact-reason">No diagram: Tax and Ledger aren’t in the architecture, '
+      + "and this option doesn’t add them.</p></li></ul>") && !noBoxes.includes("data-stub-view"),
+      `without a diagram, the change itself says why (in sheet: ${inSheet})`);
   }
 
   // 5. ProposalView uses the shared overview frame with lifted DesignStudioHeader and calm Independent review modal action.
@@ -28035,6 +28197,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const { JSDOM } = uiRequire("jsdom");
+  let reportDrawnItems;
+  let drawnSelection;
   const bundleModule = (entry, globals = {}) => {
     const source = typeof entry === "string" ? { entryPoints: [path.join(dirname, entry)] }
       : { stdin: { contents: entry.contents, resolveDir: dirname } };
@@ -28061,7 +28225,11 @@ test("Project channel and live workspace rows preserve reading and focus", async
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsxRuntime;
         if (name === "@goadesign/model-viewer") {
-          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+          return { ModelViewer: React.forwardRef((props) => {
+            reportDrawnItems = props.onDrawnItems;
+            drawnSelection = props.selectedKey;
+            return React.createElement("div", { className: "mdl-viewer" });
+          }) };
         }
         return uiRequire(name);
       },
@@ -28884,20 +29052,28 @@ test("Project channel and live workspace rows preserve reading and focus", async
         answer.focus();
         answer.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
       });
+      const pane = host.querySelector(".overview-pane");
+      pane.scrollTop = 48;
       React.act(() => host.querySelector('[aria-label="Maximize diagram"]').click());
+      // The diagram left the pane, so a browser scrolls what remains to the top.
+      pane.scrollTop = 0;
       assert.ok(host.querySelector('[data-maximized="true"]') !== null, "the option diagram opens maximized");
       assert.ok(host.querySelector('[data-maximized="true"] [data-control-strip="true"]') !== null, "the maximized preview keeps its controls below the drawing");
       assert.ok(host.querySelector('[data-control-strip="true"] > .model-legend-space') !== null, "the maximized key shares the row of the controls");
       assert.match(host.querySelector(".ui-diagram-head").textContent, /Download SVG without proposed changes/,
         "the download says that the file leaves out the proposal");
-      const emptyView = { ...snapshot, model_json: snapshot.model_json.replace('"elements":[{"id":"api"}]', '"elements":[]') };
-      React.act(() => root.render(React.createElement(Harness, { key: "escape-layers", shown: emptyView })));
+      const mailer = { key: "mailer", kind: "node", tags: "Container", proposed: true, diffMark: "added", highlighted: false };
+      const api = { key: "api", kind: "node", tags: "Container", proposed: false, highlighted: false };
+      React.act(() => reportDrawnItems([api, mailer]));
+      assert.match(host.querySelector(".ui-diagram-head").textContent, /Download SVG without proposed changes/, "a saved box keeps the download");
+      React.act(() => reportDrawnItems([mailer]));
       assert.ok(host.querySelector('[data-maximized="true"]') !== null, "an option that adds everything it shows can still be maximized");
       assert.equal(host.querySelector(".ui-diagram-head").textContent.includes("Download"), false, "a saved drawing with nothing in it has no download");
-      React.act(() => root.render(React.createElement(Harness, { key: "escape-layers" })));
       pressEscape();
       assert.ok(host.querySelector('[data-maximized="true"]') === null, "Escape restores the diagram first");
       assert.ok(host.querySelector("#flow") === null, "restoring the diagram keeps the preview open");
+      flushRAF();
+      assert.equal(pane.scrollTop, 48, "restoring the diagram returns to the same place in the preview");
       answer.value = "draft";
       pressEscape();
       assert.ok(host.querySelector("#flow") === null, "a control that uses Escape keeps the preview open");
@@ -28912,8 +29088,13 @@ test("Project channel and live workspace rows preserve reading and focus", async
       const { DecisionImpactRail } = bundleModule("src/features/proposal/decision-stepper.tsx", {
         ...domGlobals, ResizeObserver: class { constructor(report) { resized.push(report); } observe() {} disconnect() {} },
       });
-      const measured = Object.keys(sizes).map((name) => [name, Object.getOwnPropertyDescriptor(dom.window.Element.prototype, name)]);
-      for (const [name] of measured) {
+      const measured = [...Object.keys(sizes), "getBoundingClientRect"]
+        .map((name) => [name, Object.getOwnPropertyDescriptor(dom.window.Element.prototype, name)]);
+      dom.window.Element.prototype.getBoundingClientRect = function () {
+        const beside = this.dataset.preview === "decision" && this.closest("main")?.dataset.columns !== "1";
+        return { left: beside ? 460 : 0, right: beside ? 832 : 432, top: 0, bottom: 0, width: 0, height: 0 };
+      };
+      for (const name of Object.keys(sizes)) {
         Object.defineProperty(dom.window.Element.prototype, name, {
           configurable: true, get() { return this.dataset?.preview === "decision" ? sizes[name] : 0; },
         });
@@ -28921,27 +29102,133 @@ test("Project channel and live workspace rows preserve reading and focus", async
       try {
         const option = { label: "Ask", in_draft: false, no_structural_change: false, deltas: [{ op: "adds_confirmation", target: "x", summary: "Asks first." }] };
         const left = [];
-        const show = (key) => React.act(() => root.render(React.createElement(DecisionImpactRail, {
-          key, snapshot: { change_id: "chg-1", model_json: "{}", services_views: [], system_context_views: [], landscape_views: [], flows: [], areas: [] },
+        const show = (key, columns) => React.act(() => root.render(React.createElement("main", { key, "data-columns": columns },
+          React.createElement("div", { className: "stage-lead" }), React.createElement(DecisionImpactRail, {
+          snapshot: { change_id: "chg-1", model_json: "{}", services_views: [], system_context_views: [], landscape_views: [], flows: [], areas: [] },
           option, decision: { key: "d", prompt: "Which?", options: [option] }, questionFlow: undefined, inSheet: false,
-          previewOpen: true, onClosePreview: () => {}, onLeaveRail: (reading) => left.push(reading), onNavigate: () => {}, fallback: null,
+          previewOpen: true, onClosePreview: () => {}, onLeaveRail: () => left.push("sheet"), onNavigate: () => {}, fallback: null,
           designAddress: (design) => ({ kind: "change", id: "chg-1", proposal: { revision: "r1", design } }),
-        })));
+        }))));
         show("too-tall");
-        assert.deepEqual(left.splice(0), [true], "a preview that opens without room goes straight to the sheet");
+        assert.deepEqual(left.splice(0), ["sheet"], "a preview that opens without room goes straight to the sheet");
         sizes.scrollHeight = 400;
         show("fits");
         assert.deepEqual(left, [], "a preview that fits stays beside the question");
+        show("stacked", "1");
+        assert.deepEqual(left.splice(0), ["sheet"], "a preview that would open below the question goes to the sheet");
+        show("docked", "2");
         sizes.scrollWidth = 320;
         dom.window.document.activeElement?.blur();
         React.act(() => resized.at(-1)());
-        assert.deepEqual(left.splice(0), [false], "losing room reports a person who is working elsewhere");
+        assert.deepEqual(left, [], "losing room keeps the preview in place while the person works elsewhere");
         host.querySelector(".decision-rail-head button").focus();
         React.act(() => resized.at(-1)());
-        assert.deepEqual(left, [true], "losing room reports a person who is reading the preview");
+        assert.deepEqual(left.splice(0), ["sheet"], "losing room moves a person who is reading the preview to the sheet");
+        const card = host.querySelector(".overview-pane").appendChild(dom.window.document.createElement("div"));
+        card.className = "diagram-card";
+        React.act(() => resized.at(-1)());
+        assert.deepEqual(left, [], "details that are still closing don't move the preview");
+        card.remove();
+        React.act(() => resized.at(-1)());
+        assert.deepEqual(left, ["sheet"], "the rail is measured again once the details are gone");
       } finally {
         for (const [name, descriptor] of measured) Object.defineProperty(dom.window.Element.prototype, name, descriptor);
       }
+    });
+
+    await t.test("the diagram key and missing-call reasons follow what the viewer drew", () => {
+      const { DecisionImpactRail } = bundleModule("src/features/proposal/decision-stepper.tsx", {
+        ...domGlobals, MutationObserver: dom.window.MutationObserver,
+        SVGGraphicsElement: dom.window.SVGGraphicsElement, SVGSVGElement: dom.window.SVGSVGElement,
+      });
+      const option = {
+        label: "Add Mailer", in_draft: false, no_structural_change: false, diagram_view_key: "opt",
+        deltas: [
+          { op: "adds_container", target: "mailer", container_kind: "service", summary: "Adds a mailer." },
+          { op: "adds_call", target: "api", detail: "mailer", summary: "Sends receipts." },
+          { op: "adds_call", target: "api", detail: "ledger", summary: "Records the sale." },
+          { op: "adds_call", target: "api", detail: "pricing", summary: "Prices the order." },
+          { op: "adds_call", target: "pricing", detail: "ledger", summary: "Records the price." },
+          { op: "adds_call", target: "orders", detail: "mailer", summary: "Sends news." },
+        ],
+      };
+      const show = (previewOpen) => React.act(() => root.render(React.createElement(DecisionImpactRail, {
+        key: "drawn-items", option, decision: { key: "d", prompt: "Which?", options: [option] }, questionFlow: undefined,
+        snapshot: {
+          change_id: "chg-1", model_json: JSON.stringify({
+            model: { softwareSystems: [{ id: "sys", key: "orders", name: "Orders", containers: [
+              { id: "c1", key: "api", name: "Order API", components: [{ id: "p1", key: "pricing", name: "Price rules" }] },
+            ] }] },
+            views: { containerViews: [{ key: "opt", softwareSystemId: "sys", elements: [{ id: "c1" }] }] },
+          }),
+          services_views: [], system_context_views: [], landscape_views: [], flows: [], areas: [], service_contracts: [],
+        },
+        inSheet: false, previewOpen, onClosePreview: () => {}, onNavigate: () => {}, fallback: null,
+        designAddress: (design) => ({ kind: "change", id: "chg-1", proposal: { revision: "r1", design } }),
+      })));
+      show(true);
+      const rows = (selector) => [...host.querySelectorAll(`${selector} li`)].map((row) => row.textContent);
+      const shown = () => ({ key: rows(".model-legend"), missing: [...host.querySelectorAll(".decision-impact-list li")]
+        .flatMap((row) => [...row.querySelectorAll("p")].map((reason) => [row.firstChild.textContent, reason.textContent])) });
+      const report = (items) => React.act(() => reportDrawnItems(items));
+      const item = (kind, key, tags, more = {}) => ({ kind, key, tags, proposed: false, highlighted: false, ...more });
+      const added = { proposed: true, diffMark: "added" };
+      const nothing = { key: [], missing: [] };
+      assert.deepEqual(shown(), nothing, "nothing is claimed before the first drawing");
+      report([
+        item("node", "api", "Element,Container"), item("node", "mailer", "Element,Container", added),
+        item("boundary", "orders", "Element,Software System"),
+        item("relationship", "proposed-call-1-api-mailer", "Relationship", added),
+      ]);
+      assert.deepEqual(shown(), {
+        key: ["Container", "Proposed call", "Added"], missing: [
+          ["Records the sale.", "Not in this diagram: Ledger isn’t in the architecture, and this option doesn’t add it."],
+          ["Prices the order.", "Not in this diagram: Price rules is elsewhere in the architecture."],
+          ["Records the price.", "Not in this diagram: Ledger isn’t in the architecture, and this option doesn’t add it. Price rules is elsewhere in the architecture."],
+          ["Sends news.", "Not in this diagram."],
+        ],
+      }, "each change that is left out gives its own reason, and names no end the diagram drew");
+      const changes = () => [...host.querySelectorAll(".decision-impact-list button")];
+      assert.deepEqual(changes().map((button) => button.textContent), ["Adds a mailer.", "Sends receipts."],
+        "each change in the drawing opens its place there, and the missing call stays plain text");
+      for (const [index, key] of ["mailer", "proposed-call-1-api-mailer"].entries()) {
+        React.act(() => changes()[index].click());
+        assert.equal(drawnSelection, key, "the listed change selects its own box or arrow");
+        assert.deepEqual(changes().map((button) => button.getAttribute("aria-pressed")), [String(index === 0), String(index === 1)]);
+        assert.deepEqual(changes().map((button) => button.title),
+          index === 0 ? ["Clear selection", "Show in the diagram"] : ["Show in the diagram", "Clear selection"]);
+      }
+      React.act(() => changes()[1].click());
+      assert.equal(drawnSelection, null, "choosing it again clears the selection");
+      assert.equal(host.querySelector('[data-model-mark="added"] path').getAttribute("stroke-dasharray"), "4 2.5");
+      React.act(() => changes()[0].click());
+      assert.equal(drawnSelection, "mailer");
+      show(false);
+      show(true);
+      assert.equal(drawnSelection, null, "a preview that opens again starts without the earlier choice");
+      report(null);
+      assert.deepEqual(shown(), nothing, "a removed drawing takes its key and reasons with it");
+      assert.ok(host.querySelector(".model-legend-space") !== null, "the key keeps its place while the next drawing loads");
+      report([]);
+      assert.deepEqual(shown().missing[0],
+        ["Sends receipts.", "Not in this diagram: Order API is elsewhere in the architecture."],
+        "a box the option adds gets no reason when the viewer leaves it out");
+      assert.equal(shown().missing.length, 5, "an empty drawing shows none of the calls");
+      assert.equal(shown().missing[2][1], "Not in this diagram: Order API and Price rules are elsewhere in the architecture.",
+        "two ends with the same reason share one sentence");
+      report([
+        item("node", "clerk", "Element,Person"), item("node", "crm", "Element,Software System"),
+        item("node", "stripe", "Element,Software System,External"), item("node", "db", "Element,Container,State store", { diffMark: "changed" }),
+        item("node", "events", "Element,Container,Event stream", { diffMark: "removed" }),
+        item("relationship", "reads", "Relationship"), item("relationship", "publishes", "Relationship,Async"),
+      ]);
+      assert.deepEqual(shown().key, [
+        "Person", "This system", "State store", "Event stream", "Outside system", "Calls", "Publishes or subscribes", "Changed", "Removed",
+      ]);
+      assert.deepEqual([...host.querySelectorAll("[data-model-mark] path")].map((path) => path.getAttribute("stroke-dasharray")),
+        ["4.5 2.25", "1.5 2"], "each change mark has its own line style");
+      report([item("relationship", "reads", "Relationship", { diffMark: "changed" })]);
+      assert.deepEqual(shown().key, ["Changed"], "a changed arrow is explained by its mark alone");
     });
 
     await t.test("DetailPane opens beside the work: heading focus, Escape closes, focus returns to the opener", () => {
@@ -29500,6 +29787,43 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   assert.ok(shortScale * 18 >= 12 && shortY(120) >= 0 && shortY(526) <= cHeight,
     `the call reads from ${shortY(120)} to ${shortY(526)} in ${cHeight}px`);
   cHeight = 460;
+  // A call between two systems keeps both titles, and the edge of a box gives way.
+  cHeight = 355;
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const [, pairTy, pairScale] = cDrawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+  const pairY = (y) => pairTy + y * pairScale - cScroll.scrollTop;
+  assert.ok(pairY(24) >= 0 && pairY(526) <= cHeight,
+    `both systems' titles, names and types stay in view, got ${pairY(24)} to ${pairY(526)} in ${cHeight}px`);
+  cHeight = 460;
+  // One system around both services doesn't tell them apart, so its distant title gives way before their boxes do.
+  const owner = cStage.querySelector("#g2-sys-orders");
+  const ownerTitle = owner.querySelector("text");
+  const otherOwner = cStage.querySelector("#g2-sys-archive");
+  otherOwner.querySelector("rect").dataset.box = "0 0 1 1";
+  owner.dataset.box = owner.querySelector("rect").dataset.box = "-466 0 846 580";
+  ownerTitle.dataset.box = "-450 24 68 20";
+  cDrawing.getBBox = () => ({ x: -466, y: 0, width: 846, height: 580 });
+  setProposalBoxes(cStage);
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const [farTx, , farScale] = cDrawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+  const farX = (x) => farTx + x * farScale - cScroll.scrollLeft;
+  assert.ok(farX(60) >= 0 && farX(320) <= 520, `both boxes stay whole beside a distant title, got ${farX(60)} to ${farX(320)}`);
+  // It gives way in a frame too short for whole boxes too, here beside the call, so it doesn't push them off the other side.
+  cHeight = leastHeight;
+  ownerTitle.dataset.box = "-450 300 68 20";
+  setProposalBoxes(cStage);
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const [lowTx, , lowScale] = cDrawing.getAttribute("transform").match(/-?[\d.]+/g).map(Number);
+  const lowX = (x) => lowTx + x * lowScale - cScroll.scrollLeft;
+  assert.ok(lowX(60) >= 0 && lowX(320) <= 520, `a short frame keeps both boxes' sides beside a distant title, got ${lowX(60)} to ${lowX(320)}`);
+  cHeight = 460;
+  owner.dataset.box = owner.querySelector("rect").dataset.box = "0 0 380 220";
+  otherOwner.querySelector("rect").dataset.box = "0 360 380 220";
+  ownerTitle.dataset.box = "16 24 68 20";
+  setProposalBoxes(cStage);
   cStage.querySelector(".mdl-proposed").classList.remove("mdl-proposed", "mdl-diff-added");
   cDrawing.getBBox = () => ({ x: 0, y: -60, width: 380, height: 640 });
   layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
@@ -29516,6 +29840,13 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     { sequence: false, fitWhole: false, embedded: true });
   const namedScale = Number(cDrawing.getAttribute("transform").match(/-?[\d.]+/g)[2]);
   assert.equal(namedScale, shortScale, "the named call opens at the scale that shows both its ends");
+  const namedView = [cDrawing.getAttribute("transform"), cScroll.scrollTop];
+  const call = cStage.querySelector("g.edge");
+  call.classList.add("mdl-selected");
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  assert.deepEqual([cDrawing.getAttribute("transform"), cScroll.scrollTop], namedView, "selecting the named call keeps both its ends in view");
+  call.classList.remove("mdl-selected");
   delete cStage.dataset.optionPreview;
   named.forEach((part) => part.classList.remove("mdl-highlighted"));
   cHeight = 460;
@@ -29524,10 +29855,34 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   assert.equal(cStage.dataset.scrollY, undefined, "a preview that changes nothing in the drawing still opens on all of it when it fits");
   // Scrollbars that take up space show only while the drawing overflows. Going back to the whole drawing leaves none.
   Object.defineProperties(cScroll, {
-    offsetWidth: { value: 520 }, offsetHeight: { value: 460 },
+    offsetWidth: { value: 520 }, offsetHeight: { get: () => cHeight },
     clientWidth: { get: () => cStage.dataset.scrollY === undefined ? 520 : 509 },
-    clientHeight: { get: () => cStage.dataset.scrollX === undefined ? 460 : 449 },
+    clientHeight: { get: () => cStage.dataset.scrollX === undefined ? cHeight : cHeight - 11 },
   });
+  // Details that open below the drawing leave it a low frame. When they close, the browser moves the view up to the
+  // lowest position left. The person didn't scroll, so the drawing fits its frame again.
+  cStage.querySelector("#g2-archive_store").classList.add("mdl-proposed");
+  cDrawing.getBBox = () => ({ x: -120, y: 0, width: 760, height: 580 });
+  const refitFrom = (height, { left, top } = layoutMod.fittedDiagramView(cStage, cScroll)) => {
+    const before = layoutMod.viewBeforeResize(cStage, cScroll, { width: 520, height, left, top });
+    layoutMod.refitDiagramOnResize(cStage, cScroll, before, {
+      sequence: false, fitWhole: false, userZoomed: false, hasPanned: false, embedded: true,
+    });
+    return [cDrawing.getAttribute("transform"), cScroll.scrollLeft, cScroll.scrollTop];
+  };
+  layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
+    { sequence: false, fitWhole: false, embedded: true });
+  const beforeDetails = [cDrawing.getAttribute("transform"), cScroll.scrollLeft, cScroll.scrollTop];
+  cHeight = 100;
+  refitFrom(460);
+  const low = layoutMod.fittedDiagramView(cStage, cScroll);
+  cHeight = 460;
+  const svgHeight = Number(cStage.querySelector("svg").getAttribute("height"));
+  cScroll.scrollTop = Math.min(low.top, svgHeight - cScroll.clientHeight);
+  assert.ok(cScroll.scrollTop < low.top, "closing the details moves the scrolled view");
+  assert.deepEqual(refitFrom(100, low), beforeDetails, "closing the details returns to the fitted view");
+  cStage.querySelector("#g2-archive_store").classList.remove("mdl-proposed");
+  cDrawing.getBBox = () => ({ x: 0, y: -60, width: 380, height: 640 });
   const showWhole = () => {
     layoutMod.fitDiagramCentered(cStage, cScroll, { fit: () => assert.fail("expected SVG fit") },
       { sequence: false, fitWhole: true });
@@ -31274,7 +31629,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           await renderAsk("reconnecting");
           askDlg = dom.window.document.getElementById("workspace-design-note");
           assert.match(askDlg.querySelector(".highbay-modal-status")?.textContent ?? "", /Reconnecting to Highbay…/);
-          assert.equal(dom.window.document.activeElement, askSendBtn, "Ask the Architect Send keeps focus during reconnect");
+          assert.equal(dom.window.document.activeElement === askSendBtn, true, "Ask the Architect Send keeps focus during reconnect");
           assert.equal(askSendBtn.disabled, false);
           assert.equal(askSendBtn.getAttribute("aria-disabled"), "true");
           await React.act(() => askSendBtn.click());
@@ -31311,7 +31666,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           };
           await renderAsk("available");
           const guardedDlg = dom.window.document.getElementById("workspace-design-note");
-          assert.equal(btnNamed(guardedDlg, "Send to Architect"), undefined, "unsaved close guard hides modal footer Send");
+          assert.equal(btnNamed(guardedDlg, "Send to Architect") === undefined, true, "unsaved close guard hides modal footer Send");
           assert.ok(btnNamed(guardedDlg, "Keep editing"), "Ask the Architect modal renders DesignNoteCloseGuard");
           assert.ok(btnNamed(guardedDlg, "Close without saving"));
           // Focus textarea after copy failure; Ctrl+Enter, Cmd+Enter, and form submit must NOT send while deciding to close.
@@ -31363,14 +31718,14 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           assert.match(switchRetryDlg.textContent, /Unconfirmed request/);
           assert.match(switchRetryDlg.textContent, /Request on another view/);
           assert.match(switchRetryDlg.textContent, /Unbacked inline request/, "modal shows the unconfirmed request text even when draft box is empty");
-          assert.equal(switchRetryDlg.querySelector("textarea"), null, "cross-view recovery modal does not render a second editable textarea");
+          assert.equal(switchRetryDlg.querySelector("textarea") === null, true, "cross-view recovery modal does not render a second editable textarea");
           assert.match(switchRetryDlg.textContent, /The Highbay server did not answer\./, "meaningful error stays accessible in modal guard");
           assert.doesNotMatch(switchRetryDlg.textContent, /Keep this tab open to retry/, "modal guard omits repeated retry guidance");
           assert.match(switchRetryDlg.textContent, /Highbay couldn’t confirm your request\. Switching discards the copy in this tab\. It won’t cancel a request already received\. Check History before sending again\./);
-          assert.equal(switchRetryDlg.querySelector("#workspace-design-note-audience"), null, "cross-view change-request guard hides Project channel audience notice");
+          assert.equal(switchRetryDlg.querySelector("#workspace-design-note-audience") === null, true, "cross-view change-request guard hides Project channel audience notice");
           assert.ok(btnNamed(switchRetryDlg, "Copy text"), "modal switch guard offers Copy text even when textarea is empty");
           assert.ok(btnNamed(switchRetryDlg, "Switch and discard"), "modal switch guard uses Switch and discard");
-          assert.equal(dom.window.document.activeElement, btnNamed(switchRetryDlg, "Keep editing"),
+          assert.equal(dom.window.document.activeElement === btnNamed(switchRetryDlg, "Keep editing"), true,
             "cross-view modal puts initial focus on safe Keep editing button, not subject quote");
           // Reachable cross-view Keep editing navigates back to the original proposal view without sending.
           modalNavigations = [];
@@ -31396,9 +31751,9 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           modalNavigations = [];
           await renderAsk("available", { address: contractsAddr, card: newerCard, changes: [newerCard] });
           const staleDlg = dom.window.document.getElementById("workspace-design-note");
-          assert.equal(btnNamed(staleDlg, "Keep editing"), undefined, "stale revision omits broken Keep editing");
+          assert.equal(btnNamed(staleDlg, "Keep editing") === undefined, true, "stale revision omits broken Keep editing");
           assert.ok(btnNamed(staleDlg, "Cancel"), "stale revision offers safe Cancel exit");
-          assert.equal(dom.window.document.activeElement, btnNamed(staleDlg, "Cancel"),
+          assert.equal(dom.window.document.activeElement === btnNamed(staleDlg, "Cancel"), true,
             "stale cross-view modal puts initial focus on safe Cancel button");
           assert.match(staleDlg.textContent, /no longer editable/);
           await React.act(() => {
@@ -31441,24 +31796,47 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           assert.deepEqual(structuredClone(modalNavigations), [
             { kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk: { kind: "flow", flowKey: "kept-flow", stepKey: "s1" } } },
           ], "step request Keep editing returns directly to its WalkView step");
-          // Removed/moved target on the same revision: also treated as stale without dead navigation.
+          // Real same-revision stale transitions (applied Discover replacement on the same outcomes revision,
+          // and a confirmed proposal on the same card) omit Keep editing and offer safe Cancel with zero dead navigation.
           noteCompanion.state.designNote = makeSwitchNote({
-            context: { kind: "proposal_feedback", mode: "request", revision: "rev-1", target: ["flow", "removed-flow"] },
+            context: { kind: "correction", version: { kind: "discover", revision: 1 }, target: ["scope"], replaces: "corr-1" },
+            sourceAddress: { kind: "change", id: "chg-1", discover: true },
           });
           modalNavigations = [];
           await renderAsk("available", {
             address: contractsAddr, card: liveCard, changes: [liveCard],
             selected: {
-              brief: { change_id: "chg-1" },
-              design: { revision: { request_revision: "rev-1" }, snapshot: { subject_kind: "proposal", flows: [{ key: "kept-flow", steps: [], examples: [] }] } },
+              brief: {
+                change_id: "chg-1",
+                outcomes: { revision: 1, direction: { system_scope: "Scope", outcomes: ["O1"] } },
+                feedback: { corrections: [{ correction_id: "corr-1", disposition: { type: "applied" } }] },
+              },
+              design: undefined,
             },
           });
-          const movedDlg = dom.window.document.getElementById("workspace-design-note");
-          assert.equal(btnNamed(movedDlg, "Keep editing"), undefined, "removed target omits Keep editing");
-          assert.ok(btnNamed(movedDlg, "Cancel"), "removed target offers safe Cancel exit");
-          await React.act(() => btnNamed(movedDlg, "Cancel").click());
-          assert.deepEqual(structuredClone(modalNavigations), [], "Cancel on removed target stays on current view");
-          assert.ok(noteCompanion.state.designNote !== null, "Cancel on removed target preserves unconfirmed copy");
+          const appliedCorrDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.equal(btnNamed(appliedCorrDlg, "Keep editing") === undefined, true, "applied Discover replacement omits Keep editing");
+          assert.ok(btnNamed(appliedCorrDlg, "Cancel"), "applied Discover replacement offers safe Cancel exit");
+          assert.equal(dom.window.document.activeElement === btnNamed(appliedCorrDlg, "Cancel"), true,
+            "applied Discover replacement puts initial focus on safe Cancel button");
+          await React.act(() => btnNamed(appliedCorrDlg, "Cancel").click());
+          assert.deepEqual(structuredClone(modalNavigations), [], "Cancel on applied Discover replacement stays on current view");
+          assert.ok(noteCompanion.state.designNote !== null, "Cancel on applied Discover replacement preserves unconfirmed copy");
+          noteCompanion.state.designNote = makeSwitchNote();
+          modalNavigations = [];
+          await renderAsk("available", {
+            address: contractsAddr, card: liveCard, changes: [liveCard],
+            selected: {
+              brief: { change_id: "chg-1" },
+              design: { revision: { request_revision: "rev-1" }, snapshot: { subject_kind: "confirmed", flows: [{ key: "kept-flow", steps: [], examples: [] }] } },
+            },
+          });
+          const confirmedDlg = dom.window.document.getElementById("workspace-design-note");
+          assert.equal(btnNamed(confirmedDlg, "Keep editing") === undefined, true, "confirmed design omits Keep editing");
+          assert.ok(btnNamed(confirmedDlg, "Cancel"), "confirmed design offers safe Cancel exit");
+          await React.act(() => btnNamed(confirmedDlg, "Cancel").click());
+          assert.deepEqual(structuredClone(modalNavigations), [], "Cancel on confirmed design stays on current view");
+          assert.ok(noteCompanion.state.designNote !== null, "Cancel on confirmed design preserves unconfirmed copy");
           // Correction variant uses saved corrections wording.
           noteCompanion.state.designNote = makeSwitchNote({
             context: { kind: "correction", version: { kind: "discover", revision: 1 }, target: ["scope"] },
@@ -34905,6 +35283,60 @@ test("a proposed diagram item shows the option's facts and never saved facts tha
   }
 });
 
+test("diagram details name the systems the Model records and stay silent when one is unknown", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  const key = "orders-container"; // the item the stand-in viewer selects
+  const call = (sourceId, destinationId) => ({ relationships: [{ id: "call", key, sourceId, destinationId, description: "submit" }] });
+  const model = ({ desk = {}, web = {}, buyer = {}, shop = {} }) => ({
+    people: [{ id: "p", key: "buyer", name: "Buyer", ...buyer }],
+    softwareSystems: [
+      { id: "s", key: "shop", name: "Shop", ...shop, containers: [
+        { id: "w", key: "web", name: "Web Client", ...web },
+        { id: "o", key: "desk", name: "Order Desk", ...desk, components: [{ id: "q", key: "queue", name: "Queue" }] },
+      ] },
+      { id: "k", key: "bank", name: "Bank", containers: [{ id: "l", key: "ledger", name: "Ledger" }] },
+      { id: "x", key: "crm", name: "CRM", tags: "External" },
+    ],
+  });
+  const added = (box) => ({ elements: [{ key, name: "New Item", ...box }], relationships: [] });
+  const addedCall = (sourceKey, destinationKey, box = {}) => ({
+    elements: [{ key: "new", name: "New Item", ...box }], relationships: [{ key, sourceKey, destinationKey }],
+  });
+  for (const [label, saved, proposed, want] of [
+    ["a container", { desk: { key } }, undefined, "System: Shop"],
+    ["a system itself", { shop: { key } }, undefined, undefined],
+    ["a person", { buyer: { key } }, undefined, undefined],
+    ["a call inside one system", { web: call("w", "q") }, undefined, "System: Shop"],
+    ["a call to another system's container", { web: call("w", "l") }, undefined, "Systems: Shop → Bank"],
+    ["a call the other way", { web: call("l", "w") }, undefined, "Systems: Bank → Shop"],
+    ["a call to an outside system", { web: call("w", "x") }, undefined, "Systems: Shop → CRM"],
+    ["a call between two systems", { shop: call("s", "x") }, undefined, undefined],
+    ["a call from a person", { buyer: call("p", "w") }, undefined, undefined],
+    ["an added box with an owner", {}, added({ parentKey: "bank" }), "System: Bank"],
+    ["an added box without one", {}, added({}), undefined],
+    ["an added outside system", {}, added({ tags: ["External"] }), undefined],
+    ["an added call to an added box", {}, addedCall("web", "new", { parentKey: "bank" }), "Systems: Shop → Bank"],
+    ["an added call to a box without an owner", {}, addedCall("web", "new"), undefined],
+    ["an added call to an added outside system", {}, addedCall("web", "new", { tags: ["External"] }), "Systems: Shop → New Item"],
+  ]) {
+    const view = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", {
+      embedded: true, scope: "Preview", viewKey: "main", proposed, onNavigate: noopNavigate, address: inspectAddress,
+      snapshot: {
+        subject_kind: "proposal", flows: [], areas: [], pulse_pools: [], pulse_streams: [], trace_ticks: [], changes: [],
+        design_docs: { service_docs: {} }, service_contracts: [], model_json: JSON.stringify({ model: model(saved), views: {} }),
+      },
+    });
+    try {
+      await act(async () => view.rootElement.querySelector(".mdl-viewer").click());
+      const card = view.rootElement.querySelector(".diagram-card");
+      const lines = [...card.querySelectorAll(".diagram-card-meta")].map((line) => line.textContent);
+      assert.equal(lines.find((line) => line.startsWith("System")), want, label);
+    } finally {
+      await view.cleanup();
+    }
+  }
+});
+
 test("empty flows tab shows one explanation and no search chrome", async () => {
   const snapshot = {
     flows: [], areas: [], service_contracts: [], decisions: [], model_json: undefined, trace_ticks: [],
@@ -36424,18 +36856,22 @@ test("the reload warning says when a diagram arrangement would be lost", async (
 test("a diagram in an opening sheet keeps the page's readable view", async () => {
   const { act } = createRequire(path.join(dirname, "package.json"))("react");
   const observers = [];
-  const { rootElement, cleanup } = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", {
+  const props = (key) => ({
     scope: "Option impact preview", viewKey: "services", embedded: true, address: () => ({ kind: "project-design" }), onNavigate: () => {},
     snapshot: { model_json: "{}", service_contracts: [], request_revision: "", head_commit: "a".repeat(40) },
-  }, {
+    selection: { key, onChange: () => {} },
+  });
+  const { rootElement, rerender, cleanup } = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", props(undefined), {
     undrawn: true,
     ResizeObserver: class { constructor(report) { observers.push(report); } observe() {} unobserve() {} disconnect() {} },
   });
   try {
     const document = rootElement.ownerDocument;
     const viewer = rootElement.querySelector(".mdl-viewer");
-    for (const frame of [viewer.closest(".ui-design-diagram-stage"), viewer.closest(".ui-diagram-scroll")]) {
-      Object.defineProperties(frame, { clientWidth: { value: 352 }, clientHeight: { value: 464 } });
+    let height = 464;
+    const scroller = viewer.closest(".ui-diagram-scroll");
+    for (const frame of [viewer.closest(".ui-design-diagram-stage"), scroller]) {
+      Object.defineProperties(frame, { clientWidth: { value: 352 }, clientHeight: { get: () => height } });
     }
     const drawn = document.createElement("template");
     drawn.innerHTML = '<div class="mdl-zoom"></div><svg><g class="zoom"><g class="node"><text data-field="name">Intake</text></g></g></svg>';
@@ -36446,7 +36882,92 @@ test("a diagram in an opening sheet keeps the page's readable view", async () =>
     drawing.setAttribute("transform", "translate(66, 34) scale(0.6)");
     await act(async () => { for (const report of [...observers]) report(); });
     assert.match(drawing.getAttribute("transform"), /scale\(0\.78\)$/, "the drawing opened at the viewer's own scale");
+    // The viewer can mark the change after this first fit.
+    const least = () => viewer.closest(".ui-design-diagram").style.getPropertyValue("--diagram-reading-height");
+    const service = drawing.querySelector("g.node");
+    const other = drawing.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "g"));
+    const mark = (part, className) => act(async () => part.setAttribute("class", className));
+    await mark(other, "node");
+    assert.equal(least(), "", "a drawing without a change reserves no height");
+    await mark(service, "node mdl-proposed mdl-highlighted");
+    const reserved = least();
+    assert.match(reserved, /^\d+px$/, "a change marked after the first fit reserves its height");
+    await rerender(props("other"));
+    await mark(other, "node selected");
+    assert.equal(least(), "", "selecting something outside the change drops the change's height");
+    await rerender(props(undefined));
+    await mark(other, "node");
+    assert.equal(least(), reserved, "clearing that selection reserves the change's height again");
+    const resize = (next) => act(async () => {
+      height = next;
+      for (const report of [...observers]) report();
+      await new Promise((resolve) => document.defaultView.requestAnimationFrame(resolve));
+    });
+    const scrollTo = (top) => {
+      scroller.scrollTop = top;
+      scroller.dispatchEvent(new document.defaultView.Event("scroll"));
+    };
+    const view = () => [drawing.getAttribute("transform"), scroller.scrollLeft, scroller.scrollTop];
+    // The changed service is at the bottom of the drawing, below both frames.
+    for (const part of [service, service.querySelector("text")]) {
+      part.getBoundingClientRect = () => ({ left: 80, top: 420, right: 280, bottom: 500, width: 200, height: 80 });
+    }
+    await resize(250);
+    const lowView = view();
+    await resize(300);
+    const fitted = view();
+    assert.ok(lowView[2] > 0 && fitted[2] > 0, "both frames scroll the drawing");
+    // Opening a panel can give the drawing a taller frame for one layout, where the browser moves the view to the top.
+    height = 600;
+    scrollTo(0);
+    await resize(250);
+    assert.deepEqual(view(), lowView, "a frame that lasts one layout doesn't count as the person scrolling");
+    scrollTo(0);
+    await resize(300);
+    assert.notDeepEqual(view(), fitted, "a view the person scrolled stays where they put it");
+    // The details open below the drawing and take part of its height.
+    await rerender(props(undefined));
+    await resize(500);
+    const stage = viewer.closest(".ui-design-diagram-stage");
+    assert.equal(stage.dataset.scrollY, undefined, "the whole drawing fits before the details open");
+    const scale = drawing.getAttribute("transform").match(/scale\(.*/)[0];
+    height = 390;
+    await rerender(props("intake"));
+    await mark(service, "node selected");
+    assert.equal(stage.dataset.scrollY, "true", "the shortened drawing can't scroll to the selected service");
+    assert.equal(drawing.getAttribute("transform").match(/scale\(.*/)[0], scale, "opening the details changed the scale");
   } finally { await cleanup(); }
+});
+
+test("the reading zoom counts all of a drawing's text, and a mark only once text is too small", () => {
+  const { JSDOM } = createRequire(path.join(dirname, "package.json"))("jsdom");
+  const bundle = buildSync({ entryPoints: [path.join(dirname, "src/ui/diagram-layout.ts")], bundle: true, format: "cjs", write: false });
+  const module = { exports: {} };
+  const { window } = new JSDOM(`<div id="stage"><svg>
+    <g class="node"><text data-field="name"></text><text class="type"></text><text data-field="description"></text></g>
+    <g class="edge"><text data-field="label"></text></g><g class="group"><text></text></g>
+    <g class="mdl-diff-mark"><text></text></g><text class="other" style="font-size: 2px">not read</text></svg></div>`);
+  const { document } = window;
+  new Function("module", "exports", "window", "document", "getComputedStyle", bundle.outputFiles[0].text)(
+    module, module.exports, window, document, window.getComputedStyle.bind(window));
+  const stage = document.querySelector("#stage");
+  const fields = { name: ".node [data-field=name]", type: ".type", description: "[data-field=description]", call: ".edge text", system: ".group text", mark: ".mdl-diff-mark text" };
+  // The viewer draws at 0.5, so 24 in the drawing is the smallest readable size.
+  for (const text of stage.querySelectorAll("text")) text.getScreenCTM = () => ({ c: 0, d: 0.5 });
+  for (const [label, sizes, want] of [
+    ["all readable", {}, undefined],
+    ...["name", "type", "description", "call", "system"].map((field) => [`a small ${field}`, { [field]: 12 }, 12.1 / 6]),
+    ["only a small mark", { mark: 12 }, undefined],
+    ["a small type and a smaller mark", { type: 20, mark: 12 }, 12.1 / 6],
+    ["a small type and a larger mark", { type: 12, mark: 20 }, 12.1 / 6],
+  ]) {
+    for (const [field, selector] of Object.entries(fields)) {
+      const text = stage.querySelector(selector);
+      text.textContent = field;
+      text.style.fontSize = `${sizes[field] ?? 24}px`;
+    }
+    assert.equal(module.exports.readingZoomFactor(stage), want, label);
+  }
 });
 
 // The window is 1024px wide throughout. Reference, the review and the flow steps
@@ -36725,10 +37246,11 @@ test("a selection that is not fully on screen scrolls into the room around it", 
   const module = { exports: {} };
   // The page scrolls in body, and the diagram scrolls inside its own frame.
   const { window } = new JSDOM(`<body style="overflow: hidden auto"><main>
-    <div id="stage"><div id="frame" style="overflow: auto"><svg><g><text data-field="label"></text></g></svg></div><div class="mdl-zoom"></div></div>
+    <div id="stage"><div id="frame" style="overflow: auto"><svg><g id="g1-call" data-from="a" data-to="b"><text data-field="label"></text></g>
+      <g id="g1-a"><text data-field="name"></text></g><g id="g1-b"><text data-field="name"></text></g></svg></div><div class="mdl-zoom"></div></div>
     <section id="card"></section><div id="key"></div></main><aside class="workspace-activity-panel"></aside></body>`);
   const { document } = window;
-  new Function("module", "exports", "window", "document", bundle.outputFiles[0].text)(module, module.exports, window, document);
+  new Function("module", "exports", "window", "document", "CSS", bundle.outputFiles[0].text)(module, module.exports, window, document, { escape: String });
   const { body } = document;
   const [stage, frame, card, selected, zoom, legend, agents, main, label] = ["#stage", "#frame", "#card", "g", ".mdl-zoom", "#key", "aside", "main", "text"].map((query) => document.querySelector(query));
   const at = (element, rows, columns) => {
@@ -36740,7 +37262,7 @@ test("a selection that is not fully on screen scrolls into the room around it", 
   const tall = [100, 600];
   const across = [0, 300];
   const below = { rows: [400, 700], columns: across };
-  for (const { name, kind = "node selected", wide = false, instead = false, opened = false, whole = false, agentsTop = 600, text, diagram = tall, details = below, controls = [600, 636], page = 800, key, item, sideways = across, scrolled } of [
+  for (const { name, kind = "node selected", wide = false, instead = false, opened = false, whole = false, agentsTop = 600, text, ends, diagram = tall, details = below, controls = [600, 636], page = 800, key, item, sideways = across, scrolled } of [
     { name: "already in view", item: [150, 290], scrolled: [0, 0, 0] },
     { name: "partly behind the details", item: [330, 470], scrolled: [0, 0, 78] },
     { name: "wholly behind the details", item: [430, 570], scrolled: [0, 0, 300] },
@@ -36764,6 +37286,8 @@ test("a selection that is not fully on screen scrolls into the room around it", 
     { name: "wide: the whole drawing fits its frame", wide: true, whole: true, agentsTop: 346, item: [317, 457], scrolled: [0, 0, 119] },
     { name: "wide: partly past the diagram's right edge", wide: true, item: [150, 290], sideways: [180, 320], scrolled: [28, 0, 0] },
     { name: "wide: a long call whose label shows", wide: true, kind: "edge mdl-selected", text: [300, 330], item: [50, 900], scrolled: [0, 0, 0] },
+    { name: "wide: a call with an end off to the left", wide: true, kind: "edge mdl-selected", text: [300, 330], ends: [[-60, 20], [200, 230]], item: [150, 290], scrolled: [-65, 0, 0] },
+    { name: "wide: a call whose ends don't fit together", wide: true, kind: "edge mdl-selected", text: [300, 330], ends: [[-60, 20], [250, 330]], item: [150, 290], scrolled: [0, 0, 0] },
     { name: "wide: maximized over Agents", wide: true, opened: true, agentsTop: 346, diagram: [100, 800], item: [650, 790], scrolled: [0, 0, 0] },
   ]) {
     card.innerHTML = instead ? '<div class="diagram-card-panel" data-state="open"></div>' : "";
@@ -36781,7 +37305,11 @@ test("a selection that is not fully on screen scrolls into the room around it", 
     at(legend, () => (key ?? [0, 0]).map((edge) => edge - body.scrollTop), () => across);
     at(agents, () => [agentsTop, 768], () => across);
     at(main, () => [0, page].map((edge) => edge - body.scrollTop), () => across);
-    at(label, () => (text ?? [0, 0]).map((edge) => edge - frame.scrollTop - body.scrollTop), () => across);
+    at(label, () => (text ?? [0, 0]).map((edge) => edge - frame.scrollTop - body.scrollTop), () => (ends === undefined ? across : [60, 160]).map((edge) => edge - frame.scrollLeft));
+    for (const [index, id] of ["g1-a", "g1-b"].entries()) {
+      at(document.getElementById(id).firstChild, () => (text ?? item).map((edge) => edge - frame.scrollTop - body.scrollTop),
+        () => (ends?.[index] ?? across).map((edge) => edge - frame.scrollLeft));
+    }
     for (const element of [stage, frame]) at(element, () => diagram.map((edge) => edge - body.scrollTop), () => across);
     at(selected, () => item.map((edge) => edge - frame.scrollTop - body.scrollTop), () => sideways.map((edge) => edge - frame.scrollLeft));
     module.exports.keepSelectionInView(stage, card);

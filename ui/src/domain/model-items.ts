@@ -9,8 +9,16 @@ const MODEL_ITEM_KINDS = {
   relationships: "Relationship",
 };
 
+// ModelItem is one item of the Model document. system is the software system it
+// sits in: a system is its own, and a person has none.
+export interface ModelItem {
+  readonly item: Record<string, unknown>;
+  readonly baseKind: string;
+  readonly system?: Record<string, unknown>;
+}
+
 // modelItems walks the items in the same Model document the diagram viewer reads.
-export function modelItems(json: string): { item: Record<string, unknown>; baseKind: string }[] {
+export function modelItems(json: string): ModelItem[] {
   let design: unknown;
   try {
     design = JSON.parse(json);
@@ -18,18 +26,20 @@ export function modelItems(json: string): { item: Record<string, unknown>; baseK
     return [];
   }
   if (!isRecord(design) || !isRecord(design.model)) return [];
-  const pending: { item: Record<string, unknown>; baseKind: string }[] = [{ item: design.model, baseKind: "Item" }];
-  const all: typeof pending = [];
+  const pending: ModelItem[] = [{ item: design.model, baseKind: "Item" }];
+  const all: ModelItem[] = [];
   while (pending.length > 0) {
     const entry = pending.pop();
     if (entry === undefined) break;
-    const { item, baseKind } = entry;
+    const { item } = entry;
     all.push(entry);
     for (const [collection, kind] of Object.entries(MODEL_ITEM_KINDS)) {
       const records = item[collection];
       if (Array.isArray(records)) {
         for (const record of records) {
-          if (isRecord(record)) pending.push({ item: record, baseKind: kind });
+          if (isRecord(record)) {
+            pending.push({ item: record, baseKind: kind, system: kind === "System" ? record : entry.system });
+          }
         }
       }
     }

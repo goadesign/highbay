@@ -374,8 +374,9 @@ jobs:
         # TestRealBrowserEndsWithItsTest invokes its child-only helper itself.
         run: |
           go test -race -count=1 -timeout 5m -json -tags browser \
-            -run '^Test(.*InARealBrowser|RealBrowserEndsWithItsTest)$' ./internal/project ./internal/controlplane </dev/null \
-              | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
+            -run '^Test(.*InARealBrowser|RealBrowserEndsWithItsTest)$' \
+            ./internal/project ./internal/controlplane ./internal/testbrowser </dev/null \
+              | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go" TestRealBrowserEndsWithItsTest
 
   ux-scenarios:
     name: Full / ux-scenarios (${{ matrix.group }})

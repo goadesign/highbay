@@ -1,6 +1,6 @@
 // The current design question and a separate preview of each option’s effects.
-import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { buildDecisionDiagramPreview, undrawnCallReason } from "../../domain/decision-deltas";
 import { decisionRemovalLabel, exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { sentenceEnd } from "../../domain/roles";
@@ -10,7 +10,7 @@ import type {
   StudioFlow, StudioSnapshot, RevisionDecision, RevisionOption,
 } from "../../types";
 import {
-  Badge, Button, DesignDiagram, FlowTimeline, Icon, ModalDialog, QuestionCard, WorkspaceLink, WorkspaceReloadContext,
+  Badge, Button, DesignDiagram, FlowTimeline, Icon, LinkButton, ModalDialog, QuestionCard, WorkspaceLink, WorkspaceReloadContext,
   type QuestionDraft,
 } from "../../ui";
 
@@ -403,8 +403,7 @@ export function DecisionStepper({
 // the previewed option changes: always in words, and drawn when the design has
 // a place for it. It opens in the desktop rail, or in a top-layer sheet where the
 // rail lacks the space, so it is visible at once and returns focus to the option
-// on close. onLeaveRail reports that lack of space, and whether the person was
-// reading the preview.
+// on close. onLeaveRail asks for the sheet.
 export function DecisionImpactRail({
   snapshot, decision, option, questionFlow, inSheet, previewOpen, onClosePreview, onLeaveRail,
   designAddress, onNavigate, fallback,
@@ -416,7 +415,7 @@ export function DecisionImpactRail({
   inSheet: boolean;
   previewOpen: boolean;
   onClosePreview: () => void;
-  onLeaveRail: (reading: boolean) => void;
+  onLeaveRail: () => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   fallback: React.ReactNode;
@@ -425,11 +424,18 @@ export function DecisionImpactRail({
     () => decision === undefined ? undefined : buildDecisionDiagramPreview(snapshot, decision, option),
     [snapshot, decision, option],
   );
-  // Another option starts from a fresh layout.
+  // A listed change and its box share one selection, which belongs to one option's drawing.
   const drawing = JSON.stringify([decision?.key, option?.label]);
+  const [chosen, setChosen] = useState<{ drawing: string; key?: string }>();
+  const selectedKey = chosen?.drawing === drawing ? chosen.key : undefined;
+  const select = (key?: string) => setChosen({ drawing, key });
+  // What the diagram drew, or null until it has finished.
+  const [drawnItems, setDrawnItems] = useState<readonly { kind: string; key: string }[] | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const canShowPreview = previewOpen && preview !== undefined
     && (preview.viewKey !== undefined || preview.impactLines.length > 0);
+  // A preview that opens again starts over, so it checks its room and shows every change.
+  if (!previewOpen && chosen !== undefined) setChosen(undefined);
   // On a phone a drawing needs the whole sheet. Words alone fit a small dialog,
   // which keeps its size while it closes.
   const wordsOnlyRef = useRef(false);
@@ -443,31 +449,38 @@ export function DecisionImpactRail({
     }
   }, [canShowPreview, inSheet]);
 
-  // The rail scrolls when its preview needs more than the drawing's smallest
-  // readable size. A person would then have to find a cut-off control, so the
-  // preview moves instead. An open item card is their own choice and can scroll.
+  // A preview opens in the sheet when the rail is below the question or too
+  // small for the drawing's smallest readable size. A rail that shrinks later
+  // moves only a person who is reading in it. Someone who opened Agents or is
+  // writing an answer keeps that in view, and the rail scrolls. An open item
+  // card is their own choice and can scroll, also while it closes. The drawing
+  // grows once the card is gone.
   const railRef = useRef<HTMLDivElement | null>(null);
-  const openedRef = useRef(false);
+  const openedRef = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     const rail = railRef.current;
     if (rail === null) {
-      openedRef.current = false;
+      openedRef.current = undefined;
       return;
     }
+    if (selectedKey !== undefined) return;
     const measure = (opening: boolean) => {
-      if (rail.querySelector(".diagram-card-head") !== null) return;
-      if (rail.scrollHeight <= rail.clientHeight + 1 && rail.scrollWidth <= rail.clientWidth + 1) return;
-      onLeaveRail(opening || rail.contains(document.activeElement));
+      if (rail.querySelector(".diagram-card") !== null) return;
+      if (!opening && !rail.contains(document.activeElement)) return;
+      const lead = rail.closest("main")?.querySelector(":scope > .stage-lead");
+      const below = opening && lead instanceof HTMLElement && rail.getBoundingClientRect().left < lead.getBoundingClientRect().right;
+      if (!below && rail.scrollHeight <= rail.clientHeight + 1 && rail.scrollWidth <= rail.clientWidth + 1) return;
+      onLeaveRail();
     };
-    measure(!openedRef.current);
-    openedRef.current = true;
+    measure(openedRef.current !== drawing);
+    openedRef.current = drawing;
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => measure(false));
     observer.observe(rail);
     const stage = rail.querySelector(".ui-design-diagram-stage");
     if (stage !== null) observer.observe(stage);
     return () => observer.disconnect();
-  }, [canShowPreview, inSheet, drawing, onLeaveRail]);
+  }, [canShowPreview, inSheet, selectedKey, drawing, onLeaveRail]);
 
   // Window runs after the page's own controls and the diagram's card and
   // maximized view, so Escape closes the preview only when nothing above it did.
@@ -489,15 +502,38 @@ export function DecisionImpactRail({
       {option.no_structural_change ? <> <Badge variant="accent">No structural change</Badge></> : null}
     </p>
   );
+  // A listed call that the diagram leaves out says why. That is known once the
+  // drawing is finished, or at once when the option has no diagram.
+  const undrawnReason = (key: string | undefined): string | undefined => {
+    const call = key === undefined ? undefined : preview?.proposedCalls.find((item) => item.key === key);
+    if (call === undefined || preview?.viewKey !== undefined && drawnItems === null) return undefined;
+    return undrawnCallReason(call, preview?.viewKey === undefined ? undefined : drawnItems ?? undefined);
+  };
   const previewBody = canShowPreview ? (
     <div className="decision-preview-body" data-pane={inSheet ? "sheet" : "rail"}>
       {inSheet ? previewed : null}
       {preview.impactLines.length === 0 ? null : (
-        <ul className="decision-impact-list">{preview.impactLines.map((line, index) => <li key={index}>{line}</li>)}</ul>
+        <ul className="decision-impact-list">{preview.impactLines.map(({ text, key }, index) => {
+          const reason = undrawnReason(key);
+          return (
+            <li key={index}>
+              {key === undefined || drawnItems?.some((item) => item.key === key) !== true ? text : (
+                <LinkButton variant="text" aria-pressed={key === selectedKey}
+                  title={key === selectedKey ? "Clear selection" : "Show in the diagram"}
+                  onClick={() => select(key === selectedKey ? undefined : key)}>
+                  {text}
+                </LinkButton>
+              )}
+              {reason === undefined ? null : <p className="decision-impact-reason">{reason}</p>}
+            </li>
+          );
+        })}</ul>
       )}
       {/* The viewer keeps boxes where a person drags them. Another option starts from a fresh layout. */}
       {preview.viewKey === undefined ? null : <DesignDiagram
         key={drawing}
+        selection={{ key: selectedKey, onChange: select }}
+        onDrawnItems={setDrawnItems}
         embedded
         embeddedAction={preview.architectureViewKey === undefined ? undefined : (
           <WorkspaceLink

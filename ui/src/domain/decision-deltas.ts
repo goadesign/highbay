@@ -3,6 +3,29 @@
 // architecture impact lines so users preview what each choice changes before sending.
 import type { StudioProposedDelta, StudioSnapshot, RevisionDecision, RevisionOption } from "../types";
 
+// ImpactLine says one thing about an option in words. key names the one box or
+// arrow the words are about, when there is exactly one.
+export interface ImpactLine {
+  readonly text: string;
+  readonly key?: string;
+}
+
+// CallEnd is one of the two boxes a proposed call connects.
+interface CallEnd {
+  readonly key: string;
+  readonly name: string;
+  // known is true when the architecture already has the box, and added is true
+  // when the option adds it.
+  readonly known: boolean;
+  readonly added: boolean;
+}
+
+// ProposedCall is a call an option adds, with what the architecture says of its ends.
+export interface ProposedCall {
+  readonly key: string;
+  readonly ends: readonly [CallEnd, CallEnd];
+}
+
 export interface DecisionDiagramPreview {
   readonly viewKey: string | undefined;
   readonly architectureViewKey: string | undefined;
@@ -25,7 +48,9 @@ export interface DecisionDiagramPreview {
   };
   readonly diffMarks: Record<string, "added" | "changed" | "removed">;
   readonly highlightedKeys: ReadonlySet<string>;
-  readonly impactLines: readonly string[];
+  readonly impactLines: readonly ImpactLine[];
+  // The calls to look for in the finished drawing. Each has the key of its impact line.
+  readonly proposedCalls: readonly ProposedCall[];
   readonly hasStructuralImpact: boolean;
 }
 
@@ -36,6 +61,8 @@ interface OptionStream {
   readonly declared: boolean;
   // first is the change whose line describes every topic.
   readonly first: StudioProposedDelta;
+  // line gains the stream's key once its box is drawn.
+  line?: { text: string; key?: string };
 }
 
 // ModelArrow is one relationship the evaluated design already draws.
@@ -79,7 +106,7 @@ export function buildDecisionDiagramPreview(
   // colors blue, and a blue arrow would hide the color of its own change.
   const referenced = new Set<string>();
   const highlighted = new Set<string>();
-  const impactLines: string[] = [];
+  const impactLines: ImpactLine[] = [];
   const addedElements = new Set<string>();
   // Names of the added boxes that belong inside one of the design's systems.
   const needsOwner: string[] = [];
@@ -150,6 +177,7 @@ export function buildDecisionDiagramPreview(
     });
     diffMarks[key] = "added";
     referenced.add(key);
+    if (stream.line !== undefined) stream.line.key = key;
   }
 
   // Without a change in the drawing, highlight what the option touches.
@@ -183,27 +211,17 @@ export function buildDecisionDiagramPreview(
 
   if (ownerKey === undefined && needsOwner.length > 0) {
     const names = new Intl.ListFormat("en").format(needsOwner);
-    impactLines.push(`This preview can’t show which system ${names} ${needsOwner.length === 1 ? "belongs" : "belong"} to.`);
+    impactLines.push({ text: `This preview can’t show which system ${names} ${needsOwner.length === 1 ? "belongs" : "belong"} to.` });
   }
 
-  // Never omit a proposed call silently when an endpoint is missing from both
-  // the preview view and this option's proposed elements.
-  const drawnKeys = viewKey === undefined ? undefined : topology.viewElementKeys.get(viewKey);
-  const endpointAvailable = (key: string) =>
-    addedElements.has(key) || (drawnKeys !== undefined ? drawnKeys.has(key) : topology.existingKeys.has(key));
-  for (const rel of relationships) {
-    const missingKeys = [rel.sourceKey, rel.destinationKey]
-      .filter((key, index, list) => !endpointAvailable(key) && list.indexOf(key) === index);
-    if (missingKeys.length === 0) continue;
-    const missing = missingKeys.map(boxName);
-    const missingText = new Intl.ListFormat("en").format(missing);
-    const verb = missing.length === 1 ? "isn’t" : "aren’t";
-    const missingInModel = missingKeys.some((key) => !topology.existingKeys.has(key));
-    const where = missingInModel ? "in the model yet" : "in this preview";
-    impactLines.push(
-      `This preview can’t draw the call from ${boxName(rel.sourceKey)} to ${boxName(rel.destinationKey)} because ${missingText} ${verb} ${where}.`,
-    );
-  }
+  // The viewer accepts a box's ID for its key and reports the key.
+  const callEnd = (name: string): CallEnd => {
+    const key = topology.elementNameByKey.has(name) ? name : topology.keyByID.get(name) ?? name;
+    return { key, name: boxName(key), known: topology.elementNameByKey.has(key), added: addedElements.has(key) };
+  };
+  const proposedCalls = relationships.map((rel): ProposedCall => ({
+    key: rel.key, ends: [callEnd(rel.sourceKey), callEnd(rel.destinationKey)],
+  }));
 
   const hasStructuralImpact = elements.length > 0 || relationships.length > 0 || Object.keys(diffMarks).length > 0 || impactLines.length > 0;
   return {
@@ -213,8 +231,35 @@ export function buildDecisionDiagramPreview(
     diffMarks,
     highlightedKeys: highlighted,
     impactLines,
+    proposedCalls,
     hasStructuralImpact,
   };
+}
+
+// undrawnCallReason says why the diagram leaves out a proposed call, or returns
+// undefined when it drew the call. drawn is what the viewer drew, or undefined
+// when the option has no diagram. A person looks for the call either way, so both
+// use this one rule.
+export function undrawnCallReason(
+  { key: callKey, ends }: ProposedCall,
+  drawn: readonly { readonly kind: string; readonly key: string }[] | undefined,
+): string | undefined {
+  if (drawn?.some(({ kind, key }) => kind === "relationship" && key === callKey) === true) return undefined;
+  const boxes = new Set(drawn?.filter(({ kind }) => kind === "node" || kind === "boundary").map(({ key }) => key));
+  const missing = ends.filter(({ key, added }, index) => !added && !boxes.has(key) && (index === 0 || key !== ends[0].key));
+  const unknown = missing.filter(({ known }) => !known).map(({ name }) => name);
+  const elsewhere = missing.filter(({ known }) => known).map(({ name }) => name);
+  const list = new Intl.ListFormat("en");
+  const reasons: string[] = [];
+  if (unknown.length > 0) {
+    reasons.push(`${list.format(unknown)} ${unknown.length === 1 ? "isn’t" : "aren’t"} in the architecture, and this option doesn’t add ${unknown.length === 1 ? "it" : "them"}.`);
+  }
+  if (elsewhere.length > 0) {
+    const place = drawn === undefined ? "in the architecture, without a diagram view for this option" : "elsewhere in the architecture";
+    reasons.push(`${list.format(elsewhere)} ${elsewhere.length === 1 ? "is" : "are"} ${place}.`);
+  }
+  if (reasons.length === 0) return drawn === undefined ? "No diagram for this call." : "Not in this diagram.";
+  return `${drawn === undefined ? "No diagram" : "Not in this diagram"}: ${reasons.join(" ")}`;
 }
 
 // findContainingViewKey returns the first Architecture view containing elementKey,
@@ -256,6 +301,11 @@ function wholeArrowMark(
   return op === "adds_call" ? "added" : "removed";
 }
 
+// onlyKey names the arrow a line is about, or nothing when several match.
+function onlyKey(arrows: readonly ModelArrow[]): string | undefined {
+  return arrows.length === 1 ? arrows[0]?.key : undefined;
+}
+
 function applyDelta(
   delta: StudioProposedDelta,
   index: number,
@@ -273,7 +323,7 @@ function applyDelta(
     relationships: DecisionDiagramPreview["proposed"]["relationships"];
     diffMarks: Record<string, "added" | "changed" | "removed">;
     referenced: Set<string>;
-    impactLines: string[];
+    impactLines: ImpactLine[];
     addedElements: Set<string>;
     needsOwner: string[];
   },
@@ -300,26 +350,28 @@ function applyDelta(
       }
       diffMarks[delta.target] = "added";
       referenced.add(delta.target);
-      impactLines.push(delta.summary ?? `Adds ${noun} ${name}`);
+      impactLines.push({ text: delta.summary ?? `Adds ${noun} ${name}`, key: delta.target });
       break;
     }
     case "changes_container": {
       diffMarks[delta.target] = "changed";
       referenced.add(delta.target);
-      impactLines.push(delta.summary ?? `Changes ${boxName(delta.target)}`);
+      impactLines.push({ text: delta.summary ?? `Changes ${boxName(delta.target)}`, key: delta.target });
       break;
     }
     case "removes_container": {
       diffMarks[delta.target] = "removed";
       referenced.add(delta.target);
-      impactLines.push(delta.summary ?? `Removes ${boxName(delta.target)}`);
+      impactLines.push({ text: delta.summary ?? `Removes ${boxName(delta.target)}`, key: delta.target });
       break;
     }
     case "adds_call": {
       const dest = delta.detail ?? "";
+      let callKey: string | undefined;
       // A draft that already holds this option has the arrow. Mark it, not a copy.
       const existing = callArrows(topology, delta).filter((arrow) => arrow.transport === delta.transport);
       if (existing.length > 0) {
+        callKey = onlyKey(existing);
         for (const arrow of existing) {
           diffMarks[arrow.key] = wholeArrowMark(arrow, delta.op, deltas);
           referenced.add(arrow.key);
@@ -328,6 +380,7 @@ function applyDelta(
         referenced.add(dest);
       } else if (dest !== "") {
         const relKey = freeKey(`proposed-call-${index}-${delta.target}-${dest}`);
+        callKey = relKey;
         relationships.push({
           key: relKey,
           sourceKey: delta.target,
@@ -344,7 +397,7 @@ function applyDelta(
       }
       const opLabel = delta.operation === undefined ? "" : ` (${delta.operation})`;
       const destLabel = dest === "" ? "" : ` → ${boxName(dest)}`;
-      impactLines.push(delta.summary ?? `Adds call ${boxName(delta.target)}${destLabel}${opLabel}`);
+      impactLines.push({ text: delta.summary ?? `Adds call ${boxName(delta.target)}${destLabel}${opLabel}`, key: callKey });
       break;
     }
     case "changes_call": {
@@ -363,7 +416,7 @@ function applyDelta(
         .filter((part) => part !== undefined).join(", ");
       const note = arrows.length === 0 ? ". The design doesn’t list this call."
         : changed.length === 0 ? `. Today the design makes this call over ${new Intl.ListFormat("en").format(today)}.` : "";
-      impactLines.push(delta.summary ?? `Changes call ${boxName(delta.target)} → ${boxName(dest)} (${call})${note}`);
+      impactLines.push({ text: delta.summary ?? `Changes call ${boxName(delta.target)} → ${boxName(dest)} (${call})${note}`, key: onlyKey(changed.length > 0 ? changed : arrows) });
       break;
     }
     case "removes_call": {
@@ -376,7 +429,7 @@ function applyDelta(
         referenced.add(arrow.key);
       }
       const note = arrows.length === 0 ? ". The design doesn’t list this call." : "";
-      impactLines.push(delta.summary ?? `Removes call ${boxName(delta.target)} → ${boxName(dest)} (${delta.operation})${note}`);
+      impactLines.push({ text: delta.summary ?? `Removes call ${boxName(delta.target)} → ${boxName(dest)} (${delta.operation})${note}`, key: onlyKey(arrows) });
       break;
     }
     case "adds_stream": {
@@ -384,10 +437,11 @@ function applyDelta(
       if (added?.first !== delta) break;
       const topics = `${added.topics.length === 1 ? "topic" : "topics"} ${new Intl.ListFormat("en").format(added.topics)}`;
       const name = humanizeIdentifier(delta.target);
-      impactLines.push(!added.declared ? `Adds event stream ${name} with ${topics}`
+      added.line = { text: !added.declared ? `Adds event stream ${name} with ${topics}`
         // The draft already holds this option, so it can't tell which came first.
         : inDraft ? `Includes ${topics} on event stream ${name}`
-        : `Adds ${topics} to event stream ${name}`);
+        : `Adds ${topics} to event stream ${name}` };
+      impactLines.push(added.line);
       break;
     }
     case "adds_confirmation": {
@@ -400,11 +454,11 @@ function applyDelta(
           diffMarks[area.container_key] = diffMarks[area.container_key] ?? "changed";
           referenced.add(area.container_key);
         }
-        impactLines.push(delta.summary ?? `Asks for confirmation before “${step.summary}”`);
+        impactLines.push({ text: delta.summary ?? `Asks for confirmation before “${step.summary}”` });
         return;
       }
       // An option can confirm a step that it adds, which this flow doesn't hold yet.
-      impactLines.push(delta.summary ?? `Asks for confirmation before a new step, “${humanizeIdentifier(delta.target)}”`);
+      impactLines.push({ text: delta.summary ?? `Asks for confirmation before a new step, “${humanizeIdentifier(delta.target)}”` });
       break;
     }
     case "moves_area": {
@@ -414,7 +468,7 @@ function applyDelta(
         diffMarks[dest] = diffMarks[dest] ?? "changed";
         referenced.add(dest);
       }
-      impactLines.push(delta.summary ?? `Moves ${areaTitle} to ${dest === undefined ? "another service" : boxName(dest)}`);
+      impactLines.push({ text: delta.summary ?? `Moves ${areaTitle} to ${dest === undefined ? "another service" : boxName(dest)}`, key: dest });
       break;
     }
   }

@@ -642,6 +642,7 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 			{
 				ServiceKey:   "intake",
 				ContainerKey: &intakeKey,
+				Title:        "Incident Intake",
 				AreaKeys:     []string{areaIngest},
 				Transports:   []string{"http", "sse"},
 				Methods:      []*genhighbay.StudioMethod{},
@@ -650,6 +651,7 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 			{
 				ServiceKey:   "commander",
 				ContainerKey: &commanderKey,
+				Title:        "Incident Commander",
 				AreaKeys:     []string{areaMitigate},
 				Transports:   []string{"grpc"},
 				Methods:      []*genhighbay.StudioMethod{},

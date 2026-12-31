@@ -25,13 +25,14 @@ import (
 
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
+	"github.com/goadesign/highbay/internal/testbrowser"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
 // checkDependencyUpdateInBrowser opens the same outdated commit in Discover
 // and Current design, then starts its isolated update from Current design.
 func checkDependencyUpdateInBrowser(t *testing.T) {
-	executable := findBrowser(t)
+	executable := FindTestBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
 		missingPageTool(t, "node is required to drive the browser through DevTools")
@@ -77,19 +78,19 @@ var _ = Service("Orders", func() { Method("Get", func() {}) })
 	})
 	link, err := vp.link()
 	require.NoError(t, err)
-	browser := startBrowser(t, executable, t.TempDir())
+	browser := testbrowser.Start(t, executable, t.TempDir())
 	driveBrowser(t, node, harness, browserInput{
-		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link,
+		DevTools: browser.DevTools(), Origin: vp.state.Origin(), Link: link,
 		DependencyUpdate: true, CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
-	browser.stopAndCheck(t)
+	browser.StopAndCheck(t)
 }
 
 // checkTestRepairInBrowser drives Discover from a failing baseline check
 // through isolated worker repair, diff and dual-output inspection, deliberate
 // confirmation gating, and exact fast-forward approval onto the project branch.
 func checkTestRepairInBrowser(t *testing.T) {
-	executable := findBrowser(t)
+	executable := FindTestBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
 		missingPageTool(t, "node is required to drive the browser through DevTools")
@@ -205,9 +206,9 @@ var additionalTotals = [][3]int{
 
 	link, err := vp.link()
 	require.NoError(t, err)
-	browser := startBrowser(t, executable, t.TempDir())
+	browser := testbrowser.Start(t, executable, t.TempDir())
 	facts := driveBrowser(t, node, harness, browserInput{
-		DevTools:         browser.devtools,
+		DevTools:         browser.DevTools(),
 		Origin:           vp.state.Origin(),
 		Link:             link,
 		TestRepair:       true,
@@ -236,7 +237,7 @@ var additionalTotals = [][3]int{
 	statusOut, err := statusCmd.CombinedOutput()
 	require.NoError(t, err, string(statusOut))
 	assert.Empty(t, strings.TrimSpace(string(statusOut)), "project worktree must stay clean after repair merge")
-	browser.stopAndCheck(t)
+	browser.StopAndCheck(t)
 }
 
 // installRepairDiffRecoveryRoute removes only the settled fixture's saved patch.

@@ -188,11 +188,9 @@ export function ProposalView({
     if (!narrow) setPreview((current) => current && { ...current, outgrewRail: false });
   }, []);
   const narrow = useNarrowViewport(keepEditingOnNarrow);
-  // The rail can lose the space the preview needs, for example when Agents
-  // opens. A person reading the preview continues in the sheet. For anyone
-  // working elsewhere, the preview closes instead of covering that work.
-  const leaveRail = useCallback((reading: boolean) => {
-    setPreview((current) => reading && current !== undefined ? { ...current, outgrewRail: true } : undefined);
+  // The rail can lack the space the preview needs, for example while Agents is open.
+  const leaveRail = useCallback(() => {
+    setPreview((current) => current && { ...current, outgrewRail: true });
   }, []);
 
   const submittedRequest = (
@@ -300,7 +298,10 @@ export function ProposalView({
     (reviewBlockers.length === 0 || onlyReviewHolds(reviewBlockers));
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" ||
     onlyEvaluation || onlyReviewOrEditHolds || agreement.admission?.message !== undefined);
-  const showPreview = readyToWalk && receiptChoices.size === 0 && stagedQuestion === undefined;
+  const keepFlowsForActiveRequest = editableFeedback && decisionKey === undefined &&
+    snapshot.flows.some((flow) => !walkFlows.some((walk) => walk.key === flow.key) &&
+      rowCorrection(activeNote, changeID, version, ["flow", flow.key]) !== null);
+  const showPreview = readyToWalk && receiptChoices.size === 0 && stagedQuestion === undefined && !keepFlowsForActiveRequest;
   const overviewPlacement = resolvingProposalTarget === undefined || resolvingTarget?.context.kind !== "proposal_feedback"
     ? undefined : proposalOverviewPlacement({
       target: resolvingProposalTarget, mode: resolvingTarget.context.mode, snapshot, walkFlows, showPreview, decisionKey,

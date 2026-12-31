@@ -53,9 +53,9 @@ var (
 	// that run without the InARealBrowser naming docs/REFERENCE.md documents.
 	browserTestsOutsideConvention = map[string]bool{
 		// Full / browser selects it by name: it starts its own child helper.
-		"internal/project.TestRealBrowserEndsWithItsTest": true,
+		"internal/testbrowser.TestRealBrowserEndsWithItsTest": true,
 		// TestRealBrowserEndsWithItsTest runs it as that child; alone it skips.
-		"internal/project.TestRealBrowserHelper": true,
+		"internal/testbrowser.TestRealBrowserHelper": true,
 		// The Full / ux-scenarios jobs run it by group through
 		// .github/scripts/ux-scenarios.sh.
 		"internal/project.TestUXScenariosInBrowser": true,

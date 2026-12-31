@@ -15,6 +15,7 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testbrowser"
 )
 
 // TestExportAgreedDesignViewUsesSavedDesignInARealBrowser opens an archived agreement after
@@ -24,7 +25,7 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 	repo := realTempDir(t)
 	require.NoError(t, initCommittedFixtureGit(repo))
 	cp := newControlPlane(t, Options{WorkspaceDir: repo})
-	cp.svgBrowserPath = explicitTestBrowser(t)
+	cp.svgBrowserPath = testbrowser.ExplicitExecutable(t)
 	owner := cp.team.Owner
 	user := asCaller(owner, CallerUser)
 	guide := asCaller(owner, CallerGuide)
@@ -206,19 +207,4 @@ func TestExportAgreedDesignViewUsesSavedDesignInARealBrowser(t *testing.T) {
 		assert.Equal(t, "unavailable", svcErr.GoaErrorName())
 		assert.ErrorContains(t, err, "missing-browser")
 	})
-}
-
-// explicitTestBrowser returns the executable named by HIGHBAY_TEST_BROWSER
-// after verifying it exists and is not a directory, or "" when unset so
-// callers preserve normal browser discovery.
-func explicitTestBrowser(t *testing.T) string {
-	t.Helper()
-	explicit := os.Getenv("HIGHBAY_TEST_BROWSER")
-	if explicit == "" {
-		return ""
-	}
-	info, err := os.Stat(explicit)
-	require.NoError(t, err, "%s names a browser that does not exist", "HIGHBAY_TEST_BROWSER")
-	require.False(t, info.IsDir(), "%s must name the browser's executable, not a directory", "HIGHBAY_TEST_BROWSER")
-	return explicit
 }

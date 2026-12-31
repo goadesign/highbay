@@ -396,9 +396,11 @@
   gap: 4px;
 }
 
+/* The canvas shares the drawing's least height, so an open item card scrolls
+   the rail instead of leaving the drawing on top of the key. */
 .decision-preview-body[data-pane="rail"] > .ui-design-diagram:not([data-maximized="true"]) > .ui-diagram-canvas {
   flex: 0 1 auto;
-  min-block-size: 0;
+  min-block-size: max(240px, var(--diagram-reading-height));
   display: flex;
   flex-direction: column;
 }
@@ -440,8 +442,8 @@
   max-block-size: none;
 }
 
-/* A sheet that is wider than tall gives the drawing its full height: the title
-   and the words share the column beside it. */
+/* A sheet that is wider than tall gives the drawing its full height: the title,
+   the words and the details of a chosen item share the column beside it. */
 #workspace-decision-preview[data-variant="sheet"] {
   max-inline-size: min(100%, 48rem);
   block-size: 100dvh;
@@ -450,7 +452,7 @@
 @container (orientation: landscape) {
   #workspace-decision-preview .highbay-modal-surface {
     display: grid;
-    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 2fr);
+    grid-template: auto auto minmax(0, auto) minmax(auto, 1fr) auto / minmax(0, 1fr) minmax(0, 2fr);
     gap: 10px 20px;
     padding: 10px 16px;
   }
@@ -458,7 +460,7 @@
     padding: 0;
     border: 0;
   }
-  #workspace-decision-preview :is(.highbay-modal-body, .decision-preview-body) {
+  #workspace-decision-preview :is(.highbay-modal-body, .decision-preview-body, .ui-design-diagram:not([data-maximized="true"])) {
     display: contents;
   }
   #workspace-decision-preview .overview-status {
@@ -467,10 +469,19 @@
   #workspace-decision-preview .decision-impact-list {
     grid-row: 3;
     align-content: start;
+    padding-block: 5px;
+    padding-inline-end: 5px;
     overflow-y: auto;
   }
   #workspace-decision-preview .ui-design-diagram:not([data-maximized="true"]) {
-    grid-area: 1 / 2 / -1 / 3;
+    > .ui-diagram-canvas { grid-area: 1 / 2 / 5 / 3; }
+    > .model-legend-space { grid-area: 5 / 2; }
+    > .diagram-card {
+      grid-area: 4 / 1 / 6 / 2;
+      display: grid;
+      min-block-size: 9rem;
+      margin-block: 0;
+    }
   }
 }
 
@@ -483,6 +494,15 @@
   font-size: 13px;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+.decision-impact-reason {
+  margin: 0;
+}
+/* The change selected in the diagram. Bold text could wrap onto another line. */
+.decision-impact-list [aria-pressed="true"] {
+  color: var(--text);
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
 }
 
 .decision-rail-head {

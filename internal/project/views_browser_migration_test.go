@@ -22,6 +22,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/testbrowser"
 )
 
 // checkRepositoryMigrationInBrowser drives Discover on a custom-layout Goa repo
@@ -30,7 +31,7 @@ import (
 // Architect's begin_migration_change route, and verifying live
 // migration status, link, zero CSP violations, and zero responsive overflow.
 func checkRepositoryMigrationInBrowser(t *testing.T) {
-	executable := findBrowser(t)
+	executable := FindTestBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
 		missingPageTool(t, "node is required to drive the browser through DevTools")
@@ -185,9 +186,9 @@ rl.once("line", (line) => {
 
 	link, err := vp.link()
 	require.NoError(t, err)
-	browser := startBrowser(t, executable, t.TempDir())
+	browser := testbrowser.Start(t, executable, t.TempDir())
 	facts := driveBrowser(t, node, harness, browserInput{
-		DevTools:         browser.devtools,
+		DevTools:         browser.DevTools(),
 		Origin:           vp.state.Origin(),
 		Link:             link,
 		Migration:        true,
@@ -203,5 +204,5 @@ rl.once("line", (line) => {
 	for _, r := range facts.Migration.Responsive {
 		assert.LessOrEqual(t, r.DocumentScrollWidth, r.ViewportWidth, "horizontal overflow at %dpx", r.Width)
 	}
-	browser.stopAndCheck(t)
+	browser.StopAndCheck(t)
 }

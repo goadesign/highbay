@@ -153,6 +153,7 @@ export function DiagramSelectionCard({
     : savedDetails(selected, snapshot, showSource, address, onNavigate);
   const { kindLabel, titleText, displayLabel, metaLine } = details;
   const diffMeta = diffMark === undefined ? undefined : DIFF_MARK_META.find((item) => item.mark === diffMark);
+  const systems = recordSystems(selected.record);
   const hasFooter = details.links !== undefined || onAskSelection !== undefined;
   const heading = (
     <div className="diagram-card-heading">
@@ -164,6 +165,9 @@ export function DiagramSelectionCard({
         {details.titleIsKey ? <code>{titleText}</code> : titleText}
       </h3>
       {metaLine === undefined ? null : <p className="diagram-card-meta">{metaLine}</p>}
+      {systems.length === 0 ? null : (
+        <p className="diagram-card-meta">{systems.length === 1 ? "System" : "Systems"}: {systems.join(" → ")}</p>
+      )}
     </div>
   );
   // Details that open instead of the drawing can have two lines of room, so
@@ -230,6 +234,13 @@ export function DiagramSelectionCard({
       ) : null}
     </div>
   );
+}
+
+// recordSystems lists the software systems the details name: a box's own, or the
+// caller's and then the destination's for a call.
+function recordSystems(record: SelectionRecord): readonly string[] {
+  if (isRelationshipRecord(record)) return record.systems ?? [];
+  return record.system === undefined ? [] : [record.system];
 }
 
 // followDetails shows the panel's cue while its details continue below, and keeps
