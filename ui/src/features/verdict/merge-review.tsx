@@ -19,7 +19,9 @@ type Preparation =
   | { key: string; state: "loading" }
   | { key: string; state: "ready"; review: MergeReview }
   | { key: string; state: "recorded"; message: string }
-  | { key: string; state: "blocked"; message: string };
+  // conflict means Highbay can't merge this result as it is, so the person may
+  // need its commits to merge with Git.
+  | { key: string; state: "blocked"; message: string; conflict?: boolean };
 
 // useMergeReview prepares only on a different offer or explicit refresh.
 // Workspace polls that repeat the same run and branch leave the read alone.
@@ -51,7 +53,7 @@ export function useMergeReview(request: WorkspaceRequest, offer: MergeReviewOffe
       if (controller.signal.aborted) return;
       setPreparation(response.ok ? { key, state: "ready", review: response.result }
         : response.body?.name === "merge_already_recorded" ? { key, state: "recorded", message: response.message }
-          : { key, state: "blocked", message: response.message });
+          : { key, state: "blocked", message: response.message, conflict: response.body?.name === "merge_conflict" });
     });
     return () => controller.abort();
   }, [attempt, key, offline, request, runID]);
@@ -61,6 +63,7 @@ export function useMergeReview(request: WorkspaceRequest, offer: MergeReviewOffe
     loading: runID !== undefined && !offline && (current === undefined || current.state === "loading"),
     recorded: current?.state === "recorded",
     needsReload,
+    conflict: !offline && !needsReload && current?.state === "blocked" && current.conflict === true,
     message: needsReload ? reloadMessage
       : current?.state === "blocked" || current?.state === "recorded" ? current.message : undefined,
     refresh: () => {
@@ -79,6 +82,8 @@ interface MergeReviewPaneProps {
   request: WorkspaceRequest;
   loading: boolean;
   message?: string;
+  // evidence says how to find the refused result's commits for a merge with Git.
+  evidence?: React.ReactNode;
   onClose: () => void;
   onRefresh: () => void;
   onStale: () => void;
@@ -110,7 +115,7 @@ interface FileListing {
 // MergeReviewPane keeps file navigation in one pane. The owner requests a page
 // only after opening the review, and Back restores the same visible list.
 export function MergeReviewPane({
-  runID, earlier, review, request, loading, message, onClose, onRefresh, onStale, opener,
+  runID, earlier, review, request, loading, message, evidence, onClose, onRefresh, onStale, opener,
 }: MergeReviewPaneProps) {
   const reviewID = review?.id;
   const [listing, setListing] = useState<FileListing>();
@@ -253,11 +258,12 @@ export function MergeReviewPane({
       {loading ? <p role="status" ref={preparationStatus} tabIndex={-1}>Preparing the merge comparison…</p> : null}
       {message === undefined ? null : (
         <>
-          <p role="status" ref={preparationStatus} tabIndex={-1}>{message}</p>
+          <p className="merge-review-status" data-refused={evidence !== undefined || undefined} role="status" ref={preparationStatus} tabIndex={-1}>{message}</p>
           <WorkspaceWriteButton variant="secondary" onClick={(event) => {
             keepPaneFocus.current = document.activeElement === event.currentTarget;
             onRefresh();
           }}>Refresh comparison</WorkspaceWriteButton>
+          {evidence}
         </>
       )}
       {review === undefined ? null : (

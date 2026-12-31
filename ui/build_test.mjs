@@ -11211,15 +11211,18 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     // The merge comparison is read only while the page is connected; held
     // delays the next comparison until the test releases it.
     let held;
+    let refusal;
+    let opened;
     const render = (availability, decisions) => React.act(async () => root.render(React.createElement(VerdictView, {
       address: { kind: "verdict", id: "chg-1", runID: "run-2" }, result: run,
       request: async (operation) => {
         if (operation !== "prepare_merge_review") throw new Error(`unexpected request ${operation}`);
         await held;
+        if (refusal !== undefined) return { ok: false, message: refusal.message, body: refusal };
         return { ok: true, result: { id: "review-1", destination: { branch: "main", head_commit: "1".repeat(40) } } };
       },
       history: { unreadable_runs: [], unreadable_holds_approval: true, current_target_id: "tgt-1", runs: [run] },
-      deferredProposals: new Set(), branch: "main", branchCommit: "1".repeat(40), onNavigate() {},
+      deferredProposals: new Set(), branch: "main", branchCommit: "1".repeat(40), onNavigate: (address) => { opened = address; },
       onCheckAgain: () => sent.push("check"), onSetAside: () => sent.push("set aside"),
       offline: availability === "reconnecting", availability, pending: false, ...decisions,
     })));
@@ -11271,7 +11274,7 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
 
     // Merging the earlier verified result confirms first; the confirmation waits the same way.
     await render("available", { previous: {
-      agreements: [agreement], runID: "run-2", merge: async () => { sent.push("merge earlier"); return "settled"; },
+      agreements: [agreement], runID: "run-1", merge: async () => { sent.push("merge earlier"); return "settled"; },
     } });
     await React.act(async () => button("Merge last verified result").click());
     const dialog = window.document.getElementById("verification-merge-earlier");
@@ -11280,16 +11283,48 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
       "Highbay refreshes the newer requests against the merged project before building them.");
     confirm.focus();
     await render("reconnecting", { previous: {
-      agreements: [agreement], runID: "run-2", merge: async () => { sent.push("merge earlier"); return "settled"; },
+      agreements: [agreement], runID: "run-1", merge: async () => { sent.push("merge earlier"); return "settled"; },
     } });
     await React.act(async () => confirm.click());
     assert.deepEqual([sent, ...state(confirm)], [[], true, true, false, "true"],
       "the confirmation keeps focus and merges nothing while reconnecting");
     await render("available", { previous: {
-      agreements: [agreement], runID: "run-2", merge: async () => { sent.push("merge earlier"); return "settled"; },
+      agreements: [agreement], runID: "run-1", merge: async () => { sent.push("merge earlier"); return "settled"; },
     } });
     await React.act(async () => confirm.click());
     assert.deepEqual(sent, ["merge earlier"], "the confirmation merges once after the fresh read");
+
+    // Only a merge that Highbay can't do itself offers the commits, from the exact result it refused.
+    const evidence = () => Array.from(window.document.querySelectorAll("a"))
+      .filter((link) => /^View (this|the last verified) result$/.test(link.textContent));
+    const earlier = { previous: { agreements: [agreement], runID: "run-1", merge: async () => "settled" } };
+    const twoPasses = { history: { unreadable_runs: [], unreadable_holds_approval: true, current_target_id: "tgt-1",
+      runs: [run, { ...run, run_id: "run-1" }, { ...run, run_id: "run-0" }] } };
+    assert.equal(evidence().length, 0, "a result that can merge has no evidence link beside its merge action");
+    refusal = { name: "unavailable", message: "Could not check the merge destination." };
+    await render("available", { ...earlier, branchCommit: "2".repeat(40) });
+    assert.equal(evidence().length, 0, "a failed read asks for another try and offers no commits");
+    refusal = { name: "merge_conflict", message: "The arrangement file is full." };
+    // Under a failed headline, the link must say that it opens the earlier result that passed.
+    for (const [head, decisions, label, status, address] of [
+      ["3", { ...earlier, ...twoPasses }, "View the last verified result", "Highbay can't merge the last verified result.", { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence", evidenceRunID: "run-1" }],
+      ["4", { ...current, ...twoPasses }, "View this result", "Highbay can't merge this result.", { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence" }],
+    ]) {
+      await render("available", { ...decisions, branchCommit: head.repeat(40) });
+      const card = window.document.querySelector(".verification-destination");
+      assert.deepEqual(evidence().map((link) => link.closest('[aria-label="Decision"]') !== null), [true]);
+      assert.equal(card.querySelector("span").textContent, refusal.message);
+      await React.act(async () => button("Retry comparison").click());
+      const close = window.document.querySelector('[aria-label="Close Review changes"]');
+      assert.deepEqual(evidence().map((link) => link.closest('[aria-label="Decision"]') !== null), [false],
+        "the open comparison carries the link instead of the card behind it");
+      assert.equal(evidence()[0].textContent, label);
+      assert.deepEqual([card.querySelector("span").textContent, window.document.querySelector(".merge-review-status").textContent],
+        [status, refusal.message], "the open comparison explains the refusal and the card only names it");
+      await React.act(async () => evidence()[0].click());
+      assert.deepEqual([JSON.parse(JSON.stringify(opened)), close.isConnected], [address, false],
+        "the link opens the refused result and closes the comparison");
+    }
   } finally {
     await React.act(async () => root.unmount());
     Object.assign(globalThis, previous);
