@@ -399,6 +399,14 @@ export function DecisionStepper({
   );
 }
 
+// PreviewDrawing is what the person selected in one drawing of an option, and
+// what the viewer drew there. Another option or revision has its own.
+interface PreviewDrawing {
+  drawing: string;
+  selectedKey?: string;
+  drawnItems: readonly { kind: string; key: string }[] | null;
+}
+
 // DecisionImpactRail displays either the active question's FlowTimeline or what
 // the previewed option changes: always in words, and drawn when the design has
 // a place for it. It opens in the desktop rail, or in a top-layer sheet where the
@@ -424,18 +432,24 @@ export function DecisionImpactRail({
     () => decision === undefined ? undefined : buildDecisionDiagramPreview(snapshot, decision, option),
     [snapshot, decision, option],
   );
-  // A listed change and its box share one selection, which belongs to one option's drawing.
-  const drawing = JSON.stringify([decision?.key, option?.label]);
-  const [chosen, setChosen] = useState<{ drawing: string; key?: string }>();
-  const selectedKey = chosen?.drawing === drawing ? chosen.key : undefined;
-  const select = (key?: string) => setChosen({ drawing, key });
-  // What the diagram drew, or null until it has finished.
-  const [drawnItems, setDrawnItems] = useState<readonly { kind: string; key: string }[] | null>(null);
+  // The person opens one option. A new revision can change what that option draws,
+  // so its drawing also belongs to the revision.
+  const opened = JSON.stringify([snapshot.change_id, decision?.key, option?.label]);
+  const drawing = JSON.stringify([snapshot.request_revision, opened]);
+  // A listed change and its box share one selection. The selection and the items
+  // the diagram drew, null until it has finished, are true of that drawing only.
+  const [drawingState, setDrawingState] = useState<PreviewDrawing>();
+  const { selectedKey, drawnItems } = drawingState?.drawing === drawing ? drawingState : { selectedKey: undefined, drawnItems: null };
+  const updateDrawing = useCallback((change: Partial<Omit<PreviewDrawing, "drawing">>) => {
+    setDrawingState((current) => ({ ...(current?.drawing === drawing ? current : { drawing, drawnItems: null }), ...change }));
+  }, [drawing]);
+  const select = (key?: string) => updateDrawing({ selectedKey: key });
+  const reportDrawnItems = useCallback((items: PreviewDrawing["drawnItems"]) => updateDrawing({ drawnItems: items }), [updateDrawing]);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const canShowPreview = previewOpen && preview !== undefined
     && (preview.viewKey !== undefined || preview.impactLines.length > 0);
   // A preview that opens again starts over, so it checks its room and shows every change.
-  if (!previewOpen && chosen !== undefined) setChosen(undefined);
+  if (!previewOpen && drawingState !== undefined) setDrawingState(undefined);
   // On a phone a drawing needs the whole sheet. Words alone fit a small dialog,
   // which keeps its size while it closes.
   const wordsOnlyRef = useRef(false);
@@ -448,6 +462,17 @@ export function DecisionImpactRail({
       window.requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: true }));
     }
   }, [canShowPreview, inSheet]);
+
+  // A new drawing can remove the item the person focused in the preview. Focus then
+  // goes to the list of changes, which every option has and every layout shows.
+  // Focus the person moved elsewhere is left alone.
+  const changesRef = useRef<HTMLUListElement | null>(null);
+  const focusedRef = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    if (focusedRef.current === null || focusedRef.current.isConnected) return;
+    focusedRef.current = null;
+    if (document.activeElement === document.body) changesRef.current?.focus({ preventScroll: true });
+  });
 
   // A preview opens in the sheet when the rail is below the question or too
   // small for the drawing's smallest readable size. A rail that shrinks later
@@ -472,15 +497,15 @@ export function DecisionImpactRail({
       if (!below && rail.scrollHeight <= rail.clientHeight + 1 && rail.scrollWidth <= rail.clientWidth + 1) return;
       onLeaveRail();
     };
-    measure(openedRef.current !== drawing);
-    openedRef.current = drawing;
+    measure(openedRef.current !== opened);
+    openedRef.current = opened;
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => measure(false));
     observer.observe(rail);
     const stage = rail.querySelector(".ui-design-diagram-stage");
     if (stage !== null) observer.observe(stage);
     return () => observer.disconnect();
-  }, [canShowPreview, inSheet, selectedKey, drawing, onLeaveRail]);
+  }, [canShowPreview, inSheet, selectedKey, opened, drawing, onLeaveRail]);
 
   // Window runs after the page's own controls and the diagram's card and
   // maximized view, so Escape closes the preview only when nothing above it did.
@@ -509,11 +534,16 @@ export function DecisionImpactRail({
     if (call === undefined || preview?.viewKey !== undefined && drawnItems === null) return undefined;
     return undrawnCallReason(call, preview?.viewKey === undefined ? undefined : drawnItems ?? undefined);
   };
-  const previewBody = canShowPreview ? (
-    <div className="decision-preview-body" data-pane={inSheet ? "sheet" : "rail"}>
+  const previewBody = canShowPreview && option !== undefined ? (
+    <div
+      className="decision-preview-body"
+      data-pane={inSheet ? "sheet" : "rail"}
+      onFocus={(event) => { focusedRef.current = event.target; }}
+      onBlur={() => { focusedRef.current = null; }}
+    >
       {inSheet ? previewed : null}
       {preview.impactLines.length === 0 ? null : (
-        <ul className="decision-impact-list">{preview.impactLines.map(({ text, key }, index) => {
+        <ul ref={changesRef} className="decision-impact-list" tabIndex={-1} aria-label={`What changes with ${option.label}`}>{preview.impactLines.map(({ text, key }, index) => {
           const reason = undrawnReason(key);
           return (
             <li key={index}>
@@ -533,7 +563,7 @@ export function DecisionImpactRail({
       {preview.viewKey === undefined ? null : <DesignDiagram
         key={drawing}
         selection={{ key: selectedKey, onChange: select }}
-        onDrawnItems={setDrawnItems}
+        onDrawnItems={reportDrawnItems}
         embedded
         embeddedAction={preview.architectureViewKey === undefined ? undefined : (
           <WorkspaceLink
