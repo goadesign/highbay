@@ -465,6 +465,11 @@
 .merge-review-status {
   white-space: pre-line;
 }
+
+.merge-review-evidence {
+  margin-block-start: var(--s4);
+}
+
 .verification-destination small {
   display: block;
   color: var(--faint);

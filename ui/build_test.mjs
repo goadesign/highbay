@@ -11296,7 +11296,7 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
 
     // Only a merge that Highbay can't do itself offers the commits, from the exact result it refused.
     const evidence = () => Array.from(window.document.querySelectorAll("a"))
-      .filter((link) => link.textContent === "Open this result in Evidence & runs");
+      .filter((link) => /^View (this|the last verified) result$/.test(link.textContent));
     const earlier = { previous: { agreements: [agreement], runID: "run-1", merge: async () => "settled" } };
     const twoPasses = { history: { unreadable_runs: [], unreadable_holds_approval: true, current_target_id: "tgt-1",
       runs: [run, { ...run, run_id: "run-1" }, { ...run, run_id: "run-0" }] } };
@@ -11305,9 +11305,10 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     await render("available", { ...earlier, branchCommit: "2".repeat(40) });
     assert.equal(evidence().length, 0, "a failed read asks for another try, not for a merge with Git");
     refusal = { name: "merge_conflict", message: "The arrangement file is full.\n\nYou can merge with Git." };
-    for (const [head, decisions, address] of [
-      ["3", { ...earlier, ...twoPasses }, { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence", evidenceRunID: "run-1" }],
-      ["4", { ...current, ...twoPasses }, { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence" }],
+    // Under a failed headline, the link must say that it opens the earlier result that passed.
+    for (const [head, decisions, label, address] of [
+      ["3", { ...earlier, ...twoPasses }, "View the last verified result", { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence", evidenceRunID: "run-1" }],
+      ["4", { ...current, ...twoPasses }, "View this result", { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence" }],
     ]) {
       await render("available", { ...decisions, branchCommit: head.repeat(40) });
       assert.deepEqual(evidence().map((link) => link.closest('[aria-label="Decision"]') !== null), [true]);
@@ -11315,6 +11316,7 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
       const close = window.document.querySelector('[aria-label="Close Review changes"]');
       assert.deepEqual(evidence().map((link) => link.closest('[aria-label="Decision"]') !== null), [false],
         "the open comparison carries the link instead of the card behind it");
+      assert.equal(evidence()[0].textContent, label);
       await React.act(async () => evidence()[0].click());
       assert.deepEqual([JSON.parse(JSON.stringify(opened)), close.isConnected], [address, false],
         "the link opens the refused result and closes the comparison");

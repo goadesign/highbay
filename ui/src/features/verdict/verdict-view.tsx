@@ -185,15 +185,17 @@ export function VerdictView({
   const verdictBase: VerdictAddress = { kind: "verdict", id: address.id, runID: result.run_id };
   const tryAddress: VerdictAddress = { ...verdictBase, tab: "try" };
   const evidenceAddress: VerdictAddress = { ...verdictBase, tab: "evidence" };
-  // The refused result can be an earlier run than the one on this page.
+  // The refused result can be an earlier run than the one on this page. The
+  // link says which, so a person never takes a failed result for a passing one.
+  const offersEarlier = offer !== undefined && offer.runID !== result.run_id;
   const conflictEvidence = offer === undefined || !preparation.conflict ? undefined : (
     <WorkspaceLink variant="accent"
-      address={offer.runID === result.run_id ? evidenceAddress : { ...evidenceAddress, evidenceRunID: offer.runID }}
+      address={offersEarlier ? { ...evidenceAddress, evidenceRunID: offer.runID } : evidenceAddress}
       onNavigate={(next) => {
         setReviewPane(undefined);
         onNavigate(next);
       }}>
-      Open this result in Evidence & runs
+      {offersEarlier ? "View the last verified result" : "View this result"}
     </WorkspaceLink>
   );
 

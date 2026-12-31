@@ -11807,6 +11807,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .merge-review-status {
     white-space: pre-line;
   }
+  .merge-review-evidence {
+    margin-block-start: var(--s4);
+  }
   .verification-destination small {
     display: block;
     color: var(--faint);
@@ -149233,10 +149236,10 @@ children: [
 loading ? /* @__PURE__ */ (0, import_jsx_runtime128.jsx)("p", { role: "status", ref: preparationStatus, tabIndex: -1, children: "Preparing the merge comparison\u2026" }) : null,
 message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime128.jsxs)(import_jsx_runtime128.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime128.jsx)("p", { className: "merge-review-status", role: "status", ref: preparationStatus, tabIndex: -1, children: message }),
-evidence,
 /* @__PURE__ */ (0, import_jsx_runtime128.jsx)(WorkspaceWriteButton, { variant: "secondary", onClick: (event) => {
 keepPaneFocus.current = document.activeElement === event.currentTarget, onRefresh();
-}, children: "Refresh comparison" })
+}, children: "Refresh comparison" }),
+evidence === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime128.jsx)("div", { className: "merge-review-evidence", children: evidence })
 ] }),
 review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime128.jsxs)("div", { className: "file-review-list", hidden: selected !== void 0, children: [
 /* @__PURE__ */ (0, import_jsx_runtime128.jsx)("h3", { ref: listHeading, tabIndex: -1, children: "Changed files" }),
@@ -150175,15 +150178,15 @@ document.activeElement === document.body && (reviewAction.current ?? destination
 async function applyReview(merge2) {
 merge2 === void 0 || review === void 0 || await merge2(review) === "stale" && preparation.invalidate();
 }
-let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, conflictEvidence = offer === void 0 || !preparation.conflict ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(
+let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, offersEarlier = offer !== void 0 && offer.runID !== result.run_id, conflictEvidence = offer === void 0 || !preparation.conflict ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(
 WorkspaceLink,
 {
 variant: "accent",
-address: offer.runID === result.run_id ? evidenceAddress : { ...evidenceAddress, evidenceRunID: offer.runID },
+address: offersEarlier ? { ...evidenceAddress, evidenceRunID: offer.runID } : evidenceAddress,
 onNavigate: (next) => {
 setReviewPane(void 0), onNavigate(next);
 },
-children: "Open this result in Evidence & runs"
+children: offersEarlier ? "View the last verified result" : "View this result"
 }
 ), { approval, story_context: story } = result.review, passed = verificationPassed(result), missingCount = result.state.type === "completed" ? result.state.value.missing_required_tests.length : 0, missingTests = result.state.type !== "completed" || missingCount === 0 ? void 0 : {
 label: "the ".concat(missingTestsNoun(missingCount)),

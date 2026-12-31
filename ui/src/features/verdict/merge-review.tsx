@@ -259,11 +259,11 @@ export function MergeReviewPane({
       {message === undefined ? null : (
         <>
           <p className="merge-review-status" role="status" ref={preparationStatus} tabIndex={-1}>{message}</p>
-          {evidence}
           <WorkspaceWriteButton variant="secondary" onClick={(event) => {
             keepPaneFocus.current = document.activeElement === event.currentTarget;
             onRefresh();
           }}>Refresh comparison</WorkspaceWriteButton>
+          {evidence === undefined ? null : <div className="merge-review-evidence">{evidence}</div>}
         </>
       )}
       {review === undefined ? null : (

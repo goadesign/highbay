@@ -125,10 +125,10 @@ func buildMergedProjectTree(
 			// result, so the message calls nothing approved. The reference has the
 			// detailed steps for merging with Git.
 			return "", "", genhighbay.MakeMergeConflict(fmt.Errorf(
-				"With this change's arrangements, %w. The branch is unchanged. "+
-					"Delete entries for diagrams the project no longer has, commit the file, then review the changes again."+
-					"\n\nIf every entry is still used, you can merge with Git, but without this change's arrangements. "+
-					"First review the build and tests commits: open this result in Evidence & runs and choose Copy technical details.", err))
+				"Merging would make diagram/layout.json larger than Highbay's %d MiB limit. Nothing was merged. "+
+					"Remove entries for diagrams the project no longer has, commit the file, then try again."+
+					"\n\nNeed every entry? A manual Git merge leaves out this change's diagram arrangements. "+
+					"Choose Copy technical details to find the commits. Review the code and tests before merging.", maxLayoutFileBytes>>20))
 		}
 		if err != nil {
 			return "", "", err

@@ -1204,7 +1204,7 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 	mergeWithGit := func(t *testing.T, f *mergeFixture, tests bool) {
 		t.Helper()
 		_, err := f.cp.PrepareMergeReview(f.ctx, &genhighbay.PrepareMergeReviewPayload{RunID: f.payload.RunID})
-		requireMergeRefusal(t, err, "merge_conflict", "open this result in Evidence & runs")
+		requireMergeRefusal(t, err, "merge_conflict", "Choose Copy technical details to find the commits.")
 		shown, err := f.cp.ReviewVerification(f.ctx, &genhighbay.ReviewVerificationPayload{RunID: f.payload.RunID})
 		require.NoError(t, err)
 		commits := []string{string(shown.CandidateCommit)}
@@ -1275,7 +1275,7 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 		head := commit(strings.Replace(frame, `""`, `"`+strings.Repeat("a", maxLayoutFileBytes-len(frame))+`"`, 1))
 		review := &genhighbay.PrepareMergeReviewPayload{RunID: f.payload.RunID}
 		_, err = f.cp.PrepareMergeReview(f.ctx, review)
-		requireMergeRefusal(t, err, "merge_conflict", "diagram/layout.json would be larger than 1 MiB")
+		requireMergeRefusal(t, err, "merge_conflict", "diagram/layout.json larger than Highbay's 1 MiB limit")
 		assert.Equal(t, head, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
 		assert.Empty(t, productionBuildGit(t, f.repo, "status", "--porcelain"))
 

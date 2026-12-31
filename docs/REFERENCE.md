@@ -6080,9 +6080,9 @@ that it owns the merge. A successful merge stops the workers of that build.
 If every entry in `diagram/layout.json` is still used, Highbay can't add the
 change's arrangements to it. You can merge the checked commits with Git:
 
-1. In Validate, open the result in **Evidence & runs**. If the page offers
-   **Merge last verified result**, use the link beside it, because the page
-   itself shows a later run.
+1. In Validate, choose the link shown with the refusal. **View this result**
+   opens the evidence for the result on the page. **View the last verified
+   result** opens the earlier result that the page offers to merge.
 2. Choose **Copy technical details**. **Build commit** is the code. **Tests
    commit** appears when tests were written for the change.
 3. Review those commits against the branch you want to merge into. Highbay
