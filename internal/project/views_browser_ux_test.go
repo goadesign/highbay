@@ -27,6 +27,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/testbrowser"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/uxplayer"
 )
@@ -509,7 +510,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 	initialWorkspaceSetup := time.Since(initialWorkspaceStarted)
 	t.Cleanup(func() { assert.NoError(t, player.Close()) })
 
-	browser := project.StartTestBrowser(t, executable, t.TempDir())
+	browser := testbrowser.Start(t, executable, t.TempDir())
 	t.Cleanup(func() { browser.StopAndCheck(t) })
 
 	// Always enforce layout geometry across widescreen, desktop, laptop, phone,

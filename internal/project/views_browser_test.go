@@ -38,6 +38,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
+	"github.com/goadesign/highbay/internal/testbrowser"
 )
 
 type (
@@ -340,7 +341,7 @@ func TestViewsPageInARealBrowser(t *testing.T) {
 // checkGoaSourceInBrowser reads a committed project through the normal
 // session, snapshot and source-index routes.
 func checkGoaSourceInBrowser(t *testing.T) {
-	executable := findBrowser(t)
+	executable := FindTestBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
 		missingPageTool(t, "node is required to drive the browser through DevTools")
@@ -386,13 +387,21 @@ func quantity() int { é := defaultQuantity; return é }
 	vp := startViewsProject(t, controlplane.Options{WorkspaceDir: repo})
 	link, err := vp.link()
 	require.NoError(t, err)
-	browser := startBrowser(t, executable, t.TempDir())
+	profile := t.TempDir()
+	browser := testbrowser.Start(t, executable, profile)
+	defer browser.StopAndCheck(t)
 	facts := driveBrowser(t, node, harness, browserInput{
-		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link, GoaSource: true,
+		DevTools: browser.DevTools(), Origin: vp.state.Origin(), Link: link, GoaSource: true,
 		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	assert.True(t, facts.GoaSource, "Goa source did not complete keyboard and cross-file navigation")
-	browser.stopAndCheck(t)
+
+	// The browser has navigated, so its profile already records the active port.
+	active, err := os.ReadFile(filepath.Join(profile, "DevToolsActivePort"))
+	require.NoError(t, err, "the browser did not write its state into the throwaway profile")
+	devtools, err := url.Parse(browser.DevTools())
+	require.NoError(t, err)
+	assert.Equal(t, devtools.Port(), strings.SplitN(string(active), "\n", 2)[0], "the profile's DevTools port")
 }
 
 // checkRepositoryAdoptionInBrowser verifies existing-Go repository inspection,
@@ -402,7 +411,7 @@ func quantity() int { é := defaultQuantity; return é }
 // with zero manual Send button, Architect read, zero CSP violations, and zero
 // horizontal overflow across desktop and mobile viewports.
 func checkRepositoryAdoptionInBrowser(t *testing.T, cleanupOnly bool) {
-	executable := findBrowser(t)
+	executable := FindTestBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
 		missingPageTool(t, "node is required to drive the browser through DevTools")
@@ -779,9 +788,9 @@ rl.once("line", async (line) => {
 
 	link, err := vp.link()
 	require.NoError(t, err)
-	browser := startBrowser(t, executable, t.TempDir())
+	browser := testbrowser.Start(t, executable, t.TempDir())
 	facts := driveBrowser(t, node, harness, browserInput{
-		DevTools:         browser.devtools,
+		DevTools:         browser.DevTools(),
 		Origin:           vp.state.Origin(),
 		Link:             link,
 		AdoptionGuide:    vp.agent(t, "guide"),
@@ -790,7 +799,7 @@ rl.once("line", async (line) => {
 	})
 	if cleanupOnly {
 		assert.True(t, facts.Cleanup, "Discover did not complete baseline cleanup in both entry points")
-		browser.stopAndCheck(t)
+		browser.StopAndCheck(t)
 		return
 	}
 	require.NotNil(t, facts.Adoption)
@@ -806,7 +815,7 @@ rl.once("line", async (line) => {
 	for _, r := range facts.Adoption.Responsive {
 		assert.LessOrEqual(t, r.DocumentScrollWidth, r.ViewportWidth, "horizontal overflow at %dpx", r.Width)
 	}
-	browser.stopAndCheck(t)
+	browser.StopAndCheck(t)
 }
 
 // staleBrowserBaselineDevice simulates reopening a legacy saved check after a
@@ -896,7 +905,7 @@ func runBrowserGit(t *testing.T, dir string, args ...string) {
 // checkDiagramExportInBrowser uses the actual viewer because the page harness
 // cannot measure SVG geometry or export the drawing it produced.
 func checkDiagramExportInBrowser(t *testing.T) {
-	executable := findBrowser(t)
+	executable := FindTestBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
 		missingPageTool(t, "node is required to drive the browser through DevTools")
@@ -909,16 +918,16 @@ func checkDiagramExportInBrowser(t *testing.T) {
 	stopBrowserArchitect(t, vp)
 	link, err := vp.link()
 	require.NoError(t, err)
-	browser := startBrowser(t, executable, t.TempDir())
+	browser := testbrowser.Start(t, executable, t.TempDir())
 	facts := driveBrowser(t, node, harness, browserInput{
-		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link, DiagramExport: true,
+		DevTools: browser.DevTools(), Origin: vp.state.Origin(), Link: link, DiagramExport: true,
 		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	require.NotNil(t, facts.Diagram)
 	assert.Greater(t, facts.Diagram.Width, 860.0, "the architecture did not use the 960px viewport")
 	assert.True(t, facts.Diagram.Retained, "the viewer disappeared or lost its controls after an export failure")
 	assert.True(t, facts.Diagram.Exported, "retry did not export the diagram")
-	browser.stopAndCheck(t)
+	browser.StopAndCheck(t)
 }
 
 // stopBrowserArchitect leaves a failed Architect and a working Skeptic so the
@@ -1071,7 +1080,7 @@ func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 // checkFirstBriefInBrowser follows the first accepted request through the
 // normal browser and Architect entry points.
 func checkFirstBriefInBrowser(t *testing.T) {
-	executable := findBrowser(t)
+	executable := FindTestBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
 		missingPageTool(t, "node is required to drive the browser through DevTools")
@@ -1233,9 +1242,9 @@ func checkFirstBriefInBrowser(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	vp.handler.Store(&withLaunchRefusal)
-	browser := startBrowser(t, executable, t.TempDir())
+	browser := testbrowser.Start(t, executable, t.TempDir())
 	facts := driveBrowser(t, node, harness, browserInput{
-		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link,
+		DevTools: browser.DevTools(), Origin: vp.state.Origin(), Link: link,
 		BriefGuide: guide, CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	require.NotNil(t, facts.Brief)
@@ -1253,7 +1262,7 @@ func checkFirstBriefInBrowser(t *testing.T) {
 		"the replacement must receive the still-unopened request")
 	assert.Equal(t, "false", terminals[0].Labels[labelLaunchSkipPermissions],
 		"brief acceptance and restart must honor the Architect’s saved permission preference")
-	browser.stopAndCheck(t)
+	browser.StopAndCheck(t)
 }
 
 // checkViewsSessionInBrowser verifies link exchange, Sec-Fetch-Site wire marks,
@@ -1261,7 +1270,7 @@ func checkFirstBriefInBrowser(t *testing.T) {
 // change opened from Designing without horizontal scroll, responsive widths
 // down to 320px, live reload, restart sign-out, and draft recovery across fresh links.
 func checkViewsSessionInBrowser(t *testing.T) {
-	executable := findBrowser(t)
+	executable := FindTestBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
 		missingPageTool(t, "node is required to drive the browser through its DevTools protocol")
@@ -1322,9 +1331,9 @@ func checkViewsSessionInBrowser(t *testing.T) {
 	vp.handler.Store(&switcher)
 
 	other := startOtherOrigin(t, origin+"/views?"+framingQuery)
-	browser := startBrowser(t, executable, t.TempDir())
+	browser := testbrowser.Start(t, executable, t.TempDir())
 	facts := driveBrowser(t, node, harness, browserInput{
-		DevTools:         browser.devtools,
+		DevTools:         browser.DevTools(),
 		Origin:           origin,
 		SameSiteOrigin:   other.sameSite,
 		CrossSiteOrigin:  other.crossSite,
@@ -1463,7 +1472,7 @@ func checkViewsSessionInBrowser(t *testing.T) {
 
 	t.Run("browser ended cleanly", func(t *testing.T) {
 		assert.Contains(t, facts.Browser.UserAgent, "HeadlessChrome")
-		browser.stopAndCheck(t)
+		browser.StopAndCheck(t)
 	})
 }
 
