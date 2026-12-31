@@ -32783,6 +32783,43 @@ test("a diagram moves its view for a new selection or drawing, never for a repai
   } finally { await cleanup(); }
 });
 
+// The Reload question opens over a page whose diagram still has a selection. On
+// a phone, the option preview is a dialog with the diagram inside it.
+test("Escape closes a dialog over the diagram before the diagram's selection", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  const chosen = [];
+  const { rootElement, cleanup } = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", {
+    scope: "Whole system", viewKey: "services", address: () => ({ kind: "project-design" }), onNavigate: () => {},
+    snapshot: {
+      model_json: JSON.stringify({ model: { softwareSystems: [{ id: "shop", name: "Shop", containers: [{ id: "intake", name: "Intake" }] }] } }),
+      service_contracts: [], request_revision: "", head_commit: "a".repeat(40),
+    },
+    selection: { key: "intake", onChange: (next) => chosen.push(next) },
+  });
+  const document = rootElement.ownerDocument;
+  const dialog = document.createElement("dialog");
+  const escape = async (target) => {
+    const event = new document.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    await act(async () => { target.dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+  try {
+    dialog.setAttribute("open", "");
+    document.body.append(dialog);
+    for (const target of [dialog, document.body]) {
+      assert.equal(await escape(target), false, "the diagram kept Escape from the dialog over it");
+    }
+    assert.deepEqual(chosen, [], "Escape cleared the selection behind the dialog");
+    dialog.append(rootElement);
+    assert.equal(await escape(dialog), true, "Escape closed the dialog before the selection inside it");
+    assert.deepEqual(chosen, [undefined]);
+  } finally {
+    document.body.append(rootElement);
+    dialog.remove();
+    await cleanup();
+  }
+});
+
 test("the reload warning says when a diagram arrangement would be lost", async () => {
   const lost = "Your latest diagram arrangement is only kept in this tab. Reloading loses it.";
   const cases = [

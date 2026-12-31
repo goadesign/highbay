@@ -40932,6 +40932,9 @@ var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1), DialogPortalContext
 function useDialogPortalContainer() {
 return (0, import_react2.useContext)(DialogPortalContext);
 }
+function isBehindDialog(element) {
+return Array.from(document.querySelectorAll("dialog[open]")).some((dialog) => !dialog.contains(element));
+}
 function resolveDialogReturnFocus(input2) {
 let { active, body, documentElement, dialog, opener, fallback, nativeReturn } = input2;
 if (!(active === nativeReturn || !isUsableFocusTarget(active, body, documentElement) || dialog !== null && dialog.contains(active))) return null;
@@ -94171,7 +94174,7 @@ stageRef.current?.querySelector(".mdl-viewer")?.focus({ preventScroll: !0 });
 dismissRef.current = dismiss, (0, import_react19.useEffect)(() => {
 if (!open2) return;
 let onKeyDown = (event) => {
-event.defaultPrevented || event.key !== "Escape" || (event.preventDefault(), dismissRef.current());
+event.defaultPrevented || event.key !== "Escape" || isBehindDialog(stageRef.current) || (event.preventDefault(), dismissRef.current());
 };
 return document.addEventListener("keydown", onKeyDown), () => document.removeEventListener("keydown", onKeyDown);
 }, [open2]);

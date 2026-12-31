@@ -16,6 +16,13 @@ export function useDialogPortalContainer(): HTMLDialogElement | undefined {
   return useContext(DialogPortalContext);
 }
 
+// isBehindDialog reports whether an open dialog covers this element, so Escape
+// belongs to that dialog. An element inside every open dialog isn't covered:
+// it can use Escape before the dialog closes.
+export function isBehindDialog(element: Element | null): boolean {
+  return Array.from(document.querySelectorAll("dialog[open]")).some((dialog) => !dialog.contains(element));
+}
+
 // ModalDialogProps configures a native modal <dialog>. bodyRef lets a host
 // preserve the body's reading position when it swaps between related views
 // inside the same dialog. headingRef lets it focus the title before replacing
