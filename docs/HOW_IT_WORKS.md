@@ -39,9 +39,10 @@ Run `highbay` in an empty folder, a Git repository, or an existing Highbay
 project. In a folder without source code, the browser asks what you would like
 to build. If the folder has a Git repository with no commits, Highbay adds the
 starter as the first commit on your current branch and keeps your notes.
-Commit or unstage any staged files before starting. Describe the outcome, who
-needs it, and constraints or existing systems the Architect should know
-about. You can add up to five files, each up to 5 MiB. Select **Start designing**.
+Unstage files you want to keep in the working tree. If you make an initial
+commit, commit only documentation. Describe the outcome, who needs it, and
+constraints or existing systems the Architect should know about. You can add
+up to five files, each up to 5 MiB. Select **Start designing**.
 
 Highbay saves your words and files and adds the request to **Requests and designs**. In a
 new or established Highbay project, it then contacts the Architect and

@@ -48,8 +48,9 @@ See [the import findings](REFERENCE.md#the-import-check) and how
 
 A new project skips baseline tests and enforces every
 [service import and client policy](#service-imports-and-clients) with no
-exceptions. If Git has no commits yet, commit or unstage any staged files
-before Highbay creates the starter.
+exceptions. If Git has no commits yet, unstage files you want to keep in the
+working tree before Highbay creates the starter. If you make an initial
+commit, commit only documentation.
 
 For an [existing Go module](HOW_IT_WORKS.md#existing-go-and-goa-repositories),
 open the module root and commit the code you want to check.

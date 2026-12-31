@@ -4685,11 +4685,28 @@ Highbay creates a child folder named for the service. A named child must match
 and `prompt.txt`, keeping an existing `README.md` outside the starter commit),
 and unrelated symlinks. In a Git repository with no commits, in-place mode
 adds the starter as the first commit on the current branch and keeps the
-repository's Git settings. Keep existing notes untracked, or commit them
-before you start. Unstage any staged files you want to keep untracked. If a
-starter file would replace an existing path, Highbay reports the path before
-creating the commit. In a clean documentation-only repository with commits,
-in-place mode keeps its history and adds the starter commit on top.
+repository's Git settings. Keep existing notes untracked, or commit only
+documentation before you start. Unstage any staged files you want to keep in
+the working tree. If a starter file would replace an existing path, Highbay
+reports the path before creating the first commit. In a clean
+documentation-only repository with commits, in-place mode keeps its history
+and adds the starter commit on top.
+
+Highbay checks [repository attribute rules](#repository-attribute-rules)
+before building the starter. It rechecks the repository and the prepared
+commits before saving pending setup. If a local `info/attributes`, global
+or system attributes file, or untracked `.gitattributes` blocks setup at
+these checks, `init_project` returns `conflict` (`409`) before updating the
+branch or saving pending setup. Move an untracked `.gitattributes` out of
+the working tree. For other attribute sources, follow the instruction
+in the refusal. Call `init_project` again after resolving the reported file.
+
+Once Highbay saves pending setup, a refusal tells you what interrupted it
+and leaves the pending setup available. Preserve any work held by an
+in-progress Git operation before deciding how to resolve it. Keep the same
+branch and commit while resolving the reported problem, then restart Highbay
+to finish. If the branch or its commit changes, Highbay preserves the
+changes and tells you how to set aside the pending setup.
 
 For other folders, in-place mode refuses a folder that already holds a Go or
 Highbay project entry (`go.mod`, `go.sum`,
@@ -4718,7 +4735,7 @@ folder fails closed while preserving the saved record and staging directory.
 | Refusal | When |
 | --- | --- |
 | `unprocessable` (`422`) | `module_path` or `dir` is invalid. |
-| `conflict` (`409`) | The workspace already holds a project or durable work based on it, the child destination exists, or the in-place destination contains an entry the operation cannot preserve. |
+| `conflict` (`409`) | The workspace already holds a project, a pending starter setup, or durable work based on it; the child destination exists; the in-place destination contains an entry the operation cannot preserve; or repository attribute rules or concurrent branch or working-tree changes stopped starter setup. |
 | `not_implemented` (`501`) | The running binary has no exact version for the generated module. Follow [the development build instructions](#starter-generation-version), then call `init_project` again. |
 
 #### `generate_code`
