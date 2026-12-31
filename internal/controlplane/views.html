@@ -95125,9 +95125,9 @@ return observer?.observe(stage), observer?.observe(pane), () => {
 window.removeEventListener("resize", measure), observer?.disconnect();
 };
 }, [overlayOpen]);
-let selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, record2 = selectedKey === void 0 ? void 0 : selectionRecord(snapshot.model_json, selectedKey, props.proposed), savedKey = record2?.origin === "proposed" ? void 0 : selectedKey, service = savedKey === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === savedKey) ?? snapshot.service_contracts.find((item) => item.service_key === savedKey), stream = savedKey === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === savedKey), pool = savedKey === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === savedKey), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, caption = header === void 0 || maximized ? scope : header.caption, actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost", compact = !sequence && !arrangement?.editing && !fullDetails, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, { legend, hasSavedDrawing } = (0, import_react20.useMemo)(
-() => readDiagramView(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
-[snapshot.model_json, props.viewKey, props.diffMarks, props.proposed]
+let selectedKey = selection === void 0 ? previewKey : selection.key, select = selection === void 0 ? setPreviewKey : selection.onChange, record2 = selectedKey === void 0 ? void 0 : selectionRecord(snapshot.model_json, selectedKey, props.proposed), savedKey = record2?.origin === "proposed" ? void 0 : selectedKey, service = savedKey === void 0 ? void 0 : snapshot.service_contracts.find((item) => item.container_key === savedKey) ?? snapshot.service_contracts.find((item) => item.service_key === savedKey), stream = savedKey === void 0 ? void 0 : snapshot.pulse_streams?.find((item) => item.key === savedKey), pool = savedKey === void 0 ? void 0 : snapshot.pulse_pools?.find((item) => item.key === savedKey), sequence = props.presentation === "sequence", effectiveEmbedded = embedded && !maximized, caption = header === void 0 || maximized ? scope : header.caption, actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost", compact = !sequence && !arrangement?.editing && !fullDetails, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, view = (0, import_react20.useMemo)(
+() => sequence ? void 0 : readDiagramView(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
+[sequence, snapshot.model_json, props.viewKey, props.diffMarks, props.proposed]
 ), effectiveHighlightedKeys = (0, import_react20.useMemo)(() => {
 if (props.highlightedKeys === void 0 || props.diffMarks === void 0) return props.highlightedKeys;
 let filtered = /* @__PURE__ */ new Set();
@@ -95286,8 +95286,8 @@ if (!ready) return;
 let stage = host.current;
 if (stage === null) return;
 let { width: lastWidth, height: lastHeight } = diagramFrameSize(stage, scroller.current), frame = 0, handleResize = () => {
-let { width, height } = diagramFrameSize(stage, scroller.current), view = viewTransition.current;
-if (width <= 0 || height <= 0 || view.pending === void 0 && Math.abs(width - lastWidth) < 2 && Math.abs(height - lastHeight) < 2) return;
+let { width, height } = diagramFrameSize(stage, scroller.current), view2 = viewTransition.current;
+if (width <= 0 || height <= 0 || view2.pending === void 0 && Math.abs(width - lastWidth) < 2 && Math.abs(height - lastHeight) < 2) return;
 let prevWidth = lastWidth, prevHeight = lastHeight;
 lastWidth = width, lastHeight = height, refitDiagramOnResize(stage, scroller.current, {
 prevWidth,
@@ -95298,8 +95298,8 @@ userZoomed: userZoomed.current,
 hasPanned: panned.current,
 insetRight: viewportInsetRight,
 embedded,
-before: view.pending
-}), view.pending !== void 0 && view.inline !== void 0 && (view.expanded = readDiagramViewport(stage, scroller.current)), view.pending = void 0, setSmallLabels(smallestDiagramLabel(stage) < 12), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
+before: view2.pending
+}), view2.pending !== void 0 && view2.inline !== void 0 && (view2.expanded = readDiagramViewport(stage, scroller.current)), view2.pending = void 0, setSmallLabels(smallestDiagramLabel(stage) < 12), stage.dataset.embedded === void 0 && cardSlot.current !== null && placeDiagramCard(cardSlot.current, stage, viewportInsetRight);
 }, scheduleResize = () => {
 frame !== 0 && window.cancelAnimationFrame(frame), frame = window.requestAnimationFrame(() => {
 frame = 0, handleResize();
@@ -95338,7 +95338,7 @@ setResetting(!1);
 }
 }
 }
-let proposes = props.proposed !== void 0 && props.proposed.elements.length + props.proposed.relationships.length > 0, exportsSavedOnly = proposes || props.proposed !== void 0 && Object.keys(props.diffMarks ?? {}).length > 0, downloadable = !exportsSavedOnly || hasSavedDrawing;
+let proposes = props.proposed !== void 0 && props.proposed.elements.length + props.proposed.relationships.length > 0, exportsSavedOnly = proposes || props.proposed !== void 0 && Object.keys(props.diffMarks ?? {}).length > 0, downloadable = view === void 0 || !exportsSavedOnly || view.hasSavedDrawing;
 async function download() {
 setExportError(null), setExporting(!0);
 try {
@@ -95387,7 +95387,7 @@ onClear: () => {
 setMobileSheetOpen(!1), select(void 0);
 }
 }
-) : null, legendSpace = sequence ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "model-legend-space", "data-embedded": effectiveEmbedded ? "true" : void 0, children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(DiagramLegend, { legend, embedded: effectiveEmbedded, proposes }) }), keyInStrip = embedded && maximized;
+) : null, legendSpace = sequence ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "model-legend-space", "data-embedded": effectiveEmbedded ? "true" : void 0, children: view === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(DiagramLegend, { legend: view.legend, embedded: effectiveEmbedded, proposes }) }), keyInStrip = embedded && maximized;
 return /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(import_jsx_runtime38.Fragment, { children: [
 maximizePresence.mounted ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(
 "div",
@@ -95473,8 +95473,8 @@ selectedKey: selectedKey ?? null,
 onSelect: (key) => select(key ?? void 0),
 minimumMarkedStrokeWidth: 1.5,
 layoutJson: useArrangement ? arrangement.saved : void 0,
-onSaveLayout: captureArrangement === void 0 ? void 0 : (view, layout) => {
-captureArrangement(view, JSON.stringify(layout));
+onSaveLayout: captureArrangement === void 0 ? void 0 : (view2, layout) => {
+captureArrangement(view2, JSON.stringify(layout));
 }
 }
 )

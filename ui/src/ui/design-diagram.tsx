@@ -205,9 +205,10 @@ function FittedDiagram({
   const fullDiagram = !effectiveEmbedded && !sequence;
   const useArrangement = !sequence && !compact && arrangement !== undefined;
   const captureArrangement = useArrangement ? arrangement.onChange : undefined;
-  const { legend, hasSavedDrawing } = useMemo(
-    () => readDiagramView(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
-    [snapshot.model_json, props.viewKey, props.diffMarks, props.proposed],
+  // A sequence has no key and no proposed changes, so nothing needs its view.
+  const view = useMemo(
+    () => sequence ? undefined : readDiagramView(snapshot.model_json, props.viewKey, props.diffMarks, props.proposed),
+    [sequence, snapshot.model_json, props.viewKey, props.diffMarks, props.proposed],
   );
   // Keep diff marks (green/amber/red) intact when a flow or context highlight
   // touches both changed and unchanged elements, since ModelViewer's
@@ -628,7 +629,7 @@ function FittedDiagram({
   const exportsSavedOnly = proposes ||
     props.proposed !== undefined && Object.keys(props.diffMarks ?? {}).length > 0;
   // An option that only adds can have nothing in its saved drawing to download.
-  const downloadable = !exportsSavedOnly || hasSavedDrawing;
+  const downloadable = view === undefined || !exportsSavedOnly || view.hasSavedDrawing;
 
   async function download() {
     setExportError(null);
@@ -691,7 +692,7 @@ function FittedDiagram({
   ) : null;
   const legendSpace = sequence ? null : (
     <div className="model-legend-space" data-embedded={effectiveEmbedded ? "true" : undefined}>
-      <DiagramLegend legend={legend} embedded={effectiveEmbedded} proposes={proposes} />
+      {view === undefined ? null : <DiagramLegend legend={view.legend} embedded={effectiveEmbedded} proposes={proposes} />}
     </div>
   );
   // Maximized, the control strip has room for the key, and the drawing gets the key's row.
