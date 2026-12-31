@@ -6084,7 +6084,9 @@ change's arrangements to it. You can merge the checked commits with Git:
    opens the evidence for the result on the page. **View the last verified
    result** opens the earlier result that the page offers to merge.
 2. Choose **Copy technical details**. **Build commit** is the code. **Tests
-   commit** appears when tests were written for the change.
+   commit** appears when tests were written for the change. **Evaluator commit**
+   appears instead when the project uses its own tests. It identifies those
+   tests and isn't part of the change, so don't merge it.
 3. Review those commits against the branch you want to merge into. Highbay
    hasn't approved them for you.
 4. Check out that branch and merge the build commit, then the tests commit if

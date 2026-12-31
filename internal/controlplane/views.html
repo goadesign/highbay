@@ -11811,19 +11811,19 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .merge-review-status[data-refused=true] + .ui-button {
     margin-block-start: var(--s3);
   }
-  .merge-review-manual {
+  .merge-review-commits {
     display: grid;
     justify-items: start;
     gap: var(--s2);
     padding-block-start: var(--s3);
     border-block-start: 1px solid var(--border);
   }
-  .merge-review-manual > p {
+  .merge-review-commits > p {
     color: var(--muted);
     font-size: 13.5px;
     line-height: 1.45;
   }
-  .dp-body > .merge-review-manual {
+  .dp-body > .merge-review-commits {
     margin-block-start: var(--s4);
   }
   .verification-destination small {
@@ -150194,8 +150194,8 @@ document.activeElement === document.body && (reviewAction.current ?? destination
 async function applyReview(merge2) {
 merge2 === void 0 || review === void 0 || await merge2(review) === "stale" && preparation.invalidate();
 }
-let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, conflictEvidence = offer === void 0 || !preparation.conflict ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)("div", { className: "merge-review-manual", children: [
-/* @__PURE__ */ (0, import_jsx_runtime132.jsx)("p", { children: "To merge with Git yourself, first review the code and tests. Open the result and choose Copy technical details to find their commits." }),
+let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, conflictEvidence = offer === void 0 || !preparation.conflict ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)("div", { className: "merge-review-commits", children: [
+/* @__PURE__ */ (0, import_jsx_runtime132.jsx)("p", { children: "To find the commits this check used, open the result and choose Copy technical details." }),
 /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(
 WorkspaceLink,
 {

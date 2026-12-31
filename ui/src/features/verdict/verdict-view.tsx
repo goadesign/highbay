@@ -190,14 +190,15 @@ export function VerdictView({
   const verdictBase: VerdictAddress = { kind: "verdict", id: address.id, runID: result.run_id };
   const tryAddress: VerdictAddress = { ...verdictBase, tab: "try" };
   const evidenceAddress: VerdictAddress = { ...verdictBase, tab: "evidence" };
-  // When Highbay can't merge a result, the person can still merge its commits
-  // with Git. The link says which result it opens, so a failed result is never
-  // taken for the earlier one that passed.
+  // When Highbay can't merge a result, the person may need its exact commits.
+  // Highbay's reason says what they can do with them. The link says which
+  // result it opens, so a failed result is never taken for the earlier one
+  // that passed.
   const conflictEvidence = offer === undefined || !preparation.conflict ? undefined : (
-    <div className="merge-review-manual">
+    <div className="merge-review-commits">
       <p>
-        To merge with Git yourself, first review the code and tests. Open the result
-        and choose Copy technical details to find their commits.
+        To find the commits this check used, open the result and choose Copy
+        technical details.
       </p>
       <WorkspaceLink variant="accent"
         address={offersEarlier ? { ...evidenceAddress, evidenceRunID: offer.runID } : evidenceAddress}

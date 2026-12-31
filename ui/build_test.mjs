@@ -11303,7 +11303,7 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     assert.equal(evidence().length, 0, "a result that can merge has no evidence link beside its merge action");
     refusal = { name: "unavailable", message: "Could not check the merge destination." };
     await render("available", { ...earlier, branchCommit: "2".repeat(40) });
-    assert.equal(evidence().length, 0, "a failed read asks for another try, not for a merge with Git");
+    assert.equal(evidence().length, 0, "a failed read asks for another try and offers no commits");
     refusal = { name: "merge_conflict", message: "The arrangement file is full." };
     // Under a failed headline, the link must say that it opens the earlier result that passed.
     for (const [head, decisions, label, status, address] of [
