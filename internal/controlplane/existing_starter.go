@@ -254,10 +254,20 @@ func (c *ControlPlane) publishExistingStarter(
 	if current == nil || *current != existing {
 		return "", genhighbay.MakeConflict(errors.New("the Git branch changed while preparing the starter"))
 	}
+	var attrErr error
 	if pending.Base == "" {
-		if err := checkUnbornStarterCheckout(ctx, root, pending.Commit); err != nil {
-			return "", err
-		}
+		attrErr = checkUnbornStarterCheckout(ctx, root, pending.Commit)
+	} else {
+		gitDir := filepath.Join(root, ".git")
+		attrErr = checkMergeAttributes(ctx, root, gitDir, filepath.Join(gitDir, "info", "attributes"),
+			[]string{pending.Base, pending.Commit})
+	}
+	if attrErr != nil {
+		return "", starterAttributeConflict(
+			attrErr,
+			"Starter setup stopped before updating the branch.",
+			"Run init_project again when ready.",
+		)
 	}
 	wal := workspaceFile{
 		Dir: ".", VolumeID: volID, Token: token, InPlace: true,
@@ -345,9 +355,14 @@ func finishCommittedStarter(ctx context.Context, repo, head string, pending exis
 		return genhighbay.MakeConflict(errors.New("the working tree changed while Highbay prepared the starter; preserve those files before continuing"))
 	}
 	if head == pending.Base {
-		if err := checkMergeAttributes(ctx, repo, filepath.Join(repo, ".git"), filepath.Join(repo, ".git", "info", "attributes"),
+		gitDir := filepath.Join(repo, ".git")
+		if err := checkMergeAttributes(ctx, repo, gitDir, filepath.Join(gitDir, "info", "attributes"),
 			[]string{pending.Base, pending.Commit}); err != nil {
-			return err
+			return starterAttributeConflict(
+				err,
+				"Pending starter setup stopped before updating the branch.",
+				"Restart Highbay to finish the pending setup.",
+			)
 		}
 		if _, err := runMergeGit(ctx, repo, "/dev/null", strings.TrimPrefix(pending.Branch, "refs/heads/"),
 			"merge", "--ff-only", "--no-overwrite-ignore", "--no-edit", pending.Commit); err != nil {
@@ -372,7 +387,11 @@ func (c *ControlPlane) finishUnbornStarter(
 	}
 	if head == "" {
 		if err := checkUnbornStarterCheckout(ctx, repo, pending.Commit); err != nil {
-			return err
+			return starterAttributeConflict(
+				err,
+				"Pending starter setup stopped before updating the branch.",
+				"Restart Highbay to finish the pending setup.",
+			)
 		}
 		if c.initStepHook != nil {
 			c.initStepHook("before_unborn_ref")
@@ -400,7 +419,11 @@ func (c *ControlPlane) finishUnbornStarter(
 	gitDir := filepath.Join(repo, ".git")
 	if err := checkMergeAttributes(ctx, repo, gitDir, filepath.Join(gitDir, "info", "attributes"),
 		[]string{pending.Commit}); err != nil {
-		return err
+		return starterAttributeConflict(
+			err,
+			"Pending starter checkout stopped after updating the branch.",
+			"Restart Highbay to finish the pending setup.",
+		)
 	}
 	// Seed only an empty index. The two-tree merge preserves entries that an
 	// external Git command adds concurrently, and the check below rejects them.
@@ -542,4 +565,15 @@ func starterGitInode(workspaceFD int, dev uint64) (uint64, error) {
 		return 0, genhighbay.MakeConflict(errors.New("initialize the main Git checkout, whose Git directory is stored with the workspace"))
 	}
 	return st.Ino, nil
+}
+
+// starterAttributeConflict turns a merge_conflict refusal from
+// checkMergeAttributes into the declared init_project conflict, preserving the
+// attribute source from the shared refusal and adding caller-supplied phase
+// and next-step wording, while leaving all other errors unchanged.
+func starterAttributeConflict(err error, phase, nextStep string) error {
+	if refusal := mergeSettingsConflict(err); refusal != nil {
+		return genhighbay.MakeConflict(fmt.Errorf("%s %s %s", phase, refusal.Message, nextStep))
+	}
+	return err
 }

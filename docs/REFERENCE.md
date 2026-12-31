@@ -4689,7 +4689,22 @@ repository's Git settings. Keep existing notes untracked, or commit them
 before you start. Unstage any staged files you want to keep untracked. If a
 starter file would replace an existing path, Highbay reports the path before
 creating the commit. In a clean documentation-only repository with commits,
-in-place mode keeps its history and adds the starter commit on top.
+in-place mode keeps its history and adds the starter commit on top. Before
+saving pending starter work, Highbay checks
+[repository attribute rules](#repository-attribute-rules) on the
+prepared commits. If an attribute source (such as local `info/attributes`, a
+global or system attributes file, or an untracked `.gitattributes`) blocks
+checkout at that point, `init_project` refuses with `conflict` (`409`) without
+updating the branch or saving pending state, so it is safe to review the
+reported source and call `init_project` again. If a blocking attribute source
+appears after pending starter state is saved, `init_project` refuses with
+`conflict` (`409`), states whether the branch updated, and keeps the pending
+record: repeat `init_project` calls report that pending setup, and when the
+branch and working tree are unchanged, restarting Highbay finishes setup once
+the blocking source is resolved. If the branch or working tree changed while
+setup was pending, Highbay preserves those commits and edits and refuses with
+`conflict` (`409`); inspect the branch or working tree as reported rather than
+expecting restart to finish a moved branch.
 
 For other folders, in-place mode refuses a folder that already holds a Go or
 Highbay project entry (`go.mod`, `go.sum`,
@@ -4718,7 +4733,7 @@ folder fails closed while preserving the saved record and staging directory.
 | Refusal | When |
 | --- | --- |
 | `unprocessable` (`422`) | `module_path` or `dir` is invalid. |
-| `conflict` (`409`) | The workspace already holds a project or durable work based on it, the child destination exists, or the in-place destination contains an entry the operation cannot preserve. |
+| `conflict` (`409`) | The workspace already holds a project, a pending starter setup, or durable work based on it; the child destination exists; the in-place destination contains an entry the operation cannot preserve; or repository attribute rules or concurrent branch or working-tree changes stopped starter setup. |
 | `not_implemented` (`501`) | The running binary has no exact version for the generated module. Follow [the development build instructions](#starter-generation-version), then call `init_project` again. |
 
 #### `generate_code`

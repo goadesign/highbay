@@ -176,12 +176,18 @@ func (c *ControlPlane) InitProject(
 			c.activeWorkspaceDir,
 		))
 	}
-	_, hasRecord, err := c.readWorkspaceRecord()
+	wf, hasRecord, err := c.readWorkspaceRecord()
 	if err != nil {
 		return nil, failInitFault(span, "read workspace.json failed", err)
 	}
 	if hasRecord {
 		recordInitRefused(span, "already_initialized")
+		if wf.ExistingStarter != nil {
+			return nil, genhighbay.MakeConflict(fmt.Errorf(
+				"workspace %s has a pending starter setup. Review any blocking Git setting and restart Highbay to finish it; if the branch changed, inspect the branch before continuing",
+				c.initialWorkspaceRoot,
+			))
+		}
 		return nil, genhighbay.MakeConflict(fmt.Errorf(
 			"workspace %s is already initialized at %s",
 			c.initialWorkspaceRoot,
