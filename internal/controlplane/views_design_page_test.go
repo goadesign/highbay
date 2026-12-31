@@ -843,8 +843,8 @@ func TestViewsPageRetriesLayoutWrite(t *testing.T) {
 	})
 	runPageScript(t, ps, map[string]any{"head": head}, `
 const search = "?view=architecture";
-const key = "highbay." + input.draftScope + ".diagram-layout-v2:" + JSON.stringify([input.head, "containers"]);
-const draft = JSON.stringify({ baseDigest: "", layout: '{"intake":{"x":140,"y":280}}' });
+const key = "highbay." + input.draftScope + ".diagram-layout-v2:" + JSON.stringify([input.head, "containers", "unsaved-1"]);
+const draft = JSON.stringify({ baseDigest: "", layout: '{"intake":{"x":140,"y":280}}', changedAt: 1 });
 const page = await openPage(origin, { link: input.link, search, storage: {
   length: 1, key: () => key, getItem: () => draft,
 } });

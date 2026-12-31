@@ -728,7 +728,17 @@ lets you move items. **Save layout** writes the arrangement to
 uncommitted changes don't prevent that. Until you save, the arrangement stays
 in your browser with the commit you made it on. If the project moves to another
 commit while the page is open, the page names the commit to check out to go on
-arranging. Until the project's first change merges, Highbay runs the
+arranging.
+
+When the file's arrangement of a diagram changes after you started moving its
+items, the page shows the file's version. **Preview my arrangement** shows
+yours, **Save my arrangement** replaces the file's version of that diagram, and
+**Discard my arrangement** removes yours from the browser. If you arrange one
+diagram in two browser tabs, each tab keeps its own arrangement. A list named
+**Arrangement** then lets you look at each one, and at the saved layout, before
+you save or discard one.
+
+Until the project's first change merges, Highbay runs the
 committed design only after you start a request or a migration on the current
 commit. Before that, **Goa source** and **Design doc** show the committed
 files, and the other views say what starts the check. When the model has a
