@@ -340,7 +340,7 @@ export function DiagramSelectionCard({
           <span className="diagram-card-selection">Selected {displayLabel}</span>
           <Button
             ref={showButtonRef}
-            variant="ghost"
+            variant="secondary"
             aria-expanded={mobileExpanded}
             onClick={() => {
               openedFromShelfRef.current = true;
