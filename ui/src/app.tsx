@@ -10,7 +10,7 @@ import { canOfferAgreementAction } from "./features/proposal/proposal-architectu
 import { ProposalActionMessage } from "./features/proposal/proposal-agreement";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
-  AgreedDiagramExportContext, Button, ChangeHeader, ExternalBranchRecoveryLink, WorkspaceBar, WorkspaceReloadContext,
+  AgreedDiagramExportContext, Button, ChangeHeader, DesignNoteEditorScope, ExternalBranchRecoveryLink, WorkspaceBar, WorkspaceReloadContext,
   isReturningToDesignReading, resetWorkspaceScroll, workspaceWriteAvailability,
 } from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
@@ -151,14 +151,12 @@ function openWorkspace(
     agents,
   });
   const companion = createCompanionController({
-    draftScope,
-    request,
-    refresh,
+    draftScope, request, refresh,
     refreshDesign: () => refresh().then(async (updated) => { await currentDesign.settled(); return updated; }),
-    render,
-    canAct: canSendChanges,
-    readError: () => readError?.message ?? null,
+    render, canAct: canSendChanges, readError: () => readError?.message ?? null,
     announceStatus: (text) => { status.textContent = text; },
+    address: () => address,
+    navigateDesignNote: (next) => navigate(next, selected?.brief.change_id === (next.kind === "change" ? next.id : undefined) ? selected : null),
     agents,
   });
   const documentDrafts = keepDocumentDrafts({
@@ -814,6 +812,7 @@ function openWorkspace(
         {proposalError === null || address.kind !== "change" || address.proposal?.walk === undefined ? null : (
           <p className="recovery-banner" role="alert"><ProposalActionMessage notice={proposalError} onNavigate={navigate} /></p>
         )}
+        <DesignNoteEditorScope>
         <CopyUpdateReviews workspace={workspace} scope={{ visit, session }} availability={actionAvailability}
           endOpenBuild={endOpenBuild}
           request={request} onRefresh={() => void refresh()}>
@@ -944,6 +943,7 @@ function openWorkspace(
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} settledWorkerHandles={settledWorkers}
           adoption={adoption} request={request} agents={agents} companion={companion} onNavigate={navigate} onRender={render}
         />
+        </DesignNoteEditorScope>
       </WorkspaceReloadContext.Provider>
       </AgreedDiagramExportContext.Provider>,
     );

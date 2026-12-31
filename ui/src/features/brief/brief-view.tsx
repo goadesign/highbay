@@ -555,7 +555,7 @@ export function BriefView({
     const current = rowNoteFor(target);
     if (current === null) return undefined;
     const replacingSaved = current.context.kind === "correction" && current.context.replaces !== undefined;
-    return <RowRequest key={current.key} words={current.words} intent={replacingSaved ? "replacement" : "correction"}
+    return <RowRequest key={current.key} editorKey={current.key} words={current.words} intent={replacingSaved ? "replacement" : "correction"}
       help={replacingSaved ? "Saving these words replaces your earlier correction."
         : "The Architect addresses saved corrections before the first proposal."}
       saving={sendingNote} availability={hasDesign ? "unavailable" : actionAvailability}

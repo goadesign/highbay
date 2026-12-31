@@ -12,12 +12,12 @@ import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallbac
 import type { ChangeCard, TeamSnapshot, WorkspaceOverview } from "./types";
 import {
   DesignNoteCloseGuard, ModalDialog, ProjectChannelAudience, Textarea,
-  WorkspaceReloadContext, WorkspaceWriteButton,
+  useMountedDesignNoteEditor, WorkspaceReloadContext, WorkspaceWriteButton,
 } from "./ui";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
-  designNoteReturnState, type SelectedChangeContent, type WorkspaceActionAvailability,
+  isDesignNoteSourceValid, type SelectedChangeContent, type WorkspaceActionAvailability,
 } from "./workspace-route";
 
 export function WorkspaceProposalFeedback({
@@ -103,9 +103,11 @@ export function WorkspaceDesignNoteModal({
   const guardSafeButton = useRef<HTMLButtonElement | null>(null);
   const returningInlineKey = useRef<string | null>(null);
   const saveNotice = designNote?.context.kind === "inspection" ? designNoteSaveNotice(designNote) : undefined;
-  const returnState = designNoteReturnState(designNote, address, card, selected, workspace);
+  const mountedEditor = useMountedDesignNoteEditor(designNote?.key);
+  const returnAddress = designNote?.sourceAddress !== undefined &&
+    isDesignNoteSourceValid(designNote, card, selected, workspace) ? designNote.sourceAddress : undefined;
   const open = designNote !== null &&
-    (designNote.context.kind === "inspection" || (designNote.closeGuard !== undefined && !returnState.visibleHere));
+    (designNote.context.kind === "inspection" || (designNote.closeGuard !== undefined && mountedEditor === null));
 
   // Runs strictly after child ModalDialog's useEffect closes the top-layer
   // <dialog> (clearing background inertness) and after navigate's focusStage().
@@ -116,11 +118,10 @@ export function WorkspaceDesignNoteModal({
       returningInlineKey.current = null;
       return;
     }
-    const field = document.querySelector<HTMLTextAreaElement>("form.row-request textarea");
-    if (field === null) return;
+    if (mountedEditor === null) return;
     returningInlineKey.current = null;
-    field.scrollIntoView?.({ block: "nearest" });
-    field.focus({ preventScroll: true });
+    mountedEditor.scrollIntoView?.({ block: "nearest" });
+    mountedEditor.focus({ preventScroll: true });
   });
 
   function keepEditing() {
@@ -130,10 +131,12 @@ export function WorkspaceDesignNoteModal({
       textarea.current?.focus({ preventScroll: true });
       return;
     }
-    if (returnState.returnAddress === undefined) return;
+    if (returnAddress === undefined) return;
     returningInlineKey.current = designNote.key;
-    const sameChange = selected?.brief.change_id === designNote.changeID ? selected : null;
-    onNavigate(returnState.returnAddress, sameChange);
+    if (workspaceURL(returnAddress) !== workspaceURL(address)) {
+      const sameChange = selected?.brief.change_id === designNote.changeID ? selected : null;
+      onNavigate(returnAddress, sameChange);
+    }
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
@@ -155,8 +158,12 @@ export function WorkspaceDesignNoteModal({
       id="workspace-design-note" open={open} title={title} availability={actionAvailability}
       dismissible={!sending && !deciding}
       initialFocus={designNote?.closeGuard !== undefined ? guardSafeButton : textarea}
-      returnFocusTo={() => companion.state.designNote !== null && companion.state.designNote.context.kind !== "inspection"
-        ? document.querySelector<HTMLElement>("form.row-request textarea") : null}
+      returnFocusTo={() => {
+        if (mountedEditor === null) return null;
+        return companion.state.designNote?.closeGuard !== undefined
+          ? (mountedEditor.closest("form")?.querySelector<HTMLElement>(".row-request-actions button") ?? mountedEditor)
+          : mountedEditor;
+      }}
       onClose={companion.closeDesignNote}
       footer={deciding ? undefined : (
         <WorkspaceWriteButton variant="primary" type="submit" form="workspace-design-note-form"
@@ -212,7 +219,7 @@ export function WorkspaceDesignNoteModal({
             {designNote.closeGuard !== undefined ? (
               <DesignNoteCloseGuard words={designNote.words} pendingAttempts={designNote.pendingAttempts} closeGuard={designNote.closeGuard}
                 isCorrection={designNote.context.kind === "correction"} showAllAtRisk={designNote.context.kind !== "inspection"}
-                staleSource={designNote.context.kind !== "inspection" && returnState.returnAddress === undefined}
+                staleSource={designNote.context.kind !== "inspection" && returnAddress === undefined}
                 safeButtonRef={guardSafeButton} focusKey={designNote.closePromptTick}
                 onKeep={keepEditing} onDiscardClose={() => companion.closeDesignNote("confirm")} />
             ) : saveNotice === undefined ? null : (

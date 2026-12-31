@@ -1,6 +1,6 @@
 // These components show design items and let the person ask the Architect to
 // change a specific outcome, flow step, or assumption directly inline.
-import React, { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { writeClipboardText } from "./clipboard-recovery";
 import { ProjectChannelAudience } from "./project-channel-audience";
 import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion } from "../domain/corrections";
@@ -69,7 +69,39 @@ export function LedgerRow({ index, icon, tone, children, correction, request }: 
   );
 }
 
+interface MountedDesignNoteEditor {
+  readonly key: string;
+  readonly field: HTMLTextAreaElement;
+}
+
+const DesignNoteEditorContext = createContext<{
+  readonly mounted: MountedDesignNoteEditor | null;
+  readonly report: (key: string, field: HTMLTextAreaElement | null, removed?: HTMLTextAreaElement) => void;
+}>({ mounted: null, report: () => {} });
+
+// DesignNoteEditorScope owns the single active inline RowRequest textarea ref
+// at the shared React parent of the stage and modal so cross-view recovery
+// reads actual mount presence and focus directly without route guessing.
+export function DesignNoteEditorScope({ children }: { children: React.ReactNode }) {
+  const [mounted, setMounted] = useState<MountedDesignNoteEditor | null>(null);
+  const report = useCallback((key: string, field: HTMLTextAreaElement | null, removed?: HTMLTextAreaElement) => {
+    setMounted((current) => field !== null
+      ? (current?.key === key && current.field === field ? current : { key, field })
+      : current?.key === key && (removed === undefined || current.field === removed) ? null : current);
+  }, []);
+  const value = useMemo(() => ({ mounted, report }), [mounted, report]);
+  return <DesignNoteEditorContext.Provider value={value}>{children}</DesignNoteEditorContext.Provider>;
+}
+
+// useMountedDesignNoteEditor returns the live textarea element currently
+// mounted for key, or null when that editor is on another view or hidden.
+export function useMountedDesignNoteEditor(key: string | undefined): HTMLTextAreaElement | null {
+  const { mounted } = useContext(DesignNoteEditorContext);
+  return key !== undefined && mounted?.key === key ? mounted.field : null;
+}
+
 export interface RowRequestProps {
+  editorKey?: string;
   words: string;
   help?: string;
   intent?: "ask" | "request" | "correction" | "replacement";
@@ -340,7 +372,7 @@ export function EarlierCorrectionDrafts({
 
 // RowRequest renders DDD's inline request box directly beneath a clicked row.
 export function RowRequest({
-  words, help,
+  editorKey, words, help,
   intent, saving, availability, error, errorHint, saveNotice, closeGuard, closePromptTick,
   pendingAttempts, unbackedConfirm, onWords, onCancel, onSend, onRetryAttempt, onDismissAttempt, onSendUnbacked, onCancelUnbacked,
 }: RowRequestProps) {
@@ -350,6 +382,20 @@ export function RowRequest({
   const audienceID = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const prevFieldRef = useRef<HTMLTextAreaElement | null>(null);
+  const { report: reportEditor } = useContext(DesignNoteEditorContext);
+  const setTextarea = useCallback((node: HTMLTextAreaElement | null) => {
+    textareaRef.current = node;
+    if (editorKey === undefined) return;
+    if (node !== null) {
+      prevFieldRef.current = node;
+      reportEditor(editorKey, node);
+    } else if (prevFieldRef.current !== null) {
+      const removed = prevFieldRef.current;
+      prevFieldRef.current = null;
+      reportEditor(editorKey, null, removed);
+    }
+  }, [editorKey, reportEditor]);
   const [showMorePending, setShowMorePending] = useState(false);
   // A page from an earlier build keeps the words and sends nothing until Reload.
   const writes = workspaceWriteAvailability(availability, useContext(WorkspaceReloadContext) !== undefined);
@@ -397,7 +443,7 @@ export function RowRequest({
       </label>
       {guidance === undefined ? null : <p className="row-request-help" id={helpID}>{guidance}</p>}
       <Textarea
-        ref={textareaRef}
+        ref={setTextarea}
         id={fieldID}
         aria-describedby={[
           guidance === undefined ? undefined : helpID,

@@ -1,6 +1,6 @@
 // The Design studio keeps every proposal tab, inline decision stepper, live
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
-import React, { useCallback, useContext, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
 import {
   Button, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, isReturningToDesignReading, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceReloadContext, WorkspaceStage,
@@ -9,6 +9,7 @@ import {
   type DocumentEdits,
 } from "../../ui";
 import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
+import { designNoteDeciding } from "../../domain/design-note";
 import { designNoteSaveNotice, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
@@ -18,7 +19,7 @@ import {
   proposalAnswerDiscardChanged, proposalAnswerSaveNotice, proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswerComparison,
   type ProposalAnswerDraft, type ProposalAnswerEdit, type StoredProposalAnswer, type SubmittedAnswerDraft,
 } from "../../domain/proposal-answer-storage";
-import { agreementBlockerPersonText, formatBranchLabel, proposalReadyToWalk } from "../../domain/roles";
+import { agreementBlockerPersonText, formatBranchLabel, onlyReviewHolds } from "../../domain/roles";
 import { isAnswerChangeConflict } from "../../types";
 import type {
   AcceptedDecisionAnswer, AnswerChangeConflict, ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, RevisionOption,
@@ -142,13 +143,20 @@ export function ProposalView({
   const hasOpenAssumptionNote = activeNote !== null && activeNote.changeID === changeID &&
     activeNote.context.kind === "proposal_feedback" && activeNote.context.revision === revision.request_revision &&
     activeNote.context.target[0] === "assumption";
+  const revealTick = activeNote !== null && !designNoteDeciding(activeNote) ? activeNote.closePromptTick : undefined;
+  const lastReveal = useRef(isReturningToDesignReading(readingKey) ? revealTick : undefined);
   const [openDetail, setDetail] = useState<{
     kind: "request" | "answers" | "assumptions" | "checks";
     opener?: HTMLButtonElement;
   } | undefined>(() => (hasOpenAssumptionNote && !isReturningToDesignReading(readingKey) ? { kind: "assumptions" } : undefined));
-  const effectiveDetail = openDetail ?? (hasOpenAssumptionNote && activeNote.closeGuard !== undefined
-    ? { kind: "assumptions" as const } : undefined);
-  const detail = effectiveDetail?.kind;
+  const detail = openDetail?.kind;
+  useEffect(() => {
+    if (revealTick === undefined || revealTick === lastReveal.current) return;
+    lastReveal.current = revealTick;
+    if (!hasOpenAssumptionNote) return;
+    if (reviewOpen) onToggleReview();
+    setDetail({ kind: "assumptions" });
+  }, [revealTick, hasOpenAssumptionNote, reviewOpen, onToggleReview]);
   const reviewOpener = useRef<HTMLButtonElement>(null);
   const showDetail = (kind: NonNullable<typeof detail>, opener: HTMLButtonElement) => {
     if (reviewOpen) onToggleReview();
@@ -289,7 +297,14 @@ export function ProposalView({
     ...designChecks,
     ...blockers.filter((item) => item.kind === "dependencies_unavailable"),
   ];
-  const readyToWalk = proposalReadyToWalk(snapshot.agreement, walkFlows.length > 0, agreement.admission?.message !== undefined);
+  const onlyEvaluation = blockers.length > 0 &&
+    blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
+  // A queued edit holds Agreement and can coexist with other holds while the owner reads the proposal.
+  const reviewBlockers = blockers.filter(({ kind }) => kind !== "pending_design_updates");
+  const onlyReviewOrEditHolds = blockers.length > 0 &&
+    (reviewBlockers.length === 0 || onlyReviewHolds(reviewBlockers));
+  const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" ||
+    onlyEvaluation || onlyReviewOrEditHolds || agreement.admission?.message !== undefined);
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
   const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
@@ -341,6 +356,7 @@ export function ProposalView({
     return (
       <RowRequest
         key={current.key}
+        editorKey={current.key}
         intent="request"
         words={current.words}
         saving={sendingNote} availability={availability}
@@ -620,8 +636,8 @@ export function ProposalView({
         </DetailPane>
       );
     }
-    if (effectiveDetail === undefined) return null;
-    const { kind, opener } = effectiveDetail;
+    if (openDetail === undefined) return null;
+    const { kind, opener } = openDetail;
     if (kind === "request") {
       return <DetailPane key={kind} place="rail" title="Your request" returnTo={returnTo}
         returnFocusTo={opener} onClose={closeDetail}>{original}</DetailPane>;
@@ -851,6 +867,7 @@ export function ProposalView({
           correction={{
             disabled,
             isOpen: (target) => rowCorrection(activeNote, changeID, version, target) !== null,
+            revealTick,
             onToggle: toggleCorrection,
             render: renderCorrectionBox,
           }}
@@ -914,6 +931,7 @@ export function ProposalView({
               qualifiers={qualifiers}
               disabled={disabled}
               isCorrectionOpen={(target) => rowCorrection(activeNote, changeID, version, target) !== null}
+              revealTick={revealTick}
               onToggleCorrection={toggleCorrection}
               renderCorrectionBox={renderCorrectionBox}
             />

@@ -4,7 +4,7 @@
 // handles, channels, or revision digests.
 
 import type {
-  BuildWorker, StudioAgreementBlocker, StudioSnapshot, TeamMessage, TeamMessageRef, TeamRoleState, VerificationScenario,
+  BuildWorker, StudioAgreementBlocker, TeamMessage, TeamMessageRef, TeamRoleState, VerificationScenario,
   WorkspaceActivity, WorkspaceAgentActivity, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceChange,
 } from "../types";
 
@@ -502,21 +502,6 @@ export function onlyReviewHolds(blockers: readonly StudioAgreementBlocker[]): bo
   return blockers.length > 0 && blockers.every(({ kind }) => kind === "architecture_choice" ||
     kind === "architecture_repair" || kind === "existing_program" ||
     kind === "dependencies_unavailable" || kind === "skeptic_running");
-}
-
-// proposalReadyToWalk reports whether ProposalView shows the walk-ready
-// overview (ProposalPreview) instead of the in-progress step list (ProposalFlows).
-export function proposalReadyToWalk(
-  agreement: StudioSnapshot["agreement"], hasWalkFlows: boolean, hasAdmission = false,
-): boolean {
-  if (!hasWalkFlows) return false;
-  if (agreement?.state === "ready" || agreement?.state === "skeptic_running" || hasAdmission) return true;
-  const blockers = agreement?.blockers ?? [];
-  if (blockers.length === 0) return false;
-  if (blockers.every(({ kind }) =>
-    kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed")) return true;
-  const reviewBlockers = blockers.filter(({ kind }) => kind !== "pending_design_updates");
-  return reviewBlockers.length === 0 || onlyReviewHolds(reviewBlockers);
 }
 
 // agreementBlockerPersonText writes the person's sentence for an Agreement

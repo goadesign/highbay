@@ -40055,15 +40055,6 @@ return "The ".concat(name, " finished its first turn without using Highbay\u2019
 function onlyReviewHolds(blockers) {
 return blockers.length > 0 && blockers.every(({ kind }) => kind === "architecture_choice" || kind === "architecture_repair" || kind === "existing_program" || kind === "dependencies_unavailable" || kind === "skeptic_running");
 }
-function proposalReadyToWalk(agreement, hasWalkFlows, hasAdmission = !1) {
-if (!hasWalkFlows) return !1;
-if (agreement?.state === "ready" || agreement?.state === "skeptic_running" || hasAdmission) return !0;
-let blockers = agreement?.blockers ?? [];
-if (blockers.length === 0) return !1;
-if (blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed")) return !0;
-let reviewBlockers = blockers.filter(({ kind }) => kind !== "pending_design_updates");
-return reviewBlockers.length === 0 || onlyReviewHolds(reviewBlockers);
-}
 function agreementBlockerPersonText(blocker) {
 switch (blocker.kind) {
 case "evaluation_failed":
@@ -96393,6 +96384,18 @@ request === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div",
 }
 );
 }
+var DesignNoteEditorContext = (0, import_react25.createContext)({ mounted: null, report: () => {
+} });
+function DesignNoteEditorScope({ children }) {
+let [mounted, setMounted] = (0, import_react25.useState)(null), report = (0, import_react25.useCallback)((key, field, removed) => {
+setMounted((current) => field !== null ? current?.key === key && current.field === field ? current : { key, field } : current?.key === key && (removed === void 0 || current.field === removed) ? null : current);
+}, []), value = (0, import_react25.useMemo)(() => ({ mounted, report }), [mounted, report]);
+return /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(DesignNoteEditorContext.Provider, { value, children });
+}
+function useMountedDesignNoteEditor(key) {
+let { mounted } = (0, import_react25.useContext)(DesignNoteEditorContext);
+return key !== void 0 && mounted?.key === key ? mounted.field : null;
+}
 function DesignNoteCloseGuard({
 words,
 pendingAttempts,
@@ -96568,6 +96571,7 @@ reading.words === null ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { cl
 ] });
 }
 function RowRequest({
+editorKey,
 words,
 help,
 intent,
@@ -96588,7 +96592,16 @@ onDismissAttempt,
 onSendUnbacked,
 onCancelUnbacked
 }) {
-let fieldID = (0, import_react25.useId)(), helpID = (0, import_react25.useId)(), noticeID = (0, import_react25.useId)(), audienceID = (0, import_react25.useId)(), formRef = (0, import_react25.useRef)(null), textareaRef = (0, import_react25.useRef)(null), [showMorePending, setShowMorePending] = (0, import_react25.useState)(!1), writes = workspaceWriteAvailability(availability, (0, import_react25.useContext)(WorkspaceReloadContext) !== void 0), deciding = designNoteDeciding({ closeGuard, unbackedConfirm }), canSend = canSubmitDesignNote({
+let fieldID = (0, import_react25.useId)(), helpID = (0, import_react25.useId)(), noticeID = (0, import_react25.useId)(), audienceID = (0, import_react25.useId)(), formRef = (0, import_react25.useRef)(null), textareaRef = (0, import_react25.useRef)(null), prevFieldRef = (0, import_react25.useRef)(null), { report: reportEditor } = (0, import_react25.useContext)(DesignNoteEditorContext), setTextarea = (0, import_react25.useCallback)((node2) => {
+if (textareaRef.current = node2, editorKey !== void 0) {
+if (node2 !== null)
+prevFieldRef.current = node2, reportEditor(editorKey, node2);
+else if (prevFieldRef.current !== null) {
+let removed = prevFieldRef.current;
+prevFieldRef.current = null, reportEditor(editorKey, null, removed);
+}
+}
+}, [editorKey, reportEditor]), [showMorePending, setShowMorePending] = (0, import_react25.useState)(!1), writes = workspaceWriteAvailability(availability, (0, import_react25.useContext)(WorkspaceReloadContext) !== void 0), deciding = designNoteDeciding({ closeGuard, unbackedConfirm }), canSend = canSubmitDesignNote({
 words,
 saving,
 available: writes === "available",
@@ -96614,7 +96627,7 @@ guidance === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", 
 /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
 Textarea,
 {
-ref: textareaRef,
+ref: setTextarea,
 id: fieldID,
 "aria-describedby": [
 guidance === void 0 ? void 0 : helpID,
@@ -131715,38 +131728,23 @@ return roles.some((item) => item.role === role && item.service_key === serviceKe
 }
 
 var sessionKey = "highbay.session", activityPreferenceKey = "highbay.activity-panel";
-function designNoteReturnState(note, address, card, selected, workspace) {
-if (note === null || note.context.kind === "inspection") return { visibleHere: !0 };
+function isDesignNoteSourceValid(note, card, selected, workspace) {
+if (note === null || note.context.kind === "inspection") return !0;
 let { changeID, context } = note, onOwnerChange = selected?.brief.change_id === changeID;
 if (context.kind === "correction") {
-let destination2 = { kind: "change", id: changeID, discover: !0 };
 if (onOwnerChange) {
 let outcomes = selected.brief.outcomes;
-return outcomes !== void 0 && outcomes.revision === context.version.revision && (context.target[0] === "scope" || context.target[1] >= 1 && context.target[1] <= outcomes.direction.outcomes.length) ? address.kind === "change" && address.id === changeID && (address.discover === !0 || selected.design === void 0 && selected.earlierDesign === void 0) ? { visibleHere: !0 } : { visibleHere: !1, returnAddress: destination2 } : { visibleHere: !1 };
+return outcomes !== void 0 && outcomes.revision === context.version.revision && (context.target[0] === "scope" || context.target[1] >= 1 && context.target[1] <= outcomes.direction.outcomes.length);
 }
-return card?.change_id === changeID || workspace.designing.some((item) => item.change_id === changeID) || workspace.ready_proposals.some((item) => item.change_id === changeID) ? { visibleHere: !1, returnAddress: destination2 } : { visibleHere: !1 };
+return card?.change_id === changeID || workspace.designing.some((item) => item.change_id === changeID) || workspace.ready_proposals.some((item) => item.change_id === changeID);
 }
-if ((changeID === card?.change_id ? card.proposed_revision?.request_revision ?? card.request_revision : workspace.designing.find((item) => item.change_id === changeID)?.request_revision ?? workspace.ready_proposals.find((item) => item.change_id === changeID)?.request_revision) !== context.revision) return { visibleHere: !1 };
-let returnWalk;
-if (context.mode === "ask") {
-let queryIndex = context.location.indexOf("?"), parsedAsk = queryIndex < 0 ? void 0 : addressFromURL(context.location.slice(queryIndex));
-parsedAsk?.kind === "change" && (returnWalk = parsedAsk.proposal?.walk);
-} else context.target[0] === "step" && (returnWalk = { kind: "flow", flowKey: context.target[1], stepKey: context.target[2] });
-let destination = {
-kind: "change",
-id: changeID,
-proposal: returnWalk === void 0 ? { revision: context.revision } : { revision: context.revision, walk: returnWalk }
-};
+if ((changeID === card?.change_id ? card.proposed_revision?.request_revision ?? card.request_revision : workspace.designing.find((item) => item.change_id === changeID)?.request_revision ?? workspace.ready_proposals.find((item) => item.change_id === changeID)?.request_revision) !== context.revision) return !1;
 if (onOwnerChange && selected.design !== void 0) {
-if (selected.newerProposal !== void 0 || selected.design.revision.request_revision !== context.revision || selected.design.snapshot.subject_kind !== "proposal") return { visibleHere: !1 };
+if (selected.newerProposal !== void 0 || selected.design.revision.request_revision !== context.revision || selected.design.snapshot.subject_kind !== "proposal") return !1;
 let { flows } = selected.design.snapshot, { target } = context;
-if (!(target[0] === "scope" ? !0 : target[0] === "outcome" ? target[1] >= 1 && target[1] <= (selected.brief.outcomes?.direction.outcomes.length ?? 0) : target[0] === "flow" ? flows.some((flow) => flow.key === target[1]) : target[0] === "example" ? flows.some((flow) => flow.key === target[1] && flow.examples.some((ex) => ex.key === target[2])) : target[0] === "step" ? flows.some((flow) => flow.key === target[1] && flow.steps.some((step) => step.key === target[2])) : target[0] === "assumption" && flows.some((flow) => flow.key === target[1] && flow.steps.some((step) => step.key === target[2] && step.assumptions.includes(target[3]))))) return { visibleHere: !1 };
-if (address.kind === "change" && address.id === changeID && !address.discover && address.proposal?.design === void 0 && address.proposal?.decision === void 0 && !address.proposal?.saved && selected.earlierDesign === void 0) {
-let walk = address.proposal?.walk, overviewHidesSteps = proposalReadyToWalk(selected.design.snapshot.agreement, flows.length > 0) && address.proposal?.receipt === void 0;
-if (context.mode === "ask" ? walk?.kind === returnWalk?.kind && (walk?.kind !== "flow" || returnWalk?.kind === "flow" && walk.flowKey === returnWalk.flowKey && walk.stepKey === returnWalk.stepKey && walk.path?.kind === returnWalk.path?.kind && walk.path?.key === returnWalk.path?.key) : walk === void 0 ? target[0] !== "step" || !overviewHidesSteps : walk.kind === "scope" && target[0] === "scope" || walk.kind === "flow" && target[0] === "step" && walk.flowKey === target[1] && walk.stepKey === target[2] || walk.kind === "flow" && target[0] === "example" && walk.flowKey === target[1] && walk.stepKey === void 0 && walk.path?.kind === "example" && walk.path.key === target[2] || walk.kind === "flow" && target[0] === "flow" && walk.flowKey === target[1] && walk.stepKey === void 0 && walk.path?.kind !== "example") return { visibleHere: !0 };
+return target[0] === "scope" ? !0 : target[0] === "outcome" ? target[1] >= 1 && target[1] <= (selected.brief.outcomes?.direction.outcomes.length ?? 0) : target[0] === "flow" ? flows.some((flow) => flow.key === target[1]) : target[0] === "example" ? flows.some((flow) => flow.key === target[1] && flow.examples.some((ex) => ex.key === target[2])) : target[0] === "step" ? flows.some((flow) => flow.key === target[1] && flow.steps.some((step) => step.key === target[2])) : target[0] === "assumption" && flows.some((flow) => flow.key === target[1] && flow.steps.some((step) => step.key === target[2] && step.assumptions.includes(target[3])));
 }
-}
-return { visibleHere: !1, returnAddress: destination };
+return !0;
 }
 function buildRunActionState(availability, targetID, pending, missingAgreementTitle, proposalPending) {
 return availability === "unavailable" || targetID === void 0 || missingAgreementTitle ? "unavailable" : pending?.operation === "pause_build" && pending.payload.target_id === targetID ? "pausing" : pending?.operation === "resume_build" && pending.payload.target_id === targetID ? "resuming" : pending !== void 0 || proposalPending ? "unavailable" : availability;
@@ -135650,23 +135648,23 @@ state.trialCommit = candidateCommit, state.trialPending = !0, state.trialActionE
 let updated = await host.request(operation, payload);
 return state.trialCommit === candidateCommit && ((updated.ok || updated.status === 409) && await host.refresh(), state.trialCommit === candidateCommit && (updated.ok ? (state.trialNotice = notice, operation === "configure_model" && state.trialDraftCommit === candidateCommit && modelDraftMatchesPayload(state.trialDraft.modelDraft, payload) ? state.trialDraft = { ...state.trialDraft, modelDraft: null } : operation === "send_team_message" && state.trialDraftCommit === candidateCommit && "text" in payload && state.trialDraft.words === payload.text && (state.trialDraft = { ...state.trialDraft, words: "" })) : updated.kind !== "session" && (state.trialActionError = updated.message))), state.trialPending = !1, host.render(), updated.ok;
 }
-function openDesignNote(changeID, subject, context, initialWords = "") {
+function openDesignNote(changeID, subject, context, initialWords = "", destination) {
 if (state.sendingDesignNote) return !1;
 let key = designNoteAddressKey(host.draftScope, changeID, subject, context), current = state.designNote;
 if (current !== null && current.key === key)
-return state.designNote = current.unbackedConfirm !== void 0 ? { ...current, closePromptTick: (current.closePromptTick ?? 0) + 1 } : { ...current, closeGuard: void 0, closePromptTick: (current.closePromptTick ?? 0) + 1 }, host.render(), !0;
+return state.designNote = current.unbackedConfirm !== void 0 ? { ...current, closePromptTick: (current.closePromptTick ?? 0) + 1 } : { ...current, closeGuard: void 0, closePromptTick: (current.closePromptTick ?? 0) + 1 }, destination !== void 0 ? host.navigateDesignNote?.(destination) : host.render(), !0;
 if (current !== null) {
 let loss = closeLossFor(current, liveUnstoredAttempts(current.key));
 if (lossExceedsShown(loss))
 return state.designNote = {
 ...current,
-closeGuard: { loss, pendingOpen: { changeID, subject, context, initialWords } },
+closeGuard: { loss, pendingOpen: { changeID, subject, context, initialWords, destination } },
 pendingAttempts: pendingAttemptsFor(current.key, current.context),
 unbackedConfirm: void 0,
 closePromptTick: (current.closePromptTick ?? 0) + 1
 }, host.render(), !1;
 }
-let legacyRetryKey = legacyPublishedRetryKey(host.draftScope, context, key), opened = openDesignNoteDraft(key, initialWords, legacyRetryKey), pendingAttempts = pendingAttemptsFor(key, context);
+let legacyRetryKey = legacyPublishedRetryKey(host.draftScope, context, key), opened = openDesignNoteDraft(key, initialWords, legacyRetryKey), pendingAttempts = pendingAttemptsFor(key, context), sourceAddress = destination ?? (context.kind === "inspection" ? void 0 : context.kind === "correction" ? { kind: "change", id: changeID, discover: !0 } : host.address?.());
 return noteOpenSeq++, state.designNote = {
 key,
 changeID,
@@ -135675,11 +135673,12 @@ words: opened.words,
 initialWords,
 error: null,
 context,
+sourceAddress,
 stored: opened.stored,
 legacyRetry: opened.legacyRetry,
 saveProblem: opened.saveProblem,
 pendingAttempts
-}, host.render(), !0;
+}, destination !== void 0 ? host.navigateDesignNote?.(destination) : host.render(), !0;
 }
 function draftDesignNote(words) {
 let note = state.designNote;
@@ -135728,7 +135727,7 @@ closePromptTick: (note.closePromptTick ?? 0) + 1
 for (let attempt of unstored) forgetInMemoryAttempt(note.key, attempt.id);
 }
 let next = action === "confirm" ? note.closeGuard?.pendingOpen : void 0;
-return noteOpenSeq++, state.designNote = null, next !== void 0 ? openDesignNote(next.changeID, next.subject, next.context, next.initialWords) : (host.render(), !0);
+return noteOpenSeq++, state.designNote = null, next !== void 0 ? openDesignNote(next.changeID, next.subject, next.context, next.initialWords, next.destination) : (host.render(), !0);
 }
 function cancelUnbackedSend() {
 let note = state.designNote;
@@ -142520,6 +142519,7 @@ return /* @__PURE__ */ (0, import_jsx_runtime102.jsxs)("div", { className: "prop
 editor === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
 RowRequest,
 {
+editorKey: editor.key,
 intent: editor.mode,
 words: editor.words,
 help: branch === void 0 ? void 0 : editor.mode === "ask" ? "About the \u201C".concat(branch, "\u201D branch.") : "This request applies to the whole flow.",
@@ -142747,27 +142747,28 @@ blockedReason: newerProposal !== void 0
 ...submit,
 saving: sending,
 available: actionAvailability === "available" && !requiresReload
-}), textarea = (0, import_react81.useRef)(null), guardSafeButton = (0, import_react81.useRef)(null), returningInlineKey = (0, import_react81.useRef)(null), saveNotice = designNote?.context.kind === "inspection" ? designNoteSaveNotice(designNote) : void 0, returnState = designNoteReturnState(designNote, address, card, selected, workspace), open2 = designNote !== null && (designNote.context.kind === "inspection" || designNote.closeGuard !== void 0 && !returnState.visibleHere);
+}), textarea = (0, import_react81.useRef)(null), guardSafeButton = (0, import_react81.useRef)(null), returningInlineKey = (0, import_react81.useRef)(null), saveNotice = designNote?.context.kind === "inspection" ? designNoteSaveNotice(designNote) : void 0, mountedEditor = useMountedDesignNoteEditor(designNote?.key), returnAddress = designNote?.sourceAddress !== void 0 && isDesignNoteSourceValid(designNote, card, selected, workspace) ? designNote.sourceAddress : void 0, open2 = designNote !== null && (designNote.context.kind === "inspection" || designNote.closeGuard !== void 0 && mountedEditor === null);
 (0, import_react81.useEffect)(() => {
 let key = returningInlineKey.current;
-if (key === null || open2) return;
+if (!(key === null || open2)) {
 if (designNote?.key !== key || designNote.closeGuard !== void 0) {
 returningInlineKey.current = null;
 return;
 }
-let field = document.querySelector("form.row-request textarea");
-field !== null && (returningInlineKey.current = null, field.scrollIntoView?.({ block: "nearest" }), field.focus({ preventScroll: !0 }));
+mountedEditor !== null && (returningInlineKey.current = null, mountedEditor.scrollIntoView?.({ block: "nearest" }), mountedEditor.focus({ preventScroll: !0 }));
+}
 });
 function keepEditing() {
-if (designNote === null) return;
+if (designNote !== null) {
 if (companion.closeDesignNote("keep"), designNote.context.kind === "inspection") {
 textarea.current?.focus({ preventScroll: !0 });
 return;
 }
-if (returnState.returnAddress === void 0) return;
-returningInlineKey.current = designNote.key;
+if (returnAddress !== void 0 && (returningInlineKey.current = designNote.key, workspaceURL(returnAddress) !== workspaceURL(address))) {
 let sameChange = selected?.brief.change_id === designNote.changeID ? selected : null;
-onNavigate(returnState.returnAddress, sameChange);
+onNavigate(returnAddress, sameChange);
+}
+}
 }
 function onKeyDown(event) {
 event.nativeEvent.isComposing || event.key !== "Escape" || sending || (event.preventDefault(), event.stopPropagation(), designNote?.closeGuard !== void 0 ? keepEditing() : companion.closeDesignNote());
@@ -142782,7 +142783,7 @@ title,
 availability: actionAvailability,
 dismissible: !sending && !deciding,
 initialFocus: designNote?.closeGuard !== void 0 ? guardSafeButton : textarea,
-returnFocusTo: () => companion.state.designNote !== null && companion.state.designNote.context.kind !== "inspection" ? document.querySelector("form.row-request textarea") : null,
+returnFocusTo: () => mountedEditor === null ? null : companion.state.designNote?.closeGuard !== void 0 ? mountedEditor.closest("form")?.querySelector(".row-request-actions button") ?? mountedEditor : mountedEditor,
 onClose: companion.closeDesignNote,
 footer: deciding ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime105.jsx)(
 WorkspaceWriteButton,
@@ -142845,7 +142846,7 @@ pendingAttempts: designNote.pendingAttempts,
 closeGuard: designNote.closeGuard,
 isCorrection: designNote.context.kind === "correction",
 showAllAtRisk: designNote.context.kind !== "inspection",
-staleSource: designNote.context.kind !== "inspection" && returnState.returnAddress === void 0,
+staleSource: designNote.context.kind !== "inspection" && returnAddress === void 0,
 safeButtonRef: guardSafeButton,
 focusKey: designNote.closePromptTick,
 onKeep: keepEditing,
@@ -144281,6 +144282,7 @@ let replacingSaved = current.context.kind === "correction" && current.context.re
 return /* @__PURE__ */ (0, import_jsx_runtime111.jsx)(
 RowRequest,
 {
+editorKey: current.key,
 words: current.words,
 intent: replacingSaved ? "replacement" : "correction",
 help: replacingSaved ? "Saving these words replaces your earlier correction." : "The Architect addresses saved corrections before the first proposal.",
@@ -152191,7 +152193,21 @@ for (let item of flows) {
 let openExample = item.examples.find((entry) => correction?.isOpen(["example", item.key, entry.key]));
 if (openExample !== void 0) return { flowKey: item.key, exampleKey: openExample.key };
 }
-}), [showUnchanged, setShowUnchanged] = (0, import_react105.useState)(!1), changed = new Set(flows.map(({ key }) => key)), unchanged = snapshot.flows.filter(({ key }) => !changed.has(key)), caseFlows = flows.filter((item) => item.examples.length > 0), flowName = (flow) => [flow.title, qualifiers.get(flow)].filter(Boolean).join(" \xB7 "), caseSections = [
+}), [showUnchanged, setShowUnchanged] = (0, import_react105.useState)(!1), lastReveal = (0, import_react105.useRef)(correction?.revealTick);
+(0, import_react105.useEffect)(() => {
+let tick = correction?.revealTick;
+if (!(tick === void 0 || tick === lastReveal.current)) {
+lastReveal.current = tick;
+for (let item of flows) {
+let openExample = item.examples.find((entry) => correction?.isOpen(["example", item.key, entry.key]));
+if (openExample !== void 0) {
+setPicked({ flowKey: item.key, exampleKey: openExample.key });
+return;
+}
+}
+}
+}, [correction?.revealTick, flows]);
+let changed = new Set(flows.map(({ key }) => key)), unchanged = snapshot.flows.filter(({ key }) => !changed.has(key)), caseFlows = flows.filter((item) => item.examples.length > 0), flowName = (flow) => [flow.title, qualifiers.get(flow)].filter(Boolean).join(" \xB7 "), caseSections = [
 { title: "Cases to check", flows: caseFlows.filter((flow) => flow.complete) },
 {
 title: "Excluded from generated tests",
@@ -152453,8 +152469,15 @@ surface: "card"
 )
 ] });
 }
-function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, onToggleCorrection, renderCorrectionBox }) {
-let [flowKey, setFlowKey] = (0, import_react105.useState)(() => flows.find((item) => item.steps.some((step) => isCorrectionOpen(["step", item.key, step.key])))?.key), heading = (0, import_react105.useRef)(null), titles = (0, import_react105.useRef)(/* @__PURE__ */ new Map()), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), flow = flows.find((item) => item.key === flowKey);
+function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, revealTick, onToggleCorrection, renderCorrectionBox }) {
+let [flowKey, setFlowKey] = (0, import_react105.useState)(() => flows.find((item) => item.steps.some((step) => isCorrectionOpen(["step", item.key, step.key])))?.key), lastReveal = (0, import_react105.useRef)(revealTick);
+(0, import_react105.useEffect)(() => {
+if (revealTick === void 0 || revealTick === lastReveal.current) return;
+lastReveal.current = revealTick;
+let owner = flows.find((item) => item.steps.some((step) => isCorrectionOpen(["step", item.key, step.key])));
+owner !== void 0 && setFlowKey(owner.key);
+}, [revealTick, flows]);
+let heading = (0, import_react105.useRef)(null), titles = (0, import_react105.useRef)(/* @__PURE__ */ new Map()), flowName = (item) => [item.title, qualifiers.get(item)].filter(Boolean).join(" \xB7 "), flow = flows.find((item) => item.key === flowKey);
 function openFlow(key) {
 setFlowKey(key), window.requestAnimationFrame(() => {
 heading.current?.scrollIntoView({ block: "start", inline: "nearest" }), heading.current?.focus({ preventScroll: !0 });
@@ -153116,7 +153139,11 @@ onSendNote,
 onDismissNoteAttempt,
 onCancelUnbackedNote
 }) {
-let disabled = availability !== "available", requiresReload = (0, import_react108.useContext)(WorkspaceReloadContext) !== void 0, writes = workspaceWriteAvailability(availability, requiresReload), [declining, setDeclining] = (0, import_react108.useState)(!1), readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision }), hasOpenAssumptionNote = activeNote !== null && activeNote.changeID === changeID && activeNote.context.kind === "proposal_feedback" && activeNote.context.revision === revision.request_revision && activeNote.context.target[0] === "assumption", [openDetail, setDetail] = (0, import_react108.useState)(() => hasOpenAssumptionNote && !isReturningToDesignReading(readingKey) ? { kind: "assumptions" } : void 0), effectiveDetail = openDetail ?? (hasOpenAssumptionNote && activeNote.closeGuard !== void 0 ? { kind: "assumptions" } : void 0), detail = effectiveDetail?.kind, reviewOpener = (0, import_react108.useRef)(null), showDetail = (kind, opener) => {
+let disabled = availability !== "available", requiresReload = (0, import_react108.useContext)(WorkspaceReloadContext) !== void 0, writes = workspaceWriteAvailability(availability, requiresReload), [declining, setDeclining] = (0, import_react108.useState)(!1), readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision }), hasOpenAssumptionNote = activeNote !== null && activeNote.changeID === changeID && activeNote.context.kind === "proposal_feedback" && activeNote.context.revision === revision.request_revision && activeNote.context.target[0] === "assumption", revealTick = activeNote !== null && !designNoteDeciding(activeNote) ? activeNote.closePromptTick : void 0, lastReveal = (0, import_react108.useRef)(isReturningToDesignReading(readingKey) ? revealTick : void 0), [openDetail, setDetail] = (0, import_react108.useState)(() => hasOpenAssumptionNote && !isReturningToDesignReading(readingKey) ? { kind: "assumptions" } : void 0), detail = openDetail?.kind;
+(0, import_react108.useEffect)(() => {
+revealTick === void 0 || revealTick === lastReveal.current || (lastReveal.current = revealTick, hasOpenAssumptionNote && (reviewOpen && onToggleReview(), setDetail({ kind: "assumptions" })));
+}, [revealTick, hasOpenAssumptionNote, reviewOpen, onToggleReview]);
+let reviewOpener = (0, import_react108.useRef)(null), showDetail = (kind, opener) => {
 reviewOpen && onToggleReview(), setDetail({ kind, opener });
 }, toggleDetail = (kind, opener) => {
 detail === kind ? setDetail(void 0) : showDetail(kind, opener);
@@ -153163,7 +153190,7 @@ return shown2.conflict?.decision_key === key || shown2.saveProblem === "clear_st
 )), blockers = snapshot.agreement?.blockers ?? [], designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "architecture_evidence" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example"), designCheckBlockers = designChecks.length === 0 ? [] : [
 ...designChecks,
 ...blockers.filter((item) => item.kind === "dependencies_unavailable")
-], readyToWalk = proposalReadyToWalk(snapshot.agreement, walkFlows.length > 0, agreement.admission?.message !== void 0), runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running"), evaluationRunning = runningBlocker !== void 0, checksLabel = runningBlocker !== void 0 ? agreementBlockerPersonText(runningBlocker) : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
+], onlyEvaluation = blockers.length > 0 && blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed"), reviewBlockers = blockers.filter(({ kind }) => kind !== "pending_design_updates"), onlyReviewOrEditHolds = blockers.length > 0 && (reviewBlockers.length === 0 || onlyReviewHolds(reviewBlockers)), readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation || onlyReviewOrEditHolds || agreement.admission?.message !== void 0), runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running"), evaluationRunning = runningBlocker !== void 0, checksLabel = runningBlocker !== void 0 ? agreementBlockerPersonText(runningBlocker) : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft." : "Agreement opens after the design checks pass.", savedAnswers = /* @__PURE__ */ new Map();
 for (let update of designUpdates)
 if (!(update.status.state !== "pending" && update.status.state !== "applying")) {
 for (let answer of savedUpdateAnswers(update)) savedAnswers.set(answer.decision_key, update.status.state);
@@ -153198,6 +153225,7 @@ if (current !== null)
 return /* @__PURE__ */ (0, import_jsx_runtime140.jsx)(
 RowRequest,
 {
+editorKey: current.key,
 intent: "request",
 words: current.words,
 saving: sendingNote,
@@ -153455,8 +153483,8 @@ onToggleReview(), onDecision(key);
 },
 "review"
 );
-if (effectiveDetail === void 0) return null;
-let { kind, opener } = effectiveDetail;
+if (openDetail === void 0) return null;
+let { kind, opener } = openDetail;
 if (kind === "request")
 return /* @__PURE__ */ (0, import_jsx_runtime140.jsx)(
 DetailPane,
@@ -153735,6 +153763,7 @@ qualifiers,
 correction: {
 disabled,
 isOpen: (target) => rowCorrection(activeNote, changeID, version2, target) !== null,
+revealTick,
 onToggle: toggleCorrection,
 render: renderCorrectionBox
 },
@@ -153773,6 +153802,7 @@ flows: snapshot.flows,
 qualifiers,
 disabled,
 isCorrectionOpen: (target) => rowCorrection(activeNote, changeID, version2, target) !== null,
+revealTick,
 onToggleCorrection: toggleCorrection,
 renderCorrectionBox
 }
@@ -154731,11 +154761,14 @@ snapshot: design.snapshot,
 visit: visit2,
 designAddress: (position) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: position } }),
 onRequestDesignChange: !editableFeedback || subjectError !== null ? void 0 : () => {
+let overviewDestination = address.proposal?.walk !== void 0 || address.proposal?.design !== void 0 ? { kind: "change", id: changeID, proposal: { revision: requestRevision } } : void 0;
 companion.openDesignNote(
 changeID,
 design.revision.summary,
-{ kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] }
-) && (address.proposal?.walk !== void 0 || address.proposal?.design !== void 0) && onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
+{ kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] },
+"",
+overviewDestination
+);
 },
 architectAction: (() => {
 let recovery2 = architectRefreshRecovery(workspace.team.roles, workspace.activity);
@@ -155136,6 +155169,8 @@ readError: () => readError?.message ?? null,
 announceStatus: (text) => {
 status.textContent = text;
 },
+address: () => address,
+navigateDesignNote: (next) => navigate(next, selected?.brief.change_id === (next.kind === "change" ? next.id : void 0) ? selected : null),
 agents
 }), documentDrafts = keepDocumentDrafts({
 draftScope,
@@ -155598,6 +155633,7 @@ buildErrorForView.externalBranchRecovery ? /* @__PURE__ */ (0, import_jsx_runtim
 ] }) : null
 ] }),
 proposalError === null || address.kind !== "change" || address.proposal?.walk === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime143.jsx)("p", { className: "recovery-banner", role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime143.jsx)(ProposalActionMessage, { notice: proposalError, onNavigate: navigate }) }),
+/* @__PURE__ */ (0, import_jsx_runtime143.jsxs)(DesignNoteEditorScope, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime143.jsx)(
 CopyUpdateReviews,
 {
@@ -155758,6 +155794,7 @@ onNavigate: navigate,
 onRender: render
 }
 )
+] })
 ] }) })
 );
 }

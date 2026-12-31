@@ -695,11 +695,15 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         currentDesign, saved: shownVersion.saved, snapshot: design.snapshot, visit,
         designAddress: (position) => ({ kind: "change", id: changeID, proposal: { ...shownVersion, design: position } }),
         onRequestDesignChange: !editableFeedback || subjectError !== null ? undefined : () => {
-          if (companion.openDesignNote(changeID, design.revision.summary,
-            { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] }) &&
-            (address.proposal?.walk !== undefined || address.proposal?.design !== undefined)) {
-            onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision } });
-          }
+          const overviewDestination = address.proposal?.walk !== undefined || address.proposal?.design !== undefined
+            ? { kind: "change" as const, id: changeID, proposal: { revision: requestRevision } } : undefined;
+          companion.openDesignNote(
+            changeID,
+            design.revision.summary,
+            { kind: "proposal_feedback", mode: "request", revision: requestRevision, target: ["scope"] },
+            "",
+            overviewDestination,
+          );
         },
         architectAction: ((): ArchitectRefreshAction | undefined => {
           const recovery = architectRefreshRecovery(workspace.team.roles, workspace.activity);

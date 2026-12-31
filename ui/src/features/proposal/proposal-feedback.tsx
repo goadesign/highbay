@@ -65,6 +65,7 @@ export function ProposalFeedback({
     )}
     {editor === undefined ? null : <RowRequest
       key={editor.key ?? editor.mode}
+      editorKey={editor.key}
       intent={editor.mode} words={editor.words}
       help={branch === undefined ? undefined : editor.mode === "ask"
         ? `About the “${branch}” branch.` : "This request applies to the whole flow."}

@@ -23,7 +23,7 @@ import {
 } from "./domain/diagram-layout-draft";
 import { keepDiagramLayouts } from "./domain/diagram-layout-storage";
 import { designChangeSubject, rememberProposalQuestion, type ProposalFeedbackSubject } from "./domain/proposal-feedback";
-import { workspaceURL } from "./domain/journey";
+import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import type { DesignNoteCloseLoss, DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
 import type { AgentsController } from "./workspace-agents-controller";
 import { canFocusCopyRecovery, writeClipboardText } from "./ui";
@@ -38,6 +38,8 @@ export interface CompanionControllerHost {
   canAct: () => boolean;
   readError: () => string | null;
   announceStatus: (text: string) => void;
+  address?: () => WorkspaceAddress;
+  navigateDesignNote?: (destination: WorkspaceAddress) => void;
   agents: Pick<AgentsController, "openChannel" | "rememberAcceptedMessage">;
 }
 
@@ -286,7 +288,11 @@ export function createCompanionController(host: CompanionControllerHost) {
   // openDesignNote opens the note editor at its published plaintext key without
   // writing to browser storage. If another open note has unsaved words or an
   // unconfirmed in-tab-only send, it opens the copy-or-discard guard first.
-  function openDesignNote(changeID: string, subject: string, context: DesignNoteContext, initialWords = ""): boolean {
+  // When destination is provided, opening navigates there on both direct and
+  // confirmed switches (never when guarded or cancelled).
+  function openDesignNote(
+    changeID: string, subject: string, context: DesignNoteContext, initialWords = "", destination?: WorkspaceAddress,
+  ): boolean {
     if (state.sendingDesignNote) return false;
     const key = designNoteAddressKey(host.draftScope, changeID, subject, context);
     const current = state.designNote;
@@ -297,7 +303,8 @@ export function createCompanionController(host: CompanionControllerHost) {
       state.designNote = current.unbackedConfirm !== undefined
         ? { ...current, closePromptTick: (current.closePromptTick ?? 0) + 1 }
         : { ...current, closeGuard: undefined, closePromptTick: (current.closePromptTick ?? 0) + 1 };
-      host.render();
+      if (destination !== undefined) host.navigateDesignNote?.(destination);
+      else host.render();
       return true;
     }
     if (current !== null) {
@@ -305,7 +312,7 @@ export function createCompanionController(host: CompanionControllerHost) {
       if (lossExceedsShown(loss)) {
         state.designNote = {
           ...current,
-          closeGuard: { loss, pendingOpen: { changeID, subject, context, initialWords } },
+          closeGuard: { loss, pendingOpen: { changeID, subject, context, initialWords, destination } },
           pendingAttempts: pendingAttemptsFor(current.key, current.context),
           unbackedConfirm: undefined,
           closePromptTick: (current.closePromptTick ?? 0) + 1,
@@ -317,13 +324,16 @@ export function createCompanionController(host: CompanionControllerHost) {
     const legacyRetryKey = legacyPublishedRetryKey(host.draftScope, context, key);
     const opened = openDesignNoteDraft(key, initialWords, legacyRetryKey);
     const pendingAttempts = pendingAttemptsFor(key, context);
+    const sourceAddress = destination ?? (context.kind === "inspection" ? undefined
+      : context.kind === "correction" ? { kind: "change", id: changeID, discover: true } : host.address?.());
     noteOpenSeq++;
     state.designNote = {
-      key, changeID, subject, words: opened.words, initialWords, error: null, context,
+      key, changeID, subject, words: opened.words, initialWords, error: null, context, sourceAddress,
       stored: opened.stored, legacyRetry: opened.legacyRetry, saveProblem: opened.saveProblem,
       pendingAttempts,
     };
-    host.render();
+    if (destination !== undefined) host.navigateDesignNote?.(destination);
+    else host.render();
     return true;
   }
 
@@ -384,7 +394,9 @@ export function createCompanionController(host: CompanionControllerHost) {
     const next = action === "confirm" ? note.closeGuard?.pendingOpen : undefined;
     noteOpenSeq++;
     state.designNote = null;
-    if (next !== undefined) return openDesignNote(next.changeID, next.subject, next.context, next.initialWords);
+    if (next !== undefined) {
+      return openDesignNote(next.changeID, next.subject, next.context, next.initialWords, next.destination);
+    }
     host.render();
     return true;
   }
@@ -957,33 +969,14 @@ export function createCompanionController(host: CompanionControllerHost) {
   }
 
   return {
-    state,
-    resetSession,
-    clearLayoutSession,
-    trialDraftFor,
-    setTrialDraft,
-    refreshLiveTrial,
-    updateLiveTrial,
-    openDesignNote,
-    draftDesignNote,
-    closeDesignNote,
-    cancelUnbackedSend,
-    dismissPendingDesignNoteAttempt,
-    hasUnsentDesignNote,
-    designNoteTextAtRisk,
-    designNoteStorageChanged,
-    sendDesignNote,
-    showDesignUpdates,
-    toggleDesignUpdates,
-    changeDesignUpdate,
-    requestDesignAction,
-    copyEditablePath,
-    diagramLayoutStorageChanged,
-    followCommit,
-    hasTabOnlyDiagramDraft: layouts.hasTabOnly,
-    diagramLayoutEditor,
-    openSupport,
-    readSupport,
+    state, resetSession, clearLayoutSession,
+    trialDraftFor, setTrialDraft, refreshLiveTrial, updateLiveTrial,
+    openDesignNote, draftDesignNote, closeDesignNote, cancelUnbackedSend, dismissPendingDesignNoteAttempt,
+    hasUnsentDesignNote, designNoteTextAtRisk, designNoteStorageChanged, sendDesignNote,
+    showDesignUpdates, toggleDesignUpdates, changeDesignUpdate,
+    requestDesignAction, copyEditablePath,
+    diagramLayoutStorageChanged, followCommit, hasTabOnlyDiagramDraft: layouts.hasTabOnly, diagramLayoutEditor,
+    openSupport, readSupport,
   };
 }
 
