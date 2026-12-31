@@ -69,58 +69,105 @@ export function LedgerRow({ index, icon, tone, children, correction, request }: 
   );
 }
 
-interface MountedDesignNoteEditor {
+// MountedDesignNoteEditor holds the live DOM refs owned by the single active
+// inline RowRequest so focus and scroll handoff never query global selectors.
+export interface MountedDesignNoteEditor {
   readonly key: string;
   readonly field: HTMLTextAreaElement;
+  readonly form: () => HTMLFormElement | null;
+  readonly guardSafeAction: () => HTMLButtonElement | null;
+  readonly guardActions: () => HTMLDivElement | null;
+}
+
+interface DesignNoteRevealState {
+  readonly key: string;
+  readonly unavailableReason?: string;
 }
 
 const DesignNoteEditorContext = createContext<{
   readonly mounted: MountedDesignNoteEditor | null;
-  readonly report: (key: string, field: HTMLTextAreaElement | null, removed?: HTMLTextAreaElement) => void;
-  readonly revealingKey: string | null;
+  readonly report: (key: string, editor: MountedDesignNoteEditor | null, removed?: HTMLTextAreaElement) => void;
+  readonly reveal: DesignNoteRevealState | null;
   readonly requestReveal: (key: string) => void;
   readonly clearReveal: (key: string) => void;
-}>({ mounted: null, report: () => {}, revealingKey: null, requestReveal: () => {}, clearReveal: () => {} });
+  readonly reportRevealUnavailable: (key: string, reason: string) => void;
+}>({
+  mounted: null,
+  report: () => {},
+  reveal: null,
+  requestReveal: () => {},
+  clearReveal: () => {},
+  reportRevealUnavailable: () => {},
+});
 
-// DesignNoteEditorScope owns the single active inline RowRequest textarea ref
-// and any in-flight Keep-editing reveal request at the shared React parent of
-// the stage and modal so cross-view and same-page recovery read actual mount
-// presence, reveal hidden containers once, and return focus without route
-// guessing or per-component tick refs.
+// focusDesignNoteControl is the single shared visibility and focus owner for
+// inline design-note editors and guards. It brings the enclosing card (or its
+// action row when the card exceeds 60% of the viewport) above any bottom Agents
+// bar or panel before focusing without jumping the viewport back.
+export function focusDesignNoteControl(
+  focusTarget: HTMLElement | null | undefined,
+  scrollTarget: HTMLElement | null | undefined = focusTarget,
+  fallbackScrollTarget: HTMLElement | null | undefined = focusTarget,
+) {
+  if (focusTarget === null || focusTarget === undefined) return;
+  const preferred = scrollTarget ?? fallbackScrollTarget ?? focusTarget;
+  const rect = preferred.getBoundingClientRect?.();
+  const limit = focusTarget.ownerDocument?.defaultView?.innerHeight ?? 0;
+  const scrollInto = rect !== undefined && limit > 0 && rect.height > limit * 0.6
+    ? (fallbackScrollTarget ?? focusTarget) : preferred;
+  scrollInto.scrollIntoView?.({ block: "nearest" });
+  focusTarget.focus({ preventScroll: true });
+}
+
+// DesignNoteEditorScope owns the single active inline RowRequest editor refs
+// and any in-flight Keep-editing or confirmed-switch reveal request at the
+// shared React parent of the stage and modal so owning views reveal exact
+// containers, report unavailable targets explicitly, and hand off focus cleanly.
 export function DesignNoteEditorScope({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState<MountedDesignNoteEditor | null>(null);
-  const [revealingKey, setRevealingKey] = useState<string | null>(null);
-  const report = useCallback((key: string, field: HTMLTextAreaElement | null, removed?: HTMLTextAreaElement) => {
-    setMounted((current) => field !== null
-      ? (current?.key === key && current.field === field ? current : { key, field })
+  const [reveal, setReveal] = useState<DesignNoteRevealState | null>(null);
+  const report = useCallback((key: string, editor: MountedDesignNoteEditor | null, removed?: HTMLTextAreaElement) => {
+    setMounted((current) => editor !== null
+      ? (current?.key === key && current.field === editor.field ? current : editor)
       : current?.key === key && (removed === undefined || current.field === removed) ? null : current);
   }, []);
   const requestReveal = useCallback((key: string) => {
-    setRevealingKey(key);
+    setReveal({ key });
   }, []);
   const clearReveal = useCallback((key: string) => {
-    setRevealingKey((current) => current === key ? null : current);
+    setReveal((current) => current?.key === key ? null : current);
+  }, []);
+  const reportRevealUnavailable = useCallback((key: string, reason: string) => {
+    setReveal((current) => current?.key === key && current.unavailableReason === reason
+      ? current : current?.key === key ? { key, unavailableReason: reason } : current);
   }, []);
   const value = useMemo(
-    () => ({ mounted, report, revealingKey, requestReveal, clearReveal }),
-    [mounted, report, revealingKey, requestReveal, clearReveal],
+    () => ({ mounted, report, reveal, requestReveal, clearReveal, reportRevealUnavailable }),
+    [mounted, report, reveal, requestReveal, clearReveal, reportRevealUnavailable],
   );
   return <DesignNoteEditorContext.Provider value={value}>{children}</DesignNoteEditorContext.Provider>;
 }
 
-// useMountedDesignNoteEditor returns the live textarea element currently
+// useMountedDesignNoteEditor returns the live inline RowRequest refs currently
 // mounted for key, or null when that editor is on another view or hidden.
-export function useMountedDesignNoteEditor(key: string | undefined): HTMLTextAreaElement | null {
+export function useMountedDesignNoteEditor(key: string | undefined): MountedDesignNoteEditor | null {
   const { mounted } = useContext(DesignNoteEditorContext);
-  return key !== undefined && mounted?.key === key ? mounted.field : null;
+  return key !== undefined && mounted?.key === key ? mounted : null;
 }
 
-// useDesignNoteReveal exposes the single in-flight Keep-editing reveal request
-// shared between WorkspaceDesignNoteModal and containers that can hide an open
-// RowRequest without changing the URL.
+// useDesignNoteReveal exposes the single in-flight reveal request and any
+// owner-reported unavailability shared between WorkspaceDesignNoteModal and
+// owning views.
 export function useDesignNoteReveal() {
-  const { revealingKey, requestReveal, clearReveal } = useContext(DesignNoteEditorContext);
-  return { revealingKey, requestReveal, clearReveal };
+  const { reveal, requestReveal, clearReveal, reportRevealUnavailable } = useContext(DesignNoteEditorContext);
+  return {
+    revealingKey: reveal !== null && reveal.unavailableReason === undefined ? reveal.key : null,
+    revealUnavailable: reveal !== null && reveal.unavailableReason !== undefined
+      ? { key: reveal.key, reason: reveal.unavailableReason } : null,
+    requestReveal,
+    clearReveal,
+    reportRevealUnavailable,
+  };
 }
 
 export interface RowRequestProps {
@@ -159,7 +206,8 @@ export interface RowRequestProps {
 // and lets the person copy that exact text or confirm closing/switching
 // without touching browser-saved copies.
 export function DesignNoteCloseGuard({
-  words, pendingAttempts, closeGuard, isCorrection, showAllAtRisk, staleSource, safeButtonRef, focusKey, onKeep, onDiscardClose,
+  words, pendingAttempts, closeGuard, isCorrection, showAllAtRisk, staleSource, unavailableReason,
+  safeButtonRef, actionsRef, formRef, focusKey, onKeep, onDiscardClose,
 }: {
   words: string;
   pendingAttempts?: readonly PendingDesignNoteAttempt[];
@@ -169,19 +217,24 @@ export function DesignNoteCloseGuard({
   showAllAtRisk?: boolean;
   // staleSource switches Keep editing to Cancel when the original editor is gone/superseded.
   staleSource?: boolean;
+  // unavailableReason names the truthful owner reason when reveal could not mount the editor.
+  unavailableReason?: string;
   safeButtonRef?: React.RefObject<HTMLButtonElement | null>;
+  actionsRef?: React.RefObject<HTMLDivElement | null>;
+  formRef?: React.RefObject<HTMLFormElement | null>;
   focusKey?: number;
   onKeep: () => void;
   onDiscardClose: () => void;
 }) {
   const [copyStatus, setCopyStatus] = useState<{ words: string; message: string }>();
   const fallbackSafeButton = useRef<HTMLButtonElement | null>(null);
+  const fallbackActions = useRef<HTMLDivElement | null>(null);
   const safeButton = safeButtonRef ?? fallbackSafeButton;
+  const actions = actionsRef ?? fallbackActions;
   useEffect(() => {
     if (isBehindDialog(safeButton.current)) return;
-    safeButton.current?.focus();
-    safeButton.current?.scrollIntoView?.({ block: "nearest" });
-  }, [focusKey, safeButton]);
+    focusDesignNoteControl(safeButton.current, formRef?.current ?? actions.current, actions.current);
+  }, [focusKey, safeButton, actions, formRef]);
   const switching = closeGuard.pendingOpen !== undefined;
   const shownUnbacked = new Set(closeGuard.loss.unbackedIDs);
   const unconfirmed = (pendingAttempts ?? []).filter((attempt) => shownUnbacked.has(attempt.id));
@@ -199,11 +252,13 @@ export function DesignNoteCloseGuard({
   const plural = isCorrection ? "corrections" : "requests";
   const where = isCorrection ? "saved corrections" : "History";
   const many = unconfirmedCount > 1;
+  const guardReason = closeGuard.stopReason ?? unavailableReason;
   return (
     <>
       {quotedTexts.map((text, index) => (
         <blockquote key={`${index}:${text.slice(0, 24)}`} className="row-request-pending-quote">{text}</blockquote>
       ))}
+      {guardReason === undefined ? null : <p className="row-request-help" role="status">{guardReason}</p>}
       <p className="row-request-help" role="status">
         {unconfirmedCount > 0 ? (
           <>
@@ -224,7 +279,7 @@ export function DesignNoteCloseGuard({
           </>
         )}
       </p>
-      <div className="row-request-actions">
+      <div ref={actions} className="row-request-actions">
         <Button ref={safeButton} variant="secondary" type="button" onClick={onKeep}>
           {staleSource ? "Cancel" : "Keep editing"}
         </Button>
@@ -243,26 +298,28 @@ export function DesignNoteCloseGuard({
 // UnbackedSendGuard lets the person cancel (safe default) or Send anyway when
 // browser storage refused to save the submission locally before sending.
 function UnbackedSendGuard({
-  availability, busy, isCorrection, focusKey, onCancel, onSendAnyway,
+  availability, busy, isCorrection, formRef, focusKey, onCancel, onSendAnyway,
 }: {
   availability: ActionAvailability;
   busy: boolean;
   isCorrection?: boolean;
+  formRef?: React.RefObject<HTMLFormElement | null>;
   focusKey?: number;
   onCancel: () => void;
   onSendAnyway: () => void;
 }) {
   const cancelButton = useRef<HTMLButtonElement | null>(null);
+  const actionsRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    cancelButton.current?.focus();
-    cancelButton.current?.scrollIntoView?.({ block: "nearest" });
-  }, [focusKey]);
+    if (isBehindDialog(cancelButton.current)) return;
+    focusDesignNoteControl(cancelButton.current, formRef?.current ?? actionsRef.current, actionsRef.current);
+  }, [focusKey, formRef]);
   return (
     <>
       <p className="row-request-help" role="status">
         <strong>This browser couldn’t save your {isCorrection ? "correction" : "request"} locally.</strong> If you lose the connection and close or reload this tab, sending again could create a duplicate.
       </p>
-      <div className="row-request-actions">
+      <div ref={actionsRef} className="row-request-actions">
         <Button ref={cancelButton} variant="secondary" type="button" onClick={onCancel}>Cancel</Button>
         <Button variant="ghost" type="button" availability={availability} busy={busy} onClick={onSendAnyway}>Send anyway</Button>
       </div>
@@ -407,13 +464,21 @@ export function RowRequest({
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const prevFieldRef = useRef<HTMLTextAreaElement | null>(null);
+  const guardSafeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const guardActionsRef = useRef<HTMLDivElement | null>(null);
   const { report: reportEditor } = useContext(DesignNoteEditorContext);
   const setTextarea = useCallback((node: HTMLTextAreaElement | null) => {
     textareaRef.current = node;
     if (editorKey === undefined) return;
     if (node !== null) {
       prevFieldRef.current = node;
-      reportEditor(editorKey, node);
+      reportEditor(editorKey, {
+        key: editorKey,
+        field: node,
+        form: () => formRef.current,
+        guardSafeAction: () => guardSafeButtonRef.current,
+        guardActions: () => guardActionsRef.current,
+      });
     } else if (prevFieldRef.current !== null) {
       const removed = prevFieldRef.current;
       prevFieldRef.current = null;
@@ -434,9 +499,8 @@ export function RowRequest({
     : help ?? (intent === undefined ? "Sends your note to the Architect. A revised proposal comes back for review." : undefined);
 
   useEffect(() => {
-    if (deciding) return;
-    textareaRef.current?.focus();
-    (formRef.current ?? textareaRef.current)?.scrollIntoView({ block: "nearest" });
+    if (deciding || isBehindDialog(textareaRef.current)) return;
+    focusDesignNoteControl(textareaRef.current, formRef.current, textareaRef.current);
   }, [closePromptTick]);
 
   return (
@@ -502,10 +566,13 @@ export function RowRequest({
           pendingAttempts={pendingAttempts}
           closeGuard={closeGuard}
           isCorrection={isCorrection}
+          safeButtonRef={guardSafeButtonRef}
+          actionsRef={guardActionsRef}
+          formRef={formRef}
           focusKey={closePromptTick}
           onKeep={() => {
             onCancel("keep");
-            textareaRef.current?.focus({ preventScroll: true });
+            focusDesignNoteControl(textareaRef.current, formRef.current, textareaRef.current);
           }}
           onDiscardClose={() => onCancel("confirm")}
         />
@@ -514,10 +581,11 @@ export function RowRequest({
           availability={writes}
           busy={saving}
           isCorrection={isCorrection}
+          formRef={formRef}
           focusKey={closePromptTick}
           onCancel={() => {
             onCancelUnbacked?.();
-            textareaRef.current?.focus({ preventScroll: true });
+            focusDesignNoteControl(textareaRef.current, formRef.current, textareaRef.current);
           }}
           onSendAnyway={() => {
             if (writes === "available" && !saving) onSendUnbacked?.();

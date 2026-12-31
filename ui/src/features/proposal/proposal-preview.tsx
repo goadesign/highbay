@@ -12,6 +12,114 @@ import { addressFromURL, changeRevisionKey, type DesignPosition, type WalkPositi
 import { formatBranchLabel } from "../../domain/roles";
 import type { StudioFlow, StudioSnapshot } from "../../types";
 
+// ProposalOverviewPlacement names how ProposalView's active presentation hosts
+// a proposal-feedback target: via an inline selection on this Overview, via
+// navigation to its exact Walk owner when the current Overview presentation
+// cannot mount that row, or by explicitly reporting unavailability.
+export type ProposalOverviewPlacement =
+  | { kind: "detail"; detail: "assumptions" }
+  | { kind: "preview_example"; flowKey: string; exampleKey: string }
+  | { kind: "preview_flow" }
+  | { kind: "flows_list" }
+  | { kind: "flows_step"; flowKey: string }
+  | { kind: "scope" }
+  | { kind: "navigate"; address: WorkspaceAddress }
+  | { kind: "unavailable"; reason: string };
+
+// hasProposalAssumption reports whether target identifies an existing step
+// assumption on snapshot, shared by initial Assumptions selection and reveal.
+export function hasProposalAssumption(
+  snapshot: Pick<StudioSnapshot, "flows">,
+  target: CorrectionTarget | undefined,
+): boolean {
+  if (target === undefined || target[0] !== "assumption") return false;
+  return snapshot.flows.some((flow) => flow.key === target[1] &&
+    flow.steps.some((step) => step.key === target[2] && step.assumptions.includes(target[3])));
+}
+
+// proposalOverviewPlacement is the single placement rule owned by ProposalView
+// for every proposal-feedback target on the Overview route.
+export function proposalOverviewPlacement({
+  target, snapshot, walkFlows, showPreview, decisionKey, hasReceipt, hasFeedback, walkAddress, overviewAddress,
+}: {
+  target: CorrectionTarget;
+  snapshot: StudioSnapshot;
+  walkFlows: readonly StudioFlow[];
+  showPreview: boolean;
+  decisionKey?: string;
+  hasReceipt: boolean;
+  hasFeedback: boolean;
+  walkAddress: (position: WalkPosition) => WorkspaceAddress;
+  overviewAddress: WorkspaceAddress;
+}): ProposalOverviewPlacement {
+  if (target[0] === "assumption") {
+    return hasProposalAssumption(snapshot, target)
+      ? { kind: "detail", detail: "assumptions" }
+      : { kind: "unavailable", reason: "That assumption is no longer on this revision." };
+  }
+  if (target[0] === "scope") {
+    if (decisionKey !== undefined || hasReceipt) return { kind: "navigate", address: overviewAddress };
+    return hasFeedback ? { kind: "scope" } : { kind: "unavailable", reason: "Change requests aren’t editable in this view." };
+  }
+  if (target[0] === "example") {
+    const flow = snapshot.flows.find((item) => item.key === target[1]);
+    if (flow === undefined || !flow.examples.some((item) => item.key === target[2])) {
+      return { kind: "unavailable", reason: "That case is no longer on this revision." };
+    }
+    if (showPreview && decisionKey === undefined && walkFlows.some((item) => item.key === target[1])) {
+      return { kind: "preview_example", flowKey: target[1], exampleKey: target[2] };
+    }
+    return { kind: "navigate", address: walkAddress({ kind: "flow", flowKey: target[1], path: { kind: "example", key: target[2] } }) };
+  }
+  if (target[0] === "step") {
+    const flow = snapshot.flows.find((item) => item.key === target[1]);
+    if (flow === undefined || !flow.steps.some((item) => item.key === target[2])) {
+      return { kind: "unavailable", reason: "That step is no longer on this revision." };
+    }
+    if (!showPreview && decisionKey === undefined) return { kind: "flows_step", flowKey: target[1] };
+    return { kind: "navigate", address: walkAddress({ kind: "flow", flowKey: target[1], stepKey: target[2] }) };
+  }
+  if (target[0] === "flow") {
+    const flow = snapshot.flows.find((item) => item.key === target[1]);
+    if (flow === undefined) return { kind: "unavailable", reason: "That flow is no longer on this revision." };
+    if (decisionKey === undefined) {
+      if (!showPreview) return { kind: "flows_list" };
+      if (walkFlows.some((item) => item.key === target[1])) return { kind: "preview_flow" };
+    }
+    const walkPath = designPath(flow, snapshot.trace_ticks, undefined);
+    if (walkPath !== undefined && walkPath.example === undefined) {
+      return { kind: "navigate", address: walkAddress({ kind: "flow", flowKey: target[1] }) };
+    }
+    return { kind: "unavailable", reason: "That flow’s change box isn’t editable in this view." };
+  }
+  return { kind: "unavailable", reason: "That item isn’t editable on this proposal view." };
+}
+
+// proposalPreviewSelectionForOpen resolves the active case-pill selection that
+// exposes whichever example editor is open on the walk-ready Overview.
+function proposalPreviewSelectionForOpen(
+  flows: readonly StudioFlow[],
+  isOpen?: (target: CorrectionTarget) => boolean,
+): { flowKey: string; exampleKey: string } | undefined {
+  if (isOpen === undefined) return undefined;
+  for (const item of flows) {
+    const openExample = item.examples.find((entry) => isOpen(["example", item.key, entry.key]));
+    if (openExample !== undefined) return { flowKey: item.key, exampleKey: openExample.key };
+  }
+  return undefined;
+}
+
+// proposalFlowsSelectionForOpen resolves the single ProposalFlows list/detail
+// selection that exposes whichever flow or step editor is open.
+function proposalFlowsSelectionForOpen(
+  flows: readonly StudioFlow[],
+  isCorrectionOpen: (target: CorrectionTarget) => boolean,
+): { kind: "list" } | { kind: "flow"; flowKey: string } | undefined {
+  if (flows.some((item) => isCorrectionOpen(["flow", item.key]))) return { kind: "list" };
+  const owner = flows.find((item) => item.steps.some((step) => isCorrectionOpen(["step", item.key, step.key])));
+  return owner === undefined ? undefined : { kind: "flow", flowKey: owner.key };
+}
+
 // ProposalPreview distinguishes which examples can become generated tests.
 export function ProposalPreview({
   snapshot, flows, questionsToAnswer, walkAddress, readingKey, designAddress, onNavigate,
@@ -46,24 +154,16 @@ export function ProposalPreview({
         return { flowKey: walk.flowKey, exampleKey: walk.path?.kind === "example" ? walk.path.key : undefined };
       }
     }
-    for (const item of flows) {
-      const openExample = item.examples.find((entry) => correction?.isOpen(["example", item.key, entry.key]));
-      if (openExample !== undefined) return { flowKey: item.key, exampleKey: openExample.key };
-    }
-    return undefined;
+    return proposalPreviewSelectionForOpen(flows, correction?.isOpen);
   });
   const [showUnchanged, setShowUnchanged] = useState(false);
   const { revealingKey } = useDesignNoteReveal();
   useEffect(() => {
     if (revealingKey === null) return;
-    for (const item of flows) {
-      const openExample = item.examples.find((entry) => correction?.isOpen(["example", item.key, entry.key]));
-      if (openExample !== undefined) {
-        setPicked((current) => current?.flowKey === item.key && current.exampleKey === openExample.key
-          ? current : { flowKey: item.key, exampleKey: openExample.key });
-        return;
-      }
-    }
+    const selection = proposalPreviewSelectionForOpen(flows, correction?.isOpen);
+    if (selection === undefined) return;
+    setPicked((current) => current?.flowKey === selection.flowKey && current.exampleKey === selection.exampleKey
+      ? current : selection);
   }, [revealingKey, flows]);
   const changed = new Set(flows.map(({ key }) => key));
   const unchanged = snapshot.flows.filter(({ key }) => !changed.has(key));
@@ -309,13 +409,17 @@ export function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, o
   onToggleCorrection: (row: CorrectionRow) => void;
   renderCorrectionBox: (target: CorrectionTarget) => React.ReactNode | undefined;
 }) {
-  const [flowKey, setFlowKey] = useState<string | undefined>(() =>
-    flows.find((item) => item.steps.some((step) => isCorrectionOpen(["step", item.key, step.key])))?.key);
+  const [flowKey, setFlowKey] = useState<string | undefined>(() => {
+    const initial = proposalFlowsSelectionForOpen(flows, isCorrectionOpen);
+    return initial?.kind === "flow" ? initial.flowKey : undefined;
+  });
   const { revealingKey } = useDesignNoteReveal();
   useEffect(() => {
     if (revealingKey === null) return;
-    const owner = flows.find((item) => item.steps.some((step) => isCorrectionOpen(["step", item.key, step.key])));
-    if (owner !== undefined) setFlowKey((current) => current === owner.key ? current : owner.key);
+    const selection = proposalFlowsSelectionForOpen(flows, isCorrectionOpen);
+    if (selection === undefined) return;
+    const next = selection.kind === "flow" ? selection.flowKey : undefined;
+    setFlowKey((current) => current === next ? current : next);
   }, [revealingKey, flows]);
   const heading = useRef<HTMLHeadingElement>(null);
   // titles holds each listed flow's title button by flow key, because two

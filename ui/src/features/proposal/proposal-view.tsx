@@ -12,7 +12,7 @@ import { rowCorrection, type CorrectionRow, type CorrectionTarget, type Correcti
 import { designNoteSaveNotice, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
-import { changeRevisionKey, type AnswerReceiptAddress, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
+import { changeRevisionKey, workspaceURL, type AnswerReceiptAddress, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import {
   carryProposalAnswer, discardProposalAnswer, editProposalAnswer, hasProposalAnswerDraft, proposalAnswerEditTarget, proposalAnswerSource,
   proposalAnswerDiscardChanged, proposalAnswerSaveNotice, proposalDecisionStorageKey, readProposalAnswer, saveProposalAnswerComparison,
@@ -32,7 +32,7 @@ import {
 import { ProposalAgreement, ProposalDesignChecks, type ProposalAgreementProps } from "./proposal-agreement";
 import { architectureOnlyAgreementBlocker } from "./proposal-architecture";
 import { ProposalCarriedAnswers } from "./proposal-carried-answers";
-import { ProposalFlows, ProposalPreview, ProposalWalkLink } from "./proposal-preview";
+import { hasProposalAssumption, ProposalFlows, proposalOverviewPlacement, ProposalPreview, ProposalWalkLink } from "./proposal-preview";
 import { ProposalReviewRecovery, type ProposalReviewRecoveryProps } from "./proposal-review-recovery";
 import { ReviewRecordContent, reviewRecordSubtitle } from "./review-record";
 import { finishInlineAnswer, proposalAnswerDrafts, type ReadInlineAnswerDrafts } from "./proposal-answer-drafts";
@@ -140,22 +140,16 @@ export function ProposalView({
   // review record is not local state: reviewOpen is lifted to the stage body
   // so the same record stays open over Architecture after a tab switch.
   const readingKey = changeRevisionKey({ change_id: changeID, request_revision: revision.request_revision });
-  const hasOpenAssumptionNote = activeNote !== null && activeNote.changeID === changeID &&
-    activeNote.context.kind === "proposal_feedback" && activeNote.context.revision === revision.request_revision &&
-    activeNote.context.target[0] === "assumption";
-  const { revealingKey } = useDesignNoteReveal();
-  const revealingAssumption = hasOpenAssumptionNote && revealingKey === activeNote.key;
+  const activeProposalTarget = activeNote !== null && activeNote.changeID === changeID &&
+    activeNote.context.kind === "proposal_feedback" && activeNote.context.revision === revision.request_revision
+    ? activeNote.context.target : undefined;
+  const { revealingKey, reportRevealUnavailable } = useDesignNoteReveal();
   const [openDetail, setDetail] = useState<{
     kind: "request" | "answers" | "assumptions" | "checks";
     opener?: HTMLButtonElement;
-  } | undefined>(() => (!reviewOpen && hasOpenAssumptionNote && !isReturningToDesignReading(readingKey)
+  } | undefined>(() => (!reviewOpen && hasProposalAssumption(snapshot, activeProposalTarget) && !isReturningToDesignReading(readingKey)
     ? { kind: "assumptions" } : undefined));
   const detail = openDetail?.kind;
-  useEffect(() => {
-    if (!revealingAssumption) return;
-    onCloseReview(changeID, revision.request_revision);
-    setDetail((current) => current?.kind === "assumptions" ? current : { kind: "assumptions" });
-  }, [revealingAssumption, changeID, revision.request_revision, onCloseReview]);
   const reviewOpener = useRef<HTMLButtonElement>(null);
   const showDetail = (kind: NonNullable<typeof detail>, opener: HTMLButtonElement) => {
     onCloseReview(changeID, revision.request_revision);
@@ -304,6 +298,24 @@ export function ProposalView({
     (reviewBlockers.length === 0 || onlyReviewHolds(reviewBlockers));
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" ||
     onlyEvaluation || onlyReviewOrEditHolds || agreement.admission?.message !== undefined);
+  const showPreview = readyToWalk && receiptChoices.size === 0 && stagedQuestion === undefined;
+  const overviewPlacement = activeProposalTarget === undefined ? undefined : proposalOverviewPlacement({
+    target: activeProposalTarget, snapshot, walkFlows, showPreview, decisionKey,
+    hasReceipt: receipt !== undefined, hasFeedback: feedback !== undefined, walkAddress, overviewAddress,
+  });
+  const revealingThisNote = activeNote !== null && activeProposalTarget !== undefined && revealingKey === activeNote.key;
+  const placementTarget = overviewPlacement?.kind === "navigate" ? workspaceURL(overviewPlacement.address)
+    : overviewPlacement?.kind === "unavailable" ? overviewPlacement.reason
+    : overviewPlacement?.kind === "detail" ? overviewPlacement.detail : undefined;
+  useEffect(() => {
+    if (!revealingThisNote || overviewPlacement === undefined) return;
+    if (overviewPlacement.kind === "detail") {
+      onCloseReview(changeID, revision.request_revision);
+      setPreview(undefined);
+      setDetail((current) => current?.kind === overviewPlacement.detail ? current : { kind: overviewPlacement.detail });
+    } else if (overviewPlacement.kind === "navigate") onNavigate(overviewPlacement.address);
+    else if (overviewPlacement.kind === "unavailable") reportRevealUnavailable(activeNote.key, overviewPlacement.reason);
+  }, [revealingThisNote, overviewPlacement?.kind, placementTarget, activeNote?.key, changeID, revision.request_revision, onCloseReview, onNavigate, reportRevealUnavailable]);
   // A running check is quiet progress, not a blocker item: it never joins the
   // Design checks list above.
   const runningBlocker = blockers.find(({ kind }) => kind === "evaluation_running");
@@ -827,7 +839,6 @@ export function ProposalView({
   // Unified Design Studio header shared across walk-ready and in-progress states.
   // Show the submitted request among the reading tools when the diagram
   // occupies the other pane. In-progress views already show it in the rail.
-  const showPreview = readyToWalk && savedReceipt === null && stagedQuestion === undefined;
   const studioHeader = (
     <DesignStudioHeader
       title={revision.summary}

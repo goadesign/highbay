@@ -24,7 +24,7 @@ import {
 import { keepDiagramLayouts } from "./domain/diagram-layout-storage";
 import { designChangeSubject, rememberProposalQuestion, type ProposalFeedbackSubject } from "./domain/proposal-feedback";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
-import type { DesignNoteCloseLoss, DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
+import type { DesignNoteCloseLoss, DesignNoteContext, DesignNoteDraft, PendingDesignNoteOpen, WorkspaceRequest } from "./workspace-route";
 import type { AgentsController } from "./workspace-agents-controller";
 import { canFocusCopyRecovery, writeClipboardText } from "./ui";
 
@@ -38,8 +38,11 @@ export interface CompanionControllerHost {
   canAct: () => boolean;
   readError: () => string | null;
   announceStatus: (text: string) => void;
-  address?: () => WorkspaceAddress;
-  navigateDesignNote?: (destination: WorkspaceAddress) => void;
+  address: () => WorkspaceAddress;
+  navigateDesignNote: (destination: WorkspaceAddress) => void;
+  // validateDesignNoteSwitch confirms against the currently loaded owner that a
+  // pending switch target is still editable before any at-risk draft is discarded.
+  validateDesignNoteSwitch: (next: PendingDesignNoteOpen) => string | undefined;
   agents: Pick<AgentsController, "openChannel" | "rememberAcceptedMessage">;
 }
 
@@ -289,13 +292,18 @@ export function createCompanionController(host: CompanionControllerHost) {
   // openDesignNote opens the note editor at its published plaintext key without
   // writing to browser storage. If another open note has unsaved words or an
   // unconfirmed in-tab-only send, it opens the copy-or-discard guard first.
-  // When destination is provided, opening navigates there on both direct and
-  // confirmed switches (never when guarded or cancelled).
+  // The owning route is resolved once at request time and preserved across
+  // guard confirmation so Back or tab changes never misplace the new editor.
   function openDesignNote(
     changeID: string, subject: string, context: DesignNoteContext, initialWords = "", destination?: WorkspaceAddress,
   ): boolean {
     if (state.sendingDesignNote) return false;
     const key = designNoteAddressKey(host.draftScope, changeID, subject, context);
+    const resolvedDestination = destination ?? (context.kind === "inspection" ? undefined
+      : context.kind === "correction" ? { kind: "change" as const, id: changeID, discover: true as const }
+      : host.address());
+    const shouldNavigate = resolvedDestination !== undefined &&
+      workspaceURL(resolvedDestination) !== workspaceURL(host.address());
     const current = state.designNote;
     if (current !== null && current.key === key) {
       // Keep the already-open editor and any unsaved edits intact instead of
@@ -304,7 +312,7 @@ export function createCompanionController(host: CompanionControllerHost) {
       state.designNote = current.unbackedConfirm !== undefined
         ? { ...current, closePromptTick: ++notePromptSeq }
         : { ...current, closeGuard: undefined, closePromptTick: ++notePromptSeq };
-      if (destination !== undefined) host.navigateDesignNote?.(destination);
+      if (shouldNavigate) host.navigateDesignNote(resolvedDestination);
       else host.render();
       return true;
     }
@@ -313,7 +321,7 @@ export function createCompanionController(host: CompanionControllerHost) {
       if (lossExceedsShown(loss)) {
         state.designNote = {
           ...current,
-          closeGuard: { loss, pendingOpen: { changeID, subject, context, initialWords, destination } },
+          closeGuard: { loss, pendingOpen: { changeID, subject, context, initialWords, destination: resolvedDestination } },
           pendingAttempts: pendingAttemptsFor(current.key, current.context),
           unbackedConfirm: undefined,
           closePromptTick: ++notePromptSeq,
@@ -325,15 +333,13 @@ export function createCompanionController(host: CompanionControllerHost) {
     const legacyRetryKey = legacyPublishedRetryKey(host.draftScope, context, key);
     const opened = openDesignNoteDraft(key, initialWords, legacyRetryKey);
     const pendingAttempts = pendingAttemptsFor(key, context);
-    const sourceAddress = destination ?? (context.kind === "inspection" ? undefined
-      : context.kind === "correction" ? { kind: "change", id: changeID, discover: true } : host.address?.());
     noteOpenSeq++;
     state.designNote = {
-      key, changeID, subject, words: opened.words, initialWords, error: null, context, sourceAddress,
+      key, changeID, subject, words: opened.words, initialWords, error: null, context, sourceAddress: resolvedDestination,
       stored: opened.stored, legacyRetry: opened.legacyRetry, saveProblem: opened.saveProblem,
       pendingAttempts,
     };
-    if (destination !== undefined) host.navigateDesignNote?.(destination);
+    if (shouldNavigate) host.navigateDesignNote(resolvedDestination);
     else host.render();
     return true;
   }
@@ -369,27 +375,21 @@ export function createCompanionController(host: CompanionControllerHost) {
     }
     const unstored = liveUnstoredAttempts(note.key);
     const loss = closeLossFor(note, unstored);
+    const refreshGuard = (closeGuard: NonNullable<DesignNoteDraft["closeGuard"]>) => {
+      state.designNote = {
+        ...note, closeGuard, pendingAttempts: pendingAttemptsFor(note.key, note.context),
+        unbackedConfirm: undefined, closePromptTick: ++notePromptSeq,
+      };
+      host.render();
+      return false;
+    };
     if (action !== "confirm") {
-      if (lossExceedsShown(loss)) {
-        state.designNote = {
-          ...note, closeGuard: { loss }, pendingAttempts: pendingAttemptsFor(note.key, note.context),
-          unbackedConfirm: undefined, closePromptTick: ++notePromptSeq,
-        };
-        host.render();
-        return false;
-      }
+      if (lossExceedsShown(loss)) return refreshGuard({ loss });
     } else {
-      if (lossExceedsShown(loss, note.closeGuard?.loss)) {
-        state.designNote = {
-          ...note,
-          closeGuard: { loss, pendingOpen: note.closeGuard?.pendingOpen },
-          pendingAttempts: pendingAttemptsFor(note.key, note.context),
-          unbackedConfirm: undefined,
-          closePromptTick: ++notePromptSeq,
-        };
-        host.render();
-        return false;
-      }
+      if (lossExceedsShown(loss, note.closeGuard?.loss)) return refreshGuard({ loss, pendingOpen: note.closeGuard?.pendingOpen });
+      const stopReason = note.closeGuard?.pendingOpen === undefined ? undefined
+        : host.validateDesignNoteSwitch(note.closeGuard.pendingOpen);
+      if (stopReason !== undefined) return refreshGuard({ loss, stopReason });
       for (const attempt of unstored) forgetInMemoryAttempt(note.key, attempt.id);
     }
     const next = action === "confirm" ? note.closeGuard?.pendingOpen : undefined;

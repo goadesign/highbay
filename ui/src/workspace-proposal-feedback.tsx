@@ -11,7 +11,7 @@ import { ProposalFeedback } from "./features/proposal/proposal-feedback";
 import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallback";
 import type { ChangeCard, TeamSnapshot, WorkspaceOverview } from "./types";
 import {
-  DesignNoteCloseGuard, ModalDialog, ProjectChannelAudience, Textarea,
+  DesignNoteCloseGuard, focusDesignNoteControl, ModalDialog, ProjectChannelAudience, Textarea,
   useDesignNoteReveal, useMountedDesignNoteEditor, WorkspaceReloadContext, WorkspaceWriteButton,
 } from "./ui";
 import type { AgentsController } from "./workspace-agents-controller";
@@ -101,46 +101,70 @@ export function WorkspaceDesignNoteModal({
   });
   const textarea = useRef<HTMLTextAreaElement>(null);
   const guardSafeButton = useRef<HTMLButtonElement | null>(null);
-  const { revealingKey, requestReveal, clearReveal } = useDesignNoteReveal();
+  const { revealingKey, revealUnavailable, requestReveal, clearReveal } = useDesignNoteReveal();
+  const unavailableReason = designNote !== null && revealUnavailable !== null && revealUnavailable.key === designNote.key
+    ? revealUnavailable.reason : undefined;
   const saveNotice = designNote?.context.kind === "inspection" ? designNoteSaveNotice(designNote) : undefined;
   const mountedEditor = useMountedDesignNoteEditor(designNote?.key);
   const returnAddress = designNote?.sourceAddress !== undefined &&
     isDesignNoteSourceValid(designNote, card, selected, workspace) ? designNote.sourceAddress : undefined;
+  const staleSource = designNote !== null && designNote.context.kind !== "inspection" &&
+    (returnAddress === undefined || unavailableReason !== undefined);
   const open = designNote !== null &&
     (designNote.context.kind === "inspection" || (designNote.closeGuard !== undefined && mountedEditor === null));
 
   const wasOpen = useRef(open);
+  const prevNote = useRef<{ key: string; hadPendingSwitch: boolean } | null>(null);
   // Runs strictly after child ModalDialog's useEffect closes the top-layer
   // <dialog> (clearing background inertness) and after navigate's focusStage().
   useEffect(() => {
     const closedNow = wasOpen.current && !open;
     wasOpen.current = open;
-    if (open) return;
+    const switchedToInline = prevNote.current !== null && prevNote.current.hadPendingSwitch &&
+      designNote !== null && designNote.key !== prevNote.current.key &&
+      designNote.context.kind !== "inspection";
+    prevNote.current = designNote === null ? null : {
+      key: designNote.key,
+      hadPendingSwitch: designNote.closeGuard?.pendingOpen !== undefined,
+    };
+    if (switchedToInline && mountedEditor === null) {
+      requestReveal(designNote.key);
+      return;
+    }
     if (revealingKey !== null) {
-      if (designNote?.key !== revealingKey || designNote.closeGuard !== undefined ||
-          returnAddress === undefined || workspaceURL(address) !== workspaceURL(returnAddress)) {
+      if (designNote === null || designNote.key !== revealingKey) {
         clearReveal(revealingKey);
       } else if (mountedEditor !== null) {
         clearReveal(revealingKey);
-        mountedEditor.scrollIntoView?.({ block: "nearest" });
-        mountedEditor.focus({ preventScroll: true });
+        if (designNote.closeGuard !== undefined) companion.closeDesignNote("keep");
+        focusDesignNoteControl(mountedEditor.field, mountedEditor.form(), mountedEditor.field);
         return;
+      } else if (returnAddress === undefined) {
+        clearReveal(revealingKey);
       }
     }
-    if (closedNow && mountedEditor !== null && designNote?.closeGuard !== undefined) {
-      const safeAction = mountedEditor.closest("form")?.querySelector<HTMLElement>(".row-request-actions button");
-      (safeAction ?? mountedEditor).focus({ preventScroll: true });
+    if (!open && closedNow && mountedEditor !== null && designNote?.closeGuard !== undefined) {
+      const safeAction = mountedEditor.guardSafeAction();
+      focusDesignNoteControl(
+        safeAction ?? mountedEditor.field,
+        mountedEditor.form(),
+        mountedEditor.guardActions() ?? safeAction ?? mountedEditor.field,
+      );
     }
   });
 
   function keepEditing() {
     if (designNote === null) return;
-    companion.closeDesignNote("keep");
     if (designNote.context.kind === "inspection") {
+      companion.closeDesignNote("keep");
       textarea.current?.focus({ preventScroll: true });
       return;
     }
-    if (returnAddress === undefined) return;
+    if (staleSource || returnAddress === undefined) {
+      clearReveal(designNote.key);
+      companion.closeDesignNote("keep");
+      return;
+    }
     if (workspaceURL(returnAddress) !== workspaceURL(address)) {
       const sameChange = selected?.brief.change_id === designNote.changeID ? selected : null;
       onNavigate(returnAddress, sameChange);
@@ -169,7 +193,7 @@ export function WorkspaceDesignNoteModal({
       initialFocus={designNote?.closeGuard !== undefined ? guardSafeButton : textarea}
       returnFocusTo={() => {
         if (mountedEditor === null || companion.state.designNote?.closeGuard !== undefined) return null;
-        return mountedEditor;
+        return mountedEditor.field;
       }}
       onClose={companion.closeDesignNote}
       footer={deciding ? undefined : (
@@ -226,7 +250,7 @@ export function WorkspaceDesignNoteModal({
             {designNote.closeGuard !== undefined ? (
               <DesignNoteCloseGuard words={designNote.words} pendingAttempts={designNote.pendingAttempts} closeGuard={designNote.closeGuard}
                 isCorrection={designNote.context.kind === "correction"} showAllAtRisk={designNote.context.kind !== "inspection"}
-                staleSource={designNote.context.kind !== "inspection" && returnAddress === undefined}
+                staleSource={staleSource} unavailableReason={unavailableReason}
                 safeButtonRef={guardSafeButton} focusKey={designNote.closePromptTick}
                 onKeep={keepEditing} onDiscardClose={() => companion.closeDesignNote("confirm")} />
             ) : saveNotice === undefined ? null : (

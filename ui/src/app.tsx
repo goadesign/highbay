@@ -43,7 +43,7 @@ import { clearProposalAnswer, editProposalAnswer, hasUnsentProposalDraft, propos
   type StoredProposalAnswer, type SubmittedAnswerDraft } from "./domain/proposal-answer-storage";
 import {
   addressForBuildTarget, browserPause, buildRunActionState, buildVerdictAddress,
-  completedProposalArrival, readBookmarkedVerdict, readOpenBuild, readSelectedChange,
+  completedProposalArrival, designNoteSwitchStopReason, readBookmarkedVerdict, readOpenBuild, readSelectedChange,
   selectedDesignRevisionFor, showsOpenBuild, stageScrollKey,
   verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
@@ -157,6 +157,7 @@ function openWorkspace(
     announceStatus: (text) => { status.textContent = text; },
     address: () => address,
     navigateDesignNote: (next) => navigate(next, selected?.brief.change_id === (next.kind === "change" ? next.id : undefined) ? selected : null),
+    validateDesignNoteSwitch: (next) => designNoteSwitchStopReason(next, selected?.card, selected, workspace ?? { ready_proposals: [] }),
     agents,
   });
   const documentDrafts = keepDocumentDrafts({

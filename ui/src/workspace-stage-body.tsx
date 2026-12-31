@@ -542,7 +542,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       return <WalkView changeID={address.id} revision={revision} saved earlier={!earlierProposal}
         overviewAddress={{ kind: "change", id: address.id, proposal: earlierProposal ? { revision, saved: true } : undefined }}
         position={walk} flows={earlierProposal ? proposalWalkFlows(earlierDesign, walk) : earlierDesign.flows} snapshot={earlierDesign}
-        disabled onNavigate={(next) => onNavigate(next, selected)}
+        activeNote={companionState.designNote} disabled onNavigate={(next) => onNavigate(next, selected)}
         feedback={(row, position, branch) => renderProposalFeedback(address.id, revision, row, false, "unavailable", position, branch)} />;
     }
     const newerRevision = successor?.request_revision ?? card?.request_revision;
@@ -805,6 +805,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             (closing) => <ProposalAgreement {...agreement} prominent={closing && prominentAgreement} />}
           agreementDescribesFlow={walk.kind === "flow" && agreementUnfinishedFlows(agreement).some((flow) => flow.key === walk.flowKey)}
           reviewRecovery={reviewRecovery}
+          activeNote={companionState.designNote}
           disabled={proposalDisabled}
           note={revisionNotice}
           onNavigate={navigateWithinProposal}

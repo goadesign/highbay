@@ -6,9 +6,10 @@ import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { workspaceURL, type DesignPosition, type WalkPosition, type WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import {
-  Button, DesignDiagram, DesignMarkdown, Ledger, LedgerRow, LinkButton, PillSwitch, Popover, SplitPane, WorkspaceLink, WorkspaceStage,
+  Button, DesignDiagram, DesignMarkdown, Ledger, LedgerRow, LinkButton, PillSwitch, Popover, SplitPane, useDesignNoteReveal, WorkspaceLink, WorkspaceStage,
 } from "../../ui";
 import type { StudioFlow, StudioSnapshot } from "../../types";
+import type { DesignNoteDraft } from "../../workspace-route";
 
 interface WalkViewProps {
   changeID: string;
@@ -23,6 +24,7 @@ interface WalkViewProps {
   agreementDescribesFlow?: boolean;
   reviewRecovery?: React.ReactNode;
   note?: React.ReactNode;
+  activeNote?: DesignNoteDraft | null;
   disabled: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
   feedback?: WalkFeedback;
@@ -31,7 +33,7 @@ interface WalkViewProps {
 type WalkFeedback = (row: CorrectionRow, position: WalkPosition, branch?: string) => React.ReactNode;
 
 // WalkView reads a saved proposal without recording a review or changing the design.
-export function WalkView({ changeID, revision, saved, earlier, overviewAddress, position, flows, snapshot, agreement, agreementDescribesFlow, reviewRecovery, note, disabled, onNavigate, feedback }: WalkViewProps) {
+export function WalkView({ changeID, revision, saved, earlier, overviewAddress, position, flows, snapshot, agreement, agreementDescribesFlow, reviewRecovery, note, activeNote, disabled, onNavigate, feedback }: WalkViewProps) {
   const designAddress = (design: DesignPosition): WorkspaceAddress =>
     ({ kind: "change", id: changeID, proposal: { revision, saved, design } });
   const scope: WalkPosition = { kind: "scope" };
@@ -52,6 +54,23 @@ export function WalkView({ changeID, revision, saved, earlier, overviewAddress, 
   const nextFlow = flow === undefined ? undefined : flows[flowIndex + 1];
   const prevFlow = previousIndex >= 0 ? flows[previousIndex] : undefined;
   const directFlows = flows.length <= 4;
+  const { revealingKey, reportRevealUnavailable } = useDesignNoteReveal();
+  const walkRouteURL = workspaceURL({ kind: "change", id: changeID, proposal: { revision, saved, walk: position } });
+  const revealingWalkNote = activeNote !== null && activeNote !== undefined &&
+    activeNote.changeID === changeID && activeNote.context.kind === "proposal_feedback" &&
+    activeNote.context.revision === revision && revealingKey === activeNote.key;
+  const walkTargetsThisRoute = revealingWalkNote && (
+    activeNote.sourceAddress === undefined ||
+    workspaceURL(activeNote.sourceAddress) === walkRouteURL ||
+    (activeNote.sourceAddress.kind === "change" && activeNote.sourceAddress.id === changeID &&
+      activeNote.sourceAddress.proposal?.walk === undefined && position.kind === "flow")
+  );
+  const walkCannotHost = walkTargetsThisRoute && (saved === true || position.kind === "scope" || flow === undefined);
+  useEffect(() => {
+    if (walkCannotHost && activeNote !== null && activeNote !== undefined) {
+      reportRevealUnavailable(activeNote.key, "That item isn’t editable in this view.");
+    }
+  }, [walkCannotHost, activeNote?.key, reportRevealUnavailable]);
   const goFromFlowList = (address: WorkspaceAddress) => {
     setFlowListOpen(false);
     onNavigate(address);
@@ -110,6 +129,8 @@ export function WalkView({ changeID, revision, saved, earlier, overviewAddress, 
         />
       ) : flow !== undefined ? (
         <WalkFlow flow={flow} name={flowName(flow)} position={position} snapshot={snapshot} disabled={disabled} note={note}
+          revealingTarget={walkTargetsThisRoute && !walkCannotHost && activeNote?.context.kind === "proposal_feedback"
+            ? { key: activeNote.key, target: activeNote.context.target } : undefined}
           agreementDescribesFlow={agreementDescribesFlow}
           designAddress={designAddress} onNavigate={onNavigate}
           onPosition={(walk) => onNavigate(walkAddress(walk))} feedback={feedback}
@@ -201,7 +222,7 @@ function WalkReading({ boundary, index, snapshot, address, flowAddress, onNaviga
 }
 
 // WalkFlow presents the authored paths and highlights only the selected trace.
-function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, agreementDescribesFlow, designAddress, onNavigate, onPosition, feedback }: {
+function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, revealingTarget, agreementDescribesFlow, designAddress, onNavigate, onPosition, feedback }: {
   flow: StudioFlow;
   name: string;
   position: Extract<WalkPosition, { kind: "flow" }>;
@@ -209,12 +230,14 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
   disabled: boolean;
   navigation: React.ReactNode;
   note?: React.ReactNode;
+  revealingTarget?: { key: string; target: CorrectionRow["target"] };
   agreementDescribesFlow?: boolean;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onPosition: (position: WalkPosition) => void;
   feedback?: WalkFeedback;
 }) {
+  const { reportRevealUnavailable } = useDesignNoteReveal();
   const original = position.stepKey === undefined ? undefined :
     designPathForStep(flow, snapshot.trace_ticks, position.stepKey, position.path);
   const path = original?.path ?? designPath(flow, snapshot.trace_ticks, position.path);
@@ -257,6 +280,13 @@ function WalkFlow({ flow, name, position, snapshot, disabled, navigation, note, 
   } : path?.example !== undefined ? {
     subject: `${name} · ${path.example.title}`, target: ["example", flow.key, path.example.key],
   } : { subject: name, target: ["flow", flow.key] };
+  const targetUnavailable = revealingTarget !== undefined &&
+    (path === undefined || feedback === undefined || JSON.stringify(row.target) !== JSON.stringify(revealingTarget.target));
+  useEffect(() => {
+    if (targetUnavailable && revealingTarget !== undefined) {
+      reportRevealUnavailable(revealingTarget.key, "That item isn’t editable in this view.");
+    }
+  }, [targetUnavailable, revealingTarget?.key, reportRevealUnavailable]);
   const shownPath = path?.example !== undefined ? { kind: "example" as const, key: path.example.key }
     : path?.branch !== undefined ? { kind: "branch" as const, key: path.branch } : undefined;
   const branch = row.target[0] === "flow" && shownPath?.kind === "branch" ? formatBranchLabel(shownPath.key) : undefined;

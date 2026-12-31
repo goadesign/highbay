@@ -38,7 +38,8 @@ export interface PendingDesignNoteOpen {
   subject: string;
   context: DesignNoteContext;
   initialWords: string;
-  // destination is set only when opening the requested editor also navigates there.
+  // destination captures the owning workspace route when the editor is
+  // requested so a confirmed switch opens the original target even after Back.
   destination?: WorkspaceAddress;
 }
 
@@ -61,6 +62,8 @@ export interface DesignNoteCloseLoss {
 export interface DesignNoteCloseGuardState {
   readonly loss: DesignNoteCloseLoss;
   readonly pendingOpen?: PendingDesignNoteOpen;
+  // stopReason explains why a pending switch stopped without discarding words.
+  readonly stopReason?: string;
 }
 
 export interface DesignNoteDraft extends DesignNoteStorageState {
@@ -88,46 +91,73 @@ export interface DesignNoteDraft extends DesignNoteStorageState {
   closePromptTick?: number;
 }
 
-// isDesignNoteSourceValid verifies that an open inline note's change, revision,
-// and target are still live so Keep editing never navigates to a superseded or
-// removed editor. Actual visibility is reported by the mounted RowRequest itself.
+// designNoteEditableOnLoadedOwner verifies against the currently loaded change
+// that a target exists on an editable revision (including a pending receipt for
+// brief replacements). Off-view workspace summaries never establish editability.
+function designNoteEditableOnLoadedOwner(
+  note: Pick<DesignNoteDraft, "changeID" | "context">, card: ChangeCard | undefined,
+  selected: SelectedChangeContent | null, workspace: Pick<WorkspaceOverview, "ready_proposals">,
+): boolean {
+  const { changeID, context } = note;
+  if (selected?.brief.change_id !== changeID) return false;
+  const ownerLatest = changeID === card?.change_id
+    ? (card.proposed_revision?.request_revision ?? card.request_revision) : undefined;
+  if (context.kind === "inspection") {
+    return selected.design !== undefined && selected.design.revision.request_revision === context.revision &&
+      (context.saved === true || (selected.newerProposal === undefined &&
+        (ownerLatest === undefined || ownerLatest === context.revision)));
+  }
+  if (context.kind === "correction") {
+    const outcomes = selected.brief.outcomes;
+    if (selectedDesignRevisionFor(selected, workspace.ready_proposals, changeID) !== undefined ||
+      outcomes === undefined || outcomes.revision !== context.version.revision) return false;
+    if (context.target[0] !== "scope" && (context.target[1] < 1 || context.target[1] > outcomes.direction.outcomes.length)) return false;
+    return context.replaces === undefined || selected.brief.feedback?.corrections.some((item) =>
+      item.correction_id === context.replaces && item.disposition.type === "pending") === true;
+  }
+  if ((ownerLatest !== undefined && ownerLatest !== context.revision) || selected.design === undefined ||
+      selected.newerProposal !== undefined || selected.design.revision.request_revision !== context.revision ||
+      selected.design.snapshot.subject_kind !== "proposal") return false;
+  const { flows } = selected.design.snapshot;
+  const { target } = context;
+  return target[0] === "scope" ? true
+    : target[0] === "outcome" ? target[1] >= 1 && target[1] <= (selected.brief.outcomes?.direction.outcomes.length ?? 0)
+    : target[0] === "flow" ? flows.some((flow) => flow.key === target[1])
+    : target[0] === "example" ? flows.some((flow) => flow.key === target[1] && flow.examples.some((ex) => ex.key === target[2]))
+    : target[0] === "step" ? flows.some((flow) => flow.key === target[1] && flow.steps.some((step) => step.key === target[2]))
+    : target[0] === "assumption" && flows.some((flow) => flow.key === target[1] && flow.steps.some((step) => step.key === target[2] && step.assumptions.includes(target[3])));
+}
+
+// designNoteSwitchStopReason confirms against the loaded owner that a pending
+// switch target is still editable before any at-risk words are discarded.
+export function designNoteSwitchStopReason(
+  next: Pick<DesignNoteDraft, "changeID" | "context">, card: ChangeCard | undefined,
+  selected: SelectedChangeContent | null, workspace: Pick<WorkspaceOverview, "ready_proposals">,
+): string | undefined {
+  if (designNoteEditableOnLoadedOwner(next, card, selected, workspace)) return undefined;
+  return selected?.brief.change_id !== next.changeID
+    ? "Can’t confirm that item is still editable from this view. Copy your words or close without saving first."
+    : "That item is no longer editable on this revision. Copy your words or close without saving first.";
+}
+
+// isDesignNoteSourceValid checks whether Keep editing can return to an open
+// inline note's source: loaded owners check exact rows; off-view summaries only
+// permit navigating back to load that owner before completing focus handoff.
 export function isDesignNoteSourceValid(
-  note: Pick<DesignNoteDraft, "changeID" | "context"> | null,
-  card: ChangeCard | undefined,
-  selected: SelectedChangeContent | null,
-  workspace: Pick<WorkspaceOverview, "designing" | "ready_proposals">,
+  note: Pick<DesignNoteDraft, "changeID" | "context"> | null, card: ChangeCard | undefined,
+  selected: SelectedChangeContent | null, workspace: Pick<WorkspaceOverview, "designing" | "ready_proposals">,
 ): boolean {
   if (note === null || note.context.kind === "inspection") return true;
-  const { changeID, context } = note;
-  const onOwnerChange = selected?.brief.change_id === changeID;
-  if (context.kind === "correction") {
-    if (onOwnerChange) {
-      const outcomes = selected.brief.outcomes;
-      return outcomes !== undefined && outcomes.revision === context.version.revision &&
-        (context.target[0] === "scope" || (context.target[1] >= 1 && context.target[1] <= outcomes.direction.outcomes.length));
-    }
-    return card?.change_id === changeID ||
-      workspace.designing.some((item) => item.change_id === changeID) ||
-      workspace.ready_proposals.some((item) => item.change_id === changeID);
+  if (selected?.brief.change_id === note.changeID) return designNoteEditableOnLoadedOwner(note, card, selected, workspace);
+  if (note.context.kind === "correction") {
+    return !workspace.ready_proposals.some((item) => item.change_id === note.changeID) &&
+      (card?.change_id === note.changeID || workspace.designing.some((item) => item.change_id === note.changeID));
   }
-  const ownerLatest = changeID === card?.change_id
+  const ownerLatest = note.changeID === card?.change_id
     ? (card.proposed_revision?.request_revision ?? card.request_revision)
-    : (workspace.designing.find((item) => item.change_id === changeID)?.request_revision ??
-      workspace.ready_proposals.find((item) => item.change_id === changeID)?.request_revision);
-  if (ownerLatest !== context.revision) return false;
-  if (onOwnerChange && selected.design !== undefined) {
-    if (selected.newerProposal !== undefined || selected.design.revision.request_revision !== context.revision ||
-      selected.design.snapshot.subject_kind !== "proposal") return false;
-    const { flows } = selected.design.snapshot;
-    const { target } = context;
-    return target[0] === "scope" ? true
-      : target[0] === "outcome" ? target[1] >= 1 && target[1] <= (selected.brief.outcomes?.direction.outcomes.length ?? 0)
-      : target[0] === "flow" ? flows.some((flow) => flow.key === target[1])
-      : target[0] === "example" ? flows.some((flow) => flow.key === target[1] && flow.examples.some((ex) => ex.key === target[2]))
-      : target[0] === "step" ? flows.some((flow) => flow.key === target[1] && flow.steps.some((step) => step.key === target[2]))
-      : target[0] === "assumption" && flows.some((flow) => flow.key === target[1] && flow.steps.some((step) => step.key === target[2] && step.assumptions.includes(target[3])));
-  }
-  return true;
+    : (workspace.designing.find((item) => item.change_id === note.changeID)?.request_revision ??
+      workspace.ready_proposals.find((item) => item.change_id === note.changeID)?.request_revision);
+  return ownerLatest === note.context.revision;
 }
 
 export type BuildAction =

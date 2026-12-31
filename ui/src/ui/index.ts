@@ -26,7 +26,8 @@ export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown
 export { SplitPane } from "./split-pane";
 export {
   DesignNoteCloseGuard, DesignNoteEditorScope, EarlierCorrectionDrafts, Ledger, LedgerRow, QuestionCard,
-  RowRequest, RowRequestLegend, useDesignNoteReveal, useMountedDesignNoteEditor, type QuestionDraft,
+  RowRequest, RowRequestLegend, focusDesignNoteControl, useDesignNoteReveal, useMountedDesignNoteEditor,
+  type QuestionDraft,
 } from "./design-review";
 export { SavedVerificationReply } from "./saved-verification-reply";
 export { AgreedDiagramExportContext, type AgreedDiagramExport } from "./agreed-diagram-export";
