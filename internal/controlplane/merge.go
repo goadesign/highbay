@@ -405,14 +405,14 @@ func (c *ControlPlane) mergeIntoCurrentBranch(
 		return nil, err
 	}
 	if err := checkMergeGitSettings(ctx, repo, append([]string{origHEAD}, commits...)); err != nil {
-		return nil, err
+		return nil, featureMergeSettingsRefusal(err)
 	}
 	if err := checkMergeWorktree(ctx, repo); err != nil {
 		return nil, err
 	}
 	hooks, err := mergeHooksPath(ctx, repo)
 	if err != nil {
-		return nil, err
+		return nil, featureMergeSettingsRefusal(err)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

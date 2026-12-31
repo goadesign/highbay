@@ -13,6 +13,10 @@ import (
 	"go.opentelemetry.io/otel"
 )
 
+// changedRepositoryApproval tells the owner how to inspect a replacement
+// repair, dependency update, or cleanup before retrying approval.
+const changedRepositoryApproval = "The version you reviewed changed. Choose Review files before approving."
+
 // ApproveTestRepair applies only the checked candidate the owner inspected.
 // A saved merging record lets restart distinguish before and after Git changed.
 func (c *ControlPlane) ApproveTestRepair(
@@ -34,8 +38,7 @@ func (c *ControlPlane) ApproveTestRepair(
 	defer cancel()
 	merged, err := c.applyTestRepair(work, repair, resuming)
 	if err != nil {
-		c.settleRepairMergeError(work, repair, err)
-		return nil, err
+		return nil, c.settleRepairMergeError(work, repair, err)
 	}
 	return c.testRepairResult(work, merged), nil
 }
@@ -224,7 +227,7 @@ func (repair testRepairRecord) requireReviewedChanges(ctx context.Context) error
 		return genhighbay.MakeUnprocessable(errors.New(
 			"the saved repair file list does not match the checked commit; discard it and start again"))
 	}
-	return nil
+	return reviewedCommitError(repair.checkChangedAttributes(ctx, repair.Candidate.Commit, actual))
 }
 
 // admitRepairApproval stores the owner's decision before any Git write.
@@ -243,7 +246,7 @@ func (c *ControlPlane) admitRepairApproval(
 	}
 	if repair.Candidate == nil || repair.Candidate.Commit != p.CandidateCommit ||
 		repair.Candidate.CandidateCheck == nil || repair.Candidate.CandidateCheck.OpID != p.CheckOpID {
-		return testRepairRecord{}, false, genhighbay.MakeConflict(errors.New("the checked fix changed; open the repair diff again"))
+		return testRepairRecord{}, false, genhighbay.MakeConflict(errors.New(changedRepositoryApproval))
 	}
 	if repair.State == "merged" || repair.State == "merging" {
 		return repair, repair.State == "merging", nil
@@ -432,15 +435,23 @@ func (c *ControlPlane) completeCandidateImports(
 
 // settleRepairMergeError restores the approval action when the reviewed commit
 // did not land. If it did land or the ref cannot be read, keep the saved decision
-// so retry or restart can finish without merging anything else.
-func (c *ControlPlane) settleRepairMergeError(ctx context.Context, repair testRepairRecord, mergeErr error) {
+// so retry or restart can finish without merging anything else. The caller
+// receives the same Git-settings refusal the saved review shows.
+func (c *ControlPlane) settleRepairMergeError(
+	ctx context.Context, repair testRepairRecord, mergeErr error,
+) error {
+	refusal, response := refusedRepositoryApply(mergeErr, repair.Candidate.CandidateCheck.OpID)
 	tip, err := runGitRead(ctx, repair.Repo, "rev-parse", "--verify", repair.TargetRef)
 	c.updateTestRepair(repair.ID, "merging", func(current *testRepairRecord) {
 		if err == nil && strings.TrimSpace(string(tip)) != string(repair.Candidate.Commit) {
 			current.State = "ready_for_approval"
 		}
-		current.Message = mergeErr.Error()
+		current.ApplyRefusal, current.Message = refusal, ""
+		if refusal == nil {
+			current.Message = mergeErr.Error()
+		}
 	})
+	return response
 }
 
 // fastForwardRepair reuses the merge owner's Git protections for the known

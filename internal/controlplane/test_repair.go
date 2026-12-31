@@ -432,8 +432,12 @@ func (c *ControlPlane) testRepairResult(ctx context.Context, repair testRepairRe
 		State:        repair.State, Candidate: repair.Candidate,
 		Reason: repair.reason(), DiffAvailable: c.repositoryDiffAvailable(repair.diffOperation()),
 	}
-	if repair.Message != "" {
-		result.Message = &repair.Message
+	message := repair.Message
+	if repair.State == "ready_for_approval" {
+		message = repair.ApplyRefusal.forCheck(repair.Candidate.CandidateCheck.OpID)
+	}
+	if message != "" {
+		result.Message = &message
 	}
 	if candidate := repair.Candidate; candidate != nil && slices.Contains(candidate.ChangedFiles, nil) {
 		// An unreadable saved entry has no path to show, and the browser's

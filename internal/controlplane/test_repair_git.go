@@ -31,6 +31,12 @@ func (c *ControlPlane) checkedRepairCandidate(
 	if err != nil {
 		return "", nil, err
 	}
+	if err := repair.checkChangedAttributes(ctx, commit, changes); err != nil {
+		if expectedRequestRefusal(err) {
+			err = genhighbay.MakeUnprocessable(fmt.Errorf("Amend the repair commit and check it again. %w", err))
+		}
+		return "", nil, err
+	}
 	insp, err := repoclass.Inspect(ctx, filepath.Join(worktree, filepath.FromSlash(repair.Prefix)))
 	if err != nil {
 		return "", nil, err
@@ -51,6 +57,33 @@ func (c *ControlPlane) checkedRepairCandidate(
 		}
 	}
 	return commit, changes, nil
+}
+
+// checkChangedAttributes checks the attribute files this repair can amend.
+// The write-time check owns the destination's files and Git configuration.
+func (repair testRepairRecord) checkChangedAttributes(
+	ctx context.Context, commit genhighbay.RepositoryCommit, changes []*genhighbay.RepairFileChange,
+) error {
+	for _, change := range changes {
+		base := path.Base(change.Path)
+		// Git uses an ASCII case-insensitive pathspec in the C locale.
+		if change.Change == "deleted" || len(base) != len(repositoryAttributeName) ||
+			!strings.EqualFold(base, repositoryAttributeName) {
+			continue
+		}
+		name := path.Join(repair.Prefix, change.Path)
+		supported, err := supportedCommittedAttributeFile(ctx, repair.Repo, string(commit), name)
+		if err != nil {
+			return err
+		}
+		if !supported {
+			return genhighbay.MakeUnprocessable(fmt.Errorf(
+				"The repair commit changes %q. Highbay requires a regular attributes file with only supported GitHub Linguist labels",
+				change.Path,
+			))
+		}
+	}
+	return nil
 }
 
 // isolatedCommitChanges classifies both sides of a rename as separate paths.

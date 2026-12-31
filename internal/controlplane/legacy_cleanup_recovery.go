@@ -91,8 +91,7 @@ func (c *ControlPlane) reconcileLegacyCleanupWrite(expected migrationAuthorizati
 	defer cancel()
 	if cleanup.State == "merging" {
 		if err := c.applyLegacyCleanup(ctx, &current, true); err != nil {
-			c.settleLegacyMergeError(ctx, current, err)
-			otel.Handle(err)
+			otel.Handle(c.settleLegacyMergeError(ctx, current, err))
 		}
 	} else if err := c.finishLegacyCleanupDiscard(ctx, &current); err != nil {
 		c.updateLegacyCleanup(current, "discarding", func(cleanup *legacyCleanupRecord) {

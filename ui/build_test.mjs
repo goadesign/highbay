@@ -3916,11 +3916,11 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   }));
   assert.doesNotMatch(activeRepairAdoptionHtml, /Prepare a fix/);
 
-  const renderRepair = (repair) => renderToStaticMarkup(React.createElement(TestRepairPanel, {
+  const renderRepair = (repair, error = null) => renderToStaticMarkup(React.createElement(TestRepairPanel, {
     repair,
     disabled: false,
     pending: null,
-    error: null,
+    error,
     confirmedKey: null,
     onResume: () => {},
     onApprove: () => {},
@@ -3934,6 +3934,12 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     approval: { type: "unavailable", value: { reason: "The saved diff is unavailable." } } });
   assert.match(repairWithMissingDiff, /The saved diff is unavailable\.[\s\S]*>Refresh review<\/button>/);
   assert.doesNotMatch(repairWithMissingDiff, />Check again<\/button>/);
+  const repairRefusal = "Review the local Git attribute rules before approving again.";
+  const refusedRepair = { ...readyRepair, message: repairRefusal };
+  for (const error of [null, repairRefusal]) {
+    const panel = JSDOM.fragment(renderRepair(refusedRepair, error));
+    assert.deepEqual([...panel.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent), [repairRefusal]);
+  }
   // An update can fail the design check before the candidate tests start.
   const checkingRepair = {
     ...readyRepair,
@@ -5387,13 +5393,13 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
 
   // Ready cleanup with retired tests and workflows puts Review files before evidence,
   // lists both sensitive groups, links to the Story report, and gates Approve on exact commit confirmation.
-  const renderCleanupReview = (migration, diffProblem, diffOpen = false) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+  const renderCleanupReview = (migration, diffProblem, diffOpen = false, error = null) => renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
     migration,
     diffProblem,
     diffOpen,
     disabled: false,
     pending: null,
-    error: null,
+    error,
     confirmedKey: null,
     onStartCleanup: () => {},
     onSkipCleanup: () => {},
@@ -5412,6 +5418,12 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   } });
   assert.match(cleanupWithMissingDiff, /The saved diff is unavailable\.[\s\S]*>Refresh review<\/button>/);
   assert.doesNotMatch(cleanupWithMissingDiff, />Check again<\/button>/);
+  const cleanupGitRefusal = "Review the Git hooks path before approving again.";
+  const refusedCleanup = { ...cleanupMigration, cleanup: { ...readyCleanup, message: cleanupGitRefusal } };
+  for (const error of [null, cleanupGitRefusal]) {
+    const panel = JSDOM.fragment(renderCleanupReview(refusedCleanup, undefined, false, error));
+    assert.deepEqual([...panel.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent), [cleanupGitRefusal]);
+  }
   const recoveryCalls = [];
   let savedCleanup = { ...readyCleanup, state: "merged", worker_action: "none", diff_available: false };
   const cleanupRecovery = createAdoptionController({
@@ -13312,16 +13324,16 @@ test("repository writes stay pending until the workspace read settles", async ()
   vm.runInNewContext(built.outputFiles[0].text, { module, exports: module.exports });
   const { createAdoptionController, workspaceAfterDiscard } = module.exports;
   const accepted = { ok: true, result: { reason: { type: "dependency_floor" } } };
-  const stale = { ok: false, kind: "server", status: 409, message: "The checked commit changed." };
+  const stale = { ok: false, kind: "server", status: 409, message: "The version you reviewed changed. Choose Review files before approving." };
   const lost = { ok: false, kind: "network", status: 0, message: "The server did not answer." };
   const actions = [
     ["runBaseline", "commit"],
     ["startTestRepair", "commit"],
-    ["approveTestRepair", "repair", "candidate"],
+    ["approveTestRepair", "repair", "candidate", "check"],
     ["discardTestRepair", "repair"],
     ["startLegacyCleanup", "change"],
     ["skipLegacyCleanup", "change"],
-    ["approveLegacyCleanup", "cleanup", "candidate"],
+    ["approveLegacyCleanup", "cleanup", "candidate", "check"],
     ["discardLegacyCleanup", "cleanup"],
   ];
   // A reply that arrives after the owner opened another page still applies
@@ -13337,6 +13349,10 @@ test("repository writes stay pending until the workspace read settles", async ()
       const reading = Promise.withResolvers();
       const controller = createAdoptionController({
         closeReference: () => {},
+        getCheckedReviews: () => ({
+          repair: { repair_id: "repair", candidate: { commit: "candidate", candidate_check: { op_id: "new-check" } } },
+          cleanup: { cleanup_id: "cleanup", candidate: { commit: "candidate", module_check: { op_id: "new-check" } } },
+        }),
         request: async () => {
           writes++;
           if (navigates) visit++;
@@ -13359,6 +13375,12 @@ test("repository writes stay pending until the workspace read settles", async ()
       assert.equal(writes, 1, `${action} is still disabled while reading after ${result.kind ?? "acceptance"}`);
       read.resolve(result.ok);
       await Promise.all([done, duplicate]);
+      if (result === stale && action === "approveTestRepair") {
+        assert.equal(controller.state.repair.error, stale.message);
+      }
+      if (result === stale && action === "approveLegacyCleanup") {
+        assert.equal(controller.state.cleanup.error, stale.message);
+      }
       await controller[action](...args);
       assert.equal(writes, 2, `${action} can recover once reading ends`);
     }

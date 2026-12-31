@@ -11,6 +11,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
 	"github.com/goadesign/highbay/internal/repoclass"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -586,6 +587,23 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, draft, string(data))
 	require.NoError(t, os.WriteFile(edited, []byte("package tools\n"), 0o600))
+
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Nil(t, workspace.Migration.Cleanup.Message, "the old worktree error does not belong to the current review")
+	adoptionTestGit(t, repo, "config", "--local", "core.hooksPath", ".githooks")
+	refusal := postRepositoryApproval(t, cp, user, genhighbayhttp.ApproveLegacyCleanupHighbayPath(string(approval.CleanupID)),
+		string(approval.CandidateCommit), approval.CheckOpID)
+	assert.Contains(t, refusal.Message, "hooks outside this working tree")
+	assert.NotContains(t, refusal.Message, "manually")
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	refused := workspace.Migration.Cleanup
+	assert.EqualValues(t, "ready_for_approval", refused.State)
+	assert.Equal(t, approval.CheckOpID, refused.Candidate.ModuleCheck.OpID)
+	assert.Equal(t, &refusal.Message, refused.Message)
+	assert.Equal(t, branchBefore, adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	adoptionTestGit(t, repo, "config", "--local", "--unset", "core.hooksPath")
 
 	// A file Git ignores in the cleanup's working copy, such as a build log,
 	// keeps the copy and its branch for the owner. The merge still lands.

@@ -32,8 +32,7 @@ func (c *ControlPlane) ApproveLegacyCleanup(
 		work, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeWriteTimeout)
 		defer cancel()
 		if err := c.applyLegacyCleanup(work, &start, resuming); err != nil {
-			c.settleLegacyMergeError(work, start, err)
-			return nil, err
+			return nil, c.settleLegacyMergeError(work, start, err)
 		}
 	}
 	c.mu.RLock()
@@ -122,7 +121,13 @@ func (c *ControlPlane) legacyCleanupResult(ctx context.Context, start migrationA
 	// A merged cleanup has no failure left to explain, so its message is
 	// only what the cleanup after the merge kept.
 	message := cleanup.Message
-	if cleanup.State == "merged" {
+	switch state {
+	case "ready_for_approval":
+		message = ""
+		if candidate != nil {
+			message = cleanup.ApplyRefusal.forCheck(candidate.ModuleCheck.OpID)
+		}
+	case "merged":
 		message = cleanup.KeptNotice
 	}
 	if message != "" {
@@ -215,7 +220,7 @@ func (c *ControlPlane) admitLegacyCleanupApproval(
 	cleanup := start.binding.Cleanup
 	if cleanup.Candidate == nil || cleanup.Candidate.Commit != p.CandidateCommit ||
 		cleanup.Candidate.ModuleCheck == nil || cleanup.Candidate.ModuleCheck.OpID != p.CheckOpID {
-		return migrationAuthorization{}, false, genhighbay.MakeConflict(errors.New("the checked cleanup commit changed; open its current changes"))
+		return migrationAuthorization{}, false, genhighbay.MakeConflict(errors.New(changedRepositoryApproval))
 	}
 	if cleanup.State == "merged" || cleanup.State == "merging" {
 		return start, cleanup.State == "merging", nil
@@ -316,15 +321,23 @@ func (c *ControlPlane) requireCleanCleanupBase(
 
 // settleLegacyMergeError restores review when Git confirms the candidate did
 // not land, or retains the decision for recovery if the write may have landed.
-func (c *ControlPlane) settleLegacyMergeError(ctx context.Context, start migrationAuthorization, mergeErr error) {
+// The caller receives the same Git-settings refusal the saved review shows.
+func (c *ControlPlane) settleLegacyMergeError(
+	ctx context.Context, start migrationAuthorization, mergeErr error,
+) error {
 	migration := start.binding
+	refusal, response := refusedRepositoryApply(mergeErr, migration.Cleanup.Candidate.ModuleCheck.OpID)
 	tip, err := runGitRead(ctx, migration.Repo, "rev-parse", "--verify", migration.Ref)
 	c.updateLegacyCleanup(start, "merging", func(cleanup *legacyCleanupRecord) {
 		if err == nil && strings.TrimSpace(string(tip)) != string(cleanup.Candidate.Commit) {
 			cleanup.State = "verifying_story"
 		}
-		cleanup.Message = mergeErr.Error()
+		cleanup.ApplyRefusal, cleanup.Message = refusal, ""
+		if refusal == nil {
+			cleanup.Message = mergeErr.Error()
+		}
 	})
+	return response
 }
 
 // admitLegacyCleanupDiscard persists the owner's discard before stopping the worker.

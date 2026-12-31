@@ -26,8 +26,10 @@ type testRepairRecord struct {
 	TargetRef       string                           `json:"target_ref"`
 	State           genhighbay.TestRepairState       `json:"state"`
 	Message         string                           `json:"message,omitempty"`
-	Candidate       *genhighbay.RepairCandidate      `json:"candidate,omitempty"`
-	DesignOutput    *string                          `json:"design_output,omitempty"`
+	// ApplyRefusal explains a Git-settings block while applying the checked repair.
+	ApplyRefusal *repositoryApplyRefusal     `json:"apply_refusal,omitempty"`
+	Candidate    *genhighbay.RepairCandidate `json:"candidate,omitempty"`
+	DesignOutput *string                     `json:"design_output,omitempty"`
 }
 
 const testRepairFile = "test-repair.json"

@@ -29,6 +29,8 @@ type legacyCleanupRecord struct {
 	// A merge clears it, but a record an earlier build merged can still
 	// hold the failure of an attempt that later succeeded.
 	Message string `json:"message,omitempty"`
+	// ApplyRefusal explains a Git-settings block while applying the checked cleanup.
+	ApplyRefusal *repositoryApplyRefusal `json:"apply_refusal,omitempty"`
 	// KeptNotice tells the owner which working copy and branch the cleanup
 	// after the merge kept, and why. It is empty when that cleanup removed
 	// them, and on records an earlier build merged.

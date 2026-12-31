@@ -92,7 +92,7 @@ func legacyCleanupMethods() {
 		})
 		Result(LegacyCleanup)
 		Error("not_found", ErrorResult, "That cleanup no longer exists.")
-		Error("conflict", ErrorResult, "The candidate or original branch changed.")
+		Error("conflict", ErrorResult, "The checked candidate or original branch changed, or Git settings prevent applying the checked commit.")
 		Error("unprocessable", ErrorResult, "The candidate does not have both passing checks or the worktree is busy.")
 		Error("unavailable", ErrorResult, "The complete cleanup diff is unavailable or the project server is stopping.")
 		HTTP(func() {

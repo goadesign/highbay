@@ -162,6 +162,7 @@ export function RepositoryMigrationPanel({
     activeCleanup.state === "ready_for_approval" &&
     activeCleanup.approval.type === "available" &&
     candidate !== undefined && diffProblem === undefined;
+  const approvalError = error ?? (pending === null ? activeCleanup?.message : undefined);
   const status = activeCleanup !== undefined && migration.state === "cleanup"
     ? cleanupStatusSummary(activeCleanup, migration.target_branch, canApproveCleanup)
     : migrationStatusSummary(migration, failedBaselineCommit, established);
@@ -557,8 +558,8 @@ export function RepositoryMigrationPanel({
         </label>
       ) : null}
 
-      {canApproveCleanup && error !== null ? (
-        <p className="workspace-error" role="alert">{error}</p>
+      {canApproveCleanup && approvalError !== undefined ? (
+        <p className="workspace-error" role="alert">{approvalError}</p>
       ) : null}
 
       {canApproveCleanup && activeCleanup !== undefined ? (

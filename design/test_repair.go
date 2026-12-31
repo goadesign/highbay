@@ -233,7 +233,7 @@ func testRepairMethods() {
 		})
 		Result(TestRepair)
 		Error("not_found", ErrorResult, "The requested repair does not exist.")
-		Error("conflict", ErrorResult, "The checked candidate or the starting branch changed.")
+		Error("conflict", ErrorResult, "The checked candidate or starting branch changed, or Git settings prevent applying the checked commit.")
 		Error("unprocessable", ErrorResult, "The repair does not have complete passing candidate evidence or the project's worktree is dirty.")
 		Error("unavailable", ErrorResult, "The complete diff is unavailable or the project server is stopping.")
 		HTTP(func() {

@@ -2096,8 +2096,11 @@ original-test proof, and the complete saved diff. The candidate must leave
 separate modules alone (each has its own `go.mod` at `base_commit`) and the
 local branch must still be clean at `base_commit`. A dependency update also needs a
 passing evaluation of the committed design. Dependency versions must still
-meet the current minimum. Approval stops the repair worker,
-fast-forwards the original branch (`--ff-only`) to `candidate_commit`, and
+meet the current minimum. If Git settings prevent Highbay from applying the
+checked commit, it returns `conflict` (`409`) and keeps the checked repair and
+the reason in its review. Review the named Git setting and retry from that review.
+Approval stops the repair worker, fast-forwards the original branch
+(`--ff-only`) to `candidate_commit`, and
 records the passing baseline for `candidate_commit` (including any
 service-import summary captured during `candidate_check`, which sets
 `adoption.next_action` to `review_service_imports` until reviewed). Before it
@@ -2236,7 +2239,10 @@ commit may import it but not change it, and it may not add or edit a nested
 `go.mod` or any `go.work`. A case-insensitive disk such as APFS treats
 `Go.Mod`, or an `é` written as `e` plus a combining accent, as the same name,
 so these file names and the directories leading to them match in any letter
-case and either Unicode spelling. When `candidate_commit` contains a regular
+case and either Unicode spelling. A new or changed `.gitattributes` file may
+contain only [supported GitHub Linguist labels](#repository-attribute-rules).
+Highbay returns `unprocessable` with the file name so the worker can amend the
+commit and check it again. When `candidate_commit` contains a regular
 `gen/highbay_imports.json`, the server scans service sources on the exported
 candidate snapshot (never on the hybrid original-test proof tree) and writes any
 `Service import "<file>": <message>` lines at the start of `candidate_check`'s
@@ -2564,8 +2570,11 @@ review. An earlier check of the same commit returns `conflict` (`409`). Highbay
 verifies the complete saved diff, passing Go module tests, and a passing replay
 of the accepted migration Story on `candidate_commit`. The cleanup may delete
 only eligible pre-migration files outside separate modules, and the local
-branch must still be clean at `base_commit`. Highbay fast-forwards the branch
-and unblocks the held feature request on `candidate_commit`. Like
+branch must still be clean at `base_commit`. If Git settings prevent Highbay
+from applying the checked commit, it returns `conflict` (`409`) and keeps the
+checked cleanup and the reason in its review. Review the named Git setting
+and retry from that review. Highbay fast-forwards the branch and unblocks
+the held feature request on `candidate_commit`. Like
 [`approve_test_repair`](#approve_test_repair), it removes the cleanup's
 isolated worktree and branch only when that loses nothing, and otherwise keeps
 them and says why in `message`. Returns `LegacyCleanup` (`200 OK`), or
@@ -6080,17 +6089,19 @@ that it owns the merge. A successful merge stops the workers of that build.
 | `detached_head` (`409`) | Check out the local branch that should receive the result. |
 | `dirty_worktree` (`409`) | Commit or stash the tracked changes named in the refusal. |
 | `working_copy_busy` (`409`) | Finish the other Git or Highbay operation, then retry. |
-| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If `diagram/layout.json` would be larger than 1 MiB, delete entries for diagrams the project no longer has, commit, and review the changes again. If every entry is still used, see [Merge with Git when the arrangement file is full](#merge-with-git-full-layout). If Highbay names an unsupported Git configuration, review it and merge the approved commits manually. If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
+| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If `diagram/layout.json` would be larger than 1 MiB, delete entries for diagrams the project no longer has, commit, and review the changes again. If every entry is still used, see [Merge checked commits with Git](#merge-with-git-full-layout). For a refusal that names a Git setting, see [Repository attribute rules](#repository-attribute-rules). If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
 
 <a id="merge-with-git-full-layout"></a>
-##### Merge with Git when the arrangement file is full
+##### Merge checked commits with Git
 
-If every entry in `diagram/layout.json` is still used, Highbay can't add the
-change's arrangements to it. You can merge the checked commits with Git:
+If you need a Git setting that Highbay refuses, or the arrangement file is
+too full to add the change's diagram arrangements, you can merge a feature's
+checked commits with Git.
 
-1. In Validate, choose the link shown with the refusal. **View this result**
-   opens the evidence for the result on the page. **View the last verified
-   result** opens the earlier result that the page offers to merge.
+1. In Validate, open **Evidence & runs** for the result you tried to merge.
+   When the comparison is blocked, **View this result** opens the evidence for
+   the result on the page and **View the last verified result** opens the
+   earlier result that the page offers to merge.
 2. Choose **Copy technical details**. **Build commit** is the code. **Tests
    commit** appears when tests were written for the change. **Evaluator commit**
    appears instead when the project uses its own tests. It identifies those
@@ -6116,15 +6127,34 @@ labels CSS files on GitHub. The supported keys are `linguist-detectable`,
 `linguist-vendored`. Highbay checks each copy in the working tree, the index,
 and the commits involved in the operation.
 
-Highbay refuses other attribute rules, untracked attribute files, and rules
-from local, global, or system attribute files. Server merge also refuses a
-custom default merge driver, command hooks, and Git configuration stored in or
-included from the working tree. These settings can run content handlers while
-Git reads or merges the candidate. Unused filter or driver definitions,
-external configuration includes, installed filesystem hooks, and commit
-signing remain supported. A refusal leaves the branch and tracked files
-unchanged. If server merge refuses, review the named source and use the page's
-manual merge instructions when the repository requires those settings.
+Highbay refuses other attribute rules and untracked attribute files. It also
+refuses local, global, or system attribute files, even if empty. Server merge
+refuses a custom default merge driver, command hooks, and Git configuration
+stored in or included from the working tree. These settings can run content
+handlers while Git reads or merges the candidate. Unused filter or driver
+definitions, external configuration includes, installed filesystem hooks, and
+commit signing remain supported.
+
+Highbay checks these settings before it writes to the branch or tracked files.
+Review the source named in the refusal. For example, `git rev-parse --git-path
+info/attributes` locates the local attributes file. If you do not need its
+rules, move it out of Git's search path and retry from the review.
+For hooks, `git rev-parse --git-path hooks` locates the hooks directory.
+Install the hooks your project needs outside the working tree, including
+their symlink targets, then retry.
+
+For a feature that needs those settings, follow the [Git merge steps for
+checked commits](#merge-with-git-full-layout). For a baseline test repair,
+dependency update, or legacy cleanup, you can correct a local Git setting and
+retry the same review on its original branch and commit.
+
+If a saved repair or update introduces a rule that Highbay refuses, discard
+the review and start again so the worker can check a different commit. If a
+tracked rule is already in the starting commit, discard the repair or update
+before committing a supported rule on the project branch. Check that new
+starting commit and start the repair or update again if Highbay offers it.
+Legacy cleanup needs the exact migration commit. If a rule in that commit
+blocks cleanup, choose **Discard cleanup**, then **Keep legacy code**.
 
 #### `approve_and_merge`
 

@@ -490,6 +490,13 @@ stale notice from reopening a stopped migration. Stopping leaves the submitted
 identity and completed check evidence for retry and recovery. Both starts use
 the same notice delivery, verification, and cleanup paths.
 
+When Git settings block a checked repair or cleanup, the approval owner keeps
+the refusal with the operation ID of the check. The workspace returns that
+reason when the owner reopens the same ready review. The approval owner still
+checks the Git settings and the original branch before every attempt to write.
+Recovery at the exact landed commit completes the saved approval without
+another Git write.
+
 When the owner discards a repair or cleanup, Highbay
 stops its worker and removes its verified linked worktree and private branch.
 If the workspace identity changed and the isolated folder no longer has a
@@ -1314,10 +1321,15 @@ Build reads report state without performing cleanup.
 
 Before a Git worktree read or content merge, the merge owner checks attribute
 and configuration sources. Attribute files, custom default merge drivers,
-command hooks and configuration that candidate commits can replace require
-manual merge. This prevents content handling during a server merge from
-selecting those commands. Unused filter definitions, external configuration
-includes, trusted filesystem hooks and signing keep their existing behavior.
+command hooks and configuration that candidate commits can replace can block a
+server merge. This prevents Git from selecting those commands during a Highbay
+merge. A feature's merge refusal can guide the owner to merge the checked
+commits with Git. A baseline test repair, dependency update, or legacy cleanup
+applies through its saved Highbay review. Test repair checks the attribute
+files the worker adds or changes before it runs the candidate. Approval still
+checks the destination and its local Git settings before writing. Unused filter
+definitions, external configuration includes, trusted filesystem hooks and
+signing keep their existing behavior.
 
 The browser reads `get_workspace` for the saved changes, the agents' state,
 and the requests shown in **Needs you**. The control plane reads them from

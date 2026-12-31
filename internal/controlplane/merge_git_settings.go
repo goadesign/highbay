@@ -17,7 +17,17 @@ import (
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/modelsettings"
+	goa "goa.design/goa/v3/pkg"
 )
+
+// repositoryApplyRefusal keeps a Git-settings refusal with the exact check
+// the owner tried to apply. The next check has a different operation ID.
+type repositoryApplyRefusal struct {
+	// CheckOpID is the check bound to the attempted approval.
+	CheckOpID string `json:"check_op_id"`
+	// Message is the same reason the approval operation returned.
+	Message string `json:"message"`
+}
 
 // checkMergeGitSettings establishes which Git configuration may participate
 // before a command reads the worktree or starts a content merge.
@@ -41,6 +51,34 @@ func checkMergeGitSettings(ctx context.Context, repo string, commits []string) e
 	return checkDefaultMergeDriver(ctx, repo)
 }
 
+// refusedRepositoryApply maps a known Git-settings block before the write to
+// the conflict declared by the checked repair and cleanup approvals.
+func refusedRepositoryApply(err error, checkOpID string) (*repositoryApplyRefusal, error) {
+	failure := mergeSettingsConflict(err)
+	if failure == nil {
+		return nil, err
+	}
+	refusal := genhighbay.MakeConflict(fmt.Errorf("The checked commit wasn't applied. %s", failure.Message))
+	return &repositoryApplyRefusal{CheckOpID: checkOpID, Message: refusal.Message}, refusal
+}
+
+// mergeSettingsConflict recognizes the settings guard's named refusal while
+// leaving Git read failures to their owning operation.
+func mergeSettingsConflict(err error) *goa.ServiceError {
+	if failure, ok := requestErrorOwner(err).(*goa.ServiceError); ok && failure.Name == "merge_conflict" {
+		return failure
+	}
+	return nil
+}
+
+// forCheck returns the refusal only for the review it stopped.
+func (refusal *repositoryApplyRefusal) forCheck(checkOpID string) string {
+	if refusal == nil || refusal.CheckOpID != checkOpID {
+		return ""
+	}
+	return refusal.Message
+}
+
 // checkMergeConfig rejects command hooks and configuration sources that the
 // first merge could change before Git starts the second. Installed hooks from
 // a trusted filesystem path and externally owned config includes are usable.
@@ -62,7 +100,9 @@ func checkMergeConfig(ctx context.Context, repo, commonDir string, localPaths []
 		return err
 	}
 	if key, _, _ := strings.Cut(hooks, "\x00"); key != "" {
-		return genhighbay.MakeMergeConflict(fmt.Errorf("Git has a command hook configured by %q. Review the hook and merge the approved commits manually.", key))
+		return genhighbay.MakeMergeConflict(fmt.Errorf(
+			"Git can run the command hook configured by %q. Highbay requires installed Git hooks outside the working tree.", key,
+		))
 	}
 	includes, err := readMergeConfig(ctx, repo, "--show-origin", "--type=path", "--get-regexp",
 		`^(include\.path|includeif\..*\.path)$`)
@@ -117,7 +157,10 @@ func checkMergeConfigLocation(repo, commonDir, path string) error {
 		return err
 	}
 	if inside {
-		return genhighbay.MakeMergeConflict(errors.New("Git reads configuration from the project working tree. Review the configuration and merge the approved commits manually."))
+		return genhighbay.MakeMergeConflict(errors.New(
+			"Git reads configuration from the project working tree, where a checkout can replace it. " +
+				"Highbay requires that configuration and the paths that lead to it to be outside the working tree.",
+		))
 	}
 	return nil
 }
@@ -157,7 +200,10 @@ func checkMergeAttributes(ctx context.Context, repo, commonDir, infoPath string,
 			continue
 		}
 		if strings.Contains(name, "\n") {
-			return refuseMergeAttributes(source.label + " with an ambiguous path")
+			return genhighbay.MakeMergeConflict(fmt.Errorf(
+				"Git reported an ambiguous path for %s. Highbay requires one unambiguous location where Git finds no attributes file.",
+				source.label,
+			))
 		}
 		if !filepath.IsAbs(name) {
 			name = repo + string(filepath.Separator) + name
@@ -167,7 +213,10 @@ func checkMergeAttributes(ctx context.Context, repo, commonDir, infoPath string,
 			return err
 		}
 		if owned {
-			return refuseMergeAttributes(source.label + " inside the worktree")
+			return genhighbay.MakeMergeConflict(fmt.Errorf(
+				"Git looks for %s inside the working tree, where a checkout can change it. "+
+					"Highbay requires a location outside the working tree where Git finds no attributes file.", source.label,
+			))
 		}
 		if err := checkMergeAttributesFile(name, source.label); err != nil {
 			return err
@@ -181,7 +230,7 @@ func checkMergeAttributes(ctx context.Context, repo, commonDir, infoPath string,
 }
 
 // checkMergeAttributesFile permits an absent file or Git's explicit no-rules
-// file. Other attribute sources require a manual merge.
+// file. Highbay refuses publication with any other file at this source.
 func checkMergeAttributesFile(path, description string) error {
 	if path == "" || path == os.DevNull {
 		return nil
@@ -193,7 +242,11 @@ func checkMergeAttributesFile(path, description string) error {
 	if err != nil {
 		return err
 	}
-	return refuseMergeAttributes(description)
+	return genhighbay.MakeMergeConflict(fmt.Errorf(
+		"Highbay can't check out with %s present, even if it is empty. "+
+			"If you don't need its rules, move it out of Git's search path and retry.",
+		description,
+	))
 }
 
 // checkDefaultMergeDriver handles the sole external driver selection that
@@ -208,13 +261,10 @@ func checkDefaultMergeDriver(ctx context.Context, repo string) error {
 	if err != nil || command == "" {
 		return err
 	}
-	return genhighbay.MakeMergeConflict(fmt.Errorf("Git's merge.default selects the custom driver configured by %q. Review the driver and merge the approved commits manually.", key))
-}
-
-// refuseMergeAttributes identifies the source Git may read instead of
-// returning its configuration contents to the browser.
-func refuseMergeAttributes(source string) error {
-	return genhighbay.MakeMergeConflict(fmt.Errorf("Git can read attribute rules from %s. Review the attributes and merge the approved commits manually.", source))
+	return genhighbay.MakeMergeConflict(fmt.Errorf(
+		"Git's merge.default selects the custom driver configured by %q. Highbay requires Git's built-in default merge behavior.",
+		key,
+	))
 }
 
 // mergeHooksPath permits hooks owned by the local Git installation and refuses
@@ -261,7 +311,10 @@ func checkMergeHookPath(repo, commonDir, path string) error {
 		return err
 	}
 	if owned {
-		return genhighbay.MakeMergeConflict(errors.New("Git hooks for this merge are in the tracked working tree. Move the hooks outside the working tree or merge manually."))
+		return genhighbay.MakeMergeConflict(errors.New(
+			"A checkout can replace Git hooks stored with the project files. " +
+				"Install required hooks outside this working tree, including their symlink targets, then retry.",
+		))
 	}
 	return nil
 }
