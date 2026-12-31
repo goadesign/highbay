@@ -6072,7 +6072,7 @@ that it owns the merge. A successful merge stops the workers of that build.
 | `detached_head` (`409`) | Check out the local branch that should receive the result. |
 | `dirty_worktree` (`409`) | Commit or stash the tracked changes named in the refusal. |
 | `working_copy_busy` (`409`) | Finish the other Git or Highbay operation, then retry. |
-| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If `diagram/layout.json` would be larger than 1 MiB, delete entries for diagrams the project no longer has, commit, and review the changes again. If Highbay names an unsupported Git configuration, review it and merge the approved commits manually. If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
+| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If `diagram/layout.json` would be larger than 1 MiB, delete entries for diagrams the project no longer has, commit, and review the changes again. If every entry is still used, merge the approved commits with Git; Highbay then shows the change as merged, and the project's file keeps its own positions. If Highbay names an unsupported Git configuration, review it and merge the approved commits manually. If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
 
 ##### Repository attribute rules
 

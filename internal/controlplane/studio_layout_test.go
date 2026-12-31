@@ -1187,6 +1187,33 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 		assert.JSONEq(t, agreed, string(earlier.AgreedLayout), "the agreed drawing keeps its complete arrangement")
 	})
 
+	t.Run("an earlier agreement whose file would be too large can be merged with Git", func(t *testing.T) {
+		f := newUnapprovedStudioMergeFixture(t)
+		f.writeReport(t, passingReport)
+		_, err := f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
+			ChangeID: f.payload.ChangeID, ViewKey: "containers", ViewLayoutJSON: `{"intake":{"x":200,"y":300}}`,
+		})
+		require.NoError(t, err)
+		require.NoError(t, os.MkdirAll(filepath.Join(f.repo, "diagram"), 0o700))
+		frame := `{"containers":{"":{"x":1,"y":2}}}`
+		full := strings.Replace(frame, `""`, `"`+strings.Repeat("a", maxLayoutFileBytes-len(frame))+`"`, 1)
+		f.write(t, "diagram/layout.json", full)
+		productionBuildGit(t, f.repo, "add", "diagram/layout.json")
+		productionBuildGit(t, f.repo, "commit", "-m", "Arrange the project's diagrams")
+		proposed := proposeRevision(t, f.cp, f.payload.ChangeID, f.payload.RequestRevision, "Show the refund in the account history")
+		adoptProposal(t, f.cp, f.payload.ChangeID, proposed.ProposedRevision)
+
+		_, err = f.cp.PrepareMergeReview(f.ctx, &genhighbay.PrepareMergeReviewPayload{RunID: f.payload.RunID})
+		requireMergeRefusal(t, err, "merge_conflict", "merge the approved commits with Git")
+		productionBuildGit(t, f.repo, "merge", "--no-edit", f.payload.CandidateCommit)
+		workspace, err := f.cp.GetWorkspace(f.ctx)
+		require.NoError(t, err)
+		assert.Nil(t, workspace.OpenBuild)
+		require.Len(t, workspace.Merged, 1)
+		assert.Equal(t, f.payload.RunID, workspace.Merged[0].RunID)
+		assert.Equal(t, full, productionBuildGit(t, f.repo, "show", "HEAD:diagram/layout.json"))
+	})
+
 	t.Run("a file too large to read back is refused until the project removes entries", func(t *testing.T) {
 		f := newMergeFixture(t, "evaluator", "")
 		_, err := f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
