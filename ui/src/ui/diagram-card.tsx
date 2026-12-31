@@ -1,6 +1,6 @@
-// DDD collision-avoiding floating diagram selection card (desktop >900px) and
-// mobile shelf + bottom sheet (<=900px) for services, relationships, streams,
-// pools, outside systems, and people.
+// Details of a selected diagram item: a service, relationship, stream, pool,
+// outside system or person. They float over a wide diagram. A narrow one has a
+// Show details row that opens them below, beside or instead of it (diagram-room.ts).
 import React, { useEffect, useRef, useState } from "react";
 import type { DesignPosition, WorkspaceAddress } from "../domain/journey";
 import { modelClientTarget, serviceContractForClient, serviceContractForElement } from "../domain/service-contracts";
@@ -10,29 +10,31 @@ import type {
 import { arrowDetails } from "./diagram-arrow-card";
 import {
   CLIENT_KIND_LABELS, DIFF_MARK_META, EXPOSURE_LABELS, boxContract, collectElementFlows, collectPersonStartedFlows,
-  collectServiceCallers, groupPulseActions, isRelationshipRecord, keepSelectionVisibleAboveSheet,
-  pulseActionLabels, summarizeProposalChanges, usedPulseResources,
+  collectServiceCallers, groupPulseActions, isRelationshipRecord,
+  pulseActionLabels, reserveSelectionRoom, summarizeProposalChanges, usedPulseResources, watchCardRoom,
   type DiagramSelection, type DiagramSnapshot, type DiffMarkKind, type SavedSelection, type SelectionRecord,
 } from "./diagram-card-data";
 import { PulseResourceDetails } from "./diagram-pulse-card";
+import { sharesRoom, useClientLayoutEffect, type DetailsLayout } from "./diagram-room";
 import { isBehindDialog } from "./dialog";
 import { Icon } from "./icon";
 import { usePresence } from "./motion";
 import { Badge, Button, LinkButton } from "./primitives";
-import { useNarrowViewport } from "./stage";
+import { markMoreBelow, ScrollCue } from "./scroll-cue";
 import { WorkspaceLink } from "./workspace-bar";
 
-export { DIFF_MARK_META, diagramSelection, placeDiagramCard, splitTags, type DiagramSnapshot, type DiffMarkKind } from "./diagram-card-data";
+export { DIFF_MARK_META, diagramSelection, keepSelectionInView, placeDiagramCard, selectionShows, splitTags, type DiagramSnapshot, type DiffMarkKind } from "./diagram-card-data";
 
 // DiagramSelectionCard renders rich DDD-aligned details for any selected element
-// or relationship on desktop (floating 4-corner card) and mobile (shelf + sheet).
+// or relationship: floating over a wide diagram, or a row and details that share
+// the room of a narrow one.
 export function DiagramSelectionCard({
-  open = true, slotRef, floating, selected, diffMark, snapshot, stageRef, showSource, address,
-  onNavigate, onAskSelection, focusSelection, onMobileSheetChange, onClear,
+  open = true, slotRef, layout, selected, diffMark, snapshot, stageRef, showSource, address,
+  onNavigate, onAskSelection, focusSelection, refitDiagram, onClear,
 }: {
   open?: boolean;
-  slotRef?: React.RefObject<HTMLDivElement | null>;
-  floating: boolean;
+  slotRef: React.RefObject<HTMLDivElement | null>;
+  layout: DetailsLayout;
   selected: DiagramSelection;
   diffMark: DiffMarkKind | undefined;
   snapshot: DiagramSnapshot;
@@ -42,30 +44,34 @@ export function DiagramSelectionCard({
   onNavigate: (address: WorkspaceAddress) => void;
   onAskSelection?: (subject: string) => void;
   focusSelection?: { token: number; onReturnFocus?: () => boolean };
-  onMobileSheetChange?: (open: boolean) => void;
+  // refitDiagram fits the drawing to the room the open details leave it, and keeps
+  // the selected item in view.
+  refitDiagram: () => void;
   onClear: () => void;
 }) {
   const { itemKey } = selected;
-  const narrow = useNarrowViewport();
-  const [mobileExpanded, setMobileExpanded] = useState(false);
+  const shares = sharesRoom(layout);
+  const [expanded, setExpanded] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
   const showButtonRef = useRef<HTMLButtonElement | null>(null);
   const openedFromShelfRef = useRef(false);
   const lastFocusedTokenRef = useRef(0);
 
   useEffect(() => {
-    setMobileExpanded(false);
+    setExpanded(false);
     openedFromShelfRef.current = false;
-    onMobileSheetChange?.(false);
   }, [itemKey]);
 
+  // Details the person has seen stay open when the diagram narrows, as when
+  // Reference opens beside it.
   useEffect(() => {
-    onMobileSheetChange?.(open && narrow && mobileExpanded);
-    return () => onMobileSheetChange?.(false);
-  }, [open, narrow, mobileExpanded, onMobileSheetChange]);
+    if (shares) return;
+    const frame = window.requestAnimationFrame(() => setExpanded(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [shares, itemKey]);
 
-  const showPanel = !narrow || mobileExpanded;
-  const showShelf = narrow && !mobileExpanded;
+  const showPanel = !shares || expanded;
+  const showShelf = shares && !expanded;
   const panelPresence = usePresence(showPanel, panelRef);
 
   // Move keyboard focus onto the newly selected result after cross-scope or
@@ -75,7 +81,7 @@ export function DiagramSelectionCard({
     if (!open || token <= 0 || token === lastFocusedTokenRef.current) return;
     lastFocusedTokenRef.current = token;
     const frame = window.requestAnimationFrame(() => {
-      if (narrow) {
+      if (shares) {
         showButtonRef.current?.focus({ preventScroll: true });
         showButtonRef.current?.scrollIntoView({ block: "nearest" });
       } else {
@@ -83,29 +89,40 @@ export function DiagramSelectionCard({
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [open, focusSelection?.token, itemKey, narrow]);
+  }, [open, focusSelection?.token, itemKey, shares]);
 
-  // On mobile viewports, scroll the selected node into the visible band above
-  // the open bottom sheet so long descriptions never obscure the chosen node.
+  // Below or beside the diagram, the selection's row and its details take room
+  // from it. Keep the selected item in what is left as they open and close, and
+  // when the page around them shrinks.
   useEffect(() => {
-    if (!open || !narrow || !mobileExpanded) return;
-    const align = () => keepSelectionVisibleAboveSheet(stageRef.current, panelRef.current);
-    const frame = window.requestAnimationFrame(() => {
-      align();
-      window.requestAnimationFrame(align);
-    });
+    if (!open || !shares) return;
+    const align = () => {
+      reserveSelectionRoom(stageRef.current);
+      refitDiagram();
+    };
+    const frame = window.requestAnimationFrame(align);
     window.addEventListener("resize", align);
+    const stopWatching = watchCardRoom(slotRef.current, align);
     return () => {
       window.cancelAnimationFrame(frame);
       window.removeEventListener("resize", align);
+      stopWatching?.();
     };
-  }, [open, narrow, mobileExpanded, itemKey, stageRef]);
+  }, [open, shares, layout, expanded, itemKey, slotRef, stageRef, refitDiagram]);
+
+  // The drawing is out of reach behind details that took its place, so the
+  // keyboard focus it had moves to them.
+  useClientLayoutEffect(() => {
+    if (layout === "instead" && showPanel && stageRef.current?.contains(document.activeElement)) {
+      panelRef.current?.focus({ preventScroll: true });
+    }
+  }, [layout, showPanel, stageRef]);
 
   const dismiss = () => {
-    if (narrow && openedFromShelfRef.current) {
+    // Details that took the drawing's place always lead back to it.
+    if (shares && (openedFromShelfRef.current || layout === "instead")) {
       openedFromShelfRef.current = false;
-      setMobileExpanded(false);
-      onMobileSheetChange?.(false);
+      setExpanded(false);
       window.requestAnimationFrame(() => showButtonRef.current?.focus({ preventScroll: true }));
       return;
     }
@@ -145,8 +162,6 @@ export function DiagramSelectionCard({
       className="diagram-card"
       data-state={open ? "open" : "closing"}
       inert={!open}
-      data-diagram-card-presentation={floating ? "architecture" : "inline"}
-      data-diagram-card-floating={floating ? "true" : undefined}
     >
       {showShelf ? (
         <div className="diagram-card-shelf">
@@ -154,11 +169,10 @@ export function DiagramSelectionCard({
           <Button
             ref={showButtonRef}
             variant="secondary"
-            aria-expanded={mobileExpanded}
+            aria-expanded={expanded}
             onClick={() => {
               openedFromShelfRef.current = true;
-              onMobileSheetChange?.(true);
-              setMobileExpanded(true);
+              setExpanded(true);
               window.requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: true }));
             }}
           >
@@ -192,7 +206,7 @@ export function DiagramSelectionCard({
               </Button>
             </div>
           </header>
-          <div className="diagram-card-content">
+          <div className="diagram-card-content" role="group" aria-label={`${displayLabel} details`} ref={markDetailsBelow}>
             {details.body}
 
             {hasFooter ? (
@@ -206,10 +220,19 @@ export function DiagramSelectionCard({
               </footer>
             ) : null}
           </div>
+          <ScrollCue />
         </section>
       ) : null}
     </div>
   );
+}
+
+// markDetailsBelow shows the panel's cue while its details continue below. Details
+// that scroll are a Tab stop, so the arrow keys can scroll them. Details that stop
+// scrolling while they have the keyboard focus keep it.
+function markDetailsBelow(content: HTMLDivElement | null) {
+  if (!content?.parentElement) return;
+  return markMoreBelow(content.parentElement, content, (scrolls) => { content.tabIndex = scrolls ? 0 : -1; });
 }
 
 // CardDetails is what the card frame shows for one selected item.

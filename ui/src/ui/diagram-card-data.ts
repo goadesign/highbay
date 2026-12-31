@@ -7,7 +7,10 @@ import type {
   StudioChange, StudioClientPackage, StudioFlow, StudioMethod, StudioPulsePayload, StudioPulsePool,
   StudioPulseStream, StudioServiceContract, StudioSnapshot,
 } from "../types";
-import { isNarrowViewport } from "./stage";
+import type { DiagramViewportPosition } from "./diagram-layout";
+import {
+  DIAGRAM_CARD_OFFSET, pageRoom, screenEnd, sharesRoom, SHORTEST_DIAGRAM_CARD, shownDetailsLayout,
+} from "./diagram-room";
 
 export type DiffMarkKind = "added" | "changed" | "removed";
 
@@ -121,7 +124,7 @@ export function isRelationshipRecord(
 // actions, and Pulse worker-pool actions from one raw Model relationship item.
 // Returns undefined when the relationship declares none (for example visual-only
 // arrows or implied system-context copies from AddImpliedRelationships).
-export function readRelationshipActions(item: Record<string, unknown>): RelationshipActions | undefined {
+function readRelationshipActions(item: Record<string, unknown>): RelationshipActions | undefined {
   const transport = typeof item.transport === "string" && item.transport !== "" ? item.transport : undefined;
   const calls = readUniqueStrings(item.calls);
   const publishes = readStreamActions(item.publishes);
@@ -156,6 +159,9 @@ export const CLIENT_KIND_LABELS: Record<StudioClientPackage["kind"], string> = {
   external: "External",
 };
 
+// SELECTION_CLEARANCE is the space around a chosen item for its outline.
+const SELECTION_CLEARANCE = 8;
+
 export const DIFF_MARK_META: readonly {
   readonly mark: DiffMarkKind;
   readonly label: string;
@@ -167,45 +173,68 @@ export const DIFF_MARK_META: readonly {
   { mark: "removed", label: "Removed", symbol: "−", variant: "destructive" },
 ];
 
-// placeDiagramCard implements DDD's 4-corner collision-avoiding placement:
-// picks the first corner ([right, left] x [top, bottom]) at a 12px margin that
-// avoids the selected diagram item, zoom buttons, and the shell activity panel.
-export function placeDiagramCard(slot: HTMLDivElement, host: HTMLDivElement, insetRight = 0) {
-  if (typeof window === "undefined" || isNarrowViewport()) {
-    delete slot.dataset.placement;
-    return;
-  }
+// placeDiagramCard opens the details in the part of the diagram that is on
+// screen, 12px from its edges, so choosing an item always shows them. It tries
+// the corners ([right, left] x [top, bottom]), then the place left of the zoom
+// buttons for details too tall for a free corner. It never covers the zoom
+// buttons, and takes the first place that covers the least of the selected item.
+// Details taller than that part of the diagram continue below it while the page
+// has room, then scroll inside.
+export function placeDiagramCard(slot: HTMLDivElement, host: HTMLDivElement) {
+  if (shownDetailsLayout(host) !== "over") return;
   const panel = slot.querySelector<HTMLElement>(".diagram-card-panel");
   const selected = host.querySelector<Element>("g.node.selected, g.edge.mdl-selected");
   if (panel === null || selected === null) return;
   const frame = host.getBoundingClientRect();
   const item = selected.getBoundingClientRect();
-  const zoom = host.querySelector<Element>(".mdl-zoom")?.getBoundingClientRect();
-  const activity = host.closest("#highbay-workspace-view")
-    ?.querySelector(".workspace-activity-panel")?.getBoundingClientRect();
-  const pane = host.closest("#highbay-workspace-view")
-    ?.querySelector('.dp[data-place="overlay"]')?.getBoundingClientRect();
-  const { width, height } = panel.getBoundingClientRect();
+  const offset = DIAGRAM_CARD_OFFSET;
+  const { top, bottom, end } = visibleDiagram(host, frame, SHORTEST_DIAGRAM_CARD + 2 * offset);
+  slot.style.setProperty("--diagram-card-room", `${end - top - 2 * offset}px`);
+  // Details grow to this size as they open.
+  const { offsetWidth: width, offsetHeight: height } = panel;
   if (frame.width === 0 || width === 0 || height === 0) return;
-  const offset = 12;
-  const xs = [frame.right - insetRight - width - offset, frame.left + offset];
-  const ys = [frame.top + offset, frame.bottom - height - offset];
-  const clearOf = (rect: DOMRect, x: number, y: number) =>
-    rect.right < x || rect.left > x + width || rect.bottom < y || rect.top > y + height;
-  const stackedY = activity === undefined ? undefined : activity.top - height - offset;
-  if (stackedY !== undefined && stackedY >= frame.top + offset && stackedY <= frame.bottom - height - offset) {
-    ys.push(stackedY);
-  }
-  const candidates = ys.flatMap((y) => xs.map((x) => ({ x, y })))
-    .filter(({ x, y }) => (activity === undefined || activity.width === 0 || clearOf(activity, x, y))
-      && (pane === undefined || pane.width === 0 || clearOf(pane, x, y)));
-  const spot = candidates.find(({ x, y }) => clearOf(item, x, y) && (zoom === undefined || clearOf(zoom, x, y)))
-    ?? candidates.find(({ x, y }) => clearOf(item, x, y));
-  slot.dataset.placement = spot !== undefined ? "over" : "below";
-  if (spot === undefined) return;
+  // covered measures how much of a rectangle details at this place would cover.
+  // A straight arrow has no height or width of its own, so each side adds 1.
+  const covered = (rect: DOMRect | undefined, x: number, y: number) => {
+    if (rect === undefined || rect.width === 0 && rect.height === 0) return 0;
+    const across = Math.min(rect.right, x + width) - Math.max(rect.left, x);
+    const down = Math.min(rect.bottom, y + height) - Math.max(rect.top, y);
+    return across < 0 || down < 0 ? 0 : (across + 1) * (down + 1);
+  };
+  const zoom = host.querySelector<Element>(".mdl-zoom")?.getBoundingClientRect();
+  const left = frame.left + offset;
+  const besideZoom = Math.max(left, (zoom?.left ?? frame.right) - width - offset);
+  const ys = [top + offset, Math.max(top + offset, bottom - height - offset)];
+  const places = [[frame.right - width - offset, left], [besideZoom]]
+    .flatMap((xs) => ys.flatMap((y) => xs.map((x) => ({ x, y }))))
+    .filter(({ x, y }) => covered(zoom, x, y) === 0);
+  const spot = places.reduce(
+    (best, place) => covered(item, place.x, place.y) < covered(item, best.x, best.y) ? place : best,
+    places[0] ?? { x: left, y: top + offset },
+  );
   const parent = slot.offsetParent instanceof HTMLElement ? slot.offsetParent.getBoundingClientRect() : frame;
   slot.style.setProperty("--diagram-card-x", `${spot.x - parent.left}px`);
   slot.style.setProperty("--diagram-card-y", `${spot.y - parent.top}px`);
+}
+
+// visibleDiagram finds the part of the diagram that is on screen: inside the
+// page's main area, below the header and above the closed Agents panel. The main
+// area scrolls and ends at the Agents panel while that is open. end is how far
+// down details can continue. When less than shortest lies above it, top moves up
+// over what precedes the diagram. A maximized diagram is above the header and
+// Agents, and details of a diagram that is off screen stay with it.
+function visibleDiagram(
+  host: HTMLDivElement, frame: DOMRect, shortest: number,
+): { top: number; bottom: number; end: number } {
+  const page = host.closest("main")?.getBoundingClientRect() ?? frame;
+  const header = document.querySelector(".workspace-top")?.getBoundingClientRect().bottom ?? 0;
+  const screenTop = Math.max(header, page.top);
+  const end = screenEnd(page);
+  const maximized = host.closest('[data-maximized="true"]') !== null;
+  if (maximized || frame.bottom <= screenTop || frame.top >= end) {
+    return { top: frame.top, bottom: frame.bottom, end: frame.bottom };
+  }
+  return { top: Math.max(screenTop, Math.min(frame.top, end - shortest)), bottom: Math.min(frame.bottom, end), end };
 }
 
 // diagramSelection finds the item with this key and the facts that belong to
@@ -640,44 +669,158 @@ export function collectElementFlows(
   ));
 }
 
-export function keepSelectionVisibleAboveSheet(stage: HTMLDivElement | null, panel: HTMLElement | null) {
-  if (stage === null || panel === null) return;
-  const selected = stage.querySelector<Element>("g.node.selected, g.edge.mdl-selected") ?? stage;
-  const sheetRect = panel.getBoundingClientRect();
-  const selectedRect = selected.getBoundingClientRect();
-  if (sheetRect.height === 0 || selectedRect.height === 0) return;
-  const topbar = document.querySelector<HTMLElement>(".workspace-top");
-  const visibleTop = (topbar?.getBoundingClientRect().bottom ?? 0) + 12;
-  // Reserve the sheet's settled space while its visual entrance is in progress.
-  const visibleBottom = window.innerHeight - sheetRect.height - 16;
-  if (visibleBottom <= visibleTop) return;
-  let delta = 0;
-  if (selectedRect.bottom > visibleBottom) {
-    delta = selectedRect.bottom - visibleBottom;
-    const stageRect = stage.getBoundingClientRect();
-    const extraForStageBottom = stageRect.bottom - visibleBottom;
-    if (extraForStageBottom > delta) {
-      const maxShiftKeepingTop = Math.max(0, selectedRect.top - visibleTop);
-      delta = Math.min(extraForStageBottom, maxShiftKeepingTop);
+// keepSelectionInView scrolls only when the selected item isn't fully on screen,
+// clear of the top bar, the zoom buttons and the Agents box. The diagram moves
+// first, then the page around it, and neither changes the scale. Details below or
+// beside the diagram take room from it, so the page brings the whole diagram, and
+// its key when that fits too. Details open instead of the diagram come into view
+// themselves, and the diagram behind them keeps its place.
+export function keepSelectionInView(stage: HTMLElement | null, card: HTMLElement | null) {
+  const item = selectedPart(stage);
+  if (!stage || !item) return;
+  const layout = shownDetailsLayout(stage);
+  const shares = sharesRoom(layout);
+  if (shares && !card) return;
+  const instead = layout === "instead" && card?.querySelector('.diagram-card-panel[data-state="open"]') != null;
+  // A dialog or a maximized diagram covers the page, which stays where it is.
+  const cover = stage.closest('dialog, [data-maximized="true"]');
+  const topbar = cover === null ? document.querySelector(".workspace-top")?.getBoundingClientRect().bottom ?? 0 : 0;
+  const page = stage.closest("main");
+  for (let around = item.parentElement; around !== null; around = around === cover ? null : around.parentElement) {
+    if (!/auto|scroll/.test(window.getComputedStyle(around).overflow)) continue;
+    const frame = around.getBoundingClientRect();
+    if (stage.contains(around)) {
+      if (instead) continue;
+      // Part of a diagram with floating details can be behind the top bar or Agents.
+      const seen = shares || cover !== null || page === null ? frame
+        : { top: Math.max(frame.top, topbar, page.getBoundingClientRect().top), bottom: Math.min(frame.bottom, screenEnd(page.getBoundingClientRect())) };
+      const { top, bottom } = seen.top < seen.bottom ? seen : frame;
+      const rows = item.getBoundingClientRect();
+      around.scrollTop += scrollIntoRoom(item, rows.top, rows.bottom, top, bottom);
+      const box = item.getBoundingClientRect();
+      const zoom = stage.querySelector(".mdl-zoom")?.getBoundingClientRect();
+      const besideZoom = zoom !== undefined && zoom.top < box.bottom && zoom.bottom > box.top;
+      const right = besideZoom ? Math.min(frame.right, zoom.left) : frame.right;
+      // The name is in the middle of a box, so a box wider than the room shows that.
+      around.scrollLeft += box.right - box.left > right - frame.left
+        ? (box.left + box.right - frame.left - right) / 2
+        : scrollIntoRoom(item, box.left, box.right, frame.left, right);
+      continue;
     }
-  } else if (selectedRect.top < visibleTop) {
-    delta = selectedRect.top - visibleTop;
-  }
-  if (Math.abs(delta) < 1) return;
-  const main = stage.closest<HTMLElement>("main");
-  if (main !== null) {
-    const overflowY = window.getComputedStyle(main).overflowY;
-    if ((overflowY === "auto" || overflowY === "scroll") && main.scrollHeight > main.clientHeight) {
-      main.scrollTop += delta;
-      return;
+    const roomTop = Math.max(frame.top, topbar);
+    const pageEnd = cover === null ? screenEnd(frame) : Math.min(window.innerHeight, frame.bottom);
+    if (!shares || card === null) {
+      const { top, bottom } = item.getBoundingClientRect();
+      around.scrollTop += scrollIntoRoom(item, top, bottom, roomTop, pageEnd);
+      continue;
     }
+    const cardBox = card.getBoundingClientRect();
+    if (instead) {
+      around.scrollTop += scrollIntoRoom(card, cardBox.top, cardBox.bottom, roomTop, pageEnd);
+      continue;
+    }
+    const drawing = stage.getBoundingClientRect();
+    const key = stage.parentElement?.querySelector(":scope > .model-legend-space")?.getBoundingClientRect();
+    if (key !== undefined && key.bottom - drawing.top <= pageEnd - roomTop) {
+      around.scrollTop += scrollIntoRoom(stage, drawing.top, key.bottom, roomTop, pageEnd);
+      continue;
+    }
+    // Beside the diagram, the card leaves it the full height. A card pushed
+    // below the frame sticks to its end once the diagram is back.
+    const roomBottom = cardBox.left >= drawing.right
+      ? roomTop + drawing.height
+      : Math.min(cardBox.top, frame.bottom - cardBox.height);
+    const target = drawing.height > roomBottom - roomTop ? item : stage;
+    const { top, bottom } = target.getBoundingClientRect();
+    around.scrollTop += scrollIntoRoom(target, top, bottom, roomTop, roomBottom);
   }
-  window.scrollTo(window.scrollX, window.scrollY + delta);
+}
+
+// reserveSelectionRoom tells the stylesheet how much height the drawing keeps
+// beside open details: enough for the selected item or the zoom buttons,
+// whichever is taller. An item zoomed past half of the page's room claims only
+// that half, so its details stay usable. A key inside the drawing, beside the
+// zoom buttons, adds its own height. The height of a key below the drawing keeps
+// a very short window from squeezing both.
+export function reserveSelectionRoom(stage: HTMLElement | null) {
+  const area = stage?.parentElement;
+  const page = stage?.closest("main");
+  const item = selectedPart(stage);
+  if (!stage || !area || !page || !item) return;
+  const { top, end } = pageRoom(page);
+  const half = (end - top) / 2;
+  const height = (part: Element | null) => part?.getBoundingClientRect().height ?? 0;
+  const needed = Math.max(
+    height(stage.querySelector(".mdl-zoom")), Math.min(height(item), half) + height(stage.querySelector(".model-legend-space")),
+  );
+  area.style.setProperty("--diagram-item-room", `${Math.ceil(needed) + 2 * SELECTION_CLEARANCE}px`);
+  area.style.setProperty("--diagram-key-room", `${Math.ceil(height(area.querySelector(":scope > .model-legend-space")))}px`);
+}
+
+// watchCardRoom calls onLost when a card the person could see may have lost its
+// place: the diagram became wider or narrower, as when Reference opens beside
+// it, or the page around it shrank so far, as when the Agents panel opens, that
+// the card no longer fits below the top of the element that holds it, where the
+// diagram starts. A card they scrolled away from stays there as the page shrinks.
+export function watchCardRoom(card: HTMLElement | null, onLost: () => void) {
+  const holder = card?.parentElement;
+  const page = card?.closest("main");
+  if (!card || !holder || !page || typeof ResizeObserver === "undefined") return;
+  const visibleBottom = () => Math.min(page.getBoundingClientRect().bottom, window.innerHeight);
+  let lastBottom = visibleBottom();
+  let lastWidth = holder.clientWidth;
+  let lastHeight = holder.clientHeight;
+  const observer = new ResizeObserver(() => {
+    const bottom = visibleBottom();
+    const needed = holder.getBoundingClientRect().top + card.offsetHeight;
+    // Details open instead of the diagram are as tall as their holder.
+    const refilled = shownDetailsLayout(card) === "instead" && holder.clientHeight !== lastHeight;
+    if (refilled || holder.clientWidth !== lastWidth || needed <= lastBottom && needed > bottom) onLost();
+    lastBottom = bottom;
+    lastWidth = holder.clientWidth;
+    lastHeight = holder.clientHeight;
+  });
+  observer.observe(page);
+  observer.observe(holder);
+  return () => observer.disconnect();
 }
 
 export function splitTags(value: unknown): string[] {
   if (typeof value !== "string" || value.trim() === "") return [];
   return value.split(",").map((part) => part.trim()).filter((part) => part !== "");
+}
+
+// selectedPart is what has to be seen of the selected item: a box, or the label
+// of a call.
+function selectedPart(stage: HTMLElement | null | undefined): Element | null {
+  const selected = stage?.querySelector("g.node.selected") ?? stage?.querySelector("g.edge.mdl-selected") ?? null;
+  return selected?.matches(".edge") ? selected.querySelector('text[data-field="label"]') ?? selected : selected;
+}
+
+// selectionShows tells whether the person could see any of the selected item in
+// the view they had before the diagram was resized.
+export function selectionShows(stage: HTMLElement, scroller: HTMLElement | null, before: DiagramViewportPosition): boolean {
+  const item = selectedPart(stage)?.getBoundingClientRect();
+  if (item === undefined) return false;
+  const frame = stage.getBoundingClientRect();
+  const { top, end } = pageRoom(stage.closest("main"));
+  const across = (scroller?.scrollLeft ?? 0) - before.curScrollLeft;
+  const down = (scroller?.scrollTop ?? 0) - before.curScrollTop;
+  return item.right + across > frame.left && item.left + across < frame.left + before.prevWidth &&
+    item.bottom + down > Math.max(frame.top, top) && item.top + down < Math.min(frame.top + before.prevHeight, end);
+}
+
+// scrollIntoRoom is the least scrolling that shows an item between start and
+// end. An item that is not on screen at all comes to the middle, so the person
+// sees what is around it. One that is cut off stops short of the edge, where its
+// outline shows. A box larger than the room shows its name first, and a call
+// without a label shows its middle.
+function scrollIntoRoom(item: Element, first: number, last: number, start: number, end: number): number {
+  const fits = last - first <= end - start;
+  if (fits && (last <= start || first >= end) || !fits && item.matches(".edge")) return (first + last - start - end) / 2;
+  if (first >= start && last <= end) return 0;
+  const clearance = Math.max(0, Math.min(SELECTION_CLEARANCE, (end - start - last + first) / 2));
+  return Math.min(first - start - clearance, Math.max(0, last - end + clearance));
 }
 
 function capitalize(value: string): string {

@@ -214,7 +214,8 @@
   gap: 2px;
 }
 
-.ui-select-scroll-cue {
+/* The arrow at the end of a menu or panel that has more below. */
+.ui-scroll-cue {
   position: sticky;
   inset-block-end: 0;
   display: grid;
@@ -231,11 +232,11 @@
   pointer-events: none;
 }
 
-.ui-select-content[data-more-below] .ui-select-scroll-cue {
+[data-more-below] > .ui-scroll-cue {
   visibility: visible;
 }
 
-.ui-select-scroll-cue .icon {
+.ui-scroll-cue .icon {
   inline-size: 15px;
   block-size: 15px;
 }

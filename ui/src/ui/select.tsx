@@ -7,6 +7,7 @@ import { DockTabActive } from "./dock";
 import { Icon } from "./icon";
 import { useOpenListOrder } from "./open-list-order";
 import type { ActionAvailability } from "./primitives";
+import { markMoreBelow, ScrollCue } from "./scroll-cue";
 
 const EMPTY_VALUE = "__highbay_empty__";
 
@@ -134,7 +135,7 @@ export function Select({
               );
             })}
           </Primitive.Viewport>
-          <span className="ui-select-scroll-cue" aria-hidden="true"><Icon name="caret" /></span>
+          <ScrollCue />
         </Primitive.Content>
       </Primitive.Portal>
     </Primitive.Root>
@@ -147,27 +148,15 @@ function attachSelectMenu(menu: HTMLDivElement | null) {
   if (menu === null) return;
   const rows = menu.querySelector<HTMLElement>(".ui-select-viewport");
   if (rows === null) return;
-  const updateScrollCue = () => {
-    const overflow = rows.scrollHeight - rows.clientHeight;
-    menu.toggleAttribute("data-more-below", Math.ceil(rows.scrollTop) < overflow);
-  };
   const frame = requestAnimationFrame(() => {
     if (menu.clientHeight > 0) {
       menu.style.setProperty("--select-opening-height", getComputedStyle(menu).blockSize);
     }
-    updateScrollCue();
   });
-  const resize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(updateScrollCue);
-  resize?.observe(rows);
-  const choices = new window.MutationObserver(updateScrollCue);
-  choices.observe(rows, { childList: true, subtree: true, characterData: true });
-  rows.addEventListener("scroll", updateScrollCue, { passive: true });
+  const unmark = markMoreBelow(menu, rows);
   return () => {
     cancelAnimationFrame(frame);
-    resize?.disconnect();
-    choices.disconnect();
-    rows.removeEventListener("scroll", updateScrollCue);
+    unmark();
     menu.style.removeProperty("--select-opening-height");
-    menu.removeAttribute("data-more-below");
   };
 }

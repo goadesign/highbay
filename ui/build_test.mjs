@@ -14476,28 +14476,6 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   reviewState.forSelection(liveAddress, firstDesign, false).onToggleReview();
   assert.equal(reviewState.forSelection(liveAddress, firstDesign, true).reviewOpen, false,
     "leaving Design closes the review even when Build shows the same change");
-  // A pane docked over the canvas insets the fit centre by half the pane
-  // width without changing scale: the diagram pans left, never shrinks.
-  // computeDiagramFit and computeCenteredZoomLayout come from the entry bundle above.
-  const fitBox = { x: 0, y: 0, width: 400, height: 200 };
-  const plainFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false });
-  const insetFit = computeDiagramFit({ box: fitBox, width: 1600, height: 800, sequence: false, insetRight: 432 });
-  assert.equal(insetFit.scrollX, false);
-  assert.equal(insetFit.scale, plainFit.scale);
-  assert.equal(insetFit.tx, plainFit.tx - 216);
-  const wideBox = { x: 0, y: 0, width: 2400, height: 400 };
-  const fitBesideReview = computeDiagramFit({
-    box: wideBox, width: 1600, height: 800, sequence: false, fitWhole: true, insetRight: 432,
-  });
-  assert.ok(fitBesideReview.tx > 0 && fitBesideReview.tx + wideBox.width * fitBesideReview.scale <= 1600 - 432,
-    "the whole drawing fits in the space beside the review pane");
-  const zoomParams = {
-    box: fitBox, width: 1600, height: 800, curScale: 1, curTx: 600, curTy: 300,
-    curScrollLeft: 0, curScrollTop: 0, factor: 1.5, hasPanned: false, sequence: false,
-  };
-  const zoomed = computeCenteredZoomLayout(zoomParams);
-  const zoomedInset = computeCenteredZoomLayout({ ...zoomParams, insetRight: 432 });
-  assert.equal(zoomedInset.tx, zoomed.tx - 216);
   const waitingProps = {
     ...proposalBaseProps,
     snapshot: {
@@ -18671,7 +18649,8 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.equal((correctionsHtml.match(/class="row-request"/g) ?? []).length, 1,
     "the identical title opens a composer only under the addressed flow");
 
-  // 6. DesignDiagram exposes Reset layout while arranging and renders DDD .diagram-card on desktop + mobile shelf <900px.
+  // 6. DesignDiagram exposes Reset layout while arranging and renders DDD .diagram-card on desktop + mobile shelf <900px,
+  // which stand in until the diagram's own room is measured.
   narrowViewport = false;
   const diagramHtml = renderToStaticMarkup(React.createElement(uiMod.DesignDiagram, {
     scope: "Core services",
@@ -23040,12 +23019,13 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     ],
   };
   const cardHtml = renderToStaticMarkup(React.createElement(DiagramSelectionCard, {
-    floating: false,
+    layout: "inline",
     selected: {
       origin: "saved", itemKey: "svc-orders", service: ordersService,
       record: { kind: "Container", name: "Orders", incoming: [], outgoing: [] },
     },
     diffMark: undefined,
+    slotRef: { current: null },
     stageRef: { current: null },
     snapshot: {
       subject_kind: "agreed",
@@ -23061,6 +23041,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     },
     address: (position) => ({ kind: "project-design", design: position }),
     onNavigate: () => {},
+    refitDiagram: () => {},
     onClear: () => {},
   }));
   assert.ok(cardHtml.includes("billing") && cardHtml.includes("Charge"), "non-Pulse HTTP client remains in Calls");
@@ -27404,7 +27385,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     height: 350,
     prevWidth: 1360,
     prevHeight: 530,
-    curScale: 0.85,
+    curScale: 0.78,
     curTx: 380,
     curTy: 40,
     curScrollLeft: 0,
@@ -27416,7 +27397,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   const resizedWhole = layoutMod.computeResizedDiagramState({
     box: { x: 0, y: 0, width: 700, height: 900 },
     width: 358, height: 350, prevWidth: 1360, prevHeight: 530,
-    curScale: 0.5, curTx: 380, curTy: 40, curScrollLeft: 0,
+    curScale: (530 - 2 * 36) / 900, curTx: 380, curTy: 40, curScrollLeft: 0,
     sequence: true, fitWhole: true, userZoomed: false, hasPanned: false,
   });
   assert.ok(resizedWhole.scale < 0.5);
@@ -27455,6 +27436,14 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     hasPanned: false,
   });
   assert.equal(resizedZoomedBack.scale, 1.25, "user zoom scale survives desktop->phone->desktop round trip");
+  // The page fitted this drawing smaller before its details opened. The scroll
+  // position alone, zero in both, doesn't make it the first view again.
+  const { scale: opened } = layoutMod.computeDiagramFit({ box: { x: 0, y: 0, width: 300, height: 200 }, width: 800, height: 400, sequence: false });
+  const smaller = layoutMod.computeResizedDiagramState({
+    box: { x: 0, y: 0, width: 300, height: 200 }, width: 500, height: 400, prevWidth: 800, prevHeight: 400,
+    curScale: opened * 0.9, curTx: 260, curTy: 110, curScrollLeft: 0, sequence: false, userZoomed: false, hasPanned: false,
+  });
+  assert.equal(smaller.scale, opened * 0.9, "a shorter or narrower frame keeps the scale the person was reading at");
   assert.equal(resizedZoomedBack.scrollX, false, "returning to wide desktop re-centers without excess horizontal scroll");
 
   // 1b. computeCenteredZoomLayout keeps multi-step button zoom centered with non-negative SVG bounds
@@ -33711,11 +33700,12 @@ test("a diagram moves its view for a new selection or drawing, never for a repai
     snapshot: { model_json: "{}", service_contracts: [], request_revision: "", head_commit: "a".repeat(40) },
     selection: { key, onChange: (next) => chosen.push(next) },
   });
+  const options = { onFit: () => { fits++; } };
   const { rootElement, rerender, cleanup } = await renderInspectComponent(
-    "src/ui/design-diagram.tsx", "DesignDiagram", props("intake"), { onFit: () => { fits++; } });
+    "src/ui/design-diagram.tsx", "DesignDiagram", props("intake"), options);
   try {
     const document = rootElement.ownerDocument;
-    const viewer = rootElement.querySelector(".mdl-viewer");
+    let viewer = rootElement.querySelector(".mdl-viewer");
     const node = (key) => viewer.querySelector('[data-key="' + key + '"]');
     const moves = async (change) => {
       fits = 0;
@@ -33741,16 +33731,207 @@ test("a diagram moves its view for a new selection or drawing, never for a repai
     assert.equal(await moves(() => highlight("intake")), 0, "highlighting the selection again moved the view");
     // A click highlights the service before the page selects it.
     assert.equal(await moves(() => highlight("orders-container")), 0);
-    assert.equal(await moves(() => rerender(props("orders-container"))), 1, "a new selection did not come into view");
-    assert.equal(await moves(() => draw("orders-container")), 1, "a new drawing lost the selection");
     const scroller = viewer.closest(".ui-diagram-scroll");
-    node("orders-container").querySelector("text").getBoundingClientRect = () => ({ left: 700, right: 760, top: 0, bottom: 0 });
+    scroller.style.overflow = "auto";
+    scroller.getBoundingClientRect = () => ({ left: 0, right: 300, top: 0, bottom: 300 });
+    const beyond = (left) => { node("orders-container").getBoundingClientRect = () => ({ left, right: left + 60, top: 0, bottom: 40 }); };
+    beyond(500);
+    assert.equal(await moves(() => rerender(props("orders-container"))), 0, "a new selection refitted the whole drawing");
+    assert.equal(scroller.scrollLeft, 380, "a new selection did not come into view");
+    assert.equal(await moves(() => draw("orders-container")), 1, "a new drawing lost the selection");
+    beyond(280);
+    scroller.scrollLeft = 0;
     assert.equal(await moves(() => viewer.click()), 0);
     assert.deepEqual(chosen, ["orders-container"]);
-    assert.equal(scroller.scrollLeft, 730, "choosing the selected service again did not bring it into view");
+    assert.equal(scroller.scrollLeft, 48, "choosing the selected service again did not bring it into view");
+    scroller.scrollLeft = 0;
+    const compact = [...rootElement.querySelectorAll("button")].find((button) => button.textContent === "Compact");
+    const { act } = createRequire(path.join(dirname, "package.json"))("react");
+    // The new viewer draws with the service already selected.
+    options.onModelViewerMount = () => {
+      viewer = rootElement.querySelector(".mdl-viewer");
+      draw("orders-container");
+      beyond(500);
+    };
+    await act(async () => compact.click());
+    assert.equal(scroller.scrollLeft, 380, "Compact left the selected service out of view");
+    // The viewer can also select the service after it has drawn.
+    scroller.scrollLeft = 0;
+    options.onModelViewerMount = () => {
+      viewer = rootElement.querySelector(".mdl-viewer");
+      draw(undefined);
+      beyond(500);
+    };
+    const full = [...rootElement.querySelectorAll("button")].find((button) => button.textContent === "Full details");
+    await act(async () => full.click());
+    assert.equal(scroller.scrollLeft, 0);
+    await moves(() => highlight("orders-container"));
+    assert.equal(scroller.scrollLeft, 380, "a selection made after the drawing opened stayed out of view");
     assert.equal(await moves(async () => { await rerender(props(undefined)); highlight(null); }), 0);
     assert.equal(await moves(() => highlight("intake")), 0, "moving a service with nothing selected moved the view");
   } finally { await cleanup(); }
+});
+
+// Choosing an item always shows its details, with Close and the zoom buttons in
+// reach. The sizes are those of the Architecture page. While Agents is open, the
+// main area scrolls between the row of project tabs and Agents. Otherwise the
+// whole page scrolls below the header. The stylesheet limits the details to the
+// height placement gives them.
+test("diagram details open on screen, off the zoom buttons and the selected item", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const { JSDOM } = uiRequire("jsdom");
+  const { window } = new JSDOM('<header class="workspace-top"></header><div id="highbay-workspace-view"><main><figure data-details-layout="over">' +
+    '<div id="stage"><g class="node selected"></g><div class="mdl-zoom"></div></div>' +
+    '<div id="slot"><div class="diagram-card-panel"></div></div></figure></main>' +
+    '<section class="workspace-activity-panel"></section></div>');
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/ui/diagram-card-data.ts")],
+    bundle: true, format: "cjs", platform: "node", write: false, external: ["react", "react/jsx-runtime"],
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod, exports: mod.exports, require: uiRequire, window, document: window.document, HTMLElement: window.HTMLElement,
+  });
+  const { document } = window;
+  const [stage, slot] = ["stage", "slot"].map((id) => document.getElementById(id));
+  const zoom = stage.querySelector(".mdl-zoom");
+  const item = stage.querySelector(".node");
+  const occupy = (element, left, top, width, height) => {
+    element.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height });
+  };
+  const box = [170, 463, 220, 142];
+  for (const {
+    name, size = [1280, 820], main = [97, 1500], agents = 57, diagram = [38, 267, 1203, 454], details = 353, selected = box,
+    maximized = false, itemCovered = false, screen = [97, 763], shown = 160,
+  } of [
+    { name: "short details", details: 71 },
+    { name: "details that fit below the zoom buttons", details: 300 },
+    { name: "tall details, box on the left" },
+    { name: "tall details, box on the right", selected: [889, 463, 220, 142] },
+    { name: "a diagram beside the review", diagram: [38, 267, 823, 454] },
+    { name: "a wide box in a narrower diagram", diagram: [38, 267, 1103, 454], selected: [288, 463, 570, 142], itemCovered: true },
+    { name: "an arrow across the diagram", selected: [98, 480, 1000, 0], itemCovered: true },
+    { name: "a box larger than the diagram", selected: [-200, 200, 1800, 900], itemCovered: true },
+    { name: "narrow window", size: [920, 700], diagram: [28, 267, 865, 380], selected: [300, 463, 220, 142], itemCovered: true, screen: [97, 643] },
+    { name: "short window", size: [1280, 600], diagram: [38, 267, 1203, 380], screen: [97, 543] },
+    { name: "short window with Agents open", size: [1280, 600], main: [97, 506], agents: 0, diagram: [38, 267, 1203, 380], screen: [97, 506] },
+    { name: "the top of the diagram above tall Agents", size: [1280, 600], main: [97, 326], agents: 0, diagram: [38, 267, 1203, 380],
+      screen: [97, 326] },
+    { name: "scrolled under the project tabs with tall Agents", size: [1280, 600], main: [97, 356], agents: 0, diagram: [38, -3, 1203, 380],
+      details: 116, selected: [531, 157, 218, 140], screen: [97, 356] },
+    { name: "page scrolled past the diagram's top", main: [-230, 1173], diagram: [38, -60, 1203, 454], selected: [600, 200, 220, 142],
+      screen: [56, 763] },
+    { name: "the end of the diagram below the header", main: [-530, 873], diagram: [38, -360, 1203, 454], selected: [600, 40, 220, 42],
+      screen: [56, 763], shown: 353 },
+    { name: "the end of the diagram above open Agents", size: [1000, 700], main: [97, 416], agents: 0, diagram: [30, -223, 940, 380],
+      selected: [413, 107, 219, 50], screen: [97, 416], shown: 295 },
+    { name: "very short window", size: [1000, 430], diagram: [30, 267, 940, 380], selected: [600, 300, 220, 142], screen: [97, 373] },
+    { name: "maximized over the header", size: [1280, 600], diagram: [20, 60, 1240, 520], details: 71, selected: [20, 160, 1240, 420],
+      maximized: true, screen: [0, 600] },
+    { name: "page scrolled past the diagram", main: [-700, 703], diagram: [38, -530, 1203, 454], selected: [600, -300, 220, 142],
+      screen: [-530, 0] },
+    { name: "the diagram below the top of tall Agents", size: [1280, 600], main: [97, 240], agents: 0, diagram: [38, 267, 1203, 380],
+      screen: [267, 647] },
+  ]) {
+    window.innerHeight = size[1];
+    document.querySelector("figure").dataset.maximized = String(maximized);
+    const [left, top, width] = diagram;
+    occupy(document.querySelector("header"), 0, 0, size[0], 56);
+    occupy(document.querySelector("main"), 0, main[0], size[0], main[1] - main[0]);
+    occupy(document.querySelector(".workspace-activity-panel"), 0, size[1] - agents, agents === 0 ? 0 : size[0], agents);
+    occupy(stage, ...diagram);
+    occupy(zoom, left + width - 46, top + 13, 34, 98);
+    occupy(item, ...selected);
+    const panel = slot.firstElementChild;
+    const laidOut = () => Math.min(details, 440, Number.parseFloat(slot.style.getPropertyValue("--diagram-card-room")) || Infinity);
+    Object.defineProperties(panel, {
+      offsetWidth: { value: 300, configurable: true }, offsetHeight: { get: laidOut, configurable: true },
+    });
+    // Details open from a slightly smaller size.
+    panel.getBoundingClientRect = () => ({ width: 288, height: laidOut() * 0.96 });
+    mod.exports.placeDiagramCard(slot, stage);
+    const x = left + Number.parseFloat(slot.style.getPropertyValue("--diagram-card-x"));
+    const y = top + Number.parseFloat(slot.style.getPropertyValue("--diagram-card-y"));
+    const height = panel.offsetHeight;
+    assert.ok(x >= left + 12 && x + 300 + 12 <= left + width && y >= screen[0] && y + height <= screen[1],
+      `${name}: the details are too close to an edge or off screen: ${JSON.stringify({ left: x, right: x + 300, top: y, bottom: y + height })}`);
+    assert.ok(height >= Math.min(details, shown), `${name}: the details are only ${height}px high`);
+    const covers = (rect) => rect.right > x && rect.left < x + 300 && rect.bottom > y && rect.top < y + height;
+    assert.equal(covers(zoom.getBoundingClientRect()), false, `${name}: the details cover the zoom buttons`);
+    if (!itemCovered) assert.equal(covers(item.getBoundingClientRect()), false, `${name}: the details cover the selected item`);
+  }
+});
+
+// macOS hides scrollbars, so details cut between two rows look complete.
+test("diagram details scroll from the keyboard and show an arrow only while more of them lies below", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  const sized = new Map();
+  const { rootElement, cleanup } = await renderInspectComponent("src/ui/diagram-card.tsx", "DiagramSelectionCard", {
+    layout: "over", diffMark: undefined, stageRef: { current: null }, onNavigate: () => {}, onClear: () => {},
+    address: () => ({ kind: "project-design" }),
+    selected: { origin: "proposed", itemKey: "log", record: { kind: "Container", name: "Event log", description: "Keeps every order." } },
+    snapshot: { subject_kind: "agreed", service_contracts: [], pulse_streams: [], pulse_pools: [], flows: [], changes: [], trace_ticks: [] },
+  }, { ResizeObserver: class {
+    constructor(report) { this.report = report; }
+    observe(element) { sized.set(element, this.report); }
+    disconnect() {}
+  } });
+  try {
+    const content = rootElement.querySelector(".diagram-card-content");
+    const cue = () => rootElement.querySelector("[data-more-below] > .ui-scroll-cue") !== null;
+    // The visible part is 90px high, and height is where the last item ends.
+    const size = async (height) => {
+      content.getBoundingClientRect = () => ({ top: 0, bottom: 90 });
+      Object.defineProperties(content, { clientHeight: { value: 90, configurable: true }, scrollHeight: { value: Math.max(90, Math.round(height + 12)), configurable: true } });
+      content.lastElementChild.getBoundingClientRect = () => ({ top: 0, bottom: height - content.scrollTop });
+      await act(async () => sized.get(content)?.());
+    };
+    for (const [height, more, tabIndex] of [[78, false, -1], [90.4, false, 0], [250, true, 0]]) {
+      await size(height);
+      assert.deepEqual([cue(), content.tabIndex], [more, tabIndex], `the arrow or the Tab stop is wrong for details ${height}px high`);
+    }
+    for (const [scrollTop, more] of [[80, true], [159.5, false], [172, false]]) {
+      content.scrollTop = scrollTop;
+      await act(async () => { content.dispatchEvent(new rootElement.ownerDocument.defaultView.Event("scroll")); });
+      assert.deepEqual([cue(), content.tabIndex], [more, 0], `the arrow or the Tab stop is wrong ${scrollTop}px down`);
+    }
+  } finally {
+    await cleanup();
+  }
+});
+
+// Arrow keys step through a diagram's items, so they must keep reaching it.
+test("choosing an item in a diagram keeps the keyboard there, and opening another view moves it", () => {
+  const history = { state: null, pushState() {}, replaceState() {} };
+  const { createWorkspaceNavigation } = bundleChannelModule("src/workspace-navigation.ts", new Map(), {
+    window: { history, addEventListener() {}, removeEventListener() {} }, HTMLAnchorElement: class {},
+  });
+  const project = (design) => ({ kind: "project-design", design });
+  const change = (design, revision = "r1") => ({ kind: "change", id: "refunds", proposal: { revision, design } });
+  const drawing = (selection, viewKey = "whole") => ({ kind: "architecture", viewKey, selection });
+  for (const { name, from, to, moves } of [
+    { name: "first item of the default diagram", from: project({ kind: "architecture" }), to: project(drawing("orders")), moves: 0 },
+    { name: "next item", from: project(drawing("orders")), to: project(drawing("ledger")), moves: 0 },
+    { name: "no item", from: project(drawing("orders")), to: project(drawing(undefined)), moves: 0 },
+    { name: "next item of a proposal", from: change(drawing("orders")), to: change(drawing("ledger")), moves: 0 },
+    { name: "another diagram", from: project(drawing("orders")), to: project(drawing("refund", "billing")), moves: 1 },
+    { name: "the chosen item again", from: project(drawing("orders")), to: project(drawing("orders")), moves: 0 },
+    { name: "another diagram from the default one", from: project({ kind: "architecture" }), to: project(drawing(undefined, "billing")), moves: 1 },
+    { name: "a contract", from: project(drawing("orders")), to: project({ kind: "contracts", serviceKey: "orders" }), moves: 1 },
+    { name: "an item from a contract", from: project({ kind: "contracts" }), to: project({ kind: "architecture", selection: "orders" }), moves: 1 },
+    { name: "an item of another version", from: change(drawing("orders")), to: change(drawing("ledger"), "r2"), moves: 1 },
+    { name: "the current design's item from a proposal", from: change(drawing("orders")), to: project(drawing("ledger")), moves: 1 },
+  ]) {
+    let address = from;
+    let moved = 0;
+    const idle = () => {};
+    createWorkspaceNavigation({
+      getAddress: () => address, setAddress: (next) => { address = next; }, focusStage: () => { moved++; },
+      getMergedDesign: () => ({}), setSelected: idle, clearAnswerHandoff: idle, setProposalArrival: idle, clearMergeNotice: idle,
+      clearNavigationErrors: idle, clearRequestErrors: idle, resetCompanionSession: idle, render: idle, refresh: idle,
+    }).navigate(to);
+    assert.deepEqual([address, moved], [to, moves], name);
+  }
 });
 
 // The Reload question opens over a page whose diagram still has a selection. On
@@ -33844,6 +34025,364 @@ test("a diagram in an opening sheet keeps the page's readable view", async () =>
     await act(async () => { for (const report of [...observers]) report(); });
     assert.match(drawing.getAttribute("transform"), /scale\(0\.78\)$/, "the drawing opened at the viewer's own scale");
   } finally { await cleanup(); }
+});
+
+// The window is 1024px wide throughout. Reference, the review and the flow steps
+// take their width from the diagram alone.
+test("diagram details float only where the diagram has room beside a box, and stay open as it narrows", async () => {
+  const { act } = createRequire(path.join(dirname, "package.json"))("react");
+  const observers = [];
+  const props = {
+    scope: "Whole system", viewKey: "services", address: () => ({ kind: "project-design" }), onNavigate: () => {},
+    snapshot: {
+      model_json: JSON.stringify({ model: { softwareSystems: [{ id: "shop", name: "Shop", containers: [{ id: "orders-container", name: "Orders" }] }] } }),
+      service_contracts: [], request_revision: "", head_commit: "a".repeat(40),
+      flows: [], areas: [], changes: [], pulse_streams: [], pulse_pools: [], trace_ticks: [], design_docs: { service_docs: {} },
+    },
+  };
+  const { rootElement, rerender, cleanup } = await renderInspectComponent("src/ui/design-diagram.tsx", "DesignDiagram", props, {
+    undrawn: true,
+    ResizeObserver: class { constructor(report) { observers.push(report); } observe() {} unobserve() {} disconnect() {} },
+  });
+  try {
+    const document = rootElement.ownerDocument;
+    const figure = rootElement.querySelector("figure");
+    const area = figure.querySelector(".ui-diagram-canvas");
+    const { requestAnimationFrame } = document.defaultView;
+    const settle = () => act(async () => { await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });
+    const resize = async (width, height = 768) => {
+      document.defaultView.innerHeight = height;
+      // The figure ends at the review, so the drawing is that much narrower.
+      const covered = () => Number.parseFloat(figure.style.getPropertyValue("--diagram-pane-inset")) || 0;
+      Object.defineProperty(area, "clientWidth", { get: () => width - covered(), configurable: true });
+      figure.getBoundingClientRect = () => ({ left: 0, right: width, width });
+      await act(async () => { for (const report of [...observers]) report(); });
+      await settle();
+    };
+    const shown = () => [
+      figure.dataset.detailsLayout,
+      figure.querySelector('.diagram-card-panel[data-state="open"]') !== null,
+      figure.querySelector(".diagram-card-shelf") !== null,
+    ];
+    const choose = async () => {
+      await act(async () => figure.querySelector(".mdl-viewer").click());
+      await settle();
+    };
+
+    await resize(900);
+    await choose();
+    assert.deepEqual(shown(), ["over", true, false], "a wide diagram floats the details");
+    const panel = figure.querySelector(".diagram-card-panel");
+    panel.querySelector("button").focus();
+    // In a short, wide room the drawing is larger beside the details. In a room too
+    // small for a box beside them, details open instead of the drawing.
+    for (const [width, height, layout] of [
+      [464, 768, "below"], [860, 768, "below"], [723, 496, "below"], [828, 383, "beside"], [464, 266, "beside"], [464, 159, "instead"], [240, 266, "instead"],
+      [900, 768, "over"], [464, 768, "below"],
+    ]) {
+      await resize(width, height);
+      assert.deepEqual(shown(), [layout, true, false], `open details at ${width}x${height}`);
+      assert.equal(figure.querySelector(".diagram-card-panel") === panel && panel.contains(document.activeElement), true,
+        `the details lost their place at ${width}x${height}`);
+    }
+    // Details that take the drawing's place take the keyboard focus it had, and
+    // closing them leads back to it, with the item still selected.
+    figure.querySelector(".mdl-viewer").tabIndex = 0;
+    figure.querySelector(".mdl-viewer").focus();
+    assert.equal(panel.contains(document.activeElement), false);
+    await resize(240, 266);
+    assert.deepEqual([...shown(), panel.contains(document.activeElement)], ["instead", true, false, true], "details take over a small drawing");
+    await act(async () => panel.querySelector("button").click());
+    await settle();
+    assert.deepEqual([...shown(), document.activeElement.textContent], ["instead", false, true, "Show details"], "Close leads back to the small drawing");
+    await act(async () => document.activeElement.click());
+    await settle();
+    await resize(464);
+    assert.deepEqual(shown(), ["below", true, false], "details stay open as the drawing gets its room back");
+    for (let closes = 0; closes < 2; closes += 1) {
+      await act(async () => document.dispatchEvent(new document.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      await settle();
+    }
+    assert.deepEqual(shown(), ["below", false, false], "Escape closes the details, then clears the selection");
+    await choose();
+    assert.deepEqual(shown(), ["below", false, true], "an item chosen in a narrow diagram offers Show details");
+
+    // Larger boxes need more room, whatever the zoom or the selection.
+    const drawn = document.createElement("template");
+    drawn.innerHTML = '<div class="mdl-zoom"></div><svg><g class="zoom"><g class="nodes"><g class="node"></g><g class="node"></g></g></g></svg>';
+    const drawing = drawn.content.querySelector(".zoom");
+    Object.setPrototypeOf(drawing, document.defaultView.SVGGraphicsElement.prototype);
+    Object.assign(drawing, { getBBox: () => ({ x: 0, y: 0, width: 2400, height: 900 }), getScreenCTM: () => null });
+    for (const [index, box] of [...drawn.content.querySelectorAll(".node")].entries()) box.getBBox = () => ({ width: [280, 480][index], height: [180, 400][index] });
+    await act(async () => figure.querySelector(".mdl-viewer").append(drawn.content));
+    await resize(1000);
+    assert.equal(figure.dataset.detailsLayout, "below", "details float where they cover the widest box");
+    await resize(700, 480);
+    assert.equal(figure.dataset.detailsLayout, "beside", "details open below a box that leaves them no room");
+    await resize(1024);
+    assert.equal(figure.dataset.detailsLayout, "over");
+
+    // Maximized, the diagram has the window below its toolbar. Its key can be
+    // inside the drawing, beside the zoom buttons.
+    const maximize = () => act(async () => figure.querySelector("[aria-pressed]").click());
+    await maximize();
+    const key = document.createElement("div");
+    key.className = "model-legend-space";
+    key.getBoundingClientRect = () => ({ height: 36 });
+    figure.querySelector(".ui-design-diagram-stage").append(key);
+    for (const [height, layout] of [[555, "beside"], [556, "below"]]) {
+      Object.defineProperty(area, "clientHeight", { value: height, configurable: true });
+      await resize(828);
+      assert.equal(figure.dataset.detailsLayout, layout, `maximized details with ${height}px below the toolbar`);
+    }
+    key.remove();
+    await maximize();
+    await resize(1024);
+    assert.equal(figure.dataset.detailsLayout, "over");
+
+    const pane = document.createElement("aside");
+    pane.className = "dp";
+    pane.dataset.place = "overlay";
+    pane.getClientRects = () => [{}];
+    // The review is still sliding in, 12px to the right of where it stops.
+    pane.getBoundingClientRect = () => ({ left: 556 });
+    Object.defineProperty(pane, "offsetLeft", { value: 544, configurable: true });
+    document.body.append(pane);
+    await rerender({ ...props, overlayOpen: true });
+    assert.deepEqual([figure.dataset.detailsLayout, figure.style.getPropertyValue("--diagram-pane-inset")], ["below", "480px"],
+      "the diagram and its details end at the review");
+    await rerender({ ...props, overlayOpen: false });
+    assert.deepEqual([figure.dataset.detailsLayout, figure.style.getPropertyValue("--diagram-pane-inset")], ["over", "0px"],
+      "the diagram takes its room back when the review closes");
+
+    // A selected box that the review or the open Agents panel would cut comes
+    // into view. One the person scrolled away from doesn't.
+    await resize(1600);
+    const stage = figure.querySelector(".ui-design-diagram-stage");
+    const frame = stage.querySelector(".ui-diagram-scroll");
+    const box = stage.querySelector(".node");
+    let tall = 500;
+    frame.style.overflow = "auto";
+    // A browser never scrolls past the end of the drawing, even once the frame grows.
+    for (const [at, size, side] of [["scrollLeft", "scrollWidth", "width"], ["scrollTop", "scrollHeight", "height"]]) {
+      let place = 0;
+      Object.defineProperty(frame, size, { get: () => Number(stage.querySelector("svg").getAttribute(side)) });
+      const end = () => Math.max(0, frame[size] - frame[size.replace("scroll", "client")]);
+      Object.defineProperty(frame, at, { get: () => (place = Math.min(place, end())), set: (value) => { place = Math.max(0, Math.min(value, end())); } });
+    }
+    for (const part of [stage, frame]) {
+      Object.defineProperties(part, { clientWidth: { get: () => area.clientWidth }, clientHeight: { get: () => tall } });
+      part.getBoundingClientRect = () => ({ left: 0, right: area.clientWidth, width: area.clientWidth, top: 0, bottom: tall, height: tall });
+    }
+    Object.defineProperty(pane, "offsetLeft", { value: 1120 });
+    const scrolled = () => frame.dispatchEvent(new document.defaultView.Event("scroll"));
+    for (const [name, left, scrollLeft] of [["cut by the review", 900, 68], ["out of view before it opened", 1700, 0]]) {
+      await rerender({ ...props, overlayOpen: false });
+      await resize(1600);
+      frame.scrollLeft = 0;
+      box.getBoundingClientRect = () => ({ left: left - frame.scrollLeft, right: left + 280 - frame.scrollLeft, top: 200, bottom: 340, height: 140, width: 280 });
+      box.setAttribute("class", "node selected");
+      await rerender({ ...props, overlayOpen: true });
+      assert.deepEqual([figure.dataset.detailsLayout, frame.scrollLeft], ["over", scrollLeft], `a selected box ${name}`);
+    }
+    await rerender({ ...props, overlayOpen: false });
+    await resize(1000);
+    box.getBoundingClientRect = () => ({ left: 100, right: 380, top: 200 - frame.scrollTop, bottom: 340 - frame.scrollTop, height: 140, width: 280 });
+    frame.scrollLeft = 0;
+    scrolled();
+    tall = 300;
+    await resize(1000);
+    assert.deepEqual([figure.dataset.detailsLayout, frame.scrollTop], ["below", 48], "a selected box cut as Agents opens");
+
+    // Choosing the selected box again brings it back, and the drawing can shrink
+    // before that scroll is reported.
+    box.getBoundingClientRect = () => ({ left: 100, right: 380, top: 400 - frame.scrollTop, bottom: 540 - frame.scrollTop, height: 140, width: 280 });
+    frame.scrollTop = 0;
+    scrolled();
+    await choose();
+    tall = 260;
+    await resize(1000);
+    const inView = () => {
+      const { top, bottom } = box.getBoundingClientRect();
+      return top >= 0 && bottom <= tall;
+    };
+    assert.ok(inView(), "a box chosen again left the view as the drawing shrank");
+    // Opening a panel can make the frame taller for one layout, which moves the
+    // view to the top, and then shorter.
+    tall = 900;
+    assert.equal(frame.scrollTop, 0);
+    scrolled();
+    tall = 240;
+    await resize(1000);
+    assert.ok(inView(), "a frame that lasts one layout counted as the person scrolling");
+    // Show details brings back a selected box the person had scrolled away from.
+    await act(async () => figure.querySelector(".diagram-card-panel button").click());
+    await settle();
+    await choose();
+    frame.scrollTop = 0;
+    scrolled();
+    assert.equal(inView(), false);
+    await act(async () => [...figure.querySelectorAll("button")].find((button) => button.textContent === "Show details").click());
+    await settle();
+    assert.ok(inView(), "Show details left the selected box out of view");
+
+    // The drawing is 774px tall. A person at its end turns the screen upright. The
+    // middle of the view stays in the middle, or as close as the end allows, and
+    // the selected box comes back from the right edge.
+    box.getBoundingClientRect = () => ({ left: 700 - frame.scrollLeft, right: 980 - frame.scrollLeft, top: 620 - frame.scrollTop, bottom: 760 - frame.scrollTop, height: 140, width: 280 });
+    frame.scrollTop = 474;
+    scrolled();
+    tall = 600;
+    assert.equal(frame.scrollTop, 174);
+    scrolled();
+    await resize(700);
+    assert.deepEqual([frame.scrollLeft, frame.scrollTop], [288, 174], "a selected box at the end of the drawing as the screen turns");
+    pane.remove();
+  } finally { await cleanup(); }
+});
+
+test("a selection that is not fully on screen scrolls into the room around it", () => {
+  const { JSDOM } = createRequire(path.join(dirname, "package.json"))("jsdom");
+  const bundle = buildSync({ entryPoints: [path.join(dirname, "src/ui/diagram-card-data.ts")], bundle: true, format: "cjs", write: false });
+  const module = { exports: {} };
+  // The page scrolls in body, and the diagram scrolls inside its own frame.
+  const { window } = new JSDOM(`<body style="overflow: hidden auto"><main>
+    <div id="stage"><div id="frame" style="overflow: auto"><svg><g><text data-field="label"></text></g></svg></div><div class="mdl-zoom"></div></div>
+    <section id="card"></section><div id="key"></div></main><aside class="workspace-activity-panel"></aside></body>`);
+  const { document } = window;
+  new Function("module", "exports", "window", "document", bundle.outputFiles[0].text)(module, module.exports, window, document);
+  const { body } = document;
+  const [stage, frame, card, selected, zoom, legend, agents, main, label] = ["#stage", "#frame", "#card", "g", ".mdl-zoom", "#key", "aside", "main", "text"].map((query) => document.querySelector(query));
+  const at = (element, rows, columns) => {
+    element.getBoundingClientRect = () => {
+      const [[top, bottom], [left, right]] = [rows(), columns()];
+      return { top, bottom, left, right, height: bottom - top };
+    };
+  };
+  const tall = [100, 600];
+  const across = [0, 300];
+  const below = { rows: [400, 700], columns: across };
+  for (const { name, kind = "node selected", wide = false, instead = false, opened = false, whole = false, agentsTop = 600, text, diagram = tall, details = below, controls = [600, 636], page = 800, key, item, sideways = across, scrolled } of [
+    { name: "already in view", item: [150, 290], scrolled: [0, 0, 0] },
+    { name: "partly behind the details", item: [330, 470], scrolled: [0, 0, 78] },
+    { name: "wholly behind the details", item: [430, 570], scrolled: [0, 0, 300] },
+    { name: "below the diagram's frame", item: [700, 840], scrolled: [0, 420, 28] },
+    { name: "left of the diagram's frame", item: [150, 290], sideways: [-40, 180], scrolled: [-48, 0, 0] },
+    { name: "under the zoom controls", controls: [110, 210], item: [150, 290], sideways: [70, 290], scrolled: [38, 0, 0] },
+    { name: "wider than the room beside the zoom controls", controls: [110, 210], item: [150, 290], sideways: [20, 300], scrolled: [30, 0, 0] },
+    { name: "above the controls' own strip", item: [150, 290], sideways: [70, 290], scrolled: [0, 0, 0] },
+    { name: "a box taller than the room", item: [150, 590], scrolled: [0, 0, 150] },
+    { name: "a call taller than the room", kind: "edge mdl-selected", item: [150, 590], scrolled: [0, 0, 170] },
+    { name: "details pushed below the page", page: 300, details: { rows: [310, 370], columns: across }, item: [200, 290], scrolled: [0, 0, 58] },
+    { name: "a diagram that fits shows whole", diagram: [250, 500], item: [260, 400], scrolled: [0, 0, 108] },
+    { name: "the key is cut by the Agents box", diagram: [100, 400], details: { rows: [408, 560], columns: across }, key: [570, 607], item: [150, 290], scrolled: [0, 0, 15] },
+    { name: "the key is hidden below the Agents box", diagram: [250, 500], details: { rows: [508, 562], columns: across }, key: [610, 647], item: [260, 400], scrolled: [0, 0, 55] },
+    { name: "no room for the key", key: [710, 747], item: [150, 290], scrolled: [0, 0, 0] },
+    { name: "details beside the diagram", details: { rows: [150, 400], columns: [310, 500] }, diagram: [150, 400], item: [260, 390], scrolled: [0, 0, 150] },
+    { name: "details instead of the diagram", instead: true, agentsTop: 260, details: { rows: [180, 340], columns: across }, diagram: [180, 560], item: [600, 740], scrolled: [0, 0, 88] },
+    { name: "wide: on screen", wide: true, item: [150, 290], scrolled: [0, 0, 0] },
+    { name: "wide: partly behind a tall Agents panel", wide: true, agentsTop: 346, item: [317, 457], scrolled: [0, 119, 0] },
+    { name: "wide: wholly behind a tall Agents panel", wide: true, agentsTop: 346, item: [500, 640], scrolled: [0, 347, 0] },
+    { name: "wide: the whole drawing fits its frame", wide: true, whole: true, agentsTop: 346, item: [317, 457], scrolled: [0, 0, 119] },
+    { name: "wide: partly past the diagram's right edge", wide: true, item: [150, 290], sideways: [180, 320], scrolled: [28, 0, 0] },
+    { name: "wide: a long call whose label shows", wide: true, kind: "edge mdl-selected", text: [300, 330], item: [50, 900], scrolled: [0, 0, 0] },
+    { name: "wide: maximized over Agents", wide: true, opened: true, agentsTop: 346, diagram: [100, 800], item: [650, 790], scrolled: [0, 0, 0] },
+  ]) {
+    card.innerHTML = instead ? '<div class="diagram-card-panel" data-state="open"></div>' : "";
+    stage.dataset.detailsLayout = instead ? "instead" : wide ? "over" : details.columns[0] > 0 ? "beside" : "below";
+    main.toggleAttribute("data-maximized", opened);
+    if (opened) main.setAttribute("data-maximized", "true");
+    frame.style.overflow = whole ? "hidden" : "auto";
+    if (text === undefined) label.remove(); else selected.append(label);
+    selected.setAttribute("class", kind);
+    legend.className = key === undefined ? "" : "model-legend-space";
+    body.scrollTop = frame.scrollTop = frame.scrollLeft = 0;
+    at(body, () => [0, page], () => across);
+    at(card, () => details.rows, () => details.columns);
+    at(zoom, () => controls, () => [260, 290]);
+    at(legend, () => (key ?? [0, 0]).map((edge) => edge - body.scrollTop), () => across);
+    at(agents, () => [agentsTop, 768], () => across);
+    at(main, () => [0, page].map((edge) => edge - body.scrollTop), () => across);
+    at(label, () => (text ?? [0, 0]).map((edge) => edge - frame.scrollTop - body.scrollTop), () => across);
+    for (const element of [stage, frame]) at(element, () => diagram.map((edge) => edge - body.scrollTop), () => across);
+    at(selected, () => item.map((edge) => edge - frame.scrollTop - body.scrollTop), () => sideways.map((edge) => edge - frame.scrollLeft));
+    module.exports.keepSelectionInView(stage, card);
+    assert.deepEqual([frame.scrollLeft, frame.scrollTop, body.scrollTop], scrolled, name);
+  }
+});
+
+test("a diagram beside open details keeps room for its selected item and the zoom buttons", () => {
+  const { JSDOM } = createRequire(path.join(dirname, "package.json"))("jsdom");
+  const bundle = buildSync({ entryPoints: [path.join(dirname, "src/ui/diagram-card-data.ts")], bundle: true, format: "cjs", write: false });
+  const { window } = new JSDOM(`<header class="workspace-top"></header><main><div id="area">
+    <div id="stage"><svg><g><text data-field="label"></text></g></svg><div class="mdl-zoom"></div></div>
+    <div class="model-legend-space"></div></div></main><aside class="workspace-activity-panel"></aside>`);
+  const { document } = window;
+  window.innerHeight = 700;
+  const module = { exports: {} };
+  new Function("module", "exports", "window", "document", bundle.outputFiles[0].text)(module, module.exports, window, document);
+  const [area, stage, item] = ["#area", "#stage", "g"].map((query) => document.querySelector(query));
+  for (const [query, top, bottom] of [[".workspace-top", 0, 56], ["main", 56, 1200], [".mdl-zoom", 80, 178], [".model-legend-space", 560, 597.4], ["text", 200, 230]]) {
+    document.querySelector(query).getBoundingClientRect = () => ({ top, bottom, height: bottom - top });
+  }
+  for (const [name, kind, tall, agentsTop, room] of [
+    ["the selected box is taller", "node selected", 142.5, 636, "159px"],
+    ["the zoom buttons are taller", "node selected", 60, 636, "114px"],
+    ["a call needs only its label", "edge mdl-selected", 500, 636, "114px"],
+    ["a zoomed box takes half of the page", "node selected", 400, 636, "306px"],
+    ["half of a short page is less than the zoom buttons", "node selected", 142.5, 200, "114px"],
+  ]) {
+    item.setAttribute("class", kind);
+    item.getBoundingClientRect = () => ({ height: tall });
+    document.querySelector("aside").getBoundingClientRect = () => ({ top: agentsTop, width: 390 });
+    module.exports.reserveSelectionRoom(stage);
+    assert.deepEqual([area.style.getPropertyValue("--diagram-item-room"), area.style.getPropertyValue("--diagram-key-room")], [room, "38px"], name);
+  }
+  // Maximized, an option's key shares the strip of the zoom buttons.
+  stage.append(document.querySelector(".model-legend-space"));
+  item.getBoundingClientRect = () => ({ height: 142.5 });
+  document.querySelector("aside").getBoundingClientRect = () => ({ top: 636, width: 390 });
+  module.exports.reserveSelectionRoom(stage);
+  assert.deepEqual([area.style.getPropertyValue("--diagram-item-room"), area.style.getPropertyValue("--diagram-key-room")], ["196px", "0px"], "the key inside the drawing");
+});
+
+test("a shrinking page or diagram brings back only a selection the person could see", () => {
+  const { JSDOM } = createRequire(path.join(dirname, "package.json"))("jsdom");
+  const bundle = buildSync({ entryPoints: [path.join(dirname, "src/ui/diagram-card-data.ts")], bundle: true, format: "cjs", write: false });
+  const { window } = new JSDOM(`<main><figure><div id="diagram"><div id="card"></div></div></figure></main>`);
+  window.innerHeight = 800;
+  const [page, figure, diagram, card] = ["main", "figure", "#diagram", "#card"].map((query) => window.document.querySelector(query));
+  let resized;
+  class ResizeObserver { constructor(report) { resized = report; } observe() {} disconnect() {} }
+  const module = { exports: {} };
+  new Function("module", "exports", "window", "ResizeObserver", bundle.outputFiles[0].text)(module, module.exports, window, ResizeObserver);
+  Object.defineProperty(card, "offsetHeight", { value: 60 });
+  for (const [name, diagramTop, before, after, lost, { width = 400, height = 300, layout = "below" } = {}] of [
+    ["the page still has room", 200, 780, 640, 0],
+    ["the diagram starts below the page", 200, 780, 230, 1],
+    ["the person had scrolled away from it", 760, 780, 640, 0],
+    ["the page reached below the window", 760, 1000, 640, 0],
+    ["the page grew", 200, 230, 780, 0],
+    ["the diagram became narrower", 200, 780, 780, 1, { width: 300 }],
+    ["the diagram became shorter", 200, 780, 700, 0, { height: 160 }],
+    ["details shown instead of the diagram became shorter", 200, 780, 700, 1, { height: 160, layout: "instead" }],
+  ]) {
+    let bottom = before;
+    let calls = 0;
+    page.getBoundingClientRect = () => ({ bottom });
+    // The figure's heading and buttons sit above the diagram.
+    figure.getBoundingClientRect = () => ({ top: diagramTop - 60 });
+    diagram.getBoundingClientRect = () => ({ top: diagramTop });
+    figure.dataset.detailsLayout = layout;
+    Object.defineProperties(diagram, { clientWidth: { value: 400, configurable: true }, clientHeight: { value: 300, configurable: true } });
+    const stop = module.exports.watchCardRoom(card, () => { calls += 1; });
+    bottom = after;
+    Object.defineProperties(diagram, { clientWidth: { value: width, configurable: true }, clientHeight: { value: height, configurable: true } });
+    resized();
+    resized();
+    stop();
+    assert.equal(calls, lost, name);
+  }
 });
 
 test("contracts empty line follows whether the design was checked", async () => {

@@ -228,7 +228,7 @@ To review the real UI interactively without LLMs or Docker, run:
   `highbay-workspace-` for the workspace page's root, status, and view IDs.
 - All CSS lives in `src/styles/`, split by layer and surface (`reset.css`,
   `tokens.css`, `primitives.css`, `controls.css`, `dock.css`, `review.css`, `diagram.css`,
-  `frame.css`, `attention.css`, `overview.css`, `walk.css`, `project.css`,
+  `diagram-card.css`, `frame.css`, `attention.css`, `overview.css`, `walk.css`, `project.css`,
   `design-doc.css`, `design-updates.css`, `delivery.css`, `verdict.css`,
   `team.css`, `models.css`, `live-work.css`),
   with each stylesheet kept under 750 lines and imported with an

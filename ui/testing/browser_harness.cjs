@@ -5345,6 +5345,20 @@ async function runDiagramExportScenario(dt, input, facts) {
     return window.__diagramStageAnimations;
   })()`);
   if (stageAnimations !== 0) throw new Error("Selecting a diagram node animated the whole stage");
+  // On a phone, the details take their room from the drawing and never cover it.
+  await evaluate(tab, `document.querySelector(".diagram-card-shelf button").click(), true`);
+  if ((await until(tab, `(() => {
+    const figure = document.querySelector('figure[data-maximized="true"]');
+    const panel = figure.querySelector('.diagram-card-panel[data-state="open"]')?.getBoundingClientRect();
+    return panel !== undefined && panel.bottom <= figure.getBoundingClientRect().bottom &&
+      figure.querySelector(".ui-design-diagram-stage").getBoundingClientRect().bottom <= panel.top;
+  })()`)).timed_out) {
+    throw new Error("Phone diagram details covered the maximized diagram");
+  }
+  await evaluate(tab, `document.querySelector('[aria-label="Close diagram details"]').click(), true`);
+  if ((await until(tab, `document.activeElement === document.querySelector(".diagram-card-shelf button")`)).timed_out) {
+    throw new Error("Closing phone diagram details did not return to Show details");
+  }
   await tab.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
   }, tab.sessionId);

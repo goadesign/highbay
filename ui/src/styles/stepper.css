@@ -429,7 +429,6 @@
 
 .decision-preview-body[data-pane="sheet"] > .ui-design-diagram:not([data-maximized="true"]) > .ui-diagram-canvas {
   flex: 1 1 auto;
-  min-block-size: 0;
   display: flex;
 }
 
@@ -437,7 +436,7 @@
   flex: 1 1 auto;
   aspect-ratio: auto;
   block-size: auto;
-  min-block-size: 240px;
+  min-block-size: min(240px, 36dvh);
   max-block-size: none;
 }
 
