@@ -184,8 +184,9 @@ func (c *ControlPlane) InitProject(
 		if wf.ExistingStarter != nil {
 			recordInitRefused(span, "pending_starter_setup")
 			return nil, genhighbay.MakeConflict(fmt.Errorf(
-				"workspace %s has a pending starter setup. Follow any recovery instructions already shown and restart Highbay to finish it. If the branch changed, inspect the branch before continuing.",
-				c.initialWorkspaceRoot,
+				"workspace %s has a pending starter setup. Follow any recovery instructions already shown. %s "+
+					"If the branch or its commit has changed, inspect the branch before continuing.",
+				c.initialWorkspaceRoot, restartPendingStarter,
 			))
 		}
 		recordInitRefused(span, "already_initialized")

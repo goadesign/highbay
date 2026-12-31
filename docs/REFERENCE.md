@@ -4702,11 +4702,11 @@ the working tree. For other attribute sources, follow the instruction
 in the refusal. Call `init_project` again after resolving the reported file.
 
 Once Highbay saves pending setup, a refusal tells you what interrupted it
-and leaves the pending setup available. If a file or attribute source blocks
-checkout, follow the refusal's instructions and restart Highbay to finish.
-Keep the current branch and its commit in place while resolving these
-files. If a different commit already moved the branch, Highbay preserves the
-new commit and tells you how to set aside the pending setup.
+and leaves the pending setup available. Preserve any work held by an
+in-progress Git operation before deciding how to resolve it. Keep the same
+branch and commit while resolving the reported problem, then restart Highbay
+to finish. If the branch or its commit changes, Highbay preserves the
+changes and tells you how to set aside the pending setup.
 
 For other folders, in-place mode refuses a folder that already holds a Go or
 Highbay project entry (`go.mod`, `go.sum`,

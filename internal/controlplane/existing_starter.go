@@ -32,12 +32,13 @@ const (
 	// runStarterAgain applies before a pending setup is saved.
 	runStarterAgain = "Run init_project again when ready."
 	// restartPendingStarter applies once startup owns the saved setup.
-	restartPendingStarter = "Restart Highbay to finish the pending setup."
+	restartPendingStarter = "Restart Highbay to finish the pending setup only if the branch and its commit stay unchanged."
 	// starterCleanDocumentation is shared by Discover and initialization.
 	starterCleanDocumentation = "Make the working tree clean before initializing this Git repository. " +
 		"Preserve other changes outside the repository and commit only documentation changes."
 	// starterClearChanges lets the person recover without moving the branch.
-	starterClearChanges = "Save your changes outside the repository, then clear the changes from the index and working tree without making a commit."
+	starterClearChanges = "Save your changes outside the repository. Resolve any Git operation in progress before clearing " +
+		"the changes from the index and working tree without making a commit."
 )
 
 // inspectExistingStarter checks that a root Git repository can receive a
@@ -609,7 +610,9 @@ func starterWorktreeConflict(err error, nextStep string) error {
 	case "dirty_worktree":
 		return genhighbay.MakeConflict(fmt.Errorf("The working tree has changes. %s %s", starterClearChanges, nextStep))
 	case "working_copy_busy":
-		return genhighbay.MakeConflict(fmt.Errorf("Finish or abort the Git operation already in progress. %s", nextStep))
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"A Git operation is in progress. Preserve any work it holds before deciding how to resolve it. %s", nextStep,
+		))
 	default:
 		return err
 	}

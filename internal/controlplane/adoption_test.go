@@ -631,10 +631,24 @@ func TestInitOnCommittedDocumentation(t *testing.T) {
 			staged := adoptionTestGit(t, root, "ls-files", "--stage")
 			err = reopenStarterErr(t, opts)
 			require.ErrorContains(t, err, "without making a commit")
-			assert.ErrorContains(t, err, "Restart Highbay to finish the pending setup.")
+			assert.ErrorContains(t, err, "Restart Highbay to finish the pending setup")
 			assert.Equal(t, staged, adoptionTestGit(t, root, "ls-files", "--stage"))
 			require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("Original"), 0o600))
 			adoptionTestGit(t, root, "add", "README.md")
+			if point == "after_wal" {
+				tree := adoptionTestGit(t, root, "rev-parse", "HEAD^{tree}")
+				other := adoptionTestGit(t, root, "commit-tree", tree, "-p", original, "-m", "Another commit")
+				adoptionTestGit(t, root, "merge", "--no-ff", "--no-commit", other)
+				require.Empty(t, adoptionTestGit(t, root, "status", "--porcelain"))
+				err = reopenStarterErr(t, opts)
+				require.ErrorContains(t, err, "Git operation is in progress")
+				assert.ErrorContains(t, err, "Preserve any work it holds")
+				assert.ErrorContains(t, err, "only if the branch and its commit stay unchanged")
+				assert.Equal(t, other, adoptionTestGit(t, root, "rev-parse", "MERGE_HEAD"))
+				assert.Equal(t, original, adoptionTestGit(t, root, "rev-parse", "HEAD"))
+				assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+				adoptionTestGit(t, root, "merge", "--abort")
+			}
 			reopened := newControlPlane(t, opts)
 			final, present, err := reopened.readWorkspaceRecord()
 			require.NoError(t, err)
@@ -722,7 +736,7 @@ func TestInitOnUnbornRepository(t *testing.T) {
 					require.NoError(t, os.WriteFile(collision, []byte("module example.com/preserved\n"), 0o600))
 					err := reopenStarterErr(t, opts)
 					require.ErrorContains(t, err, `The starter would replace "go.mod".`)
-					assert.ErrorContains(t, err, "Restart Highbay to finish the pending setup.")
+					assert.ErrorContains(t, err, "Restart Highbay to finish the pending setup")
 					assert.NoFileExists(t, filepath.Join(root, ".git", "refs", "heads", "source"))
 					assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 					words, err := os.ReadFile(collision)
@@ -735,7 +749,7 @@ func TestInitOnUnbornRepository(t *testing.T) {
 					assertStarterAttrConflict(
 						t, reopenStarterErr(t, opts),
 						"Pending starter checkout stopped after updating the branch.",
-						"Restart Highbay to finish the pending setup.",
+						"Restart Highbay to finish the pending setup",
 					)
 					require.NoError(t, os.Remove(attrPath))
 				}
@@ -1093,7 +1107,7 @@ func TestInitOnExistingRepoGitAttributes(t *testing.T) {
 				assert.Equal(t, "conflict", resp.Name)
 				assert.Contains(t, resp.Message, "info/attributes")
 				assert.Contains(t, resp.Message, "Pending starter setup stopped before updating the branch.")
-				assert.Contains(t, resp.Message, "Restart Highbay to finish the pending setup.")
+				assert.Contains(t, resp.Message, "Restart Highbay to finish the pending setup")
 				assert.NotContains(t, resp.Message, "and retry")
 			} else {
 				_, err := initInPlaceForTest(cp)
@@ -1101,7 +1115,7 @@ func TestInitOnExistingRepoGitAttributes(t *testing.T) {
 				assertStarterAttrConflict(
 					t, err,
 					"Pending starter setup stopped before updating the branch.",
-					"Restart Highbay to finish the pending setup.",
+					"Restart Highbay to finish the pending setup",
 				)
 			}
 			assert.NoFileExists(t, filepath.Join(root, "go.mod"))
@@ -1111,14 +1125,14 @@ func TestInitOnExistingRepoGitAttributes(t *testing.T) {
 				assert.Equal(t, http.StatusConflict, code)
 				assert.Equal(t, "conflict", resp.Name)
 				assert.Contains(t, resp.Message, "pending starter setup")
-				assert.Contains(t, resp.Message, "restart Highbay to finish it")
-				assert.Contains(t, resp.Message, "If the branch changed, inspect the branch")
+				assert.Contains(t, resp.Message, "only if the branch and its commit stay unchanged")
+				assert.Contains(t, resp.Message, "inspect the branch before continuing")
 			}
 			require.NoError(t, cp.Close())
 			assertStarterAttrConflict(
 				t, reopenStarterErr(t, opts),
 				"Pending starter setup stopped before updating the branch.",
-				"Restart Highbay to finish the pending setup.",
+				"Restart Highbay to finish the pending setup",
 			)
 			require.NoError(t, os.Remove(attrPath))
 			if tc.externalCommit {
