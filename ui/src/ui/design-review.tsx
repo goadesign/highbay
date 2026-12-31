@@ -10,7 +10,7 @@ import {
 } from "../domain/design-note-storage";
 import type { DecisionSubmission } from "../types";
 import type { DesignNoteCloseGuardState, UnbackedDesignNoteSend } from "../workspace-route";
-import { ModalDialog } from "./dialog";
+import { isBehindDialog, ModalDialog } from "./dialog";
 import { Icon } from "./icon";
 import { Badge, Button, LinkButton, Textarea, type ActionAvailability } from "./primitives";
 import { renderMessageMarkdown } from "./message-markdown";
@@ -77,19 +77,34 @@ interface MountedDesignNoteEditor {
 const DesignNoteEditorContext = createContext<{
   readonly mounted: MountedDesignNoteEditor | null;
   readonly report: (key: string, field: HTMLTextAreaElement | null, removed?: HTMLTextAreaElement) => void;
-}>({ mounted: null, report: () => {} });
+  readonly revealingKey: string | null;
+  readonly requestReveal: (key: string) => void;
+  readonly clearReveal: (key: string) => void;
+}>({ mounted: null, report: () => {}, revealingKey: null, requestReveal: () => {}, clearReveal: () => {} });
 
 // DesignNoteEditorScope owns the single active inline RowRequest textarea ref
-// at the shared React parent of the stage and modal so cross-view recovery
-// reads actual mount presence and focus directly without route guessing.
+// and any in-flight Keep-editing reveal request at the shared React parent of
+// the stage and modal so cross-view and same-page recovery read actual mount
+// presence, reveal hidden containers once, and return focus without route
+// guessing or per-component tick refs.
 export function DesignNoteEditorScope({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState<MountedDesignNoteEditor | null>(null);
+  const [revealingKey, setRevealingKey] = useState<string | null>(null);
   const report = useCallback((key: string, field: HTMLTextAreaElement | null, removed?: HTMLTextAreaElement) => {
     setMounted((current) => field !== null
       ? (current?.key === key && current.field === field ? current : { key, field })
       : current?.key === key && (removed === undefined || current.field === removed) ? null : current);
   }, []);
-  const value = useMemo(() => ({ mounted, report }), [mounted, report]);
+  const requestReveal = useCallback((key: string) => {
+    setRevealingKey(key);
+  }, []);
+  const clearReveal = useCallback((key: string) => {
+    setRevealingKey((current) => current === key ? null : current);
+  }, []);
+  const value = useMemo(
+    () => ({ mounted, report, revealingKey, requestReveal, clearReveal }),
+    [mounted, report, revealingKey, requestReveal, clearReveal],
+  );
   return <DesignNoteEditorContext.Provider value={value}>{children}</DesignNoteEditorContext.Provider>;
 }
 
@@ -98,6 +113,14 @@ export function DesignNoteEditorScope({ children }: { children: React.ReactNode 
 export function useMountedDesignNoteEditor(key: string | undefined): HTMLTextAreaElement | null {
   const { mounted } = useContext(DesignNoteEditorContext);
   return key !== undefined && mounted?.key === key ? mounted.field : null;
+}
+
+// useDesignNoteReveal exposes the single in-flight Keep-editing reveal request
+// shared between WorkspaceDesignNoteModal and containers that can hide an open
+// RowRequest without changing the URL.
+export function useDesignNoteReveal() {
+  const { revealingKey, requestReveal, clearReveal } = useContext(DesignNoteEditorContext);
+  return { revealingKey, requestReveal, clearReveal };
 }
 
 export interface RowRequestProps {
@@ -155,6 +178,7 @@ export function DesignNoteCloseGuard({
   const fallbackSafeButton = useRef<HTMLButtonElement | null>(null);
   const safeButton = safeButtonRef ?? fallbackSafeButton;
   useEffect(() => {
+    if (isBehindDialog(safeButton.current)) return;
     safeButton.current?.focus();
     safeButton.current?.scrollIntoView?.({ block: "nearest" });
   }, [focusKey, safeButton]);

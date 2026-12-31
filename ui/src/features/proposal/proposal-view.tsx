@@ -4,12 +4,11 @@ import React, { useCallback, useContext, useEffect, useId, useLayoutEffect, useR
 import {
   Button, DesignDiagram, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, isReturningToDesignReading, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceReloadContext, WorkspaceStage,
-  renderMessageMarkdown, useNarrowViewport, workspaceWriteAvailability,
+  renderMessageMarkdown, useDesignNoteReveal, useNarrowViewport, workspaceWriteAvailability,
   type QuestionDraft,
   type DocumentEdits,
 } from "../../ui";
 import { rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
-import { designNoteDeciding } from "../../domain/design-note";
 import { designNoteSaveNotice, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
@@ -105,6 +104,7 @@ interface ProposalViewProps {
   onDecision: (key: string | undefined) => void;
   reviewOpen: boolean;
   onToggleReview: () => void;
+  onCloseReview: (changeID: string, revision: string) => void;
   onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"], nextDecision: string | undefined, draft: SubmittedAnswerDraft) =>
     Promise<Outcome<unknown> | undefined>;
   onChangeAnswer: (updateID: string, previous: AcceptedDecisionAnswer, answer: DecisionSubmission, draft: SubmittedAnswerDraft) =>
@@ -128,7 +128,7 @@ export function ProposalView({
   updateNotice, commitStart, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   availability, error, errorDetails, draft, observeInlineDrafts, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, prominentAgreement = true, reviewRecovery, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
-  onDecision, reviewOpen, onToggleReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
+  onDecision, reviewOpen, onToggleReview, onCloseReview, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote, onDismissNoteAttempt, onCancelUnbackedNote,
 }: ProposalViewProps) {
   const disabled = availability !== "available";
@@ -143,23 +143,22 @@ export function ProposalView({
   const hasOpenAssumptionNote = activeNote !== null && activeNote.changeID === changeID &&
     activeNote.context.kind === "proposal_feedback" && activeNote.context.revision === revision.request_revision &&
     activeNote.context.target[0] === "assumption";
-  const revealTick = activeNote !== null && !designNoteDeciding(activeNote) ? activeNote.closePromptTick : undefined;
-  const lastReveal = useRef(isReturningToDesignReading(readingKey) ? revealTick : undefined);
+  const { revealingKey } = useDesignNoteReveal();
+  const revealingAssumption = hasOpenAssumptionNote && revealingKey === activeNote.key;
   const [openDetail, setDetail] = useState<{
     kind: "request" | "answers" | "assumptions" | "checks";
     opener?: HTMLButtonElement;
-  } | undefined>(() => (hasOpenAssumptionNote && !isReturningToDesignReading(readingKey) ? { kind: "assumptions" } : undefined));
+  } | undefined>(() => (!reviewOpen && hasOpenAssumptionNote && !isReturningToDesignReading(readingKey)
+    ? { kind: "assumptions" } : undefined));
   const detail = openDetail?.kind;
   useEffect(() => {
-    if (revealTick === undefined || revealTick === lastReveal.current) return;
-    lastReveal.current = revealTick;
-    if (!hasOpenAssumptionNote) return;
-    if (reviewOpen) onToggleReview();
-    setDetail({ kind: "assumptions" });
-  }, [revealTick, hasOpenAssumptionNote, reviewOpen, onToggleReview]);
+    if (!revealingAssumption) return;
+    onCloseReview(changeID, revision.request_revision);
+    setDetail((current) => current?.kind === "assumptions" ? current : { kind: "assumptions" });
+  }, [revealingAssumption, changeID, revision.request_revision, onCloseReview]);
   const reviewOpener = useRef<HTMLButtonElement>(null);
   const showDetail = (kind: NonNullable<typeof detail>, opener: HTMLButtonElement) => {
-    if (reviewOpen) onToggleReview();
+    onCloseReview(changeID, revision.request_revision);
     setDetail({ kind, opener });
   };
   const toggleDetail = (kind: NonNullable<typeof detail>, opener: HTMLButtonElement) => {
@@ -631,8 +630,8 @@ export function ProposalView({
       return (
         <DetailPane key="review" place="rail" title="Independent review" returnTo={returnTo}
           returnFocusTo={reviewOpener.current ?? undefined}
-          sub={reviewRecordSubtitle(snapshot)} onClose={onToggleReview}>
-          <ReviewRecordContent snapshot={snapshot} onOpenLinkedQuestion={(key) => { onToggleReview(); onDecision(key); }} />
+          sub={reviewRecordSubtitle(snapshot)} onClose={() => onCloseReview(changeID, revision.request_revision)}>
+          <ReviewRecordContent snapshot={snapshot} onOpenLinkedQuestion={(key) => { onCloseReview(changeID, revision.request_revision); onDecision(key); }} />
         </DetailPane>
       );
     }
@@ -867,7 +866,6 @@ export function ProposalView({
           correction={{
             disabled,
             isOpen: (target) => rowCorrection(activeNote, changeID, version, target) !== null,
-            revealTick,
             onToggle: toggleCorrection,
             render: renderCorrectionBox,
           }}
@@ -931,7 +929,6 @@ export function ProposalView({
               qualifiers={qualifiers}
               disabled={disabled}
               isCorrectionOpen={(target) => rowCorrection(activeNote, changeID, version, target) !== null}
-              revealTick={revealTick}
               onToggleCorrection={toggleCorrection}
               renderCorrectionBox={renderCorrectionBox}
             />

@@ -8,6 +8,13 @@ import type { SelectedChangeContent } from "./workspace-route";
 // revision or navigation away closes it, so returning cannot reopen it.
 export function createReviewOpenState(onChange: () => void) {
   let opened: ChangeRevision | undefined;
+  // onCloseReview closes only the named change and revision idempotently so
+  // a stale render can neither reopen a closed pane nor close a newer revision.
+  const onCloseReview = (changeID: string, targetRevision: string) => {
+    if (opened === undefined || opened.change_id !== changeID || opened.request_revision !== targetRevision) return;
+    opened = undefined;
+    onChange();
+  };
   return {
     forSelection(address: WorkspaceAddress, selected: SelectedChangeContent | null, showBuild: boolean) {
       const change = !showBuild && address.kind === "change" && !address.discover ? address : undefined;
@@ -26,6 +33,7 @@ export function createReviewOpenState(onChange: () => void) {
           opened = opened === undefined ? { change_id: change.id, request_revision: loaded } : undefined;
           onChange();
         },
+        onCloseReview,
       };
     },
   };

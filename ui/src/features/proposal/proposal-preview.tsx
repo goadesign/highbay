@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Button, DesignDiagram, DesignMarkdown, DesignStudioHeader, FlowStepLane, Icon, Ledger, LedgerRow, LinkButton,
-  PillSwitch, returningProposalLink, RowRequestLegend, SplitPane, WorkspaceLink, WorkspaceStage,
+  PillSwitch, returningProposalLink, RowRequestLegend, SplitPane, useDesignNoteReveal, WorkspaceLink, WorkspaceStage,
 } from "../../ui";
 import { designPath, diagramChanges, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
 import type { CorrectionRow, CorrectionTarget } from "../../domain/corrections";
@@ -29,7 +29,6 @@ export function ProposalPreview({
   correction?: {
     disabled: boolean;
     isOpen: (target: CorrectionTarget) => boolean;
-    revealTick?: number;
     onToggle: (row: CorrectionRow) => void;
     render: (target: CorrectionTarget) => React.ReactNode;
   };
@@ -54,19 +53,18 @@ export function ProposalPreview({
     return undefined;
   });
   const [showUnchanged, setShowUnchanged] = useState(false);
-  const lastReveal = useRef(correction?.revealTick);
+  const { revealingKey } = useDesignNoteReveal();
   useEffect(() => {
-    const tick = correction?.revealTick;
-    if (tick === undefined || tick === lastReveal.current) return;
-    lastReveal.current = tick;
+    if (revealingKey === null) return;
     for (const item of flows) {
       const openExample = item.examples.find((entry) => correction?.isOpen(["example", item.key, entry.key]));
       if (openExample !== undefined) {
-        setPicked({ flowKey: item.key, exampleKey: openExample.key });
+        setPicked((current) => current?.flowKey === item.key && current.exampleKey === openExample.key
+          ? current : { flowKey: item.key, exampleKey: openExample.key });
         return;
       }
     }
-  }, [correction?.revealTick, flows]);
+  }, [revealingKey, flows]);
   const changed = new Set(flows.map(({ key }) => key));
   const unchanged = snapshot.flows.filter(({ key }) => !changed.has(key));
   const caseFlows = flows.filter((item) => item.examples.length > 0);
@@ -303,24 +301,22 @@ export function SavedProposalOverview({
 // with no steps has none. A title press starts the reader at that flow's
 // heading, and All flows returns to that flow's title or, when the flow is
 // gone, to the list's heading.
-export function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, revealTick, onToggleCorrection, renderCorrectionBox }: {
+export function ProposalFlows({ flows, qualifiers, disabled, isCorrectionOpen, onToggleCorrection, renderCorrectionBox }: {
   flows: StudioFlow[];
   qualifiers: ReadonlyMap<StudioFlow, string>;
   disabled: boolean;
   isCorrectionOpen: (target: CorrectionTarget) => boolean;
-  revealTick?: number;
   onToggleCorrection: (row: CorrectionRow) => void;
   renderCorrectionBox: (target: CorrectionTarget) => React.ReactNode | undefined;
 }) {
   const [flowKey, setFlowKey] = useState<string | undefined>(() =>
     flows.find((item) => item.steps.some((step) => isCorrectionOpen(["step", item.key, step.key])))?.key);
-  const lastReveal = useRef(revealTick);
+  const { revealingKey } = useDesignNoteReveal();
   useEffect(() => {
-    if (revealTick === undefined || revealTick === lastReveal.current) return;
-    lastReveal.current = revealTick;
+    if (revealingKey === null) return;
     const owner = flows.find((item) => item.steps.some((step) => isCorrectionOpen(["step", item.key, step.key])));
-    if (owner !== undefined) setFlowKey(owner.key);
-  }, [revealTick, flows]);
+    if (owner !== undefined) setFlowKey((current) => current === owner.key ? current : owner.key);
+  }, [revealingKey, flows]);
   const heading = useRef<HTMLHeadingElement>(null);
   // titles holds each listed flow's title button by flow key, because two
   // flows can render the same words ("Review · Returns" as a title, or as

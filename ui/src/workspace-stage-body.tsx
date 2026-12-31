@@ -71,6 +71,7 @@ export interface WorkspaceStageBodyProps {
   projectName: string;
   reviewOpen: boolean;
   onToggleReview: () => void;
+  onCloseReview: (changeID: string, revision: string) => void;
   mergeNotice?: ProjectMergeNotice;
   proposalArrival?: ProposalArrival;
   address: WorkspaceAddress;
@@ -192,7 +193,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     onAgreeProposal, onDeferProposal, onUpdateProposal, requestActions, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
     onSendBrief, onContinueDesign, composer, hasUnsavedRequest, planningDraftReady, requestSend, adoption,
-    reviewOpen, onToggleReview,
+    reviewOpen, onToggleReview, onCloseReview,
     serviceTitles, singleServiceKey, agents, companion, onNavigate, onReplaceNavigate, onRefresh, onRender, onUpdateBuild,
     openCopyReview,
   } = props;
@@ -892,8 +893,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           kind: "change", id: changeID, proposal: { revision: savedCard.request_revision, saved: true },
         }) : undefined}
         onDecision={(decision) => onNavigate({ kind: "change", id: changeID, proposal: { ...shownVersion, decision } }, selected)}
-        reviewOpen={reviewOpen}
-        onToggleReview={onToggleReview}
+        reviewOpen={reviewOpen} onToggleReview={onToggleReview} onCloseReview={onCloseReview}
         onAnswer={async (question, answer, nextDecision, submittedDraft) => {
           const afterAnswer: WorkspaceAddress = nextDecision === undefined
             ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };

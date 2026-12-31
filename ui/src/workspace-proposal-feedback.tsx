@@ -12,7 +12,7 @@ import { ProposalVersionNotice } from "./features/proposal/proposal-read-fallbac
 import type { ChangeCard, TeamSnapshot, WorkspaceOverview } from "./types";
 import {
   DesignNoteCloseGuard, ModalDialog, ProjectChannelAudience, Textarea,
-  useMountedDesignNoteEditor, WorkspaceReloadContext, WorkspaceWriteButton,
+  useDesignNoteReveal, useMountedDesignNoteEditor, WorkspaceReloadContext, WorkspaceWriteButton,
 } from "./ui";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
@@ -101,7 +101,7 @@ export function WorkspaceDesignNoteModal({
   });
   const textarea = useRef<HTMLTextAreaElement>(null);
   const guardSafeButton = useRef<HTMLButtonElement | null>(null);
-  const returningInlineKey = useRef<string | null>(null);
+  const { revealingKey, requestReveal, clearReveal } = useDesignNoteReveal();
   const saveNotice = designNote?.context.kind === "inspection" ? designNoteSaveNotice(designNote) : undefined;
   const mountedEditor = useMountedDesignNoteEditor(designNote?.key);
   const returnAddress = designNote?.sourceAddress !== undefined &&
@@ -109,19 +109,28 @@ export function WorkspaceDesignNoteModal({
   const open = designNote !== null &&
     (designNote.context.kind === "inspection" || (designNote.closeGuard !== undefined && mountedEditor === null));
 
+  const wasOpen = useRef(open);
   // Runs strictly after child ModalDialog's useEffect closes the top-layer
   // <dialog> (clearing background inertness) and after navigate's focusStage().
   useEffect(() => {
-    const key = returningInlineKey.current;
-    if (key === null || open) return;
-    if (designNote?.key !== key || designNote.closeGuard !== undefined) {
-      returningInlineKey.current = null;
-      return;
+    const closedNow = wasOpen.current && !open;
+    wasOpen.current = open;
+    if (open) return;
+    if (revealingKey !== null) {
+      if (designNote?.key !== revealingKey || designNote.closeGuard !== undefined ||
+          returnAddress === undefined || workspaceURL(address) !== workspaceURL(returnAddress)) {
+        clearReveal(revealingKey);
+      } else if (mountedEditor !== null) {
+        clearReveal(revealingKey);
+        mountedEditor.scrollIntoView?.({ block: "nearest" });
+        mountedEditor.focus({ preventScroll: true });
+        return;
+      }
     }
-    if (mountedEditor === null) return;
-    returningInlineKey.current = null;
-    mountedEditor.scrollIntoView?.({ block: "nearest" });
-    mountedEditor.focus({ preventScroll: true });
+    if (closedNow && mountedEditor !== null && designNote?.closeGuard !== undefined) {
+      const safeAction = mountedEditor.closest("form")?.querySelector<HTMLElement>(".row-request-actions button");
+      (safeAction ?? mountedEditor).focus({ preventScroll: true });
+    }
   });
 
   function keepEditing() {
@@ -132,11 +141,11 @@ export function WorkspaceDesignNoteModal({
       return;
     }
     if (returnAddress === undefined) return;
-    returningInlineKey.current = designNote.key;
     if (workspaceURL(returnAddress) !== workspaceURL(address)) {
       const sameChange = selected?.brief.change_id === designNote.changeID ? selected : null;
       onNavigate(returnAddress, sameChange);
     }
+    requestReveal(designNote.key);
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
@@ -159,10 +168,8 @@ export function WorkspaceDesignNoteModal({
       dismissible={!sending && !deciding}
       initialFocus={designNote?.closeGuard !== undefined ? guardSafeButton : textarea}
       returnFocusTo={() => {
-        if (mountedEditor === null) return null;
-        return companion.state.designNote?.closeGuard !== undefined
-          ? (mountedEditor.closest("form")?.querySelector<HTMLElement>(".row-request-actions button") ?? mountedEditor)
-          : mountedEditor;
+        if (mountedEditor === null || companion.state.designNote?.closeGuard !== undefined) return null;
+        return mountedEditor;
       }}
       onClose={companion.closeDesignNote}
       footer={deciding ? undefined : (

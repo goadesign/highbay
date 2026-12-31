@@ -100,10 +100,11 @@ export function createCompanionController(host: CompanionControllerHost) {
   // retiredIDsByKey tracks settled IDs whose storage removal failed so they are
   // never shown again or reused for a deliberate new send.
   const retiredIDsByKey = new Map<string, Set<string>>();
-  // noteOpenSeq and noteSendSeq isolate each open editor and send so a late
-  // retry reply can never dismiss, clear, or unset busy state for a newer note.
+  // noteOpenSeq, noteSendSeq, and notePromptSeq isolate open sessions, sends,
+  // and prompt-focus transitions monotonically across the tab's lifetime.
   let noteOpenSeq = 0;
   let noteSendSeq = 0;
+  let notePromptSeq = 0;
 
   function inMemoryPendingFor(key: string): readonly { readonly id: string; readonly words: string; readonly storedOnce: boolean }[] {
     return inMemoryPendingByKey.get(key) ?? [];
@@ -301,8 +302,8 @@ export function createCompanionController(host: CompanionControllerHost) {
       // re-reading storage/baseline; bump closePromptTick so the live textarea
       // (or Cancel when unbackedConfirm is open) is revealed and focused.
       state.designNote = current.unbackedConfirm !== undefined
-        ? { ...current, closePromptTick: (current.closePromptTick ?? 0) + 1 }
-        : { ...current, closeGuard: undefined, closePromptTick: (current.closePromptTick ?? 0) + 1 };
+        ? { ...current, closePromptTick: ++notePromptSeq }
+        : { ...current, closeGuard: undefined, closePromptTick: ++notePromptSeq };
       if (destination !== undefined) host.navigateDesignNote?.(destination);
       else host.render();
       return true;
@@ -315,7 +316,7 @@ export function createCompanionController(host: CompanionControllerHost) {
           closeGuard: { loss, pendingOpen: { changeID, subject, context, initialWords, destination } },
           pendingAttempts: pendingAttemptsFor(current.key, current.context),
           unbackedConfirm: undefined,
-          closePromptTick: (current.closePromptTick ?? 0) + 1,
+          closePromptTick: ++notePromptSeq,
         };
         host.render();
         return false;
@@ -361,7 +362,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (action === "keep") {
       state.designNote = {
         ...note, closeGuard: undefined, unbackedConfirm: undefined,
-        closePromptTick: (note.closePromptTick ?? 0) + 1,
+        closePromptTick: ++notePromptSeq,
       };
       host.render();
       return false;
@@ -372,7 +373,7 @@ export function createCompanionController(host: CompanionControllerHost) {
       if (lossExceedsShown(loss)) {
         state.designNote = {
           ...note, closeGuard: { loss }, pendingAttempts: pendingAttemptsFor(note.key, note.context),
-          unbackedConfirm: undefined, closePromptTick: (note.closePromptTick ?? 0) + 1,
+          unbackedConfirm: undefined, closePromptTick: ++notePromptSeq,
         };
         host.render();
         return false;
@@ -384,7 +385,7 @@ export function createCompanionController(host: CompanionControllerHost) {
           closeGuard: { loss, pendingOpen: note.closeGuard?.pendingOpen },
           pendingAttempts: pendingAttemptsFor(note.key, note.context),
           unbackedConfirm: undefined,
-          closePromptTick: (note.closePromptTick ?? 0) + 1,
+          closePromptTick: ++notePromptSeq,
         };
         host.render();
         return false;
@@ -593,7 +594,7 @@ export function createCompanionController(host: CompanionControllerHost) {
         if (!savePendingDesignNoteAttempt(host.draftScope, note.key, id, targetWords)) {
           state.designNote = {
             ...note, pendingAttempts: liveAttempts, unbackedConfirm: { id, words: targetWords },
-            error: null, errorHint: undefined, closePromptTick: (note.closePromptTick ?? 0) + 1,
+            error: null, errorHint: undefined, closePromptTick: ++notePromptSeq,
           };
           host.render();
           return undefined;
