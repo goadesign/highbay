@@ -7,7 +7,6 @@
 package controlplane
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -24,6 +23,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testbrowser"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -217,77 +217,14 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 	assert.True(t, facts.Milestones.SkepticTerminalAndRead, "the saved review should keep an active terminal route and a truthful read receipt")
 }
 
-// startMilestoneBrowser launches a headless Chromium-family browser and
-// returns its DevTools websocket URL; the returned stop ends the whole
-// process group. It skips through missingPageTool when no browser exists.
+// startMilestoneBrowser applies the control plane's browser requirement and
+// returns the DevTools address and a stop to run before closing the page server.
 func startMilestoneBrowser(t *testing.T) (string, func()) {
 	t.Helper()
-	executable := explicitTestBrowser(t)
+	executable := testbrowser.FindExecutable(t)
 	if executable == "" {
-		for _, candidate := range []string{
-			"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-			"/Applications/Chromium.app/Contents/MacOS/Chromium",
-			"google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
-		} {
-			if filepath.IsAbs(candidate) {
-				if _, err := os.Stat(candidate); err == nil {
-					executable = candidate
-					break
-				}
-				continue
-			}
-			if found, err := exec.LookPath(candidate); err == nil {
-				executable = found
-				break
-			}
-		}
+		missingPageTool(t, testbrowser.MissingExecutable)
 	}
-	if executable == "" {
-		missingPageTool(t, "no Chromium-family browser found; install Google Chrome or Chromium, or set HIGHBAY_TEST_BROWSER to its executable")
-	}
-	profile := t.TempDir()
-	cmd := exec.CommandContext(t.Context(), executable,
-		"--headless=new",
-		"--remote-debugging-port=0",
-		"--user-data-dir="+profile,
-		"--no-first-run",
-		"--no-default-browser-check",
-		"--disable-background-networking",
-		"--disable-component-update",
-		"--disable-extensions",
-		"--disable-sync",
-		"--mute-audio",
-		"about:blank",
-	)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	stderr, err := cmd.StderrPipe()
-	require.NoError(t, err)
-	require.NoError(t, cmd.Start())
-	devtools := make(chan string, 1)
-	go func() {
-		scanner := bufio.NewScanner(stderr)
-		for scanner.Scan() {
-			line := scanner.Text()
-			if strings.HasPrefix(line, "DevTools listening on ") {
-				devtools <- strings.TrimSpace(strings.TrimPrefix(line, "DevTools listening on "))
-				return
-			}
-		}
-	}()
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-	stop := func() {
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		<-done
-	}
-	select {
-	case url := <-devtools:
-		return url, stop
-	case err := <-done:
-		t.Fatalf("the browser exited before it listened for DevTools: %v", err)
-	case <-time.After(30 * time.Second):
-		stop()
-		t.Fatal("the browser printed no DevTools address within 30s")
-	}
-	return "", stop
+	browser := testbrowser.Start(t, executable, t.TempDir())
+	return browser.DevTools(), func() { browser.StopAndCheck(t) }
 }

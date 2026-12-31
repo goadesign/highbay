@@ -8158,8 +8158,9 @@ lost check's commands ended. The page-policy journey checks browser session
 recovery, vertical Story journeys, and layouts down to 375 pixels.
 End the name of a top-level test in `internal/project` or
 `internal/controlplane` with `InARealBrowser` to include it in this job.
-The job also runs `TestRealBrowserEndsWithItsTest`, which launches its own
-child helper. The UX scenario jobs run `TestUXScenariosInBrowser`. See
+The job also runs `TestRealBrowserEndsWithItsTest` in `internal/testbrowser`.
+It launches a child test process to check that Chrome quits when the process
+is interrupted or times out. The UX scenario jobs run `TestUXScenariosInBrowser`. See
 [the integration workflow](../.github/workflows/integration.yml).
 The architecture check (`.github/scripts/archcheck`) enforces this naming. It
 refuses any other top-level test in a file that builds only with the `browser`
