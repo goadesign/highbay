@@ -121,11 +121,14 @@ func buildMergedProjectTree(
 		}
 		desired, err := marshalPrettyMergedLayout(existing, overrides)
 		if errors.Is(err, errDiagramLayoutTooLarge) {
+			// The preview refuses before the person has reviewed or approved the
+			// result, so the message calls nothing approved. The reference has the
+			// detailed steps for merging with Git.
 			return "", "", genhighbay.MakeMergeConflict(fmt.Errorf(
-				"This result can't be merged yet: with this change's arrangements, %w. "+
-					"The branch is unchanged. Delete entries for diagrams the project no longer has from the file, commit it, "+
-					"then review the changes again. If every entry is still used, merge the approved commits with Git. "+
-					"The change then keeps its arrangements, and the project's file stays as it is.", err))
+				"With this change's arrangements, %w. The branch is unchanged. "+
+					"Delete entries for diagrams the project no longer has, commit the file, then review the changes again."+
+					"\n\nIf every entry is still used, you can merge with Git, but without this change's arrangements. "+
+					"First review the build and tests commits: open this result in Evidence & runs and choose Copy technical details.", err))
 		}
 		if err != nil {
 			return "", "", err

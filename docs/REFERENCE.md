@@ -6072,7 +6072,28 @@ that it owns the merge. A successful merge stops the workers of that build.
 | `detached_head` (`409`) | Check out the local branch that should receive the result. |
 | `dirty_worktree` (`409`) | Commit or stash the tracked changes named in the refusal. |
 | `working_copy_busy` (`409`) | Finish the other Git or Highbay operation, then retry. |
-| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If `diagram/layout.json` would be larger than 1 MiB, delete entries for diagrams the project no longer has, commit, and review the changes again. If every entry is still used, merge the approved commits with Git; Highbay then shows the change as merged, and the project's file keeps its own positions. If Highbay names an unsupported Git configuration, review it and merge the approved commits manually. If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
+| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If `diagram/layout.json` would be larger than 1 MiB, delete entries for diagrams the project no longer has, commit, and review the changes again. If every entry is still used, see [Merge with Git when the arrangement file is full](#merge-with-git-full-layout). If Highbay names an unsupported Git configuration, review it and merge the approved commits manually. If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
+
+<a id="merge-with-git-full-layout"></a>
+##### Merge with Git when the arrangement file is full
+
+If every entry in `diagram/layout.json` is still used, Highbay can't add the
+change's arrangements to it. You can merge the checked commits with Git:
+
+1. In Validate, open the result in **Evidence & runs**. If the page offers
+   **Merge last verified result**, use the link beside it, because the page
+   itself shows a later run.
+2. Choose **Copy technical details**. **Build commit** is the code. **Tests
+   commit** appears when tests were written for the change.
+3. Review those commits against the branch you want to merge into. Highbay
+   hasn't approved them for you.
+4. Check out that branch and merge the build commit, then the tests commit if
+   there is one. Highbay shows the change as merged once the branch has both.
+
+A merge with Git adds neither the change's arrangements nor the review summary
+that Highbay writes when it merges. In **Current design**, you can move boxes
+the file already lists. To save a box it doesn't list, first make room in the
+file.
 
 ##### Repository attribute rules
 

@@ -11804,6 +11804,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     line-height: 1.45;
     color: var(--muted);
   }
+  .merge-review-status {
+    white-space: pre-line;
+  }
   .verification-destination small {
     display: block;
     color: var(--faint);
@@ -149116,13 +149119,14 @@ return;
 }
 let controller = new AbortController();
 return setPreparation({ key, state: "loading" }), request("prepare_merge_review", { run_id: runID }, controller.signal).then((response) => {
-controller.signal.aborted || setPreparation(response.ok ? { key, state: "ready", review: response.result } : response.body?.name === "merge_already_recorded" ? { key, state: "recorded", message: response.message } : { key, state: "blocked", message: response.message });
+controller.signal.aborted || setPreparation(response.ok ? { key, state: "ready", review: response.result } : response.body?.name === "merge_already_recorded" ? { key, state: "recorded", message: response.message } : { key, state: "blocked", message: response.message, conflict: response.body?.name === "merge_conflict" });
 }), () => controller.abort();
 }, [attempt, key, offline, request, runID]), {
 review: runID === void 0 || offline || current?.state !== "ready" ? void 0 : current.review,
 loading: runID !== void 0 && !offline && (current === void 0 || current.state === "loading"),
 recorded: current?.state === "recorded",
 needsReload,
+conflict: !offline && !needsReload && current?.state === "blocked" && current.conflict === !0,
 message: needsReload ? reloadMessage : current?.state === "blocked" || current?.state === "recorded" ? current.message : void 0,
 refresh: () => {
 setPreparation({ key, state: "loading" }), setAttempt((value) => value + 1);
@@ -149143,6 +149147,7 @@ review,
 request,
 loading,
 message,
+evidence,
 onClose,
 onRefresh,
 onStale,
@@ -149227,7 +149232,8 @@ setFailure(void 0), setBusy(!1), setSelection(void 0);
 children: [
 loading ? /* @__PURE__ */ (0, import_jsx_runtime128.jsx)("p", { role: "status", ref: preparationStatus, tabIndex: -1, children: "Preparing the merge comparison\u2026" }) : null,
 message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime128.jsxs)(import_jsx_runtime128.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime128.jsx)("p", { role: "status", ref: preparationStatus, tabIndex: -1, children: message }),
+/* @__PURE__ */ (0, import_jsx_runtime128.jsx)("p", { className: "merge-review-status", role: "status", ref: preparationStatus, tabIndex: -1, children: message }),
+evidence,
 /* @__PURE__ */ (0, import_jsx_runtime128.jsx)(WorkspaceWriteButton, { variant: "secondary", onClick: (event) => {
 keepPaneFocus.current = document.activeElement === event.currentTarget, onRefresh();
 }, children: "Refresh comparison" })
@@ -150169,7 +150175,17 @@ document.activeElement === document.body && (reviewAction.current ?? destination
 async function applyReview(merge2) {
 merge2 === void 0 || review === void 0 || await merge2(review) === "stale" && preparation.invalidate();
 }
-let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, { approval, story_context: story } = result.review, passed = verificationPassed(result), missingCount = result.state.type === "completed" ? result.state.value.missing_required_tests.length : 0, missingTests = result.state.type !== "completed" || missingCount === 0 ? void 0 : {
+let activeTab = address.tab ?? "overview", motionKey = activeTab + (address.evidenceRunID ?? ""), verdictBase = { kind: "verdict", id: address.id, runID: result.run_id }, tryAddress = { ...verdictBase, tab: "try" }, evidenceAddress = { ...verdictBase, tab: "evidence" }, conflictEvidence = offer === void 0 || !preparation.conflict ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(
+WorkspaceLink,
+{
+variant: "accent",
+address: offer.runID === result.run_id ? evidenceAddress : { ...evidenceAddress, evidenceRunID: offer.runID },
+onNavigate: (next) => {
+setReviewPane(void 0), onNavigate(next);
+},
+children: "Open this result in Evidence & runs"
+}
+), { approval, story_context: story } = result.review, passed = verificationPassed(result), missingCount = result.state.type === "completed" ? result.state.value.missing_required_tests.length : 0, missingTests = result.state.type !== "completed" || missingCount === 0 ? void 0 : {
 label: "the ".concat(missingTestsNoun(missingCount)),
 afterRepair: !result.state.value.report.passed
 }, environment = result.state.type === "completed" ? result.state.value.environment : void 0, environmentNote = environment === "scripted-model" ? "These tests used scripted model replies. A live trial can show how the configured model responds." : environment === "sim" || environment === "simulation" || environment === "test" ? "These tests used simulated dependencies. Real dependencies can respond differently." : void 0, approvalSaved = approval.state === "recorded" || approval.state === "unverified", checksOnly = passed && story.state === "recorded" && story.checked_services.length > 0 && story.changed_flow_keys.length === 0, running = result.state.type === "running" && merged === void 0 ? result.state.value : void 0, heading = merged !== void 0 ? "Merged into ".concat(merged.branch) : preparation.recorded ? "Merge recorded" : running !== void 0 ? "Checking your build" : approvalSaved ? onMerge === void 0 ? "Approval on record" : "Approved. Merge pending." : checksOnly ? "Existing checks and tests passed" : verificationHeading(result), showTryTab = liveTrial !== void 0 || activeTab === "try", tabs = [
@@ -150474,7 +150490,7 @@ className: "verdict-decide surface-card",
 "aria-label": "Decision",
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)("p", { className: "verification-destination", ref: destination, tabIndex: -1, children: [
-preparation.loading ? /* @__PURE__ */ (0, import_jsx_runtime132.jsx)("span", { role: reviewOpener === void 0 ? "status" : void 0, children: "Preparing the merge comparison\u2026" }) : review === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime132.jsx)("span", { role: reviewOpener === void 0 ? "status" : void 0, children: destinationStatus }) : /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)(import_jsx_runtime132.Fragment, { children: [
+preparation.loading ? /* @__PURE__ */ (0, import_jsx_runtime132.jsx)("span", { role: reviewOpener === void 0 ? "status" : void 0, children: "Preparing the merge comparison\u2026" }) : review === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime132.jsx)("span", { className: "merge-review-status", role: reviewOpener === void 0 ? "status" : void 0, children: destinationStatus }) : /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)(import_jsx_runtime132.Fragment, { children: [
 onMerge === void 0 ? "Merges the earlier verified result into " : "Merges this result into ",
 /* @__PURE__ */ (0, import_jsx_runtime132.jsx)("code", { children: review.destination.branch }),
 " at ",
@@ -150503,6 +150519,7 @@ children: reviewOpener === void 0 && preparation.message !== void 0 ? "Retry com
 ] }),
 review === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)("small", { children: "Merging deploys nothing." })
 ] }),
+reviewOpener === void 0 ? conflictEvidence : null,
 preparation.recorded ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsxs)("div", { className: "verdict-decide-actions", children: [
 onMerge === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(WorkspaceWriteButton, { variant: "primary", ...mergeControl, onClick: () => void applyReview(onMerge), children: pending ? "Merging\u2026" : approvalSaved ? "Merge" : "Approve and merge" }),
 previous === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime132.jsx)(WorkspaceWriteButton, { variant: "secondary", ...mergeControl, onClick: () => setConfirmPrevious(previous), children: "Merge last verified result" })
@@ -150571,6 +150588,7 @@ review,
 request,
 loading: preparation.loading,
 message: preparation.message,
+evidence: conflictEvidence,
 opener: reviewOpener,
 onClose: closeReview,
 onRefresh: preparation.refresh,

@@ -1187,6 +1187,54 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 		assert.JSONEq(t, agreed, string(earlier.AgreedLayout), "the agreed drawing keeps its complete arrangement")
 	})
 
+	// fullProject commits an arrangement file with no room left, in which every entry is used.
+	fullProject := func(t *testing.T, f *mergeFixture) string {
+		t.Helper()
+		require.NoError(t, os.MkdirAll(filepath.Join(f.repo, "diagram"), 0o700))
+		frame := `{"containers":{"":{"x":1,"y":2}}}`
+		full := strings.Replace(frame, `""`, `"`+strings.Repeat("a", maxLayoutFileBytes-len(frame))+`"`, 1)
+		f.write(t, "diagram/layout.json", full)
+		productionBuildGit(t, f.repo, "add", "diagram/layout.json")
+		productionBuildGit(t, f.repo, "commit", "-m", "Arrange the project's diagrams")
+		return full
+	}
+	// mergeWithGit follows the refused preview: it merges the commits that
+	// Evidence & runs shows for the run. Highbay shows the build as merged only
+	// after the last one.
+	mergeWithGit := func(t *testing.T, f *mergeFixture, tests bool) {
+		t.Helper()
+		_, err := f.cp.PrepareMergeReview(f.ctx, &genhighbay.PrepareMergeReviewPayload{RunID: f.payload.RunID})
+		requireMergeRefusal(t, err, "merge_conflict", "open this result in Evidence & runs")
+		shown, err := f.cp.ReviewVerification(f.ctx, &genhighbay.ReviewVerificationPayload{RunID: f.payload.RunID})
+		require.NoError(t, err)
+		commits := []string{string(shown.CandidateCommit)}
+		written, ok := shown.TestSource.AsWrittenTests()
+		require.Equal(t, tests, ok)
+		if ok {
+			commits = append(commits, string(written.Commit))
+		}
+		for _, commit := range commits {
+			workspace, err := f.cp.GetWorkspace(f.ctx)
+			require.NoError(t, err)
+			assert.NotNil(t, workspace.OpenBuild)
+			productionBuildGit(t, f.repo, "merge", "--no-edit", commit)
+		}
+		workspace, err := f.cp.GetWorkspace(f.ctx)
+		require.NoError(t, err)
+		assert.Nil(t, workspace.OpenBuild)
+		require.Len(t, workspace.Merged, 1)
+		assert.Equal(t, f.payload.RunID, workspace.Merged[0].RunID)
+	}
+	t.Run("an approved result with written tests merges with Git once both commits are in", func(t *testing.T) {
+		f := newMergeFixture(t, "written", "")
+		_, err := f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
+			ChangeID: f.payload.ChangeID, ViewKey: "containers", ViewLayoutJSON: `{"intake":{"x":200,"y":300}}`,
+		})
+		require.NoError(t, err)
+		fullProject(t, f)
+		mergeWithGit(t, f, true)
+	})
+
 	t.Run("an earlier agreement whose file would be too large can be merged with Git", func(t *testing.T) {
 		f := newUnapprovedStudioMergeFixture(t)
 		f.writeReport(t, passingReport)
@@ -1194,23 +1242,11 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 			ChangeID: f.payload.ChangeID, ViewKey: "containers", ViewLayoutJSON: `{"intake":{"x":200,"y":300}}`,
 		})
 		require.NoError(t, err)
-		require.NoError(t, os.MkdirAll(filepath.Join(f.repo, "diagram"), 0o700))
-		frame := `{"containers":{"":{"x":1,"y":2}}}`
-		full := strings.Replace(frame, `""`, `"`+strings.Repeat("a", maxLayoutFileBytes-len(frame))+`"`, 1)
-		f.write(t, "diagram/layout.json", full)
-		productionBuildGit(t, f.repo, "add", "diagram/layout.json")
-		productionBuildGit(t, f.repo, "commit", "-m", "Arrange the project's diagrams")
+		full := fullProject(t, f)
 		proposed := proposeRevision(t, f.cp, f.payload.ChangeID, f.payload.RequestRevision, "Show the refund in the account history")
 		adoptProposal(t, f.cp, f.payload.ChangeID, proposed.ProposedRevision)
 
-		_, err = f.cp.PrepareMergeReview(f.ctx, &genhighbay.PrepareMergeReviewPayload{RunID: f.payload.RunID})
-		requireMergeRefusal(t, err, "merge_conflict", "merge the approved commits with Git")
-		productionBuildGit(t, f.repo, "merge", "--no-edit", f.payload.CandidateCommit)
-		workspace, err := f.cp.GetWorkspace(f.ctx)
-		require.NoError(t, err)
-		assert.Nil(t, workspace.OpenBuild)
-		require.Len(t, workspace.Merged, 1)
-		assert.Equal(t, f.payload.RunID, workspace.Merged[0].RunID)
+		mergeWithGit(t, f, false)
 		assert.Equal(t, full, productionBuildGit(t, f.repo, "show", "HEAD:diagram/layout.json"))
 	})
 

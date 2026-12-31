@@ -185,6 +185,17 @@ export function VerdictView({
   const verdictBase: VerdictAddress = { kind: "verdict", id: address.id, runID: result.run_id };
   const tryAddress: VerdictAddress = { ...verdictBase, tab: "try" };
   const evidenceAddress: VerdictAddress = { ...verdictBase, tab: "evidence" };
+  // The refused result can be an earlier run than the one on this page.
+  const conflictEvidence = offer === undefined || !preparation.conflict ? undefined : (
+    <WorkspaceLink variant="accent"
+      address={offer.runID === result.run_id ? evidenceAddress : { ...evidenceAddress, evidenceRunID: offer.runID }}
+      onNavigate={(next) => {
+        setReviewPane(undefined);
+        onNavigate(next);
+      }}>
+      Open this result in Evidence & runs
+    </WorkspaceLink>
+  );
 
   const { approval, story_context: story } = result.review;
   const passed = verificationPassed(result);
@@ -609,7 +620,7 @@ export function VerdictView({
                   Preparing the merge comparison…
                 </span>
               ) : review === undefined ? (
-                <span role={reviewOpener === undefined ? "status" : undefined}>{destinationStatus}</span>
+                <span className="merge-review-status" role={reviewOpener === undefined ? "status" : undefined}>{destinationStatus}</span>
               ) : (
                 <>
                   {onMerge === undefined ? "Merges the earlier verified result into " : "Merges this result into "}
@@ -635,6 +646,7 @@ export function VerdictView({
               )}
               {review === undefined ? null : <small>Merging deploys nothing.</small>}
             </p>
+            {reviewOpener === undefined ? conflictEvidence : null}
             {preparation.recorded ? null : <div className="verdict-decide-actions">
               {onMerge === undefined ? null : (
                 <WorkspaceWriteButton variant="primary" {...mergeControl} onClick={() => void applyReview(onMerge)}>
@@ -710,7 +722,7 @@ export function VerdictView({
       </StageRail>
       {offer === undefined || reviewOpener === undefined ? null : (
         <MergeReviewPane runID={offer.runID} earlier={onMerge === undefined} review={review} request={request}
-          loading={preparation.loading} message={preparation.message} opener={reviewOpener}
+          loading={preparation.loading} message={preparation.message} evidence={conflictEvidence} opener={reviewOpener}
           onClose={closeReview} onRefresh={preparation.refresh} onStale={preparation.invalidate} />
       )}
       <ModalDialog

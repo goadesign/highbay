@@ -461,6 +461,10 @@
   line-height: 1.45;
   color: var(--muted);
 }
+/* A refused comparison can put a second way forward in its own paragraph. */
+.merge-review-status {
+  white-space: pre-line;
+}
 .verification-destination small {
   display: block;
   color: var(--faint);
