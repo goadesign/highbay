@@ -212,7 +212,33 @@ func TestProjectBuildCacheNativeLifecycle(t *testing.T) {
 			assert.Equal(t, cold.Binding.Artifacts, waitCacheVerification(t, reopened, earlierID, cache, liveSuiteDigest).Binding.Artifacts)
 			assert.Equal(t, changedCold.Binding.Artifacts, waitCacheVerification(t, reopened, changedID, cache, liveSuiteDigest).Binding.Artifacts)
 			marker := filepath.Join(t.TempDir(), "candidate-started")
-			blockingSource := fmt.Sprintf("package main\nimport (\"fmt\";\"os\";\"syscall\";\"time\")\nfunc main(){pgid,err:=syscall.Getpgid(0);if err!=nil{panic(err)};if err:=os.WriteFile(%q,[]byte(fmt.Sprintf(\"%%d %%d\",os.Getpid(),pgid)),0600);err!=nil{panic(err)};time.Sleep(time.Hour)}\n", marker)
+			blockingSource := fmt.Sprintf(`package main
+
+import (
+	"fmt"
+	"os"
+	"syscall"
+	"time"
+)
+
+func main() {
+	pgid, err := syscall.Getpgid(0)
+	if err != nil {
+		panic(err)
+	}
+	marker := %q
+	pending := marker + ".pending"
+	identity := fmt.Sprintf("%%d %%d", os.Getpid(), pgid)
+	if err := os.WriteFile(pending, []byte(identity), 0o600); err != nil {
+		panic(err)
+	}
+	// The test waits for this name. Make it visible only after both IDs are written.
+	if err := os.Rename(pending, marker); err != nil {
+		panic(err)
+	}
+	time.Sleep(time.Hour)
+}
+`, marker)
 			require.NoError(t, os.WriteFile(filepath.Join(workspace, "main.go"), []byte(blockingSource), 0o600))
 			cacheGit(t, workspace, "add", "main.go")
 			cacheGit(t, workspace, "-c", "user.name=Highbay Test", "-c", "user.email=test@example.com", "commit", "-qm", "Block one native verification")
@@ -221,7 +247,10 @@ func TestProjectBuildCacheNativeLifecycle(t *testing.T) {
 			server = startSharedServerProcess(t, workspace, os.Getenv("HIGHBAY_TEST_USER_CONFIG_DIR"))
 			blocked := startCacheVerification(t, reopened, blockedPlan, cache)
 			survivor := startCacheVerification(t, reopened, plan, cache)
-			require.Eventually(t, func() bool { _, err := os.Stat(marker); return err == nil }, 30*time.Second, 10*time.Millisecond, "the actual candidate must run before cancellation")
+			require.Eventually(t, func() bool {
+				_, err := os.Stat(marker)
+				return err == nil
+			}, 30*time.Second, 10*time.Millisecond, "the candidate must publish its process identity before cancellation")
 			blockedIdentity, err := os.ReadFile(marker)
 			require.NoError(t, err)
 			blockedPID, blockedGroup := cacheFixtureProcessIDs(t, string(blockedIdentity))
