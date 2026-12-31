@@ -532,7 +532,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
           address={address}
           onNavigate={onNavigate}
           arrangement={{
-            saved: drawnLayout,
+            shown: drawnLayout,
             editing,
             onChange: editing && editor !== undefined && drawn !== undefined
               ? (changedViewKey, value) => {

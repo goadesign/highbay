@@ -723,7 +723,9 @@ still need you. If **Agree without the Skeptic’s review** is available, you ca
 choose it on the proposal. Repairs that need a Skeptic recheck still block Agreement.
 
 Use **Download SVG** to export the selected diagram from an agreed design.
-Architecture exports use the arrangement saved with that version.
+An agreed design keeps the arrangement it was agreed with. **Architecture**, its
+design documents and the exported file all show it. **Compact** places its
+boxes automatically.
 Once the project has a merged request or a committed Goa Golden
 Path design, the project header shows **Work** and **Current design** tabs.
 **Current design** opens the project's evaluated **All flows**,

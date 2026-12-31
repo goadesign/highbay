@@ -95848,7 +95848,7 @@ embedded: effectiveEmbedded,
 maximized,
 overlayOpen,
 ready
-}), caption = header === void 0 || maximized ? scope : header.caption, actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost", compact = !sequence && !arrangement?.editing && !fullDetails, fullDiagram = !effectiveEmbedded && !sequence, useArrangement = !sequence && !compact && arrangement !== void 0, captureArrangement = useArrangement ? arrangement.onChange : void 0, legend = (0, import_react22.useMemo)(
+}), caption = header === void 0 || maximized ? scope : header.caption, actionVariant = maximized ? "ghost" : header?.actionVariant ?? "ghost", compact = !sequence && !arrangement?.editing && !fullDetails, fullDiagram = !effectiveEmbedded && !sequence, positioned = !sequence && !compact && props.proposed === void 0, layoutJson = positioned ? arrangement?.shown ?? snapshot.layout_json : void 0, captureArrangement = positioned ? arrangement?.onChange : void 0, legend = (0, import_react22.useMemo)(
 () => sequence || drawnItems === null ? void 0 : diagramLegendData(drawnItems),
 [sequence, drawnItems]
 ), effectiveHighlightedKeys = (0, import_react22.useMemo)(() => {
@@ -96162,7 +96162,7 @@ caption === null ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("figcapt
 smallLabels ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(LinkButton, { variant: "text", "data-diagram-read": !0, onClick: zoomToReadLabels, children: "Zoom to read labels" }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "workspace-actions", children: [
 headerControls,
-useArrangement && arrangement.editing ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "ghost", disabled: !ready || resetting, onClick: () => void resetArrangement(), children: resetting ? "Resetting\u2026" : "Reset layout" }) : null,
+positioned && arrangement?.editing ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "ghost", disabled: !ready || resetting, onClick: () => void resetArrangement(), children: resetting ? "Resetting\u2026" : "Reset layout" }) : null,
 sequence || arrangement?.editing ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: actionVariant, onClick: () => {
 setReady(!1), setFullDetails(compact);
 }, children: compact ? "Full details" : "Compact" }),
@@ -96219,7 +96219,7 @@ selectedKey: selectedKey ?? null,
 onSelect: chooseInDiagram,
 minimumMarkedStrokeWidth: 1.5,
 onDrawnItems: sequence ? void 0 : reportDrawnItems,
-layoutJson: useArrangement ? arrangement.saved : void 0,
+layoutJson,
 onSaveLayout: captureArrangement === void 0 ? void 0 : (view, layout) => {
 captureArrangement(view, JSON.stringify(layout));
 }
@@ -150715,7 +150715,7 @@ showSource: !embedded && Object.keys(snapshot.design_docs.source_files).some((fi
 address,
 onNavigate,
 arrangement: {
-saved: drawnLayout,
+shown: drawnLayout,
 editing,
 onChange: editing && editor !== void 0 && drawn !== void 0 ? (changedViewKey, value) => {
 changedViewKey === view.view_key && editor.onChange(drawn, savedViewDigest, value);
@@ -155276,7 +155276,6 @@ children: "Sequence"
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime144.jsx)("a", { className: "walk-pane-link", href: "#walk-steps", children: "\u2191 Back to steps" })
 ] }),
-arrangement: { saved: snapshot.layout_json },
 presentation: sequence ? "sequence" : void 0,
 highlightedKeys: sequence ? void 0 : highlighted
 }

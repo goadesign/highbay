@@ -21206,7 +21206,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     viewKey: "view-core",
     showSource: true,
     selection: { key: "svc-orders", onChange: () => {} },
-    arrangement: { saved: "{}", editing: true, onChange: () => {} },
+    arrangement: { shown: "{}", editing: true, onChange: () => {} },
     address: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
     onNavigate: () => {},
   }));
@@ -37837,9 +37837,10 @@ test("the typed dependency notice explains a failed check on source and contract
 
 // A maximized diagram offers Download SVG wherever it is embedded, so each
 // place must send the agreement and view it shows and keep the server's refusal.
-test("agreed diagrams in flows and documents download from the server", async () => {
+test("agreed diagrams in flows and documents keep their arrangement and download from the server", async () => {
   const revision = "a".repeat(64);
   const file = "docs/design/pickup.md";
+  const layout = JSON.stringify({ region: { library: { x: 40, y: 60 } }, main: { desk: { x: 5, y: 5 } } });
   const participants = [{ id: "desk" }, { id: "catalog" }];
   const step = (key) => ({
     key, kind: "trigger", summary: key, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [],
@@ -37850,7 +37851,7 @@ test("agreed diagrams in flows and documents download from the server", async ()
       model: { softwareSystems: [{ id: "library", containers: participants }] },
       views: { dynamicViews: ["main", "late"].map((key) => ({ key, elements: participants })) },
     }),
-    layout_json: "{}", areas: [], decisions: [], trace_ticks: [], service_contracts: [], services_views: [],
+    layout_json: layout, areas: [], decisions: [], trace_ticks: [], service_contracts: [], services_views: [],
     system_context_views: [], landscape_views: [{ view_key: "region", title: "Library region" }],
     flows: [{
       key: "pickup", story: "Library", title: "Confirm pickup", diagram_view_key: "main",
@@ -37907,12 +37908,23 @@ test("agreed diagrams in flows and documents download from the server", async ()
       { ...address, view_key: "region", presentation: "spatial" },
       { ...address, view_key: "main", presentation: "sequence" },
     ]);
+    // The box diagram keeps the agreed positions at both sizes. Compact and the sequence place their own items.
+    const [region, sequence] = rootElement.querySelectorAll("figure");
+    const positions = (figure) => figure.querySelector(".mdl-viewer").dataset.layout;
+    assert.equal(positions(region), layout, "the document ignores the agreed arrangement");
+    assert.equal(positions(sequence), "", "a sequence took saved positions");
+    await press(region, "Maximize diagram");
+    assert.equal(positions(region), layout, "Maximize ignores the agreed arrangement");
+    await press(region, "Compact");
+    assert.equal(positions(region), "", "Compact took saved positions");
+    await press(region, "Full details");
+    assert.equal(positions(region), layout, "Full details lost the agreed arrangement");
   } finally { await cleanup(); }
 });
 
 // The agreement can be saved in another tab while this question stays open. The
 // option's drawing isn't in the agreement, so only the page can save it.
-test("an option preview on an agreed design downloads its own drawing", async () => {
+test("an option preview on an agreed design keeps its own placement and drawing", async () => {
   const option = {
     label: "Add Mailer", in_draft: false, no_structural_change: false, diagram_view_key: "option-scope",
     deltas: [{ op: "adds_container", target: "mailer", container_kind: "service" }],
@@ -37925,7 +37937,7 @@ test("an option preview on an agreed design downloads its own drawing", async ()
       return { ok: false, kind: "unprocessable", status: 422, message: "The agreed design has no such diagram." };
     },
     snapshot: {
-      subject_kind, change_id: "orders", request_revision: "a".repeat(64), layout_json: "{}",
+      subject_kind, change_id: "orders", request_revision: "a".repeat(64), layout_json: JSON.stringify({ "option-scope": { api: { x: 40, y: 60 } } }),
       model_json: JSON.stringify({
         model: { softwareSystems: [{ id: "sys", name: "Orders", containers: [{ id: "api", name: "Order API" }] }] },
         views: { containerViews: [{ key: "option-scope", softwareSystemId: "sys", elements: [{ id: "api" }] }] },
@@ -37960,6 +37972,8 @@ test("an option preview on an agreed design downloads its own drawing", async ()
     await act(async () => { rootElement.querySelector('[aria-label="Maximize diagram"]').click(); });
     assert.deepEqual(await download(), ["<svg>option scope</svg>"]);
     await rerender(props("confirmed"));
+    assert.equal(rootElement.querySelector(".mdl-viewer").dataset.layout, "",
+      "a saved arrangement of the same view moved the option's boxes");
     assert.deepEqual(await download(), ["<svg>option scope</svg>"], "agreeing keeps the option's own file");
     assert.deepEqual(requests, [], "the server is never asked for a drawing that the agreement doesn't have");
   } finally { await cleanup(); }
