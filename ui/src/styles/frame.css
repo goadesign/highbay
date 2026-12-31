@@ -12,6 +12,8 @@
 }
 
 #highbay-workspace-view > :is(.workspace-top, .change-header, .project-header-band, .recovery-banner) { flex: none; }
+/* Every stage <main> (.workspace-main, .walk-page, .inspect-page) fills the view column so the sticky collapsed Agents bar (< 1360px) sits flush at the bottom. */
+#highbay-workspace-view > main { flex: 1; }
 #highbay-workspace-view > .workspace-top { margin-inline-end: calc(-1 * (var(--workspace-dock-w) + var(--workspace-pane-w))); }
 .workspace-top { position: sticky; inset-block-start: 0; z-index: 32; background: var(--surface); }
 
@@ -445,7 +447,6 @@ button.workspace-link:disabled {
 
 /* Shared Stage Frames (DDD .hb-stage, .hb-lead, .hb-rail, .hb-label) */
 .workspace-main {
-  flex: 1;
   width: min(100%, 700px);
   margin-inline: auto;
   --stage-end-space: 72px;
