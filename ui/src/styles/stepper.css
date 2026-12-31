@@ -495,6 +495,14 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
+/* The list takes keyboard focus when a new drawing removes the focused item. */
+.decision-impact-list:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.decision-impact-list:focus:not(:focus-visible) {
+  outline: none;
+}
 .decision-impact-reason {
   margin: 0;
 }

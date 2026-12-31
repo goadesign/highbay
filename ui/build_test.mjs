@@ -26702,9 +26702,9 @@ test("Project channel and live workspace rows preserve reading and focus", async
       try {
         const option = { label: "Ask", in_draft: false, no_structural_change: false, deltas: [{ op: "adds_confirmation", target: "x", summary: "Asks first." }] };
         const left = [];
-        const show = (key, columns) => React.act(() => root.render(React.createElement("main", { key, "data-columns": columns },
+        const show = (key, columns, revision = "r1") => React.act(() => root.render(React.createElement("main", { key, "data-columns": columns },
           React.createElement("div", { className: "stage-lead" }), React.createElement(DecisionImpactRail, {
-          snapshot: { change_id: "chg-1", model_json: "{}", services_views: [], system_context_views: [], landscape_views: [], flows: [], areas: [] },
+          snapshot: { change_id: "chg-1", request_revision: revision, model_json: "{}", services_views: [], system_context_views: [], landscape_views: [], flows: [], areas: [] },
           option, decision: { key: "d", prompt: "Which?", options: [option] }, questionFlow: undefined, inSheet: false,
           previewOpen: true, onClosePreview: () => {}, onLeaveRail: () => left.push("sheet"), onNavigate: () => {}, fallback: null,
           designAddress: (design) => ({ kind: "change", id: "chg-1", proposal: { revision: "r1", design } }),
@@ -26721,6 +26721,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
         dom.window.document.activeElement?.blur();
         React.act(() => resized.at(-1)());
         assert.deepEqual(left, [], "losing room keeps the preview in place while the person works elsewhere");
+        show("docked", "2", "r2");
+        assert.deepEqual(left, [], "a new revision that needs more room does too");
         host.querySelector(".decision-rail-head button").focus();
         React.act(() => resized.at(-1)());
         assert.deepEqual(left.splice(0), ["sheet"], "losing room moves a person who is reading the preview to the sheet");
@@ -26752,10 +26754,10 @@ test("Project channel and live workspace rows preserve reading and focus", async
           { op: "adds_call", target: "orders", detail: "mailer", summary: "Sends news." },
         ],
       };
-      const show = (previewOpen) => React.act(() => root.render(React.createElement(DecisionImpactRail, {
-        key: "drawn-items", option, decision: { key: "d", prompt: "Which?", options: [option] }, questionFlow: undefined,
+      const show = (previewOpen, revision = "r1", shown = option) => React.act(() => root.render(React.createElement(DecisionImpactRail, {
+        key: "drawn-items", option: shown, decision: { key: "d", prompt: "Which?", options: [shown] }, questionFlow: undefined,
         snapshot: {
-          change_id: "chg-1", model_json: JSON.stringify({
+          change_id: "chg-1", request_revision: revision, model_json: JSON.stringify({
             model: { softwareSystems: [{ id: "sys", key: "orders", name: "Orders", containers: [
               { id: "c1", key: "api", name: "Order API", components: [{ id: "p1", key: "pricing", name: "Price rules" }] },
             ] }] },
@@ -26806,6 +26808,27 @@ test("Project channel and live workspace rows preserve reading and focus", async
       show(false);
       show(true);
       assert.equal(drawnSelection, null, "a preview that opens again starts without the earlier choice");
+      const drawn = [item("node", "api", "Element,Container"), item("node", "mailer", "Element,Container", added),
+        item("relationship", "proposed-call-1-api-mailer", "Relationship", added)];
+      const focused = () => host.querySelector(".decision-impact-list") === dom.window.document.activeElement;
+      report(drawn);
+      React.act(() => { changes()[1].focus(); changes()[1].click(); });
+      show(true);
+      assert.equal(drawnSelection, "proposed-call-1-api-mailer", "a refresh of the same revision keeps the choice");
+      assert.equal(changes()[1] === dom.window.document.activeElement, true, "and the focused change");
+      // The new revision's call has the same two ends, so the same key, and does something else.
+      const revised = { ...option, deltas: option.deltas.map((delta, index) => index === 1 ? { ...delta, summary: "Sends refunds." } : delta) };
+      show(true, "r2", revised);
+      assert.equal(drawnSelection, null, "a new revision starts without the choice made in the earlier drawing");
+      assert.deepEqual(shown(), nothing, "and claims nothing from what the earlier drawing held");
+      assert.equal(focused(), true, "focus goes to the list of changes when the focused change is gone");
+      report(drawn);
+      const outside = host.appendChild(dom.window.document.createElement("button"));
+      React.act(() => { changes()[1].focus(); outside.focus(); });
+      show(true, "r3", revised);
+      assert.equal(outside === dom.window.document.activeElement, true, "a new revision leaves focus elsewhere alone");
+      outside.remove();
+      show(true);
       report(null);
       assert.deepEqual(shown(), nothing, "a removed drawing takes its key and reasons with it");
       assert.ok(host.querySelector(".model-legend-space") !== null, "the key keeps its place while the next drawing loads");
