@@ -4237,7 +4237,7 @@ A refused save writes nothing.
 | --- | --- |
 | `conflict` (`409`) | The project moved to another commit, or `diagram/layout.json` changed, after the diagram was drawn. When another program edited the file twice during the save, the message names the file that holds the second edit. |
 | `working_copy_busy` (`409`) | A Git merge, rebase, cherry-pick or revert waits to be finished or aborted, or Highbay is updating the project folder. |
-| `unprocessable` (`422`) | `diagram/layout.json` is deleted in the project folder but still in Git, is ignored by Git, or is a link or another kind of file. Also a blank `view_key`, an invalid layout, or a server that is stopping. |
+| `unprocessable` (`422`) | `diagram/layout.json` is deleted in the project folder but still in Git, is ignored by Git, or is a link or another kind of file. Or the file with this arrangement would be larger than 1 MiB, the most Highbay can read. If it still lists diagrams that the project no longer has, delete those entries and read the snapshot again before you save again. Also a blank `view_key`, an invalid layout, or a server that is stopping. |
 
 Highbay checks the commit and the file again just before it replaces the file.
 Git does not take part in that check. If a Git command switches commits in the

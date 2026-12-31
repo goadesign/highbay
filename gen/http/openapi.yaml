@@ -7451,7 +7451,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The arrangement is invalid, or diagram/layout.json cannot hold it because the file is deleted but still tracked, ignored by Git, or not a regular file.'
+                    description: 'unprocessable: The arrangement is invalid, diagram/layout.json would become larger than Highbay can read, or the file is deleted but still tracked, ignored by Git, or not a regular file.'
                     schema:
                         $ref: '#/definitions/HighbaySaveCurrentDesignLayoutUnprocessableResponseBody'
                     examples:
