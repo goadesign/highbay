@@ -461,12 +461,28 @@
   line-height: 1.45;
   color: var(--muted);
 }
-/* A refused comparison can put a second way forward in its own paragraph. */
-.merge-review-status {
-  white-space: pre-line;
+/* When Highbay can't merge a result, trying again and merging with Git are
+   separate choices, so each has its own space. */
+.verification-destination[data-refused="true"] > .ui-link-button {
+  display: block;
+  margin-block-start: var(--s2);
 }
-
-.merge-review-evidence {
+.merge-review-status[data-refused="true"] + .ui-button {
+  margin-block-start: var(--s3);
+}
+.merge-review-manual {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+  padding-block-start: var(--s3);
+  border-block-start: 1px solid var(--border);
+}
+.merge-review-manual > p {
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.dp-body > .merge-review-manual {
   margin-block-start: var(--s4);
 }
 

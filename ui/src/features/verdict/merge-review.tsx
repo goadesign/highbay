@@ -82,7 +82,7 @@ interface MergeReviewPaneProps {
   request: WorkspaceRequest;
   loading: boolean;
   message?: string;
-  // evidence opens the refused result's own evidence, where its commits are.
+  // evidence says how to find the refused result's commits for a merge with Git.
   evidence?: React.ReactNode;
   onClose: () => void;
   onRefresh: () => void;
@@ -258,12 +258,12 @@ export function MergeReviewPane({
       {loading ? <p role="status" ref={preparationStatus} tabIndex={-1}>Preparing the merge comparison…</p> : null}
       {message === undefined ? null : (
         <>
-          <p className="merge-review-status" role="status" ref={preparationStatus} tabIndex={-1}>{message}</p>
+          <p className="merge-review-status" data-refused={evidence !== undefined || undefined} role="status" ref={preparationStatus} tabIndex={-1}>{message}</p>
           <WorkspaceWriteButton variant="secondary" onClick={(event) => {
             keepPaneFocus.current = document.activeElement === event.currentTarget;
             onRefresh();
           }}>Refresh comparison</WorkspaceWriteButton>
-          {evidence === undefined ? null : <div className="merge-review-evidence">{evidence}</div>}
+          {evidence}
         </>
       )}
       {review === undefined ? null : (

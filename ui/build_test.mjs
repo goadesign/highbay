@@ -11304,19 +11304,23 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     refusal = { name: "unavailable", message: "Could not check the merge destination." };
     await render("available", { ...earlier, branchCommit: "2".repeat(40) });
     assert.equal(evidence().length, 0, "a failed read asks for another try, not for a merge with Git");
-    refusal = { name: "merge_conflict", message: "The arrangement file is full.\n\nYou can merge with Git." };
+    refusal = { name: "merge_conflict", message: "The arrangement file is full." };
     // Under a failed headline, the link must say that it opens the earlier result that passed.
-    for (const [head, decisions, label, address] of [
-      ["3", { ...earlier, ...twoPasses }, "View the last verified result", { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence", evidenceRunID: "run-1" }],
-      ["4", { ...current, ...twoPasses }, "View this result", { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence" }],
+    for (const [head, decisions, label, status, address] of [
+      ["3", { ...earlier, ...twoPasses }, "View the last verified result", "Highbay can't merge the last verified result.", { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence", evidenceRunID: "run-1" }],
+      ["4", { ...current, ...twoPasses }, "View this result", "Highbay can't merge this result.", { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence" }],
     ]) {
       await render("available", { ...decisions, branchCommit: head.repeat(40) });
+      const card = window.document.querySelector(".verification-destination");
       assert.deepEqual(evidence().map((link) => link.closest('[aria-label="Decision"]') !== null), [true]);
+      assert.equal(card.querySelector("span").textContent, refusal.message);
       await React.act(async () => button("Retry comparison").click());
       const close = window.document.querySelector('[aria-label="Close Review changes"]');
       assert.deepEqual(evidence().map((link) => link.closest('[aria-label="Decision"]') !== null), [false],
         "the open comparison carries the link instead of the card behind it");
       assert.equal(evidence()[0].textContent, label);
+      assert.deepEqual([card.querySelector("span").textContent, window.document.querySelector(".merge-review-status").textContent],
+        [status, refusal.message], "the open comparison explains the refusal and the card only names it");
       await React.act(async () => evidence()[0].click());
       assert.deepEqual([JSON.parse(JSON.stringify(opened)), close.isConnected], [address, false],
         "the link opens the refused result and closes the comparison");

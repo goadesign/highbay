@@ -161,9 +161,14 @@ export function VerdictView({
   };
   const preparingDestination = preparation.loading && reviewOpener === undefined;
   const reload = React.useContext(WorkspaceReloadContext);
+  // The merge on offer can be for an earlier run than the one on this page.
+  const offersEarlier = offer !== undefined && offer.runID !== result.run_id;
   const destinationStatus = offline
     ? reload === undefined ? "Reconnect to check the merge destination." : "The merge destination is unavailable."
-    : preparation.message ?? "The merge destination is unavailable.";
+    // The open comparison explains the refusal, so the card only names it.
+    : preparation.conflict && reviewOpener !== undefined
+      ? offersEarlier ? "Highbay can't merge the last verified result." : "Highbay can't merge this result."
+      : preparation.message ?? "The merge destination is unavailable.";
   const previousReview = confirmPrevious?.runID === offer?.runID ? confirmPrevious : undefined;
 
   // During preparation the opener may disappear, so return to the destination text.
@@ -185,18 +190,24 @@ export function VerdictView({
   const verdictBase: VerdictAddress = { kind: "verdict", id: address.id, runID: result.run_id };
   const tryAddress: VerdictAddress = { ...verdictBase, tab: "try" };
   const evidenceAddress: VerdictAddress = { ...verdictBase, tab: "evidence" };
-  // The refused result can be an earlier run than the one on this page. The
-  // link says which, so a person never takes a failed result for a passing one.
-  const offersEarlier = offer !== undefined && offer.runID !== result.run_id;
+  // When Highbay can't merge a result, the person can still merge its commits
+  // with Git. The link says which result it opens, so a failed result is never
+  // taken for the earlier one that passed.
   const conflictEvidence = offer === undefined || !preparation.conflict ? undefined : (
-    <WorkspaceLink variant="accent"
-      address={offersEarlier ? { ...evidenceAddress, evidenceRunID: offer.runID } : evidenceAddress}
-      onNavigate={(next) => {
-        setReviewPane(undefined);
-        onNavigate(next);
-      }}>
-      {offersEarlier ? "View the last verified result" : "View this result"}
-    </WorkspaceLink>
+    <div className="merge-review-manual">
+      <p>
+        To merge with Git yourself, first review the code and tests. Open the result
+        and choose Copy technical details to find their commits.
+      </p>
+      <WorkspaceLink variant="accent"
+        address={offersEarlier ? { ...evidenceAddress, evidenceRunID: offer.runID } : evidenceAddress}
+        onNavigate={(next) => {
+          setReviewPane(undefined);
+          onNavigate(next);
+        }}>
+        {offersEarlier ? "View the last verified result" : "View this result"}
+      </WorkspaceLink>
+    </div>
   );
 
   const { approval, story_context: story } = result.review;
@@ -616,13 +627,13 @@ export function VerdictView({
             data-primary-decision={onMerge !== undefined || previous !== undefined || undefined}
             aria-label="Decision"
           >
-            <p className="verification-destination" ref={destination} tabIndex={-1}>
+            <p className="verification-destination" data-refused={preparation.conflict || undefined} ref={destination} tabIndex={-1}>
               {preparation.loading ? (
                 <span role={reviewOpener === undefined ? "status" : undefined}>
                   Preparing the merge comparison…
                 </span>
               ) : review === undefined ? (
-                <span className="merge-review-status" role={reviewOpener === undefined ? "status" : undefined}>{destinationStatus}</span>
+                <span role={reviewOpener === undefined ? "status" : undefined}>{destinationStatus}</span>
               ) : (
                 <>
                   {onMerge === undefined ? "Merges the earlier verified result into " : "Merges this result into "}

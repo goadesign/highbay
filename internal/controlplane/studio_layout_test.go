@@ -1204,7 +1204,7 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 	mergeWithGit := func(t *testing.T, f *mergeFixture, tests bool) {
 		t.Helper()
 		_, err := f.cp.PrepareMergeReview(f.ctx, &genhighbay.PrepareMergeReviewPayload{RunID: f.payload.RunID})
-		requireMergeRefusal(t, err, "merge_conflict", "Choose Copy technical details to find the commits.")
+		requireMergeRefusal(t, err, "merge_conflict", "you can merge with Git yourself")
 		shown, err := f.cp.ReviewVerification(f.ctx, &genhighbay.ReviewVerificationPayload{RunID: f.payload.RunID})
 		require.NoError(t, err)
 		commits := []string{string(shown.CandidateCommit)}
