@@ -282,6 +282,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `CopyRecoveryDialog` | On a refused explicit copy, open the exact requested text in a selected read-only field and return focus to the initiating control on close. |
 | `CopyRecoveryText` | Show the exact text the person needs to keep in an existing dialog. Focusing the read-only field selects its contents for copying. |
 | `WorkspaceReloadContext` | Keep the same reload action reachable in the workspace bar and in action dialogs once the open page's build differs from the server's. |
+| `AgreedDiagramExportContext` | Give every diagram of an agreed design the page's request for its server-rendered SVG. `DesignDiagram` requires it for agreed designs, except in an option preview, which saves the page's own drawing. |
 | `WorkspaceWriteButton` | Disable buttons that send changes when the page needs to reload. The same view can still offer controls that read saved work. |
 | `workspaceWriteAvailability` | Disable actions that send changes when the workspace needs a reload and preserve the current reconnect behavior. |
 | `canFocusCopyRecovery` | Let a pending copy refusal open its recovery field only when focus has stayed with the copy action or the page has no newer focus. |
