@@ -800,7 +800,7 @@ func (c *ControlPlane) confirm(
 			if err != nil {
 				return storedChangeCard{}, false, err
 			}
-			workspaceLayout, err = readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
+			workspaceLayout, _, err = readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
 			if err != nil {
 				return storedChangeCard{}, false, err
 			}

@@ -204,7 +204,7 @@ var operationRoles = map[string][]CallerKind{
 	"submit_design_review":      {CallerSkeptic},
 	"get_skeptic_assignment":    {CallerSkeptic},
 	"record_dissent_response":   {CallerGuide},
-	"save_diagram_layout":       {CallerUser}, "write_baseline_layout": {CallerUser},
+	"save_diagram_layout":       {CallerUser}, "save_current_design_layout": {CallerUser},
 
 	"get_revision_repository_document": {CallerUser},
 	"list_proposal_import_files":       {CallerUser},
@@ -458,7 +458,7 @@ func applyOperationPolicy(
 	e.GetSkepticAssignment = wrap("get_skeptic_assignment", e.GetSkepticAssignment)
 	e.RecordDissentResponse = wrap("record_dissent_response", e.RecordDissentResponse)
 	e.SaveDiagramLayout = wrap("save_diagram_layout", e.SaveDiagramLayout)
-	e.WriteBaselineLayout = wrap("write_baseline_layout", e.WriteBaselineLayout)
+	e.SaveCurrentDesignLayout = wrap("save_current_design_layout", e.SaveCurrentDesignLayout)
 }
 
 // filterMCPDiscovery derives each caller's catalog from the invocation policy.

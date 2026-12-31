@@ -170,7 +170,7 @@ type Endpoints struct {
 	SubmitDesignReview              goa.Endpoint
 	RecordDissentResponse           goa.Endpoint
 	SaveDiagramLayout               goa.Endpoint
-	WriteBaselineLayout             goa.Endpoint
+	SaveCurrentDesignLayout         goa.Endpoint
 	GetDesignOverview               goa.Endpoint
 	GetArchitectureOverview         goa.Endpoint
 	ReadDesignDetail                goa.Endpoint
@@ -353,7 +353,7 @@ func NewEndpoints(s Service) *Endpoints {
 		SubmitDesignReview:              NewSubmitDesignReviewEndpoint(s),
 		RecordDissentResponse:           NewRecordDissentResponseEndpoint(s),
 		SaveDiagramLayout:               NewSaveDiagramLayoutEndpoint(s),
-		WriteBaselineLayout:             NewWriteBaselineLayoutEndpoint(s),
+		SaveCurrentDesignLayout:         NewSaveCurrentDesignLayoutEndpoint(s),
 		GetDesignOverview:               NewGetDesignOverviewEndpoint(s),
 		GetArchitectureOverview:         NewGetArchitectureOverviewEndpoint(s),
 		ReadDesignDetail:                NewReadDesignDetailEndpoint(s),
@@ -526,7 +526,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.SubmitDesignReview = m(e.SubmitDesignReview)
 	e.RecordDissentResponse = m(e.RecordDissentResponse)
 	e.SaveDiagramLayout = m(e.SaveDiagramLayout)
-	e.WriteBaselineLayout = m(e.WriteBaselineLayout)
+	e.SaveCurrentDesignLayout = m(e.SaveCurrentDesignLayout)
 	e.GetDesignOverview = m(e.GetDesignOverview)
 	e.GetArchitectureOverview = m(e.GetArchitectureOverview)
 	e.ReadDesignDetail = m(e.ReadDesignDetail)
@@ -1913,11 +1913,12 @@ func NewSaveDiagramLayoutEndpoint(s Service) goa.Endpoint {
 	}
 }
 
-// NewWriteBaselineLayoutEndpoint returns an endpoint function that calls the
-// method "write_baseline_layout" of service "highbay".
-func NewWriteBaselineLayoutEndpoint(s Service) goa.Endpoint {
+// NewSaveCurrentDesignLayoutEndpoint returns an endpoint function that calls
+// the method "save_current_design_layout" of service "highbay".
+func NewSaveCurrentDesignLayoutEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		return s.WriteBaselineLayout(ctx)
+		p := req.(*SaveCurrentDesignLayoutPayload)
+		return s.SaveCurrentDesignLayout(ctx, p)
 	}
 }
 

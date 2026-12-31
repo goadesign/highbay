@@ -636,9 +636,9 @@ type Client struct {
 	// save_diagram_layout endpoint.
 	SaveDiagramLayoutDoer goahttp.Doer
 
-	// WriteBaselineLayout Doer is the HTTP client used to make requests to the
-	// write_baseline_layout endpoint.
-	WriteBaselineLayoutDoer goahttp.Doer
+	// SaveCurrentDesignLayout Doer is the HTTP client used to make requests to the
+	// save_current_design_layout endpoint.
+	SaveCurrentDesignLayoutDoer goahttp.Doer
 
 	// SubmitDesignChangeRequest Doer is the HTTP client used to make requests to
 	// the submit_design_change_request endpoint.
@@ -865,7 +865,7 @@ func NewClient(
 		SubmitDesignReviewDoer:              doer,
 		RecordDissentResponseDoer:           doer,
 		SaveDiagramLayoutDoer:               doer,
-		WriteBaselineLayoutDoer:             doer,
+		SaveCurrentDesignLayoutDoer:         doer,
 		SubmitDesignChangeRequestDoer:       doer,
 		SubmitDesignUpdateDoer:              doer,
 		OpenDesignDocumentDoer:              doer,
@@ -4342,20 +4342,25 @@ func (c *Client) SaveDiagramLayout() goa.Endpoint {
 	}
 }
 
-// WriteBaselineLayout returns an endpoint that makes HTTP requests to the
-// highbay service write_baseline_layout server.
-func (c *Client) WriteBaselineLayout() goa.Endpoint {
+// SaveCurrentDesignLayout returns an endpoint that makes HTTP requests to the
+// highbay service save_current_design_layout server.
+func (c *Client) SaveCurrentDesignLayout() goa.Endpoint {
 	var (
-		decodeResponse = DecodeWriteBaselineLayoutResponse(c.decoder, c.RestoreResponseBody)
+		encodeRequest  = EncodeSaveCurrentDesignLayoutRequest(c.encoder)
+		decodeResponse = DecodeSaveCurrentDesignLayoutResponse(c.decoder, c.RestoreResponseBody)
 	)
 	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildWriteBaselineLayoutRequest(ctx, v)
+		req, err := c.BuildSaveCurrentDesignLayoutRequest(ctx, v)
 		if err != nil {
 			return nil, err
 		}
-		resp, err := c.WriteBaselineLayoutDoer.Do(req)
+		err = encodeRequest(req, v)
 		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "write_baseline_layout", err)
+			return nil, err
+		}
+		resp, err := c.SaveCurrentDesignLayoutDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "save_current_design_layout", err)
 		}
 		return decodeResponse(resp)
 	}

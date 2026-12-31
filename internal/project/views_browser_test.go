@@ -10,6 +10,7 @@ package project
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -1044,6 +1045,10 @@ func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 		}
 		w.Header().Del("Content-Length")
 		body["model_json"] = modelJSON
+		// Highbay draws only a committed design. It names the commit and the saved
+		// layout file, here a missing one, whose digest is that of no bytes.
+		body["head_commit"] = json.RawMessage(`"` + strings.Repeat("a", 40) + `"`)
+		body["layout_digest"] = json.RawMessage(fmt.Sprintf(`"%x"`, sha256.Sum256(nil)))
 		body["services_views"] = json.RawMessage(`[{"view_key":"services","title":"Services"}]`)
 		body["system_context_views"] = json.RawMessage(`[{"view_key":"context"}]`)
 		body["landscape_views"] = json.RawMessage(`[{"view_key":"landscape","title":"Order landscape"}]`)

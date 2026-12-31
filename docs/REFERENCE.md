@@ -1387,7 +1387,7 @@ all act for that owner.
 | [`answer_decisions`](#answer_decisions) | ✓ | | | | | | HTTP |
 | [`submit_design_review`](#submit_design_review) | | | ✓ | | | | MCP tool and HTTP |
 | [`save_diagram_layout`](#save_diagram_layout) | ✓ | | | | | | HTTP |
-| [`write_baseline_layout`](#write_baseline_layout) | ✓ | | | | | | HTTP |
+| [`save_current_design_layout`](#save_current_design_layout) | ✓ | | | | | | HTTP |
 | [`refresh_story`](#refresh_story) | | ✓ | | | | | MCP tool and HTTP |
 | [`refresh_drawing_review`](#refresh_drawing_review) | | ✓ | | | | | MCP tool and HTTP |
 | [`get_story_refresh`](#get_story_refresh) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
@@ -1489,7 +1489,8 @@ Open terminal connections follow their normal server and terminal lifetimes.
 Reload to send changes with the serving build. The workspace bar and the open
 action dialog offer Reload while the page has confirmed the build changed.
 The reload confirmation lists selected files to attach again and offers to copy
-text only when the browser cannot restore that exact draft.
+text only when the browser cannot restore that exact draft. It also says when
+reloading loses a diagram arrangement that the browser couldn't store.
 If the browser could not save a submission key, choose **Check saved request**
 in the same tab before reloading. Highbay uses that key to read the outcome.
 The page compares its script digest with session replies and pauses changes
@@ -3726,7 +3727,8 @@ source files, and step-through data.
 | `service_contracts` | Per service: transports, Areas, owned state, methods, agents and agent tools, Pulse events and jobs, the client packages it uses, and its `docs/design/<svc>.md`. |
 | `new_service_code` | The implementation and command locations a proposal reserves for new source. An adopted command also has an `adopted_command_file_count` for its eligible committed files. |
 | `pulse_streams`, `pulse_pools` | The declared Pulse streams and worker pools. |
-| `model_json`, `layout_json`, `baseline_layout_dirty` | The evaluated C4 model with this revision's views, the arrangement Highbay saved with an agreement or the current arrangement on an editable view, and whether repository HEAD has unwritten layout changes. See [`save_diagram_layout`](#save_diagram_layout). |
+| `model_json`, `layout_json` | The evaluated C4 model with this revision's views, and the arrangement Highbay saved with an agreement or the current arrangement on an editable view. See [`save_diagram_layout`](#save_diagram_layout). |
+| `layout_digest`, `view_layout_digests` | On the current design with a commit: the version of `diagram/layout.json` these diagrams were drawn from, and a digest of each arrangement saved in it, by view key. A view without a saved arrangement is not listed. [`save_current_design_layout`](#save_current_design_layout) takes the first. The page compares the second to tell whether one diagram changed. |
 | `system_context_views`, `landscape_views`, `services_views` | Separate arrays of authored Context, Landscape, and Container views in Model order, with each view's exact key and optional authored title. Landscape views are listed when they show a software system with a service container. Each array is empty when no view qualifies. |
 | `proposal_view_key` | The Model viewer key for the part of the model reached by this proposal, when known. |
 | `proposal_architecture` | For the owner reviewing the first proposal on an authorized Goa commit, the original and proposed coverage from drawn elements and directed connections across the authored views of each owning system. Includes the relevant proposed view keys and the result of comparing the committed imports. `inherited_imports` reports `checked` with an occurrence count or `unavailable` when the comparison could not finish. |
@@ -4189,18 +4191,20 @@ A finding of another kind returns `unprocessable` (`422`).
 
 #### `save_diagram_layout`
 
-`POST /studio/layout`, the user only. **Input:** `change_id?`, `view_key`,
+`POST /studio/layout`, the user only. **Input:** `change_id`, `view_key`,
 `view_layout_json` (the layout of one C4 view: element positions, relationship
 bend points and deleted-route flags, at most 1 MiB). **Output:**
-`SaveDiagramLayoutResult` (`layout_json`, `baseline_layout_dirty`).
+`SaveDiagramLayoutResult` (`layout_json`).
 
-Dragging on **System (C4)**. With `change_id`, the layout replaces that view's
-layout on the card; merging the change commits it (see
-[`merge_change`](#merge_change)). Without `change_id`, it goes to the
-project's baseline layout in the state folder, and `baseline_layout_dirty`
-becomes `true` until [`write_baseline_layout`](#write_baseline_layout) writes
-it. `layout_json` is the repository's `diagram/layout.json` with the saved
-layouts merged in, view by view and element by element.
+Saves the arrangement of a proposal's diagram. The browser has no control for
+this. Call it from an HTTP client, in the user's session. **Save layout** in
+the browser arranges the current design instead and calls
+[`save_current_design_layout`](#save_current_design_layout).
+
+The layout replaces that view's layout on the card; merging the change commits
+it (see [`merge_change`](#merge_change)). `layout_json` is the repository's
+`diagram/layout.json` with the card's layouts merged in, view by view and
+element by element.
 
 | Refusal | When |
 | --- | --- |
@@ -4208,20 +4212,49 @@ layouts merged in, view by view and element by element.
 | `forbidden` (`403`) | The card belongs to another owner. |
 | `unprocessable` (`422`) | A blank `view_key`, or a layout that is not a JSON object of finite coordinates, bend-point lists and boolean deleted flags (`invalid view_layout_json for view "<view>": …`). |
 
-#### `write_baseline_layout`
+#### `save_current_design_layout`
 
-`POST /studio/layout/write`, the user only. **Input:** none. **Output:**
-`WriteBaselineLayoutResult` (`path`: `diagram/layout.json`,
-`baseline_layout_dirty: false`).
+`POST /studio/layout/current`, the user only. **Input:** `head_commit` and
+`layout_digest` from the snapshot whose diagram the person arranged,
+`view_key`, and `view_layout_json` as in
+[`save_diagram_layout`](#save_diagram_layout). **Output:**
+`SaveCurrentDesignLayoutResult` (`view_layout_digest`: the digest of this
+view's arrangement in the file, as a snapshot lists it).
 
-Writes the saved baseline layout, merged with the current file, into `diagram/layout.json` in
-the project folder and clears the saved baseline. It does not commit: the
-user commits the file.
+Saves the arrangement of a diagram of the project's current design. **Save
+layout** under **Current design** calls it. To arrange a proposal's diagram, use
+[`save_diagram_layout`](#save_diagram_layout).
+
+Replaces the view's whole arrangement in `diagram/layout.json` in the project
+folder. Send everything the viewer's `onSaveLayout` hands over: a call it draws
+straight has no entry, so an earlier bend of that call is removed. Entries for
+elements the view no longer has are removed too. Arrangements of other views
+stay as they are. The file can already have uncommitted changes when the snapshot showed
+them, so a person can save again without committing first. Other changed files
+do not matter. Highbay does not commit: the user commits the file.
+
+When a save is refused because another program changed `diagram/layout.json`,
+the file has that program's version, or is gone if the program deleted it. If
+the program changed the file more than once during the save, the `conflict` can
+name a second file with another version. Either file can have the newer one, so
+compare them before you save again. One `conflict` says that Highbay could not
+put the other version back. In that case, `diagram/layout.json` has your
+arrangement, and the named file has the other version.
 
 | Refusal | When |
 | --- | --- |
-| `dirty_worktree` (`409`) | The project has tracked changes (`Commit or stash these tracked changes …`), or `diagram/layout.json` is untracked, changed or missing (`diagram/layout.json has uncommitted, untracked, or ignored working-tree changes; commit, stash, or remove it before writing baseline layout`). |
-| `unprocessable` (`422`) | No layout change waits (`no unwritten baseline diagram layout changes exist`), Highbay is updating the project folder, or the server is stopping. |
+| `conflict` (`409`) | The project moved to another commit, or `diagram/layout.json` changed, after the diagram was drawn. When another program changed the file more than once during the save, one version can end up in a separate file, usually `diagram/layout.json.conflict-<id>`. The message names it, and the file stays there until you remove it. |
+| `working_copy_busy` (`409`) | A Git merge, rebase, cherry-pick or revert waits to be finished or aborted, or Highbay is updating the project folder. |
+| `unprocessable` (`422`) | `diagram/layout.json` is deleted in the project folder but still in Git, is ignored by Git, or is a link or another kind of file. Or the file with this arrangement would be larger than 1 MiB, the most Highbay can read. If it still lists diagrams that the project no longer has, delete those entries and read the snapshot again before you save again. Also a blank `view_key`, an invalid layout, or a server that is stopping. |
+
+Highbay checks the commit and the file again just before it replaces the file.
+Git does not take part in that check. If a Git command switches commits in the
+moment between the last check and the replacement, the saved arrangement is an
+uncommitted change on the new commit.
+
+If the disk fails right after the replacement, the save also answers
+`unprocessable`, although the file already has the arrangement. Read the
+snapshot again before you save again.
 
 ### The Story
 

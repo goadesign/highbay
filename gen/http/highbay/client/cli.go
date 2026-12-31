@@ -5832,7 +5832,10 @@ func BuildSaveDiagramLayoutPayload(highbaySaveDiagramLayoutBody *string) (*highb
 		}
 		err = json.Unmarshal([]byte(*highbaySaveDiagramLayoutBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"change_id\": \"Voluptas quod quis laborum praesentium repellat qui.\",\n      \"view_key\": \"o\",\n      \"view_layout_json\": \"ldl\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"change_id\": \"x99\",\n      \"view_key\": \"o\",\n      \"view_layout_json\": \"ldl\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
 		}
 		if utf8.RuneCountInString(body.ViewKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_key", body.ViewKey, utf8.RuneCountInString(body.ViewKey), 1, true))
@@ -5849,6 +5852,44 @@ func BuildSaveDiagramLayoutPayload(highbaySaveDiagramLayoutBody *string) (*highb
 	}
 	v := &highbay.SaveDiagramLayoutPayload{
 		ChangeID:       body.ChangeID,
+		ViewKey:        body.ViewKey,
+		ViewLayoutJSON: body.ViewLayoutJSON,
+	}
+
+	return v, nil
+}
+
+// BuildSaveCurrentDesignLayoutPayload builds the payload for the highbay
+// save_current_design_layout endpoint from CLI flags.
+func BuildSaveCurrentDesignLayoutPayload(highbaySaveCurrentDesignLayoutBody *string) (*highbay.SaveCurrentDesignLayoutPayload, error) {
+	var err error
+	var body SaveCurrentDesignLayoutRequestBody
+	{
+		if highbaySaveCurrentDesignLayoutBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbaySaveCurrentDesignLayoutBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"head_commit\": \"5774a94cd50f91930cbc7e8babc05b24303346c9\",\n      \"layout_digest\": \"75ba47d7188a71b57879608224cd92e662214ee0f43f7521354dc86c2cb902dd\",\n      \"view_key\": \"e\",\n      \"view_layout_json\": \"wdq\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.layout_digest", body.LayoutDigest, "^[0-9a-f]{64}$"))
+		if utf8.RuneCountInString(body.ViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_key", body.ViewKey, utf8.RuneCountInString(body.ViewKey), 1, true))
+		}
+		if utf8.RuneCountInString(body.ViewLayoutJSON) < 2 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_layout_json", body.ViewLayoutJSON, utf8.RuneCountInString(body.ViewLayoutJSON), 2, true))
+		}
+		if utf8.RuneCountInString(body.ViewLayoutJSON) > 1048576 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.view_layout_json", body.ViewLayoutJSON, utf8.RuneCountInString(body.ViewLayoutJSON), 1048576, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.SaveCurrentDesignLayoutPayload{
+		HeadCommit:     highbay.RepositoryCommit(body.HeadCommit),
+		LayoutDigest:   body.LayoutDigest,
 		ViewKey:        body.ViewKey,
 		ViewLayoutJSON: body.ViewLayoutJSON,
 	}

@@ -116,7 +116,6 @@ func buildStudioSnapshotFromEval(
 	stale bool,
 	extraDiags []*genhighbay.StudioDesignDiagnostic,
 	layoutJSON string,
-	baselineDirty bool,
 	skepticStatus string,
 	skepticFindings []*genhighbay.SkepticFinding,
 	decisionAnswers []*genhighbay.DecisionAnswerState,
@@ -124,32 +123,31 @@ func buildStudioSnapshotFromEval(
 	fallbackDocs *genhighbay.StudioDesignDocs,
 ) *genhighbay.StudioSnapshot {
 	res := &genhighbay.StudioSnapshot{
-		SubjectKind:         subjectKind,
-		BasedOn:             []*genhighbay.EarlierRequest{},
-		AgreedPredecessors:  []*genhighbay.BuildAgreement{},
-		HeadVerified:        false,
-		RefreshState:        refreshState,
-		Stale:               stale,
-		Diagnostics:         []*genhighbay.StudioDesignDiagnostic{},
-		ModelJSON:           "",
-		LayoutJSON:          cmp.Or(layoutJSON, "{}"),
-		BaselineLayoutDirty: baselineDirty,
-		Areas:               []*genhighbay.StudioArea{},
-		Flows:               []*genhighbay.StudioFlow{},
-		Decisions:           []*genhighbay.RevisionDecision{},
-		DecisionRemovals:    []*genhighbay.DecisionRemoval{},
-		DecisionAnswers:     nonNilSlice(cloneDecisionAnswers(decisionAnswers)),
-		SkepticStatus:       cmp.Or(skepticStatus, skepticStatusDidNotRun),
-		SkepticFindings:     nonNilSlice(cloneSkepticFindings(skepticFindings)),
-		DefectsToRecheck:    []string{},
-		TraceTicks:          []*genhighbay.TraceTick{},
-		ServiceContracts:    []*genhighbay.StudioServiceContract{},
-		NewServiceCode:      []*genhighbay.ServicePlacement{},
-		PulseStreams:        []*genhighbay.StudioPulseStream{},
-		PulsePools:          []*genhighbay.StudioPulsePool{},
-		DesignDocs:          emptyStudioDesignDocs(),
-		ComparedWith:        "none",
-		Changes:             []*genhighbay.StudioChange{},
+		SubjectKind:        subjectKind,
+		BasedOn:            []*genhighbay.EarlierRequest{},
+		AgreedPredecessors: []*genhighbay.BuildAgreement{},
+		HeadVerified:       false,
+		RefreshState:       refreshState,
+		Stale:              stale,
+		Diagnostics:        []*genhighbay.StudioDesignDiagnostic{},
+		ModelJSON:          "",
+		LayoutJSON:         cmp.Or(layoutJSON, "{}"),
+		Areas:              []*genhighbay.StudioArea{},
+		Flows:              []*genhighbay.StudioFlow{},
+		Decisions:          []*genhighbay.RevisionDecision{},
+		DecisionRemovals:   []*genhighbay.DecisionRemoval{},
+		DecisionAnswers:    nonNilSlice(cloneDecisionAnswers(decisionAnswers)),
+		SkepticStatus:      cmp.Or(skepticStatus, skepticStatusDidNotRun),
+		SkepticFindings:    nonNilSlice(cloneSkepticFindings(skepticFindings)),
+		DefectsToRecheck:   []string{},
+		TraceTicks:         []*genhighbay.TraceTick{},
+		ServiceContracts:   []*genhighbay.StudioServiceContract{},
+		NewServiceCode:     []*genhighbay.ServicePlacement{},
+		PulseStreams:       []*genhighbay.StudioPulseStream{},
+		PulsePools:         []*genhighbay.StudioPulsePool{},
+		DesignDocs:         emptyStudioDesignDocs(),
+		ComparedWith:       "none",
+		Changes:            []*genhighbay.StudioChange{},
 	}
 	if fallbackDocs != nil {
 		res.DesignDocs = fallbackDocs
@@ -258,7 +256,7 @@ func derefStr(p *string) string {
 }
 
 // studioRepositoryHeadSnapshot reads and evaluates committed repository HEAD
-// (when present) and overlays any unwritten baseline_layout.json entries.
+// (when present) with the project folder's diagram layout.
 // At first use the design runs only on a checkout a saved request's Start
 // covers (headDesignRuns); before that the snapshot keeps the committed source
 // and documents and reports awaiting_start.
@@ -270,23 +268,13 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	c.initGate.RLock()
 	defer c.initGate.RUnlock()
 
-	baselineMap, err := c.loadBaselineLayoutMap()
-	if err != nil {
-		return nil, err
-	}
-	baselineDirty := len(baselineMap) > 0
-
 	if c.initPhase.Load() != nil {
 		if expectedHEAD != nil {
 			return nil, genhighbay.MakeConflict(errors.New("repository design is being initialized; reopen the design overview"))
 		}
-		layoutStr, err := marshalMergedLayout(nil, baselineMap)
-		if err != nil {
-			return nil, err
-		}
 		return &studioDesign{snapshot: buildStudioSnapshotFromEval(
 			"repository_head", nil, storyRefreshStateNone, false, nil,
-			layoutStr, baselineDirty, skepticStatusDidNotRun, nil, nil, nil, nil,
+			"{}", skepticStatusDidNotRun, nil, nil, nil, nil,
 		)}, nil
 	}
 
@@ -298,11 +286,15 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	if expectedHEAD != nil && commit != *expectedHEAD {
 		return nil, genhighbay.MakeConflict(errors.New("repository HEAD changed; reopen the design overview"))
 	}
-	committedLayout, err := readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
+	layout, layoutDigest, err := readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
 	if err != nil {
 		return nil, err
 	}
-	layoutJSON, err := marshalMergedLayout(committedLayout, baselineMap)
+	layoutJSON, err := marshalMergedLayout(layout, nil)
+	if err != nil {
+		return nil, err
+	}
+	viewDigests, err := viewLayoutDigests(layout)
 	if err != nil {
 		return nil, err
 	}
@@ -310,7 +302,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	if commit == "" {
 		return &studioDesign{snapshot: buildStudioSnapshotFromEval(
 			"repository_head", nil, storyRefreshStateNone, false, nil,
-			layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, nil, nil,
+			layoutJSON, skepticStatusDidNotRun, nil, nil, nil, nil,
 		)}, nil
 	}
 
@@ -328,9 +320,11 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		res := buildStudioSnapshotFromEval(
 			"repository_head", nil, storyRefreshStateFailed, false,
 			[]*genhighbay.StudioDesignDiagnostic{committedStudioDiagnostic(err)},
-			layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, nil, nil,
+			layoutJSON, skepticStatusDidNotRun, nil, nil, nil, nil,
 		)
 		res.HeadCommit = &commit
+		res.LayoutDigest = &layoutDigest
+		res.ViewLayoutDigests = viewDigests
 		res.HeadVerified = headVerified
 		res.RepositoryDocuments = repositoryDocs
 		return &studioDesign{snapshot: res}, nil
@@ -399,9 +393,11 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	fallbackDocs := studioDesignDocsFromAuthored(authored, sysEval)
 	res := buildStudioSnapshotFromEval(
 		"repository_head", sysEval, refreshState, false, extraDiags,
-		layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, nil, fallbackDocs,
+		layoutJSON, skepticStatusDidNotRun, nil, nil, nil, fallbackDocs,
 	)
 	res.HeadCommit = &commit
+	res.LayoutDigest = &layoutDigest
+	res.ViewLayoutDigests = viewDigests
 	res.HeadVerified = headVerified
 	res.RepositoryDocuments = repositoryDocs
 	res.DependencyFloorBlock = floorBlock
@@ -584,7 +580,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			if err != nil {
 				return "", err
 			}
-			committedLayout, err = readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
+			committedLayout, _, err = readProjectDiagramLayout(ctx, wsDir, wsDev, wsIno, repo, prefix, commit)
 			if err != nil {
 				return "", err
 			}
@@ -634,7 +630,6 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		stale,
 		extraDiags,
 		"",
-		false,
 		skepticStatus,
 		targetRev.skepticFindings,
 		decisionAnswers,

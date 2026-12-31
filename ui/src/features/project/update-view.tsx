@@ -194,10 +194,15 @@ export interface ReloadDraft {
   words: string;
   files: string[];
   checkRequest: boolean;
+  // arrangement is true while the browser couldn't store how the person
+  // arranged a diagram, so only this tab holds it.
+  arrangement: boolean;
 }
 
-// ReloadDraftDialog keeps at-risk words available for copying and reminds
-// the person which selected files to attach when the new page opens.
+// ReloadDraftDialog keeps at-risk words available for copying, reminds the
+// person which selected files to attach when the new page opens, and says when
+// reloading loses a diagram arrangement. A page that needs reloading can't
+// save the arrangement, so the dialog doesn't tell the person to.
 export function ReloadDraftDialog({ draft, onClose, onReload }: {
   draft: ReloadDraft;
   onClose: () => void;
@@ -209,9 +214,11 @@ export function ReloadDraftDialog({ draft, onClose, onReload }: {
     draft.checkRequest ? "Check whether Highbay saved your last request before you reload." : "",
     draft.words === "" ? "" : "Copy the selected text before reloading.",
     draft.files.length === 0 ? "" : "Attach these files again before sending.",
+    draft.arrangement ? "Your latest diagram arrangement is only kept in this tab. Reloading loses it." : "",
   ].filter(Boolean).join(" ");
   const title = draft.files.length > 0 ? "Reload with selected files?"
-    : draft.checkRequest ? "Reload before checking your request?" : "Reload with unsent text?";
+    : draft.checkRequest ? "Reload before checking your request?"
+    : draft.words !== "" ? "Reload with unsent text?" : "Reload and lose the diagram arrangement?";
 
   async function copyDraft(opener: HTMLButtonElement) {
     const previousFocus = opener.ownerDocument.activeElement;

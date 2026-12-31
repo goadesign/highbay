@@ -569,7 +569,7 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 	require.True(t, ok)
 	unEvalTarget := storedRevision{card: unEvalRec.card}
 	unEvalSnap := buildStudioSnapshotFromEval(
-		"proposal", nil, storyRefreshStateNone, false, nil, "{}", false,
+		"proposal", nil, storyRefreshStateNone, false, nil, "{}",
 		skepticStatusDidNotRun, nil, nil, nil, nil,
 	)
 	cp1.mu.RLock()
@@ -591,7 +591,7 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 		systemEval: day2Eval,
 	}
 	missingCommitSnap := buildStudioSnapshotFromEval(
-		"proposal", day2Eval, day2Eval.Outcome, false, nil, "{}", false,
+		"proposal", day2Eval, day2Eval.Outcome, false, nil, "{}",
 		skepticStatusDidNotRun, nil, nil, nil, nil,
 	)
 	cp1.mu.RLock()

@@ -14,7 +14,7 @@ import type { TeamMessage, TeamRoleState } from "../../types";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
 import {
   Button, Icon, LinkButton, Popover, ProjectChannelAudience, RoleAvatar, Select, Textarea, WorkspaceReloadContext,
-  WorkspaceWriteButton, renderMessageMarkdown, type SelectOption,
+  WorkspaceWriteButton, isBehindDialog, renderMessageMarkdown, type SelectOption,
 } from "../../ui";
 
 // DeliveryStartAction starts the addressed role and keeps feedback with the sent message.
@@ -323,7 +323,7 @@ export function QuickMessagePopover({
     if (!open) return;
     inputRef.current?.focus({ preventScroll: true });
     const onEscape = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== "Escape") return;
+      if (event.defaultPrevented || event.key !== "Escape" || isBehindDialog(inputRef.current)) return;
       if (document.querySelector("[data-radix-popper-content-wrapper]") !== null) return;
       event.preventDefault();
       onCloseRef.current();

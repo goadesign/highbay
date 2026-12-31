@@ -93,16 +93,12 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 	assert.Empty(t, savedCard.SkepticFindings)
 
 	savedLayout, err := cp.SaveDiagramLayout(user, &genhighbay.SaveDiagramLayoutPayload{
-		ChangeID:       &card.ChangeID,
+		ChangeID:       card.ChangeID,
 		ViewKey:        "containers",
 		ViewLayoutJSON: `{"intake":{"x":120,"y":240}}`,
 	})
 	require.NoError(t, err)
 	assert.Contains(t, savedLayout.LayoutJSON, `"containers"`)
-
-	_, err = cp.WriteBaselineLayout(user)
-	require.ErrorAs(t, err, &svcErr)
-	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
 
 	// 5. Staged optional fields on existing live handlers refuse without side effects.
 	svcKey := "correlator"

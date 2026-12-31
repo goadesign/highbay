@@ -171,7 +171,7 @@ var WorkspaceAttention = Type("WorkspaceAttention", func() {
 var CurrentDesignSource = Type("CurrentDesignSource", func() {
 	Description("The committed source, local diagram layout and verification state displayed in Current design.")
 	Attribute("commit", RepositoryCommit, "Commit that supplies the project's authored design and documents.")
-	Attribute("layout_version", String, "Version of the project's working-tree diagram layout and any saved overlay.")
+	Attribute("layout_version", String, "Changes when the project's diagram/layout.json may have changed. It tells the page to read Current design again and does not identify the file's content.")
 	Attribute("verified", Boolean, "Whether passing verification or a saved approval covers the design commit.")
 	Required("commit", "layout_version", "verified")
 })

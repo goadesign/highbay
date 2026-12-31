@@ -1,6 +1,6 @@
 // The workspace asks the mounted editors what their draft stores can restore.
 import type { WorkspaceAddress } from "./domain/journey";
-import { readAddressedProposalAnswer, type StoredProposalAnswer } from "./domain/proposal-answer-storage";
+import { hasUnsentProposalDraft, readAddressedProposalAnswer, type StoredProposalAnswer } from "./domain/proposal-answer-storage";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { ReloadDraft } from "./features/project/update-view";
 import { proposalAnswerTextAtRisk, type ReadInlineAnswerDrafts, type UnsentProposalAnswer } from "./features/proposal/proposal-answer-drafts";
@@ -51,6 +51,16 @@ export function createWorkspaceDraftRecovery(host: {
       .map(({ words }) => words).join("\n");
   }
 
+  // unsaved answers whether the browser asks before the person leaves the
+  // page with words they haven't sent or a diagram move only this tab holds.
+  function unsaved(): boolean {
+    const { brief, agents, companion, documents } = host;
+    const { address, focused } = host.proposal();
+    return brief.hasUnsavedDraft() || agents.hasUnsavedDraft() || (companion.state.designNote?.words.length ?? 0) > 0 ||
+      companion.hasTabOnlyDiagramDraft() || hasUnsentProposalDraft(host.draftScope, address, focused) ||
+      proposalTextAtRisk().length > 0 || documents.unsent().length > 0;
+  }
+
   function collect(): ReloadDraft {
     const { brief, agents, companion, documents } = host;
     const request = brief.briefDraftAtRisk();
@@ -58,12 +68,12 @@ export function createWorkspaceDraftRecovery(host: {
       companion.designNoteTextAtRisk(), ...proposalTextAtRisk().map(({ words }) => words), ...documents.documentTextAtRisk(),
     ].filter(Boolean).join("\n\n");
     const files = [...brief.state.files, ...agents.state.channelFiles].map(({ name }) => name);
-    return { words, files, checkRequest: request.checkRequest };
+    return { words, files, checkRequest: request.checkRequest, arrangement: companion.hasTabOnlyDiagramDraft() };
   }
 
   function offerReload() {
     const draft = collect();
-    if (draft.words === "" && draft.files.length === 0 && !draft.checkRequest) {
+    if (draft.words === "" && draft.files.length === 0 && !draft.checkRequest && !draft.arrangement) {
       host.reload();
       return;
     }
@@ -76,7 +86,8 @@ export function createWorkspaceDraftRecovery(host: {
     if (shown === null) return;
     const draft = collect();
     if ((draft.words !== "" && draft.words !== shown.words) ||
-        draft.files.some((name) => !shown.files.includes(name)) || (draft.checkRequest && !shown.checkRequest)) {
+        draft.files.some((name) => !shown.files.includes(name)) || (draft.checkRequest && !shown.checkRequest) ||
+        (draft.arrangement && !shown.arrangement)) {
       state.dialog = draft;
       host.render();
       return;
@@ -89,5 +100,5 @@ export function createWorkspaceDraftRecovery(host: {
     host.render();
   }
 
-  return { state, observeInlineDrafts, proposalTextAtRisk, proposalCopyText, offerReload, confirmReload, dismissReload };
+  return { state, observeInlineDrafts, proposalCopyText, unsaved, offerReload, confirmReload, dismissReload };
 }

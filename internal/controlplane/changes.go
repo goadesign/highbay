@@ -525,12 +525,6 @@ func (c *ControlPlane) readProjectChanges(
 			}
 		}
 	}
-	baselineLayoutVer, err := c.baselineLayoutVersionDigest()
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "read baseline layout")
-		return nil, errors.New("list changes: saved diagram layout could not be read")
-	}
 	var currentDesign *genhighbay.CurrentDesignSource
 	if initializing == nil && owner == c.team.Owner {
 		directory, dev, ino := c.currentWorkspaceTarget()
@@ -539,7 +533,7 @@ func (c *ControlPlane) readProjectChanges(
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "read Current design commit")
 		} else if head != "" {
-			layoutVersion, err := currentDesignLayoutVersion(directory, dev, ino, baselineLayoutVer)
+			layoutVersion, err := currentDesignLayoutVersion(directory, dev, ino)
 			if err != nil {
 				span.RecordError(err)
 				span.SetStatus(codes.Error, "read Current design layout")
@@ -721,7 +715,6 @@ func (c *ControlPlane) readProjectChanges(
 		Changes            []json.RawMessage                       `json:"changes"`
 		Builds             []string                                `json:"builds"`
 		Studio             []string                                `json:"studio,omitempty"`
-		BaselineLayout     string                                  `json:"baseline_layout,omitempty"`
 		CurrentDesign      *genhighbay.CurrentDesignSource         `json:"current_design,omitempty"`
 		ApprovalAvailable  bool                                    `json:"approval_available"`
 		Team               *genhighbay.TeamSnapshot                `json:"team"`
@@ -741,7 +734,7 @@ func (c *ControlPlane) readProjectChanges(
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
 		Activity           []*genhighbay.WorkspaceActivity         `json:"activity,omitempty"`
 		TerminalRequests   []*genhighbay.WorkspaceAgentRequest     `json:"terminal_requests,omitempty"`
-	}{ViewsPageScriptSHA256, adoption, testRepair, migration, state.testerRecovery, state.copyUpdates, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, baselineLayoutVer, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+	}{ViewsPageScriptSHA256, adoption, testRepair, migration, state.testerRecovery, state.copyUpdates, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, currentDesign, approvalAvailable, team, workspaceTeam.PersonQuestions, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, targetWire, agreements, requiredFixes, checkable, unreadableNames, unknown, state.activity,
 		state.terminalRequests})
 	if err != nil {
@@ -758,10 +751,10 @@ func (c *ControlPlane) readProjectChanges(
 	return state, nil
 }
 
-// currentDesignLayoutVersion reads the saved overlay digest and file metadata
-// without opening the diagram at each poll. Publishing replaces the file,
-// which changes the version even if a browser missed the staged overlay.
-func currentDesignLayoutVersion(dir string, dev, ino uint64, overlay string) (string, error) {
+// currentDesignLayoutVersion reads file metadata without opening the diagram
+// at each poll. A save replaces the file, which changes the version. Only the
+// snapshot's layout_digest identifies the file's content.
+func currentDesignLayoutVersion(dir string, dev, ino uint64) (string, error) {
 	_, project, err := openModuleRootWithIdentity(dir, dev, ino)
 	if err != nil {
 		return "", err
@@ -773,7 +766,7 @@ func currentDesignLayoutVersion(dir string, dev, ino uint64, overlay string) (st
 	if err := errors.Join(statErr, project.Close()); err != nil {
 		return "", err
 	}
-	version := fmt.Sprintf("%d:%d:%s", dev, ino, overlay)
+	version := fmt.Sprintf("%d:%d", dev, ino)
 	if info != nil {
 		stat := info.Sys().(*syscall.Stat_t)
 		version += fmt.Sprintf(":%d:%d:%d:%d", stat.Ino, info.Size(), info.ModTime().UnixNano(), info.Mode())

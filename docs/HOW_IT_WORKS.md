@@ -724,8 +724,29 @@ In **Architecture**, choose a diagram by its authored title. Untitled diagrams
 use their view type, such as **System context** or **Landscape**. Names that
 would appear more than once receive numbers in the picker. **Arrange layout**
 lets you move items. **Save layout** writes the arrangement to
-`diagram/layout.json` when the working tree
-is clean. Until the project's first change merges, Highbay runs the
+`diagram/layout.json` in your project folder, and you commit it. Other
+uncommitted changes don't prevent that. Until you save, the arrangement stays
+in your browser with the commit you made it on. If the project moves to another
+commit while the page is open, the page names the commit to check out to go on
+arranging.
+
+When the file's arrangement of a diagram changes after you started moving its
+items, the page shows the file's version. **Preview my arrangement** shows
+yours, **Save my arrangement** replaces the file's version of that diagram, and
+**Discard my arrangement** removes yours from the browser. If you arrange one
+diagram in two browser tabs, each tab keeps its own arrangement. A list named
+**Arrangement** then lets you look at each one, and at the saved layout, before
+you save or discard one.
+
+Saving replaces the diagram's whole arrangement in the file and keeps other
+diagrams. The file can have a position for an item that this diagram lacks, for
+example after you switch to a branch without it. Saving removes that position,
+and the page says so beside the save button. If another program changes the file
+more than once during a save, the page can name a second file with another
+version. Compare it with `diagram/layout.json` before you save again. Reloading
+the page clears that message, but the second file stays in `diagram/`.
+
+Until the project's first change merges, Highbay runs the
 committed design only after you start a request or a migration on the current
 commit. Before that, **Goa source** and **Design doc** show the committed
 files, and the other views say what starts the check. When the model has a
@@ -1061,7 +1082,8 @@ When Highbay needs you to reload after an update, use **Reload** in the workspac
 bar or the open action dialog. Drafts saved in the browser return after the page opens.
 If the browser can’t restore some text, choose **Copy unsent text** before
 reloading. Attach any listed files again before sending, or choose **Keep
-editing** to keep working with them in this tab.
+editing** to keep working with them in this tab. If the browser couldn’t store
+how you arranged a diagram, Highbay asks before reloading loses it.
 
 If you stopped and restarted Highbay, leave the original tab open. Run
 `highbay` in the project folder to open a new tab in the same browser.
