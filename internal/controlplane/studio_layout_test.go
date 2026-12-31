@@ -17,11 +17,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goa "goa.design/goa/v3/pkg"
-	"golang.org/x/sys/unix"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
-	"github.com/goadesign/highbay/internal/renameat"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
@@ -309,10 +307,35 @@ func (f *layoutSaveFixture) read(t *testing.T) string {
 }
 
 // TestSaveCurrentDesignLayout covers the project states a user can save an
-// arrangement in. Each save keeps every arrangement it was not given.
+// arrangement in. Each save replaces one view and keeps the others.
 func TestSaveCurrentDesignLayout(t *testing.T) {
 	t.Parallel()
-	const merged = `{"components":{"api":{"x":1,"y":2}},"containers":{"intake":{"x":120,"y":240},"store":{"x":30,"y":40}}}`
+	// A view is saved whole: what it leaves out, the person saw without. A call
+	// drawn straight has no entry, so an earlier bend of it must not come back.
+	t.Run("the saved view is the one the person saw", func(t *testing.T) {
+		t.Parallel()
+		f := newLayoutSaveFixture(t, `{
+  "components": {"api": {"x": 1, "y": 2}, "e-api_store": [{"x": 3, "y": 4}]},
+  "containers": {
+    "intake": {"x": 10, "y": 20}, "retired": {"x": 30, "y": 40},
+    "e-intake_store": [{"x": 5, "y": 6}], "e-intake_mail-deleted": true, "e-intake_queue": [{"x": 7, "y": 8}]
+  }
+}`)
+		payload := f.shown(t)
+		payload.ViewLayoutJSON = `{"intake":{"x":120,"y":240},"e-intake_queue":[{"x":7,"y":8}]}`
+		saved, err := f.cp.SaveCurrentDesignLayout(f.ctx, payload)
+		require.NoError(t, err)
+		assert.JSONEq(t, `{
+  "components": {"api": {"x": 1, "y": 2}, "e-api_store": [{"x": 3, "y": 4}]},
+  "containers": {"intake": {"x": 120, "y": 240}, "e-intake_queue": [{"x": 7, "y": 8}]}
+}`, f.read(t))
+		layout, err := decodeStrictRawObject([]byte(f.read(t)))
+		require.NoError(t, err)
+		digests, err := viewLayoutDigests(layout)
+		require.NoError(t, err)
+		assert.Equal(t, digests["containers"], saved.ViewLayoutDigest)
+	})
+	const merged = `{"components":{"api":{"x":1,"y":2}},"containers":{"intake":{"x":120,"y":240}}}`
 	cases := []struct {
 		name      string
 		committed string
@@ -557,8 +580,17 @@ func TestSaveCurrentDesignLayoutConcurrentChanges(t *testing.T) {
 	t.Cleanup(func() {
 		testBeforePublishDiagramLayout = nil
 		testBeforeExchangeDiagramLayout = nil
+		testAfterExchangeDiagramLayout = nil
 		testBeforeRollbackExchange = nil
 	})
+	const again = `{"containers":{"intake":{"x":602,"y":602}}}`
+	writeAgain := func(t *testing.T, f *layoutSaveFixture) {
+		next := filepath.Join(f.repo, "next.json")
+		if assert.NoError(t, os.WriteFile(next, []byte(again), 0o600)) {
+			assert.NoError(t, os.Rename(next, f.file))
+		}
+	}
+	remove := func(t *testing.T, f *layoutSaveFixture) { assert.NoError(t, os.Remove(f.file)) }
 	edit := func(t *testing.T, f *layoutSaveFixture) {
 		assert.NoError(t, os.WriteFile(f.file, []byte(layoutElsewhere), 0o600))
 	}
@@ -608,15 +640,11 @@ func TestSaveCurrentDesignLayoutConcurrentChanges(t *testing.T) {
 	// A second edit lands while the first one is being put back. The first
 	// returns to layout.json and the second stays in the file the error names.
 	t.Run("the file is edited again during recovery", func(t *testing.T) {
-		const again = `{"containers":{"intake":{"x":602,"y":602}}}`
 		f := newLayoutSaveFixture(t, layoutCommitted)
 		payload := f.shown(t)
 		testBeforeExchangeDiagramLayout = func() { edit(t, f) }
 		testBeforeRollbackExchange = func() {
-			next := filepath.Join(f.repo, "next.json")
-			if assert.NoError(t, os.WriteFile(next, []byte(again), 0o600)) {
-				assert.NoError(t, os.Rename(next, f.file))
-			}
+			writeAgain(t, f)
 		}
 		_, err := f.cp.SaveCurrentDesignLayout(f.ctx, payload)
 		assertServiceError(t, err, "conflict")
@@ -629,97 +657,65 @@ func TestSaveCurrentDesignLayoutConcurrentChanges(t *testing.T) {
 		require.NoError(t, readErr)
 		assert.Equal(t, again, string(raw))
 	})
-}
 
-// TestRollbackExchangedLayoutFileInterleavings verifies post-swap rollback
-// behavior when an external writer overwrites diagram/layout.json in-place,
-// replaces it via atomic rename, or unlinks it after the initial Exchange.
-func TestRollbackExchangedLayoutFileInterleavings(t *testing.T) {
-	t.Parallel()
-
-	stagePostSwap := func(t *testing.T) (dir string, dirFD int, tmpName string, staged expectedDiagramLayoutTarget) {
-		t.Helper()
-		dir = t.TempDir()
-		diagDir := filepath.Join(dir, "diagram")
-		require.NoError(t, os.MkdirAll(diagDir, 0o700))
-		u1 := `{"containers":{"intake":{"x":111,"y":111}}}` + "\n"
-		stagedRaw := []byte(`{"containers":{"intake":{"x":120,"y":240}}}` + "\n")
-		require.NoError(t, os.WriteFile(filepath.Join(diagDir, "layout.json"), []byte(u1), 0o600))
-		tmpName = ".highbay-layout-test.tmp"
-		require.NoError(t, os.WriteFile(filepath.Join(diagDir, tmpName), stagedRaw, 0o600))
-
-		project, err := os.OpenRoot(dir)
-		require.NoError(t, err)
-		t.Cleanup(func() { assert.NoError(t, project.Close()) })
-		var closeDir func() error
-		dirFD, closeDir, err = openDiagramDirFD(project)
-		require.NoError(t, err)
-		t.Cleanup(func() { assert.NoError(t, closeDir()) })
-
-		var st unix.Stat_t
-		require.NoError(t, unix.Fstatat(dirFD, tmpName, &st, unix.AT_SYMLINK_NOFOLLOW))
-		staged = expectedDiagramLayoutTarget{
-			exists: true,
-			dev:    uint64(st.Dev),
-			ino:    st.Ino,
-			raw:    stagedRaw,
-		}
-		require.NoError(t, renameat.Exchange(dirFD, tmpName, dirFD, "layout.json"))
-		return dir, dirFD, tmpName, staged
+	// Another program replaces the file twice during the save, or deletes it
+	// after replacing it. The project keeps the last state, and the version the
+	// save displaced stays in the file the error names.
+	for _, tc := range []struct {
+		name, want string
+		hook       *func()
+		change     func(*testing.T, *layoutSaveFixture)
+	}{
+		{"the file is replaced again before recovery", again, &testAfterExchangeDiagramLayout, writeAgain},
+		{"the file is rewritten in place before recovery", again, &testAfterExchangeDiagramLayout, func(t *testing.T, f *layoutSaveFixture) {
+			assert.NoError(t, os.WriteFile(f.file, []byte(again), 0o600))
+		}},
+		{"the file is deleted before recovery", "", &testAfterExchangeDiagramLayout, remove},
+		{"the file is deleted during recovery", "", &testBeforeRollbackExchange, remove},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newLayoutSaveFixture(t, layoutCommitted)
+			payload := f.shown(t)
+			testBeforeExchangeDiagramLayout = func() { edit(t, f) }
+			testAfterExchangeDiagramLayout, testBeforeRollbackExchange = nil, nil
+			*tc.hook = func() { tc.change(t, f) }
+			_, err := f.cp.SaveCurrentDesignLayout(f.ctx, payload)
+			*tc.hook = nil
+			assertServiceError(t, err, "conflict")
+			assert.Equal(t, tc.want, f.read(t))
+			kept, globErr := filepath.Glob(f.file + ".conflict-*")
+			require.NoError(t, globErr)
+			require.Len(t, kept, 1)
+			assert.ErrorContains(t, err, "Nothing was saved, and the other version is at diagram/"+filepath.Base(kept[0]))
+			raw, readErr := os.ReadFile(kept[0])
+			require.NoError(t, readErr)
+			assert.Equal(t, layoutElsewhere, string(raw))
+		})
 	}
 
-	t.Run("post-swap in-place os.WriteFile preserves newer edit U2", func(t *testing.T) {
-		t.Parallel()
-		dir, dirFD, tmpName, staged := stagePostSwap(t)
-		layoutPath := filepath.Join(dir, "diagram", "layout.json")
-		u2 := `{"containers":{"intake":{"x":222,"y":222}}}` + "\n"
-		require.NoError(t, os.WriteFile(layoutPath, []byte(u2), 0o600))
-
-		preserved, err := rollbackExchangedLayoutFile(dirFD, tmpName, staged)
-		require.NoError(t, err)
-		assert.Empty(t, preserved)
-		got, err := os.ReadFile(layoutPath)
-		require.NoError(t, err)
-		assert.Equal(t, u2, string(got))
-		entries, err := os.ReadDir(filepath.Join(dir, "diagram"))
-		require.NoError(t, err)
-		assert.Len(t, entries, 1)
-	})
-
-	t.Run("post-swap atomic rename preserves newer edit U2", func(t *testing.T) {
-		t.Parallel()
-		dir, dirFD, tmpName, staged := stagePostSwap(t)
-		layoutPath := filepath.Join(dir, "diagram", "layout.json")
-		u2 := `{"containers":{"intake":{"x":333,"y":333}}}` + "\n"
-		editorTmp := layoutPath + ".editor"
-		require.NoError(t, os.WriteFile(editorTmp, []byte(u2), 0o600))
-		require.NoError(t, os.Rename(editorTmp, layoutPath))
-
-		preserved, err := rollbackExchangedLayoutFile(dirFD, tmpName, staged)
-		require.NoError(t, err)
-		assert.Empty(t, preserved)
-		got, err := os.ReadFile(layoutPath)
-		require.NoError(t, err)
-		assert.Equal(t, u2, string(got))
-		entries, err := os.ReadDir(filepath.Join(dir, "diagram"))
-		require.NoError(t, err)
-		assert.Len(t, entries, 1)
-	})
-
-	t.Run("post-swap unlink leaves layout.json deleted without resurrecting U1", func(t *testing.T) {
-		t.Parallel()
-		dir, dirFD, tmpName, staged := stagePostSwap(t)
-		layoutPath := filepath.Join(dir, "diagram", "layout.json")
-		require.NoError(t, os.Remove(layoutPath))
-
-		preserved, err := rollbackExchangedLayoutFile(dirFD, tmpName, staged)
-		require.NoError(t, err)
-		assert.Empty(t, preserved)
-		_, err = os.Stat(layoutPath)
-		assert.ErrorIs(t, err, fs.ErrNotExist)
-		entries, err := os.ReadDir(filepath.Join(dir, "diagram"))
-		require.NoError(t, err)
-		assert.Empty(t, entries)
+	// The folder stops accepting changes, so neither the swap back nor the
+	// rename works. The error says which file holds which version.
+	t.Run("the other version cannot be put back", func(t *testing.T) {
+		if os.Geteuid() == 0 {
+			t.Skip("root ignores folder permissions")
+		}
+		f := newLayoutSaveFixture(t, layoutCommitted)
+		payload := f.shown(t)
+		dir := filepath.Dir(f.file)
+		t.Cleanup(func() { assert.NoError(t, os.Chmod(dir, 0o700)) })
+		testBeforeExchangeDiagramLayout = func() { edit(t, f) }
+		testBeforeRollbackExchange = func() { assert.NoError(t, os.Chmod(dir, 0o500)) }
+		_, err := f.cp.SaveCurrentDesignLayout(f.ctx, payload)
+		assertServiceError(t, err, "conflict")
+		assert.JSONEq(t, `{"components":{"api":{"x":1,"y":2}},"containers":{"intake":{"x":120,"y":240}}}`, f.read(t))
+		kept, globErr := filepath.Glob(filepath.Join(dir, diagramLayoutTempPrefix+"*"))
+		require.NoError(t, globErr)
+		require.Len(t, kept, 1)
+		assert.ErrorContains(t, err, "diagram/layout.json has your arrangement, and the other version is at diagram/"+filepath.Base(kept[0]))
+		assert.NotContains(t, err.Error(), "Nothing was saved")
+		raw, readErr := os.ReadFile(kept[0])
+		require.NoError(t, readErr)
+		assert.Equal(t, layoutElsewhere, string(raw))
 	})
 }
 

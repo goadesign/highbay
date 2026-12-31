@@ -8,6 +8,7 @@ import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { briefCorrectionSubject, correctionDraftKey } from "./domain/corrections";
 import {
   sameDiagram, type ArrangedDiagram, type DiagramLayoutDraft, type DiagramLayoutEditor, type DrawnArrangement,
+  type LayoutRefusal,
 } from "./domain/diagram-layout-draft";
 import { keepDiagramLayouts } from "./domain/diagram-layout-storage";
 import { designChangeSubject, proposalQuestionDraftKey, rememberProposalQuestion, type ProposalFeedbackSubject } from "./domain/proposal-feedback";
@@ -27,12 +28,6 @@ export interface CompanionControllerHost {
   readError: () => string | null;
   announceStatus: (text: string) => void;
   agents: Pick<AgentsController, "openChannel" | "rememberAcceptedMessage">;
-}
-
-// LayoutRefusal is the server's reason for not saving a diagram's arrangement.
-interface LayoutRefusal {
-  readonly diagram: ArrangedDiagram;
-  readonly message: string;
 }
 
 function modelDraftMatchesPayload(
@@ -67,12 +62,10 @@ export function createCompanionController(host: CompanionControllerHost) {
     designUpdateError: null as string | null,
     editablePath: null as { changeID: string; file: string; opener: HTMLButtonElement; path?: string; error?: string } | null,
     layoutSave: null as DrawnArrangement | null,
-    layoutError: null as LayoutRefusal | null,
+    // layoutRefusals explains the saves that failed, the newest first.
+    layoutRefusals: [] as LayoutRefusal[],
     // layoutCommits lists the commits Current design has shown, the newest last.
     layoutCommits: [] as string[],
-    // layoutConflicts holds the last refusal of each diagram whose commit or
-    // layout file had changed. Each can name another program's version.
-    layoutConflicts: [] as LayoutRefusal[],
     supportOpen: false,
     supportRefreshing: false,
     supportRefreshed: false,
@@ -82,12 +75,14 @@ export function createCompanionController(host: CompanionControllerHost) {
   };
 
   const layouts = keepDiagramLayouts(host.draftScope);
+  // refusedSaves counts the layout saves the server refused.
+  let refusedSaves = 0;
 
   // clearLayoutSession forgets a save whose answer can no longer arrive. The
-  // arrangements stay, with the server's reason for refusing one.
+  // arrangements stay, with the conflicts that can name another version.
   function clearLayoutSession() {
     state.layoutSave = null;
-    state.layoutError = null;
+    state.layoutRefusals = state.layoutRefusals.filter(({ conflict }) => conflict);
     state.layoutCommits = [];
   }
 
@@ -437,24 +432,30 @@ export function createCompanionController(host: CompanionControllerHost) {
   // gone. A draft that conflicts with the saved layout still shows that itself.
   function followCommit(commit: string | undefined) {
     if (commit === undefined || commit === state.layoutCommits.at(-1)) return;
-    if (state.layoutCommits.length > 0) {
-      state.layoutError = null;
-      state.layoutConflicts = [];
-    }
+    if (state.layoutCommits.length > 0) state.layoutRefusals = [];
     state.layoutCommits = [...state.layoutCommits.filter((shown) => shown !== commit), commit];
   }
 
-  function clearLayoutError(diagram: ArrangedDiagram) {
-    if (state.layoutError !== null && sameDiagram(state.layoutError.diagram, diagram)) state.layoutError = null;
+  // clearLayoutRefusals drops what the page says about failed saves of a
+  // diagram, except the conflicts when the person still needs them.
+  function clearLayoutRefusals(diagram: ArrangedDiagram, keepConflicts: boolean) {
+    state.layoutRefusals = state.layoutRefusals.filter((refused) =>
+      !sameDiagram(refused.diagram, diagram) || (keepConflicts && refused.conflict));
   }
 
-  function clearLayoutConflict(diagram: ArrangedDiagram) {
-    state.layoutConflicts = state.layoutConflicts.filter((refused) => !sameDiagram(refused.diagram, diagram));
+  // refuseLayout adds the newest reason. The same reason moves to the front.
+  function refuseLayout(diagram: ArrangedDiagram, message: string, conflict: boolean) {
+    refusedSaves += 1;
+    state.layoutRefusals = [
+      { diagram, message, attempt: refusedSaves, earlier: false, conflict },
+      ...state.layoutRefusals.filter((refused) => !sameDiagram(refused.diagram, diagram) || refused.message !== message)
+        .map((refused) => sameDiagram(refused.diagram, diagram) ? { ...refused, earlier: true } : refused),
+    ];
   }
 
   function changeDiagramLayout(drawn: DrawnArrangement, baseDigest: string, layout: string) {
     layouts.change(drawn, baseDigest, layout);
-    clearLayoutError(drawn.diagram);
+    clearLayoutRefusals(drawn.diagram, true);
     host.render();
   }
 
@@ -466,17 +467,16 @@ export function createCompanionController(host: CompanionControllerHost) {
 
   function discardDiagramLayout(drawn: DrawnArrangement) {
     layouts.drop(drawn);
-    clearLayoutError(drawn.diagram);
-    if (layouts.unsaved(drawn.diagram).length === 0) clearLayoutConflict(drawn.diagram);
+    clearLayoutRefusals(drawn.diagram, layouts.unsaved(drawn.diagram).length > 0);
     host.render();
   }
 
-  // finishMatchedLayout ends an arrangement that the saved layout already has,
-  // as after a save whose answer was lost. A refusal the person may not have
-  // read stays.
+  // finishMatchedLayout ends an arrangement that is already the saved layout,
+  // as after a save whose answer was lost, or one that could not put another
+  // program's version back. A conflict the person may not have read stays.
   function finishMatchedLayout(drawn: DrawnArrangement) {
     layouts.drop(drawn);
-    clearLayoutError(drawn.diagram);
+    clearLayoutRefusals(drawn.diagram, true);
     host.announceStatus("The saved layout already matches your arrangement.");
     host.render();
   }
@@ -489,7 +489,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     const { diagram } = drawn;
     const entries = layouts.entriesOf(draft);
     state.layoutSave = drawn;
-    state.layoutError = null;
+    state.layoutRefusals = state.layoutRefusals.filter(({ conflict }) => conflict);
     host.render();
     const saved = await host.request("save_current_design_layout", {
       head_commit: diagram.commit,
@@ -498,7 +498,7 @@ export function createCompanionController(host: CompanionControllerHost) {
       view_layout_json: draft.layout,
     });
     if (saved.ok) {
-      clearLayoutConflict(diagram);
+      clearLayoutRefusals(diagram, false);
       // The arrangement on screen now starts from the saved one, also after a
       // move made during the save or while the page reads the design again.
       layouts.rebase(drawn, draft, entries, saved.result.view_layout_digest);
@@ -513,10 +513,9 @@ export function createCompanionController(host: CompanionControllerHost) {
     }
     if (saved.body?.name === "conflict") {
       await host.refreshDesign();
-      clearLayoutConflict(diagram);
-      state.layoutConflicts.push({ diagram, message: saved.message });
+      refuseLayout(diagram, saved.message, true);
     } else if (state.layoutSave === drawn && saved.kind !== "session" && saved.kind !== "aborted") {
-      state.layoutError = { diagram, message: saved.message };
+      refuseLayout(diagram, saved.message, false);
     }
     if (state.layoutSave === drawn) state.layoutSave = null;
     host.render();
@@ -544,8 +543,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     onDiscard: discardDiagramLayout,
     onMatched: finishMatchedLayout,
     saving: () => state.layoutSave?.diagram ?? null,
-    error: (diagram) => state.layoutError !== null && sameDiagram(state.layoutError.diagram, diagram) ? state.layoutError.message : null,
-    conflict: (diagram) => state.layoutConflicts.find((refused) => sameDiagram(refused.diagram, diagram))?.message ?? null,
+    refusals: (diagram) => state.layoutRefusals.filter((refused) => sameDiagram(refused.diagram, diagram)),
     notice: diagramLayoutElsewhere,
   };
 

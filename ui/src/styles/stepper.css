@@ -265,10 +265,6 @@
   background: var(--surface-2);
 }
 
-.answer-receipt-draft-body > .workspace-error > p + p {
-  margin-block-start: var(--s2);
-}
-
 .answer-conflict {
   display: grid;
   gap: var(--s3);

@@ -6,7 +6,7 @@
 // tab has written in the meantime.
 import { draftKey, saveStoredValue, storedKeys, storedValue } from "../browser-storage";
 import {
-  isRecord, parseViewLayout, sameDiagram, savedViewContainsDraft,
+  isRecord, isSavedLayout, parseViewLayout, sameDiagram,
   type ArrangedDiagram, type DiagramArrangements, type DiagramLayoutDraft, type DrawnArrangement,
 } from "./diagram-layout-draft";
 
@@ -117,7 +117,7 @@ export function keepDiagramLayouts(scope: string) {
   // because the page can't know which one the person wants.
   function read(diagram: ArrangedDiagram, savedLayoutJSON: string): DiagramArrangements {
     const all = unsaved(diagram);
-    const pending = all.filter((draft) => !savedViewContainsDraft(savedLayoutJSON, diagram.viewKey, draft.layout));
+    const pending = all.filter((draft) => !isSavedLayout(savedLayoutJSON, diagram.viewKey, draft.layout));
     const record = drawnByDiagram.get(diagramKey(diagram)) ??
       draw(diagram, pending.length > 1 ? null : pending[0] ?? all[0] ?? null);
     const others = pending.filter((draft) => draft.id !== record.draft?.id);

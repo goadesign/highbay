@@ -1082,10 +1082,12 @@ type Service interface {
 	// Save the arrangement of one of a Change Card's diagrams on the card. Merging
 	// the change writes it to diagram/layout.json.
 	SaveDiagramLayout(context.Context, *SaveDiagramLayoutPayload) (res *SaveDiagramLayoutResult, err error)
-	// Write the arrangement of one Current design diagram to diagram/layout.json
-	// in the project folder, keeping the arrangements of other diagrams. Nothing
-	// is written unless the checked-out commit and the layout file are still the
-	// ones the user was shown. Highbay does not commit the file.
+	// Replace the whole arrangement of one Current design diagram in
+	// diagram/layout.json in the project folder, keeping the arrangements of other
+	// diagrams. An element or call that the request leaves out has no saved
+	// arrangement afterwards. Nothing is written unless the checked-out commit and
+	// the layout file are still the ones the user was shown. Highbay does not
+	// commit the file.
 	SaveCurrentDesignLayout(context.Context, *SaveCurrentDesignLayoutPayload) (res *SaveCurrentDesignLayoutResult, err error)
 	// Read the identity, readiness and initial evidence index for a saved design
 	// or the current committed project.

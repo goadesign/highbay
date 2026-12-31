@@ -37,16 +37,27 @@ export interface DiagramArrangements {
   readonly listed: boolean;
 }
 
+// LayoutRefusal is the server's reason for not saving a diagram's arrangement.
+export interface LayoutRefusal {
+  readonly diagram: ArrangedDiagram;
+  readonly message: string;
+  // attempt numbers the refused saves, so the same reason counts as new again.
+  readonly attempt: number;
+  // earlier is true once a later save of the diagram was refused too.
+  readonly earlier: boolean;
+  // conflict is true when the commit or the layout file had changed. The
+  // message can name another file that holds a version of the layout, so it
+  // stays until a save succeeds, the person drops the last unsaved arrangement
+  // of the diagram, or the project moves. Other reasons end with the next move.
+  readonly conflict: boolean;
+}
+
 // DiagramLayoutEditor binds InspectView's Current design diagram toolbar to
 // the arrangements this tab keeps. One save runs at a time: saving returns its
 // diagram, also while another one is open. onChoose draws another arrangement
-// and returns its edit. onMatched drops one that the saved layout already
-// contains. error explains a failed save. conflict is the server's reason for
-// refusing one because the commit or the file had changed. It can name the
-// file that holds another program's version, so it stays until a save
-// succeeds, the person drops the last unsaved arrangement of the diagram, or
-// the project moves. notice says where an unsaved arrangement is when the
-// project has moved away from its commit.
+// and returns its edit. onMatched drops one that is already the saved layout.
+// refusals explain the saves that failed, the newest first. notice says where
+// an unsaved arrangement is when the project has moved away from its commit.
 export interface DiagramLayoutEditor {
   read: (diagram: ArrangedDiagram, savedLayoutJSON: string) => DiagramArrangements;
   tabOnly: (draft: DiagramLayoutDraft) => boolean;
@@ -56,8 +67,7 @@ export interface DiagramLayoutEditor {
   onDiscard: (drawn: DrawnArrangement) => void;
   onMatched: (drawn: DrawnArrangement) => void;
   saving: () => ArrangedDiagram | null;
-  error: (diagram: ArrangedDiagram) => string | null;
-  conflict: (diagram: ArrangedDiagram) => string | null;
+  refusals: (diagram: ArrangedDiagram) => readonly LayoutRefusal[];
   notice: (diagram: ArrangedDiagram) => string | null;
 }
 
@@ -119,35 +129,21 @@ function sameLayoutValue(left: unknown, right: unknown): boolean {
   return false;
 }
 
-// savedViewContainsDraft reports whether the saved view already contains every
-// entry in draftLayoutJSON with the same value, including the server's rule
-// that setting "e-<key>-deleted": true clears an existing "e-<key>" route and
-// setting an "e-<key>" route clears an existing "e-<key>-deleted" flag.
-export function savedViewContainsDraft(
-  savedLayoutJSON: string,
-  viewKey: string,
-  draftLayoutJSON: string,
-): boolean {
-  const draft = parseViewLayout(draftLayoutJSON);
-  if (draft === null) return false;
-  const saved = savedViewLayout(savedLayoutJSON, viewKey);
-  for (const [key, value] of Object.entries(draft)) {
-    if (!Object.prototype.hasOwnProperty.call(saved, key) || !sameLayoutValue(saved[key], value)) {
-      return false;
-    }
-    if (key.startsWith("e-") && key.endsWith("-deleted") && value === true) {
-      const edgeKey = key.slice(0, -"-deleted".length);
-      if (!Object.prototype.hasOwnProperty.call(draft, edgeKey) && Array.isArray(saved[edgeKey])) {
-        return false;
-      }
-    } else if (key.startsWith("e-") && !key.endsWith("-deleted") && Array.isArray(value)) {
-      const deletedKey = `${key}-deleted`;
-      if (!Object.prototype.hasOwnProperty.call(draft, deletedKey) && typeof saved[deletedKey] === "boolean") {
-        return false;
-      }
-    }
-  }
-  return true;
+// isSavedLayout reports whether layout is the whole saved arrangement of the
+// view. The viewer has no entry for a line it draws straight, so a saved bend
+// that layout lacks is a difference the person can see.
+export function isSavedLayout(savedLayoutJSON: string, viewKey: string, layout: string): boolean {
+  return sameLayoutValue(savedViewLayout(savedLayoutJSON, viewKey), parseViewLayout(layout));
+}
+
+// removesSavedPositions reports whether saving layout removes the saved
+// position of an item. The viewer gives every item it draws a position, so only
+// an item that this diagram lacks can lose one, as after switching to a branch
+// without it. A position is the only kind of entry that is an object.
+export function removesSavedPositions(savedLayoutJSON: string, viewKey: string, layout: string): boolean {
+  const kept = parseViewLayout(layout) ?? {};
+  return Object.entries(savedViewLayout(savedLayoutJSON, viewKey))
+    .some(([item, saved]) => isRecord(saved) && !(Object.prototype.hasOwnProperty.call(kept, item) && isRecord(kept[item])));
 }
 
 // classifyDiagramLayoutDraft decides whether a local draft is already reflected
@@ -161,7 +157,7 @@ export function classifyDiagramLayoutDraft(params: {
 }): DiagramLayoutDraftState {
   const { savedLayoutJSON, viewKey, savedViewDigest, draft } = params;
   if (draft === null) return { kind: "none" };
-  if (savedViewContainsDraft(savedLayoutJSON, viewKey, draft.layout)) {
+  if (isSavedLayout(savedLayoutJSON, viewKey, draft.layout)) {
     return { kind: "matched" };
   }
   if (draft.baseDigest === savedViewDigest) {
