@@ -348,17 +348,25 @@ export function createCompanionController(host: CompanionControllerHost) {
     host.render();
   }
 
-  // dismissPendingDesignNoteAttempt retires one explicit unconfirmed attempt
-  // after the person checked History or saved corrections, leaving the current
-  // draft and any other pending attempts untouched.
+  // dismissPendingDesignNoteAttempt deletes one explicit unconfirmed copy from
+  // browser storage and tab memory. If storage blocks reading or removal, the
+  // error is shown and the attempt stays visible and recoverable without being retired.
   function dismissPendingDesignNoteAttempt(attempt: PendingDesignNoteAttempt) {
     const note = state.designNote;
     if (note === null || state.sendingDesignNote) return;
-    const removed = settleAttempt(note.key, attempt);
-    const remaining = pendingAttemptsFor(note.key, note.context);
+    const deleteError = "Couldn’t delete the saved copy from browser storage.";
+    const removed = removePendingDesignNoteAttempt(host.draftScope, note.key, attempt.id);
+    if (!removed) {
+      state.designNote = { ...note, error: deleteError, errorHint: undefined };
+      host.render();
+      return;
+    }
+    forgetInMemoryAttempt(note.key, attempt.id);
     state.designNote = {
-      ...note, pendingAttempts: remaining,
-      saveProblem: !removed ? "storage" : note.saveProblem,
+      ...note,
+      pendingAttempts: pendingAttemptsFor(note.key, note.context),
+      error: note.error === deleteError ? null : note.error,
+      errorHint: note.error === deleteError ? undefined : note.errorHint,
     };
     host.render();
   }
@@ -581,12 +589,11 @@ export function createCompanionController(host: CompanionControllerHost) {
     return savedID;
   }
 
+  // settleAttempt runs only on a known server outcome or definitive refusal.
+  // Absent keys return true cleanly without growing retiredIDsByKey; blocked
+  // removals retire only the settled ID in tab memory so it is never reused.
   function settleAttempt(key: string, attempt: PendingDesignNoteAttempt): boolean {
     forgetInMemoryAttempt(key, attempt.id);
-    if (!isPendingDesignNoteAttemptStored(host.draftScope, key, attempt.id)) {
-      retireAttemptID(key, attempt.id);
-      return true;
-    }
     const removed = removePendingDesignNoteAttempt(host.draftScope, key, attempt.id);
     if (!removed) retireAttemptID(key, attempt.id);
     return removed;
@@ -903,7 +910,6 @@ export function createCompanionController(host: CompanionControllerHost) {
     closeDesignNote,
     cancelUnbackedSend,
     dismissPendingDesignNoteAttempt,
-    hasTabOnlyDesignNoteRisk,
     hasUnsentDesignNote,
     designNoteTextAtRisk,
     designNoteStorageChanged,

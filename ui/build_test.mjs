@@ -18055,6 +18055,21 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     assert.equal(s.storage.get(pendingAttemptKey("original", r2Key, r2SecondID)), "R2 second attempt", "sibling attempt survives");
     assert.equal(r2Tab.state.designNote.words, "R2 live draft", "current draft survives");
     assert.equal(s.storage.get(r2Key), "R2 live draft");
+    // Blocking storage reads before Delete saved copy surfaces the error, keeps
+    // the attempt visible/recoverable, and never silently retires a still-stored key.
+    const secondAttempt = r2Tab.state.designNote.pendingAttempts.find((item) => item.id === r2SecondID);
+    s.setFailReads(true);
+    r2Tab.dismissPendingDesignNoteAttempt(secondAttempt);
+    assert.match(r2Tab.state.designNote.error ?? "", /couldn’t delete the saved copy/i, "blocked dismiss reports visible error");
+    assert.equal(r2Tab.state.designNote.pendingAttempts.some((item) => item.id === r2SecondID), true, "blocked dismiss keeps attempt recoverable");
+    assert.equal(s.storage.get(pendingAttemptKey("original", r2Key, r2SecondID)), "R2 second attempt", "stored key still exists");
+    s.setFailReads(false);
+    r2Tab.designNoteStorageChanged(pendingAttemptKey("original", r2Key, r2SecondID));
+    assert.equal(r2Tab.state.designNote.pendingAttempts.some((item) => item.id === r2SecondID && item.durable), true,
+      "un-deleted attempt was not retired while reads were blocked");
+    r2Tab.dismissPendingDesignNoteAttempt(r2Tab.state.designNote.pendingAttempts.find((item) => item.id === r2SecondID));
+    assert.equal(s.storage.has(pendingAttemptKey("original", r2Key, r2SecondID)), false, "subsequent Delete saved copy removes it cleanly");
+    assert.equal(r2Tab.state.designNote.error, null, "successful delete clears prior delete error");
   });
 
   await t.test("storage-blocked first send offers Cancel or Send anyway, protects in-tab retry, and never prompts questions", async () => {

@@ -135640,11 +135640,16 @@ note === null || note.unbackedConfirm === void 0 || (state.designNote = { ...not
 function dismissPendingDesignNoteAttempt(attempt) {
 let note = state.designNote;
 if (note === null || state.sendingDesignNote) return;
-let removed = settleAttempt(note.key, attempt), remaining = pendingAttemptsFor(note.key, note.context);
-state.designNote = {
+let deleteError = "Couldn\u2019t delete the saved copy from browser storage.";
+if (!removePendingDesignNoteAttempt(host.draftScope, note.key, attempt.id)) {
+state.designNote = { ...note, error: deleteError, errorHint: void 0 }, host.render();
+return;
+}
+forgetInMemoryAttempt(note.key, attempt.id), state.designNote = {
 ...note,
-pendingAttempts: remaining,
-saveProblem: removed ? note.saveProblem : "storage"
+pendingAttempts: pendingAttemptsFor(note.key, note.context),
+error: note.error === deleteError ? null : note.error,
+errorHint: note.error === deleteError ? void 0 : note.errorHint
 }, host.render();
 }
 function hasTabOnlyDesignNoteRisk() {
@@ -135786,8 +135791,7 @@ applyFailedOutcome(sendingNote, context, attempt, result, "History", openSeq), r
 return host.render(), savedID;
 }
 function settleAttempt(key, attempt) {
-if (forgetInMemoryAttempt(key, attempt.id), !isPendingDesignNoteAttemptStored(host.draftScope, key, attempt.id))
-return retireAttemptID(key, attempt.id), !0;
+forgetInMemoryAttempt(key, attempt.id);
 let removed = removePendingDesignNoteAttempt(host.draftScope, key, attempt.id);
 return removed || retireAttemptID(key, attempt.id), removed;
 }
@@ -135967,7 +135971,6 @@ draftDesignNote,
 closeDesignNote,
 cancelUnbackedSend,
 dismissPendingDesignNoteAttempt,
-hasTabOnlyDesignNoteRisk,
 hasUnsentDesignNote,
 designNoteTextAtRisk,
 designNoteStorageChanged,
