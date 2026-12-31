@@ -1403,6 +1403,7 @@ export interface RevisionDecision {
 export interface RevisionOption {
   commitment?: string;
   deltas: StudioProposedDelta[];
+  diagram_view_key?: string;
   draft: boolean;
   in_draft: boolean;
   label: string;
@@ -13659,6 +13660,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/StudioProposedDelta"
         }
+      },
+      "diagram_view_key": {
+        "type": "string"
       },
       "draft": {
         "type": "boolean"

@@ -292,7 +292,9 @@
 .overview-pane {
   position: sticky;
   inset-block-start: calc(var(--sticky-top) + 16px);
-  max-block-size: calc(var(--stage-avail-h) - 32px);
+  max-block-size: calc(var(--stage-avail-h) - var(--overview-pane-top-offset) - 8px);
+  padding: 5px;
+  margin: -5px;
   overflow-y: auto;
   scrollbar-width: thin;
   display: grid;
@@ -300,9 +302,22 @@
   min-inline-size: 0;
 }
 
-.overview-pane .ui-design-diagram:not([data-maximized="true"]) .ui-design-diagram-stage[data-embedded="true"] {
-  min-block-size: 180px;
-  max-block-size: clamp(180px, calc(var(--stage-avail-h) - 130px), 480px);
+.overview-pane[data-preview="decision"] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Lift the sticky pane above WorkspaceBar (32) and floating Agents (28) while
+   a diagram inside it is maximized so the fullscreen modal is never covered. */
+.overview-pane:has([data-maximized="true"]) {
+  z-index: 40;
+}
+
+.overview-pane:not([data-preview="decision"]) .ui-design-diagram:not([data-maximized="true"]) .ui-design-diagram-stage[data-embedded="true"] {
+  aspect-ratio: clamp(0.72, var(--diagram-aspect, 1.4), 2.4);
+  min-block-size: 240px;
+  max-block-size: clamp(240px, calc(var(--stage-avail-h) - 220px), 520px);
 }
 
 .overview-pane-head {
@@ -665,6 +680,8 @@
   .overview-pane {
     position: static;
     max-block-size: none;
+    padding: 0;
+    margin: 0;
     overflow: visible;
   }
 }

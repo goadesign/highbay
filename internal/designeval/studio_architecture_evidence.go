@@ -149,7 +149,7 @@ func RepairsAuthoredDrawings(
 			From: proposedModel.nodes[edge.SourceID].key, To: proposedModel.nodes[edge.DestinationID].key,
 		}, nil
 	}
-	return drawn && sameArchitecture(before, after), nil, nil
+	return drawn && sameArchitecture(before, after, originalModel, proposedModel), nil, nil
 }
 
 // CoversSystemContext reports whether the authored context drawings show
@@ -347,10 +347,20 @@ func impliedArrowOf(edge *mdl.Relationship) impliedArrow {
 }
 
 // sameArchitecture compares the two temporary decodings without their
-// drawings. Existing nodes, relationships and deployment facts must be equal.
-func sameArchitecture(before, after *mdl.Design) bool {
+// drawings or derived ImpliedBy provenance. Model v1.17.5 records ImpliedBy on
+// edges created by AddImpliedRelationships, whereas supported older Model
+// versions omit it; clearing only ImpliedBy on the indexed relationships lets
+// a drawing-only repair evaluated under a newer Model match an older baseline
+// while keeping every authored element, relationship, ID, key, transport,
+// call, property, and deployment fact exact.
+func sameArchitecture(before, after *mdl.Design, original, proposed architectureModel) bool {
 	before.Views, after.Views = nil, nil
 	before.LayoutSpacingOverrides, after.LayoutSpacingOverrides = nil, nil
+	for _, edges := range [2]map[string]*mdl.Relationship{original.relationships, proposed.relationships} {
+		for _, edge := range edges {
+			edge.ImpliedBy = nil
+		}
+	}
 	return reflect.DeepEqual(before, after)
 }
 

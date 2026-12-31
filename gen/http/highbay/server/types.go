@@ -22951,6 +22951,12 @@ type RevisionOptionResponseBody struct {
 	// applied answer, or a sole option with no structural change before there is
 	// an applied answer. The Architect does not set this field.
 	InDraft bool `form:"in_draft" json:"in_draft" xml:"in_draft"`
+	// Exact Model container view showing the elements and existing calls needed to
+	// preview this option, with SoftwareSystemID naming the sole service-owning
+	// system when unambiguous. Omitted when the option declares no structural
+	// change, or changes nothing the Model can draw. Highbay derives this field on
+	// read.
+	DiagramViewKey *string `form:"diagram_view_key,omitempty" json:"diagram_view_key,omitempty" xml:"diagram_view_key,omitempty"`
 	// Short label that says what happens under this choice.
 	Label string `form:"label" json:"label" xml:"label"`
 	// Exact promise authorized by choosing this option. An option without a

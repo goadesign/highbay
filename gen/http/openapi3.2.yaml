@@ -22966,6 +22966,7 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
+                                          diagram_view_key: i77
                                           draft: true
                                           in_draft: true
                                           label: jjp
@@ -22994,6 +22995,7 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
+                                          diagram_view_key: i77
                                           draft: true
                                           in_draft: true
                                           label: jjp
@@ -23022,6 +23024,7 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
+                                          diagram_view_key: i77
                                           draft: true
                                           in_draft: true
                                           label: jjp
@@ -23050,6 +23053,7 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
+                                          diagram_view_key: i77
                                           draft: true
                                           in_draft: true
                                           label: jjp
@@ -23094,6 +23098,7 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
+                                          diagram_view_key: i77
                                           draft: true
                                           in_draft: true
                                           label: jjp
@@ -23122,6 +23127,7 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
+                                          diagram_view_key: i77
                                           draft: true
                                           in_draft: true
                                           label: jjp
@@ -23150,6 +23156,7 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
+                                          diagram_view_key: i77
                                           draft: true
                                           in_draft: true
                                           label: jjp
@@ -23178,6 +23185,7 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
+                                          diagram_view_key: i77
                                           draft: true
                                           in_draft: true
                                           label: jjp
@@ -59930,6 +59938,7 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
+                          diagram_view_key: i77
                           draft: true
                           in_draft: true
                           label: jjp
@@ -59958,6 +59967,7 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
+                          diagram_view_key: i77
                           draft: true
                           in_draft: true
                           label: jjp
@@ -59986,6 +59996,7 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
+                          diagram_view_key: i77
                           draft: true
                           in_draft: true
                           label: jjp
@@ -60014,6 +60025,7 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
+                          diagram_view_key: i77
                           draft: true
                           in_draft: true
                           label: jjp
@@ -60066,6 +60078,7 @@ components:
                           summary: Deleniti et sed optio velit reiciendis.
                           target: ub
                           transport: grpc
+                      diagram_view_key: i77
                       draft: true
                       in_draft: true
                       label: jjp
@@ -60094,6 +60107,7 @@ components:
                           summary: Deleniti et sed optio velit reiciendis.
                           target: ub
                           transport: grpc
+                      diagram_view_key: i77
                       draft: true
                       in_draft: true
                       label: jjp
@@ -60122,6 +60136,7 @@ components:
                           summary: Deleniti et sed optio velit reiciendis.
                           target: ub
                           transport: grpc
+                      diagram_view_key: i77
                       draft: true
                       in_draft: true
                       label: jjp
@@ -60150,6 +60165,7 @@ components:
                           summary: Deleniti et sed optio velit reiciendis.
                           target: ub
                           transport: grpc
+                      diagram_view_key: i77
                       draft: true
                       in_draft: true
                       label: jjp
@@ -60197,6 +60213,11 @@ components:
                           summary: Deleniti et sed optio velit reiciendis.
                           target: ub
                           transport: grpc
+                diagram_view_key:
+                    type: string
+                    description: Exact Model container view showing the elements and existing calls needed to preview this option, with SoftwareSystemID naming the sole service-owning system when unambiguous. Omitted when the option declares no structural change, or changes nothing the Model can draw. Highbay derives this field on read.
+                    example: i77
+                    minLength: 1
                 draft:
                     type: boolean
                     description: True when DraftOption marked this choice in the Story DSL.
@@ -60243,6 +60264,7 @@ components:
                       summary: Deleniti et sed optio velit reiciendis.
                       target: ub
                       transport: grpc
+                diagram_view_key: i77
                 draft: true
                 in_draft: true
                 label: jjp
@@ -70409,6 +70431,7 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
+                              diagram_view_key: i77
                               draft: true
                               in_draft: true
                               label: jjp
@@ -70437,6 +70460,7 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
+                              diagram_view_key: i77
                               draft: true
                               in_draft: true
                               label: jjp
@@ -70465,6 +70489,7 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
+                              diagram_view_key: i77
                               draft: true
                               in_draft: true
                               label: jjp
@@ -70493,6 +70518,7 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
+                              diagram_view_key: i77
                               draft: true
                               in_draft: true
                               label: jjp
@@ -70537,6 +70563,7 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
+                              diagram_view_key: i77
                               draft: true
                               in_draft: true
                               label: jjp
@@ -70565,6 +70592,7 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
+                              diagram_view_key: i77
                               draft: true
                               in_draft: true
                               label: jjp
@@ -70593,6 +70621,7 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
+                              diagram_view_key: i77
                               draft: true
                               in_draft: true
                               label: jjp
@@ -70621,6 +70650,7 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
+                              diagram_view_key: i77
                               draft: true
                               in_draft: true
                               label: jjp
@@ -73835,6 +73865,7 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
+                          diagram_view_key: i77
                           draft: true
                           in_draft: true
                           label: jjp
@@ -73863,6 +73894,7 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
+                          diagram_view_key: i77
                           draft: true
                           in_draft: true
                           label: jjp
@@ -73891,6 +73923,7 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
+                          diagram_view_key: i77
                           draft: true
                           in_draft: true
                           label: jjp
@@ -73919,6 +73952,7 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
+                          diagram_view_key: i77
                           draft: true
                           in_draft: true
                           label: jjp
@@ -73963,6 +73997,7 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
+                          diagram_view_key: i77
                           draft: true
                           in_draft: true
                           label: jjp
@@ -73991,6 +74026,7 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
+                          diagram_view_key: i77
                           draft: true
                           in_draft: true
                           label: jjp
@@ -74019,6 +74055,7 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
+                          diagram_view_key: i77
                           draft: true
                           in_draft: true
                           label: jjp
@@ -74047,6 +74084,7 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
+                          diagram_view_key: i77
                           draft: true
                           in_draft: true
                           label: jjp

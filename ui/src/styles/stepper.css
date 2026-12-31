@@ -17,7 +17,8 @@
   grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
   gap: clamp(24px, 3.2cqi, 56px);
   align-items: start;
-  padding: 24px var(--design-tab-inset) 72px;
+  --stage-end-space: 72px;
+  padding: 24px var(--design-tab-inset) var(--stage-end-space);
 }
 
 .design-studio-eyebrow {
@@ -379,49 +380,126 @@
 
 .decision-preview-body {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   min-inline-size: 0;
 }
 
-/* Option-specific live architecture impact panel */
-.decision-impact-card {
-  display: grid;
-  gap: var(--s2);
-  padding: var(--s3) var(--s5);
-  border-block-start: 1px solid var(--border);
-  background: var(--surface-2);
-  font-size: 13.5px;
+.decision-preview-body[data-pane="rail"] {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.decision-impact-card h3 {
-  margin: 0;
-  font: 650 13.5px/1.3 var(--font);
-  color: var(--text);
+.decision-preview-body[data-pane="rail"] > .ui-design-diagram:not([data-maximized="true"]) {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.decision-preview-body[data-pane="rail"] > .ui-design-diagram:not([data-maximized="true"]) > .ui-diagram-canvas {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The least height still shows both names of the first changed call. A rail
+   without that much room hands the preview to the sheet. */
+.decision-preview-body[data-pane="rail"] > .ui-design-diagram:not([data-maximized="true"]) .ui-design-diagram-stage[data-embedded="true"] {
+  flex: 0 1 var(--diagram-natural-height);
+  aspect-ratio: auto;
+  block-size: auto;
+  min-block-size: max(240px, var(--diagram-reading-height));
+  max-block-size: min(680px, var(--diagram-natural-height));
+}
+
+.decision-preview-body[data-pane="sheet"] {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.decision-preview-body[data-pane="sheet"] > .ui-design-diagram:not([data-maximized="true"]) {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.decision-preview-body[data-pane="sheet"] > .ui-design-diagram:not([data-maximized="true"]) > .ui-diagram-canvas {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: flex;
+}
+
+.decision-preview-body[data-pane="sheet"] > .ui-design-diagram:not([data-maximized="true"]) .ui-design-diagram-stage[data-embedded="true"] {
+  flex: 1 1 auto;
+  aspect-ratio: auto;
+  block-size: auto;
+  min-block-size: 240px;
+  max-block-size: none;
+}
+
+/* A sheet that is wider than tall gives the drawing its full height: the title
+   and the words share the column beside it. */
+#workspace-decision-preview[data-variant="sheet"] {
+  max-inline-size: min(100%, 48rem);
+  block-size: 100dvh;
+  container-type: size;
+}
+@container (orientation: landscape) {
+  #workspace-decision-preview .highbay-modal-surface {
+    display: grid;
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 2fr);
+    gap: 10px 20px;
+    padding: 10px 16px;
+  }
+  #workspace-decision-preview .highbay-modal-header {
+    padding: 0;
+    border: 0;
+  }
+  #workspace-decision-preview :is(.highbay-modal-body, .decision-preview-body) {
+    display: contents;
+  }
+  #workspace-decision-preview .overview-status {
+    grid-row: 2;
+  }
+  #workspace-decision-preview .decision-impact-list {
+    grid-row: 3;
+    align-content: start;
+    overflow-y: auto;
+  }
+  #workspace-decision-preview .ui-design-diagram:not([data-maximized="true"]) {
+    grid-area: 1 / 2 / -1 / 3;
+  }
 }
 
 .decision-impact-list {
   margin: 0;
   padding-inline-start: 18px;
   display: grid;
-  gap: 4px;
+  gap: 2px;
   color: var(--muted);
   font-size: 13px;
-}
-
-.decision-impact-card {
-  transition: opacity var(--dur-short) var(--ease-standard), transform var(--dur-short) var(--ease-decel);
-}
-
-@starting-style {
-  .decision-impact-card { opacity: 0.88; transform: translateY(-4px); }
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .decision-rail-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--s2);
+}
+
+/* A long option name wraps, and the close button keeps its width. */
+.decision-rail-head > button {
+  flex: none;
 }
 
 .decision-rail-head h2 {

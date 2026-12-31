@@ -269,7 +269,6 @@ interface QuestionCardProps {
   draft: QuestionDraft;
   draftSaveNotice?: string;
   disabled: boolean;
-  impactSummary?: React.ReactNode;
   onDraft: (draft: QuestionDraft) => void;
   onAnswer: (answer: DecisionSubmission["answer"]) => void;
   onSkip?: () => void;
@@ -287,7 +286,7 @@ export interface QuestionDraft {
 export function QuestionCard({
   question, explanation, progress, headerAction, options, answer, answerNotice, submissionNotice, channelNotify, answerField, edit,
   draft, draftSaveNotice, disabled,
-  impactSummary, onDraft, onAnswer, onSkip, onBack,
+  onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
   const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
@@ -364,7 +363,6 @@ export function QuestionCard({
             );
           })}
         </div>
-        {impactSummary}
         <div className="ui-question-foot">
           <Textarea ref={answerField} aria-label="Your answer" placeholder="Answer in your own words" rows={1}
             aria-describedby={[audienceID, draftSaveNotice === undefined ? undefined : `${id}-save-warning`]
