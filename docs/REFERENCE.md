@@ -253,6 +253,15 @@ but that is not a supported upgrade, and recovery actions added since are not
 offered for such records. For example, a failure to prepare the Tester's
 tests saved before v0.5.0 shows its reason without **Prepare tests again**.
 
+One such record needs care. If you agreed to a newer version of a change before
+v0.5.0, and then merge the earlier version with v0.5.0, that merge writes no
+diagram arrangement: the project's `diagram/layout.json` stays as it is. The
+earlier agreement still opens with its arrangement. To keep an arrangement
+saved on that change with [`save_diagram_layout`](#save_diagram_layout), open
+the earlier agreement before you start separate state, copy the diagram's
+entries from the snapshot's `layout_json` into `diagram/layout.json`, and
+commit the file.
+
 Keep project state with the Highbay build that wrote it if that build saved
 finalized Studio choices before agreement IDs included them. This version
 requires the choices and the saved ID to match when it opens an agreement.
@@ -4202,15 +4211,18 @@ the browser arranges the current design instead and calls
 [`save_current_design_layout`](#save_current_design_layout).
 
 The layout replaces that view's layout on the card; merging the change commits
-it (see [`merge_change`](#merge_change)). `layout_json` is the repository's
-`diagram/layout.json` with the card's layouts merged in, view by view and
-element by element.
+it (see [`merge_change`](#merge_change)). A merge writes only the positions,
+bend points and deleted routes saved on the card, and keeps the project's other
+positions. Agreeing to a newer version keeps the layouts saved until then with
+the earlier version. Send `{}` to remove a view's layout from the card.
+`layout_json` is the repository's `diagram/layout.json` with the card's layouts
+merged in, view by view and element by element.
 
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | `change_id` names no card. |
 | `forbidden` (`403`) | The card belongs to another owner. |
-| `unprocessable` (`422`) | A blank `view_key`, or a layout that is not a JSON object of finite coordinates, bend-point lists and boolean deleted flags (`invalid view_layout_json for view "<view>": …`). |
+| `unprocessable` (`422`) | A blank `view_key`, or a layout that is not a JSON object of finite coordinates, bend-point lists and boolean deleted flags (`invalid view_layout_json for view "<view>": …`). Also a layout that would make `diagram/layout.json` larger than 1 MiB, the most Highbay can read. The card keeps the layouts it had, and the message says what to shorten. |
 
 #### `save_current_design_layout`
 
@@ -6057,7 +6069,7 @@ that it owns the merge. A successful merge stops the workers of that build.
 | `detached_head` (`409`) | Check out the local branch that should receive the result. |
 | `dirty_worktree` (`409`) | Commit or stash the tracked changes named in the refusal. |
 | `working_copy_busy` (`409`) | Finish the other Git or Highbay operation, then retry. |
-| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If Highbay names an unsupported Git configuration, review it and merge the approved commits manually. If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
+| `merge_conflict` (`409`) | Read the Git and restoration outcomes. If `diagram/layout.json` would be larger than 1 MiB, delete entries for diagrams the project no longer has, commit, and review the changes again. If Highbay names an unsupported Git configuration, review it and merge the approved commits manually. If another Git operation switched or moved the branch during the merge, Highbay undoes nothing, so that operation's work is kept, and the message says what was merged; inspect the branch before merging again. |
 
 ##### Repository attribute rules
 

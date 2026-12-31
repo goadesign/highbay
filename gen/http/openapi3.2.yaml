@@ -22563,7 +22563,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "422":
-                    description: 'unprocessable: view_key or ViewLayout entries (coordinates, bend points, or deleted flags) are invalid.'
+                    description: 'unprocessable: view_key or ViewLayout entries (coordinates, bend points, or deleted flags) are invalid, or diagram/layout.json would be larger than Highbay can read.'
                     content:
                         application/vnd.goa.error:
                             schema:

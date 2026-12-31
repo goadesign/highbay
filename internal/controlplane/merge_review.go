@@ -244,10 +244,6 @@ func (c *ControlPlane) selectMergeReview(
 	if err != nil {
 		return mergeReviewInputs{}, "", err
 	}
-	layouts, err := mergeDesignLayouts(selected.record, selected.card.RequestRevision)
-	if err != nil {
-		return mergeReviewInputs{}, "", err
-	}
 	slot := filepath.Join(c.cards.dir, mergeReviewDirectory, mergeReviewBuildKey(selected.build.Number, selected.build.StartedAt),
 		mergeReviewID(selected.target.ID, ""))
 	var recovery genhighbay.MergeReviewID
@@ -256,7 +252,7 @@ func (c *ControlPlane) selectMergeReview(
 	}
 	return mergeReviewInputs{
 		repo: repo, prefix: prefix, branch: branch, base: base,
-		evidence: evidence, layouts: layouts, recovery: recovery,
+		evidence: evidence, layouts: mergeDesignLayouts(selected.record, selected.card.RequestRevision), recovery: recovery,
 	}, slot, nil
 }
 
@@ -297,22 +293,13 @@ func currentMergeReview(
 	return saved, nil
 }
 
-// mergeDesignLayouts selects the saved layout for the exact agreed revision.
-func mergeDesignLayouts(
-	record storedChangeCard, revision string,
-) (map[string]json.RawMessage, error) {
+// mergeDesignLayouts returns the adjustments saved on the change for the exact
+// agreed revision. The project's other positions stay as the branch has them.
+func mergeDesignLayouts(record storedChangeCard, revision string) map[string]json.RawMessage {
 	if record.card.RequestRevision == revision {
-		return record.diagramLayouts, nil
+		return record.diagramLayouts
 	}
-	archived := record.designHistory[revision]
-	if len(archived.AgreedLayout) == 0 {
-		return archived.Layouts, nil
-	}
-	layouts, err := decodeStrictRawObject(archived.AgreedLayout)
-	if err != nil {
-		return nil, fmt.Errorf("read the approved revision's diagram layout: %w", err)
-	}
-	return layouts, nil
+	return record.designHistory[revision].Layouts
 }
 
 // mergeRunApproval derives the full approval inputs from the saved run.

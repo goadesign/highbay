@@ -298,10 +298,7 @@ func (c *ControlPlane) mergeApproved(
 	if err != nil {
 		return nil, BuildIdentity{}, err
 	}
-	layouts, err := mergeDesignLayouts(now.record, now.card.RequestRevision)
-	if err != nil {
-		return nil, BuildIdentity{}, err
-	}
+	layouts := mergeDesignLayouts(now.record, now.card.RequestRevision)
 	previous := state.Current.MergeAttempt
 	var started *mergeAttempt
 	landing, err := c.mergeIntoCurrentBranch(work, repo, prefix, p.TargetBranch,

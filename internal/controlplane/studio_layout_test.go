@@ -1056,6 +1056,52 @@ func TestMergeDiagramViewLayouts(t *testing.T) {
 	}
 }
 
+// TestSaveDiagramLayoutFileLimit checks that a change never keeps arrangements
+// that merging could not write, and that a change can be shortened one diagram
+// at a time after the project's own file grows.
+func TestSaveDiagramLayoutFileLimit(t *testing.T) {
+	t.Parallel()
+	f := newMergeFixture(t, "evaluator", "")
+	// view is an arrangement of one box whose key has the given length.
+	view := func(key int) string {
+		return `{"` + strings.Repeat("a", key) + `":{"x":1,"y":2}}`
+	}
+	save := func(key, layout string) error {
+		_, err := f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
+			ChangeID: f.payload.ChangeID, ViewKey: key, ViewLayoutJSON: layout,
+		})
+		return err
+	}
+	saved := func() map[string]json.RawMessage {
+		return loadMetadataRecord(t, f.cp, f.payload.ChangeID).diagramLayouts
+	}
+	small, err := marshalPrettyMergedLayout(nil, map[string]json.RawMessage{"containers": json.RawMessage(view(1))})
+	require.NoError(t, err)
+	largest := 1 + maxLayoutFileBytes - len(small)
+	require.NoError(t, save("containers", view(largest)))
+	before := saved()
+	err = save("containers", view(largest+1))
+	assertServiceError(t, err, "unprocessable")
+	assert.ErrorContains(t, err, "with this change's arrangements alone, diagram/layout.json would be larger than 1 MiB")
+	assert.Equal(t, before, saved(), "a refused save changed the change's arrangements")
+
+	// Two diagrams of a third each fit, until the project's file takes most of the room.
+	third := maxLayoutFileBytes / 3
+	require.NoError(t, save("containers", view(third)))
+	require.NoError(t, save("components", view(third)))
+	require.NoError(t, os.MkdirAll(filepath.Join(f.repo, "diagram"), 0o700))
+	f.write(t, "diagram/layout.json", `{"landscape":`+view(maxLayoutFileBytes-100)+"}\n")
+	productionBuildGit(t, f.repo, "add", "diagram/layout.json")
+	productionBuildGit(t, f.repo, "commit", "-m", "Arrange the project's diagrams")
+	before = saved()
+	err = save("containers", view(third+1))
+	assertServiceError(t, err, "unprocessable")
+	assert.ErrorContains(t, err, "with the project's arrangements, diagram/layout.json would be larger than 1 MiB")
+	assert.Equal(t, before, saved())
+	require.NoError(t, save("containers", `{}`), "the first of two reductions")
+	require.NoError(t, save("components", `{}`), "the second reduction")
+}
+
 // TestMergeChangeSynthesizesDiagramLayoutCommit verifies that per-card C4
 // diagramLayouts merge key-by-key into diagram/layout.json during MergeChange
 // (preserving unrelated committed views) and roll back cleanly when an
@@ -1099,6 +1145,76 @@ func TestMergeChangeSynthesizesDiagramLayoutCommit(t *testing.T) {
 		second, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 		require.NoError(t, err)
 		assert.Equal(t, res, second)
+	})
+
+	t.Run("an agreement replaced by a newer one merges only the change's own entries", func(t *testing.T) {
+		f := newUnapprovedStudioMergeFixture(t)
+		f.writeReport(t, passingReport)
+		save := func(layout string) {
+			t.Helper()
+			_, err := f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
+				ChangeID: f.payload.ChangeID, ViewKey: "containers", ViewLayoutJSON: layout,
+			})
+			require.NoError(t, err)
+		}
+		// The user agreed while the project had these positions.
+		const agreed = `{"deployment":{"api":{"x":10,"y":10}},"containers":{"intake":{"x":1,"y":1},"store":{"x":10,"y":10}}}`
+		record := loadMetadataRecord(t, f.cp, f.payload.ChangeID)
+		record.agreedLayoutJSON = agreed
+		saveMetadataRecord(t, f.cp, record)
+
+		// The change then moves a box, bends one route and deletes another.
+		save(`{"intake":{"x":200,"y":300},"e-new":[{"x":5,"y":6}],"e-old-deleted":true}`)
+		// The project moves other items and commits them.
+		require.NoError(t, os.MkdirAll(filepath.Join(f.repo, "diagram"), 0o700))
+		f.write(t, "diagram/layout.json", `{"deployment":{"api":{"x":900,"y":10}},"containers":{`+
+			`"intake":{"x":1,"y":1},"store":{"x":900,"y":10},"e-new-deleted":true,"e-old":[{"x":7,"y":8}]}}`+"\n")
+		productionBuildGit(t, f.repo, "add", "diagram/layout.json")
+		productionBuildGit(t, f.repo, "commit", "-m", "Move the project's own items")
+		f.payload.ExpectedHeadCommit = productionBuildGit(t, f.repo, "rev-parse", "HEAD")
+
+		proposed := proposeRevision(t, f.cp, f.payload.ChangeID, f.payload.RequestRevision, "Show the refund in the account history")
+		adoptProposal(t, f.cp, f.payload.ChangeID, proposed.ProposedRevision)
+		save(`{"intake":{"x":555,"y":555}}`) // belongs to the newer agreement
+
+		_, err := f.cp.ApproveMerge(f.ctx, approvalFromMerge(&f.payload))
+		require.NoError(t, err)
+		_, err = testApplyMerge(t, f.cp, f.ctx, &f.payload)
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"deployment":{"api":{"x":900,"y":10}},"containers":{"intake":{"x":200,"y":300},`+
+			`"store":{"x":900,"y":10},"e-new":[{"x":5,"y":6}],"e-old-deleted":true}}`,
+			productionBuildGit(t, f.repo, "show", "HEAD:diagram/layout.json"))
+		earlier := loadMetadataRecord(t, f.cp, f.payload.ChangeID).designHistory[f.payload.RequestRevision]
+		assert.JSONEq(t, agreed, string(earlier.AgreedLayout), "the agreed drawing keeps its complete arrangement")
+	})
+
+	t.Run("a file too large to read back is refused until the project removes entries", func(t *testing.T) {
+		f := newMergeFixture(t, "evaluator", "")
+		_, err := f.cp.SaveDiagramLayout(f.ctx, &genhighbay.SaveDiagramLayoutPayload{
+			ChangeID: f.payload.ChangeID, ViewKey: "containers", ViewLayoutJSON: `{"intake":{"x":200,"y":300}}`,
+		})
+		require.NoError(t, err)
+		commit := func(content string) string {
+			t.Helper()
+			f.write(t, "diagram/layout.json", content)
+			productionBuildGit(t, f.repo, "add", "diagram/layout.json")
+			productionBuildGit(t, f.repo, "commit", "-m", "Arrange the project's diagrams")
+			return productionBuildGit(t, f.repo, "rev-parse", "HEAD")
+		}
+		require.NoError(t, os.MkdirAll(filepath.Join(f.repo, "diagram"), 0o700))
+		frame := `{"removed":{"":{"x":1,"y":2}}}`
+		head := commit(strings.Replace(frame, `""`, `"`+strings.Repeat("a", maxLayoutFileBytes-len(frame))+`"`, 1))
+		review := &genhighbay.PrepareMergeReviewPayload{RunID: f.payload.RunID}
+		_, err = f.cp.PrepareMergeReview(f.ctx, review)
+		requireMergeRefusal(t, err, "merge_conflict", "diagram/layout.json would be larger than 1 MiB")
+		assert.Equal(t, head, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
+		assert.Empty(t, productionBuildGit(t, f.repo, "status", "--porcelain"))
+
+		f.payload.ExpectedHeadCommit = commit("{}\n")
+		_, err = testApplyMerge(t, f.cp, f.ctx, &f.payload)
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"containers":{"intake":{"x":200,"y":300}}}`,
+			productionBuildGit(t, f.repo, "show", "HEAD:diagram/layout.json"))
 	})
 
 	t.Run("rolls back when the required design record signature fails", func(t *testing.T) {
