@@ -2084,7 +2084,10 @@ original-test proof, and the complete saved diff. The candidate must leave
 separate modules alone (each has its own `go.mod` at `base_commit`) and the
 local branch must still be clean at `base_commit`. A dependency update also needs a
 passing evaluation of the committed design. Dependency versions must still
-meet the current minimum. Approval stops the repair worker,
+meet the current minimum. If Git settings block the apply, Highbay returns
+`conflict` (`409`) and keeps the checked repair and the reason in its review.
+Review the named Git setting and retry from that review.
+Approval stops the repair worker,
 fast-forwards the original branch (`--ff-only`) to `candidate_commit`, and
 records the passing baseline for `candidate_commit` (including any
 service-import summary captured during `candidate_check`, which sets
@@ -2552,7 +2555,10 @@ review. An earlier check of the same commit returns `conflict` (`409`). Highbay
 verifies the complete saved diff, passing Go module tests, and a passing replay
 of the accepted migration Story on `candidate_commit`. The cleanup may delete
 only eligible pre-migration files outside separate modules, and the local
-branch must still be clean at `base_commit`. Highbay fast-forwards the branch
+branch must still be clean at `base_commit`. If Git settings block the apply,
+Highbay returns `conflict` (`409`) and keeps the checked cleanup and the
+reason in its review. Review the named Git setting and retry from that review.
+Highbay fast-forwards the branch
 and unblocks the held feature request on `candidate_commit`. Like
 [`approve_test_repair`](#approve_test_repair), it removes the cleanup's
 isolated worktree and branch only when that loses nothing, and otherwise keeps

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,9 +17,11 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	goahttp "goa.design/goa/v3/http"
 )
 
 // TestTestRepairIgnoresRemovedFields proves a saved test-repair record
@@ -911,6 +915,23 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, cp.cards.saveTestRepair(checked))
 	cp.mu.Unlock()
 
+	ready, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Nil(t, ready.TestRepair.Message, "an unrelated error from the earlier review is not a Git refusal")
+	attributes := filepath.Join(repo, ".git", "info", "attributes")
+	require.NoError(t, os.WriteFile(attributes, []byte("*.go -text\n"), 0o600))
+	refusal := postRepositoryApproval(t, cp, user, genhighbayhttp.ApproveTestRepairHighbayPath(string(approval.RepairID)),
+		string(approval.CandidateCommit), approval.CheckOpID)
+	assert.Contains(t, refusal.Message, "Git's local info/attributes file")
+	assert.NotContains(t, refusal.Message, "manually")
+	refused, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.EqualValues(t, "ready_for_approval", refused.TestRepair.State)
+	assert.Equal(t, approval.CheckOpID, refused.TestRepair.Candidate.CandidateCheck.OpID)
+	assert.Equal(t, &refusal.Message, refused.TestRepair.Message)
+	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	require.NoError(t, os.Remove(attributes))
+
 	notes := filepath.Join(repo, "notes.txt")
 	require.NoError(t, os.WriteFile(notes, []byte("untracked project notes"), 0o600))
 	merged, err := cp.ApproveTestRepair(user, approval)
@@ -1045,6 +1066,27 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	staleRestart.Commit = base
 	_, err = cp.StartSavedRepositoryBrief(user, &staleRestart)
 	require.ErrorContains(t, err, "the separate migration has already started")
+}
+
+// postRepositoryApproval exercises the browser's generated approval route.
+func postRepositoryApproval(
+	t *testing.T, cp *ControlPlane, user context.Context, path, commit, check string,
+) goahttp.ErrorResponse {
+	t.Helper()
+	principal, ok := PrincipalFromContext(user)
+	require.True(t, ok)
+	body := fmt.Sprintf("{\"candidate_commit\":%q,\"check_op_id\":%q}", commit, check)
+	req := httptest.NewRequestWithContext(user, http.MethodPost, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
+	out := httptest.NewRecorder()
+	NewHTTPHandler(cp, func(*http.Request) (Principal, error) { return principal, nil }).ServeHTTP(out, req)
+	assert.Equal(t, http.StatusConflict, out.Code, out.Body.String())
+	assert.Equal(t, "conflict", out.Header().Get("goa-error"))
+	var refusal goahttp.ErrorResponse
+	require.NoError(t, json.Unmarshal(out.Body.Bytes(), &refusal))
+	assert.Equal(t, "conflict", refusal.Name)
+	return refusal
 }
 
 // TestTestRepairStartsWithTheReasonDiscoverShows verifies that a repair on a

@@ -17,7 +17,17 @@ import (
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/modelsettings"
+	goa "goa.design/goa/v3/pkg"
 )
+
+// repositoryApplyRefusal keeps a Git-settings refusal with the exact check
+// the owner tried to apply. The next check has a different operation ID.
+type repositoryApplyRefusal struct {
+	// CheckOpID is the check bound to the attempted approval.
+	CheckOpID string `json:"check_op_id"`
+	// Message is the same reason the approval operation returned.
+	Message string `json:"message"`
+}
 
 // checkMergeGitSettings establishes which Git configuration may participate
 // before a command reads the worktree or starts a content merge.
@@ -39,6 +49,25 @@ func checkMergeGitSettings(ctx context.Context, repo string, commits []string) e
 		return err
 	}
 	return checkDefaultMergeDriver(ctx, repo)
+}
+
+// refusedRepositoryApply maps a known Git-settings block before the write to
+// the conflict declared by the checked repair and cleanup approvals.
+func refusedRepositoryApply(err error, checkOpID string) (*repositoryApplyRefusal, error) {
+	failure, ok := requestErrorOwner(err).(*goa.ServiceError)
+	if !ok || failure.Name != "merge_conflict" {
+		return nil, err
+	}
+	refusal := genhighbay.MakeConflict(fmt.Errorf("Highbay did not apply the checked commit. %s", failure.Message))
+	return &repositoryApplyRefusal{CheckOpID: checkOpID, Message: refusal.Message}, refusal
+}
+
+// forCheck returns the refusal only for the review it stopped.
+func (refusal *repositoryApplyRefusal) forCheck(checkOpID string) string {
+	if refusal == nil || refusal.CheckOpID != checkOpID {
+		return ""
+	}
+	return refusal.Message
 }
 
 // checkMergeConfig rejects command hooks and configuration sources that the

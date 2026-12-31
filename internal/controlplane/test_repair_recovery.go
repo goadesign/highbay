@@ -99,8 +99,7 @@ func (c *ControlPlane) reconcileRepairWrite(expected testRepairRecord) {
 	if current.State == "merging" {
 		_, err = c.applyTestRepair(ctx, current, true)
 		if err != nil {
-			c.settleRepairMergeError(ctx, current, err)
-			otel.Handle(err)
+			otel.Handle(c.settleRepairMergeError(ctx, current, err))
 		}
 		return
 	}

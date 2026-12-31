@@ -161,6 +161,7 @@ export function TestRepairPanel({
   const canApproveNow = repair.state === "ready_for_approval" &&
     repair.approval.type === "available" &&
     candidate !== undefined && diffProblem === undefined;
+  const approvalError = error ?? (pending === null ? repair.message : undefined);
   const status = repairStatusSummary(repair, canApproveNow);
   const showUnavailableReason = repair.state === "ready_for_approval" &&
     repair.approval.type === "unavailable";
@@ -377,8 +378,8 @@ export function TestRepairPanel({
         </label>
       ) : null}
 
-      {canApproveNow && error !== null ? (
-        <p className="workspace-error" role="alert">{error}</p>
+      {canApproveNow && approvalError !== undefined ? (
+        <p className="workspace-error" role="alert">{approvalError}</p>
       ) : null}
 
       {canApproveNow ? (

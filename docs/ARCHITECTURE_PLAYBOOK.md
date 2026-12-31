@@ -490,6 +490,13 @@ stale notice from reopening a stopped migration. Stopping leaves the submitted
 identity and completed check evidence for retry and recovery. Both starts use
 the same notice delivery, verification, and cleanup paths.
 
+When Git settings block a checked repair or cleanup, the approval owner keeps
+the refusal with the operation ID of the check. The workspace returns that
+reason when the owner reopens the same ready review. The approval owner still
+checks the Git settings and the original branch before every attempt to write.
+Recovery at the exact landed commit completes the saved approval without
+another Git write.
+
 When the owner discards a repair or cleanup, Highbay
 stops its worker and removes its verified linked worktree and private branch.
 If the workspace identity changed and the isolated folder no longer has a

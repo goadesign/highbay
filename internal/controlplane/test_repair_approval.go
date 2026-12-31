@@ -34,8 +34,7 @@ func (c *ControlPlane) ApproveTestRepair(
 	defer cancel()
 	merged, err := c.applyTestRepair(work, repair, resuming)
 	if err != nil {
-		c.settleRepairMergeError(work, repair, err)
-		return nil, err
+		return nil, c.settleRepairMergeError(work, repair, err)
 	}
 	return c.testRepairResult(work, merged), nil
 }
@@ -255,6 +254,7 @@ func (c *ControlPlane) admitRepairApproval(
 		return testRepairRecord{}, false, err
 	}
 	repair.State, repair.Message = "merging", ""
+	repair.ApplyRefusal = nil
 	if err := c.cards.saveTestRepair(repair); err != nil {
 		return testRepairRecord{}, false, err
 	}
@@ -362,6 +362,7 @@ func (c *ControlPlane) applyTestRepair(
 	// still merging and repeats the cleanup for the same landed commit.
 	notice := c.cleanUpMergedCheckout(ctx, repair.checkout(c.cards.dir), commit)
 	repair.State, repair.Message = "merged", notice
+	repair.ApplyRefusal = nil
 	c.mu.Lock()
 	err = c.cards.saveTestRepair(repair)
 	c.mu.Unlock()
@@ -432,15 +433,23 @@ func (c *ControlPlane) completeCandidateImports(
 
 // settleRepairMergeError restores the approval action when the reviewed commit
 // did not land. If it did land or the ref cannot be read, keep the saved decision
-// so retry or restart can finish without merging anything else.
-func (c *ControlPlane) settleRepairMergeError(ctx context.Context, repair testRepairRecord, mergeErr error) {
+// so retry or restart can finish without merging anything else. The caller
+// receives the same Git-settings refusal the saved review shows.
+func (c *ControlPlane) settleRepairMergeError(
+	ctx context.Context, repair testRepairRecord, mergeErr error,
+) error {
+	refusal, response := refusedRepositoryApply(mergeErr, repair.Candidate.CandidateCheck.OpID)
 	tip, err := runGitRead(ctx, repair.Repo, "rev-parse", "--verify", repair.TargetRef)
 	c.updateTestRepair(repair.ID, "merging", func(current *testRepairRecord) {
 		if err == nil && strings.TrimSpace(string(tip)) != string(repair.Candidate.Commit) {
 			current.State = "ready_for_approval"
 		}
-		current.Message = mergeErr.Error()
+		current.ApplyRefusal, current.Message = refusal, ""
+		if refusal == nil {
+			current.Message = mergeErr.Error()
+		}
 	})
+	return response
 }
 
 // fastForwardRepair reuses the merge owner's Git protections for the known
@@ -532,6 +541,7 @@ func (c *ControlPlane) admitRepairDiscard(id genhighbay.TestRepairID) (testRepai
 	case "discarded", "discarding":
 	default:
 		repair.State, repair.Message = "discarding", ""
+		repair.ApplyRefusal = nil
 		err := c.cards.saveTestRepair(repair)
 		if !savePublished(err) {
 			return testRepairRecord{}, nil, err

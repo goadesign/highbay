@@ -1872,7 +1872,7 @@ func (c *Client) StartLegacyCleanup(ctx context.Context, p *StartLegacyCleanupPa
 // "highbay" service.
 // ApproveLegacyCleanup may return the following errors:
 //   - "not_found" (type *goa.ServiceError): That cleanup no longer exists.
-//   - "conflict" (type *goa.ServiceError): The candidate or original branch changed.
+//   - "conflict" (type *goa.ServiceError): The checked candidate or original branch changed, or Git settings prevent applying the checked commit.
 //   - "unprocessable" (type *goa.ServiceError): The candidate does not have both passing checks or the worktree is busy.
 //   - "unavailable" (type *goa.ServiceError): The complete cleanup diff is unavailable or the project server is stopping.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -1991,7 +1991,7 @@ func (c *Client) StartTestRepair(ctx context.Context, p *StartTestRepairPayload)
 // service.
 // ApproveTestRepair may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The requested repair does not exist.
-//   - "conflict" (type *goa.ServiceError): The checked candidate or the starting branch changed.
+//   - "conflict" (type *goa.ServiceError): The checked candidate or starting branch changed, or Git settings prevent applying the checked commit.
 //   - "unprocessable" (type *goa.ServiceError): The repair does not have complete passing candidate evidence or the project's worktree is dirty.
 //   - "unavailable" (type *goa.ServiceError): The complete diff is unavailable or the project server is stopping.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.

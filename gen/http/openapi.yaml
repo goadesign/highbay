@@ -10393,7 +10393,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The candidate or original branch changed.'
+                    description: 'conflict: The checked candidate or original branch changed, or Git settings prevent applying the checked commit.'
                     schema:
                         $ref: '#/definitions/HighbayApproveLegacyCleanupConflictResponseBody'
                     examples:
@@ -11296,7 +11296,7 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: 'conflict: The checked candidate or the starting branch changed.'
+                    description: 'conflict: The checked candidate or starting branch changed, or Git settings prevent applying the checked commit.'
                     schema:
                         $ref: '#/definitions/HighbayApproveTestRepairConflictResponseBody'
                     examples:

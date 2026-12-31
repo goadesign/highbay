@@ -112,6 +112,7 @@ func (c *ControlPlane) CheckLegacyCleanup(ctx context.Context) (*genhighbay.Lega
 		return nil, err
 	}
 	cleanup.State, cleanup.Message = "checking", ""
+	cleanup.ApplyRefusal = nil
 	check := repairSetupFailure(newOperationID(), "Checking the selected module.")
 	check.State = "running"
 	cleanup.Candidate = &genhighbay.LegacyCleanupCandidate{

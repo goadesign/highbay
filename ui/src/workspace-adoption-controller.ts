@@ -752,6 +752,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     }), (repair) => {
       clearCandidateReview("repair", repairID);
       return repair.reason.type === "failed_baseline" ? "Baseline test repair merged." : "Update applied.";
+    }, (failure) => {
+      const { repair } = host.getCheckedReviews();
+      return repair?.repair_id === repairID && repair.candidate?.candidate_check.op_id === checkOpID &&
+        repair.message !== failure.message ? failure.message : null;
     });
     await readEvidence(result);
   }
@@ -812,6 +816,10 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     }), () => {
       clearCandidateReview("cleanup", cleanupID);
       return "Legacy cleanup applied.";
+    }, (failure) => {
+      const { cleanup } = host.getCheckedReviews();
+      return cleanup?.cleanup_id === cleanupID && cleanup.candidate?.module_check.op_id === checkOpID &&
+        cleanup.message !== failure.message ? failure.message : null;
     });
     await readEvidence(result);
   }
