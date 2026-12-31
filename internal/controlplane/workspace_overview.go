@@ -615,7 +615,9 @@ func (c *ControlPlane) proposalRequest(
 		revision.skepticFindings = record.skepticFindingsOnRevision(revision, revision.skepticFindings)
 		var dependencyBlocker *genhighbay.StudioAgreementBlocker
 		if revision.needsDependencyComparison() {
-			dependencyBlocker = dependencyComparisonBlocker(dependencyComparisonFailure(revision, errProposalDependencyBasis))
+			dependencyBlocker = dependencyComparisonBlocker(
+				dependencyComparisonFailure(revision, errProposalDependencyBasis).current,
+			)
 		}
 		readiness := computeAgreementFromWorkflow(
 			revision, workflow, assessment, baseline, serviceChanges,

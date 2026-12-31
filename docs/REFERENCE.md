@@ -3527,19 +3527,27 @@ again to the same content and choices keeps its revision. The owner can add
 an eligible prefix of agreements to a build. Agreements left outside the
 current target stay visible in the project workspace.
 
-When a dependency comparison cannot be read temporarily, confirmation
-returns `unavailable` (HTTP 503). Select **Try again** on the proposal to
-reread it. If the error names a missing project commit, restore that commit
-first. When a later Agreement stops at an earlier proposal, the notice links
-to that exact earlier proposal.
+When Highbay can't verify the proposal's dependency changes, it refuses the
+confirmation. The error says that Highbay didn't save the agreement and what
+stopped it:
+
+- A temporary read failure returns `unavailable` (HTTP 503).
+- A missing project commit or dependency file returns `unprocessable` and names
+  the commit.
+- A saved comparison that is missing or doesn't match returns `unprocessable`.
+
+The proposal shows what to do now. For example, restore the project commit it
+names, then select **Try again**. When a later Agreement stops at an earlier
+proposal, the notice links to that exact earlier proposal.
 
 <a id="agreement-gate"></a>
 
 **The agreement gate.** When the revision being confirmed has a saved
 [design evaluation](#design-evaluation) of a system, `confirm_intent` first
 checks that nothing blocks agreement, and refuses with `unprocessable` and
-the first blocker's message otherwise. The gate applies to every
-`confirm_intent` on such a revision, whatever the caller saw.
+the first blocker's message otherwise. A `dependencies_unavailable` refusal
+instead reports what stopped that attempt, as described above. The gate
+applies to every `confirm_intent` on such a revision, whatever the caller saw.
 [`get_studio_snapshot`](#get_studio_snapshot) reports the same verdict
 for a proposal in `agreement.state`. The state is `ready`,
 `skeptic_running`, or `blocked`.
