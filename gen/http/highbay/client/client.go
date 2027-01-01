@@ -57,9 +57,17 @@ type Client struct {
 	// start_live_target endpoint.
 	StartLiveTargetDoer goahttp.Doer
 
+	// StartResult Doer is the HTTP client used to make requests to the
+	// start_result endpoint.
+	StartResultDoer goahttp.Doer
+
 	// StopLiveTarget Doer is the HTTP client used to make requests to the
 	// stop_live_target endpoint.
 	StopLiveTargetDoer goahttp.Doer
+
+	// StopResult Doer is the HTTP client used to make requests to the stop_result
+	// endpoint.
+	StopResultDoer goahttp.Doer
 
 	// GetLiveTarget Doer is the HTTP client used to make requests to the
 	// get_live_target endpoint.
@@ -279,6 +287,10 @@ type Client struct {
 	// GetServiceImportFile Doer is the HTTP client used to make requests to the
 	// get_service_import_file endpoint.
 	GetServiceImportFileDoer goahttp.Doer
+
+	// ReopenDiscardedRepair Doer is the HTTP client used to make requests to the
+	// reopen_discarded_repair endpoint.
+	ReopenDiscardedRepairDoer goahttp.Doer
 
 	// GetWorkspace Doer is the HTTP client used to make requests to the
 	// get_workspace endpoint.
@@ -743,7 +755,9 @@ func NewClient(
 		PreviewArchitectureDoer:             doer,
 		DraftOverrideDoer:                   doer,
 		StartLiveTargetDoer:                 doer,
+		StartResultDoer:                     doer,
 		StopLiveTargetDoer:                  doer,
+		StopResultDoer:                      doer,
 		GetLiveTargetDoer:                   doer,
 		VerifyChangeDoer:                    doer,
 		GetVerificationDoer:                 doer,
@@ -799,6 +813,7 @@ func NewClient(
 		GetRepositoryFindingFileDoer:        doer,
 		ListServiceImportFilesDoer:          doer,
 		GetServiceImportFileDoer:            doer,
+		ReopenDiscardedRepairDoer:           doer,
 		GetWorkspaceDoer:                    doer,
 		GetWorkingCopyUpdateDoer:            doer,
 		GetWorkingCopyUpdateFileDoer:        doer,
@@ -1136,6 +1151,30 @@ func (c *Client) StartLiveTarget() goa.Endpoint {
 	}
 }
 
+// StartResult returns an endpoint that makes HTTP requests to the highbay
+// service start_result server.
+func (c *Client) StartResult() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStartResultRequest(c.encoder)
+		decodeResponse = decodeStartResultResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStartResultRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StartResultDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "start_result", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // StopLiveTarget returns an endpoint that makes HTTP requests to the highbay
 // service stop_live_target server.
 func (c *Client) StopLiveTarget() goa.Endpoint {
@@ -1155,6 +1194,30 @@ func (c *Client) StopLiveTarget() goa.Endpoint {
 		resp, err := c.StopLiveTargetDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "stop_live_target", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StopResult returns an endpoint that makes HTTP requests to the highbay
+// service stop_result server.
+func (c *Client) StopResult() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStopResultRequest(c.encoder)
+		decodeResponse = decodeStopResultResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStopResultRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StopResultDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "stop_result", err)
 		}
 		return decodeResponse(resp)
 	}
@@ -2382,6 +2445,30 @@ func (c *Client) GetServiceImportFile() goa.Endpoint {
 	}
 }
 
+// ReopenDiscardedRepair returns an endpoint that makes HTTP requests to the
+// highbay service reopen_discarded_repair server.
+func (c *Client) ReopenDiscardedRepair() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeReopenDiscardedRepairRequest(c.encoder)
+		decodeResponse = decodeReopenDiscardedRepairResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildReopenDiscardedRepairRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ReopenDiscardedRepairDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "reopen_discarded_repair", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // GetWorkspace returns an endpoint that makes HTTP requests to the highbay
 // service get_workspace server.
 func (c *Client) GetWorkspace() goa.Endpoint {
@@ -3008,10 +3095,15 @@ func (c *Client) ApproveLegacyCleanup() goa.Endpoint {
 // highbay service discard_legacy_cleanup server.
 func (c *Client) DiscardLegacyCleanup() goa.Endpoint {
 	var (
+		encodeRequest  = EncodeDiscardLegacyCleanupRequest(c.encoder)
 		decodeResponse = decodeDiscardLegacyCleanupResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildDiscardLegacyCleanupRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
 		if err != nil {
 			return nil, err
 		}
@@ -3185,10 +3277,15 @@ func (c *Client) RecoverRepositoryDiff() goa.Endpoint {
 // highbay service discard_test_repair server.
 func (c *Client) DiscardTestRepair() goa.Endpoint {
 	var (
+		encodeRequest  = EncodeDiscardTestRepairRequest(c.encoder)
 		decodeResponse = decodeDiscardTestRepairResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
 	)
 	return func(ctx context.Context, v any) (any, error) {
 		req, err := c.BuildDiscardTestRepairRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
 		if err != nil {
 			return nil, err
 		}

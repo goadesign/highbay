@@ -113,13 +113,43 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 		}
 		err = json.Unmarshal([]byte(*highbayConfirmIntentBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"keep_architecture\": {},\n      \"request_revision\": \"Et quod praesentium.\",\n      \"waive_review_id\": \"review_zzfyiqx5rzacotkkrchx27jrqz\",\n      \"waive_skeptic\": false\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answers\": {\n         \"Facilis placeat quas.\": \"Nostrum repellendus suscipit inventore reprehenderit explicabo.\",\n         \"Itaque aut.\": \"Quo ipsum ipsum odit.\"\n      },\n      \"change_id\": \"Non et dicta.\",\n      \"examples\": [\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         },\n         {\n            \"expected_outcome\": \"A maiores impedit odio et nisi.\",\n            \"id\": \"Beatae est quisquam sed nisi quia.\",\n            \"input_summary\": \"Quod eum iste autem unde.\",\n            \"scenario\": \"Ut blanditiis tempora.\",\n            \"verification_kind\": \"deterministic\"\n         }\n      ],\n      \"keep_architecture\": {},\n      \"request_revision\": \"Et quod praesentium.\",\n      \"reviewed_choices\": [\n         {\n            \"answer\": \"t9\",\n            \"commitment\": \"a\",\n            \"decision_key\": \"k83\",\n            \"question\": \"Culpa repellat et.\"\n         },\n         {\n            \"answer\": \"t9\",\n            \"commitment\": \"a\",\n            \"decision_key\": \"k83\",\n            \"question\": \"Culpa repellat et.\"\n         }\n      ],\n      \"reviewed_predecessors\": [\n         {\n            \"change_id\": \"q\",\n            \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n         },\n         {\n            \"change_id\": \"q\",\n            \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n         },\n         {\n            \"change_id\": \"q\",\n            \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n         }\n      ],\n      \"reviewed_removals\": [\n         {\n            \"decision_key\": \"f8\",\n            \"previous\": {\n               \"commitment\": \"u\",\n               \"option\": \"a\",\n               \"source\": {\n                  \"change_id\": \"q\",\n                  \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n               },\n               \"summary\": \"Corrupti fugit aut eos ea consectetur.\"\n            },\n            \"question\": \"Sunt cupiditate enim aut non illo omnis.\"\n         },\n         {\n            \"decision_key\": \"f8\",\n            \"previous\": {\n               \"commitment\": \"u\",\n               \"option\": \"a\",\n               \"source\": {\n                  \"change_id\": \"q\",\n                  \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n               },\n               \"summary\": \"Corrupti fugit aut eos ea consectetur.\"\n            },\n            \"question\": \"Sunt cupiditate enim aut non illo omnis.\"\n         },\n         {\n            \"decision_key\": \"f8\",\n            \"previous\": {\n               \"commitment\": \"u\",\n               \"option\": \"a\",\n               \"source\": {\n                  \"change_id\": \"q\",\n                  \"request_revision\": \"b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59\"\n               },\n               \"summary\": \"Corrupti fugit aut eos ea consectetur.\"\n            },\n            \"question\": \"Sunt cupiditate enim aut non illo omnis.\"\n         }\n      ],\n      \"waive_review_id\": \"review_zzfyiqx5rzacotkkrchx27jrqz\",\n      \"waive_skeptic\": false\n   }'")
+		}
+		if body.ReviewedPredecessors == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_predecessors", "body"))
+		}
+		if body.ReviewedChoices == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_choices", "body"))
+		}
+		if body.ReviewedRemovals == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_removals", "body"))
 		}
 		if body.Answers == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 		}
 		if body.Examples == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+		}
+		for _, e := range body.ReviewedPredecessors {
+			if e != nil {
+				if err2 := validateChangeRevisionRequestBody(e, "body.reviewed_predecessors[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		for _, e := range body.ReviewedChoices {
+			if e != nil {
+				if err2 := validateAgreementChoiceRequestBody(e, "body.reviewed_choices[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		for _, e := range body.ReviewedRemovals {
+			if e != nil {
+				if err2 := validateDroppedChoiceRequestBody(e, "body.reviewed_removals[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
 		}
 		for _, e := range body.Examples {
 			if e != nil {
@@ -143,6 +173,42 @@ func BuildConfirmIntentPayload(highbayConfirmIntentBody *string) (*highbay.Confi
 	if body.WaiveReviewID != nil {
 		waiveReviewID := highbay.ReviewID(*body.WaiveReviewID)
 		v.WaiveReviewID = &waiveReviewID
+	}
+	if body.ReviewedPredecessors != nil {
+		v.ReviewedPredecessors = make([]*highbay.ChangeRevision, len(body.ReviewedPredecessors))
+		for i, val := range body.ReviewedPredecessors {
+			if val == nil {
+				v.ReviewedPredecessors[i] = nil
+				continue
+			}
+			v.ReviewedPredecessors[i] = marshalChangeRevisionRequestBodyToHighbayChangeRevision(val)
+		}
+	} else {
+		v.ReviewedPredecessors = []*highbay.ChangeRevision{}
+	}
+	if body.ReviewedChoices != nil {
+		v.ReviewedChoices = make([]*highbay.AgreementChoice, len(body.ReviewedChoices))
+		for i, val := range body.ReviewedChoices {
+			if val == nil {
+				v.ReviewedChoices[i] = nil
+				continue
+			}
+			v.ReviewedChoices[i] = marshalAgreementChoiceRequestBodyToHighbayAgreementChoice(val)
+		}
+	} else {
+		v.ReviewedChoices = []*highbay.AgreementChoice{}
+	}
+	if body.ReviewedRemovals != nil {
+		v.ReviewedRemovals = make([]*highbay.DroppedChoice, len(body.ReviewedRemovals))
+		for i, val := range body.ReviewedRemovals {
+			if val == nil {
+				v.ReviewedRemovals[i] = nil
+				continue
+			}
+			v.ReviewedRemovals[i] = marshalDroppedChoiceRequestBodyToHighbayDroppedChoice(val)
+		}
+	} else {
+		v.ReviewedRemovals = []*highbay.DroppedChoice{}
 	}
 	if body.Answers != nil {
 		v.Answers = make(map[string]string, len(body.Answers))
@@ -304,6 +370,55 @@ func BuildStartLiveTargetPayload(highbayStartLiveTargetBody *string) (*highbay.S
 	return v, nil
 }
 
+// BuildStartResultPayload builds the payload for the highbay start_result
+// endpoint from CLI flags.
+func BuildStartResultPayload(highbayStartResultBody *string) (*highbay.StartResultPayload, error) {
+	var err error
+	var body StartResultRequestBody
+	{
+		if highbayStartResultBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayStartResultBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"discard_prompts\": [\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         }\n      ],\n      \"run_id\": \"2\"\n   }'")
+		}
+		if body.DiscardPrompts == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
+		}
+		if utf8.RuneCountInString(body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", body.RunID, utf8.RuneCountInString(body.RunID), 1, true))
+		}
+		for _, e := range body.DiscardPrompts {
+			if e != nil {
+				if err2 := validatePromptVersionRequestBody(e, "body.discard_prompts[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StartResultPayload{
+		RunID: body.RunID,
+	}
+	if body.DiscardPrompts != nil {
+		v.DiscardPrompts = make([]*highbay.PromptVersion, len(body.DiscardPrompts))
+		for i, val := range body.DiscardPrompts {
+			if val == nil {
+				v.DiscardPrompts[i] = nil
+				continue
+			}
+			v.DiscardPrompts[i] = marshalPromptVersionRequestBodyToHighbayPromptVersion(val)
+		}
+	} else {
+		v.DiscardPrompts = []*highbay.PromptVersion{}
+	}
+
+	return v, nil
+}
+
 // BuildStopLiveTargetPayload builds the payload for the highbay
 // stop_live_target endpoint from CLI flags.
 func BuildStopLiveTargetPayload(highbayStopLiveTargetCandidateCommit *string) (*highbay.StopLiveTargetPayload, error) {
@@ -321,6 +436,53 @@ func BuildStopLiveTargetPayload(highbayStopLiveTargetCandidateCommit *string) (*
 	}
 	v := &highbay.StopLiveTargetPayload{}
 	v.CandidateCommit = candidateCommit
+
+	return v, nil
+}
+
+// BuildStopResultPayload builds the payload for the highbay stop_result
+// endpoint from CLI flags.
+func BuildStopResultPayload(highbayStopResultBody *string) (*highbay.StopResultPayload, error) {
+	var err error
+	var body StopResultRequestBody
+	{
+		if highbayStopResultBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayStopResultBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"app_id\": \"57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4\",\n      \"discard_prompts\": [\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         }\n      ]\n   }'")
+		}
+		if body.DiscardPrompts == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", body.AppID, "^[0-9a-f]{64}$"))
+		for _, e := range body.DiscardPrompts {
+			if e != nil {
+				if err2 := validatePromptVersionRequestBody(e, "body.discard_prompts[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StopResultPayload{
+		AppID: highbay.LiveAppID(body.AppID),
+	}
+	if body.DiscardPrompts != nil {
+		v.DiscardPrompts = make([]*highbay.PromptVersion, len(body.DiscardPrompts))
+		for i, val := range body.DiscardPrompts {
+			if val == nil {
+				v.DiscardPrompts[i] = nil
+				continue
+			}
+			v.DiscardPrompts[i] = marshalPromptVersionRequestBodyToHighbayPromptVersion(val)
+		}
+	} else {
+		v.DiscardPrompts = []*highbay.PromptVersion{}
+	}
 
 	return v, nil
 }
@@ -1126,10 +1288,18 @@ func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRest
 		}
 		err = json.Unmarshal([]byte(*highbayRestartTeamRoleBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"managed_terminal_ids\": [\n         \"0ar\",\n         \"xce\",\n         \"i\"\n      ]\n   }'")
+		}
+		if body.ManagedTerminalIDs == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "body"))
+		}
+		for _, e := range body.ManagedTerminalIDs {
+			if utf8.RuneCountInString(e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_ids[*]", e, utf8.RuneCountInString(e), 1, true))
+			}
 		}
 		if body.Choice != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(body.Choice, "body.choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -1163,8 +1333,16 @@ func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRest
 		}
 	}
 	v := &highbay.RestartTeamRolePayload{}
+	if body.ManagedTerminalIDs != nil {
+		v.ManagedTerminalIDs = make([]string, len(body.ManagedTerminalIDs))
+		for i, val := range body.ManagedTerminalIDs {
+			v.ManagedTerminalIDs[i] = val
+		}
+	} else {
+		v.ManagedTerminalIDs = []string{}
+	}
 	if body.Choice != nil {
-		v.Choice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.Choice)
+		v.Choice = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.Choice)
 	}
 	v.Role = role
 	v.ServiceKey = serviceKey
@@ -2158,6 +2336,43 @@ func BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpID *string, h
 	v.OpID = opID
 	v.Commit = highbay.RepositoryCommit(commit)
 	v.Path = path
+
+	return v, nil
+}
+
+// BuildReopenDiscardedRepairPayload builds the payload for the highbay
+// reopen_discarded_repair endpoint from CLI flags.
+func BuildReopenDiscardedRepairPayload(highbayReopenDiscardedRepairBody *string, highbayReopenDiscardedRepairID *string) (*highbay.ReopenDiscardedRepairPayload, error) {
+	var err error
+	var body ReopenDiscardedRepairRequestBody
+	{
+		if highbayReopenDiscardedRepairBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayReopenDiscardedRepairBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"retention_id\": \"33a0f90b20d0df532b45019a8a50802b\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retention_id", body.RetentionID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var id string
+	{
+		if highbayReopenDiscardedRepairID == nil {
+			return nil, fmt.Errorf("missing required flag --id")
+		}
+		id = *highbayReopenDiscardedRepairID
+		err = goa.MergeErrors(err, goa.ValidatePattern("id", id, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ReopenDiscardedRepairPayload{
+		RetentionID: body.RetentionID,
+	}
+	v.ID = id
 
 	return v, nil
 }
@@ -3415,7 +3630,7 @@ func BuildApproveLegacyCleanupPayload(highbayApproveLegacyCleanupBody *string, h
 
 // BuildDiscardLegacyCleanupPayload builds the payload for the highbay
 // discard_legacy_cleanup endpoint from CLI flags.
-func BuildDiscardLegacyCleanupPayload(highbayDiscardLegacyCleanupCleanupID *string) (*highbay.DiscardLegacyCleanupPayload, error) {
+func BuildDiscardLegacyCleanupPayload(highbayDiscardLegacyCleanupCleanupID *string, highbayDiscardLegacyCleanupReopenedFrom *string) (*highbay.DiscardLegacyCleanupPayload, error) {
 	var err error
 	var cleanupID string
 	{
@@ -3428,8 +3643,19 @@ func BuildDiscardLegacyCleanupPayload(highbayDiscardLegacyCleanupCleanupID *stri
 			return nil, err
 		}
 	}
+	var reopenedFrom *string
+	{
+		if highbayDiscardLegacyCleanupReopenedFrom != nil {
+			reopenedFrom = highbayDiscardLegacyCleanupReopenedFrom
+			err = goa.MergeErrors(err, goa.ValidatePattern("reopened_from", *highbayDiscardLegacyCleanupReopenedFrom, "^[0-9a-f]{32}$"))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	v := &highbay.DiscardLegacyCleanupPayload{}
 	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
+	v.ReopenedFrom = reopenedFrom
 
 	return v, nil
 }
@@ -3646,7 +3872,7 @@ func BuildRecoverRepositoryDiffPayload(highbayRecoverRepositoryDiffBody *string)
 
 // BuildDiscardTestRepairPayload builds the payload for the highbay
 // discard_test_repair endpoint from CLI flags.
-func BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairID *string) (*highbay.DiscardTestRepairPayload, error) {
+func BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairID *string, highbayDiscardTestRepairReopenedFrom *string) (*highbay.DiscardTestRepairPayload, error) {
 	var err error
 	var repairID string
 	{
@@ -3659,8 +3885,19 @@ func BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairID *string) (*h
 			return nil, err
 		}
 	}
+	var reopenedFrom *string
+	{
+		if highbayDiscardTestRepairReopenedFrom != nil {
+			reopenedFrom = highbayDiscardTestRepairReopenedFrom
+			err = goa.MergeErrors(err, goa.ValidatePattern("reopened_from", *highbayDiscardTestRepairReopenedFrom, "^[0-9a-f]{32}$"))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	v := &highbay.DiscardTestRepairPayload{}
 	v.RepairID = highbay.TestRepairID(repairID)
+	v.ReopenedFrom = reopenedFrom
 
 	return v, nil
 }

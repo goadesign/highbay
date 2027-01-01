@@ -750,24 +750,26 @@ func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighb
 		MaxParallelBuilders: 4,
 		Roles: []*genhighbay.TeamRoleState{
 			{
-				Availability:    "running",
-				Role:            "guide",
-				Handle:          "guide-refunds",
-				HasTerminal:     true,
-				TerminalManaged: true,
-				State:           "waiting",
-				Attention:       "none",
-				Assignment:      "no_work",
+				Availability:       "running",
+				Role:               "guide",
+				Handle:             "guide-refunds",
+				ManagedTerminalIDs: []string{"guide-terminal"},
+				HasTerminal:        true,
+				TerminalManaged:    true,
+				State:              "waiting",
+				Attention:          "none",
+				Assignment:         "no_work",
 			},
 			{
-				Availability:    "running",
-				Role:            "builder",
-				Handle:          "builder-refunds",
-				HasTerminal:     true,
-				TerminalManaged: true,
-				State:           "needs_you",
-				Attention:       "permission",
-				Assignment:      "nothing_owed",
+				Availability:       "running",
+				Role:               "builder",
+				Handle:             "builder-refunds",
+				ManagedTerminalIDs: []string{"builder-terminal"},
+				HasTerminal:        true,
+				TerminalManaged:    true,
+				State:              "needs_you",
+				Attention:          "permission",
+				Assignment:         "nothing_owed",
 			},
 		},
 		SavedChoices:     map[string]*genhighbay.SavedAgentChoice{},
@@ -807,11 +809,11 @@ func (f *viewsWorkspacePageFixture) CreateTerminalTicket(
 // RestartTeamRole records per-role restart requests from the browser.
 func (f *viewsWorkspacePageFixture) RestartTeamRole(
 	_ context.Context, p *genhighbay.RestartTeamRolePayload,
-) error {
+) (*genhighbay.RestartTeamRoleResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.restartedRole = append(f.restartedRole, p.Role)
-	return nil
+	return &genhighbay.RestartTeamRoleResult{Outcome: "launched"}, nil
 }
 
 // startViewsProject starts a project on its saved address with a control

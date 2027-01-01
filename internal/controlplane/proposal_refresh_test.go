@@ -9,6 +9,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -108,11 +109,11 @@ func TestProposalRefreshPublishesBesideAgreement(t *testing.T) {
 	checked, err := cp.RefreshDesignUpdate(guide, in)
 	require.NoError(t, err)
 	require.Equal(t, storyRefreshStateSucceeded, checked.State, "%+v", checked)
-	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: agreement.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: "Use the committed project module.", DesignUpdateID: &update.UpdateID,
 		StoryRefreshOpID: checked.OpID, Analysis: studioCP1RevisionAnalysis(agreement.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 	assert.Equal(t, agreement.RequestRevision, revised.RequestRevision)
@@ -127,11 +128,11 @@ func TestProposalRefreshPublishesBesideAgreement(t *testing.T) {
 
 	renamedAnalysis := studioCP1RevisionAnalysis(record.latest().card.Examples)
 	renamedAnalysis.Summary = "Record orders and preserve their intake history."
-	renamed, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	renamed, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: revised.ProposedRevision.RequestRevision,
 		Prompt: card.Prompt, RevisionNote: "Describe the refreshed request.",
 		Analysis: renamedAnalysis,
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, renamed.ProposedRevision)
 	assert.NotEqual(t, revised.ProposedRevision.RequestRevision, renamed.ProposedRevision.RequestRevision)
@@ -176,11 +177,11 @@ func TestProposalRefreshPublishesBesideAgreement(t *testing.T) {
 	checked, err = cp.RefreshDesignUpdate(guide, in)
 	require.NoError(t, err)
 	require.Equal(t, storyRefreshStateSucceeded, checked.State, "%+v", checked)
-	changed, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	changed, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: work.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: "Change the pending-order assertion.", DesignUpdateID: &edit.UpdateID,
 		StoryRefreshOpID: checked.OpID, Analysis: studioCP1RevisionAnalysis(agreement.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	view, err = cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
 	require.NoError(t, err)
@@ -333,8 +334,7 @@ func TestRequestProposalRefreshKeepsOneCommittedAssignment(t *testing.T) {
 			assert.False(t, offered)
 			_, err = cp.RequestProposalRefresh(owner, &request)
 			assertRefusalSays(t, err, "unprocessable", missing.Reason)
-			saved, err := cp.GetChange(owner, read)
-			require.NoError(t, err)
+			saved := mustGetChange(t, cp, owner, read.ChangeID)
 			assert.Empty(t, saved.DesignUpdates.Items)
 		})
 
@@ -348,8 +348,7 @@ func TestRequestProposalRefreshKeepsOneCommittedAssignment(t *testing.T) {
 		require.True(t, ok)
 		assert.Equal(t, accepted.UpdateID, waiting.UpdateID)
 
-		saved, err := cp.GetChange(owner, read)
-		require.NoError(t, err)
+		saved := mustGetChange(t, cp, owner, read.ChangeID)
 		require.Len(t, saved.DesignUpdates.Items, 1)
 		update := saved.DesignUpdates.Items[0]
 		assert.Equal(t, accepted.UpdateID, update.UpdateID)
@@ -372,8 +371,7 @@ func TestRequestProposalRefreshKeepsOneCommittedAssignment(t *testing.T) {
 		})
 		require.NoError(t, err)
 		assert.Equal(t, genhighbay.DesignUpdateStateKindCancelled, cancelled.Status.Kind())
-		after, err := cp.GetChange(owner, read)
-		require.NoError(t, err)
+		after := mustGetChange(t, cp, owner, read.ChangeID)
 		require.Len(t, after.DesignUpdates.Items, 1)
 		assert.Equal(t, cancelled, after.DesignUpdates.Items[0])
 		assert.Equal(t, card.RequestRevision, after.RequestRevision)

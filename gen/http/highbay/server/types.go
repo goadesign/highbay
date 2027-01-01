@@ -40,9 +40,8 @@ type ProposeChangeRequestBody struct {
 type ReviseChangeRequestBody struct {
 	// Change identifier.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// request_revision of the latest revision you read: the proposed revision's
-	// when the change shows one waiting (proposed_revision.request_revision),
-	// otherwise the change's own.
+	// Use card.proposed_revision.request_revision when get_change shows a waiting
+	// proposal, otherwise card.request_revision.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// The change's complete feature request as it now stands, restated in full
 	// from what the user asked for and the answers they chose: every user-stated
@@ -55,16 +54,19 @@ type ReviseChangeRequestBody struct {
 	// What this revision changes and why, in the user's terms, for example "Legal
 	// requires pre-approval before a listing goes live".
 	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
-	// op_id of a succeeded evaluation of the draft this revision adopts. Use the
-	// evaluation for this change or its assigned Design update. When omitted, the
+	// op_id of the succeeded evaluation this revision adopts. If
+	// take_design_update requires evaluation, use refresh_design_update with that
+	// assignment. A Change Card-only update uses an evaluation only when adding
+	// the first design. For an unassigned revision or a first design, use the
+	// ordinary draft or separate drawing review evaluation. When omitted, the
 	// revision keeps every snapshot field of the revision it revises: design,
 	// Stories, architecture, go.mod and made-from list, even with zero Stories. A
 	// project with a go.mod refuses an omitted op_id when that revision has no
 	// design. Highbay reads no file.
 	StoryRefreshOpID *string `form:"story_refresh_op_id,omitempty" json:"story_refresh_op_id,omitempty" xml:"story_refresh_op_id,omitempty"`
-	// Assigned update_id from take_design_update when this evaluated revision
-	// applies an accepted Design update. Supply the succeeded story_refresh_op_id
-	// with it.
+	// Assigned update_id from take_design_update when this revision applies an
+	// accepted Design update. When the assignment requires evaluation, include its
+	// succeeded story_refresh_op_id.
 	DesignUpdateID *string `form:"design_update_id,omitempty" json:"design_update_id,omitempty" xml:"design_update_id,omitempty"`
 	// Your analysis of the revised prompt against the current card and the
 	// target's current design.
@@ -78,12 +80,28 @@ type ConfirmIntentRequestBody struct {
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Reviewed CP1 request_revision digest being confirmed.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// The exact earlier agreements or waiting drafts the person reviewed, in the
+	// order of the proposal's earlier requests. Use the earlier request's agreed
+	// revision when Studio reports one, and the recorded revision while it still
+	// awaits agreement. When agreeing to several requests together, use the saved
+	// agreement returned for each earlier request. Send an empty list for a
+	// standalone change.
+	ReviewedPredecessors []*ChangeRevisionRequestBody `form:"reviewed_predecessors,omitempty" json:"reviewed_predecessors,omitempty" xml:"reviewed_predecessors,omitempty"`
+	// The choices the person saw in the proposal's agreement review, or the
+	// earlier proposal's review when several requests are agreed together. Send []
+	// when there are none. Highbay refuses with conflict when agreeing would save
+	// anything else. Refining an agreement already in force does not use this list.
+	ReviewedChoices []*AgreementChoiceRequestBody `form:"reviewed_choices,omitempty" json:"reviewed_choices,omitempty" xml:"reviewed_choices,omitempty"`
+	// The earlier choices the person reviewed as ending with this Agreement,
+	// exactly as listed beside the reviewed choices. Send [] when there are none.
+	ReviewedRemovals []*DroppedChoiceRequestBody `form:"reviewed_removals,omitempty" json:"reviewed_removals,omitempty" xml:"reviewed_removals,omitempty"`
 	// Selected resolution per ambiguity question ID. Answer every current
 	// question, and give each value exactly as one string from that question's
-	// options, character for character. A decision that no option expresses, or an
-	// option other than a question's draft_option, goes to the guide first
-	// (send_team_message with a revise_answers context); the user confirms the
-	// revision that implements it.
+	// options, character for character. On a waiting proposal, an answer must
+	// match any answer already recorded for that question. A decision that no
+	// option expresses, or an option other than a question's draft_option, goes to
+	// the guide first (send_team_message with a revise_answers context); the user
+	// confirms the revision that implements it.
 	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 	// The complete example table. For a Studio change, send the saved revision's
 	// exact table, which may be empty when its examples are on Story flows. To
@@ -142,6 +160,27 @@ type StartLiveTargetRequestBody struct {
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Full commit ID to build, in the candidate repository's object format.
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
+}
+
+// StartResultRequestBody is the type of the "highbay" service "start_result"
+// endpoint HTTP request body.
+type StartResultRequestBody struct {
+	// Verification run that passed, from the user's own runs. It names the commit,
+	// tests and startup to run.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// Every changed prompt the user saw in the running app and agreed to lose, at
+	// the version shown; empty when none was shown.
+	DiscardPrompts []*PromptVersionRequestBody `form:"discard_prompts,omitempty" json:"discard_prompts,omitempty" xml:"discard_prompts,omitempty"`
+}
+
+// StopResultRequestBody is the type of the "highbay" service "stop_result"
+// endpoint HTTP request body.
+type StopResultRequestBody struct {
+	// The app to stop, from get_live_target.
+	AppID *string `form:"app_id,omitempty" json:"app_id,omitempty" xml:"app_id,omitempty"`
+	// Every changed prompt the user saw in the running app and agreed to lose, at
+	// the version shown; empty when none was shown.
+	DiscardPrompts []*PromptVersionRequestBody `form:"discard_prompts,omitempty" json:"discard_prompts,omitempty" xml:"discard_prompts,omitempty"`
 }
 
 // VerifyChangeRequestBody is the type of the "highbay" service "verify_change"
@@ -213,20 +252,19 @@ type HandOverModelSettingsRequestBody struct {
 // InitProjectRequestBody is the type of the "highbay" service "init_project"
 // endpoint HTTP request body.
 type InitProjectRequestBody struct {
-	// Optional Go module path of the new service (for example example.com/shop).
-	// Omit unless the user gave one: Highbay derives example.com/<service> from
-	// the target folder name.
+	// Optional Go module path of the new project (for example example.com/shop).
+	// Omit unless the user gave one. Highbay derives the path from the target
+	// folder name.
 	ModulePath *string `form:"module_path,omitempty" json:"module_path,omitempty" xml:"module_path,omitempty"`
 	// Use . to initialize the bound workspace itself while preserving allowed
 	// agent configuration, or pass a direct child name. When omitted or empty,
-	// defaults to . when module_path is omitted, or to the service name derived
-	// from module_path when module_path is given.
+	// defaults to . when module_path is omitted, or to the last element of
+	// module_path when given.
 	Dir *string `form:"dir,omitempty" json:"dir,omitempty" xml:"dir,omitempty"`
-	// Omit it for the user's own product: Highbay creates a blank service with no
-	// methods, no Story flows and one test that the program starts, ready for the
-	// first change. Set true only when the user asks to see Highbay's worked
-	// example, a price-answering service with a helper agent, a model gateway and
-	// its own tests.
+	// Omit it to start the user's project with a system design, diagram, and empty
+	// Story. The first change adds services and tests. Set true only when the user
+	// asks for the worked example, a price-answering service with a helper agent,
+	// a model gateway and its own tests.
 	WorkedExample *bool `form:"worked_example,omitempty" json:"worked_example,omitempty" xml:"worked_example,omitempty"`
 }
 
@@ -317,9 +355,12 @@ type SetTeamAgentChoiceRequestBody struct {
 // RestartTeamRoleRequestBody is the type of the "highbay" service
 // "restart_team_role" endpoint HTTP request body.
 type RestartTeamRoleRequestBody struct {
-	// Optional coding-agent CLI selection for the restarted terminal; when
-	// omitted, uses the role's saved choice or installed default.
-	Choice *RoleAgentChoiceRequestBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
+	// Exact managed terminals the owner saw and authorized Highbay to end. Use an
+	// empty list when none were shown.
+	ManagedTerminalIDs []string `form:"managed_terminal_ids,omitempty" json:"managed_terminal_ids,omitempty" xml:"managed_terminal_ids,omitempty"`
+	// Optional model preference to use and save when a new terminal starts. The
+	// role's saved permission choice still applies.
+	Choice *RoleAgentModelRequestBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
 }
 
 // AttachRoleTerminalStreamingBody is the type of the "highbay" service
@@ -407,6 +448,13 @@ type RerunBaselineCheckRequestBody struct {
 	// Operation ID of the current failed, cleanup_pending or cleanup_unverified
 	// baseline displayed in Discover.
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+}
+
+// ReopenDiscardedRepairRequestBody is the type of the "highbay" service
+// "reopen_discarded_repair" endpoint HTTP request body.
+type ReopenDiscardedRepairRequestBody struct {
+	// The exact discard shown when the owner opened the retained attempt.
+	RetentionID *string `form:"retention_id,omitempty" json:"retention_id,omitempty" xml:"retention_id,omitempty"`
 }
 
 // RestoreMissingWorkingCopyRequestBody is the type of the "highbay" service
@@ -915,229 +963,15 @@ type ReportDesignUpdateAttentionRequestBody struct {
 // ProposeChangeResponseBody is the type of the "highbay" service
 // "propose_change" endpoint HTTP response body.
 type ProposeChangeResponseBody struct {
-	// Change identifier.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Checkpoint status (needs_confirmation or confirmed).
-	Status string `form:"status" json:"status" xml:"status"`
-	// The change's complete feature request as this revision states it.
-	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
-	// What this revision changes and why, as revise_change recorded it. Absent on
-	// the initial proposal. Confirming or adopting keeps it. It is saved with the
-	// revision but is not part of request_revision, which covers prompt and the
-	// rest of the card's content.
-	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
-	// Plain-English summary of the proposed change from propose_change or
-	// revise_change. confirm_intent does not rewrite this text; when status is
-	// confirmed, answers records the owner's resolutions for ambiguities.
-	Summary string `form:"summary" json:"summary" xml:"summary"`
-	// Domain questions surfaced at CP1, retained for audit after confirmation.
-	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
-	// Earlier Change Card answers shown beside the Story options that carry them,
-	// in question order.
-	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries" json:"question_carries" xml:"question_carries"`
-	// Earlier answers the unconfirmed revision changes or drops. A pending
-	// proposal reports its reviews inside proposed_revision.
-	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
-	// Agreed acceptance examples the unconfirmed revision drops or edits. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews" json:"earlier_example_reviews" xml:"earlier_example_reviews"`
-	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews" json:"earlier_preserved_reviews" xml:"earlier_preserved_reviews"`
-	// Owner-confirmed answers keyed by ambiguity question ID when status is
-	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-	// ambiguity questions). Each answer equals one of its question's declared
-	// options and takes precedence over open phrasing in summary.
-	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
-	// Concrete examples mapped to evaluator checks.
-	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
-	// Existing contract invariants preserved by this change.
-	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
-	// Evaluated domain Stories adopted from refresh_story for this Change Card
-	// revision in declaration order; omitted when the card has no Stories.
-	// Included in request_revision.
-	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
-	BasedOn []*ChangeRevisionResponseBody `form:"based_on" json:"based_on" xml:"based_on"`
-	// User who confirmed the Change Card.
-	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
-	// SHA-256 digest of the canonical versioned Change Card.
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// Skeptic review state for this revision: pending, running, reviewed,
-	// same_model_family, waived_while_running, or did_not_run.
-	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
-	// Findings submitted by the Skeptic for this revision or carried forward by
-	// target key.
-	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
-	// Checkpoint 5 approval of this revision, present while suite_commit is still
-	// the tests' commit chosen for this revision and (when a promotion target is
-	// configured) the promotion target's current binary digests still equal
-	// artifacts on this read. It is absent before approve_merge succeeds, whenever
-	// the chosen tests' commit or the staged binary digests have changed since,
-	// and whenever a configured promotion target's staged binaries cannot be
-	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
-	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-	// the chosen tests' commit and promotion settings are configured, but the
-	// staged binaries could not be verified on this read. At most one of approval
-	// or unverified_approval is set. It is never saved to disk or hashed into
-	// request_revision.
-	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
-	// The latest landing Highbay recorded for this change, returned by get_change
-	// when available. It may name an earlier request_revision. get_build reports
-	// the open build's own result.
-	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
-	// The owner's recorded approval of the exact target and run in last_merge,
-	// returned by get_change when the change has that approval saved. This
-	// describes a past decision and grants no authorization for a new candidate or
-	// promotion.
-	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
-	// Answers the user chose on this revision and has not confirmed, keyed by
-	// ambiguity question ID, that the revision already implements: each is one of
-	// its question's options, and is that question's draft_option when it names
-	// one, so confirm_intent accepts it as it stands. Reported on the change's
-	// latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. send_team_message records them from a revise_answers
-	// context. A revision that keeps the question must still accept the answer,
-	// and carries it over unless it adds other options to the question, which the
-	// user then answers again; on an agreed revision an answer here can equal the
-	// confirmed one, when the user took back a change they had asked for. Never
-	// part of request_revision.
-	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
-	// Answers the user asked the guide to implement on this revision, keyed by
-	// ambiguity question ID, that the revision does not implement yet: the user's
-	// own text, or an option other than the question's draft_option. Reported on
-	// the change's latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. revise_change accepts a new revision only when it keeps
-	// each of these questions with the answer as its draft_option; they then
-	// appear in that revision's draft_answers. Never part of request_revision.
-	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
-	// The revision the guide proposed beside this confirmed revision, while it
-	// waits for the user to adopt or decline it; absent otherwise. This card's own
-	// fields describe the revision in force.
-	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
-	// The accepted proposal's waived review. When reported is false, the Skeptic
-	// reads and reports on proposal_revision even if another proposal is waiting.
-	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
-	// The change owner's current Design updates history, available when the user
-	// reads this change with get_change.
-	DesignUpdates *DesignUpdatesResponseBody `form:"design_updates,omitempty" json:"design_updates,omitempty" xml:"design_updates,omitempty"`
+	// What Highbay could open after saving the proposal.
+	Design DesignOpeningResponseBody `form:"design" json:"design" xml:"design"`
 }
 
 // ReviseChangeResponseBody is the type of the "highbay" service
 // "revise_change" endpoint HTTP response body.
 type ReviseChangeResponseBody struct {
-	// Change identifier.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Checkpoint status (needs_confirmation or confirmed).
-	Status string `form:"status" json:"status" xml:"status"`
-	// The change's complete feature request as this revision states it.
-	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
-	// What this revision changes and why, as revise_change recorded it. Absent on
-	// the initial proposal. Confirming or adopting keeps it. It is saved with the
-	// revision but is not part of request_revision, which covers prompt and the
-	// rest of the card's content.
-	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
-	// Plain-English summary of the proposed change from propose_change or
-	// revise_change. confirm_intent does not rewrite this text; when status is
-	// confirmed, answers records the owner's resolutions for ambiguities.
-	Summary string `form:"summary" json:"summary" xml:"summary"`
-	// Domain questions surfaced at CP1, retained for audit after confirmation.
-	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
-	// Earlier Change Card answers shown beside the Story options that carry them,
-	// in question order.
-	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries" json:"question_carries" xml:"question_carries"`
-	// Earlier answers the unconfirmed revision changes or drops. A pending
-	// proposal reports its reviews inside proposed_revision.
-	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
-	// Agreed acceptance examples the unconfirmed revision drops or edits. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews" json:"earlier_example_reviews" xml:"earlier_example_reviews"`
-	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews" json:"earlier_preserved_reviews" xml:"earlier_preserved_reviews"`
-	// Owner-confirmed answers keyed by ambiguity question ID when status is
-	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-	// ambiguity questions). Each answer equals one of its question's declared
-	// options and takes precedence over open phrasing in summary.
-	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
-	// Concrete examples mapped to evaluator checks.
-	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
-	// Existing contract invariants preserved by this change.
-	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
-	// Evaluated domain Stories adopted from refresh_story for this Change Card
-	// revision in declaration order; omitted when the card has no Stories.
-	// Included in request_revision.
-	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
-	BasedOn []*ChangeRevisionResponseBody `form:"based_on" json:"based_on" xml:"based_on"`
-	// User who confirmed the Change Card.
-	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
-	// SHA-256 digest of the canonical versioned Change Card.
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// Skeptic review state for this revision: pending, running, reviewed,
-	// same_model_family, waived_while_running, or did_not_run.
-	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
-	// Findings submitted by the Skeptic for this revision or carried forward by
-	// target key.
-	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
-	// Checkpoint 5 approval of this revision, present while suite_commit is still
-	// the tests' commit chosen for this revision and (when a promotion target is
-	// configured) the promotion target's current binary digests still equal
-	// artifacts on this read. It is absent before approve_merge succeeds, whenever
-	// the chosen tests' commit or the staged binary digests have changed since,
-	// and whenever a configured promotion target's staged binaries cannot be
-	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
-	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-	// the chosen tests' commit and promotion settings are configured, but the
-	// staged binaries could not be verified on this read. At most one of approval
-	// or unverified_approval is set. It is never saved to disk or hashed into
-	// request_revision.
-	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
-	// The latest landing Highbay recorded for this change, returned by get_change
-	// when available. It may name an earlier request_revision. get_build reports
-	// the open build's own result.
-	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
-	// The owner's recorded approval of the exact target and run in last_merge,
-	// returned by get_change when the change has that approval saved. This
-	// describes a past decision and grants no authorization for a new candidate or
-	// promotion.
-	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
-	// Answers the user chose on this revision and has not confirmed, keyed by
-	// ambiguity question ID, that the revision already implements: each is one of
-	// its question's options, and is that question's draft_option when it names
-	// one, so confirm_intent accepts it as it stands. Reported on the change's
-	// latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. send_team_message records them from a revise_answers
-	// context. A revision that keeps the question must still accept the answer,
-	// and carries it over unless it adds other options to the question, which the
-	// user then answers again; on an agreed revision an answer here can equal the
-	// confirmed one, when the user took back a change they had asked for. Never
-	// part of request_revision.
-	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
-	// Answers the user asked the guide to implement on this revision, keyed by
-	// ambiguity question ID, that the revision does not implement yet: the user's
-	// own text, or an option other than the question's draft_option. Reported on
-	// the change's latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. revise_change accepts a new revision only when it keeps
-	// each of these questions with the answer as its draft_option; they then
-	// appear in that revision's draft_answers. Never part of request_revision.
-	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
-	// The revision the guide proposed beside this confirmed revision, while it
-	// waits for the user to adopt or decline it; absent otherwise. This card's own
-	// fields describe the revision in force.
-	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
-	// The accepted proposal's waived review. When reported is false, the Skeptic
-	// reads and reports on proposal_revision even if another proposal is waiting.
-	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
-	// The change owner's current Design updates history, available when the user
-	// reads this change with get_change.
-	DesignUpdates *DesignUpdatesResponseBody `form:"design_updates,omitempty" json:"design_updates,omitempty" xml:"design_updates,omitempty"`
+	// What Highbay could open after saving the proposal.
+	Design DesignOpeningResponseBody `form:"design" json:"design" xml:"design"`
 }
 
 // ConfirmIntentResponseBody is the type of the "highbay" service
@@ -1185,9 +1019,11 @@ type ConfirmIntentResponseBody struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ChangeRevisionResponseBody `form:"based_on" json:"based_on" xml:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
@@ -1257,115 +1093,11 @@ type ConfirmIntentResponseBody struct {
 // GetChangeResponseBody is the type of the "highbay" service "get_change"
 // endpoint HTTP response body.
 type GetChangeResponseBody struct {
-	// Change identifier.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Checkpoint status (needs_confirmation or confirmed).
-	Status string `form:"status" json:"status" xml:"status"`
-	// The change's complete feature request as this revision states it.
-	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
-	// What this revision changes and why, as revise_change recorded it. Absent on
-	// the initial proposal. Confirming or adopting keeps it. It is saved with the
-	// revision but is not part of request_revision, which covers prompt and the
-	// rest of the card's content.
-	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
-	// Plain-English summary of the proposed change from propose_change or
-	// revise_change. confirm_intent does not rewrite this text; when status is
-	// confirmed, answers records the owner's resolutions for ambiguities.
-	Summary string `form:"summary" json:"summary" xml:"summary"`
-	// Domain questions surfaced at CP1, retained for audit after confirmation.
-	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
-	// Earlier Change Card answers shown beside the Story options that carry them,
-	// in question order.
-	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries" json:"question_carries" xml:"question_carries"`
-	// Earlier answers the unconfirmed revision changes or drops. A pending
-	// proposal reports its reviews inside proposed_revision.
-	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
-	// Agreed acceptance examples the unconfirmed revision drops or edits. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews" json:"earlier_example_reviews" xml:"earlier_example_reviews"`
-	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-	// pending proposal reports its reviews inside proposed_revision.
-	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews" json:"earlier_preserved_reviews" xml:"earlier_preserved_reviews"`
-	// Owner-confirmed answers keyed by ambiguity question ID when status is
-	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-	// ambiguity questions). Each answer equals one of its question's declared
-	// options and takes precedence over open phrasing in summary.
-	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
-	// Concrete examples mapped to evaluator checks.
-	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
-	// Existing contract invariants preserved by this change.
-	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
-	// Evaluated domain Stories adopted from refresh_story for this Change Card
-	// revision in declaration order; omitted when the card has no Stories.
-	// Included in request_revision.
-	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
-	BasedOn []*ChangeRevisionResponseBody `form:"based_on" json:"based_on" xml:"based_on"`
-	// User who confirmed the Change Card.
-	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
-	// SHA-256 digest of the canonical versioned Change Card.
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// Skeptic review state for this revision: pending, running, reviewed,
-	// same_model_family, waived_while_running, or did_not_run.
-	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
-	// Findings submitted by the Skeptic for this revision or carried forward by
-	// target key.
-	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
-	// Checkpoint 5 approval of this revision, present while suite_commit is still
-	// the tests' commit chosen for this revision and (when a promotion target is
-	// configured) the promotion target's current binary digests still equal
-	// artifacts on this read. It is absent before approve_merge succeeds, whenever
-	// the chosen tests' commit or the staged binary digests have changed since,
-	// and whenever a configured promotion target's staged binaries cannot be
-	// verified (see unverified_approval). It is never hashed into request_revision.
-	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
-	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-	// the chosen tests' commit and promotion settings are configured, but the
-	// staged binaries could not be verified on this read. At most one of approval
-	// or unverified_approval is set. It is never saved to disk or hashed into
-	// request_revision.
-	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
-	// The latest landing Highbay recorded for this change, returned by get_change
-	// when available. It may name an earlier request_revision. get_build reports
-	// the open build's own result.
-	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
-	// The owner's recorded approval of the exact target and run in last_merge,
-	// returned by get_change when the change has that approval saved. This
-	// describes a past decision and grants no authorization for a new candidate or
-	// promotion.
-	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
-	// Answers the user chose on this revision and has not confirmed, keyed by
-	// ambiguity question ID, that the revision already implements: each is one of
-	// its question's options, and is that question's draft_option when it names
-	// one, so confirm_intent accepts it as it stands. Reported on the change's
-	// latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. send_team_message records them from a revise_answers
-	// context. A revision that keeps the question must still accept the answer,
-	// and carries it over unless it adds other options to the question, which the
-	// user then answers again; on an agreed revision an answer here can equal the
-	// confirmed one, when the user took back a change they had asked for. Never
-	// part of request_revision.
-	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
-	// Answers the user asked the guide to implement on this revision, keyed by
-	// ambiguity question ID, that the revision does not implement yet: the user's
-	// own text, or an option other than the question's draft_option. Reported on
-	// the change's latest revision: here while no proposal waits, otherwise on
-	// proposed_revision. revise_change accepts a new revision only when it keeps
-	// each of these questions with the answer as its draft_option; they then
-	// appear in that revision's draft_answers. Never part of request_revision.
-	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
-	// The revision the guide proposed beside this confirmed revision, while it
-	// waits for the user to adopt or decline it; absent otherwise. This card's own
-	// fields describe the revision in force.
-	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
-	// The accepted proposal's waived review. When reported is false, the Skeptic
-	// reads and reports on proposal_revision even if another proposal is waiting.
-	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
-	// The change owner's current Design updates history, available when the user
-	// reads this change with get_change.
-	DesignUpdates *DesignUpdatesResponseBody `form:"design_updates,omitempty" json:"design_updates,omitempty" xml:"design_updates,omitempty"`
+	// The Change Card, including any waiting proposal.
+	Card *ChangeCardResponseBody `form:"card" json:"card" xml:"card"`
+	// For coding agents, the most recently accepted run and whether its inputs are
+	// still current.
+	Verification *ChangeVerificationResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // DeclineRevisionResponseBody is the type of the "highbay" service
@@ -1413,9 +1145,11 @@ type DeclineRevisionResponseBody struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ChangeRevisionResponseBody `form:"based_on" json:"based_on" xml:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
@@ -1511,13 +1245,30 @@ type PreviewArchitectureResponseBody struct {
 type DraftOverrideResponseBody struct {
 	// Version of the accepted prompt text, as the live target returned it.
 	PromptVersion string `form:"prompt_version" json:"prompt_version" xml:"prompt_version"`
-	// Operator-facing status explanation.
+	// Names the accepted draft, the commit the app runs, and the Builder's next
+	// step.
 	Message string `form:"message" json:"message" xml:"message"`
+	// Contains get_builder_assignment so the Builder can read its current work.
+	// Empty when its working copy is held for review and the Builder must wait for
+	// an assignment notice.
+	NextActions []string `form:"next_actions" json:"next_actions" xml:"next_actions"`
 }
 
 // StartLiveTargetResponseBody is the type of the "highbay" service
 // "start_live_target" endpoint HTTP response body.
 type StartLiveTargetResponseBody struct {
+	// The commit the live target was built from.
+	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// Loopback origin of the running candidate, for trying requests such as its
+	// own API directly.
+	URL string `form:"url" json:"url" xml:"url"`
+	// Operator-facing status explanation.
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// StartResultResponseBody is the type of the "highbay" service "start_result"
+// endpoint HTTP response body.
+type StartResultResponseBody struct {
 	// The commit the live target was built from.
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
 	// Loopback origin of the running candidate, for trying requests such as its
@@ -1537,6 +1288,16 @@ type StopLiveTargetResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// StopResultResponseBody is the type of the "highbay" service "stop_result"
+// endpoint HTTP response body.
+type StopResultResponseBody struct {
+	// True when a live target was running and is now stopped; false when none was
+	// running.
+	Stopped bool `form:"stopped" json:"stopped" xml:"stopped"`
+	// Operator-facing status explanation.
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetLiveTargetResponseBody is the type of the "highbay" service
 // "get_live_target" endpoint HTTP response body.
 type GetLiveTargetResponseBody struct {
@@ -1544,7 +1305,8 @@ type GetLiveTargetResponseBody struct {
 	// running with its commit, address, start time and the prompts whose drafts
 	// are in force; not_confirmed_stopped when its processes could not be
 	// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-	// is confirmed.
+	// is confirmed; start_failed when the last accepted start did not produce a
+	// running target and cleanup is confirmed.
 	LiveTarget LiveTargetLifecycleResponseBody `form:"live_target" json:"live_target" xml:"live_target"`
 }
 
@@ -1684,9 +1446,11 @@ type ApproveMergeResponseBody struct {
 	// revision in declaration order; omitted when the card has no Stories.
 	// Included in request_revision.
 	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
-	// Earlier design revisions Highbay recorded with this change, in design order.
-	// Empty for a standalone change. Highbay checks that their agreed commitments
-	// still match before adding this design to a build.
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
 	BasedOn []*ChangeRevisionResponseBody `form:"based_on" json:"based_on" xml:"based_on"`
 	// User who confirmed the Change Card.
 	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
@@ -1809,11 +1573,10 @@ type InitProjectResponseBody struct {
 	Dir string `form:"dir" json:"dir" xml:"dir"`
 	// Initialized Go module path.
 	ModulePath string `form:"module_path" json:"module_path" xml:"module_path"`
-	// Derived service name.
-	ServiceName string `form:"service_name" json:"service_name" xml:"service_name"`
-	// Full commit ID of the initial starter commit created in the initialized
-	// repository (40 or 64 lowercase hex characters); start_live_target and
-	// verify_change take this commit ID.
+	// Service created when the user requested the runnable worked example.
+	ServiceName *string `form:"service_name,omitempty" json:"service_name,omitempty" xml:"service_name,omitempty"`
+	// Full Git ID of the initial commit in the initialized repository (40 or 64
+	// lowercase hex characters).
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 }
 
@@ -2166,6 +1929,14 @@ type StartTeamAgentsResponseBody struct {
 	Roles []*ProjectTeamRoleResponseBody `form:"roles" json:"roles" xml:"roles"`
 	// What the user does next for the prepared team.
 	Step string `form:"step" json:"step" xml:"step"`
+}
+
+// RestartTeamRoleResponseBody is the type of the "highbay" service
+// "restart_team_role" endpoint HTTP response body.
+type RestartTeamRoleResponseBody struct {
+	// Whether Highbay launched a new session using the selected choice or kept an
+	// unlisted session without saving the choice.
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
 }
 
 // CreateTerminalTicketResponseBody is the type of the "highbay" service
@@ -2579,8 +2350,8 @@ type GetWorkspaceResponseBody struct {
 	PreparingAgreements []*BuildAgreementResponseBody `form:"preparing_agreements" json:"preparing_agreements" xml:"preparing_agreements"`
 	// The exact waiting agreements that affect build order or approval.
 	WaitingAgreementDetails *WaitingAgreementDetailsResponseBody `form:"waiting_agreement_details" json:"waiting_agreement_details" xml:"waiting_agreement_details"`
-	// Agreements set aside by the owner, including the revisions to name to
-	// restore them.
+	// Current agreements set aside by the owner, at most one per request,
+	// including the revisions to name to restore them.
 	SetAsideAgreements []*BuildAgreementResponseBody `form:"set_aside_agreements" json:"set_aside_agreements" xml:"set_aside_agreements"`
 	// Merged targets whose agreements changed no service and whose checks can run
 	// again. Empty while a build is open.
@@ -2590,8 +2361,8 @@ type GetWorkspaceResponseBody struct {
 	// Agreed changes whose passing result is present in the project branch, newest
 	// landing first, with ties by change ID.
 	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
-	// True when the project has a merged change or a committed Goa Golden Path
-	// repository design readable under Current design.
+	// Offers Current design after the first merge or when a committed Golden Path
+	// design already declares services.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Source read by Current design when the checked-out workspace has a commit.
 	CurrentDesignSource *CurrentDesignSourceResponseBody `form:"current_design_source,omitempty" json:"current_design_source,omitempty" xml:"current_design_source,omitempty"`
@@ -2616,6 +2387,9 @@ type GetWorkspaceResponseBody struct {
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
 	// Saved baseline test repair when the owner has started one.
 	TestRepair *TestRepairResponseBody `form:"test_repair,omitempty" json:"test_repair,omitempty" xml:"test_repair,omitempty"`
+	// Discarded repairs and legacy cleanups retained for this owner. Empty when
+	// there are no retained attempts.
+	DiscardedRepairs []*DiscardedRepairResponseBody `form:"discarded_repairs" json:"discarded_repairs" xml:"discarded_repairs"`
 	// The acceptance-test check awaiting the owner's confirmation. It can outlive
 	// the Build that started it.
 	TesterCheckRecovery *TesterCheckRecoveryResponseBody `form:"tester_check_recovery,omitempty" json:"tester_check_recovery,omitempty" xml:"tester_check_recovery,omitempty"`
@@ -2760,8 +2534,8 @@ type SubmitBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments" json:"attachments" xml:"attachments"`
 	// When Highbay first committed the brief.
 	SubmittedAt string `form:"submitted_at" json:"submitted_at" xml:"submitted_at"`
-	// When the Architect first opened the brief at its current scope. Absent until
-	// that read succeeds.
+	// When the Architect first opened the request at its current scope with no
+	// step waiting on the person.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Where the change stands, the same value its Work row shows.
 	State string `form:"state" json:"state" xml:"state"`
@@ -2793,8 +2567,8 @@ type StartRepositoryBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments" json:"attachments" xml:"attachments"`
 	// When Highbay first committed the brief.
 	SubmittedAt string `form:"submitted_at" json:"submitted_at" xml:"submitted_at"`
-	// When the Architect first opened the brief at its current scope. Absent until
-	// that read succeeds.
+	// When the Architect first opened the request at its current scope with no
+	// step waiting on the person.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Where the change stands, the same value its Work row shows.
 	State string `form:"state" json:"state" xml:"state"`
@@ -2826,8 +2600,8 @@ type StartSavedRepositoryBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments" json:"attachments" xml:"attachments"`
 	// When Highbay first committed the brief.
 	SubmittedAt string `form:"submitted_at" json:"submitted_at" xml:"submitted_at"`
-	// When the Architect first opened the brief at its current scope. Absent until
-	// that read succeeds.
+	// When the Architect first opened the request at its current scope with no
+	// step waiting on the person.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Where the change stands, the same value its Work row shows.
 	State string `form:"state" json:"state" xml:"state"`
@@ -2866,8 +2640,8 @@ type ReadSubmittedBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments" json:"attachments" xml:"attachments"`
 	// When Highbay first committed the brief.
 	SubmittedAt string `form:"submitted_at" json:"submitted_at" xml:"submitted_at"`
-	// When the Architect first opened the brief at its current scope. Absent until
-	// that read succeeds.
+	// When the Architect first opened the request at its current scope with no
+	// step waiting on the person.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Where the change stands, the same value its Work row shows.
 	State string `form:"state" json:"state" xml:"state"`
@@ -2891,14 +2665,8 @@ type ReadSubmittedBriefResponseBody struct {
 // BeginChangeResponseBody is the type of the "highbay" service "begin_change"
 // endpoint HTTP response body.
 type BeginChangeResponseBody struct {
-	// Server-issued identity to name in propose_change.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Current setup and next action for a first-use repository.
-	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
-	// Who acts next on this change and the exact step, derived like get_brief's: a
-	// repository setup step, the person's start of this same saved request, or the
-	// Architect's own step.
-	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
+	// The saved request or the call to open it if the read failed.
+	Request RequestOpeningResponseBody `form:"request" json:"request" xml:"request"`
 }
 
 // GetBriefResponseBody is the type of the "highbay" service "get_brief"
@@ -3147,14 +2915,8 @@ type StopRepositoryMigrationResponseBody struct {
 // BeginMigrationChangeResponseBody is the type of the "highbay" service
 // "begin_migration_change" endpoint HTTP response body.
 type BeginMigrationChangeResponseBody struct {
-	// Server-issued identity to name in propose_change.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Current setup and next action for a first-use repository.
-	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
-	// Who acts next on this change and the exact step, derived like get_brief's: a
-	// repository setup step, the person's start of this same saved request, or the
-	// Architect's own step.
-	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
+	// The saved request or the call to open it if the read failed.
+	Request RequestOpeningResponseBody `form:"request" json:"request" xml:"request"`
 }
 
 // SkipLegacyCleanupResponseBody is the type of the "highbay" service
@@ -3229,6 +2991,9 @@ type SkipLegacyCleanupResponseBody struct {
 type StartLegacyCleanupResponseBody struct {
 	// The attempt the owner inspects, applies, or discards.
 	CleanupID string `form:"cleanup_id" json:"cleanup_id" xml:"cleanup_id"`
+	// The discard this active cleanup was reopened from, present only for a
+	// reopened cleanup.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Current progress of the isolated cleanup.
 	State string `form:"state" json:"state" xml:"state"`
 	// Verified migration commit from which this cleanup started.
@@ -3253,6 +3018,9 @@ type StartLegacyCleanupResponseBody struct {
 type ApproveLegacyCleanupResponseBody struct {
 	// The attempt the owner inspects, applies, or discards.
 	CleanupID string `form:"cleanup_id" json:"cleanup_id" xml:"cleanup_id"`
+	// The discard this active cleanup was reopened from, present only for a
+	// reopened cleanup.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Current progress of the isolated cleanup.
 	State string `form:"state" json:"state" xml:"state"`
 	// Verified migration commit from which this cleanup started.
@@ -3277,6 +3045,9 @@ type ApproveLegacyCleanupResponseBody struct {
 type DiscardLegacyCleanupResponseBody struct {
 	// The attempt the owner inspects, applies, or discards.
 	CleanupID string `form:"cleanup_id" json:"cleanup_id" xml:"cleanup_id"`
+	// The discard this active cleanup was reopened from, present only for a
+	// reopened cleanup.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Current progress of the isolated cleanup.
 	State string `form:"state" json:"state" xml:"state"`
 	// Verified migration commit from which this cleanup started.
@@ -3369,6 +3140,9 @@ type CheckLegacyCleanupResponseBody struct {
 type StartTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID string `form:"repair_id" json:"repair_id" xml:"repair_id"`
+	// The discard this active repair was reopened from, present only for a
+	// reopened repair.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
 	// Local branch checked out when the owner started the repair.
@@ -3400,6 +3174,9 @@ type StartTestRepairResponseBody struct {
 type ApproveTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID string `form:"repair_id" json:"repair_id" xml:"repair_id"`
+	// The discard this active repair was reopened from, present only for a
+	// reopened repair.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
 	// Local branch checked out when the owner started the repair.
@@ -3431,6 +3208,9 @@ type ApproveTestRepairResponseBody struct {
 type DiscardTestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID string `form:"repair_id" json:"repair_id" xml:"repair_id"`
+	// The discard this active repair was reopened from, present only for a
+	// reopened repair.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
 	// Local branch checked out when the owner started the repair.
@@ -4094,6 +3874,9 @@ type ApproveServiceStartupResponseBody struct {
 // ReviewVerificationResponseBody is the type of the "highbay" service
 // "review_verification" endpoint HTTP response body.
 type ReviewVerificationResponseBody struct {
+	// What start_result runs for this run. get_live_target returns the same value
+	// for that app.
+	AppID string `form:"app_id" json:"app_id" xml:"app_id"`
 	// Immutable Story evidence, independent review evidence and the owner's
 	// current approval observation.
 	Review *VerificationReviewResponseBody `form:"review" json:"review" xml:"review"`
@@ -5363,6 +5146,25 @@ type StartLiveTargetNoTestLayoutResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// StartLiveTargetLiveModelRequiredResponseBody is the type of the "highbay"
+// service "start_live_target" endpoint HTTP response body for the
+// "live_model_required" error.
+type StartLiveTargetLiveModelRequiredResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // StartLiveTargetLiveTargetUnavailableResponseBody is the type of the
 // "highbay" service "start_live_target" endpoint HTTP response body for the
 // "live_target_unavailable" error.
@@ -5419,6 +5221,136 @@ type StartLiveTargetForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// StartResultNotFoundResponseBody is the type of the "highbay" service
+// "start_result" endpoint HTTP response body for the "not_found" error.
+type StartResultNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartResultConflictResponseBody is the type of the "highbay" service
+// "start_result" endpoint HTTP response body for the "conflict" error.
+type StartResultConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartResultLiveModelRequiredResponseBody is the type of the "highbay"
+// service "start_result" endpoint HTTP response body for the
+// "live_model_required" error.
+type StartResultLiveModelRequiredResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartResultPromptWordingChangedResponseBody is the type of the "highbay"
+// service "start_result" endpoint HTTP response body for the
+// "prompt_wording_changed" error.
+type StartResultPromptWordingChangedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartResultLiveTargetUnavailableResponseBody is the type of the "highbay"
+// service "start_result" endpoint HTTP response body for the
+// "live_target_unavailable" error.
+type StartResultLiveTargetUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartResultLiveTargetFailedResponseBody is the type of the "highbay" service
+// "start_result" endpoint HTTP response body for the "live_target_failed"
+// error.
+type StartResultLiveTargetFailedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StartResultForbiddenResponseBody is the type of the "highbay" service
+// "start_result" endpoint HTTP response body for the "forbidden" error.
+type StartResultForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // StopLiveTargetConflictResponseBody is the type of the "highbay" service
 // "stop_live_target" endpoint HTTP response body for the "conflict" error.
 type StopLiveTargetConflictResponseBody struct {
@@ -5459,6 +5391,80 @@ type StopLiveTargetLiveTargetStopFailedResponseBody struct {
 // StopLiveTargetForbiddenResponseBody is the type of the "highbay" service
 // "stop_live_target" endpoint HTTP response body for the "forbidden" error.
 type StopLiveTargetForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StopResultConflictResponseBody is the type of the "highbay" service
+// "stop_result" endpoint HTTP response body for the "conflict" error.
+type StopResultConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StopResultPromptWordingChangedResponseBody is the type of the "highbay"
+// service "stop_result" endpoint HTTP response body for the
+// "prompt_wording_changed" error.
+type StopResultPromptWordingChangedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StopResultLiveTargetStopFailedResponseBody is the type of the "highbay"
+// service "stop_result" endpoint HTTP response body for the
+// "live_target_stop_failed" error.
+type StopResultLiveTargetStopFailedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// StopResultForbiddenResponseBody is the type of the "highbay" service
+// "stop_result" endpoint HTTP response body for the "forbidden" error.
+type StopResultForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -7558,6 +7564,24 @@ type StartTeamRoleUnprocessableResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// StartTeamRoleUnavailableResponseBody is the type of the "highbay" service
+// "start_team_role" endpoint HTTP response body for the "unavailable" error.
+type StartTeamRoleUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // StartTeamRoleTeamUnavailableResponseBody is the type of the "highbay"
 // service "start_team_role" endpoint HTTP response body for the
 // "team_unavailable" error.
@@ -7708,6 +7732,24 @@ type SetTeamAgentChoiceForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// RestartTeamRoleConflictResponseBody is the type of the "highbay" service
+// "restart_team_role" endpoint HTTP response body for the "conflict" error.
+type RestartTeamRoleConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // RestartTeamRoleRoleNotRunningResponseBody is the type of the "highbay"
 // service "restart_team_role" endpoint HTTP response body for the
 // "role_not_running" error.
@@ -7731,6 +7773,24 @@ type RestartTeamRoleRoleNotRunningResponseBody struct {
 // service "restart_team_role" endpoint HTTP response body for the
 // "unprocessable" error.
 type RestartTeamRoleUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// RestartTeamRoleUnavailableResponseBody is the type of the "highbay" service
+// "restart_team_role" endpoint HTTP response body for the "unavailable" error.
+type RestartTeamRoleUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -9990,6 +10050,63 @@ type GetServiceImportFileUnavailableResponseBody struct {
 // service "get_service_import_file" endpoint HTTP response body for the
 // "forbidden" error.
 type GetServiceImportFileForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReopenDiscardedRepairForbiddenResponseBody is the type of the "highbay"
+// service "reopen_discarded_repair" endpoint HTTP response body for the
+// "forbidden" error.
+type ReopenDiscardedRepairForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReopenDiscardedRepairNotFoundResponseBody is the type of the "highbay"
+// service "reopen_discarded_repair" endpoint HTTP response body for the
+// "not_found" error.
+type ReopenDiscardedRepairNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReopenDiscardedRepairConflictResponseBody is the type of the "highbay"
+// service "reopen_discarded_repair" endpoint HTTP response body for the
+// "conflict" error.
+type ReopenDiscardedRepairConflictResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -18058,6 +18175,129 @@ type ReportDesignUpdateAttentionForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// OpenedDesignResponseBody is used to define fields on response body types.
+type OpenedDesignResponseBody struct {
+	// The Change Card, including any waiting proposal.
+	Card *ChangeCardResponseBody `form:"card" json:"card" xml:"card"`
+	// The saved proposal's overview as returned by get_studio_snapshot.
+	Overview *DesignOverviewResponseBody `form:"overview" json:"overview" xml:"overview"`
+}
+
+// ChangeCardResponseBody is used to define fields on response body types.
+type ChangeCardResponseBody struct {
+	// Change identifier.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Checkpoint status (needs_confirmation or confirmed).
+	Status string `form:"status" json:"status" xml:"status"`
+	// The change's complete feature request as this revision states it.
+	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
+	// What this revision changes and why, as revise_change recorded it. Absent on
+	// the initial proposal. Confirming or adopting keeps it. It is saved with the
+	// revision but is not part of request_revision, which covers prompt and the
+	// rest of the card's content.
+	RevisionNote *string `form:"revision_note,omitempty" json:"revision_note,omitempty" xml:"revision_note,omitempty"`
+	// Plain-English summary of the proposed change from propose_change or
+	// revise_change. confirm_intent does not rewrite this text; when status is
+	// confirmed, answers records the owner's resolutions for ambiguities.
+	Summary string `form:"summary" json:"summary" xml:"summary"`
+	// Domain questions surfaced at CP1, retained for audit after confirmation.
+	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
+	// Earlier Change Card answers shown beside the Story options that carry them,
+	// in question order.
+	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries" json:"question_carries" xml:"question_carries"`
+	// Earlier answers the unconfirmed revision changes or drops. A pending
+	// proposal reports its reviews inside proposed_revision.
+	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
+	// Agreed acceptance examples the unconfirmed revision drops or edits. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews" json:"earlier_example_reviews" xml:"earlier_example_reviews"`
+	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews" json:"earlier_preserved_reviews" xml:"earlier_preserved_reviews"`
+	// Owner-confirmed answers keyed by ambiguity question ID when status is
+	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
+	// ambiguity questions). Each answer equals one of its question's declared
+	// options and takes precedence over open phrasing in summary.
+	Answers map[string]string `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
+	// Concrete examples mapped to evaluator checks.
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
+	// Existing contract invariants preserved by this change.
+	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
+	// Evaluated domain Stories adopted from refresh_story for this Change Card
+	// revision in declaration order; omitted when the card has no Stories.
+	// Included in request_revision.
+	Stories []*StorySummaryResponseBody `form:"stories,omitempty" json:"stories,omitempty" xml:"stories,omitempty"`
+	// Earlier design revisions in design order. A proposal names the revisions
+	// used to prepare it. An agreement names the exact earlier agreements it used
+	// and any drafts that were still waiting when it was saved. A waiting draft
+	// supplies no authorized choice. Empty for a standalone change. Highbay checks
+	// the earlier commitments before adding this agreement to a build.
+	BasedOn []*ChangeRevisionResponseBody `form:"based_on" json:"based_on" xml:"based_on"`
+	// User who confirmed the Change Card.
+	ConfirmedBy *string `form:"confirmed_by,omitempty" json:"confirmed_by,omitempty" xml:"confirmed_by,omitempty"`
+	// SHA-256 digest of the canonical versioned Change Card.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Skeptic review state for this revision: pending, running, reviewed,
+	// same_model_family, waived_while_running, or did_not_run.
+	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
+	// Findings submitted by the Skeptic for this revision or carried forward by
+	// target key.
+	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
+	// Checkpoint 5 approval of this revision, present while suite_commit is still
+	// the tests' commit chosen for this revision and (when a promotion target is
+	// configured) the promotion target's current binary digests still equal
+	// artifacts on this read. It is absent before approve_merge succeeds, whenever
+	// the chosen tests' commit or the staged binary digests have changed since,
+	// and whenever a configured promotion target's staged binaries cannot be
+	// verified (see unverified_approval). It is never hashed into request_revision.
+	Approval *PromotionApprovalResponseBody `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	// Saved Checkpoint 5 approval of this revision when suite_commit still matches
+	// the chosen tests' commit and promotion settings are configured, but the
+	// staged binaries could not be verified on this read. At most one of approval
+	// or unverified_approval is set. It is never saved to disk or hashed into
+	// request_revision.
+	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
+	// Answers the user chose on this revision and has not confirmed, keyed by
+	// ambiguity question ID, that the revision already implements: each is one of
+	// its question's options, and is that question's draft_option when it names
+	// one, so confirm_intent accepts it as it stands. Reported on the change's
+	// latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. send_team_message records them from a revise_answers
+	// context. A revision that keeps the question must still accept the answer,
+	// and carries it over unless it adds other options to the question, which the
+	// user then answers again; on an agreed revision an answer here can equal the
+	// confirmed one, when the user took back a change they had asked for. Never
+	// part of request_revision.
+	DraftAnswers map[string]string `form:"draft_answers,omitempty" json:"draft_answers,omitempty" xml:"draft_answers,omitempty"`
+	// Answers the user asked the guide to implement on this revision, keyed by
+	// ambiguity question ID, that the revision does not implement yet: the user's
+	// own text, or an option other than the question's draft_option. Reported on
+	// the change's latest revision: here while no proposal waits, otherwise on
+	// proposed_revision. revise_change accepts a new revision only when it keeps
+	// each of these questions with the answer as its draft_option; they then
+	// appear in that revision's draft_answers. Never part of request_revision.
+	PendingAnswers map[string]string `form:"pending_answers,omitempty" json:"pending_answers,omitempty" xml:"pending_answers,omitempty"`
+	// The revision the guide proposed beside this confirmed revision, while it
+	// waits for the user to adopt or decline it; absent otherwise. This card's own
+	// fields describe the revision in force.
+	ProposedRevision *ProposedRevisionResponseBody `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
+	// The accepted proposal's waived review. When reported is false, the Skeptic
+	// reads and reports on proposal_revision even if another proposal is waiting.
+	EarlyAgreementReview *EarlyAgreementReviewResponseBody `form:"early_agreement_review,omitempty" json:"early_agreement_review,omitempty" xml:"early_agreement_review,omitempty"`
+	// The change owner's current Design updates history, available when the user
+	// reads this change with get_change.
+	DesignUpdates *DesignUpdatesResponseBody `form:"design_updates,omitempty" json:"design_updates,omitempty" xml:"design_updates,omitempty"`
+}
+
 // AmbiguityQuestionResponseBody is used to define fields on response body
 // types.
 type AmbiguityQuestionResponseBody struct {
@@ -18817,6 +19057,11 @@ type DesignUpdateStateAppliedResponseBody struct {
 	// Whether the resulting authored document differs from the prepared merge of
 	// the person's edit.
 	Reworded bool `form:"reworded" json:"reworded" xml:"reworded"`
+	// What the person decided about the proposal this update changed. waiting
+	// means neither agreed nor declined. agreed means the result counts toward the
+	// agreed design. declined means its answers and removals no longer count,
+	// though the version stays readable.
+	ProposalOutcome string `form:"proposal_outcome" json:"proposal_outcome" xml:"proposal_outcome"`
 }
 
 // StudioChangeResponseBody is used to define fields on response body types.
@@ -18850,6 +19095,162 @@ type DesignUpdateNotAppliedResponseBody struct {
 // DesignUpdateCancelledResponseBody is used to define fields on response body
 // types.
 type DesignUpdateCancelledResponseBody struct {
+}
+
+// DesignOverviewResponseBody is used to define fields on response body types.
+type DesignOverviewResponseBody struct {
+	// Change Card owning the selected revision, when reviewing a saved design.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact saved revision to pass to read_design_detail.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Assigned review selected by the Skeptic for these evidence reads.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
+	// Exact repository HEAD to pass to read_design_detail when reviewing the
+	// current design.
+	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
+	// Whether this is the repository design, a proposal, or an agreed design.
+	SubjectKind string `form:"subject_kind" json:"subject_kind" xml:"subject_kind"`
+	// Latest system design evaluation state. awaiting_start means Highbay has not
+	// run the repository's committed design because no request is started on this
+	// commit yet: before a project has its own Highbay design, Highbay runs design
+	// code only on a commit the person started a request or a migration on. The
+	// source files and documents are still returned.
+	RefreshState string `form:"refresh_state" json:"refresh_state" xml:"refresh_state"`
+	// Saved Skeptic review state for this revision. Running records that the
+	// Skeptic started for this review. Team availability can change before the
+	// report arrives.
+	SkepticStatus string `form:"skeptic_status" json:"skeptic_status" xml:"skeptic_status"`
+	// Agreement readiness for proposals that have a current readiness verdict.
+	AgreementState *string `form:"agreement_state,omitempty" json:"agreement_state,omitempty" xml:"agreement_state,omitempty"`
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith string `form:"compared_with" json:"compared_with" xml:"compared_with"`
+	// Baseline commit when compared_with is base_commit.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Whether the reviewed repository HEAD has a passing verification.
+	HeadVerified bool `form:"head_verified" json:"head_verified" xml:"head_verified"`
+	// True when a failed refresh left this previously evaluated design visible.
+	Stale bool `form:"stale" json:"stale" xml:"stale"`
+	// Total available entries in every evidence collection.
+	Sections []*DesignEvidenceCountResponseBody `form:"sections" json:"sections" xml:"sections"`
+	// First review entries, including Flow and Example coverage and affected
+	// design changes.
+	Evidence []*DesignEvidenceReferenceResponseBody `form:"evidence" json:"evidence" xml:"evidence"`
+}
+
+// DesignEvidenceCountResponseBody is used to define fields on response body
+// types.
+type DesignEvidenceCountResponseBody struct {
+	// Collection to open.
+	Kind string `form:"kind" json:"kind" xml:"kind"`
+	// Number of items in this collection.
+	Count int `form:"count" json:"count" xml:"count"`
+}
+
+// DesignEvidenceReferenceResponseBody is used to define fields on response
+// body types.
+type DesignEvidenceReferenceResponseBody struct {
+	// Collection containing the item.
+	Kind string `form:"kind" json:"kind" xml:"kind"`
+	// Owner-issued identity to pass unchanged when opening this item.
+	Reference string `form:"reference" json:"reference" xml:"reference"`
+	// Authored or server-assigned key, when it fits in the index page.
+	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
+	// Enclosing Flow, service or container key, when applicable and it fits in the
+	// index page.
+	Scope *string `form:"scope,omitempty" json:"scope,omitempty" xml:"scope,omitempty"`
+	// Short item label, when it fits in the index page.
+	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
+	// Flow coverage in generated Story tests, when the item is a Flow.
+	Verification *string `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
+	// Number of Examples declared on the Flow.
+	ExampleCount *int `form:"example_count,omitempty" json:"example_count,omitempty" xml:"example_count,omitempty"`
+}
+
+// UnopenedDesignResponseBody is used to define fields on response body types.
+type UnopenedDesignResponseBody struct {
+	// The Change Card, including any waiting proposal.
+	Card *ChangeCardResponseBody `form:"card" json:"card" xml:"card"`
+	// Arguments to call get_studio_snapshot for the saved proposal's overview.
+	GetStudioSnapshot *ChangeRevisionResponseBody `form:"get_studio_snapshot" json:"get_studio_snapshot" xml:"get_studio_snapshot"`
+}
+
+// UnopenedCardResponseBody is used to define fields on response body types.
+type UnopenedCardResponseBody struct {
+	// The request_revision Highbay saved.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Arguments to call get_change without saving again.
+	GetChange *GetChangePayloadResponseBody `form:"get_change" json:"get_change" xml:"get_change"`
+}
+
+// GetChangePayloadResponseBody is used to define fields on response body types.
+type GetChangePayloadResponseBody struct {
+	// Change identifier.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+}
+
+// ChangeVerificationResponseBody is used to define fields on response body
+// types.
+type ChangeVerificationResponseBody struct {
+	// The latest run, absent if none was started or the latest run could not be
+	// read.
+	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
+	// True when Highbay cannot read the verification history or the build records
+	// needed to check the latest run's inputs. An older run cannot replace it.
+	VerificationUnreadable bool `form:"verification_unreadable" json:"verification_unreadable" xml:"verification_unreadable"`
+}
+
+// VerificationRunSummaryResponseBody is used to define fields on response body
+// types.
+type VerificationRunSummaryResponseBody struct {
+	// Verification run identifier; get_verification takes it.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// running while the run builds or evaluates the candidate; passed or failed
+	// when its report's verdict is known; not_completed when it stopped without a
+	// report.
+	State string `form:"state" json:"state" xml:"state"`
+	// Whether this run names the agreed request_revision and the tests selected
+	// now: the accepted test commit of the usable build in force, or the evaluator
+	// suite in the stored verification settings. For a Studio build, the run must
+	// also name the saved assembled commit and accepted target. It does not say
+	// whether the candidate working tree, deployment or approval is current.
+	InputsCurrent bool `form:"inputs_current" json:"inputs_current" xml:"inputs_current"`
+	// When the server accepted the verification run.
+	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
+	// Arguments to call get_verification for this run. Present only if the run
+	// failed or did not finish and the agent can inspect it.
+	GetVerification *GetVerificationPayloadResponseBody `form:"get_verification,omitempty" json:"get_verification,omitempty" xml:"get_verification,omitempty"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+}
+
+// GetVerificationPayloadResponseBody is used to define fields on response body
+// types.
+type GetVerificationPayloadResponseBody struct {
+	// Verification run identifier returned by verify_change.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+}
+
+// VerificationPreparationResponseBody is used to define fields on response
+// body types.
+type VerificationPreparationResponseBody struct {
+	// Current work before the scenario total is known.
+	Stage string `form:"stage" json:"stage" xml:"stage"`
+}
+
+// VerificationScenariosResponseBody is used to define fields on response body
+// types.
+type VerificationScenariosResponseBody struct {
+	// Current work after reading the scenario declaration.
+	Stage string `form:"stage" json:"stage" xml:"stage"`
+	// Number of declared scenarios, including hidden scenarios. This count does
+	// not identify any scenario.
+	ScenarioTotal int `form:"scenario_total" json:"scenario_total" xml:"scenario_total"`
 }
 
 // C4ContainerResponseBody is used to define fields on response body types.
@@ -18950,6 +19351,9 @@ type LiveTargetNoneResponseBody struct {
 type LiveTargetStartingResponseBody struct {
 	// The commit being built.
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// What it runs. A result whose review_verification returns the same value was
+	// checked with the same commits, tests and service startup.
+	AppID string `form:"app_id" json:"app_id" xml:"app_id"`
 	// When the start began.
 	Since string `form:"since" json:"since" xml:"since"`
 }
@@ -18963,15 +19367,15 @@ type RunningLiveTargetResponseBody struct {
 	URL string `form:"url" json:"url" xml:"url"`
 	// When it became ready.
 	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
-	// One entry per prompt whose draft it accepted, sorted by service_key and
-	// prompt_id; empty when none.
+	// One entry per prompt with a draft, sorted by service_key and prompt_id;
+	// empty when none.
 	Prompts []*LivePromptResponseBody `form:"prompts" json:"prompts" xml:"prompts"`
 	// Per-service loopback origins and discovered prompt registries for
 	// multi-service live targets.
 	Services []*LiveServiceTargetResponseBody `form:"services,omitempty" json:"services,omitempty" xml:"services,omitempty"`
-	// Exact target selected at start. Absent only when a stored evaluator starts a
-	// confirmed change with no open build.
-	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// What it runs. A result whose review_verification returns the same value was
+	// checked with the same commits, tests and service startup.
+	AppID string `form:"app_id" json:"app_id" xml:"app_id"`
 	// Dependency profile used for this start, when one was recorded.
 	Environment *string `form:"environment,omitempty" json:"environment,omitempty" xml:"environment,omitempty"`
 	// Model connection supplied when this result started.
@@ -18980,16 +19384,18 @@ type RunningLiveTargetResponseBody struct {
 
 // LivePromptResponseBody is used to define fields on response body types.
 type LivePromptResponseBody struct {
+	// When this version was sent. Sending the same text again keeps this time.
+	SentAt string `form:"sent_at" json:"sent_at" xml:"sent_at"`
+	// Whether the live target accepted this version. It is false while the update
+	// is under way and after its answer was lost: the target may use this version,
+	// or still the wording before it.
+	Confirmed bool `form:"confirmed" json:"confirmed" xml:"confirmed"`
 	// Service key owning this prompt in a multi-service live target.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Registered prompt identifier.
 	PromptID string `form:"prompt_id" json:"prompt_id" xml:"prompt_id"`
-	// Version of the text in force, as the live target returned it.
+	// Version of the wording, as get_live_target reports it.
 	Version string `form:"version" json:"version" xml:"version"`
-	// When the live target first accepted the version in force. A later draft that
-	// the target answers with the same version, such as the same text sent again,
-	// keeps this time.
-	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
 }
 
 // LiveServiceTargetResponseBody is used to define fields on response body
@@ -19041,11 +19447,33 @@ type LiveTargetNotConfirmedStoppedResponseBody struct {
 type LiveTargetEndedResponseBody struct {
 	// The commit the ended target ran.
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// What it runs. A result whose review_verification returns the same value was
+	// checked with the same commits, tests and service startup.
+	AppID string `form:"app_id" json:"app_id" xml:"app_id"`
 	// When that target became ready.
 	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
 	// When the server observed that target ending.
 	EndedAt string `form:"ended_at" json:"ended_at" xml:"ended_at"`
 	// Fixed explanation of what is known and the builder's next step.
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// LiveTargetStartFailureResponseBody is used to define fields on response body
+// types.
+type LiveTargetStartFailureResponseBody struct {
+	// The commit that did not start.
+	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
+	// What it runs. A result whose review_verification returns the same value was
+	// checked with the same commits, tests and service startup.
+	AppID string `form:"app_id" json:"app_id" xml:"app_id"`
+	// When the server observed the failure.
+	FailedAt string `form:"failed_at" json:"failed_at" xml:"failed_at"`
+	// Which step failed: prepare obtains the candidate, the accepted tests and
+	// their dependencies; build compiles them; start covers launching the program
+	// and waiting until it is ready.
+	FailedStep string `form:"failed_step" json:"failed_step" xml:"failed_step"`
+	// What failed and what to do next. After a failed prepare or build it names
+	// the builder's own tool, so a page words those two steps itself.
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
@@ -19058,23 +19486,6 @@ type VerificationRunningResponseBody struct {
 	// known after the suite declares it. In a run summary or attempt, this field
 	// is present exactly when state is running.
 	Progress VerificationProgressResponseBody `form:"progress" json:"progress" xml:"progress"`
-}
-
-// VerificationPreparationResponseBody is used to define fields on response
-// body types.
-type VerificationPreparationResponseBody struct {
-	// Current work before the scenario total is known.
-	Stage string `form:"stage" json:"stage" xml:"stage"`
-}
-
-// VerificationScenariosResponseBody is used to define fields on response body
-// types.
-type VerificationScenariosResponseBody struct {
-	// Current work after reading the scenario declaration.
-	Stage string `form:"stage" json:"stage" xml:"stage"`
-	// Number of declared scenarios, including hidden scenarios. This count does
-	// not identify any scenario.
-	ScenarioTotal int `form:"scenario_total" json:"scenario_total" xml:"scenario_total"`
 }
 
 // VerificationCompletedResponseBody is used to define fields on response body
@@ -19284,6 +19695,9 @@ type StudioDesignDiagnosticResponseBody struct {
 	// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 	// flow-scoped binding.
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
+	// Key of the specific step within the diagnostic's Flow, when the issue
+	// belongs to that step.
+	StepKey *string `form:"step_key,omitempty" json:"step_key,omitempty" xml:"step_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Structured naming failure; present exactly when code is client_package_name.
@@ -19391,6 +19805,10 @@ type DraftCorrectionResponseBody struct {
 
 // TeamRoleStateResponseBody is used to define fields on response body types.
 type TeamRoleStateResponseBody struct {
+	// Observed terminals Highbay started that still hold this role. The page sends
+	// this list back to authorize ending those sessions. Empty when none hold the
+	// role.
+	ManagedTerminalIDs []string `form:"managed_terminal_ids" json:"managed_terminal_ids" xml:"managed_terminal_ids"`
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability string `form:"availability" json:"availability" xml:"availability"`
@@ -20781,6 +21199,9 @@ type VerificationAttemptResponseBody struct {
 	InputsCurrent bool `form:"inputs_current" json:"inputs_current" xml:"inputs_current"`
 	// When the server accepted the verification run.
 	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
+	// Arguments to call get_verification for this run. Present only if the run
+	// failed or did not finish and the agent can inspect it.
+	GetVerification *GetVerificationPayloadResponseBody `form:"get_verification,omitempty" json:"get_verification,omitempty" xml:"get_verification,omitempty"`
 	// The recorded stage of a running verification. The scenario total becomes
 	// known after the suite declares it. In a run summary or attempt, this field
 	// is present exactly when state is running.
@@ -21302,6 +21723,9 @@ type ReadingSavedRepositoryCheckResponseBody struct {
 type TestRepairResponseBody struct {
 	// Identifier for reading the diff, approving, or discarding this repair.
 	RepairID string `form:"repair_id" json:"repair_id" xml:"repair_id"`
+	// The discard this active repair was reopened from, present only for a
+	// reopened repair.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Starting commit on which Highbay observed the repair reason.
 	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
 	// Local branch checked out when the owner started the repair.
@@ -21412,6 +21836,26 @@ type RepairApprovalAvailableResponseBody struct {
 type RepairApprovalUnavailableResponseBody struct {
 	// What the owner can do before approving or starting a different repair.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
+}
+
+// DiscardedRepairResponseBody is used to define fields on response body types.
+type DiscardedRepairResponseBody struct {
+	// The original repair or cleanup attempt ID.
+	ID string `form:"id" json:"id" xml:"id"`
+	// The discard the owner is reviewing. A new discard of a reopened repair has a
+	// different ID.
+	RetentionID string `form:"retention_id" json:"retention_id" xml:"retention_id"`
+	// The kind of work the attempt performed.
+	Kind string `form:"kind" json:"kind" xml:"kind"`
+	// The recorded path of the working copy.
+	Folder string `form:"folder" json:"folder" xml:"folder"`
+	// The original private Git branch name.
+	Branch string `form:"branch" json:"branch" xml:"branch"`
+	// Whether the saved folder and its original Git registration are still
+	// verifiable.
+	CopyAvailable bool `form:"copy_available" json:"copy_available" xml:"copy_available"`
+	// Why the copy cannot be reopened. Omitted when the owner can reopen it.
+	ReopenBlocker *string `form:"reopen_blocker,omitempty" json:"reopen_blocker,omitempty" xml:"reopen_blocker,omitempty"`
 }
 
 // TesterCheckRecoveryResponseBody is used to define fields on response body
@@ -21553,6 +21997,9 @@ type RepositoryMigrationResponseBody struct {
 type LegacyCleanupResponseBody struct {
 	// The attempt the owner inspects, applies, or discards.
 	CleanupID string `form:"cleanup_id" json:"cleanup_id" xml:"cleanup_id"`
+	// The discard this active cleanup was reopened from, present only for a
+	// reopened cleanup.
+	ReopenedFrom *string `form:"reopened_from,omitempty" json:"reopened_from,omitempty" xml:"reopened_from,omitempty"`
 	// Current progress of the isolated cleanup.
 	State string `form:"state" json:"state" xml:"state"`
 	// Verified migration commit from which this cleanup started.
@@ -21654,14 +22101,6 @@ type ChangeSummaryResponseBody struct {
 	Status string `form:"status" json:"status" xml:"status"`
 	// Current request_revision of the Change Card.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// The Change Card's most recently accepted verification run; absent when none
-	// was started, and absent while verification_unreadable is true.
-	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
-	// True when Highbay cannot read this Change Card's latest verification or its
-	// verification history, so latest_verification is absent. Start verification
-	// again for this change to provide fresh evidence. False when the newest run
-	// reads normally or no run was started.
-	VerificationUnreadable bool `form:"verification_unreadable" json:"verification_unreadable" xml:"verification_unreadable"`
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
 	// result.
@@ -21676,29 +22115,12 @@ type ChangeSummaryResponseBody struct {
 	DrawingRefresh *PendingDrawingRefreshResponseBody `form:"drawing_refresh,omitempty" json:"drawing_refresh,omitempty" xml:"drawing_refresh,omitempty"`
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt string `form:"saved_at" json:"saved_at" xml:"saved_at"`
-}
-
-// VerificationRunSummaryResponseBody is used to define fields on response body
-// types.
-type VerificationRunSummaryResponseBody struct {
-	// Verification run identifier; get_verification takes it.
-	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
-	// running while the run builds or evaluates the candidate; passed or failed
-	// when its report's verdict is known; not_completed when it stopped without a
-	// report.
-	State string `form:"state" json:"state" xml:"state"`
-	// Whether this run names the agreed request_revision and the tests selected
-	// now: the accepted test commit of the usable build in force, or the evaluator
-	// suite in the stored verification settings. For a Studio build, the run must
-	// also name the saved assembled commit and accepted target. It does not say
-	// whether the candidate working tree, deployment or approval is current.
-	InputsCurrent bool `form:"inputs_current" json:"inputs_current" xml:"inputs_current"`
-	// When the server accepted the verification run.
-	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
-	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it. In a run summary or attempt, this field
-	// is present exactly when state is running.
-	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+	// The latest run, absent if none was started or the latest run could not be
+	// read.
+	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
+	// True when Highbay cannot read the verification history or the build records
+	// needed to check the latest run's inputs. An older run cannot replace it.
+	VerificationUnreadable bool `form:"verification_unreadable" json:"verification_unreadable" xml:"verification_unreadable"`
 }
 
 // PendingDrawingRefreshResponseBody is used to define fields on response body
@@ -21716,8 +22138,8 @@ type DesigningChangeResponseBody struct {
 	Summary string `form:"summary" json:"summary" xml:"summary"`
 	// When Highbay first committed the brief.
 	SubmittedAt string `form:"submitted_at" json:"submitted_at" xml:"submitted_at"`
-	// When the Architect first opened the brief at its current scope. Absent until
-	// that read succeeds.
+	// When the Architect first opened the request at its current scope with no
+	// step waiting on the person.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Notification state when design was requested after a repository baseline.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
@@ -21907,8 +22329,8 @@ type SubmittedBriefResponseBody struct {
 	Attachments []*BriefAttachmentInfoResponseBody `form:"attachments" json:"attachments" xml:"attachments"`
 	// When Highbay first committed the brief.
 	SubmittedAt string `form:"submitted_at" json:"submitted_at" xml:"submitted_at"`
-	// When the Architect first opened the brief at its current scope. Absent until
-	// that read succeeds.
+	// When the Architect first opened the request at its current scope with no
+	// step waiting on the person.
 	ArchitectReadAt *string `form:"architect_read_at,omitempty" json:"architect_read_at,omitempty" xml:"architect_read_at,omitempty"`
 	// Where the change stands, the same value its Work row shows.
 	State string `form:"state" json:"state" xml:"state"`
@@ -21931,6 +22353,51 @@ type SubmittedBriefResponseBody struct {
 
 // UnsubmittedBriefResponseBody is used to define fields on response body types.
 type UnsubmittedBriefResponseBody struct {
+}
+
+// ArchitectBriefResponseBody is used to define fields on response body types.
+type ArchitectBriefResponseBody struct {
+	// Server-issued identity of the change the person described.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// The person's submitted words.
+	Brief string `form:"brief" json:"brief" xml:"brief"`
+	// The local files submitted with the brief, in attachment order.
+	Attachments []*ArchitectBriefFileResponseBody `form:"attachments" json:"attachments" xml:"attachments"`
+	// Current repository facts and the permitted next step during first-use
+	// repository setup.
+	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Who acts next on this brief and the exact step, derived from its pending
+	// corrections and repository setup. Available to the Architect when the brief
+	// has a next step. The Skeptic's read does not return it.
+	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
+	// The repository commit and any service the owner selected for this request.
+	// For a selected plain Go program, name its package_dir as commandPackage in
+	// the service's Model container and name a free implementationPackage for the
+	// new service.
+	RepositoryScope *RepositoryScopeResponseBody `form:"repository_scope,omitempty" json:"repository_scope,omitempty" xml:"repository_scope,omitempty"`
+	// Committed Markdown references for the Architect, using the authorized
+	// repository scope when present.
+	RepositoryDocuments *RepositoryDocumentWindowResponseBody `form:"repository_documents,omitempty" json:"repository_documents,omitempty" xml:"repository_documents,omitempty"`
+	// For an active separate drawing review, the exact starting gaps, the proposal
+	// to use when continuing the catalog, and the private draft folder for the
+	// Architect.
+	RepairDrawings *RepairDrawingEvidenceResponseBody `form:"repair_drawings,omitempty" json:"repair_drawings,omitempty" xml:"repair_drawings,omitempty"`
+	// The saved design direction, returned to the Architect after they report it.
+	Outcomes *BriefOutcomesResponseBody `form:"outcomes,omitempty" json:"outcomes,omitempty" xml:"outcomes,omitempty"`
+	// Pass as previous_revision to record_brief_outcomes and as outcomes_revision
+	// to propose_change. It changes whenever the direction or its corrections
+	// change, and whenever the request's repository scope changes, such as a start
+	// on another commit.
+	Revision int64 `form:"revision" json:"revision" xml:"revision"`
+}
+
+// ArchitectBriefFileResponseBody is used to define fields on response body
+// types.
+type ArchitectBriefFileResponseBody struct {
+	// Original file name supplied by the person.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Absolute path to the saved file.
+	Path string `form:"path" json:"path" xml:"path"`
 }
 
 // BriefNextActionOutcomeResponseBody is used to define fields on response body
@@ -22027,15 +22494,6 @@ type OutcomesRecheckResponseBody struct {
 	Commit string `form:"commit" json:"commit" xml:"commit"`
 }
 
-// ArchitectBriefFileResponseBody is used to define fields on response body
-// types.
-type ArchitectBriefFileResponseBody struct {
-	// Original file name supplied by the person.
-	Name string `form:"name" json:"name" xml:"name"`
-	// Absolute path to the saved file.
-	Path string `form:"path" json:"path" xml:"path"`
-}
-
 // RepositoryScopeResponseBody is used to define fields on response body types.
 type RepositoryScopeResponseBody struct {
 	// For review_service_imports choose leave_as_is, or migrate_first when
@@ -22116,24 +22574,19 @@ type DesignEvidencePageResponseBody struct {
 	NextCursor *string `form:"next_cursor,omitempty" json:"next_cursor,omitempty" xml:"next_cursor,omitempty"`
 }
 
-// DesignEvidenceReferenceResponseBody is used to define fields on response
-// body types.
-type DesignEvidenceReferenceResponseBody struct {
-	// Collection containing the item.
-	Kind string `form:"kind" json:"kind" xml:"kind"`
-	// Owner-issued identity to pass unchanged when opening this item.
-	Reference string `form:"reference" json:"reference" xml:"reference"`
-	// Authored or server-assigned key, when it fits in the index page.
-	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
-	// Enclosing Flow, service or container key, when applicable and it fits in the
-	// index page.
-	Scope *string `form:"scope,omitempty" json:"scope,omitempty" xml:"scope,omitempty"`
-	// Short item label, when it fits in the index page.
-	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
-	// Flow coverage in generated Story tests, when the item is a Flow.
-	Verification *string `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
-	// Number of Examples declared on the Flow.
-	ExampleCount *int `form:"example_count,omitempty" json:"example_count,omitempty" xml:"example_count,omitempty"`
+// UnopenedBriefResponseBody is used to define fields on response body types.
+type UnopenedBriefResponseBody struct {
+	// Revision of the saved request.
+	Revision int64 `form:"revision" json:"revision" xml:"revision"`
+	// Arguments to call get_brief with the saved change_id.
+	GetBrief *GetBriefPayloadResponseBody `form:"get_brief" json:"get_brief" xml:"get_brief"`
+}
+
+// GetBriefPayloadResponseBody is used to define fields on response body types.
+type GetBriefPayloadResponseBody struct {
+	// Server-issued change identifier from begin_change, list_changes, or a notice
+	// in the project channel.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 }
 
 // TestRepairProgressResponseBody is used to define fields on response body
@@ -23080,6 +23533,65 @@ type EarlierRequestAgreementResponseBody struct {
 
 // EarlierProposalResponseBody is used to define fields on response body types.
 type EarlierProposalResponseBody struct {
+	// The proposal summary that identifies this earlier request on the Agreement
+	// page.
+	Summary string `form:"summary" json:"summary" xml:"summary"`
+	// The values shown before agreeing to the earlier request as part of a group.
+	Review *AgreementReviewResponseBody `form:"review" json:"review" xml:"review"`
+}
+
+// AgreementReviewResponseBody is used to define fields on response body types.
+type AgreementReviewResponseBody struct {
+	// The earlier revisions in effect when these choices and removals were read,
+	// in the order the proposal uses them.
+	Predecessors []*ChangeRevisionResponseBody `form:"predecessors" json:"predecessors" xml:"predecessors"`
+	// The draft answers to the proposal's brief questions, in question order. Show
+	// each question and answer together. Send the answers in confirm_intent keyed
+	// by question_id. Empty when there are no answers.
+	Answers []*AgreementAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
+	// The exact saved example table for this proposal.
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
+	// Every choice the saved Agreement would record, in Decision key order. Empty
+	// when it would record none. Show these to the person and send the same list
+	// as reviewed_choices.
+	Choices []*AgreementChoiceResponseBody `form:"choices" json:"choices" xml:"choices"`
+	// Every earlier choice this Agreement would end because the person accepted
+	// its removal, in Decision key order. A choice made again since then is not
+	// listed. Show these to the person and send the same list as reviewed_removals.
+	Removals []*DroppedChoiceResponseBody `form:"removals" json:"removals" xml:"removals"`
+}
+
+// AgreementAnswerResponseBody is used to define fields on response body types.
+type AgreementAnswerResponseBody struct {
+	// Stable identifier used to submit the answer in confirm_intent.
+	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
+	// The question the answer resolves.
+	Question string `form:"question" json:"question" xml:"question"`
+	// Option the person chose and this proposal implements.
+	Answer string `form:"answer" json:"answer" xml:"answer"`
+}
+
+// AgreementChoiceResponseBody is used to define fields on response body types.
+type AgreementChoiceResponseBody struct {
+	// Stable key of the Decision.
+	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
+	// The question the choice answers.
+	Question string `form:"question" json:"question" xml:"question"`
+	// Label of the chosen option, or the person's own words.
+	Answer string `form:"answer" json:"answer" xml:"answer"`
+	// Exact promise the Agreement authorizes. Omitted when the answer is saved
+	// without authorizing a promise, for example on an unfinished Flow.
+	Commitment *string `form:"commitment,omitempty" json:"commitment,omitempty" xml:"commitment,omitempty"`
+}
+
+// DroppedChoiceResponseBody is used to define fields on response body types.
+type DroppedChoiceResponseBody struct {
+	// Stable key of the Decision.
+	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
+	// The question the person answered earlier.
+	Question string `form:"question" json:"question" xml:"question"`
+	// The earlier answer, its exact promise, and the revision that recorded it.
+	Previous *RecordedCommitmentResponseBody `form:"previous" json:"previous" xml:"previous"`
 }
 
 // RevisedEarlierRequestResponseBody is used to define fields on response body
@@ -23149,7 +23661,7 @@ type StudioFlowStepResponseBody struct {
 	Key string `form:"key" json:"key" xml:"key"`
 	// Causal step role.
 	Kind string `form:"kind" json:"kind" xml:"kind"`
-	// Actor key initiating a Trigger step.
+	// Actor who initiates a Trigger or performs a later step.
 	ActorKey *string `form:"actor_key,omitempty" json:"actor_key,omitempty" xml:"actor_key,omitempty"`
 	// Area key hosting this step when assigned.
 	AreaKey *string `form:"area_key,omitempty" json:"area_key,omitempty" xml:"area_key,omitempty"`
@@ -23168,7 +23680,7 @@ type StudioFlowStepResponseBody struct {
 	After []string `form:"after" json:"after" xml:"after"`
 	// Preceding step key that triggers a Reaction.
 	When *string `form:"when,omitempty" json:"when,omitempty" xml:"when,omitempty"`
-	// Goa-AI durable Agent key executing this Reaction when agent-driven.
+	// Goa-AI Agent key when an agent performs this step.
 	ByAgent *string `form:"by_agent,omitempty" json:"by_agent,omitempty" xml:"by_agent,omitempty"`
 	// True when this step gates side effects behind human Confirmation.
 	RequiresConfirmation bool `form:"requires_confirmation" json:"requires_confirmation" xml:"requires_confirmation"`
@@ -23382,6 +23894,8 @@ type StudioAgreementReadinessResponseBody struct {
 	// order Highbay reports them. The pending review appears alone or alongside an
 	// architecture choice the owner can make in the same confirmation.
 	Blockers []*StudioAgreementBlockerResponseBody `form:"blockers" json:"blockers" xml:"blockers"`
+	// The exact values the owner can review before agreeing to this proposal.
+	Review *AgreementReviewResponseBody `form:"review" json:"review" xml:"review"`
 	// Exact review assigned to the proposal when the owner can waive it, either
 	// alone or in the same confirmation as the architecture choice.
 	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
@@ -24110,17 +24624,15 @@ type DesignUpdateWorkApplyingResponseBody struct {
 	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
 	// Current revision on which to prepare the result.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// How the Architect publishes this update. Design change requests, proposal
-	// refreshes and evaluated updates to a separate drawing review use
-	// refresh_design_update on the assigned source. Other updates use
-	// refresh_story first when they affect the evaluated design. With either
-	// refresh, pass its succeeded op_id to revise_change.
+	// How the Architect publishes this update. An update that needs evaluation
+	// uses refresh_design_update on the assigned source and passes its succeeded
+	// op_id to revise_change. An update that changes only the Change Card uses
+	// revise_change directly and keeps its saved design. If it adds the first
+	// Story design, it can include that draft evaluation.
 	ApplyWith string `form:"apply_with" json:"apply_with" xml:"apply_with"`
 	// Local, private source folder. When apply_with is
 	// refresh_design_update_then_revise_change, make the requested edits in this
-	// folder and evaluate it with refresh_design_update. When apply_with is
-	// refresh_story_then_revise_change, apply the prepared input to the ordinary
-	// draft and evaluate that draft with refresh_story.
+	// folder and evaluate it with refresh_design_update.
 	InputDirectory string `form:"input_directory" json:"input_directory" xml:"input_directory"`
 	// Local JSON file with the person's exact accepted input and the
 	// resolved_conflicts list of reviewed files and their source version selectors.
@@ -24289,6 +24801,49 @@ type CP1RevisionAnalysisExampleRequestBody struct {
 	VerificationKind *string `form:"verification_kind,omitempty" json:"verification_kind,omitempty" xml:"verification_kind,omitempty"`
 }
 
+// ChangeRevisionRequestBody is used to define fields on request body types.
+type ChangeRevisionRequestBody struct {
+	// Identifier of the Change Card.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+}
+
+// AgreementChoiceRequestBody is used to define fields on request body types.
+type AgreementChoiceRequestBody struct {
+	// Stable key of the Decision.
+	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
+	// The question the choice answers.
+	Question *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
+	// Label of the chosen option, or the person's own words.
+	Answer *string `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
+	// Exact promise the Agreement authorizes. Omitted when the answer is saved
+	// without authorizing a promise, for example on an unfinished Flow.
+	Commitment *string `form:"commitment,omitempty" json:"commitment,omitempty" xml:"commitment,omitempty"`
+}
+
+// DroppedChoiceRequestBody is used to define fields on request body types.
+type DroppedChoiceRequestBody struct {
+	// Stable key of the Decision.
+	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
+	// The question the person answered earlier.
+	Question *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
+	// The earlier answer, its exact promise, and the revision that recorded it.
+	Previous *RecordedCommitmentRequestBody `form:"previous,omitempty" json:"previous,omitempty" xml:"previous,omitempty"`
+}
+
+// RecordedCommitmentRequestBody is used to define fields on request body types.
+type RecordedCommitmentRequestBody struct {
+	// Label of the option the person chose.
+	Option *string `form:"option,omitempty" json:"option,omitempty" xml:"option,omitempty"`
+	// Exact promise the person authorized.
+	Commitment *string `form:"commitment,omitempty" json:"commitment,omitempty" xml:"commitment,omitempty"`
+	// Saved change and revision that recorded the choice.
+	Source *ChangeRevisionRequestBody `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// Name of the change where this Decision belongs.
+	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+}
+
 // AcceptanceExampleRequestBody is used to define fields on request body types.
 type AcceptanceExampleRequestBody struct {
 	// Stable example identifier. Default code-assigned IDs use check_01, check_02,
@@ -24308,6 +24863,16 @@ type AcceptanceExampleRequestBody struct {
 // KeepProposalArchitectureRequestBody is used to define fields on request body
 // types.
 type KeepProposalArchitectureRequestBody struct {
+}
+
+// PromptVersionRequestBody is used to define fields on request body types.
+type PromptVersionRequestBody struct {
+	// Service key owning this prompt in a multi-service live target.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Registered prompt identifier.
+	PromptID *string `form:"prompt_id,omitempty" json:"prompt_id,omitempty" xml:"prompt_id,omitempty"`
+	// Version of the wording, as get_live_target reports it.
+	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 }
 
 // DesignSnapshotRequestBody is used to define fields on request body types.
@@ -24852,14 +25417,6 @@ type ProposalSourceRequestBody struct {
 	// Exact additions and replacements in the proposal's design order. An empty
 	// list keeps the earlier designs the proposal already used.
 	EarlierRevisions []*ChangeRevisionRequestBody `form:"earlier_revisions,omitempty" json:"earlier_revisions,omitempty" xml:"earlier_revisions,omitempty"`
-}
-
-// ChangeRevisionRequestBody is used to define fields on request body types.
-type ChangeRevisionRequestBody struct {
-	// Identifier of the Change Card.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Identifier of the exact saved revision.
-	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 }
 
 // DesignTextOriginRequestBody is used to define fields on request body types.
@@ -32389,6 +32946,205 @@ func (u *DesignChangeTargetResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// DesignOpeningResponseBody holds exactly one of its branch values.
+type DesignOpeningResponseBody struct {
+	kind      DesignOpeningResponseBodyKind
+	opened    *OpenedDesignResponseBody
+	cardOnly  *UnopenedDesignResponseBody
+	savedOnly *UnopenedCardResponseBody
+}
+
+// DesignOpeningResponseBodyKind records which DesignOpeningResponseBody branch is selected.
+type DesignOpeningResponseBodyKind string
+
+const (
+	// DesignOpeningResponseBodyKindOpened identifies the opened branch.
+	DesignOpeningResponseBodyKindOpened DesignOpeningResponseBodyKind = "opened"
+	// DesignOpeningResponseBodyKindCardOnly identifies the card_only branch.
+	DesignOpeningResponseBodyKindCardOnly DesignOpeningResponseBodyKind = "card_only"
+	// DesignOpeningResponseBodyKindSavedOnly identifies the saved_only branch.
+	DesignOpeningResponseBodyKindSavedOnly DesignOpeningResponseBodyKind = "saved_only"
+)
+
+// Kind returns the selected branch.
+func (u DesignOpeningResponseBody) Kind() DesignOpeningResponseBodyKind {
+	return u.kind
+}
+
+// NewDesignOpeningResponseBodyOpened constructs DesignOpeningResponseBody with the opened branch set.
+func NewDesignOpeningResponseBodyOpened(v *OpenedDesignResponseBody) DesignOpeningResponseBody {
+	return DesignOpeningResponseBody{
+		kind:   DesignOpeningResponseBodyKindOpened,
+		opened: v,
+	}
+}
+
+// AsOpened returns the value when the opened branch is selected.
+func (u DesignOpeningResponseBody) AsOpened() (_ *OpenedDesignResponseBody, ok bool) {
+	if u.kind != DesignOpeningResponseBodyKindOpened {
+		return
+	}
+	return u.opened, true
+}
+
+// SetOpened selects the opened branch and stores v.
+func (u *DesignOpeningResponseBody) SetOpened(v *OpenedDesignResponseBody) {
+	*u = DesignOpeningResponseBody{
+		kind:   DesignOpeningResponseBodyKindOpened,
+		opened: v,
+	}
+}
+
+// NewDesignOpeningResponseBodyCardOnly constructs DesignOpeningResponseBody with the card_only branch set.
+func NewDesignOpeningResponseBodyCardOnly(v *UnopenedDesignResponseBody) DesignOpeningResponseBody {
+	return DesignOpeningResponseBody{
+		kind:     DesignOpeningResponseBodyKindCardOnly,
+		cardOnly: v,
+	}
+}
+
+// AsCardOnly returns the value when the card_only branch is selected.
+func (u DesignOpeningResponseBody) AsCardOnly() (_ *UnopenedDesignResponseBody, ok bool) {
+	if u.kind != DesignOpeningResponseBodyKindCardOnly {
+		return
+	}
+	return u.cardOnly, true
+}
+
+// SetCardOnly selects the card_only branch and stores v.
+func (u *DesignOpeningResponseBody) SetCardOnly(v *UnopenedDesignResponseBody) {
+	*u = DesignOpeningResponseBody{
+		kind:     DesignOpeningResponseBodyKindCardOnly,
+		cardOnly: v,
+	}
+}
+
+// NewDesignOpeningResponseBodySavedOnly constructs DesignOpeningResponseBody with the saved_only branch set.
+func NewDesignOpeningResponseBodySavedOnly(v *UnopenedCardResponseBody) DesignOpeningResponseBody {
+	return DesignOpeningResponseBody{
+		kind:      DesignOpeningResponseBodyKindSavedOnly,
+		savedOnly: v,
+	}
+}
+
+// AsSavedOnly returns the value when the saved_only branch is selected.
+func (u DesignOpeningResponseBody) AsSavedOnly() (_ *UnopenedCardResponseBody, ok bool) {
+	if u.kind != DesignOpeningResponseBodyKindSavedOnly {
+		return
+	}
+	return u.savedOnly, true
+}
+
+// SetSavedOnly selects the saved_only branch and stores v.
+func (u *DesignOpeningResponseBody) SetSavedOnly(v *UnopenedCardResponseBody) {
+	*u = DesignOpeningResponseBody{
+		kind:      DesignOpeningResponseBodyKindSavedOnly,
+		savedOnly: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignOpeningResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignOpeningResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(DesignOpeningResponseBodyKindOpened),
+			string(DesignOpeningResponseBodyKindCardOnly),
+			string(DesignOpeningResponseBodyKindSavedOnly),
+		})
+	case DesignOpeningResponseBodyKindOpened:
+		if u.opened == nil {
+			return nil, goa.MissingFieldError("value", "DesignOpeningResponseBody")
+		}
+		return u.opened, nil
+	case DesignOpeningResponseBodyKindCardOnly:
+		if u.cardOnly == nil {
+			return nil, goa.MissingFieldError("value", "DesignOpeningResponseBody")
+		}
+		return u.cardOnly, nil
+	case DesignOpeningResponseBodyKindSavedOnly:
+		if u.savedOnly == nil {
+			return nil, goa.MissingFieldError("value", "DesignOpeningResponseBody")
+		}
+		return u.savedOnly, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(DesignOpeningResponseBodyKindOpened),
+			string(DesignOpeningResponseBodyKindCardOnly),
+			string(DesignOpeningResponseBodyKindSavedOnly),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u DesignOpeningResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *DesignOpeningResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "DesignOpeningResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(DesignOpeningResponseBodyKindOpened):
+		var v *OpenedDesignResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOpened(v)
+	case string(DesignOpeningResponseBodyKindCardOnly):
+		var v *UnopenedDesignResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCardOnly(v)
+	case string(DesignOpeningResponseBodyKindSavedOnly):
+		var v *UnopenedCardResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSavedOnly(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "DesignOpeningResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(DesignOpeningResponseBodyKindOpened),
+			string(DesignOpeningResponseBodyKindCardOnly),
+			string(DesignOpeningResponseBodyKindSavedOnly),
+		})
+	}
+	return nil
+}
+
 // DesignTextSourceRequestBody holds exactly one of its branch values.
 type DesignTextSourceRequestBody struct {
 	kind     DesignTextSourceRequestBodyKind
@@ -35293,6 +36049,7 @@ type LiveTargetLifecycleResponseBody struct {
 	running             *RunningLiveTargetResponseBody
 	notConfirmedStopped *LiveTargetNotConfirmedStoppedResponseBody
 	ended               *LiveTargetEndedResponseBody
+	startFailed         *LiveTargetStartFailureResponseBody
 }
 
 // LiveTargetLifecycleResponseBodyKind records which LiveTargetLifecycleResponseBody branch is selected.
@@ -35309,6 +36066,8 @@ const (
 	LiveTargetLifecycleResponseBodyKindNotConfirmedStopped LiveTargetLifecycleResponseBodyKind = "not_confirmed_stopped"
 	// LiveTargetLifecycleResponseBodyKindEnded identifies the ended branch.
 	LiveTargetLifecycleResponseBodyKindEnded LiveTargetLifecycleResponseBodyKind = "ended"
+	// LiveTargetLifecycleResponseBodyKindStartFailed identifies the start_failed branch.
+	LiveTargetLifecycleResponseBodyKindStartFailed LiveTargetLifecycleResponseBodyKind = "start_failed"
 )
 
 // Kind returns the selected branch.
@@ -35436,6 +36195,30 @@ func (u *LiveTargetLifecycleResponseBody) SetEnded(v *LiveTargetEndedResponseBod
 	}
 }
 
+// NewLiveTargetLifecycleResponseBodyStartFailed constructs LiveTargetLifecycleResponseBody with the start_failed branch set.
+func NewLiveTargetLifecycleResponseBodyStartFailed(v *LiveTargetStartFailureResponseBody) LiveTargetLifecycleResponseBody {
+	return LiveTargetLifecycleResponseBody{
+		kind:        LiveTargetLifecycleResponseBodyKindStartFailed,
+		startFailed: v,
+	}
+}
+
+// AsStartFailed returns the value when the start_failed branch is selected.
+func (u LiveTargetLifecycleResponseBody) AsStartFailed() (_ *LiveTargetStartFailureResponseBody, ok bool) {
+	if u.kind != LiveTargetLifecycleResponseBodyKindStartFailed {
+		return
+	}
+	return u.startFailed, true
+}
+
+// SetStartFailed selects the start_failed branch and stores v.
+func (u *LiveTargetLifecycleResponseBody) SetStartFailed(v *LiveTargetStartFailureResponseBody) {
+	*u = LiveTargetLifecycleResponseBody{
+		kind:        LiveTargetLifecycleResponseBodyKindStartFailed,
+		startFailed: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u LiveTargetLifecycleResponseBody) Validate() error {
 	_, err := u.Value()
@@ -35453,6 +36236,7 @@ func (u LiveTargetLifecycleResponseBody) Value() (any, error) {
 			string(LiveTargetLifecycleResponseBodyKindRunning),
 			string(LiveTargetLifecycleResponseBodyKindNotConfirmedStopped),
 			string(LiveTargetLifecycleResponseBodyKindEnded),
+			string(LiveTargetLifecycleResponseBodyKindStartFailed),
 		})
 	case LiveTargetLifecycleResponseBodyKindNone:
 		if u.none == nil {
@@ -35479,6 +36263,11 @@ func (u LiveTargetLifecycleResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "LiveTargetLifecycleResponseBody")
 		}
 		return u.ended, nil
+	case LiveTargetLifecycleResponseBodyKindStartFailed:
+		if u.startFailed == nil {
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycleResponseBody")
+		}
+		return u.startFailed, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(LiveTargetLifecycleResponseBodyKindNone),
@@ -35486,6 +36275,7 @@ func (u LiveTargetLifecycleResponseBody) Value() (any, error) {
 			string(LiveTargetLifecycleResponseBodyKindRunning),
 			string(LiveTargetLifecycleResponseBodyKindNotConfirmedStopped),
 			string(LiveTargetLifecycleResponseBodyKindEnded),
+			string(LiveTargetLifecycleResponseBodyKindStartFailed),
 		})
 	}
 }
@@ -35575,6 +36365,12 @@ func (u *LiveTargetLifecycleResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetEnded(v)
+	case string(LiveTargetLifecycleResponseBodyKindStartFailed):
+		var v *LiveTargetStartFailureResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStartFailed(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("state", "LiveTargetLifecycleResponseBody")
@@ -35585,6 +36381,7 @@ func (u *LiveTargetLifecycleResponseBody) UnmarshalJSON(data []byte) error {
 			string(LiveTargetLifecycleResponseBodyKindRunning),
 			string(LiveTargetLifecycleResponseBodyKindNotConfirmedStopped),
 			string(LiveTargetLifecycleResponseBodyKindEnded),
+			string(LiveTargetLifecycleResponseBodyKindStartFailed),
 		})
 	}
 	return nil
@@ -39946,6 +40743,164 @@ func (u *RepositoryReviewRequestBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(RepositoryReviewRequestBodyKindRepair),
 			string(RepositoryReviewRequestBodyKindCleanup),
+		})
+	}
+	return nil
+}
+
+// RequestOpeningResponseBody holds exactly one of its branch values.
+type RequestOpeningResponseBody struct {
+	kind      RequestOpeningResponseBodyKind
+	opened    *ArchitectBriefResponseBody
+	savedOnly *UnopenedBriefResponseBody
+}
+
+// RequestOpeningResponseBodyKind records which RequestOpeningResponseBody branch is selected.
+type RequestOpeningResponseBodyKind string
+
+const (
+	// RequestOpeningResponseBodyKindOpened identifies the opened branch.
+	RequestOpeningResponseBodyKindOpened RequestOpeningResponseBodyKind = "opened"
+	// RequestOpeningResponseBodyKindSavedOnly identifies the saved_only branch.
+	RequestOpeningResponseBodyKindSavedOnly RequestOpeningResponseBodyKind = "saved_only"
+)
+
+// Kind returns the selected branch.
+func (u RequestOpeningResponseBody) Kind() RequestOpeningResponseBodyKind {
+	return u.kind
+}
+
+// NewRequestOpeningResponseBodyOpened constructs RequestOpeningResponseBody with the opened branch set.
+func NewRequestOpeningResponseBodyOpened(v *ArchitectBriefResponseBody) RequestOpeningResponseBody {
+	return RequestOpeningResponseBody{
+		kind:   RequestOpeningResponseBodyKindOpened,
+		opened: v,
+	}
+}
+
+// AsOpened returns the value when the opened branch is selected.
+func (u RequestOpeningResponseBody) AsOpened() (_ *ArchitectBriefResponseBody, ok bool) {
+	if u.kind != RequestOpeningResponseBodyKindOpened {
+		return
+	}
+	return u.opened, true
+}
+
+// SetOpened selects the opened branch and stores v.
+func (u *RequestOpeningResponseBody) SetOpened(v *ArchitectBriefResponseBody) {
+	*u = RequestOpeningResponseBody{
+		kind:   RequestOpeningResponseBodyKindOpened,
+		opened: v,
+	}
+}
+
+// NewRequestOpeningResponseBodySavedOnly constructs RequestOpeningResponseBody with the saved_only branch set.
+func NewRequestOpeningResponseBodySavedOnly(v *UnopenedBriefResponseBody) RequestOpeningResponseBody {
+	return RequestOpeningResponseBody{
+		kind:      RequestOpeningResponseBodyKindSavedOnly,
+		savedOnly: v,
+	}
+}
+
+// AsSavedOnly returns the value when the saved_only branch is selected.
+func (u RequestOpeningResponseBody) AsSavedOnly() (_ *UnopenedBriefResponseBody, ok bool) {
+	if u.kind != RequestOpeningResponseBodyKindSavedOnly {
+		return
+	}
+	return u.savedOnly, true
+}
+
+// SetSavedOnly selects the saved_only branch and stores v.
+func (u *RequestOpeningResponseBody) SetSavedOnly(v *UnopenedBriefResponseBody) {
+	*u = RequestOpeningResponseBody{
+		kind:      RequestOpeningResponseBodyKindSavedOnly,
+		savedOnly: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RequestOpeningResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RequestOpeningResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RequestOpeningResponseBodyKindOpened),
+			string(RequestOpeningResponseBodyKindSavedOnly),
+		})
+	case RequestOpeningResponseBodyKindOpened:
+		if u.opened == nil {
+			return nil, goa.MissingFieldError("value", "RequestOpeningResponseBody")
+		}
+		return u.opened, nil
+	case RequestOpeningResponseBodyKindSavedOnly:
+		if u.savedOnly == nil {
+			return nil, goa.MissingFieldError("value", "RequestOpeningResponseBody")
+		}
+		return u.savedOnly, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RequestOpeningResponseBodyKindOpened),
+			string(RequestOpeningResponseBodyKindSavedOnly),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RequestOpeningResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RequestOpeningResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RequestOpeningResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RequestOpeningResponseBodyKindOpened):
+		var v *ArchitectBriefResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOpened(v)
+	case string(RequestOpeningResponseBodyKindSavedOnly):
+		var v *UnopenedBriefResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSavedOnly(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RequestOpeningResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RequestOpeningResponseBodyKindOpened),
+			string(RequestOpeningResponseBodyKindSavedOnly),
 		})
 	}
 	return nil
@@ -48154,342 +49109,76 @@ func (u *WrittenTestProgressResponseBody) UnmarshalJSON(data []byte) error {
 
 // NewProposeChangeResponseBody builds the HTTP response body from the result
 // of the "propose_change" endpoint of the "highbay" service.
-func NewProposeChangeResponseBody(res *highbay.ChangeCard) *ProposeChangeResponseBody {
-	body := &ProposeChangeResponseBody{
-		ChangeID:        res.ChangeID,
-		Status:          res.Status,
-		Prompt:          res.Prompt,
-		RevisionNote:    res.RevisionNote,
-		Summary:         res.Summary,
-		ConfirmedBy:     res.ConfirmedBy,
-		RequestRevision: res.RequestRevision,
-		SkepticStatus:   res.SkepticStatus,
-	}
-	if res.Ambiguities != nil {
-		body.Ambiguities = make([]*AmbiguityQuestionResponseBody, len(res.Ambiguities))
-		for i, val := range res.Ambiguities {
-			if val == nil {
-				body.Ambiguities[i] = nil
-				continue
+func NewProposeChangeResponseBody(res *highbay.SavedDesign) *ProposeChangeResponseBody {
+	body := &ProposeChangeResponseBody{}
+	if res.Design.Kind() != "" {
+		switch string(res.Design.Kind()) {
+		case "opened":
+			actual, _ := res.Design.AsOpened()
+			var obj *OpenedDesignResponseBody
+			if actual != nil {
+				obj = marshalHighbayOpenedDesignToOpenedDesignResponseBody(actual)
 			}
-			body.Ambiguities[i] = marshalHighbayAmbiguityQuestionToAmbiguityQuestionResponseBody(val)
-		}
-	}
-	if res.QuestionCarries != nil {
-		body.QuestionCarries = make([]*QuestionCarryResponseBody, len(res.QuestionCarries))
-		for i, val := range res.QuestionCarries {
-			if val == nil {
-				body.QuestionCarries[i] = nil
-				continue
+			u := body.Design
+			u.SetOpened((*OpenedDesignResponseBody)(obj))
+			body.Design = u
+		case "card_only":
+			actual, _ := res.Design.AsCardOnly()
+			var obj *UnopenedDesignResponseBody
+			if actual != nil {
+				obj = marshalHighbayUnopenedDesignToUnopenedDesignResponseBody(actual)
 			}
-			body.QuestionCarries[i] = marshalHighbayQuestionCarryToQuestionCarryResponseBody(val)
-		}
-	} else {
-		body.QuestionCarries = []*QuestionCarryResponseBody{}
-	}
-	if res.EarlierAnswerReviews != nil {
-		body.EarlierAnswerReviews = make([]*EarlierAnswerReviewResponseBody, len(res.EarlierAnswerReviews))
-		for i, val := range res.EarlierAnswerReviews {
-			if val == nil {
-				body.EarlierAnswerReviews[i] = nil
-				continue
+			u := body.Design
+			u.SetCardOnly((*UnopenedDesignResponseBody)(obj))
+			body.Design = u
+		case "saved_only":
+			actual, _ := res.Design.AsSavedOnly()
+			var obj *UnopenedCardResponseBody
+			if actual != nil {
+				obj = marshalHighbayUnopenedCardToUnopenedCardResponseBody(actual)
 			}
-			body.EarlierAnswerReviews[i] = marshalHighbayEarlierAnswerReviewToEarlierAnswerReviewResponseBody(val)
+			u := body.Design
+			u.SetSavedOnly((*UnopenedCardResponseBody)(obj))
+			body.Design = u
 		}
-	} else {
-		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
-	}
-	if res.EarlierExampleReviews != nil {
-		body.EarlierExampleReviews = make([]*EarlierExampleReviewResponseBody, len(res.EarlierExampleReviews))
-		for i, val := range res.EarlierExampleReviews {
-			if val == nil {
-				body.EarlierExampleReviews[i] = nil
-				continue
-			}
-			body.EarlierExampleReviews[i] = marshalHighbayEarlierExampleReviewToEarlierExampleReviewResponseBody(val)
-		}
-	} else {
-		body.EarlierExampleReviews = []*EarlierExampleReviewResponseBody{}
-	}
-	if res.EarlierPreservedReviews != nil {
-		body.EarlierPreservedReviews = make([]*EarlierPreservedReviewResponseBody, len(res.EarlierPreservedReviews))
-		for i, val := range res.EarlierPreservedReviews {
-			if val == nil {
-				body.EarlierPreservedReviews[i] = nil
-				continue
-			}
-			body.EarlierPreservedReviews[i] = marshalHighbayEarlierPreservedReviewToEarlierPreservedReviewResponseBody(val)
-		}
-	} else {
-		body.EarlierPreservedReviews = []*EarlierPreservedReviewResponseBody{}
-	}
-	if res.Answers != nil {
-		body.Answers = make(map[string]string, len(res.Answers))
-		for key, val := range res.Answers {
-			tk := key
-			tv := val
-			body.Answers[tk] = tv
-		}
-	}
-	if res.Examples != nil {
-		body.Examples = make([]*AcceptanceExampleResponseBody, len(res.Examples))
-		for i, val := range res.Examples {
-			if val == nil {
-				body.Examples[i] = nil
-				continue
-			}
-			body.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
-		}
-	} else {
-		body.Examples = []*AcceptanceExampleResponseBody{}
-	}
-	if res.PreservedBehaviors != nil {
-		body.PreservedBehaviors = make([]string, len(res.PreservedBehaviors))
-		for i, val := range res.PreservedBehaviors {
-			body.PreservedBehaviors[i] = val
-		}
-	} else {
-		body.PreservedBehaviors = []string{}
-	}
-	if res.Stories != nil {
-		body.Stories = make([]*StorySummaryResponseBody, len(res.Stories))
-		for i, val := range res.Stories {
-			if val == nil {
-				body.Stories[i] = nil
-				continue
-			}
-			body.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
-		}
-	}
-	if res.BasedOn != nil {
-		body.BasedOn = make([]*ChangeRevisionResponseBody, len(res.BasedOn))
-		for i, val := range res.BasedOn {
-			if val == nil {
-				body.BasedOn[i] = nil
-				continue
-			}
-			body.BasedOn[i] = marshalHighbayChangeRevisionToChangeRevisionResponseBody(val)
-		}
-	} else {
-		body.BasedOn = []*ChangeRevisionResponseBody{}
-	}
-	if res.SkepticFindings != nil {
-		body.SkepticFindings = make([]*SkepticFindingResponseBody, len(res.SkepticFindings))
-		for i, val := range res.SkepticFindings {
-			if val == nil {
-				body.SkepticFindings[i] = nil
-				continue
-			}
-			body.SkepticFindings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
-		}
-	}
-	if res.Approval != nil {
-		body.Approval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.Approval)
-	}
-	if res.UnverifiedApproval != nil {
-		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
-	}
-	if res.LastMerge != nil {
-		body.LastMerge = marshalHighbayMergedChangeToMergedChangeResponseBody(res.LastMerge)
-	}
-	if res.LandedApproval != nil {
-		body.LandedApproval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.LandedApproval)
-	}
-	if res.DraftAnswers != nil {
-		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
-		for key, val := range res.DraftAnswers {
-			tk := key
-			tv := val
-			body.DraftAnswers[tk] = tv
-		}
-	}
-	if res.PendingAnswers != nil {
-		body.PendingAnswers = make(map[string]string, len(res.PendingAnswers))
-		for key, val := range res.PendingAnswers {
-			tk := key
-			tv := val
-			body.PendingAnswers[tk] = tv
-		}
-	}
-	if res.ProposedRevision != nil {
-		body.ProposedRevision = marshalHighbayProposedRevisionToProposedRevisionResponseBody(res.ProposedRevision)
-	}
-	if res.EarlyAgreementReview != nil {
-		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
-	}
-	if res.DesignUpdates != nil {
-		body.DesignUpdates = marshalHighbayDesignUpdatesToDesignUpdatesResponseBody(res.DesignUpdates)
 	}
 	return body
 }
 
 // NewReviseChangeResponseBody builds the HTTP response body from the result of
 // the "revise_change" endpoint of the "highbay" service.
-func NewReviseChangeResponseBody(res *highbay.ChangeCard) *ReviseChangeResponseBody {
-	body := &ReviseChangeResponseBody{
-		ChangeID:        res.ChangeID,
-		Status:          res.Status,
-		Prompt:          res.Prompt,
-		RevisionNote:    res.RevisionNote,
-		Summary:         res.Summary,
-		ConfirmedBy:     res.ConfirmedBy,
-		RequestRevision: res.RequestRevision,
-		SkepticStatus:   res.SkepticStatus,
-	}
-	if res.Ambiguities != nil {
-		body.Ambiguities = make([]*AmbiguityQuestionResponseBody, len(res.Ambiguities))
-		for i, val := range res.Ambiguities {
-			if val == nil {
-				body.Ambiguities[i] = nil
-				continue
+func NewReviseChangeResponseBody(res *highbay.SavedDesign) *ReviseChangeResponseBody {
+	body := &ReviseChangeResponseBody{}
+	if res.Design.Kind() != "" {
+		switch string(res.Design.Kind()) {
+		case "opened":
+			actual, _ := res.Design.AsOpened()
+			var obj *OpenedDesignResponseBody
+			if actual != nil {
+				obj = marshalHighbayOpenedDesignToOpenedDesignResponseBody(actual)
 			}
-			body.Ambiguities[i] = marshalHighbayAmbiguityQuestionToAmbiguityQuestionResponseBody(val)
-		}
-	}
-	if res.QuestionCarries != nil {
-		body.QuestionCarries = make([]*QuestionCarryResponseBody, len(res.QuestionCarries))
-		for i, val := range res.QuestionCarries {
-			if val == nil {
-				body.QuestionCarries[i] = nil
-				continue
+			u := body.Design
+			u.SetOpened((*OpenedDesignResponseBody)(obj))
+			body.Design = u
+		case "card_only":
+			actual, _ := res.Design.AsCardOnly()
+			var obj *UnopenedDesignResponseBody
+			if actual != nil {
+				obj = marshalHighbayUnopenedDesignToUnopenedDesignResponseBody(actual)
 			}
-			body.QuestionCarries[i] = marshalHighbayQuestionCarryToQuestionCarryResponseBody(val)
-		}
-	} else {
-		body.QuestionCarries = []*QuestionCarryResponseBody{}
-	}
-	if res.EarlierAnswerReviews != nil {
-		body.EarlierAnswerReviews = make([]*EarlierAnswerReviewResponseBody, len(res.EarlierAnswerReviews))
-		for i, val := range res.EarlierAnswerReviews {
-			if val == nil {
-				body.EarlierAnswerReviews[i] = nil
-				continue
+			u := body.Design
+			u.SetCardOnly((*UnopenedDesignResponseBody)(obj))
+			body.Design = u
+		case "saved_only":
+			actual, _ := res.Design.AsSavedOnly()
+			var obj *UnopenedCardResponseBody
+			if actual != nil {
+				obj = marshalHighbayUnopenedCardToUnopenedCardResponseBody(actual)
 			}
-			body.EarlierAnswerReviews[i] = marshalHighbayEarlierAnswerReviewToEarlierAnswerReviewResponseBody(val)
+			u := body.Design
+			u.SetSavedOnly((*UnopenedCardResponseBody)(obj))
+			body.Design = u
 		}
-	} else {
-		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
-	}
-	if res.EarlierExampleReviews != nil {
-		body.EarlierExampleReviews = make([]*EarlierExampleReviewResponseBody, len(res.EarlierExampleReviews))
-		for i, val := range res.EarlierExampleReviews {
-			if val == nil {
-				body.EarlierExampleReviews[i] = nil
-				continue
-			}
-			body.EarlierExampleReviews[i] = marshalHighbayEarlierExampleReviewToEarlierExampleReviewResponseBody(val)
-		}
-	} else {
-		body.EarlierExampleReviews = []*EarlierExampleReviewResponseBody{}
-	}
-	if res.EarlierPreservedReviews != nil {
-		body.EarlierPreservedReviews = make([]*EarlierPreservedReviewResponseBody, len(res.EarlierPreservedReviews))
-		for i, val := range res.EarlierPreservedReviews {
-			if val == nil {
-				body.EarlierPreservedReviews[i] = nil
-				continue
-			}
-			body.EarlierPreservedReviews[i] = marshalHighbayEarlierPreservedReviewToEarlierPreservedReviewResponseBody(val)
-		}
-	} else {
-		body.EarlierPreservedReviews = []*EarlierPreservedReviewResponseBody{}
-	}
-	if res.Answers != nil {
-		body.Answers = make(map[string]string, len(res.Answers))
-		for key, val := range res.Answers {
-			tk := key
-			tv := val
-			body.Answers[tk] = tv
-		}
-	}
-	if res.Examples != nil {
-		body.Examples = make([]*AcceptanceExampleResponseBody, len(res.Examples))
-		for i, val := range res.Examples {
-			if val == nil {
-				body.Examples[i] = nil
-				continue
-			}
-			body.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
-		}
-	} else {
-		body.Examples = []*AcceptanceExampleResponseBody{}
-	}
-	if res.PreservedBehaviors != nil {
-		body.PreservedBehaviors = make([]string, len(res.PreservedBehaviors))
-		for i, val := range res.PreservedBehaviors {
-			body.PreservedBehaviors[i] = val
-		}
-	} else {
-		body.PreservedBehaviors = []string{}
-	}
-	if res.Stories != nil {
-		body.Stories = make([]*StorySummaryResponseBody, len(res.Stories))
-		for i, val := range res.Stories {
-			if val == nil {
-				body.Stories[i] = nil
-				continue
-			}
-			body.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
-		}
-	}
-	if res.BasedOn != nil {
-		body.BasedOn = make([]*ChangeRevisionResponseBody, len(res.BasedOn))
-		for i, val := range res.BasedOn {
-			if val == nil {
-				body.BasedOn[i] = nil
-				continue
-			}
-			body.BasedOn[i] = marshalHighbayChangeRevisionToChangeRevisionResponseBody(val)
-		}
-	} else {
-		body.BasedOn = []*ChangeRevisionResponseBody{}
-	}
-	if res.SkepticFindings != nil {
-		body.SkepticFindings = make([]*SkepticFindingResponseBody, len(res.SkepticFindings))
-		for i, val := range res.SkepticFindings {
-			if val == nil {
-				body.SkepticFindings[i] = nil
-				continue
-			}
-			body.SkepticFindings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
-		}
-	}
-	if res.Approval != nil {
-		body.Approval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.Approval)
-	}
-	if res.UnverifiedApproval != nil {
-		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
-	}
-	if res.LastMerge != nil {
-		body.LastMerge = marshalHighbayMergedChangeToMergedChangeResponseBody(res.LastMerge)
-	}
-	if res.LandedApproval != nil {
-		body.LandedApproval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.LandedApproval)
-	}
-	if res.DraftAnswers != nil {
-		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
-		for key, val := range res.DraftAnswers {
-			tk := key
-			tv := val
-			body.DraftAnswers[tk] = tv
-		}
-	}
-	if res.PendingAnswers != nil {
-		body.PendingAnswers = make(map[string]string, len(res.PendingAnswers))
-		for key, val := range res.PendingAnswers {
-			tk := key
-			tv := val
-			body.PendingAnswers[tk] = tv
-		}
-	}
-	if res.ProposedRevision != nil {
-		body.ProposedRevision = marshalHighbayProposedRevisionToProposedRevisionResponseBody(res.ProposedRevision)
-	}
-	if res.EarlyAgreementReview != nil {
-		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
-	}
-	if res.DesignUpdates != nil {
-		body.DesignUpdates = marshalHighbayDesignUpdatesToDesignUpdatesResponseBody(res.DesignUpdates)
 	}
 	return body
 }
@@ -48667,171 +49356,13 @@ func NewConfirmIntentResponseBody(res *highbay.ChangeCard) *ConfirmIntentRespons
 
 // NewGetChangeResponseBody builds the HTTP response body from the result of
 // the "get_change" endpoint of the "highbay" service.
-func NewGetChangeResponseBody(res *highbay.ChangeCard) *GetChangeResponseBody {
-	body := &GetChangeResponseBody{
-		ChangeID:        res.ChangeID,
-		Status:          res.Status,
-		Prompt:          res.Prompt,
-		RevisionNote:    res.RevisionNote,
-		Summary:         res.Summary,
-		ConfirmedBy:     res.ConfirmedBy,
-		RequestRevision: res.RequestRevision,
-		SkepticStatus:   res.SkepticStatus,
+func NewGetChangeResponseBody(res *highbay.ChangeDetail) *GetChangeResponseBody {
+	body := &GetChangeResponseBody{}
+	if res.Card != nil {
+		body.Card = marshalHighbayChangeCardToChangeCardResponseBody(res.Card)
 	}
-	if res.Ambiguities != nil {
-		body.Ambiguities = make([]*AmbiguityQuestionResponseBody, len(res.Ambiguities))
-		for i, val := range res.Ambiguities {
-			if val == nil {
-				body.Ambiguities[i] = nil
-				continue
-			}
-			body.Ambiguities[i] = marshalHighbayAmbiguityQuestionToAmbiguityQuestionResponseBody(val)
-		}
-	}
-	if res.QuestionCarries != nil {
-		body.QuestionCarries = make([]*QuestionCarryResponseBody, len(res.QuestionCarries))
-		for i, val := range res.QuestionCarries {
-			if val == nil {
-				body.QuestionCarries[i] = nil
-				continue
-			}
-			body.QuestionCarries[i] = marshalHighbayQuestionCarryToQuestionCarryResponseBody(val)
-		}
-	} else {
-		body.QuestionCarries = []*QuestionCarryResponseBody{}
-	}
-	if res.EarlierAnswerReviews != nil {
-		body.EarlierAnswerReviews = make([]*EarlierAnswerReviewResponseBody, len(res.EarlierAnswerReviews))
-		for i, val := range res.EarlierAnswerReviews {
-			if val == nil {
-				body.EarlierAnswerReviews[i] = nil
-				continue
-			}
-			body.EarlierAnswerReviews[i] = marshalHighbayEarlierAnswerReviewToEarlierAnswerReviewResponseBody(val)
-		}
-	} else {
-		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
-	}
-	if res.EarlierExampleReviews != nil {
-		body.EarlierExampleReviews = make([]*EarlierExampleReviewResponseBody, len(res.EarlierExampleReviews))
-		for i, val := range res.EarlierExampleReviews {
-			if val == nil {
-				body.EarlierExampleReviews[i] = nil
-				continue
-			}
-			body.EarlierExampleReviews[i] = marshalHighbayEarlierExampleReviewToEarlierExampleReviewResponseBody(val)
-		}
-	} else {
-		body.EarlierExampleReviews = []*EarlierExampleReviewResponseBody{}
-	}
-	if res.EarlierPreservedReviews != nil {
-		body.EarlierPreservedReviews = make([]*EarlierPreservedReviewResponseBody, len(res.EarlierPreservedReviews))
-		for i, val := range res.EarlierPreservedReviews {
-			if val == nil {
-				body.EarlierPreservedReviews[i] = nil
-				continue
-			}
-			body.EarlierPreservedReviews[i] = marshalHighbayEarlierPreservedReviewToEarlierPreservedReviewResponseBody(val)
-		}
-	} else {
-		body.EarlierPreservedReviews = []*EarlierPreservedReviewResponseBody{}
-	}
-	if res.Answers != nil {
-		body.Answers = make(map[string]string, len(res.Answers))
-		for key, val := range res.Answers {
-			tk := key
-			tv := val
-			body.Answers[tk] = tv
-		}
-	}
-	if res.Examples != nil {
-		body.Examples = make([]*AcceptanceExampleResponseBody, len(res.Examples))
-		for i, val := range res.Examples {
-			if val == nil {
-				body.Examples[i] = nil
-				continue
-			}
-			body.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
-		}
-	} else {
-		body.Examples = []*AcceptanceExampleResponseBody{}
-	}
-	if res.PreservedBehaviors != nil {
-		body.PreservedBehaviors = make([]string, len(res.PreservedBehaviors))
-		for i, val := range res.PreservedBehaviors {
-			body.PreservedBehaviors[i] = val
-		}
-	} else {
-		body.PreservedBehaviors = []string{}
-	}
-	if res.Stories != nil {
-		body.Stories = make([]*StorySummaryResponseBody, len(res.Stories))
-		for i, val := range res.Stories {
-			if val == nil {
-				body.Stories[i] = nil
-				continue
-			}
-			body.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
-		}
-	}
-	if res.BasedOn != nil {
-		body.BasedOn = make([]*ChangeRevisionResponseBody, len(res.BasedOn))
-		for i, val := range res.BasedOn {
-			if val == nil {
-				body.BasedOn[i] = nil
-				continue
-			}
-			body.BasedOn[i] = marshalHighbayChangeRevisionToChangeRevisionResponseBody(val)
-		}
-	} else {
-		body.BasedOn = []*ChangeRevisionResponseBody{}
-	}
-	if res.SkepticFindings != nil {
-		body.SkepticFindings = make([]*SkepticFindingResponseBody, len(res.SkepticFindings))
-		for i, val := range res.SkepticFindings {
-			if val == nil {
-				body.SkepticFindings[i] = nil
-				continue
-			}
-			body.SkepticFindings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
-		}
-	}
-	if res.Approval != nil {
-		body.Approval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.Approval)
-	}
-	if res.UnverifiedApproval != nil {
-		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
-	}
-	if res.LastMerge != nil {
-		body.LastMerge = marshalHighbayMergedChangeToMergedChangeResponseBody(res.LastMerge)
-	}
-	if res.LandedApproval != nil {
-		body.LandedApproval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.LandedApproval)
-	}
-	if res.DraftAnswers != nil {
-		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
-		for key, val := range res.DraftAnswers {
-			tk := key
-			tv := val
-			body.DraftAnswers[tk] = tv
-		}
-	}
-	if res.PendingAnswers != nil {
-		body.PendingAnswers = make(map[string]string, len(res.PendingAnswers))
-		for key, val := range res.PendingAnswers {
-			tk := key
-			tv := val
-			body.PendingAnswers[tk] = tv
-		}
-	}
-	if res.ProposedRevision != nil {
-		body.ProposedRevision = marshalHighbayProposedRevisionToProposedRevisionResponseBody(res.ProposedRevision)
-	}
-	if res.EarlyAgreementReview != nil {
-		body.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(res.EarlyAgreementReview)
-	}
-	if res.DesignUpdates != nil {
-		body.DesignUpdates = marshalHighbayDesignUpdatesToDesignUpdatesResponseBody(res.DesignUpdates)
+	if res.Verification != nil {
+		body.Verification = marshalHighbayChangeVerificationToChangeVerificationResponseBody(res.Verification)
 	}
 	return body
 }
@@ -49075,6 +49606,14 @@ func NewDraftOverrideResponseBody(res *highbay.DraftOverrideResult) *DraftOverri
 		PromptVersion: res.PromptVersion,
 		Message:       res.Message,
 	}
+	if res.NextActions != nil {
+		body.NextActions = make([]string, len(res.NextActions))
+		for i, val := range res.NextActions {
+			body.NextActions[i] = string(val)
+		}
+	} else {
+		body.NextActions = []string{}
+	}
 	return body
 }
 
@@ -49089,10 +49628,31 @@ func NewStartLiveTargetResponseBody(res *highbay.LiveTargetRecord) *StartLiveTar
 	return body
 }
 
+// NewStartResultResponseBody builds the HTTP response body from the result of
+// the "start_result" endpoint of the "highbay" service.
+func NewStartResultResponseBody(res *highbay.LiveTargetRecord) *StartResultResponseBody {
+	body := &StartResultResponseBody{
+		CandidateCommit: res.CandidateCommit,
+		URL:             res.URL,
+		Message:         res.Message,
+	}
+	return body
+}
+
 // NewStopLiveTargetResponseBody builds the HTTP response body from the result
 // of the "stop_live_target" endpoint of the "highbay" service.
 func NewStopLiveTargetResponseBody(res *highbay.StopLiveTargetResult) *StopLiveTargetResponseBody {
 	body := &StopLiveTargetResponseBody{
+		Stopped: res.Stopped,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewStopResultResponseBody builds the HTTP response body from the result of
+// the "stop_result" endpoint of the "highbay" service.
+func NewStopResultResponseBody(res *highbay.StopLiveTargetResult) *StopResultResponseBody {
+	body := &StopResultResponseBody{
 		Stopped: res.Stopped,
 		Message: res.Message,
 	}
@@ -49149,6 +49709,15 @@ func NewGetLiveTargetResponseBody(res *highbay.LiveTargetStatus) *GetLiveTargetR
 			}
 			u := body.LiveTarget
 			u.SetEnded((*LiveTargetEndedResponseBody)(obj))
+			body.LiveTarget = u
+		case "start_failed":
+			actual, _ := res.LiveTarget.AsStartFailed()
+			var obj *LiveTargetStartFailureResponseBody
+			if actual != nil {
+				obj = marshalHighbayLiveTargetStartFailureToLiveTargetStartFailureResponseBody(actual)
+			}
+			u := body.LiveTarget
+			u.SetStartFailed((*LiveTargetStartFailureResponseBody)(obj))
 			body.LiveTarget = u
 		}
 	}
@@ -50281,6 +50850,15 @@ func NewStartTeamAgentsResponseBody(res *highbay.ProjectTeam) *StartTeamAgentsRe
 	return body
 }
 
+// NewRestartTeamRoleResponseBody builds the HTTP response body from the result
+// of the "restart_team_role" endpoint of the "highbay" service.
+func NewRestartTeamRoleResponseBody(res *highbay.RestartTeamRoleResult) *RestartTeamRoleResponseBody {
+	body := &RestartTeamRoleResponseBody{
+		Outcome: res.Outcome,
+	}
+	return body
+}
+
 // NewCreateTerminalTicketResponseBody builds the HTTP response body from the
 // result of the "create_terminal_ticket" endpoint of the "highbay" service.
 func NewCreateTerminalTicketResponseBody(res *highbay.TerminalTicketResult) *CreateTerminalTicketResponseBody {
@@ -51040,6 +51618,18 @@ func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceRe
 	if res.TestRepair != nil {
 		body.TestRepair = marshalHighbayTestRepairToTestRepairResponseBody(res.TestRepair)
 	}
+	if res.DiscardedRepairs != nil {
+		body.DiscardedRepairs = make([]*DiscardedRepairResponseBody, len(res.DiscardedRepairs))
+		for i, val := range res.DiscardedRepairs {
+			if val == nil {
+				body.DiscardedRepairs[i] = nil
+				continue
+			}
+			body.DiscardedRepairs[i] = marshalHighbayDiscardedRepairToDiscardedRepairResponseBody(val)
+		}
+	} else {
+		body.DiscardedRepairs = []*DiscardedRepairResponseBody{}
+	}
 	if res.TesterCheckRecovery != nil {
 		body.TesterCheckRecovery = marshalHighbayTesterCheckRecoveryToTesterCheckRecoveryResponseBody(res.TesterCheckRecovery)
 	}
@@ -51388,14 +51978,28 @@ func NewReadSubmittedBriefResponseBody(res *highbay.SubmittedBrief) *ReadSubmitt
 // NewBeginChangeResponseBody builds the HTTP response body from the result of
 // the "begin_change" endpoint of the "highbay" service.
 func NewBeginChangeResponseBody(res *highbay.BegunChange) *BeginChangeResponseBody {
-	body := &BeginChangeResponseBody{
-		ChangeID: res.ChangeID,
-	}
-	if res.Adoption != nil {
-		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
-	}
-	if res.NextAction != nil {
-		body.NextAction = marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(res.NextAction)
+	body := &BeginChangeResponseBody{}
+	if res.Request.Kind() != "" {
+		switch string(res.Request.Kind()) {
+		case "opened":
+			actual, _ := res.Request.AsOpened()
+			var obj *ArchitectBriefResponseBody
+			if actual != nil {
+				obj = marshalHighbayArchitectBriefToArchitectBriefResponseBody(actual)
+			}
+			u := body.Request
+			u.SetOpened((*ArchitectBriefResponseBody)(obj))
+			body.Request = u
+		case "saved_only":
+			actual, _ := res.Request.AsSavedOnly()
+			var obj *UnopenedBriefResponseBody
+			if actual != nil {
+				obj = marshalHighbayUnopenedBriefToUnopenedBriefResponseBody(actual)
+			}
+			u := body.Request
+			u.SetSavedOnly((*UnopenedBriefResponseBody)(obj))
+			body.Request = u
+		}
 	}
 	return body
 }
@@ -51718,14 +52322,28 @@ func NewStopRepositoryMigrationResponseBody(res *highbay.RepositoryMigration) *S
 // NewBeginMigrationChangeResponseBody builds the HTTP response body from the
 // result of the "begin_migration_change" endpoint of the "highbay" service.
 func NewBeginMigrationChangeResponseBody(res *highbay.BegunChange) *BeginMigrationChangeResponseBody {
-	body := &BeginMigrationChangeResponseBody{
-		ChangeID: res.ChangeID,
-	}
-	if res.Adoption != nil {
-		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
-	}
-	if res.NextAction != nil {
-		body.NextAction = marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(res.NextAction)
+	body := &BeginMigrationChangeResponseBody{}
+	if res.Request.Kind() != "" {
+		switch string(res.Request.Kind()) {
+		case "opened":
+			actual, _ := res.Request.AsOpened()
+			var obj *ArchitectBriefResponseBody
+			if actual != nil {
+				obj = marshalHighbayArchitectBriefToArchitectBriefResponseBody(actual)
+			}
+			u := body.Request
+			u.SetOpened((*ArchitectBriefResponseBody)(obj))
+			body.Request = u
+		case "saved_only":
+			actual, _ := res.Request.AsSavedOnly()
+			var obj *UnopenedBriefResponseBody
+			if actual != nil {
+				obj = marshalHighbayUnopenedBriefToUnopenedBriefResponseBody(actual)
+			}
+			u := body.Request
+			u.SetSavedOnly((*UnopenedBriefResponseBody)(obj))
+			body.Request = u
+		}
 	}
 	return body
 }
@@ -51765,6 +52383,7 @@ func NewSkipLegacyCleanupResponseBody(res *highbay.RepositoryMigration) *SkipLeg
 func NewStartLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *StartLegacyCleanupResponseBody {
 	body := &StartLegacyCleanupResponseBody{
 		CleanupID:     string(res.CleanupID),
+		ReopenedFrom:  res.ReopenedFrom,
 		State:         string(res.State),
 		BaseCommit:    string(res.BaseCommit),
 		WorkerAction:  string(res.WorkerAction),
@@ -51804,6 +52423,7 @@ func NewStartLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *StartLegacyC
 func NewApproveLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *ApproveLegacyCleanupResponseBody {
 	body := &ApproveLegacyCleanupResponseBody{
 		CleanupID:     string(res.CleanupID),
+		ReopenedFrom:  res.ReopenedFrom,
 		State:         string(res.State),
 		BaseCommit:    string(res.BaseCommit),
 		WorkerAction:  string(res.WorkerAction),
@@ -51843,6 +52463,7 @@ func NewApproveLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *ApproveLeg
 func NewDiscardLegacyCleanupResponseBody(res *highbay.LegacyCleanup) *DiscardLegacyCleanupResponseBody {
 	body := &DiscardLegacyCleanupResponseBody{
 		CleanupID:     string(res.CleanupID),
+		ReopenedFrom:  res.ReopenedFrom,
 		State:         string(res.State),
 		BaseCommit:    string(res.BaseCommit),
 		WorkerAction:  string(res.WorkerAction),
@@ -51957,6 +52578,7 @@ func NewCheckLegacyCleanupResponseBody(res *highbay.LegacyCleanupAssignment) *Ch
 func NewStartTestRepairResponseBody(res *highbay.TestRepair) *StartTestRepairResponseBody {
 	body := &StartTestRepairResponseBody{
 		RepairID:      string(res.RepairID),
+		ReopenedFrom:  res.ReopenedFrom,
 		BaseCommit:    string(res.BaseCommit),
 		TargetBranch:  res.TargetBranch,
 		State:         string(res.State),
@@ -52022,6 +52644,7 @@ func NewStartTestRepairResponseBody(res *highbay.TestRepair) *StartTestRepairRes
 func NewApproveTestRepairResponseBody(res *highbay.TestRepair) *ApproveTestRepairResponseBody {
 	body := &ApproveTestRepairResponseBody{
 		RepairID:      string(res.RepairID),
+		ReopenedFrom:  res.ReopenedFrom,
 		BaseCommit:    string(res.BaseCommit),
 		TargetBranch:  res.TargetBranch,
 		State:         string(res.State),
@@ -52087,6 +52710,7 @@ func NewApproveTestRepairResponseBody(res *highbay.TestRepair) *ApproveTestRepai
 func NewDiscardTestRepairResponseBody(res *highbay.TestRepair) *DiscardTestRepairResponseBody {
 	body := &DiscardTestRepairResponseBody{
 		RepairID:      string(res.RepairID),
+		ReopenedFrom:  res.ReopenedFrom,
 		BaseCommit:    string(res.BaseCommit),
 		TargetBranch:  res.TargetBranch,
 		State:         string(res.State),
@@ -53419,6 +54043,7 @@ func NewApproveServiceStartupResponseBody(res *highbay.ServiceStartupReview) *Ap
 // result of the "review_verification" endpoint of the "highbay" service.
 func NewReviewVerificationResponseBody(res *highbay.VerificationReviewResult) *ReviewVerificationResponseBody {
 	body := &ReviewVerificationResponseBody{
+		AppID:                string(res.AppID),
 		RunID:                res.RunID,
 		ChangeID:             res.ChangeID,
 		TargetID:             string(res.TargetID),
@@ -56275,6 +56900,21 @@ func NewStartLiveTargetNoTestLayoutResponseBody(res *goa.ServiceError) *StartLiv
 	return body
 }
 
+// NewStartLiveTargetLiveModelRequiredResponseBody builds the HTTP response
+// body from the result of the "start_live_target" endpoint of the "highbay"
+// service.
+func NewStartLiveTargetLiveModelRequiredResponseBody(res *goa.ServiceError) *StartLiveTargetLiveModelRequiredResponseBody {
+	body := &StartLiveTargetLiveModelRequiredResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewStartLiveTargetLiveTargetUnavailableResponseBody builds the HTTP response
 // body from the result of the "start_live_target" endpoint of the "highbay"
 // service.
@@ -56318,6 +56958,104 @@ func NewStartLiveTargetForbiddenResponseBody(res *goa.ServiceError) *StartLiveTa
 	return body
 }
 
+// NewStartResultNotFoundResponseBody builds the HTTP response body from the
+// result of the "start_result" endpoint of the "highbay" service.
+func NewStartResultNotFoundResponseBody(res *goa.ServiceError) *StartResultNotFoundResponseBody {
+	body := &StartResultNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartResultConflictResponseBody builds the HTTP response body from the
+// result of the "start_result" endpoint of the "highbay" service.
+func NewStartResultConflictResponseBody(res *goa.ServiceError) *StartResultConflictResponseBody {
+	body := &StartResultConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartResultLiveModelRequiredResponseBody builds the HTTP response body
+// from the result of the "start_result" endpoint of the "highbay" service.
+func NewStartResultLiveModelRequiredResponseBody(res *goa.ServiceError) *StartResultLiveModelRequiredResponseBody {
+	body := &StartResultLiveModelRequiredResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartResultPromptWordingChangedResponseBody builds the HTTP response body
+// from the result of the "start_result" endpoint of the "highbay" service.
+func NewStartResultPromptWordingChangedResponseBody(res *goa.ServiceError) *StartResultPromptWordingChangedResponseBody {
+	body := &StartResultPromptWordingChangedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartResultLiveTargetUnavailableResponseBody builds the HTTP response
+// body from the result of the "start_result" endpoint of the "highbay" service.
+func NewStartResultLiveTargetUnavailableResponseBody(res *goa.ServiceError) *StartResultLiveTargetUnavailableResponseBody {
+	body := &StartResultLiveTargetUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartResultLiveTargetFailedResponseBody builds the HTTP response body
+// from the result of the "start_result" endpoint of the "highbay" service.
+func NewStartResultLiveTargetFailedResponseBody(res *goa.ServiceError) *StartResultLiveTargetFailedResponseBody {
+	body := &StartResultLiveTargetFailedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStartResultForbiddenResponseBody builds the HTTP response body from the
+// result of the "start_result" endpoint of the "highbay" service.
+func NewStartResultForbiddenResponseBody(res *goa.ServiceError) *StartResultForbiddenResponseBody {
+	body := &StartResultForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewStopLiveTargetConflictResponseBody builds the HTTP response body from the
 // result of the "stop_live_target" endpoint of the "highbay" service.
 func NewStopLiveTargetConflictResponseBody(res *goa.ServiceError) *StopLiveTargetConflictResponseBody {
@@ -56351,6 +57089,62 @@ func NewStopLiveTargetLiveTargetStopFailedResponseBody(res *goa.ServiceError) *S
 // the result of the "stop_live_target" endpoint of the "highbay" service.
 func NewStopLiveTargetForbiddenResponseBody(res *goa.ServiceError) *StopLiveTargetForbiddenResponseBody {
 	body := &StopLiveTargetForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStopResultConflictResponseBody builds the HTTP response body from the
+// result of the "stop_result" endpoint of the "highbay" service.
+func NewStopResultConflictResponseBody(res *goa.ServiceError) *StopResultConflictResponseBody {
+	body := &StopResultConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStopResultPromptWordingChangedResponseBody builds the HTTP response body
+// from the result of the "stop_result" endpoint of the "highbay" service.
+func NewStopResultPromptWordingChangedResponseBody(res *goa.ServiceError) *StopResultPromptWordingChangedResponseBody {
+	body := &StopResultPromptWordingChangedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStopResultLiveTargetStopFailedResponseBody builds the HTTP response body
+// from the result of the "stop_result" endpoint of the "highbay" service.
+func NewStopResultLiveTargetStopFailedResponseBody(res *goa.ServiceError) *StopResultLiveTargetStopFailedResponseBody {
+	body := &StopResultLiveTargetStopFailedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewStopResultForbiddenResponseBody builds the HTTP response body from the
+// result of the "stop_result" endpoint of the "highbay" service.
+func NewStopResultForbiddenResponseBody(res *goa.ServiceError) *StopResultForbiddenResponseBody {
+	body := &StopResultForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -57993,6 +58787,20 @@ func NewStartTeamRoleUnprocessableResponseBody(res *goa.ServiceError) *StartTeam
 	return body
 }
 
+// NewStartTeamRoleUnavailableResponseBody builds the HTTP response body from
+// the result of the "start_team_role" endpoint of the "highbay" service.
+func NewStartTeamRoleUnavailableResponseBody(res *goa.ServiceError) *StartTeamRoleUnavailableResponseBody {
+	body := &StartTeamRoleUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewStartTeamRoleTeamUnavailableResponseBody builds the HTTP response body
 // from the result of the "start_team_role" endpoint of the "highbay" service.
 func NewStartTeamRoleTeamUnavailableResponseBody(res *goa.ServiceError) *StartTeamRoleTeamUnavailableResponseBody {
@@ -58110,6 +58918,20 @@ func NewSetTeamAgentChoiceForbiddenResponseBody(res *goa.ServiceError) *SetTeamA
 	return body
 }
 
+// NewRestartTeamRoleConflictResponseBody builds the HTTP response body from
+// the result of the "restart_team_role" endpoint of the "highbay" service.
+func NewRestartTeamRoleConflictResponseBody(res *goa.ServiceError) *RestartTeamRoleConflictResponseBody {
+	body := &RestartTeamRoleConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewRestartTeamRoleRoleNotRunningResponseBody builds the HTTP response body
 // from the result of the "restart_team_role" endpoint of the "highbay" service.
 func NewRestartTeamRoleRoleNotRunningResponseBody(res *goa.ServiceError) *RestartTeamRoleRoleNotRunningResponseBody {
@@ -58128,6 +58950,20 @@ func NewRestartTeamRoleRoleNotRunningResponseBody(res *goa.ServiceError) *Restar
 // from the result of the "restart_team_role" endpoint of the "highbay" service.
 func NewRestartTeamRoleUnprocessableResponseBody(res *goa.ServiceError) *RestartTeamRoleUnprocessableResponseBody {
 	body := &RestartTeamRoleUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewRestartTeamRoleUnavailableResponseBody builds the HTTP response body from
+// the result of the "restart_team_role" endpoint of the "highbay" service.
+func NewRestartTeamRoleUnavailableResponseBody(res *goa.ServiceError) *RestartTeamRoleUnavailableResponseBody {
+	body := &RestartTeamRoleUnavailableResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -59894,6 +60730,51 @@ func NewGetServiceImportFileUnavailableResponseBody(res *goa.ServiceError) *GetS
 // service.
 func NewGetServiceImportFileForbiddenResponseBody(res *goa.ServiceError) *GetServiceImportFileForbiddenResponseBody {
 	body := &GetServiceImportFileForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewReopenDiscardedRepairForbiddenResponseBody builds the HTTP response body
+// from the result of the "reopen_discarded_repair" endpoint of the "highbay"
+// service.
+func NewReopenDiscardedRepairForbiddenResponseBody(res *goa.ServiceError) *ReopenDiscardedRepairForbiddenResponseBody {
+	body := &ReopenDiscardedRepairForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewReopenDiscardedRepairNotFoundResponseBody builds the HTTP response body
+// from the result of the "reopen_discarded_repair" endpoint of the "highbay"
+// service.
+func NewReopenDiscardedRepairNotFoundResponseBody(res *goa.ServiceError) *ReopenDiscardedRepairNotFoundResponseBody {
+	body := &ReopenDiscardedRepairNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewReopenDiscardedRepairConflictResponseBody builds the HTTP response body
+// from the result of the "reopen_discarded_repair" endpoint of the "highbay"
+// service.
+func NewReopenDiscardedRepairConflictResponseBody(res *goa.ServiceError) *ReopenDiscardedRepairConflictResponseBody {
+	body := &ReopenDiscardedRepairConflictResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -66345,6 +67226,30 @@ func NewConfirmIntentPayload(body *ConfirmIntentRequestBody) *highbay.ConfirmInt
 		waiveReviewID := highbay.ReviewID(*body.WaiveReviewID)
 		v.WaiveReviewID = &waiveReviewID
 	}
+	v.ReviewedPredecessors = make([]*highbay.ChangeRevision, len(body.ReviewedPredecessors))
+	for i, val := range body.ReviewedPredecessors {
+		if val == nil {
+			v.ReviewedPredecessors[i] = nil
+			continue
+		}
+		v.ReviewedPredecessors[i] = unmarshalChangeRevisionRequestBodyToHighbayChangeRevision(val)
+	}
+	v.ReviewedChoices = make([]*highbay.AgreementChoice, len(body.ReviewedChoices))
+	for i, val := range body.ReviewedChoices {
+		if val == nil {
+			v.ReviewedChoices[i] = nil
+			continue
+		}
+		v.ReviewedChoices[i] = unmarshalAgreementChoiceRequestBodyToHighbayAgreementChoice(val)
+	}
+	v.ReviewedRemovals = make([]*highbay.DroppedChoice, len(body.ReviewedRemovals))
+	for i, val := range body.ReviewedRemovals {
+		if val == nil {
+			v.ReviewedRemovals[i] = nil
+			continue
+		}
+		v.ReviewedRemovals[i] = unmarshalDroppedChoiceRequestBodyToHighbayDroppedChoice(val)
+	}
 	v.Answers = make(map[string]string, len(body.Answers))
 	for key, val := range body.Answers {
 		tk := key
@@ -66422,11 +67327,45 @@ func NewStartLiveTargetPayload(body *StartLiveTargetRequestBody) *highbay.StartL
 	return v
 }
 
+// NewStartResultPayload builds a highbay service start_result endpoint payload.
+func NewStartResultPayload(body *StartResultRequestBody) *highbay.StartResultPayload {
+	v := &highbay.StartResultPayload{
+		RunID: *body.RunID,
+	}
+	v.DiscardPrompts = make([]*highbay.PromptVersion, len(body.DiscardPrompts))
+	for i, val := range body.DiscardPrompts {
+		if val == nil {
+			v.DiscardPrompts[i] = nil
+			continue
+		}
+		v.DiscardPrompts[i] = unmarshalPromptVersionRequestBodyToHighbayPromptVersion(val)
+	}
+
+	return v
+}
+
 // NewStopLiveTargetPayload builds a highbay service stop_live_target endpoint
 // payload.
 func NewStopLiveTargetPayload(candidateCommit string) *highbay.StopLiveTargetPayload {
 	v := &highbay.StopLiveTargetPayload{}
 	v.CandidateCommit = candidateCommit
+
+	return v
+}
+
+// NewStopResultPayload builds a highbay service stop_result endpoint payload.
+func NewStopResultPayload(body *StopResultRequestBody) *highbay.StopResultPayload {
+	v := &highbay.StopResultPayload{
+		AppID: highbay.LiveAppID(*body.AppID),
+	}
+	v.DiscardPrompts = make([]*highbay.PromptVersion, len(body.DiscardPrompts))
+	for i, val := range body.DiscardPrompts {
+		if val == nil {
+			v.DiscardPrompts[i] = nil
+			continue
+		}
+		v.DiscardPrompts[i] = unmarshalPromptVersionRequestBodyToHighbayPromptVersion(val)
+	}
 
 	return v
 }
@@ -66747,8 +67686,12 @@ func NewSetTeamAgentChoicePayload(body *SetTeamAgentChoiceRequestBody, role stri
 // endpoint payload.
 func NewRestartTeamRolePayload(body *RestartTeamRoleRequestBody, role string, serviceKey *string) *highbay.RestartTeamRolePayload {
 	v := &highbay.RestartTeamRolePayload{}
+	v.ManagedTerminalIDs = make([]string, len(body.ManagedTerminalIDs))
+	for i, val := range body.ManagedTerminalIDs {
+		v.ManagedTerminalIDs[i] = val
+	}
 	if body.Choice != nil {
-		v.Choice = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.Choice)
+		v.Choice = unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.Choice)
 	}
 	v.Role = role
 	v.ServiceKey = serviceKey
@@ -67061,6 +68004,17 @@ func NewGetServiceImportFilePayload(opID string, commit string, path string) *hi
 	v.OpID = opID
 	v.Commit = highbay.RepositoryCommit(commit)
 	v.Path = path
+
+	return v
+}
+
+// NewReopenDiscardedRepairPayload builds a highbay service
+// reopen_discarded_repair endpoint payload.
+func NewReopenDiscardedRepairPayload(body *ReopenDiscardedRepairRequestBody, id string) *highbay.ReopenDiscardedRepairPayload {
+	v := &highbay.ReopenDiscardedRepairPayload{
+		RetentionID: *body.RetentionID,
+	}
+	v.ID = id
 
 	return v
 }
@@ -67508,9 +68462,10 @@ func NewApproveLegacyCleanupPayload(body *ApproveLegacyCleanupRequestBody, clean
 
 // NewDiscardLegacyCleanupPayload builds a highbay service
 // discard_legacy_cleanup endpoint payload.
-func NewDiscardLegacyCleanupPayload(cleanupID string) *highbay.DiscardLegacyCleanupPayload {
+func NewDiscardLegacyCleanupPayload(cleanupID string, reopenedFrom *string) *highbay.DiscardLegacyCleanupPayload {
 	v := &highbay.DiscardLegacyCleanupPayload{}
 	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
+	v.ReopenedFrom = reopenedFrom
 
 	return v
 }
@@ -67587,9 +68542,10 @@ func NewRecoverRepositoryDiffPayload(body *RecoverRepositoryDiffRequestBody) *hi
 
 // NewDiscardTestRepairPayload builds a highbay service discard_test_repair
 // endpoint payload.
-func NewDiscardTestRepairPayload(repairID string) *highbay.DiscardTestRepairPayload {
+func NewDiscardTestRepairPayload(repairID string, reopenedFrom *string) *highbay.DiscardTestRepairPayload {
 	v := &highbay.DiscardTestRepairPayload{}
 	v.RepairID = highbay.TestRepairID(repairID)
+	v.ReopenedFrom = reopenedFrom
 
 	return v
 }
@@ -68444,11 +69400,41 @@ func ValidateConfirmIntentRequestBody(body *ConfirmIntentRequestBody) (err error
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
+	if body.ReviewedPredecessors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_predecessors", "body"))
+	}
+	if body.ReviewedChoices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_choices", "body"))
+	}
+	if body.ReviewedRemovals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_removals", "body"))
+	}
 	if body.Answers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if body.Examples == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	for _, e := range body.ReviewedPredecessors {
+		if e != nil {
+			if err2 := validateChangeRevisionRequestBody(e, "body.reviewed_predecessors[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ReviewedChoices {
+		if e != nil {
+			if err2 := validateAgreementChoiceRequestBody(e, "body.reviewed_choices[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ReviewedRemovals {
+		if e != nil {
+			if err2 := validateDroppedChoiceRequestBody(e, "body.reviewed_removals[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	for _, e := range body.Examples {
 		if e != nil {
@@ -68532,6 +69518,52 @@ func ValidateStartLiveTargetRequestBody(body *StartLiveTargetRequestBody) (err e
 	}
 	if body.CandidateCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateStartResultRequestBody runs the validations defined on
+// StartResultRequestBody
+func ValidateStartResultRequestBody(body *StartResultRequestBody) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.DiscardPrompts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	for _, e := range body.DiscardPrompts {
+		if e != nil {
+			if err2 := validatePromptVersionRequestBody(e, "body.discard_prompts[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateStopResultRequestBody runs the validations defined on
+// StopResultRequestBody
+func ValidateStopResultRequestBody(body *StopResultRequestBody) (err error) {
+	if body.AppID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("app_id", "body"))
+	}
+	if body.DiscardPrompts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
+	}
+	if body.AppID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", *body.AppID, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range body.DiscardPrompts {
+		if e != nil {
+			if err2 := validatePromptVersionRequestBody(e, "body.discard_prompts[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return
 }
@@ -68851,8 +69883,16 @@ func ValidateSetTeamAgentChoiceRequestBody(body *SetTeamAgentChoiceRequestBody) 
 // ValidateRestartTeamRoleRequestBody runs the validations defined on
 // RestartTeamRoleRequestBody
 func ValidateRestartTeamRoleRequestBody(body *RestartTeamRoleRequestBody) (err error) {
+	if body.ManagedTerminalIDs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "body"))
+	}
+	for _, e := range body.ManagedTerminalIDs {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_ids[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
+	}
 	if body.Choice != nil {
-		if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
+		if err2 := validateRoleAgentModelRequestBody(body.Choice, "body.choice"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -69079,6 +70119,18 @@ func ValidateRerunBaselineCheckRequestBody(body *RerunBaselineCheckRequestBody) 
 	}
 	if body.OpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *body.OpID, "^[0-9a-f]{32}$"))
+	}
+	return
+}
+
+// ValidateReopenDiscardedRepairRequestBody runs the validations defined on
+// ReopenDiscardedRepairRequestBody
+func ValidateReopenDiscardedRepairRequestBody(body *ReopenDiscardedRepairRequestBody) (err error) {
+	if body.RetentionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("retention_id", "body"))
+	}
+	if body.RetentionID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retention_id", *body.RetentionID, "^[0-9a-f]{32}$"))
 	}
 	return
 }
@@ -71102,6 +72154,228 @@ func validateCP1RevisionAnalysisExampleRequestBody(body *CP1RevisionAnalysisExam
 	return
 }
 
+// ValidateChangeRevisionRequestBody runs the validations defined on
+// ChangeRevision
+func ValidateChangeRevisionRequestBody(body *ChangeRevisionRequestBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// validateChangeRevisionRequestBody checks ChangeRevision and reports errors
+// using the path supplied by its caller
+func validateChangeRevisionRequestBody(body *ChangeRevisionRequestBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// ValidateAgreementChoiceRequestBody runs the validations defined on
+// AgreementChoice
+func ValidateAgreementChoiceRequestBody(body *AgreementChoiceRequestBody) (err error) {
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if body.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.Answer != nil {
+		if utf8.RuneCountInString(*body.Answer) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.answer", *body.Answer, utf8.RuneCountInString(*body.Answer), 1, true))
+		}
+	}
+	if body.Commitment != nil {
+		if utf8.RuneCountInString(*body.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *body.Commitment, utf8.RuneCountInString(*body.Commitment), 1, true))
+		}
+	}
+	return
+}
+
+// validateAgreementChoiceRequestBody checks AgreementChoice and reports errors
+// using the path supplied by its caller
+func validateAgreementChoiceRequestBody(body *AgreementChoiceRequestBody, path string) (err error) {
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", path))
+	}
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", path))
+	}
+	if body.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", path))
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.Answer != nil {
+		if utf8.RuneCountInString(*body.Answer) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".answer", *body.Answer, utf8.RuneCountInString(*body.Answer), 1, true))
+		}
+	}
+	if body.Commitment != nil {
+		if utf8.RuneCountInString(*body.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".commitment", *body.Commitment, utf8.RuneCountInString(*body.Commitment), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateDroppedChoiceRequestBody runs the validations defined on
+// DroppedChoice
+func ValidateDroppedChoiceRequestBody(body *DroppedChoiceRequestBody) (err error) {
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if body.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.Previous != nil {
+		if err2 := validateRecordedCommitmentRequestBody(body.Previous, "body.previous"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateDroppedChoiceRequestBody checks DroppedChoice and reports errors
+// using the path supplied by its caller
+func validateDroppedChoiceRequestBody(body *DroppedChoiceRequestBody, path string) (err error) {
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", path))
+	}
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", path))
+	}
+	if body.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", path))
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.Previous != nil {
+		if err2 := validateRecordedCommitmentRequestBody(body.Previous, path+".previous"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateRecordedCommitmentRequestBody runs the validations defined on
+// RecordedCommitment
+func ValidateRecordedCommitmentRequestBody(body *RecordedCommitmentRequestBody) (err error) {
+	if body.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if body.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if body.Option != nil {
+		if utf8.RuneCountInString(*body.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *body.Option, utf8.RuneCountInString(*body.Option), 1, true))
+		}
+	}
+	if body.Commitment != nil {
+		if utf8.RuneCountInString(*body.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *body.Commitment, utf8.RuneCountInString(*body.Commitment), 1, true))
+		}
+	}
+	if body.Source != nil {
+		if err2 := validateChangeRevisionRequestBody(body.Source, "body.source"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateRecordedCommitmentRequestBody checks RecordedCommitment and reports
+// errors using the path supplied by its caller
+func validateRecordedCommitmentRequestBody(body *RecordedCommitmentRequestBody, path string) (err error) {
+	if body.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", path))
+	}
+	if body.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", path))
+	}
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", path))
+	}
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", path))
+	}
+	if body.Option != nil {
+		if utf8.RuneCountInString(*body.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".option", *body.Option, utf8.RuneCountInString(*body.Option), 1, true))
+		}
+	}
+	if body.Commitment != nil {
+		if utf8.RuneCountInString(*body.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".commitment", *body.Commitment, utf8.RuneCountInString(*body.Commitment), 1, true))
+		}
+	}
+	if body.Source != nil {
+		if err2 := validateChangeRevisionRequestBody(body.Source, path+".source"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateAcceptanceExampleRequestBody runs the validations defined on
 // AcceptanceExample
 func ValidateAcceptanceExampleRequestBody(body *AcceptanceExampleRequestBody) (err error) {
@@ -71149,6 +72423,40 @@ func validateAcceptanceExampleRequestBody(body *AcceptanceExampleRequestBody, pa
 	if body.VerificationKind != nil {
 		if !(*body.VerificationKind == "deterministic" || *body.VerificationKind == "model_judged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".verification_kind", *body.VerificationKind, []any{"deterministic", "model_judged"}))
+		}
+	}
+	return
+}
+
+// ValidatePromptVersionRequestBody runs the validations defined on
+// PromptVersion
+func ValidatePromptVersionRequestBody(body *PromptVersionRequestBody) (err error) {
+	if body.PromptID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	return
+}
+
+// validatePromptVersionRequestBody checks PromptVersion and reports errors
+// using the path supplied by its caller
+func validatePromptVersionRequestBody(body *PromptVersionRequestBody, path string) (err error) {
+	if body.PromptID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", path))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", path))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
 	return
@@ -74028,52 +75336,6 @@ func validateProposalSourceRequestBody(body *ProposalSourceRequestBody, path str
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-	}
-	return
-}
-
-// ValidateChangeRevisionRequestBody runs the validations defined on
-// ChangeRevision
-func ValidateChangeRevisionRequestBody(body *ChangeRevisionRequestBody) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if body.ChangeID != nil {
-		if utf8.RuneCountInString(*body.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
-		}
-		if utf8.RuneCountInString(*body.ChangeID) > 128 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
-		}
-	}
-	if body.RequestRevision != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
-	}
-	return
-}
-
-// validateChangeRevisionRequestBody checks ChangeRevision and reports errors
-// using the path supplied by its caller
-func validateChangeRevisionRequestBody(body *ChangeRevisionRequestBody, path string) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
-	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
-	}
-	if body.ChangeID != nil {
-		if utf8.RuneCountInString(*body.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
-		}
-		if utf8.RuneCountInString(*body.ChangeID) > 128 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 128, false))
-		}
-	}
-	if body.RequestRevision != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
 	}
 	return
 }

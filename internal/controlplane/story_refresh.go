@@ -58,6 +58,8 @@ type (
 		permission proposalPermission
 		// madeFrom is the provenance read alongside that exact evaluated draft.
 		madeFrom *madeFromSnapshot
+		// listWrite identifies the draft list read alongside the evaluated files.
+		listWrite uint64
 		// revisions is the saved design order observed when evaluating the draft.
 		revisions []draftDesignRevision
 		// assignment binds an isolated evaluation to the current request and
@@ -296,6 +298,12 @@ func (c *ControlPlane) refreshStory(
 		return nil, err
 	}
 	c.storyRefreshMu.Lock()
+	if target == nil && c.ordinaryStoryRefreshInvalidated(madeFrom.Write) {
+		c.storyRefreshMu.Unlock()
+		c.mu.RUnlock()
+		c.workspaceMu.RUnlock()
+		return nil, genhighbay.MakeConflict(errors.New(ordinaryDraftRefreshChanged))
+	}
 	current := c.storyRefreshes[key]
 	if current != nil && current.matchesDraft(digest, madeFrom) &&
 		(assignedSource == nil || os.SameFile(assignedSource, current.assignedSource)) &&
@@ -588,20 +596,6 @@ func (c *ControlPlane) runStoryRefresh(
 	op.architecture = architectureFromEvaluation(op.snapshotDigest, sysEval)
 }
 
-// closeStoryRefreshes waits for all admitted Story refresh evaluations to
-// finish after c.cancelServer() and removes any interrupted running entries so
-// shutdown never leaves an operation running or publishes after Close.
-func (c *ControlPlane) closeStoryRefreshes() {
-	c.work.wait(storyRefreshWork)
-	c.storyRefreshMu.Lock()
-	for k, op := range c.storyRefreshes {
-		if op.state == storyRefreshStateRunning {
-			delete(c.storyRefreshes, k)
-		}
-	}
-	c.storyRefreshMu.Unlock()
-}
-
 // adoptStoryRefresh selects the owner's succeeded operation for the bound
 // workspace identity. It reads no file: later draft/project edits cannot change
 // the snapshot the guide selected. The producer checks Drop again under draftMu
@@ -624,7 +618,7 @@ func (c *ControlPlane) adoptStoryRefreshFrom(
 	switch target.(type) {
 	case designUpdateRefreshTarget:
 		tool = "refresh_design_update"
-		operation = "evaluation of this Design change request"
+		operation = "evaluation of this Design update assignment"
 	case drawingReviewRefreshTarget:
 		tool = "refresh_drawing_review"
 		operation = "evaluation of this drawing review"
@@ -677,6 +671,7 @@ func (c *ControlPlane) adoptStoryRefreshFrom(
 		packagePlan:    op.packagePlan,
 		pendingImports: op.pendingImports,
 		madeFrom:       cloneMadeFromSnapshot(op.madeFrom),
+		listWrite:      op.listWrite,
 		revisions:      slices.Clone(op.revisions),
 	}
 	if target != nil {
@@ -898,6 +893,10 @@ func (c *ControlPlane) readStoryRefreshResult(
 	key storyRefreshKey, op *storyRefreshOp,
 ) (*genhighbay.StoryRefresh, error) {
 	c.storyRefreshMu.Lock()
+	if key.source == nil && op != nil && c.ordinaryStoryRefreshInvalidated(op.listWrite) {
+		c.storyRefreshMu.Unlock()
+		return nil, genhighbay.MakeConflict(errors.New(ordinaryDraftRefreshChanged))
+	}
 	if key.source != nil && c.storyRefreshes[key] != op {
 		c.storyRefreshMu.Unlock()
 		return nil, genhighbay.MakeConflict(errors.New("the assigned design evaluation was closed or replaced"))
@@ -921,7 +920,7 @@ func (c *ControlPlane) readStoryRefreshResult(
 
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	basis, err := c.readDecisionBasis(key.owner, precedingChangeRevisions(revisions, ""), true)
+	basis, err := c.readDecisionBasis(key.owner, precedingChangeRevisions(revisions, ""), refreshDecisionBasis)
 	if err != nil {
 		return nil, err
 	}

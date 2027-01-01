@@ -391,6 +391,10 @@ export function TestRepairPanel({
           >
             {pending === "approve" ? `Merging ${mergeName}…` : `Approve and merge ${mergeName}`}
           </WorkspaceWriteButton>
+          <span className="repair-merge-destination">
+            into <code>{repair.target_branch}</code> · {candidate.changed_files.length} changed{" "}
+            {candidate.changed_files.length === 1 ? "file" : "files"}
+          </span>
           {showDiscard ? (
             <WorkspaceWriteButton
               variant="secondary"

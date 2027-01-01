@@ -4,7 +4,7 @@ import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage, WorkspaceWriteB
 import { deliveryRowLabel } from "../../domain/adoption";
 import { architectRefreshRecovery, drawingReviewStep, pendingDrawingReviewTitles } from "../../domain/drawing-review";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
-import { baselineRepairUnderway, discardedRepairNotice } from "../../domain/test-repair";
+import { baselineRepairUnderway } from "../../domain/test-repair";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview, WorkspaceProposal } from "../../types";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
 
@@ -136,6 +136,7 @@ interface ProjectHomeProps {
   composer: React.ReactNode;
   build: React.ReactNode;
   setAside: React.ReactNode;
+  discardedRepairs: React.ReactNode;
   mergeChecks: readonly ProjectMergeCheck[];
   // mergeCheckNotice is the notice, naming its merge, for the last press of
   // Run checks again while that merge still offers it.
@@ -154,13 +155,12 @@ const changeStates: Record<WorkspaceChange["state"], string> = {
 // ProjectHome keeps the request at the same position as work bands arrive below it.
 export function ProjectHome({
   workspace, mergeNotice, adoptionPanel, adoptionFirst = true,
-  composer, build, setAside, mergeChecks, mergeCheckNotice, onNavigate, onRetry,
+  composer, build, setAside, discardedRepairs, mergeChecks, mergeCheckNotice, onNavigate, onRetry,
 }: ProjectHomeProps) {
   useLayoutEffect(() => {
     if (workspace.initializing_phase === undefined) restoreWorkReadingPlace();
   });
   const repair = baselineRepairUnderway(workspace.test_repair, workspace.adoption);
-  const discardedNotice = discardedRepairNotice(workspace.test_repair);
   const drawingReviewTitles = pendingDrawingReviewTitles(workspace.designing);
   const architectRecovery = architectRefreshRecovery(workspace.team.roles, workspace.activity)?.kind;
   const request = composer === null ? null : <section className="project-composer-card">{composer}</section>;
@@ -168,7 +168,6 @@ export function ProjectHome({
     <WorkspaceStage layout="project" view="project">
       {repair === undefined ? <>
         {adoptionFirst ? adoptionPanel : null}
-        {discardedNotice === undefined ? null : <p className="repair-copy repair-discard-notice">{discardedNotice}</p>}
         {request}
         {adoptionFirst ? null : adoptionPanel}
       </> : (
@@ -203,6 +202,7 @@ export function ProjectHome({
         </section>
       )}
       <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
+      {discardedRepairs}
       {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Requests and designs">
         <h2>Requests and designs</h2>
         <ul className="workspace-rows">{workspace.designing.map((change) => {

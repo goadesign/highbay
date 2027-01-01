@@ -235,12 +235,17 @@ func (c *ControlPlane) chooseModel(choice genhighbay.ModelEndpoint) (reason stri
 // liveLaunch returns, in one modelMu section, what the next CP3 live target
 // starts with: the environment of the model choice in force, built from
 // Options.Live.Env, and the held request settings of its provider when the
-// choice is a direct provider. A gateway or no model gives no settings.
-func (c *ControlPlane) liveLaunch(requireModel bool) ([]string, []modelsettings.Settings, genhighbay.ModelEndpoint, error) {
+// choice is a direct provider. A program that starts without a model receives
+// no connection, even when the operator configured one for other trials.
+func (c *ControlPlane) liveLaunch(use liveModelUse) ([]string, []modelsettings.Settings, genhighbay.ModelEndpoint, error) {
+	if use == liveModelUnused {
+		model := genhighbay.NewModelEndpointNone(&genhighbay.ModelNone{})
+		return liveTargetEnv(c.liveBaseEnv, model), nil, model, nil
+	}
 	c.modelMu.Lock()
 	defer c.modelMu.Unlock()
-	if requireModel && c.liveModel.Kind() == genhighbay.ModelEndpointKindNone {
-		return nil, nil, genhighbay.ModelEndpoint{}, genhighbay.MakeLiveTargetUnavailable(errors.New(msgLiveModelRequired))
+	if use == liveModelRequired && c.liveModel.Kind() == genhighbay.ModelEndpointKindNone {
+		return nil, nil, genhighbay.ModelEndpoint{}, genhighbay.MakeLiveModelRequired(errors.New(msgLiveModelRequired))
 	}
 	env := liveTargetEnv(c.liveBaseEnv, c.liveModel)
 	if direct, ok := c.liveModel.AsDirect(); ok {

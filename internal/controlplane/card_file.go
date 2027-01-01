@@ -83,7 +83,8 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	}
 	card, stories, err := decodeRevision(
 		label, f.Owner, f.Card, f.DesignCommit, f.DependencyReview, f.DesignDeps, f.Stories,
-		f.SkepticStatus, f.SkepticFindings, f.DecisionAnswers, f.ArchitectureReview.revisionIdentity(f.BaselineCommit),
+		f.SkepticStatus, f.SkepticFindings, f.DecisionAnswers, f.DecisionChanges,
+		f.ArchitectureReview.revisionIdentity(f.BaselineCommit),
 		f.MadeFrom,
 	)
 	if err != nil {
@@ -97,6 +98,9 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	}
 	if err := validateSavedDesignUpdates(f); err != nil {
 		return storedChangeCard{}, fmt.Errorf("change card %q design updates: %w", label, err)
+	}
+	if err := validateSettledDecisions(f); err != nil {
+		return storedChangeCard{}, fmt.Errorf("change card %q settled decisions: %w", label, err)
 	}
 	record := storedChangeCard{
 		card:                     card,
@@ -122,6 +126,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		skepticFindings:          cloneSkepticFindings(f.SkepticFindings),
 		deferredSkepticFindings:  cloneSkepticFindings(f.DeferredSkepticFindings),
 		decisionAnswers:          cloneDecisionAnswers(f.DecisionAnswers),
+		decisionChanges:          f.DecisionChanges,
 		pendingOptionChecks:      maps.Clone(f.PendingOptionChecks),
 		verifiedTransitions:      slices.Clone(f.VerifiedTransitions),
 		revisionTargets:          cloneRevisionTargets(f.RevisionTargets),
@@ -130,11 +135,16 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		diagramLayouts:           cloneRawMessageMap(f.DiagramLayouts),
 		agreedLayoutJSON:         string(f.AgreedDiagramLayout),
 		designUpdates:            f.DesignUpdates,
+		settledDecisions:         f.SettledDecisions,
+		draftAgreements:          f.DraftAgreements,
 		deferredProposalRevision: f.DeferredProposalRevision,
 		architectureRepairs:      f.ArchitectureRepairs,
 		designHistory:            f.DesignHistory,
 		editableDocuments:        f.EditableDocuments,
 		savedAt:                  f.SavedAt,
+	}
+	if err := record.validateAgreementAuthorizations(record.revisionInForce()); err != nil {
+		return storedChangeCard{}, fmt.Errorf("change card %q: %w", label, err)
 	}
 	if f.Proposed == nil {
 		return withSavedAnswerDraft(label, record, f.AnswerDraft)
@@ -190,6 +200,7 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	proposal, proposalStories, err := decodeRevision(
 		label, f.Owner, f.Proposed.Card, f.Proposed.DesignCommit, f.Proposed.DependencyReview, f.Proposed.DesignDeps,
 		f.Proposed.Stories, f.Proposed.SkepticStatus, f.Proposed.SkepticFindings, f.Proposed.DecisionAnswers,
+		f.Proposed.DecisionChanges,
 		f.Proposed.ArchitectureReview.revisionIdentity(baselineCommit), f.Proposed.MadeFrom,
 	)
 	if err != nil {

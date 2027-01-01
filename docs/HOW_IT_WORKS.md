@@ -39,6 +39,8 @@ Run `highbay` in an empty folder, a Git repository, or an existing Highbay
 project. In a folder without source code, the browser asks what you would like
 to build. If the folder has a Git repository with no commits, Highbay adds the
 starter as the first commit on your current branch and keeps your notes.
+The starter has a design, diagram, and empty Story. The first change adds
+services and tests. **Current design** appears after the first merge.
 Unstage files you want to keep in the working tree. If you make an initial
 commit, commit only documentation. Describe the outcome, who needs it, and
 constraints or existing systems the Architect should know about. You can add
@@ -321,9 +323,10 @@ observed repository class, module path, commit, and any readiness findings:
   page explain that the code changed and the Architect needs to check your plan
   again before design starts); Highbay waits until the Architect confirms or
   updates the scope and outcomes on the new commit before drafting continues.
-  Discarding the repair removes its separate working
-  copy, including any uncommitted or ignored files in it, and keeps the
-  request saved on your current branch.
+  **Discard** stops the agent and keeps its working copy, branch, and any
+  uncommitted or ignored files. Open **Discarded repairs** in **Work** to find
+  the folder or reopen the same attempt. This also applies to **Discard cleanup**.
+  You can still inspect a cleanup you later skipped or merged.
   If a repair check stops during testing, Discover shows the package failures
   Go confirmed and keeps the saved output. Approval stays unavailable until
   both checks finish.
@@ -374,7 +377,7 @@ observed repository class, module path, commit, and any readiness findings:
   migration's branch to continue.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
-saves your request and returns the current setup state. Finish any baseline
+saves your request and opens it for the Architect. Finish any baseline
 check, boundary review, or service selection in Discover before the Architect
 saves its first proposal. Until the project's first change merges, the
 Architect can plan each request from the committed files but runs no design
@@ -464,6 +467,19 @@ remove the question or ask the Architect to restore your earlier choice.
 **Agree and build** also agrees each earlier proposal the design builds on,
 in order, when they are all ready. Otherwise the agreement lists what it waits
 for and links to the current version of any earlier request that changed.
+The Agreement panel and the last step of the Walk show the answers and choices
+you are accepting and the earlier choices you are ending. If another tab saves
+a different answer while you read, review that answer before agreeing. If a
+choice or an earlier request changes, check the updated proposal before agreeing.
+When several requests are ready together, Highbay saves them in the order
+shown. If it stops partway, it links to the agreements it saved and names
+where to continue. If all agreements saved but the build did not start,
+retry the build from the saved agreement without agreeing again.
+
+An agreement keeps the choices and removals you reviewed. If you change a
+choice from email to text and later choose email again, Highbay shows the new
+choice on proposals that rely on it. Your earlier agreement keeps the choice
+you made there.
 When Highbay offers **Review earlier requests**, open it to see
 the exact revisions in order, including any additional request the new design
 needs. Add any instructions and select **Request updated proposal**. If an
@@ -556,7 +572,11 @@ agreeing, check that the new proposal keeps the edits you want or select
 **Request a change**—or stop the request to record it as **Not applied** in
 History and keep the current proposal unchanged.
 An applied update links to the design it produced. **Undo** requests a reversal
-of one update. **Restore this version** requests a new proposal based on that
+of one update in the current design, which may have changed since. This also
+works for an update on a declined proposal, for example after you restore that
+version and want to drop one of its edits. If the current design changed the same
+text, you review the conflict first. The Architect returns the reversal as a
+proposal for you to read. **Restore this version** requests a new proposal based on that
 version. If another update changes the proposal first, the restore appears in
 **Needs you**. Cancel it, review the newer design, then request the restore
 again. The agreed design and its build keep their saved addresses.
@@ -826,8 +846,9 @@ carries forward if the new proposal preserves what you chose and passes its
 checks. If the choice changes, you choose again.
 
 Declining keeps your agreed design in place and stops work based on newer
-proposals. Change requests and work on the agreed design stay open. **History**
-keeps what you submitted.
+proposals. Change requests and work on the agreed design stay open. A later
+proposal asks again about anything you decided only on a declined proposal.
+**History** keeps what you submitted.
 
 Open a question from **Needs you** to jump straight to it in the
 proposal it came from. If the proposal changes while you are answering,
@@ -986,15 +1007,42 @@ for input in its terminal).
 
 ## Trying prompt wording on a live target
 
-Open the **Try it live** tab in **Validate** to see whether that candidate is
-running. The panel shows its services, environment, prompts, and the model
-chosen when it started. If a different candidate is running, ask a Builder to
-start or try the one you selected. Choose a service to send the request to its
-Builder. Everyone in Project channel can read the request. Changes to the
-app's model settings apply on its next start.
+Open the **Try it live** tab in **Validate** and press **Start locally** to run
+that result on your computer. Building and starting it can take a few minutes,
+and it continues if you leave the tab. Once it runs, the tab lists each
+service's address, the environment, and the prompts and model in use. **Stop**
+ends it. If it couldn't start, the tab says why until the next start.
 
-The Builder can try a prompt draft in the running candidate. Commit the prompt
-change and check again to include it in the verified result.
+Highbay runs one result at a time, so starting another one stops the first. If
+the running app has changed prompt wording, Highbay lists it and asks before you
+stop that app or start another result, because wording that isn't committed is
+lost. Wording marked **may not be in use yet** was sent to the app, but the app
+hasn't confirmed it.
+
+You can start any result that passed, also one from an earlier version of a
+build or from a build that has ended. For example, run an earlier version again
+to see whether it already had a problem you just found. Highbay starts it with
+the code, tests and approved service startup that its check used, and with the
+model you have chosen now. The tab always says when you look at an earlier
+version, and links the current one. If the result's commit is no longer in your
+repository, the tab says so and the running app stays as it is.
+
+If the app has agents, choose their model when the tab asks for one. A later
+change to the model applies on the next start. An app whose tests run without a
+model starts without that step.
+
+To have a Builder try something for you in the current version, describe it in
+the form on the same tab and choose the service whose Builder should do it.
+Everyone in Project channel can read the request.
+
+The Builder can try new prompt wording on the running app. When the app
+accepts it, only that app changes. The reply tells the Builder how to find its
+current assignment or when to wait for a notice while you review its copy.
+
+To keep the wording, start a request in Highbay with the text you want to use,
+then agree to the design, build it, and choose **Approve and merge** when
+verification passes.
+
 [Live target operations](REFERENCE.md#live-target-prompt-contract).
 
 ## Verifying the candidate
@@ -1009,7 +1057,8 @@ the requests that affected them. Holdout results appear without scenario names.
 If your project supplies its own service commands, the Tester prepares how to
 start them. Open **Build**, select **Verify**, and review the proposed service
 startup before the first run or when its inputs change. **Try it live** uses the
-same approved startup. A configured external evaluator starts services itself.
+startup that the result's check used. A configured external evaluator starts
+services itself.
 
 If a scenario fails, the Builder uses the evidence to fix the affected
 service. In **Build**, choose **Reply** beside a failed check to address its
@@ -1064,6 +1113,10 @@ updated build again. To consider approving the verified build without the
 fix, choose **Set aside** beside the fix.
 Any other required fixes still need a decision. To bring a request back,
 choose **Resume** under **Set aside** in **Work**.
+
+If you agreed to an update for after the build, setting aside the version in
+the build leaves the update under **Waiting requests**. Setting aside both
+leaves one entry under **Set aside**, for the update.
 
 When the merge finishes, Highbay returns to **Work** on the project page with a
 merge confirmation banner naming the branch, summary, and short commit, and

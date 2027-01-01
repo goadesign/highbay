@@ -1,4 +1,4 @@
-// This file transfers a saved scoped request into the Architect's ordinary draft.
+// This file transfers the saved changes from an evaluated Design update into the Architect's ordinary draft.
 package controlplane
 
 import (
@@ -36,18 +36,37 @@ type requestDraftEdit struct {
 
 // stageDraftRequest records which save may change the shared draft. The card
 // write comes next. Until it succeeds, recovery cannot write any draft file.
+// The returned write number orders this handoff against draft evaluations.
 // The caller holds the draft and card locks.
-func (c *ControlPlane) stageDraftRequest(changeID, updateID, revision string) error {
+func (c *ControlPlane) stageDraftRequest(request pendingDraftRequest) (uint64, error) {
 	list, _, err := c.cards.loadMadeFrom()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if list.Request != nil || list.Pending != nil {
-		return genhighbay.MakeConflict(errors.New("call update_draft to finish the saved draft update before publishing this Design change request"))
+		return 0, genhighbay.MakeConflict(errors.New("call update_draft to finish the saved draft update before publishing this Design update"))
 	}
 	list.Write++
-	list.Request = &pendingDraftRequest{ChangeID: changeID, UpdateID: updateID, Revision: revision}
-	return c.cards.saveMadeFrom(list)
+	list.Request = &request
+	return list.Write, c.cards.saveMadeFrom(list)
+}
+
+// finishDraftRequestSave retires ordinary evaluations when the staged edit
+// becomes visible. A directory sync can fail after the card is renamed, so an
+// error requires an exact readback. Preserve evaluations when it proves the
+// card was not published. The caller holds the workspace, draft and card locks.
+func (c *ControlPlane) finishDraftRequestSave(
+	request pendingDraftRequest, write uint64, saveErr error,
+) error {
+	if saveErr != nil {
+		_, published, readErr := c.requestDraftCommits(request)
+		if readErr == nil && published == "" {
+			return saveErr
+		}
+		saveErr = errors.Join(saveErr, readErr)
+	}
+	c.retireOrdinaryDraftRefreshes(write)
+	return saveErr
 }
 
 // finishPriorDraftRequest completes a clean handoff before another request
@@ -68,7 +87,7 @@ func (c *ControlPlane) finishPriorDraftRequest(ctx context.Context) error {
 			return err
 		}
 		if current.Request != nil {
-			return genhighbay.MakeConflict(errors.New("call update_draft to correct the saved draft update before publishing this Design change request"))
+			return genhighbay.MakeConflict(errors.New("call update_draft to correct the saved draft update before publishing this Design update"))
 		}
 		return nil
 	})
@@ -86,7 +105,7 @@ func (c *ControlPlane) requestDraftCommits(request pendingDraftRequest) (base, n
 	if update == nil {
 		return "", "", nil
 	}
-	applied, ok := update.Item.Status.AsApplied()
+	applied, ok := update.standingResult()
 	if !ok || applied.RequestRevision != request.Revision ||
 		(record.latest().card.RequestRevision != request.Revision && !slices.Contains(record.revisionOrder, request.Revision)) {
 		return "", "", nil
@@ -94,7 +113,7 @@ func (c *ControlPlane) requestDraftCommits(request pendingDraftRequest) (base, n
 	base = record.designAtRevision(update.AppliedFrom)
 	next = record.designAtRevision(request.Revision)
 	if base == "" || next == "" {
-		return "", "", errors.New("the saved Design change request has no exact before and after design")
+		return "", "", errors.New("the saved Design update has no exact before and after design")
 	}
 	return base, next, nil
 }
@@ -155,7 +174,7 @@ func (c *ControlPlane) applyDraftRequest(
 		return err
 	}
 	if !same || !exists || !reflect.DeepEqual(current, *list) || currentBase != base || currentNext != next {
-		return genhighbay.MakeConflict(errors.New("the Design change request or draft changed while preparing the update; call update_draft again"))
+		return genhighbay.MakeConflict(errors.New("the Design update or draft changed while preparing the saved edits; call update_draft again"))
 	}
 	for _, edit := range edits {
 		local, err := readRequestDraftFile(draft, edit.file)
@@ -163,7 +182,7 @@ func (c *ControlPlane) applyDraftRequest(
 			return err
 		}
 		if local != edit.local {
-			return genhighbay.MakeConflict(fmt.Errorf("%s changed while preparing the Design change request; call update_draft again", edit.file))
+			return genhighbay.MakeConflict(fmt.Errorf("%s changed while preparing the saved Design update; call update_draft again", edit.file))
 		}
 	}
 	for _, edit := range edits {
@@ -196,7 +215,7 @@ func (s *cardStore) planDraftRequest(
 			continue
 		}
 		if !validRequestDraftPath(name, entryDir) {
-			return nil, fmt.Errorf("the saved Design change request contains an invalid draft path %q", name)
+			return nil, fmt.Errorf("the saved Design update contains an invalid draft path %q", name)
 		}
 		before, after, err := readRequestDraftEditSides(ctx, repo, name, base, next)
 		if err != nil {
@@ -263,12 +282,12 @@ func prepareRequestDraftEdit(
 	incoming := requestDraftVersion(file, after, authored)
 	edit := requestDraftEdit{file: file, local: local, next: after, observed: actual, outside: incoming, version: incoming}
 	if pending != nil && pending.OutsideVersion != incoming {
-		return requestDraftEdit{}, errors.New("the saved Design change request no longer matches the interrupted draft write")
+		return requestDraftEdit{}, errors.New("the saved Design update no longer matches the interrupted draft write")
 	}
 	if pending != nil && actual != pending.Before {
 		edit.version = actual
 		if actual != pending.Result {
-			edit.problem = "The draft changed after Highbay began copying the saved request. Check which changes belong in this file."
+			edit.problem = "The draft changed after Highbay began copying the saved Design update. Check which changes belong in this file."
 		}
 		return edit, nil
 	}
@@ -285,11 +304,11 @@ func prepareRequestDraftEdit(
 		}
 		edit.write, edit.merged = true, true
 		if conflict {
-			edit.problem = "The draft and saved request changed the same lines. Resolve the conflict markers in the draft."
+			edit.problem = "The draft and saved Design update changed the same lines. Resolve the conflict markers in the draft."
 		}
 	default:
 		edit.version = actual
-		edit.problem = "The draft and saved request both changed this file. Highbay kept the draft copy. Compare it with the saved proposal."
+		edit.problem = "The draft and saved Design update both changed this file. Highbay kept the draft copy. Compare it with the saved proposal."
 	}
 	if edit.write && edit.next.found && authored && edit.problem == "" {
 		if strings.HasSuffix(file, ".md") && local.found {
@@ -309,7 +328,7 @@ func prepareRequestDraftEdit(
 		edit.version = requestDraftVersion(file, edit.next, authored)
 	}
 	if pending != nil && pending.Result != edit.version {
-		return requestDraftEdit{}, errors.New("interrupted Design change request write no longer reproduces its saved result")
+		return requestDraftEdit{}, errors.New("the interrupted draft write no longer reproduces the saved Design update")
 	}
 	return edit, nil
 }

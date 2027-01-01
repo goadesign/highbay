@@ -100,7 +100,7 @@ func migrationMethods() {
 		})
 	})
 	Method("begin_migration_change", func() {
-		Description("Frame the exact migration the owner authorized. Highbay checks its identity and starting commit, then saves the Architect's description of existing behavior. Repeating the request returns the same migration change.")
+		Description("Frame the exact migration the owner authorized. Highbay checks its identity and starting commit, then saves the Architect's description of existing behavior. The first call and each repeat open the same migration request.")
 		Payload(func() {
 			Extend(MigrationAssignment)
 			Attribute("brief", String, "Describe the existing behavior this migration must preserve.", func() { Pattern(nonBlank) })
@@ -110,7 +110,7 @@ func migrationMethods() {
 		Error("not_found", ErrorResult, "The project has no migration with this identity.")
 		Error("conflict", ErrorResult, "The migration's authorized commit or checkout changed.")
 		Error("unprocessable", ErrorResult, "The migration's starting baseline has not passed.")
-		Tool("begin_migration_change", "Frame the migration named in your notice or in list_changes.migration_to_frame. Supply its change_id, starting_commit and a brief describing the existing behavior to preserve. Returns the same change_id on replay.")
+		Tool("begin_migration_change", "Save and open the migration named in your notice or in list_changes.migration_to_frame. Supply its change_id, starting_commit and a brief describing the existing behavior to preserve. Repeating the call opens the same request. Follow request.value.next_action when present. If request.type is saved_only, call get_brief with request.value.get_brief instead of saving again.")
 		HTTP(func() {
 			POST("/changes/migration")
 			Response(StatusCreated)

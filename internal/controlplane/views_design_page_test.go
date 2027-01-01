@@ -12,6 +12,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -373,10 +374,10 @@ func TestViewsPageReadsExactContracts(t *testing.T) {
 	newOp := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("b", 32), "pending", updated, authored)
 	revision := studioCP1RevisionAnalysis(agreed.Examples)
 	revision.Summary = "Record severe incidents"
-	newer, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	newer, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 		RevisionNote: revision.Summary, Analysis: revision, StoryRefreshOpID: &newOp,
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, newer.ProposedRevision)
 	const refreshFailure = "The committed gen/highbay_imports.json is invalid. Restore it from generated output or regenerate the project's code, commit the result, and check the design again."
@@ -690,6 +691,7 @@ func TestViewsPageRetriesAppliedDesignUpdateRead(t *testing.T) {
 		files[path] = edited
 		refreshed := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("e", 32), "after-edit",
 			evaluation, files)
+		bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, applying.UpdateID, applying.RequestRevision, refreshed)
 		_, err = cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: applying.RequestRevision, Prompt: card.Prompt,
 			RevisionNote: "Clarify the notification timing.", StoryRefreshOpID: &refreshed,
@@ -725,7 +727,7 @@ await control(origin, "act", { key: "apply-edit" });
 await control(origin, "release", { key: wait });
 const path = "/changes/" + input.change;
 const applied = await until(() => page.sent("GET", path).filter(({ status }) => status === 200).flatMap(({ answer }) =>
-  JSON.parse(answer).design_updates?.items ?? []).find(({ update_id, status }) => update_id === input.update && status.state === "applied"),
+  JSON.parse(answer).card.design_updates.items).find(({ update_id, status }) => update_id === input.update && status.state === "applied"),
   "the browser did not read the server's applied edit");
 await until(() => page.sent("GET", "/studio/snapshot").some(({ status }) => status === 503), "the snapshot read did not fail");
 await until(() => card()?.textContent.includes("Applied · Wording only"), "the open history pane stayed pending after the one failed read");

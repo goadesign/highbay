@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -71,6 +72,7 @@ func TestDeclineEndsUpdatesMadeOnProposals(t *testing.T) {
 		{name: "edit that continues two stopped edits of the proposal", item: edit(after("second stopped edit")), ends: true},
 		{name: "undo of an update in the agreed design", item: undo("applied before")},
 		{name: "undo of an update in the proposal", item: undo("applied on proposal"), ends: true},
+		{name: "undo of an update in a proposal declined earlier", item: undo("applied on an earlier proposal"), ends: true},
 		{name: "undo of the first update after the agreement", item: undo("applied on agreed"), ends: true},
 		{name: "undo of an agreed update whose result was proposed again", item: undo("applied before, proposed again")},
 		{name: "restore from the proposal", item: onVersion(declineLatest, restore), ends: true},
@@ -246,11 +248,11 @@ func TestDeclineReleasesTheUpdateBeingApplied(t *testing.T) {
 			require.NoError(t, err)
 			secondOp := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("2", 32), "proposal",
 				evaluation, map[string]string{document: proposed})
-			revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 				ChangeID: card.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 				RevisionNote: "Email the receipt.", StoryRefreshOpID: &secondOp,
 				Analysis: studioCP1RevisionAnalysis(agreed.Examples),
-			})
+			}))
 			require.NoError(t, err)
 			require.NotNil(t, revised.ProposedRevision)
 			proposal := revised.ProposedRevision.RequestRevision
@@ -285,8 +287,7 @@ func TestDeclineReleasesTheUpdateBeingApplied(t *testing.T) {
 			})
 			require.NoError(t, err)
 			assert.NoDirExists(t, old.InputDirectory)
-			declined, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-			require.NoError(t, err)
+			declined := mustGetChange(t, cp, owner, card.ChangeID)
 			states := map[string]genhighbay.DesignUpdateStateKind{}
 			for _, item := range declined.DesignUpdates.Items {
 				states[item.UpdateID] = item.Status.Kind()
@@ -318,6 +319,29 @@ func TestDeclineReleasesTheUpdateBeingApplied(t *testing.T) {
 	}
 }
 
+// TestSavedAppliedUpdateNamesTheDecision refuses a saved card whose applied
+// update does not say whether the person agreed, so nothing counts by mistake.
+func TestSavedAppliedUpdateNamesTheDecision(t *testing.T) {
+	t.Parallel()
+	for outcome, refused := range map[string]bool{
+		proposalWaiting: false, proposalAgreed: false, proposalDeclined: false, "": true, "kept": true,
+	} {
+		err := validateSavedDesignUpdates(cardFile{DesignUpdates: []savedDesignUpdate{{
+			RetryKey: "edit", Item: genhighbay.DesignUpdate{
+				UpdateID: "edit", Base: designRevisionBase(declineAgreed),
+				Input: genhighbay.NewDesignUpdateEditDocumentEdit(&genhighbay.DesignUpdateEditBranchDocumentEdit{}),
+				Status: genhighbay.NewDesignUpdateStateApplied(
+					&genhighbay.DesignUpdateStateBranchApplied{ProposalOutcome: outcome}),
+			},
+		}}})
+		if refused {
+			assert.ErrorContains(t, err, "does not say what the person decided", "outcome %q", outcome)
+		} else {
+			assert.NoError(t, err, "outcome %q", outcome)
+		}
+	}
+}
+
 // declineWith settles one unfinished update in a change with earlier updates
 // on both sides of the agreement. It returns that update with any entry split
 // from it, and the earlier states the caller must release.
@@ -326,10 +350,12 @@ func declineWith(t *testing.T, update savedDesignUpdate) ([]savedDesignUpdate, [
 	saved := func(order uint64) savedHistoricalDesign {
 		return savedHistoricalDesign{Revision: &proposedFile{DraftSeq: order}}
 	}
-	finished := func(id, base, appliedFrom, result string) savedDesignUpdate {
+	finished := func(id, base, appliedFrom, result, outcome string) savedDesignUpdate {
 		status := genhighbay.NewDesignUpdateStateNotApplied(&genhighbay.DesignUpdateNotApplied{})
 		if result != "" {
-			status = genhighbay.NewDesignUpdateStateApplied(&genhighbay.DesignUpdateStateBranchApplied{RequestRevision: result})
+			status = genhighbay.NewDesignUpdateStateApplied(&genhighbay.DesignUpdateStateBranchApplied{
+				RequestRevision: result, ProposalOutcome: outcome,
+			})
 		}
 		return savedDesignUpdate{AppliedFrom: appliedFrom, Item: genhighbay.DesignUpdate{
 			UpdateID: id, Base: designRevisionBase(base), Status: status,
@@ -337,15 +363,16 @@ func declineWith(t *testing.T, update savedDesignUpdate) ([]savedDesignUpdate, [
 		}}
 	}
 	earlier := []savedDesignUpdate{
-		finished("applied before", declineBefore, declineBefore, "accepted proposal"),
+		finished("applied before", declineBefore, declineBefore, "accepted proposal", proposalAgreed),
 		// The same content was proposed again, so its ID has a later order number.
-		finished("applied before, proposed again", declineBefore, declineBefore, declineStep),
-		finished("applied on agreed", declineAgreed, declineAgreed, declineStep),
-		finished("applied on proposal", declineStep, declineStep, declineLatest),
-		finished("stopped edit", declineAgreed, "", ""),
-		finished("stopped proposal edit", declineStep, "", ""),
+		finished("applied before, proposed again", declineBefore, declineBefore, declineStep, proposalAgreed),
+		finished("applied on an earlier proposal", declineAgreed, declineAgreed, declineEarlier, proposalDeclined),
+		finished("applied on agreed", declineAgreed, declineAgreed, declineStep, proposalWaiting),
+		finished("applied on proposal", declineStep, declineStep, declineLatest, proposalWaiting),
+		finished("stopped edit", declineAgreed, "", "", ""),
+		finished("stopped proposal edit", declineStep, "", "", ""),
 	}
-	continued := finished("second stopped edit", "", "", "")
+	continued := finished("second stopped edit", "", "", "", "")
 	continued.Item.Base.From = genhighbay.NewDesignTextSourceUpdate(
 		&genhighbay.DesignTextSourceBranchUpdate{UpdateID: "stopped proposal edit"})
 	earlier = append(earlier, continued)
@@ -360,6 +387,6 @@ func declineWith(t *testing.T, update savedDesignUpdate) ([]savedDesignUpdate, [
 	}
 	retired, err := record.settleDesignUpdatesOnDecline(declineLatest, record.revisionInForce())
 	require.NoError(t, err)
-	require.Equal(t, earlier, record.designUpdates[:len(earlier)], "finished updates never change")
+	require.Equal(t, earlier, record.designUpdates[:len(earlier)], "finished updates stay in place")
 	return record.designUpdates[len(earlier):], retired
 }

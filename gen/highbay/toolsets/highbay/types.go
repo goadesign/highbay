@@ -95,9 +95,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
@@ -199,14 +201,8 @@ type (
 	}
 	// BeginChangeResult defines the JSON result for the highbay.begin_change tool.
 	BeginChangeResult = struct {
-		// Server-issued identity to name in propose_change.
-		ChangeID string
-		// Current setup and next action for a first-use repository.
-		Adoption *WorkspaceAdoption
-		// Who acts next on this change and the exact step, derived like get_brief's: a
-		// repository setup step, the person's start of this same saved request, or the
-		// Architect's own step.
-		NextAction *BriefNextActionOutcome
+		// The saved request or the call to open it if the read failed.
+		Request RequestOpening
 	}
 	// BeginMigrationChangePayload defines the JSON payload for the highbay.begin_migration_change tool.
 	BeginMigrationChangePayload = struct {
@@ -219,14 +215,8 @@ type (
 	}
 	// BeginMigrationChangeResult defines the JSON result for the highbay.begin_migration_change tool.
 	BeginMigrationChangeResult = struct {
-		// Server-issued identity to name in propose_change.
-		ChangeID string
-		// Current setup and next action for a first-use repository.
-		Adoption *WorkspaceAdoption
-		// Who acts next on this change and the exact step, derived like get_brief's: a
-		// repository setup step, the person's start of this same saved request, or the
-		// Architect's own step.
-		NextAction *BriefNextActionOutcome
+		// The saved request or the call to open it if the read failed.
+		Request RequestOpening
 	}
 	// CheckLegacyCleanupPayload defines the JSON payload for the highbay.check_legacy_cleanup tool.
 	CheckLegacyCleanupPayload = struct{}
@@ -298,12 +288,28 @@ type (
 		ChangeID string
 		// Reviewed CP1 request_revision digest being confirmed.
 		RequestRevision string
+		// The exact earlier agreements or waiting drafts the person reviewed, in the
+		// order of the proposal's earlier requests. Use the earlier request's agreed
+		// revision when Studio reports one, and the recorded revision while it still
+		// awaits agreement. When agreeing to several requests together, use the saved
+		// agreement returned for each earlier request. Send an empty list for a
+		// standalone change.
+		ReviewedPredecessors []*ChangeRevision
+		// The choices the person saw in the proposal's agreement review, or the
+		// earlier proposal's review when several requests are agreed together. Send []
+		// when there are none. Highbay refuses with conflict when agreeing would save
+		// anything else. Refining an agreement already in force does not use this list.
+		ReviewedChoices []*AgreementChoice
+		// The earlier choices the person reviewed as ending with this Agreement,
+		// exactly as listed beside the reviewed choices. Send [] when there are none.
+		ReviewedRemovals []*DroppedChoice
 		// Selected resolution per ambiguity question ID. Answer every current
 		// question, and give each value exactly as one string from that question's
-		// options, character for character. A decision that no option expresses, or an
-		// option other than a question's draft_option, goes to the guide first
-		// (send_team_message with a revise_answers context); the user confirms the
-		// revision that implements it.
+		// options, character for character. On a waiting proposal, an answer must
+		// match any answer already recorded for that question. A decision that no
+		// option expresses, or an option other than a question's draft_option, goes to
+		// the guide first (send_team_message with a revise_answers context); the user
+		// confirms the revision that implements it.
 		Answers map[string]string
 		// The complete example table. For a Studio change, send the saved revision's
 		// exact table, which may be empty when its examples are on Story flows. To
@@ -366,9 +372,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
@@ -486,9 +494,11 @@ type (
 		// revision in declaration order; omitted when the card has no Stories.
 		// Included in request_revision.
 		Stories []*StorySummary
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
 		BasedOn []*ChangeRevision
 		// User who confirmed the Change Card.
 		ConfirmedBy *string
@@ -591,8 +601,13 @@ type (
 	DraftOverrideResult = struct {
 		// Version of the accepted prompt text, as the live target returned it.
 		PromptVersion string
-		// Operator-facing status explanation.
+		// Names the accepted draft, the commit the app runs, and the Builder's next
+		// step.
 		Message string
+		// Contains get_builder_assignment so the Builder can read its current work.
+		// Empty when its working copy is held for review and the Builder must wait for
+		// an assignment notice.
+		NextActions []BuilderNextAction
 	}
 	// GenerateCodePayload defines the JSON payload for the highbay.generate_code tool.
 	GenerateCodePayload = struct{}
@@ -603,8 +618,8 @@ type (
 		// Publication warnings that do not prevent using the generated mocks.
 		Warnings []string
 	}
-	// GetBriefPayload defines the JSON payload for the highbay.get_brief tool.
-	GetBriefPayload = struct {
+	// GetBriefPayload2 defines the JSON payload for the highbay.get_brief tool.
+	GetBriefPayload2 = struct {
 		// Server-issued change identifier from begin_change, list_changes, or a notice
 		// in the project channel.
 		ChangeID string
@@ -684,122 +699,18 @@ type (
 		// withdraw_question returns first.
 		Answers []*PersonQuestionAnswer
 	}
-	// GetChangePayload defines the JSON payload for the highbay.get_change tool.
-	GetChangePayload = struct {
+	// GetChangePayload2 defines the JSON payload for the highbay.get_change tool.
+	GetChangePayload2 = struct {
 		// Change identifier.
 		ChangeID string
 	}
 	// GetChangeResult defines the JSON result for the highbay.get_change tool.
 	GetChangeResult = struct {
-		// Change identifier.
-		ChangeID string
-		// Checkpoint status (needs_confirmation or confirmed).
-		Status string
-		// The change's complete feature request as this revision states it.
-		Prompt string
-		// What this revision changes and why, as revise_change recorded it. Absent on
-		// the initial proposal. Confirming or adopting keeps it. It is saved with the
-		// revision but is not part of request_revision, which covers prompt and the
-		// rest of the card's content.
-		RevisionNote *string
-		// Plain-English summary of the proposed change from propose_change or
-		// revise_change. confirm_intent does not rewrite this text; when status is
-		// confirmed, answers records the owner's resolutions for ambiguities.
-		Summary string
-		// Domain questions surfaced at CP1, retained for audit after confirmation.
-		Ambiguities []*AmbiguityQuestion
-		// Earlier Change Card answers shown beside the Story options that carry them,
-		// in question order.
-		QuestionCarries []*QuestionCarry
-		// Earlier answers the unconfirmed revision changes or drops. A pending
-		// proposal reports its reviews inside proposed_revision.
-		EarlierAnswerReviews []*EarlierAnswerReview
-		// Agreed acceptance examples the unconfirmed revision drops or edits. A
-		// pending proposal reports its reviews inside proposed_revision.
-		EarlierExampleReviews []*EarlierExampleReview
-		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-		// pending proposal reports its reviews inside proposed_revision.
-		EarlierPreservedReviews []*EarlierPreservedReview
-		// Owner-confirmed answers keyed by ambiguity question ID when status is
-		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-		// ambiguity questions). Each answer equals one of its question's declared
-		// options and takes precedence over open phrasing in summary.
-		Answers map[string]string
-		// Concrete examples mapped to evaluator checks.
-		Examples []*AcceptanceExample
-		// Existing contract invariants preserved by this change.
-		PreservedBehaviors []string
-		// Evaluated domain Stories adopted from refresh_story for this Change Card
-		// revision in declaration order; omitted when the card has no Stories.
-		// Included in request_revision.
-		Stories []*StorySummary
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
-		BasedOn []*ChangeRevision
-		// User who confirmed the Change Card.
-		ConfirmedBy *string
-		// SHA-256 digest of the canonical versioned Change Card.
-		RequestRevision string
-		// Skeptic review state for this revision: pending, running, reviewed,
-		// same_model_family, waived_while_running, or did_not_run.
-		SkepticStatus *string
-		// Findings submitted by the Skeptic for this revision or carried forward by
-		// target key.
-		SkepticFindings []*SkepticFinding
-		// Checkpoint 5 approval of this revision, present while suite_commit is still
-		// the tests' commit chosen for this revision and (when a promotion target is
-		// configured) the promotion target's current binary digests still equal
-		// artifacts on this read. It is absent before approve_merge succeeds, whenever
-		// the chosen tests' commit or the staged binary digests have changed since,
-		// and whenever a configured promotion target's staged binaries cannot be
-		// verified (see unverified_approval). It is never hashed into request_revision.
-		Approval *PromotionApproval
-		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-		// the chosen tests' commit and promotion settings are configured, but the
-		// staged binaries could not be verified on this read. At most one of approval
-		// or unverified_approval is set. It is never saved to disk or hashed into
-		// request_revision.
-		UnverifiedApproval *UnverifiedApproval
-		// The latest landing Highbay recorded for this change, returned by get_change
-		// when available. It may name an earlier request_revision. get_build reports
-		// the open build's own result.
-		LastMerge *MergedChange
-		// The owner's recorded approval of the exact target and run in last_merge,
-		// returned by get_change when the change has that approval saved. This
-		// describes a past decision and grants no authorization for a new candidate or
-		// promotion.
-		LandedApproval *PromotionApproval
-		// Answers the user chose on this revision and has not confirmed, keyed by
-		// ambiguity question ID, that the revision already implements: each is one of
-		// its question's options, and is that question's draft_option when it names
-		// one, so confirm_intent accepts it as it stands. Reported on the change's
-		// latest revision: here while no proposal waits, otherwise on
-		// proposed_revision. send_team_message records them from a revise_answers
-		// context. A revision that keeps the question must still accept the answer,
-		// and carries it over unless it adds other options to the question, which the
-		// user then answers again; on an agreed revision an answer here can equal the
-		// confirmed one, when the user took back a change they had asked for. Never
-		// part of request_revision.
-		DraftAnswers map[string]string
-		// Answers the user asked the guide to implement on this revision, keyed by
-		// ambiguity question ID, that the revision does not implement yet: the user's
-		// own text, or an option other than the question's draft_option. Reported on
-		// the change's latest revision: here while no proposal waits, otherwise on
-		// proposed_revision. revise_change accepts a new revision only when it keeps
-		// each of these questions with the answer as its draft_option; they then
-		// appear in that revision's draft_answers. Never part of request_revision.
-		PendingAnswers map[string]string
-		// The revision the guide proposed beside this confirmed revision, while it
-		// waits for the user to adopt or decline it; absent otherwise. This card's own
-		// fields describe the revision in force.
-		ProposedRevision *ProposedRevision
-		// The accepted proposal's waived review. When reported is false, the Skeptic
-		// reads and reports on proposal_revision even if another proposal is waiting.
-		EarlyAgreementReview *EarlyAgreementReview
-		// The change owner's current Design updates history, available when the user
-		// reads this change with get_change.
-		DesignUpdates *DesignUpdates
+		// The Change Card, including any waiting proposal.
+		Card *ChangeCard
+		// For coding agents, the most recently accepted run and whether its inputs are
+		// still current.
+		Verification *ChangeVerification
 	}
 	// GetLegacyCleanupAssignmentPayload defines the JSON payload for the highbay.get_legacy_cleanup_assignment tool.
 	GetLegacyCleanupAssignmentPayload = struct{}
@@ -827,7 +738,8 @@ type (
 		// running with its commit, address, start time and the prompts whose drafts
 		// are in force; not_confirmed_stopped when its processes could not be
 		// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
-		// is confirmed.
+		// is confirmed; start_failed when the last accepted start did not produce a
+		// running target and cleanup is confirmed.
 		LiveTarget LiveTargetLifecycle
 	}
 	// GetSkepticAssignmentPayload defines the JSON payload for the highbay.get_skeptic_assignment tool.
@@ -980,8 +892,8 @@ type (
 		// ask_person, or withdraw_question returns first.
 		Answers []*PersonQuestionAnswer
 	}
-	// GetVerificationPayload defines the JSON payload for the highbay.get_verification tool.
-	GetVerificationPayload = struct {
+	// GetVerificationPayload2 defines the JSON payload for the highbay.get_verification tool.
+	GetVerificationPayload2 = struct {
 		// Verification run identifier returned by verify_change.
 		RunID string
 	}
@@ -1024,20 +936,19 @@ type (
 	}
 	// InitProjectPayload defines the JSON payload for the highbay.init_project tool.
 	InitProjectPayload = struct {
-		// Optional Go module path of the new service (for example example.com/shop).
-		// Omit unless the user gave one: Highbay derives example.com/<service> from
-		// the target folder name.
+		// Optional Go module path of the new project (for example example.com/shop).
+		// Omit unless the user gave one. Highbay derives the path from the target
+		// folder name.
 		ModulePath *string
 		// Use . to initialize the bound workspace itself while preserving allowed
 		// agent configuration, or pass a direct child name. When omitted or empty,
-		// defaults to . when module_path is omitted, or to the service name derived
-		// from module_path when module_path is given.
+		// defaults to . when module_path is omitted, or to the last element of
+		// module_path when given.
 		Dir *string
-		// Omit it for the user's own product: Highbay creates a blank service with no
-		// methods, no Story flows and one test that the program starts, ready for the
-		// first change. Set true only when the user asks to see Highbay's worked
-		// example, a price-answering service with a helper agent, a model gateway and
-		// its own tests.
+		// Omit it to start the user's project with a system design, diagram, and empty
+		// Story. The first change adds services and tests. Set true only when the user
+		// asks for the worked example, a price-answering service with a helper agent,
+		// a model gateway and its own tests.
 		WorkedExample bool
 	}
 	// InitProjectResult defines the JSON result for the highbay.init_project tool.
@@ -1047,11 +958,10 @@ type (
 		Dir string
 		// Initialized Go module path.
 		ModulePath string
-		// Derived service name.
-		ServiceName string
-		// Full commit ID of the initial starter commit created in the initialized
-		// repository (40 or 64 lowercase hex characters); start_live_target and
-		// verify_change take this commit ID.
+		// Service created when the user requested the runnable worked example.
+		ServiceName *string
+		// Full Git ID of the initial commit in the initialized repository (40 or 64
+		// lowercase hex characters).
 		Commit string
 	}
 	// ListChangesPayload defines the JSON payload for the highbay.list_changes tool.
@@ -1201,115 +1111,8 @@ type (
 	}
 	// ProposeChangeResult defines the JSON result for the highbay.propose_change tool.
 	ProposeChangeResult = struct {
-		// Change identifier.
-		ChangeID string
-		// Checkpoint status (needs_confirmation or confirmed).
-		Status string
-		// The change's complete feature request as this revision states it.
-		Prompt string
-		// What this revision changes and why, as revise_change recorded it. Absent on
-		// the initial proposal. Confirming or adopting keeps it. It is saved with the
-		// revision but is not part of request_revision, which covers prompt and the
-		// rest of the card's content.
-		RevisionNote *string
-		// Plain-English summary of the proposed change from propose_change or
-		// revise_change. confirm_intent does not rewrite this text; when status is
-		// confirmed, answers records the owner's resolutions for ambiguities.
-		Summary string
-		// Domain questions surfaced at CP1, retained for audit after confirmation.
-		Ambiguities []*AmbiguityQuestion
-		// Earlier Change Card answers shown beside the Story options that carry them,
-		// in question order.
-		QuestionCarries []*QuestionCarry
-		// Earlier answers the unconfirmed revision changes or drops. A pending
-		// proposal reports its reviews inside proposed_revision.
-		EarlierAnswerReviews []*EarlierAnswerReview
-		// Agreed acceptance examples the unconfirmed revision drops or edits. A
-		// pending proposal reports its reviews inside proposed_revision.
-		EarlierExampleReviews []*EarlierExampleReview
-		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-		// pending proposal reports its reviews inside proposed_revision.
-		EarlierPreservedReviews []*EarlierPreservedReview
-		// Owner-confirmed answers keyed by ambiguity question ID when status is
-		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-		// ambiguity questions). Each answer equals one of its question's declared
-		// options and takes precedence over open phrasing in summary.
-		Answers map[string]string
-		// Concrete examples mapped to evaluator checks.
-		Examples []*AcceptanceExample
-		// Existing contract invariants preserved by this change.
-		PreservedBehaviors []string
-		// Evaluated domain Stories adopted from refresh_story for this Change Card
-		// revision in declaration order; omitted when the card has no Stories.
-		// Included in request_revision.
-		Stories []*StorySummary
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
-		BasedOn []*ChangeRevision
-		// User who confirmed the Change Card.
-		ConfirmedBy *string
-		// SHA-256 digest of the canonical versioned Change Card.
-		RequestRevision string
-		// Skeptic review state for this revision: pending, running, reviewed,
-		// same_model_family, waived_while_running, or did_not_run.
-		SkepticStatus *string
-		// Findings submitted by the Skeptic for this revision or carried forward by
-		// target key.
-		SkepticFindings []*SkepticFinding
-		// Checkpoint 5 approval of this revision, present while suite_commit is still
-		// the tests' commit chosen for this revision and (when a promotion target is
-		// configured) the promotion target's current binary digests still equal
-		// artifacts on this read. It is absent before approve_merge succeeds, whenever
-		// the chosen tests' commit or the staged binary digests have changed since,
-		// and whenever a configured promotion target's staged binaries cannot be
-		// verified (see unverified_approval). It is never hashed into request_revision.
-		Approval *PromotionApproval
-		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-		// the chosen tests' commit and promotion settings are configured, but the
-		// staged binaries could not be verified on this read. At most one of approval
-		// or unverified_approval is set. It is never saved to disk or hashed into
-		// request_revision.
-		UnverifiedApproval *UnverifiedApproval
-		// The latest landing Highbay recorded for this change, returned by get_change
-		// when available. It may name an earlier request_revision. get_build reports
-		// the open build's own result.
-		LastMerge *MergedChange
-		// The owner's recorded approval of the exact target and run in last_merge,
-		// returned by get_change when the change has that approval saved. This
-		// describes a past decision and grants no authorization for a new candidate or
-		// promotion.
-		LandedApproval *PromotionApproval
-		// Answers the user chose on this revision and has not confirmed, keyed by
-		// ambiguity question ID, that the revision already implements: each is one of
-		// its question's options, and is that question's draft_option when it names
-		// one, so confirm_intent accepts it as it stands. Reported on the change's
-		// latest revision: here while no proposal waits, otherwise on
-		// proposed_revision. send_team_message records them from a revise_answers
-		// context. A revision that keeps the question must still accept the answer,
-		// and carries it over unless it adds other options to the question, which the
-		// user then answers again; on an agreed revision an answer here can equal the
-		// confirmed one, when the user took back a change they had asked for. Never
-		// part of request_revision.
-		DraftAnswers map[string]string
-		// Answers the user asked the guide to implement on this revision, keyed by
-		// ambiguity question ID, that the revision does not implement yet: the user's
-		// own text, or an option other than the question's draft_option. Reported on
-		// the change's latest revision: here while no proposal waits, otherwise on
-		// proposed_revision. revise_change accepts a new revision only when it keeps
-		// each of these questions with the answer as its draft_option; they then
-		// appear in that revision's draft_answers. Never part of request_revision.
-		PendingAnswers map[string]string
-		// The revision the guide proposed beside this confirmed revision, while it
-		// waits for the user to adopt or decline it; absent otherwise. This card's own
-		// fields describe the revision in force.
-		ProposedRevision *ProposedRevision
-		// The accepted proposal's waived review. When reported is false, the Skeptic
-		// reads and reports on proposal_revision even if another proposal is waiting.
-		EarlyAgreementReview *EarlyAgreementReview
-		// The change owner's current Design updates history, available when the user
-		// reads this change with get_change.
-		DesignUpdates *DesignUpdates
+		// What Highbay could open after saving the proposal.
+		Design DesignOpening
 	}
 	// ProposeServiceStartupPayload defines the JSON payload for the highbay.propose_service_startup tool.
 	ProposeServiceStartupPayload = struct {
@@ -1693,6 +1496,9 @@ type (
 	}
 	// ReviewVerificationResult defines the JSON result for the highbay.review_verification tool.
 	ReviewVerificationResult = struct {
+		// What start_result runs for this run. get_live_target returns the same value
+		// for that app.
+		AppID LiveAppID
 		// Immutable Story evidence, independent review evidence and the owner's
 		// current approval observation.
 		Review *VerificationReview
@@ -1735,9 +1541,8 @@ type (
 	ReviseChangePayload = struct {
 		// Change identifier.
 		ChangeID string
-		// request_revision of the latest revision you read: the proposed revision's
-		// when the change shows one waiting (proposed_revision.request_revision),
-		// otherwise the change's own.
+		// Use card.proposed_revision.request_revision when get_change shows a waiting
+		// proposal, otherwise card.request_revision.
 		RequestRevision string
 		// The change's complete feature request as it now stands, restated in full
 		// from what the user asked for and the answers they chose: every user-stated
@@ -1750,16 +1555,19 @@ type (
 		// What this revision changes and why, in the user's terms, for example "Legal
 		// requires pre-approval before a listing goes live".
 		RevisionNote string
-		// op_id of a succeeded evaluation of the draft this revision adopts. Use the
-		// evaluation for this change or its assigned Design update. When omitted, the
+		// op_id of the succeeded evaluation this revision adopts. If
+		// take_design_update requires evaluation, use refresh_design_update with that
+		// assignment. A Change Card-only update uses an evaluation only when adding
+		// the first design. For an unassigned revision or a first design, use the
+		// ordinary draft or separate drawing review evaluation. When omitted, the
 		// revision keeps every snapshot field of the revision it revises: design,
 		// Stories, architecture, go.mod and made-from list, even with zero Stories. A
 		// project with a go.mod refuses an omitted op_id when that revision has no
 		// design. Highbay reads no file.
 		StoryRefreshOpID *string
-		// Assigned update_id from take_design_update when this evaluated revision
-		// applies an accepted Design update. Supply the succeeded story_refresh_op_id
-		// with it.
+		// Assigned update_id from take_design_update when this revision applies an
+		// accepted Design update. When the assignment requires evaluation, include its
+		// succeeded story_refresh_op_id.
 		DesignUpdateID *string
 		// Your analysis of the revised prompt against the current card and the
 		// target's current design.
@@ -1767,115 +1575,8 @@ type (
 	}
 	// ReviseChangeResult defines the JSON result for the highbay.revise_change tool.
 	ReviseChangeResult = struct {
-		// Change identifier.
-		ChangeID string
-		// Checkpoint status (needs_confirmation or confirmed).
-		Status string
-		// The change's complete feature request as this revision states it.
-		Prompt string
-		// What this revision changes and why, as revise_change recorded it. Absent on
-		// the initial proposal. Confirming or adopting keeps it. It is saved with the
-		// revision but is not part of request_revision, which covers prompt and the
-		// rest of the card's content.
-		RevisionNote *string
-		// Plain-English summary of the proposed change from propose_change or
-		// revise_change. confirm_intent does not rewrite this text; when status is
-		// confirmed, answers records the owner's resolutions for ambiguities.
-		Summary string
-		// Domain questions surfaced at CP1, retained for audit after confirmation.
-		Ambiguities []*AmbiguityQuestion
-		// Earlier Change Card answers shown beside the Story options that carry them,
-		// in question order.
-		QuestionCarries []*QuestionCarry
-		// Earlier answers the unconfirmed revision changes or drops. A pending
-		// proposal reports its reviews inside proposed_revision.
-		EarlierAnswerReviews []*EarlierAnswerReview
-		// Agreed acceptance examples the unconfirmed revision drops or edits. A
-		// pending proposal reports its reviews inside proposed_revision.
-		EarlierExampleReviews []*EarlierExampleReview
-		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-		// pending proposal reports its reviews inside proposed_revision.
-		EarlierPreservedReviews []*EarlierPreservedReview
-		// Owner-confirmed answers keyed by ambiguity question ID when status is
-		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-		// ambiguity questions). Each answer equals one of its question's declared
-		// options and takes precedence over open phrasing in summary.
-		Answers map[string]string
-		// Concrete examples mapped to evaluator checks.
-		Examples []*AcceptanceExample
-		// Existing contract invariants preserved by this change.
-		PreservedBehaviors []string
-		// Evaluated domain Stories adopted from refresh_story for this Change Card
-		// revision in declaration order; omitted when the card has no Stories.
-		// Included in request_revision.
-		Stories []*StorySummary
-		// Earlier design revisions Highbay recorded with this change, in design order.
-		// Empty for a standalone change. Highbay checks that their agreed commitments
-		// still match before adding this design to a build.
-		BasedOn []*ChangeRevision
-		// User who confirmed the Change Card.
-		ConfirmedBy *string
-		// SHA-256 digest of the canonical versioned Change Card.
-		RequestRevision string
-		// Skeptic review state for this revision: pending, running, reviewed,
-		// same_model_family, waived_while_running, or did_not_run.
-		SkepticStatus *string
-		// Findings submitted by the Skeptic for this revision or carried forward by
-		// target key.
-		SkepticFindings []*SkepticFinding
-		// Checkpoint 5 approval of this revision, present while suite_commit is still
-		// the tests' commit chosen for this revision and (when a promotion target is
-		// configured) the promotion target's current binary digests still equal
-		// artifacts on this read. It is absent before approve_merge succeeds, whenever
-		// the chosen tests' commit or the staged binary digests have changed since,
-		// and whenever a configured promotion target's staged binaries cannot be
-		// verified (see unverified_approval). It is never hashed into request_revision.
-		Approval *PromotionApproval
-		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-		// the chosen tests' commit and promotion settings are configured, but the
-		// staged binaries could not be verified on this read. At most one of approval
-		// or unverified_approval is set. It is never saved to disk or hashed into
-		// request_revision.
-		UnverifiedApproval *UnverifiedApproval
-		// The latest landing Highbay recorded for this change, returned by get_change
-		// when available. It may name an earlier request_revision. get_build reports
-		// the open build's own result.
-		LastMerge *MergedChange
-		// The owner's recorded approval of the exact target and run in last_merge,
-		// returned by get_change when the change has that approval saved. This
-		// describes a past decision and grants no authorization for a new candidate or
-		// promotion.
-		LandedApproval *PromotionApproval
-		// Answers the user chose on this revision and has not confirmed, keyed by
-		// ambiguity question ID, that the revision already implements: each is one of
-		// its question's options, and is that question's draft_option when it names
-		// one, so confirm_intent accepts it as it stands. Reported on the change's
-		// latest revision: here while no proposal waits, otherwise on
-		// proposed_revision. send_team_message records them from a revise_answers
-		// context. A revision that keeps the question must still accept the answer,
-		// and carries it over unless it adds other options to the question, which the
-		// user then answers again; on an agreed revision an answer here can equal the
-		// confirmed one, when the user took back a change they had asked for. Never
-		// part of request_revision.
-		DraftAnswers map[string]string
-		// Answers the user asked the guide to implement on this revision, keyed by
-		// ambiguity question ID, that the revision does not implement yet: the user's
-		// own text, or an option other than the question's draft_option. Reported on
-		// the change's latest revision: here while no proposal waits, otherwise on
-		// proposed_revision. revise_change accepts a new revision only when it keeps
-		// each of these questions with the answer as its draft_option; they then
-		// appear in that revision's draft_answers. Never part of request_revision.
-		PendingAnswers map[string]string
-		// The revision the guide proposed beside this confirmed revision, while it
-		// waits for the user to adopt or decline it; absent otherwise. This card's own
-		// fields describe the revision in force.
-		ProposedRevision *ProposedRevision
-		// The accepted proposal's waived review. When reported is false, the Skeptic
-		// reads and reports on proposal_revision even if another proposal is waiting.
-		EarlyAgreementReview *EarlyAgreementReview
-		// The change owner's current Design updates history, available when the user
-		// reads this change with get_change.
-		DesignUpdates *DesignUpdates
+		// What Highbay could open after saving the proposal.
+		Design DesignOpening
 	}
 	// StartLiveTargetPayload defines the JSON payload for the highbay.start_live_target tool.
 	StartLiveTargetPayload = struct {
@@ -2080,6 +1781,18 @@ type (
 		// Identifier of the exact saved revision.
 		RequestRevision string
 	}
+	// AgreementChoice is a nested type used by the generated JSON contract.
+	AgreementChoice = struct {
+		// Stable key of the Decision.
+		DecisionKey string
+		// The question the choice answers.
+		Question string
+		// Label of the chosen option, or the person's own words.
+		Answer string
+		// Exact promise the Agreement authorizes. Omitted when the answer is saved
+		// without authorizing a promise, for example on an unfinished Flow.
+		Commitment *string
+	}
 	// AgreementIndependentReview is a nested type used by the generated JSON contract.
 	AgreementIndependentReview = struct {
 		// The change, revision and summary that the run checked.
@@ -2114,6 +1827,41 @@ type (
 		// user who asks for more information than the question and options give.
 		// Absent when the guide sent none.
 		Explanation *string `json:"explanation,omitempty"`
+	}
+	// ArchitectBrief is a nested type used by the generated JSON contract.
+	ArchitectBrief = struct {
+		// Server-issued identity of the change the person described.
+		ChangeID string
+		// The person's submitted words.
+		Brief string
+		// The local files submitted with the brief, in attachment order.
+		Attachments []*ArchitectBriefFile
+		// Current repository facts and the permitted next step during first-use
+		// repository setup.
+		Adoption *WorkspaceAdoption
+		// Who acts next on this brief and the exact step, derived from its pending
+		// corrections and repository setup. Available to the Architect when the brief
+		// has a next step. The Skeptic's read does not return it.
+		NextAction *BriefNextActionOutcome
+		// The repository commit and any service the owner selected for this request.
+		// For a selected plain Go program, name its package_dir as commandPackage in
+		// the service's Model container and name a free implementationPackage for the
+		// new service.
+		RepositoryScope *RepositoryScope
+		// Committed Markdown references for the Architect, using the authorized
+		// repository scope when present.
+		RepositoryDocuments *RepositoryDocumentWindow
+		// For an active separate drawing review, the exact starting gaps, the proposal
+		// to use when continuing the catalog, and the private draft folder for the
+		// Architect.
+		RepairDrawings *RepairDrawingEvidence
+		// The saved design direction, returned to the Architect after they report it.
+		Outcomes *BriefOutcomes
+		// Pass as previous_revision to record_brief_outcomes and as outcomes_revision
+		// to propose_change. It changes whenever the direction or its corrections
+		// change, and whenever the request's repository scope changes, such as a start
+		// on another commit.
+		Revision int64
 	}
 	// ArchitectBriefFile is a nested type used by the generated JSON contract.
 	ArchitectBriefFile = struct {
@@ -2765,6 +2513,120 @@ type (
 		// checking it needs judgment.
 		VerificationKind string
 	}
+	// ChangeCard is a nested type used by the generated JSON contract.
+	ChangeCard = struct {
+		// Change identifier.
+		ChangeID string
+		// Checkpoint status (needs_confirmation or confirmed).
+		Status string
+		// The change's complete feature request as this revision states it.
+		Prompt string
+		// What this revision changes and why, as revise_change recorded it. Absent on
+		// the initial proposal. Confirming or adopting keeps it. It is saved with the
+		// revision but is not part of request_revision, which covers prompt and the
+		// rest of the card's content.
+		RevisionNote *string
+		// Plain-English summary of the proposed change from propose_change or
+		// revise_change. confirm_intent does not rewrite this text; when status is
+		// confirmed, answers records the owner's resolutions for ambiguities.
+		Summary string
+		// Domain questions surfaced at CP1, retained for audit after confirmation.
+		Ambiguities []*AmbiguityQuestion
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarry
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReview
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReview
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReview
+		// Owner-confirmed answers keyed by ambiguity question ID when status is
+		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
+		// ambiguity questions). Each answer equals one of its question's declared
+		// options and takes precedence over open phrasing in summary.
+		Answers map[string]string
+		// Concrete examples mapped to evaluator checks.
+		Examples []*AcceptanceExample
+		// Existing contract invariants preserved by this change.
+		PreservedBehaviors []string
+		// Evaluated domain Stories adopted from refresh_story for this Change Card
+		// revision in declaration order; omitted when the card has no Stories.
+		// Included in request_revision.
+		Stories []*StorySummary
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
+		BasedOn []*ChangeRevision
+		// User who confirmed the Change Card.
+		ConfirmedBy *string
+		// SHA-256 digest of the canonical versioned Change Card.
+		RequestRevision string
+		// Skeptic review state for this revision: pending, running, reviewed,
+		// same_model_family, waived_while_running, or did_not_run.
+		SkepticStatus *string
+		// Findings submitted by the Skeptic for this revision or carried forward by
+		// target key.
+		SkepticFindings []*SkepticFinding
+		// Checkpoint 5 approval of this revision, present while suite_commit is still
+		// the tests' commit chosen for this revision and (when a promotion target is
+		// configured) the promotion target's current binary digests still equal
+		// artifacts on this read. It is absent before approve_merge succeeds, whenever
+		// the chosen tests' commit or the staged binary digests have changed since,
+		// and whenever a configured promotion target's staged binaries cannot be
+		// verified (see unverified_approval). It is never hashed into request_revision.
+		Approval *PromotionApproval
+		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
+		// the chosen tests' commit and promotion settings are configured, but the
+		// staged binaries could not be verified on this read. At most one of approval
+		// or unverified_approval is set. It is never saved to disk or hashed into
+		// request_revision.
+		UnverifiedApproval *UnverifiedApproval
+		// The latest landing Highbay recorded for this change, returned by get_change
+		// when available. It may name an earlier request_revision. get_build reports
+		// the open build's own result.
+		LastMerge *MergedChange
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApproval
+		// Answers the user chose on this revision and has not confirmed, keyed by
+		// ambiguity question ID, that the revision already implements: each is one of
+		// its question's options, and is that question's draft_option when it names
+		// one, so confirm_intent accepts it as it stands. Reported on the change's
+		// latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. send_team_message records them from a revise_answers
+		// context. A revision that keeps the question must still accept the answer,
+		// and carries it over unless it adds other options to the question, which the
+		// user then answers again; on an agreed revision an answer here can equal the
+		// confirmed one, when the user took back a change they had asked for. Never
+		// part of request_revision.
+		DraftAnswers map[string]string
+		// Answers the user asked the guide to implement on this revision, keyed by
+		// ambiguity question ID, that the revision does not implement yet: the user's
+		// own text, or an option other than the question's draft_option. Reported on
+		// the change's latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. revise_change accepts a new revision only when it keeps
+		// each of these questions with the answer as its draft_option; they then
+		// appear in that revision's draft_answers. Never part of request_revision.
+		PendingAnswers map[string]string
+		// The revision the guide proposed beside this confirmed revision, while it
+		// waits for the user to adopt or decline it; absent otherwise. This card's own
+		// fields describe the revision in force.
+		ProposedRevision *ProposedRevision
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReview
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdates
+	}
 	// ChangeRevision is a nested type used by the generated JSON contract.
 	ChangeRevision = struct {
 		// Identifier of the Change Card.
@@ -2782,14 +2644,6 @@ type (
 		Status string
 		// Current request_revision of the Change Card.
 		RequestRevision string
-		// The Change Card's most recently accepted verification run; absent when none
-		// was started, and absent while verification_unreadable is true.
-		LatestVerification *VerificationRunSummary
-		// True when Highbay cannot read this Change Card's latest verification or its
-		// verification history, so latest_verification is absent. Start verification
-		// again for this change to provide fresh evidence. False when the newest run
-		// reads normally or no run was started.
-		VerificationUnreadable bool
 		// The latest landing Highbay recorded for this change, if one exists. It may
 		// name an earlier request_revision. get_build reports the open build's own
 		// result.
@@ -2804,6 +2658,21 @@ type (
 		DrawingRefresh *PendingDrawingRefresh
 		// When the Change Card was last saved. It is not part of request_revision.
 		SavedAt string
+		// The latest run, absent if none was started or the latest run could not be
+		// read.
+		LatestVerification *VerificationRunSummary
+		// True when Highbay cannot read the verification history or the build records
+		// needed to check the latest run's inputs. An older run cannot replace it.
+		VerificationUnreadable bool
+	}
+	// ChangeVerification is a nested type used by the generated JSON contract.
+	ChangeVerification = struct {
+		// The latest run, absent if none was started or the latest run could not be
+		// read.
+		LatestVerification *VerificationRunSummary
+		// True when Highbay cannot read the verification history or the build records
+		// needed to check the latest run's inputs. An older run cannot replace it.
+		VerificationUnreadable bool
 	}
 	// ChooseService is a nested type used by the generated JSON contract.
 	ChooseService = struct {
@@ -3038,6 +2907,49 @@ type (
 		// What prevents review and how to restart without losing the current proposal.
 		Reason string
 	}
+	// DesignOverview is a nested type used by the generated JSON contract.
+	DesignOverview = struct {
+		// Change Card owning the selected revision, when reviewing a saved design.
+		ChangeID *string
+		// Exact saved revision to pass to read_design_detail.
+		RequestRevision *string
+		// Assigned review selected by the Skeptic for these evidence reads.
+		ReviewID *ReviewID
+		// Exact repository HEAD to pass to read_design_detail when reviewing the
+		// current design.
+		HeadCommit *RepositoryCommit
+		// Whether this is the repository design, a proposal, or an agreed design.
+		SubjectKind string
+		// Latest system design evaluation state. awaiting_start means Highbay has not
+		// run the repository's committed design because no request is started on this
+		// commit yet: before a project has its own Highbay design, Highbay runs design
+		// code only on a commit the person started a request or a migration on. The
+		// source files and documents are still returned.
+		RefreshState string
+		// Saved Skeptic review state for this revision. Running records that the
+		// Skeptic started for this review. Team availability can change before the
+		// report arrives.
+		SkepticStatus string
+		// Agreement readiness for proposals that have a current readiness verdict.
+		AgreementState *string
+		// Comparison baseline used to compute changes: none when viewing
+		// repository_head or an initial greenfield Change Card with no prior baseline;
+		// base_commit when comparing against the Change Card's starting repository
+		// commit; confirmed_revision when comparing a waiting mid-build Proposed
+		// Revision against the agreed revision in force.
+		ComparedWith string
+		// Baseline commit when compared_with is base_commit.
+		BaseCommit *RepositoryCommit
+		// Whether the reviewed repository HEAD has a passing verification.
+		HeadVerified bool
+		// True when a failed refresh left this previously evaluated design visible.
+		Stale bool
+		// Total available entries in every evidence collection.
+		Sections []*DesignEvidenceCount
+		// First review entries, including Flow and Example coverage and affected
+		// design changes.
+		Evidence []*DesignEvidenceReference
+	}
 	// DesignSnapshot is a nested type used by the generated JSON contract.
 	DesignSnapshot = struct {
 		// File contents keyed by module-relative path, such as design/design.go or
@@ -3196,6 +3108,11 @@ type (
 		// Whether the resulting authored document differs from the prepared merge of
 		// the person's edit.
 		Reworded bool
+		// What the person decided about the proposal this update changed. waiting
+		// means neither agreed nor declined. agreed means the result counts toward the
+		// agreed design. declined means its answers and removals no longer count,
+		// though the version stays readable.
+		ProposalOutcome string
 	}
 	// DesignUpdateWorkApplying is a nested type used by the generated JSON contract.
 	DesignUpdateWorkApplying = struct {
@@ -3203,17 +3120,15 @@ type (
 		UpdateID string
 		// Current revision on which to prepare the result.
 		RequestRevision string
-		// How the Architect publishes this update. Design change requests, proposal
-		// refreshes and evaluated updates to a separate drawing review use
-		// refresh_design_update on the assigned source. Other updates use
-		// refresh_story first when they affect the evaluated design. With either
-		// refresh, pass its succeeded op_id to revise_change.
+		// How the Architect publishes this update. An update that needs evaluation
+		// uses refresh_design_update on the assigned source and passes its succeeded
+		// op_id to revise_change. An update that changes only the Change Card uses
+		// revise_change directly and keeps its saved design. If it adds the first
+		// Story design, it can include that draft evaluation.
 		ApplyWith string
 		// Local, private source folder. When apply_with is
 		// refresh_design_update_then_revise_change, make the requested edits in this
-		// folder and evaluate it with refresh_design_update. When apply_with is
-		// refresh_story_then_revise_change, apply the prepared input to the ordinary
-		// draft and evaluate that draft with refresh_story.
+		// folder and evaluate it with refresh_design_update.
 		InputDirectory string
 		// Local JSON file with the person's exact accepted input and the
 		// resolved_conflicts list of reviewed files and their source version selectors.
@@ -3239,8 +3154,8 @@ type (
 		Summary string
 		// When Highbay first committed the brief.
 		SubmittedAt string
-		// When the Architect first opened the brief at its current scope. Absent until
-		// that read succeeds.
+		// When the Architect first opened the request at its current scope with no
+		// step waiting on the person.
 		ArchitectReadAt *string
 		// Notification state when design was requested after a repository baseline.
 		Delivery *BriefDelivery
@@ -3275,6 +3190,15 @@ type (
 	}
 	// DropAnsweredQuestion is a nested type used by the generated JSON contract.
 	DropAnsweredQuestion = struct{}
+	// DroppedChoice is a nested type used by the generated JSON contract.
+	DroppedChoice = struct {
+		// Stable key of the Decision.
+		DecisionKey string
+		// The question the person answered earlier.
+		Question string
+		// The earlier answer, its exact promise, and the revision that recorded it.
+		Previous *RecordedCommitment
+	}
 	// EarlierAnswerReview is a nested type used by the generated JSON contract.
 	EarlierAnswerReview = struct {
 		// The question and the exact earlier answer the person can keep.
@@ -3361,6 +3285,22 @@ type (
 	FileTextContentText = string
 	// FileTextOmission is a nested type used by the generated JSON contract.
 	FileTextOmission = string
+	// GetBriefPayload is a nested type used by the generated JSON contract.
+	GetBriefPayload = struct {
+		// Server-issued change identifier from begin_change, list_changes, or a notice
+		// in the project channel.
+		ChangeID string
+	}
+	// GetChangePayload is a nested type used by the generated JSON contract.
+	GetChangePayload = struct {
+		// Change identifier.
+		ChangeID string
+	}
+	// GetVerificationPayload is a nested type used by the generated JSON contract.
+	GetVerificationPayload = struct {
+		// Verification run identifier returned by verify_change.
+		RunID string
+	}
 	// GoTestPackages is a nested type used by the generated JSON contract.
 	GoTestPackages = struct {
 		// Packages go test reported as passed, failed or skipped, including packages
@@ -3388,18 +3328,22 @@ type (
 	}
 	// LegacyCleanupState is a nested type used by the generated JSON contract.
 	LegacyCleanupState = string
+	// LiveAppID is a nested type used by the generated JSON contract.
+	LiveAppID = string
 	// LivePrompt is a nested type used by the generated JSON contract.
 	LivePrompt = struct {
+		// When this version was sent. Sending the same text again keeps this time.
+		SentAt string
+		// Whether the live target accepted this version. It is false while the update
+		// is under way and after its answer was lost: the target may use this version,
+		// or still the wording before it.
+		Confirmed bool
 		// Service key owning this prompt in a multi-service live target.
 		ServiceKey *string
 		// Registered prompt identifier.
 		PromptID string
-		// Version of the text in force, as the live target returned it.
+		// Version of the wording, as get_live_target reports it.
 		Version string
-		// When the live target first accepted the version in force. A later draft that
-		// the target answers with the same version, such as the same text sent again,
-		// keeps this time.
-		AcceptedAt string
 	}
 	// LiveServiceTarget is a nested type used by the generated JSON contract.
 	LiveServiceTarget = struct {
@@ -3414,6 +3358,9 @@ type (
 	LiveTargetEnded = struct {
 		// The commit the ended target ran.
 		CandidateCommit string
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID LiveAppID
 		// When that target became ready.
 		StartedAt string
 		// When the server observed that target ending.
@@ -3430,10 +3377,30 @@ type (
 		// What happened and what to do next.
 		Message string
 	}
+	// LiveTargetStartFailure is a nested type used by the generated JSON contract.
+	LiveTargetStartFailure = struct {
+		// The commit that did not start.
+		CandidateCommit string
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID LiveAppID
+		// When the server observed the failure.
+		FailedAt string
+		// Which step failed: prepare obtains the candidate, the accepted tests and
+		// their dependencies; build compiles them; start covers launching the program
+		// and waiting until it is ready.
+		FailedStep string
+		// What failed and what to do next. After a failed prepare or build it names
+		// the builder's own tool, so a page words those two steps itself.
+		Message string
+	}
 	// LiveTargetStarting is a nested type used by the generated JSON contract.
 	LiveTargetStarting = struct {
 		// The commit being built.
 		CandidateCommit string
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID LiveAppID
 		// When the start began.
 		Since string
 	}
@@ -3536,6 +3503,13 @@ type (
 	}
 	// OpenDecision is a nested type used by the generated JSON contract.
 	OpenDecision = struct{}
+	// OpenedDesign is a nested type used by the generated JSON contract.
+	OpenedDesign = struct {
+		// The Change Card, including any waiting proposal.
+		Card *ChangeCard
+		// The saved proposal's overview as returned by get_studio_snapshot.
+		Overview *DesignOverview
+	}
 	// OperatorEvaluatorTests is a nested type used by the generated JSON contract.
 	OperatorEvaluatorTests = struct{}
 	// OriginalBrief is a nested type used by the generated JSON contract.
@@ -4153,15 +4127,15 @@ type (
 		URL string
 		// When it became ready.
 		StartedAt string
-		// One entry per prompt whose draft it accepted, sorted by service_key and
-		// prompt_id; empty when none.
+		// One entry per prompt with a draft, sorted by service_key and prompt_id;
+		// empty when none.
 		Prompts []*LivePrompt
 		// Per-service loopback origins and discovered prompt registries for
 		// multi-service live targets.
 		Services []*LiveServiceTarget
-		// Exact target selected at start. Absent only when a stored evaluator starts a
-		// confirmed change with no open build.
-		TargetID *BuildTargetID
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID LiveAppID
 		// Dependency profile used for this start, when one was recorded.
 		Environment *string
 		// Model connection supplied when this result started.
@@ -4629,6 +4603,9 @@ type (
 		// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 		// flow-scoped binding.
 		FlowKey *string
+		// Key of the specific step within the diagnostic's Flow, when the issue
+		// belongs to that step.
+		StepKey *string
 		// Referenced element, relationship, service, decision, or @symbol key.
 		TargetKey *string
 		// Structured naming failure; present exactly when code is client_package_name.
@@ -4974,6 +4951,27 @@ type (
 	}
 	// UnobservedRepositoryCheck is a nested type used by the generated JSON contract.
 	UnobservedRepositoryCheck = struct{}
+	// UnopenedBrief is a nested type used by the generated JSON contract.
+	UnopenedBrief = struct {
+		// Revision of the saved request.
+		Revision int64
+		// Arguments to call get_brief with the saved change_id.
+		GetBrief *GetBriefPayload
+	}
+	// UnopenedCard is a nested type used by the generated JSON contract.
+	UnopenedCard = struct {
+		// The request_revision Highbay saved.
+		RequestRevision string
+		// Arguments to call get_change without saving again.
+		GetChange *GetChangePayload
+	}
+	// UnopenedDesign is a nested type used by the generated JSON contract.
+	UnopenedDesign = struct {
+		// The Change Card, including any waiting proposal.
+		Card *ChangeCard
+		// Arguments to call get_studio_snapshot for the saved proposal's overview.
+		GetStudioSnapshot *ChangeRevision
+	}
 	// UnreadableWorkspaceChange is a nested type used by the generated JSON contract.
 	UnreadableWorkspaceChange = struct {
 		// Identifier of the owner's matching brief, when it can be established.
@@ -5039,6 +5037,9 @@ type (
 		InputsCurrent bool
 		// When the server accepted the verification run.
 		AcceptedAt string
+		// Arguments to call get_verification for this run. Present only if the run
+		// failed or did not finish and the agent can inspect it.
+		GetVerification *GetVerificationPayload
 		// The recorded stage of a running verification. The scenario total becomes
 		// known after the suite declares it. In a run summary or attempt, this field
 		// is present exactly when state is running.
@@ -5194,6 +5195,9 @@ type (
 		InputsCurrent bool
 		// When the server accepted the verification run.
 		AcceptedAt string
+		// Arguments to call get_verification for this run. Present only if the run
+		// failed or did not finish and the agent can inspect it.
+		GetVerification *GetVerificationPayload
 		// The recorded stage of a running verification. The scenario total becomes
 		// known after the suite declares it. In a run summary or attempt, this field
 		// is present exactly when state is running.

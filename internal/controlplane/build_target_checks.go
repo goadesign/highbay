@@ -207,7 +207,7 @@ func (build buildFile) mergeForRun(run verifyrun.Run) *buildMerge {
 		if target.ID != merge.TargetID {
 			continue
 		}
-		if !checksAgainReportMatches(req, run.State) {
+		if !passedAsAccepted(req, run.State) {
 			break
 		}
 		if req.Plan.Tests == verify.TestsWritten && target.BaseCommit == req.Plan.BaseCommit {

@@ -39,6 +39,7 @@ import (
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/testbrowser"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 type (
@@ -152,6 +153,9 @@ type (
 		ApproveGated          bool                   `json:"approve_gated"`
 		ApprovedAndPassed     bool                   `json:"approved_and_passed"`
 		CandidateCommit       string                 `json:"candidate_commit"`
+		RetentionSeconds      float64                `json:"retention_seconds"`
+		KeptRepairFolder      string                 `json:"kept_repair_folder"`
+		KeptRepairBranch      string                 `json:"kept_repair_branch"`
 		Violations            []violation            `json:"violations"`
 		Responsive            []responsiveWidthFacts `json:"responsive"`
 	}
@@ -1288,6 +1292,8 @@ func checkViewsSessionInBrowser(t *testing.T) {
 	target := proposeChange(t, origin, guide, "refunds")
 	confirmBody, err := genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
 		ChangeID: target.ChangeID, RequestRevision: target.RequestRevision, Answers: map[string]string{}, Examples: target.Examples,
+		ReviewedPredecessors: target.BasedOn,
+		ReviewedChoices:      []*genhighbay.AgreementChoice{}, ReviewedRemovals: []*genhighbay.DroppedChoice{},
 	})
 	require.NoError(t, err)
 	invoices := proposeChange(t, origin, guide, "invoices")
@@ -1499,7 +1505,7 @@ func proposeChange(t *testing.T, origin, credential, subject string) *genhighbay
 	require.Equal(t, http.StatusCreated, begun.StatusCode)
 	briefBody, err := io.ReadAll(begun.Body)
 	require.NoError(t, err)
-	brief, err := genhighbay.DecodeBegunChange(briefBody)
+	brief, err := testchange.OpenedRequest(genhighbay.DecodeBegunChange(briefBody))
 	require.NoError(t, err)
 	require.NoError(t, begun.Body.Close())
 	payload := map[string]any{
@@ -1526,7 +1532,7 @@ func proposeChange(t *testing.T, origin, credential, subject string) *genhighbay
 	require.NoError(t, err)
 	require.NoError(t, resp.Body.Close())
 	require.Equal(t, http.StatusOK, resp.StatusCode, "proposing %s: %s", brief.ChangeID, answer)
-	card, err := genhighbay.DecodeChangeCard(answer)
+	card, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(answer))
 	require.NoError(t, err)
 	return card
 }
@@ -1546,10 +1552,10 @@ func proposeAnsweredChange(t *testing.T, vp *viewsProject, subject string) *genh
 	guide := controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: owner, CallerID: "guide", Kind: controlplane.CallerGuide})
 	user := controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: owner, CallerID: "user-1", Kind: controlplane.CallerUser})
 	prompt := "Route " + subject + " to a manager."
-	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: prompt})
+	brief, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: prompt}))
 	require.NoError(t, err)
 	draftOption := "To the forklift bay"
-	card, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+	card, err := testchange.OpenedDesignCard(cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 		ChangeID: brief.ChangeID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary: prompt,
@@ -1570,7 +1576,7 @@ func proposeAnsweredChange(t *testing.T, vp *viewsProject, subject string) *genh
 			}},
 			PreservedBehaviors: []string{},
 		},
-	})
+	}))
 	require.NoError(t, err)
 	require.Len(t, card.Ambiguities, 2)
 	_, err = cp.SendTeamMessage(user, &genhighbay.SendTeamMessagePayload{
@@ -1598,8 +1604,9 @@ func readChange(t *testing.T, origin, credential, id string) *genhighbay.ChangeC
 	require.NoError(t, err)
 	require.NoError(t, resp.Body.Close())
 	require.Equal(t, http.StatusOK, resp.StatusCode, "reading %s: %s", id, answer)
-	card, err := genhighbay.DecodeChangeCard(answer)
+	cardDetail, err := genhighbay.DecodeChangeDetail(answer)
 	require.NoError(t, err)
+	card := cardDetail.Card
 	return card
 }
 

@@ -4,8 +4,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,15 +19,16 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
-	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
 // TestStudioThreeServiceJourney has the Guide revise the proposed receipt after
 // a user decision, then verifies one public request through three real service
-// binaries and merges the checked implementation and accepted tests. Coding
-// agent calls, Chorus and the terminal host are scripted.
+// binaries, tries the assembled candidate without a model, and merges the
+// checked implementation and accepted tests. Coding agent calls, Chorus and
+// the terminal host are scripted.
 func TestStudioThreeServiceJourney(t *testing.T) {
 	j := newWholeJourney(t)
 	design := j.studioJourneySeed(t)
@@ -100,8 +103,8 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		},
 	})
 	require.NoError(t, err)
-	card, err := genhighbay.DecodeChangeCard(
-		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "propose_change", args))
+	card, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(
+		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "propose_change", args)))
 	require.NoError(t, err)
 	j.reviewStudioJourney(t, card.RequestRevision)
 	ctx = stepContext(t, journeyQuickWait)
@@ -137,22 +140,27 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	require.True(t, ok, "the Guide took the waiting answer")
 	require.Equal(t, queued.UpdateID, work.UpdateID)
 	require.Equal(t, revision, work.RequestRevision)
-	input, err := os.OpenRoot(work.InputDirectory)
-	require.NoError(t, err)
-	files, readErr := designversion.ReadDraft(work.InputDirectory, input, "design")
-	require.NoError(t, input.Close())
-	require.NoError(t, readErr)
-	for name, content := range files {
-		writeJourneyFile(t, filepath.Join(draft.DraftFolder, name), content)
-	}
+	require.Equal(t, "refresh_design_update_then_revise_change", work.ApplyWith)
 
-	story := filepath.Join(draft.DraftFolder, "design/stories/routing.go")
+	story := filepath.Join(work.InputDirectory, "design/stories/routing.go")
 	replaceOnce(t, story, `DraftOption("Routed")`, `Option("Routed", func() {
 		Commitment("The receipt says the request was routed.")
 		NoStructuralChange()
 	})`)
 	replaceOnce(t, story, "tracked/queued/recorded", "routed/queued/recorded")
-	refresh = trustedSuiteRefresh(t, stepContext(t, journeyStepWait), j.guide)
+	refreshArgs, err := genhighbaytools.MarshalRefreshDesignUpdatePayload(&genhighbaytools.RefreshDesignUpdatePayload{
+		ChangeID: change, UpdateID: work.UpdateID, RequestRevision: work.RequestRevision,
+	})
+	require.NoError(t, err)
+	refreshCtx := stepContext(t, journeyStepWait)
+	for {
+		refresh, err = genhighbay.DecodeStoryRefresh(trustedSuiteCall(t, refreshCtx, j.guide, "refresh_design_update", refreshArgs))
+		require.NoError(t, err)
+		if refresh.State != "running" {
+			break
+		}
+	}
+	require.Equal(t, "succeeded", refresh.State, "%+v", refresh.Diagnostic)
 	args, err = genhighbay.EncodeReviseChangePayload(&genhighbay.ReviseChangePayload{
 		ChangeID: change, RequestRevision: revision,
 		Prompt:           "Route support tickets to a queue and return a receipt starting with routed.",
@@ -168,13 +176,14 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		},
 	})
 	require.NoError(t, err)
-	revised, err := genhighbay.DecodeChangeCard(
-		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "revise_change", args))
+	revised, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(
+		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "revise_change", args)))
 	require.NoError(t, err)
 	require.NotEqual(t, revision, revised.RequestRevision)
 	// Reopen the person's saved answer before agreeing to the design it produced.
-	saved, err := j.user.GetChange(stepContext(t, journeyQuickWait), &genhighbay.GetChangePayload{ChangeID: change})
+	savedDetail, err := j.user.GetChange(stepContext(t, journeyQuickWait), &genhighbay.GetChangePayload{ChangeID: change})
 	require.NoError(t, err)
+	saved := savedDetail.Card
 	require.NotNil(t, saved.DesignUpdates)
 	require.Len(t, saved.DesignUpdates.Items, 1)
 	update := saved.DesignUpdates.Items[0]
@@ -207,6 +216,8 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	j.reviewStudioJourney(t, revised.RequestRevision)
 	confirmed, err := j.user.ConfirmIntent(stepContext(t, journeyQuickWait), &genhighbay.ConfirmIntentPayload{
 		ChangeID: change, RequestRevision: revised.RequestRevision,
+		ReviewedPredecessors: modeled.Agreement.Review.Predecessors,
+		ReviewedChoices:      modeled.Agreement.Review.Choices, ReviewedRemovals: modeled.Agreement.Review.Removals,
 		Answers: map[string]string{}, Examples: []*genhighbay.AcceptanceExample{},
 	})
 	require.NoError(t, err)
@@ -417,6 +428,7 @@ func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, sc
 	// The user-facing report omits per-scenario artifacts. The durable run
 	// keeps the binary digests returned by the supervised evaluator.
 	studioJourneyArtifacts(t, filepath.Join(j.state.Dir, "reports"), completed.Report.ReportDigest)
+	j.tryStudioJourneyLive(t, review)
 
 	mergeContext := stepContext(t, journeyStepWait)
 	comparison, err := j.user.PrepareMergeReview(mergeContext, &genhighbay.PrepareMergeReviewPayload{RunID: run.RunID})
@@ -435,6 +447,60 @@ func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, sc
 	}
 	assert.Contains(t, readJourneyFile(t, filepath.Join(j.dir, "eval/acceptance/hooks.go")), "routed/queued/recorded")
 	assert.Empty(t, runTestGit(t, j.dir, "status", "--porcelain", "--untracked-files=all"))
+}
+
+// tryStudioJourneyLive starts the accepted suite through the Builder tool and
+// sends a ticket to the running candidate. That app is the one the check ran,
+// so the user stops it from the check's result as Try it live does, with the
+// changed prompt wording that page listed.
+func (j *wholeJourney) tryStudioJourneyLive(t *testing.T, checked *genhighbay.VerificationReviewResult) {
+	t.Helper()
+	candidate := checked.CandidateCommit
+	args, err := genhighbay.EncodeStartLiveTargetPayload(&genhighbay.StartLiveTargetPayload{
+		ChangeID: j.changeID, CandidateCommit: candidate,
+	})
+	require.NoError(t, err)
+	started, err := genhighbay.DecodeLiveTargetRecord(trustedSuiteCall(t,
+		stepContext(t, journeyOwnerWait), j.builder, "start_live_target", args))
+	require.NoError(t, err)
+	assert.Equal(t, candidate, started.CandidateCommit)
+
+	status, err := j.user.GetLiveTarget(stepContext(t, journeyQuickWait))
+	require.NoError(t, err)
+	running, ok := status.LiveTarget.AsRunning()
+	require.True(t, ok)
+	require.NotNil(t, running.ActiveModel)
+	assert.Equal(t, genhighbay.ModelEndpointKindNone, running.ActiveModel.Connection.Kind())
+	assert.Equal(t, candidate, running.CandidateCommit)
+	require.Empty(t, running.Prompts, "these services have no prompts to reword")
+	assert.Equal(t, checked.AppID, running.AppID, "the Builder started what the check ran")
+
+	var intakeURL string
+	for _, service := range running.Services {
+		if service.ServiceKey == "intake" {
+			intakeURL = service.URL
+			break
+		}
+	}
+	require.NotEmpty(t, intakeURL)
+	req, err := http.NewRequestWithContext(stepContext(t, journeyQuickWait), http.MethodPost, intakeURL+"/tickets", nil)
+	require.NoError(t, err)
+	res, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, res.Body.Close()) }()
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	var receipt string
+	require.NoError(t, json.NewDecoder(res.Body).Decode(&receipt))
+	assert.Equal(t, "routed/queued/recorded", receipt)
+
+	stopped, err := j.user.StopResult(stepContext(t, journeyOwnerWait), &genhighbay.StopResultPayload{
+		AppID: checked.AppID, DiscardPrompts: []*genhighbay.PromptVersion{},
+	})
+	require.NoError(t, err)
+	assert.True(t, stopped.Stopped)
+	status, err = j.user.GetLiveTarget(stepContext(t, journeyQuickWait))
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, status.LiveTarget.Kind())
 }
 
 // studioJourneyArtifacts checks that the saved evaluator output names each

@@ -185,6 +185,11 @@
   background: var(--success-soft);
 }
 
+.answer-receipt[data-declined="true"] .answer-receipt-mark {
+  color: var(--muted);
+  background: var(--surface-2);
+}
+
 .answer-receipt-mark > .icon {
   inline-size: 12px;
   block-size: 12px;
@@ -221,6 +226,7 @@
 
 .answer-receipt-result[data-outcome] {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   min-block-size: calc(44px + 2 * var(--s3) + 1px);
@@ -303,7 +309,8 @@
   padding-block: var(--s2);
 }
 
-.answer-receipt-result[data-outcome="applied"] > strong::before {
+.answer-receipt-result[data-outcome="applied"] > strong::before,
+.answer-receipt-result[data-outcome="declined"] > strong::before {
   content: "";
   display: inline-block;
   inline-size: 8px;
@@ -311,6 +318,14 @@
   border-radius: 50%;
   margin-inline-end: var(--s2);
   background: var(--success);
+}
+
+.answer-receipt-result[data-outcome="declined"] > strong {
+  color: var(--muted);
+}
+
+.answer-receipt-result[data-outcome="declined"] > strong::before {
+  background: var(--muted);
 }
 
 .answer-receipt-result p {

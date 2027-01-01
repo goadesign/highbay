@@ -288,7 +288,7 @@ func startErrorDetail(t *testing.T, log string, held ...modelsettings.Settings) 
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "executor.log"), []byte(log), 0o600))
 	p := &LiveProcess{dir: dir, settings: held}
-	return p.startError("summary", nil).Detail
+	return p.startError(LiveStepStart, "summary", nil).Detail
 }
 
 // assertNoPiece fails when text holds any eight bytes of a value after its

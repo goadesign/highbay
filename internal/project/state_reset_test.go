@@ -399,6 +399,36 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 	}
 }
 
+// TestResetRefusesUncommittedRetainedRepair protects an edit in a kept repair
+// even when the edit was saved after the Reset preview.
+func TestResetRefusesUncommittedRetainedRepair(t *testing.T) {
+	root := physicalTempDir(t)
+	require.NoError(t, os.Chmod(root, 0o700))
+	workspace := resetTestRepository(t, filepath.Join(physicalTempDir(t), "workspace"))
+	state := initializedState(t, root, workspace)
+	require.NoError(t, os.MkdirAll(state.CardsDir(), 0o700))
+	checkout := filepath.Join(state.CardsDir(), ".highbay-test-repair-"+strings.Repeat("a", 32))
+	resetTestGit(t, workspace, "worktree", "add", "--quiet", "-b", "highbay/fix-a", checkout, "HEAD")
+	plan, err := state.InspectReset(t.Context())
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, plan.Close()) })
+	require.Contains(t, plan.Scope.Checkouts, checkout)
+
+	file := filepath.Join(checkout, "service.txt")
+	const edit = "unfinished repair edit\n"
+	require.NoError(t, os.WriteFile(file, []byte(edit), 0o600))
+	lock, err := state.Reopen(t.Context(), state.Record.ID)
+	require.NoError(t, err)
+	err = state.Reset(t.Context(), lock, plan)
+	require.NoError(t, lock.Close())
+	require.ErrorContains(t, err, "the checkout "+checkout+" has uncommitted or untracked files")
+	contents, err := os.ReadFile(file)
+	require.NoError(t, err)
+	assert.Equal(t, edit, string(contents))
+	assert.FileExists(t, filepath.Join(state.Dir, "project.json"))
+	assert.Contains(t, resetTestGit(t, workspace, "worktree", "list"), checkout)
+}
+
 // TestResetStopsAtACheckoutThatChangesDuringRemoval runs Git behind a
 // wrapper that acts while Reset removes the first of two checkouts: it saves
 // an ignored file in the second, or fails a removal. Reset stops there,

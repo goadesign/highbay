@@ -16,7 +16,7 @@ import { SupportInfo } from "./features/project/support-info";
 import { ReloadDraftDialog, UpdateBanner, type UpdateProgress } from "./features/project/update-view";
 import { ProjectChannel } from "./features/agents/project-channel";
 import { QuickMessagePopover, type DeliveryStartAction } from "./features/agents/quick-message";
-import { ModelsView } from "./features/agents/models-view";
+import { ModelsView, RestartRoleDialog } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import {
   ArrivalToast, Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray,
@@ -411,6 +411,16 @@ export function WorkspaceOverlays({
       {proposalArrival === undefined ? null : <ProposalArrivalFocus proposalArrival={proposalArrival}
         workspace={workspace} selected={selected} />}
       <PauseBuildDialog build={buildToPause} availability={buildAvailability} onClose={onClosePauseBuild} />
+      <RestartRoleDialog
+        pending={agents.state.pendingRestart ?? undefined}
+        label={agents.state.pendingRestart === null ? "" : formatSenderName(
+          agents.state.pendingRestart.role.role, agents.state.pendingRestart.role.service_key,
+          serviceTitles, singleServiceKey,
+        )}
+        availability={actionAvailability}
+        onConfirm={() => agents.confirmRestart()}
+        onCancel={() => agents.cancelRestart()}
+      />
       {evidence?.kind === "output" ? (
         <BaselineOutputPane
           key={adoption.evidenceVersion}
@@ -590,6 +600,8 @@ export function WorkspaceOverlays({
           pendingAction={agentsState.pendingModelAction}
           restartingHandle={agentsState.restartingHandle}
           restartFailure={agentsState.restartFailure?.source === "models" ? agentsState.restartFailure : null}
+          restartModelKept={agentsState.restartModelKept}
+          unconfirmedLaunch={agents.unconfirmedLaunch}
           refreshing={agentsState.refreshingOptions}
           working={agentsState.pendingModelAction !== null || agentsState.restartRole}
           availability={actionAvailability}

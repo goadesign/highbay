@@ -48,8 +48,6 @@ type savedDesignUpdate struct {
 type checkedDesignUpdate struct {
 	// Assignment is the state used to prepare the result.
 	Assignment savedDesignUpdate
-	// Refresh proves that a change request was evaluated from its assigned source.
-	Refresh *assignedStoryRefreshWitness
 	// Result describes the evaluated revision once it is saved.
 	Result genhighbay.DesignUpdateStateBranchApplied
 }
@@ -615,11 +613,12 @@ func designUpdateForRevision(record storedChangeCard, p *genhighbay.ReviseChange
 	if p.DesignUpdateID == nil || first.Item.UpdateID != *p.DesignUpdateID || first.AppliedFrom != p.RequestRevision {
 		return nil, genhighbay.MakeConflict(errors.New("finish the assigned Design update on its current revision before replacing the proposal"))
 	}
-	if p.StoryRefreshOpID == nil && designUpdateNeedsStoryRefresh(record, *first) {
-		if withdrawableDesignRequest(first.Item.Input) || record.latest().madeFrom.reviewedProjectCommit() != "" {
-			return nil, genhighbay.MakeUnprocessable(errors.New("call refresh_design_update on the assigned source before proposing the result"))
-		}
-		return nil, genhighbay.MakeUnprocessable(errors.New("run refresh_story against the update's completed draft before proposing the result"))
+	needsRefresh := designUpdateNeedsStoryRefresh(record, *first)
+	if needsRefresh && p.StoryRefreshOpID == nil {
+		return nil, genhighbay.MakeUnprocessable(errors.New("call refresh_design_update on the assigned source before proposing the result"))
+	}
+	if !needsRefresh && p.StoryRefreshOpID != nil && record.latest().designCommit != "" {
+		return nil, genhighbay.MakeUnprocessable(errors.New("this assignment updates only the Change Card; call revise_change without story_refresh_op_id to keep its saved design"))
 	}
 	return first, nil
 }

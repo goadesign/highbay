@@ -3,7 +3,10 @@
 package controlplane
 
 import (
+	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,7 +20,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/genpublish"
 	"github.com/goadesign/highbay/internal/testmodule"
+	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
@@ -121,24 +127,129 @@ func TestWrittenLiveStartNeedsAModelBeforeLaunching(t *testing.T) {
 	_, err = cp.StartLiveTarget(asCaller("alice@example.com", CallerBuilder), &genhighbay.StartLiveTargetPayload{
 		ChangeID: "chg", CandidateCommit: repo.candidate,
 	})
-	assert.Equal(t, "live_target_unavailable", goaErrorName(err))
-	assert.ErrorContains(t, err, "model")
-	assert.ErrorContains(t, err, "run Highbay from a shell with")
-	assert.ErrorContains(t, err, "POST /cp1/model (configure_model)")
+	assert.Equal(t, "live_model_required", goaErrorName(err))
+	assert.EqualError(t, err, msgLiveModelRequired)
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, cp.liveTargetState().Kind(),
+		"a start refused before it was accepted is not shown as a failed start")
 	dirs, err := verifyrun.LeftoverLiveDirs(cp.liveRoot)
 	require.NoError(t, err)
 	assert.Empty(t, dirs)
 	assert.Nil(t, boundTargetForTest(cp))
 }
 
-// TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel observes the first
-// plan read before changing the accepted tests and model while liveMu is held.
-// The queued start must reread both when it can finally accept the launch.
-func TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel(t *testing.T) {
+// TestWrittenLiveStartWithoutAModel uses the accepted evaluator's declaration
+// and checks the launched target over loopback with no model configured.
+func TestWrittenLiveStartWithoutAModel(t *testing.T) {
+	t.Parallel()
 	self, err := os.Executable()
 	require.NoError(t, err)
 	root := realTempDir(t)
 	repo := newLayoutRepo(t, filepath.Join(root, "repo"))
+	withoutModel := commitLiveModelRequirement(t, repo, designeval.SuiteModelGatewayNone, "")
+	cp := newBuildControlPlane(t, Options{
+		BuildCacheDir: testmodule.CompilerCache(t),
+		WorkspaceDir:  repo.workspace,
+		RunsDir:       filepath.Join(root, "runs"),
+		WrittenTestRuns: &WrittenTestRuns{
+			ReportDir: filepath.Join(root, "reports"),
+			Command:   []string{"/bin/sh", "-c", "exit 0", "sh"},
+			Timeout:   time.Minute,
+		},
+		Live: &LiveConfig{Command: []string{self}, Env: append(os.Environ(), liveTargetModeEnv+"=serve")},
+	})
+	card := buildableChange(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, card)
+	builder := asCaller("alice@example.com", CallerBuilder)
+	payload := &genhighbay.StartLiveTargetPayload{ChangeID: "chg", CandidateCommit: repo.candidate}
+	acceptTests(t, cp, "chg", withoutModel)
+	started, err := cp.StartLiveTarget(builder, payload)
+	require.NoError(t, err)
+	status, model := getWithToken(t, started.URL+"/model", "")
+	assert.Equal(t, http.StatusOK, status)
+	assert.Empty(t, model, "the suite received no model gateway")
+
+	stopped, err := cp.StopLiveTarget(builder, &genhighbay.StopLiveTargetPayload{CandidateCommit: repo.candidate})
+	require.NoError(t, err)
+	assert.True(t, stopped.Stopped)
+	assert.Nil(t, boundTargetForTest(cp))
+	dirs, err := verifyrun.LeftoverLiveDirs(cp.liveRoot)
+	require.NoError(t, err)
+	assert.Empty(t, dirs)
+}
+
+// TestAcceptedLiveModelDeclaration checks that only matching generated output
+// in the selected commit can supply model requirements.
+func TestAcceptedLiveModelDeclaration(t *testing.T) {
+	t.Parallel()
+	root := filepath.Join(realTempDir(t), "repo")
+	repo := newLayoutRepo(t, root)
+	withModel := commitLiveModelRequirement(t, repo, designeval.SuiteModelGatewayRequired, "")
+	stale := commitLiveModelRequirement(t, repo, designeval.SuiteModelGatewayNone, strings.Repeat("0", 64))
+	large := commitLiveModelRequirement(t, repo, designeval.SuiteModelGatewayNone, strings.Repeat("0", maxSuiteLiveDeclarationBytes))
+	plan := verify.Plan{
+		Tests: verify.TestsWritten, SuiteRepo: root, SuiteModule: "services/shop/eval",
+		SuiteCommand: "./gen/cmd/shop-evals", SuiteCommit: withModel,
+	}
+	use, err := liveModelUseForPlan(t.Context(), plan)
+	require.NoError(t, err)
+	assert.Equal(t, liveModelRequired, use)
+	for _, tc := range []struct{ commit, message string }{
+		{stale, "not a matching generator output"},
+		{large, "the declaration exceeds its size limit"},
+	} {
+		plan.SuiteCommit = tc.commit
+		use, err := liveModelUseForPlan(t.Context(), plan)
+		assert.Equal(t, liveModelRequired, use)
+		assert.Equal(t, "live_target_unavailable", goaErrorName(err))
+		assert.ErrorContains(t, err, tc.message)
+	}
+}
+
+// commitLiveModelRequirement publishes the test suite's exact command and
+// model requirement to the otherwise unchanged layout fixture.
+func commitLiveModelRequirement(t *testing.T, repo layoutRepo, requirement designeval.SuiteModelGateway, digest string) string {
+	t.Helper()
+	const command = "gen/cmd/shop-evals/main.go"
+	const declaration = "gen/cmd/shop-evals/highbay-live.json"
+	evalDir := filepath.Join(repo.workspace, "eval")
+	program, err := os.ReadFile(filepath.Join(evalDir, command))
+	require.NoError(t, err)
+	if digest == "" {
+		digest = fmt.Sprintf("%x", sha256.Sum256(program))
+	}
+	metadata, err := json.Marshal(designeval.SuiteLiveLaunch{ModelGateway: requirement, CommandSHA256: digest})
+	require.NoError(t, err)
+	root, err := os.OpenRoot(evalDir)
+	require.NoError(t, err)
+	_, err = genpublish.Publish(t.Context(), root, map[string][]byte{
+		command: program, declaration: append(metadata, '\n'),
+	})
+	assert.NoError(t, root.Close())
+	require.NoError(t, err)
+	gitForLayoutTest(t, evalDir, "add", "--", declaration, genpublish.OutputsPath)
+	gitForLayoutTest(t, evalDir, "commit", "-qm", "Record the fixture's live model requirement")
+	return strings.TrimSpace(gitForLayoutTest(t, evalDir, "rev-parse", "HEAD"))
+}
+
+// TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel observes the first
+// plan read before changing the accepted tests and model while liveMu is held.
+// The queued start must reread both when it can finally accept the launch.
+func TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel(t *testing.T) {
+	for _, requirement := range []designeval.SuiteModelGateway{
+		designeval.SuiteModelGatewayRequired, designeval.SuiteModelGatewayNone,
+	} {
+		t.Run(string(requirement), func(t *testing.T) { checkQueuedLiveStart(t, requirement) })
+	}
+}
+
+// checkQueuedLiveStart observes the exact program and gateway that reached
+// the live suite after the queued request acquired the launch lock.
+func checkQueuedLiveStart(t *testing.T, requirement designeval.SuiteModelGateway) {
+	self, err := os.Executable()
+	require.NoError(t, err)
+	root := realTempDir(t)
+	repo := newLayoutRepo(t, filepath.Join(root, "repo"))
+	updatedSuite := commitLiveModelRequirement(t, repo, requirement, "")
 	cp := newBuildControlPlane(t, Options{BuildCacheDir: testmodule.CompilerCache(t),
 		WorkspaceDir: repo.workspace,
 		RunsDir:      filepath.Join(root, "runs"),
@@ -182,8 +293,10 @@ func TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel(t *testing.T) {
 		err    error
 	}
 	started := make(chan result, 1)
+	startCtx, cancel := context.WithTimeout(builder, 90*time.Second)
+	defer cancel()
 	go func() {
-		target, err := cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{
+		target, err := cp.StartLiveTarget(startCtx, &genhighbay.StartLiveTargetPayload{
 			ChangeID: "chg", CandidateCommit: repo.candidate,
 		})
 		started <- result{target: target, err: err}
@@ -192,7 +305,7 @@ func TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel(t *testing.T) {
 		_, err := os.Stat(marker)
 		return err == nil
 	}, 5*time.Second, 10*time.Millisecond, "the queued caller has selected the earlier accepted tests")
-	acceptTests(t, cp, "chg", repo.candidate)
+	acceptTests(t, cp, "chg", updatedSuite)
 	secondGateway := "127.0.0.1:9191"
 	_, err = cp.ConfigureModel(user, &genhighbay.ConfigureModelPayload{GatewayAddr: &secondGateway})
 	require.NoError(t, err)
@@ -202,7 +315,7 @@ func TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel(t *testing.T) {
 	select {
 	case launched = <-started:
 		require.NoError(t, launched.err)
-	case <-time.After(30 * time.Second):
+	case <-startCtx.Done():
 		t.Fatal("the queued start did not finish after releasing liveMu")
 	}
 	dirs, err := verifyrun.LeftoverLiveDirs(cp.liveRoot)
@@ -210,10 +323,14 @@ func TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel(t *testing.T) {
 	require.Len(t, dirs, 1)
 	var live verifyrun.LiveRequest
 	readJSONFile(t, filepath.Join(dirs[0], "live.json"), &live)
-	assert.Equal(t, repo.candidate, live.Plan.SuiteCommit, "the plan captured before waiting is not launched")
+	assert.Equal(t, updatedSuite, live.Plan.SuiteCommit, "the plan captured before waiting is not launched")
 	status, body := getWithToken(t, launched.target.URL+"/model", "")
 	assert.Equal(t, http.StatusOK, status)
-	assert.Equal(t, secondGateway, body, "the same accepted launch captures the current model choice")
+	wantGateway := secondGateway
+	if requirement == designeval.SuiteModelGatewayNone {
+		wantGateway = ""
+	}
+	assert.Equal(t, wantGateway, body, "the launch uses the selected suite's requirement and the current model")
 
 	owned := boundTargetForTest(cp)
 	running := readRunning(t, cp)
@@ -236,7 +353,7 @@ func TestAQueuedLiveStartUsesTheCurrentAcceptedTestsAndModel(t *testing.T) {
 				ChangeID: "chg", CandidateCommit: repo.candidate,
 			})
 			assert.Equal(t, "tests_not_accepted", goaErrorName(err))
-			assert.ErrorContains(t, err, "their state is "+transition.state)
+			assert.ErrorContains(t, err, "The tests of this build are not accepted ("+transition.state+").")
 			assert.Same(t, owned, boundTargetForTest(cp), "leaving Accepted does not stop an existing target")
 			assert.Equal(t, running, readRunning(t, cp))
 		})
@@ -358,8 +475,9 @@ func TestEndedLiveTargetRetainsOnlyItsPublicObservation(t *testing.T) {
 			LiveTarget map[string]any `json:"live_target"`
 		}
 		require.NoError(t, json.Unmarshal([]byte(body), &result))
-		assert.Len(t, result.LiveTarget, 5, "state plus exactly the four public observation fields")
+		assert.Len(t, result.LiveTarget, 6, "state plus exactly the five public observation fields")
 		assert.Equal(t, "ended", result.LiveTarget["state"])
+		assert.Equal(t, string(running.AppID), result.LiveTarget["app_id"], "the notice names the app that ran")
 		for _, private := range []string{started.URL, key, "A private prompt draft.", fakePromptID, sentinelKey, sentinelToken, sentinelURL, sentinelURLCred, header, "sentinel-ended-header-a71b"} {
 			assert.NotContains(t, body, private)
 		}
@@ -438,7 +556,8 @@ func TestEndedPublicationNeverLooksLikeNoTarget(t *testing.T) {
 }
 
 // TestAcceptedReplacementDoesNotReviveTheOlderEnd verifies an accepted new
-// attempt owns its failure, even when the executor cannot be launched.
+// attempt owns its failure, even when the executor cannot be launched, and that
+// the failure is gone once a later start is accepted.
 func TestAcceptedReplacementDoesNotReviveTheOlderEnd(t *testing.T) {
 	t.Parallel()
 	cp, _ := newLiveControlPlane(t, "serve")
@@ -453,15 +572,31 @@ func TestAcceptedReplacementDoesNotReviveTheOlderEnd(t *testing.T) {
 	require.Eventually(t, func() bool { return cp.liveTargetState().Kind() == genhighbay.LiveTargetLifecycleKindEnded },
 		30*time.Second, 20*time.Millisecond)
 	cp.liveMu.Lock()
+	working := cp.liveCommand
 	cp.liveCommand = []string{filepath.Join(t.TempDir(), "missing-executor")}
 	cp.liveMu.Unlock()
 	_, err = cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{
 		ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("b", 40),
 	})
 	assert.Equal(t, "live_target_failed", goaErrorName(err))
-	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, cp.liveTargetState().Kind(), "an older end cannot describe the new failed launch")
+	failed, ok := cp.liveTargetState().AsStartFailed()
+	require.True(t, ok, "an older end cannot describe the new failed launch")
+	assert.Equal(t, strings.Repeat("b", 40), failed.CandidateCommit)
+	assert.Equal(t, err.Error(), failed.Message)
 	_, err = draft(builder, cp, fakePromptID, "After a refused launch.")
 	assert.Equal(t, "no_live_target", goaErrorName(err))
+
+	cp.liveMu.Lock()
+	cp.liveCommand = working
+	cp.liveMu.Unlock()
+	_, err = cp.StartLiveTarget(builder, &genhighbay.StartLiveTargetPayload{
+		ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("b", 40),
+	})
+	require.NoError(t, err)
+	_, err = cp.StopLiveTarget(builder, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("b", 40)})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNone, cp.liveTargetState().Kind(),
+		"a failed start that a later start replaced never returns")
 }
 
 // TestLiveWithoutVerificationKeepsItsUnavailableRefusal covers an embedding

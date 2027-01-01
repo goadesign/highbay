@@ -57,7 +57,7 @@ var _ = Service("orders", func() {
 	require.NoError(t, err)
 	next := *record.card
 	next.RequestRevision, err = computeCanonicalRevisionWithEvidence(
-		&next, record.owner, record.designCommit, record.designDeps, record.stories, nil,
+		&next, record.owner, record.designCommit, record.designDeps, record.stories, nil, nil,
 		record.dependencyReview, record.architectureReview.revisionIdentity(record.baselineCommit), record.madeFrom,
 	)
 	require.NoError(t, err)

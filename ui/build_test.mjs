@@ -26,6 +26,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const requirePageTestDependency = createRequire(import.meta.url);
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
 const openDecisionAssessment = { standing: { kind: "open" } };
+const emptyAgreementReview = { predecessors: [], answers: [], examples: [], choices: [], removals: [] };
 const noFindingFiles = { type: "none", value: {} };
 const refusal = {
   name: "replay_conflict",
@@ -548,15 +549,16 @@ test("while an earlier check waits for its stop to be confirmed, a request whose
   assert.equal(composer().submitVariant, "secondary", "the confirmation card leads the page");
   assert.equal(composer().startNotice, undefined);
   await submit();
-  assert.deepEqual([composer().message, page.controller.requestSendStatus().unsettled],
-    ["Highbay couldn’t accept this request: Try the request again.", false], "a refusal is settled and gives its reason");
+  assert.deepEqual([composer().message, composer().messageTone, page.controller.requestSendStatus().unsettled],
+    ["Highbay couldn’t accept this request: Try the request again.", "error", false], "a refusal has the tone of an error");
   host.request = async (operation, payload) => {
     calls.push({ operation, payload });
     return { ok: false, kind: "server", status: 503, message: "Highbay is unavailable." };
   };
   await submit();
   assert.deepEqual([composer().message, page.controller.requestSendStatus().unsettled],
-    ["Highbay is unavailable.", true], "a lost reply keeps its own message and leaves the request unsettled");
+    ["Highbay didn’t get a reply. Your request may already be saved.", true],
+    "a lost reply explains that the request may have been saved");
   assert.equal(calls.at(-1).operation, "start_repository_brief");
   assert.equal(calls.at(-1).payload.commit, adoption.repository.commit);
   assert.equal(calls.at(-1).payload.progress, "save");
@@ -576,6 +578,8 @@ test("while an earlier check waits for its stop to be confirmed, a request whose
   assert.equal(calls.length, sentBeforeCheck + 1, "checking the lost submission sends one request and no second start");
   assert.equal(calls.at(-1).operation, "recover_brief_submission");
   assert.equal(calls.at(-1).payload.submission_key, lostKey, "the check looks up the lost submission by its own key");
+  assert.deepEqual([composer().message, page.controller.requestSendStatus().unsettled],
+    ["Still couldn’t check whether this request was saved.", true], "a failed check keeps the draft recoverable");
   const announced = [];
   Object.assign(host, {
     announceStatus: (text) => announced.push(text),
@@ -925,6 +929,11 @@ test("a Start or Architect notice stays pending until the page has reread what i
       ["Highbay couldn’t confirm the Architect notice."]],
     ["Start after the checkout moved", "s-moved", start,
       serverReply(409, "conflict", "the checkout moved"), true, "the checkout moved", []],
+    ["a lost Start reply rereads the saved request", "s-lost", start,
+      { ok: false, kind: "network", status: 0, message: "No reply" }, true, undefined, []],
+    ["a lost Start reply and unavailable reread", "s-reread-failed", start,
+      { ok: false, kind: "network", status: 0, message: "No reply" }, false,
+      "Highbay couldn’t check whether the saved request started. Check the current request before trying again.", []],
     ["refused Start", "s-refused", start,
       serverReply(422, "unprocessable", "The workspace cannot start this check."), undefined,
       "The workspace cannot start this check.", []],
@@ -1480,7 +1489,7 @@ test("dismissed notices are an array of enum values in types and results", () =>
   const overview = {
     version: "version", activity: [], designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [], ready_proposals: [],
     ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [],
-    checkable_merges: [], working_copy_updates: [],
+    checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
   };
   const snapshot = { team: "team", channel: "#team", roles: [], recent_messages: [], saved_choices: {},
     max_parallel_builders: 4, chorus_status: "connected" };
@@ -1691,6 +1700,8 @@ test("a build opens only when the workspace can show all exact agreements", asyn
   const refused = admissionNotice(request, { body: { name: "working_copy_busy" }, message: "Build is busy" });
   assert.equal(refused.externalBranchRecovery, undefined);
   assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, latest, refused).retry, request);
+  assert.equal(designBuildRecovery({ ready_agreements: [] }, latest, refused).retry, request,
+    "a refused Build can retry the saved agreements before Work lists them");
   assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, earlier, refused).retry, undefined);
   assert.equal(designBuildRecovery({ ready_agreements: [base, earlier, latest] }, latest, refused).retry, undefined);
   assert.equal(designBuildRecovery({ ready_agreements: [], open_build: open(accepted) }, latest, refused), undefined);
@@ -1714,7 +1725,15 @@ test("a build opens only when the workspace can show all exact agreements", asyn
     message: "Reload this page before sending changes.",
     body: { name: "ui_build_changed", message: "Reload this page before sending changes." },
   };
-  const currentConfirm = { change_id: "latest", request_revision: "latest-saved", summary: "Latest", base_commit: "a".repeat(40) };
+  const currentConfirm = {
+    change_id: "latest", request_revision: "latest-saved", reviewed_predecessors: [],
+    reviewed_choices: [], reviewed_removals: [], answers: {}, examples: [],
+  };
+  const earlierConfirm = {
+    ...currentConfirm, ...earlier,
+    reviewed_choices: [{ decision_key: "channel", question: "Where should the summary go?", answer: "Email" }],
+  };
+  const pending = [{ confirmation: earlierConfirm, title: "Earlier work" }];
   const singleReload = await confirmBuildAgreements(
     async (op) => {
       assert.equal(op, "confirm_intent");
@@ -1726,41 +1745,51 @@ test("a build opens only when the workspace can show all exact agreements", asyn
     "zero-save confirm_intent reload signals reload without duplicate alert text");
 
   let confirmCalls = 0;
+  const agreedEarlier = { ...earlier, request_revision: "earlier-agreed" };
   const partialReload = await confirmBuildAgreements(
     async (op, payload) => {
-      if (op === "get_change") {
-        return {
-          ok: true,
-          result: {
-            change_id: payload.change_id, summary: "Earlier", prompt: "Earlier", status: "needs_confirmation",
-            request_revision: earlier.request_revision,
-          },
-        };
-      }
-      if (op === "get_studio_snapshot") {
-        return { ok: true, result: { base_commit: "a".repeat(40), repository_document_commit: "a".repeat(40) } };
-      }
-      assert.equal(op, "confirm_intent");
+      assert.equal(op, "confirm_intent", "the group makes no extra read after the click");
       confirmCalls += 1;
-      if (confirmCalls === 1) return { ok: true, result: earlier };
+      if (confirmCalls === 1) {
+        assert.deepEqual(structuredClone(payload), earlierConfirm, "send the earlier proposal as reviewed");
+        return { ok: true, result: agreedEarlier };
+      }
+      assert.deepEqual(structuredClone(payload.reviewed_predecessors), [agreedEarlier],
+        "the dependent confirmation uses the exact earlier Agreement that just saved");
       return reloadFailure;
     },
-    currentConfirm, [], [earlier], () => true,
+    { ...currentConfirm, reviewed_predecessors: [earlier] }, [], pending, () => true,
   );
-  assert.deepEqual(structuredClone(partialReload), { message: "Highbay saved your agreement on earlier requests." },
+  const earlierReceipt = { ...agreedEarlier, proposal: earlier, title: "Earlier work" };
+  assert.deepEqual(structuredClone(partialReload), {
+    message: "This tab could not agree to the remaining requests.", savedEarlier: [earlierReceipt],
+  },
     "partial-save reload keeps the truthful earlier-save note without repeating Reload");
+
+  const olderRef = { ...earlier, request_revision: "another-version" };
+  const lostReply = await confirmBuildAgreements(
+    async (op, payload) => {
+      assert.equal(op, "confirm_intent");
+      if (payload.change_id === earlier.change_id) return { ok: true, result: agreedEarlier };
+      assert.deepEqual(structuredClone(payload.reviewed_predecessors), [olderRef],
+        "a different proposal for the same request cannot be replaced by the one that just saved");
+      return { ok: false, kind: "network", status: 0, message: "No reply" };
+    },
+    { ...currentConfirm, reviewed_predecessors: [olderRef] }, [], pending, () => true,
+  );
+  assert.deepEqual(structuredClone(lostReply), {
+    message: "Highbay couldn’t confirm whether it saved this agreement. Check the latest design before continuing.",
+    savedEarlier: [earlierReceipt],
+  }, "a known earlier save and a lost later reply have different outcomes");
 
   const comparisonMessage = "Highbay couldn’t read the dependency comparison. Try again to review this proposal.";
   const comparisonFailure = await confirmBuildAgreements(
     async (op, payload) => {
-      if (op === "get_change") {
-        return { ok: true, result: { ...earlier, summary: "Earlier work", status: "needs_confirmation" } };
-      }
       assert.equal(op, "confirm_intent");
       assert.equal(payload.change_id, earlier.change_id, "the later Agreement is never sent after the failed read");
       return { ok: false, kind: "server", status: 503, message: comparisonMessage, body: { name: "unavailable" } };
     },
-    currentConfirm, [], [earlier], () => true,
+    currentConfirm, [], pending, () => true,
   );
   assert.deepEqual(structuredClone(comparisonFailure), {
     message: comparisonMessage, earlier: { ...earlier, title: "Earlier work" },
@@ -1773,6 +1802,76 @@ test("a build opens only when the workspace can show all exact agreements", asyn
   assert.equal(designBuildRecovery({ ready_agreements: [earlier, latest] }, latest, reloadAdmission).retry, undefined);
 });
 
+test("Agreement needs the proposal revision and answers shown when the button was drawn", async () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-agreement-review.ts")],
+    bundle: true, platform: "node", format: "cjs", write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams });
+  const { createProposalAgreement } = module.exports;
+  const subject = { change_id: "notice", request_revision: "same-revision" };
+  const proposal = (answer, includeLink, revision = subject.request_revision) => ({
+    brief: { change_id: subject.change_id },
+    design: {
+      revision: { ...subject, request_revision: revision, summary: "Send a notice" },
+      snapshot: {
+        subject_kind: "proposal", based_on: [],
+        agreement: { review: { ...emptyAgreementReview, answers: [{
+          question_id: "include-link", question: "Include a link?", answer: includeLink,
+        }], choices: [{
+          decision_key: "channel", question: "How should we send the notice?", answer,
+        }] } },
+      },
+    },
+  });
+  const page = { visit: 1, address: { kind: "change", id: subject.change_id }, selected: proposal("Email", "Yes") };
+  const submissions = [];
+  const controller = createProposalAgreement({
+    request: async (operation, payload) => {
+      assert.equal(operation, "confirm_intent");
+      submissions.push(structuredClone(payload));
+      return { ok: true, result: { ...subject, request_revision: "agreed" } };
+    },
+    current: () => page, canStart: () => true, start: () => ({ active: () => true }),
+    finish() {}, navigate() {}, showError() {}, render() {}, refresh: async () => true,
+  });
+  controller.observe(page.selected, page.address);
+  const pressOldAgreement = () => controller.agree({}, undefined, [], subject);
+
+  page.selected = proposal("Email", "No");
+  await pressOldAgreement();
+  assert.deepEqual(submissions, [], "a changed brief answer also requires another review");
+  assert.equal(controller.action().changes[0].before.answers[0].answer, "Yes");
+  assert.equal(controller.action().changes[0].after.answers[0].answer, "No");
+
+  page.selected = proposal("Text", "No");
+  await pressOldAgreement();
+  assert.deepEqual(submissions, [], "an updated background snapshot cannot supply consent");
+  const changes = controller.action();
+  assert.equal(changes.phase, "review");
+  assert.equal(changes.changes[0].before.choices[0].answer, "Email");
+  assert.equal(changes.changes[0].after.choices[0].answer, "Text");
+
+  changes.act();
+  assert.equal(controller.action().phase, "shown");
+  assert.deepEqual(submissions, [], "Show updated choices does not send Agreement");
+  await pressOldAgreement();
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].reviewed_choices[0].answer, "Text");
+  assert.deepEqual(submissions[0].answers, { "include-link": "No" });
+
+  const nextSubject = { ...subject, request_revision: "new-revision" };
+  page.selected = proposal("Letter", "Yes", nextSubject.request_revision);
+  controller.observe(page.selected, page.address);
+  await pressOldAgreement();
+  assert.equal(submissions.length, 1, "the old button cannot agree to a new revision before it renders");
+  await controller.agree({}, undefined, [], nextSubject);
+  assert.equal(submissions.length, 2);
+  assert.equal(submissions[1].request_revision, nextSubject.request_revision);
+  assert.equal(submissions[1].reviewed_choices[0].answer, "Letter");
+});
+
 test("Activity keeps the Tester's recovery after acceptance tests are submitted", () => {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, "src/workspace-stage-activity.ts")],
@@ -1783,7 +1882,7 @@ test("Activity keeps the Tester's recovery after acceptance tests are submitted"
   const { selectStageActivity } = module.exports;
   const role = {
     role: "test_writer", handle: "tester", assignment: "active", active_change_id: "change",
-    state: "needs_you", attention: "question", has_terminal: true, terminal_managed: true, availability: "running",
+    state: "needs_you", attention: "question", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const target = {
     target: { id: "build", agreements: [{ change_id: "change" }] },
@@ -1831,7 +1930,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
   const diagnostics = "Server diagnostic.";
   const result = {
     read_submitted_brief: {},
-    get_change: { change_id: change.id, request_revision: change.proposal.revision },
+    get_change: { card: { change_id: change.id, request_revision: change.proposal.revision } },
     get_build: {
       build: {
         state: "started", target_progress: build.target_progress,
@@ -1887,12 +1986,12 @@ test("workspace reads explain known recovery failures and preserve other errors"
   });
   await t.test("design read failure keeps what the requested revision builds on", async () => {
     const basedOn = [{ change_id: "earlier", request_revision: "earlier-1" }];
-    const card = { ...result.get_change, based_on: basedOn };
+    const card = { ...result.get_change.card, based_on: basedOn };
     // Goa encodes an error the service did not name as a fault (500).
     let body = { name: "fault", id: "a1", message: diagnostics, fault: true, temporary: false, timeout: false };
     const failing = async (op) => op === "get_studio_snapshot"
       ? { ok: false, kind: "server", status: body.fault ? 500 : 400, message: diagnostics, body }
-      : { ok: true, result: op === "get_change" ? card : result[op] };
+      : { ok: true, result: op === "get_change" ? { card } : result[op] };
     const designRead = (address, latest) => readSelectedChange(address, latest, null, signal, failing,
       { editingProposal: () => false, observeUpdates: () => {} });
     const current = await designRead(change, { unreadable: [], designing: [] });
@@ -1926,7 +2025,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const listed = { designing: [], agreement_summaries: [{ ...agreement, summary: "Email a pickup code" }],
       ready_proposals: [], merged: [], unreadable: [] };
     const basedOn = [
-      { change_id: "lookup", request_revision: "lookup@1", state: { kind: "proposal" } },
+      { change_id: "lookup", request_revision: "lookup@1", state: { kind: "proposal", summary: "Lookup", review: emptyAgreementReview } },
       { change_id: "pickup", request_revision: "pickup@1", state: { kind: "agreed", agreed_revision: "pickup@2" } },
     ];
     const agreed = { change_id: "pickup", request_revision: "pickup@2", status: "confirmed", based_on: [] };
@@ -1946,7 +2045,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
       assert.equal(title, "Email a pickup code", name);
       const requested = [];
       const reading = async (op, payload) => {
-        if (op === "get_change") return { ok: true, result: card };
+        if (op === "get_change") return { ok: true, result: { card } };
         if (op !== "get_studio_snapshot") return { ok: true, result: {} };
         requested.push(payload.request_revision);
         return { ok: true, result: { request_revision: payload.request_revision, based_on: [], agreed_predecessors: [] } };
@@ -1996,7 +2095,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const newer = { change_id: "refunds", brief: "Cap refunds", actions: { start: false, plan: false, notice: "none" } };
     const older = { change_id: "refunds", brief: "Cap refunds", actions: { start: false, plan: false, notice: "continue" } };
     const card = { change_id: "refunds", request_revision: "refunds@2", status: "needs_confirmation", based_on: [] };
-    const reading = async (op) => ({ ok: true, result: op === "read_submitted_brief" ? newer : card });
+    const reading = async (op) => ({ ok: true, result: op === "read_submitted_brief" ? newer : { card } });
     const page = { kind: "change", id: "refunds" };
     for (const [name, at, existing, shown] of [
       ["the request page shows the request its reply changed", page, { brief: older }, true],
@@ -2020,7 +2119,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const calls = [];
     const reading = async (op, payload) => {
       calls.push([op, payload]);
-      if (op === "get_change") return { ok: true, result: card };
+      if (op === "get_change") return { ok: true, result: { card } };
       if (op === "read_submitted_brief") return { ok: true, result: { change_id: "refunds" } };
       return { ok: true, result: { request_revision: payload.request_revision } };
     };
@@ -2717,7 +2816,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
     brief: sentBrief,
     team: { ...idleTeam, roles: [{
       role: "guide", handle: "guide-1", state: "starting", availability: "running",
-      attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+      attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true,
     }] },
   }));
   assert.match(startingHtml, /<h1 tabindex="-1" data-check-destination="">Your request<\/h1>/);
@@ -2726,7 +2825,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
     brief: sentBrief,
     team: { ...idleTeam, roles: [{
       role: "guide", handle: "guide-1", state: "ended", availability: "stopped",
-      attention: "none", assignment: "nothing_owed", has_terminal: false, terminal_managed: true,
+      attention: "none", assignment: "nothing_owed", has_terminal: false, managed_terminal_ids: [], terminal_managed: true,
     }] },
   }));
   assert.match(stoppedHtml, /<h1 tabindex="-1" data-check-destination="">Your request<\/h1>/);
@@ -2738,7 +2837,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
     brief: { ...sentBrief, actions: { start: false, plan: false, notice: "retry" }, delivery: undefined },
     team: { ...idleTeam, roles: [{
       role: "guide", handle: "guide-1", state: "waiting", availability: "running",
-      attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+      attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true,
     }] },
   }));
   assert.match(waitingHtml, /<h1 tabindex="-1" data-check-destination="">Your request<\/h1>/);
@@ -2812,7 +2911,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
   const earlyRead = { ...sentBrief, architect_read_at: sentBrief.submitted_at, outcomes: earlyDirection };
   const runningArchitect = { ...idleTeam, roles: [{
     role: "guide", handle: "guide-1", state: "waiting", availability: "running",
-    attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+    attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true,
   }] };
   for (const architectReadAt of [earlyRead.architect_read_at, undefined]) {
     const resumeHtml = renderToStaticMarkup(React.createElement(BriefView, {
@@ -3546,7 +3645,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
   const emptyOverview = {
     version: "version", activity: [], designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [],
     ready_proposals: [], ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
-    waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], team: idleTeam,
+    waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [], team: idleTeam,
   };
   for (const inFeatureBrief of [false, true]) {
     for (const [state, verdict, badge, evidence, primary] of [
@@ -3638,7 +3737,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
-      checkable_merges: [], working_copy_updates: [],
+      checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     disconnected: false,
     actionAvailability: "available",
@@ -3703,7 +3802,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
     adoption: {
       state: {
         baseline: { pending: null, error: null },
-        repair: { pending: null, error: null },
+        repair: { pending: null, error: null }, discarded: { pending: null, error: null },
         confirmedRepairKey: null,
         cleanup: { pending: null, error: null },
         confirmedCleanupKey: null,
@@ -3713,6 +3812,8 @@ test("Discover views derive manual actions strictly from server brief.actions an
       },
       checkChangeFor: () => undefined,
       checkNotice: () => null,
+      discardNotice: () => null,
+      focusRepairTarget: noop,
       runBaseline: noop,
       openOutput: noop,
       closeEvidence: noop,
@@ -3722,7 +3823,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
       loadMoreOutput: noop,
       startTestRepair: noop,
       approveTestRepair: noop,
-      discardTestRepair: noop,
+      discardTestRepair: noop, reopenDiscardedRepair: noop,
       setRepairConfirmed: noop,
       startLegacyCleanup: noop,
       skipLegacyCleanup: noop,
@@ -4295,6 +4396,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   );
   assert.match(unconfirmedHtml, /<button[^>]*disabled=""[^>]*>Approve and merge fix<\/button>/,
     "Approve must stay disabled until the owner checks deliberate confirmation");
+  assert.match(unconfirmedHtml, /into <code>main<\/code> · \d+ changed files?/,
+    "the destination branch and changed-file count sit beside Approve and merge fix");
 
   const manyChangedTests = Array.from({ length: 2_000 }, (_, index) => ({
     path: `internal/example${index}/status_test.go`, change: "modified", category: "test",
@@ -5276,7 +5379,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       state: "working",
       attention: "none",
       assignment: "unread",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
     new AbortController().signal,
@@ -7927,7 +8030,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       preparing_agreements: [],
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
-      checkable_merges: [], working_copy_updates: [],
+      checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
       agreement_summaries: [],
       merged: [],
       waiting: [],
@@ -8188,7 +8291,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       preparing_agreements: [],
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
-      checkable_merges: [], working_copy_updates: [],
+      checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
       agreement_summaries: [],
       merged: [],
       waiting: [],
@@ -9519,7 +9622,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
           },
         },
       }));
-    const readyProposalHtml = renderMovedStage({ revision: "rev-1" }, { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } });
+    const readyProposalHtml = renderMovedStage({ revision: "rev-1" }, { skeptic_status: "reviewed", agreement: { review: emptyAgreementReview, state: "ready", blockers: [] } });
     const visibleReadyHtml = readyProposalHtml.replace(/<dialog[\s\S]*?<\/dialog>/g, "");
     assert.match(visibleReadyHtml, new RegExp(`This proposal is based on commit <code title="${startCommit}">${startShort}<\\/code>`));
     assert.match(visibleReadyHtml, /data-variant="secondary"[^>]*>(?:<[^>]+>)*Allow current commit/);
@@ -9530,7 +9633,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     // (never Agree and build) and explains why building waits.
     const gatedFirstUseHtml = renderMovedStage(
       { revision: "rev-1" },
-      { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } },
+      { skeptic_status: "reviewed", agreement: { review: emptyAgreementReview, state: "ready", blockers: [] } },
       { adoption: { ...firstUseOnMigration, next_action: "fix_tests" } },
     ).replace(/<dialog[\s\S]*?<\/dialog>/g, "");
     assert.match(gatedFirstUseHtml, /Agree to design/);
@@ -9538,7 +9641,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.match(gatedFirstUseHtml, new RegExp(`Saves your agreement\\. Starting a build waits until the project checks pass on commit ${migrationShort}\\.`));
     const startedStageHtml = renderMovedStage(
       { revision: "rev-1" },
-      { skeptic_status: "reviewed", agreement: { state: "ready", blockers: [] } },
+      { skeptic_status: "reviewed", agreement: { review: emptyAgreementReview, state: "ready", blockers: [] } },
       {},
       { brief: startedOnCurrentBrief },
     );
@@ -9555,7 +9658,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     assert.doesNotMatch(supersededStageHtml, /This proposal is based on commit/,
       "newerProposal hides commit-basis card so ProposalVersionNotice is not duplicated");
     const blockedProposalHtml = renderMovedStage({ revision: "rev-1" }, {
-      agreement: { state: "blocked", blockers: [{ kind: "pending_design_updates", message: "Update pending" }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "pending_design_updates", message: "Update pending" }] },
     });
     assert.match(blockedProposalHtml, new RegExp(`This proposal is based on commit <code title="${startCommit}">${startShort}<\\/code>`));
     assert.match(blockedProposalHtml, /data-variant="primary"[^>]*>(?:<[^>]+>)*Allow current commit/);
@@ -9894,7 +9997,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       state: "working",
       attention: "none",
       assignment: "unread",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
     new AbortController().signal,
@@ -10654,7 +10757,7 @@ test("Set aside asks one fixed question about the request it names once, and an 
     const { SetAsideDialog } = bundleChannelModule("src/features/build/set-aside-dialog.tsx", new Map(), runtime);
     const title = "Refunds up to $50 are instant.";
     const gone = "This option is no longer available";
-    const unsure = "The change may still go through. Before trying again, check in Work whether this request is in the build or under Set aside.";
+    const unsure = "The change may still go through. Before trying again, check in Work whether this request is still in the build.";
     const confirmed = [];
     const included = (fields = {}) => ({ kind: "included", id: "chg-refunds@2", title, targetID: "target-1",
       endsBuild: true, hasDependentChanges: false, confirm: () => confirmed.push("set aside"), ...fields });
@@ -10727,6 +10830,14 @@ test("Set aside asks one fixed question about the request it names once, and an 
     ["No confirmation received", unsure, true, ["Close"], false, "build-set-aside-close", 0]);
     await show(offered, { kind: "unconfirmed" });
     assert.deepEqual(buttons(), ["Close"], "a read that still offers the request never offers Set aside again here");
+    // A request outside the build may come from Waiting requests or from
+    // Preparing the next build, so only its destination is named.
+    const waiting = { kind: "waiting", id: "chg-refunds@2", title, holdsApproval: false, blocksOrder: true, confirm() {} };
+    await React.act(() => root.render(React.createElement(SetAsideDialog, {
+      selection: waiting, outcome: { kind: "unconfirmed" }, rows: [row(waiting)], availability: "available", home: "Work", onClose() {},
+    })));
+    assert.deepEqual([alert(), buttons()],
+      ["The change may still go through. Before trying again, check in Work whether this request is under Set aside.", ["Close"]]);
 
     // A refusal shows the server's reason here. Set aside is offered again
     // only while a read after the reply still offers it.
@@ -10775,8 +10886,8 @@ test("Set aside notices share one card that lists them on request and keeps focu
     const settled = (id, place = "set_aside") => ({ id, title: id, from: "build", place, kind: "set_aside", build: "stays_open" });
     const refused = (id) => ({ id, title: id, from: "build", place: undefined, kind: "refused", message: "The build changed." });
     const dismissed = [];
-    const render = (notices) => React.act(() => root.render(React.createElement(SetAsideNotices, {
-      notices, home: "Work", onHome: false, onNavigate() {}, onDismiss: (id) => dismissed.push(id),
+    const render = (notices, onHome = false) => React.act(() => root.render(React.createElement(SetAsideNotices, {
+      notices, home: "Work", onHome, onNavigate() {}, onDismiss: (id) => dismissed.push(id),
     })));
     const card = () => doc.querySelector(".set-aside-notice");
     const controls = () => Array.from(card().querySelectorAll("a, button"), (control) => control.textContent.trim());
@@ -10793,7 +10904,6 @@ test("Set aside notices share one card that lists them on request and keeps focu
     // aside, where the latest read since the reply lists the request, or that
     // no read since the reply succeeded.
     const lost = (place, from = "build") => ({ id: "Lost", title: "Lost", from, place, kind: "unconfirmed" });
-    const check = (where) => ` Before trying again, check in Work whether it is ${where} or under Set aside.`;
     const texts = [];
     for (const notice of [
       settled("Refunds", "unread"),
@@ -10803,6 +10913,8 @@ test("Set aside notices share one card that lists them on request and keeps focu
       { ...settled("Refunds", undefined), from: "preparing", build: undefined },
       { ...refused("Cap"), from: "waiting", place: "unread" },
       lost("unread"),
+      lost("unread", "waiting"),
+      lost(undefined),
       lost("waiting", "waiting"),
       lost("preparing", "waiting"),
       lost(undefined, "preparing"),
@@ -10817,11 +10929,17 @@ test("Set aside notices share one card that lists them on request and keeps focu
       "“Refunds” was set aside from Waiting requests. It’s now under Preparing the next build.",
       "“Refunds” was set aside from Preparing the next build.",
       "Couldn’t set “Cap” aside from Waiting requests. The build changed.",
-      "Highbay couldn’t confirm whether “Lost” was set aside. The page hasn’t caught up yet." + check("in the build"),
+      "Highbay couldn’t confirm whether “Lost” was set aside. The page hasn’t caught up yet. Before trying again, check in Work whether it is still in the build.",
+      "Highbay couldn’t confirm whether “Lost” was set aside. The page hasn’t caught up yet. Before trying again, check in Work whether it is under Waiting requests or under Set aside.",
+      "Highbay couldn’t confirm whether “Lost” was set aside. That version is no longer in the build. Check Work for its current state.",
       "Highbay couldn’t confirm whether “Lost” was set aside. It’s now under Waiting requests.",
       "Highbay couldn’t confirm whether “Lost” was set aside. It’s now under Preparing the next build.",
-      "Highbay couldn’t confirm whether “Lost” was set aside." + check("under Preparing the next build"),
+      "Highbay couldn’t confirm whether “Lost” was set aside. That version is no longer under Preparing the next build. Check Work for its current state.",
     ], "each notice states the saved outcome, the list it left and where the request is now");
+    // On Work, the notice does not send the person to the page they are on.
+    await render([lost(undefined)], true);
+    assert.equal(card().querySelector("li > p").textContent,
+      "Highbay couldn’t confirm whether “Lost” was set aside. That version is no longer in the build.");
     await render([]);
 
     // One notice reads in full, and while the card shows the page keeps the
@@ -10987,7 +11105,7 @@ test("Check again and Validate's next steps follow the current build's latest at
       waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [{ ...refunds, summary: "Cap refunds at $500." }],
-      checkable_merges: [], working_copy_updates: [],
+      checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     };
     const titles = new Map([["chg-refunds\u0000rev-1", "Cap refunds at $500."]]);
     const lists = buildWorkspaceAgreementLists(workspace, titles, false, async () => {}, () => {});
@@ -11005,7 +11123,7 @@ test("Check again and Validate's next steps follow the current build's latest at
       verdictError: null, verdictPending: false, onSelectSetAside: noop, onCheckTargetAgain: noop,
       request: async (op) => { throw new Error(`unexpected request ${op}`); },
       onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-      adoption: { checkNotice: () => null }, agents: { state: { open: false, tab: "channel" } },
+      adoption: { checkNotice: () => null, discardNotice: () => null }, agents: { state: { open: false, tab: "channel" } },
       companion: { state: {}, trialDraftFor: () => ({ serviceKey: "", words: "", modelDraft: null }), setTrialDraft: noop },
     }));
   };
@@ -11095,7 +11213,7 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
     waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
     waiting_agreement_details: { approval_blockers: [] },
     agreement_summaries: [{ ...refunds, summary: "Refunds up to $50 are instant." }],
-    checkable_merges: [], working_copy_updates: [],
+    checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
   };
   const titles = new Map(workspace.agreement_summaries.map((item) => [changeRevisionKey(item), item.summary]));
   const missingAgreementTitle = hasMissingAgreementTitle(workspace, [refunds, cap], titles);
@@ -11142,7 +11260,8 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
     onSelectSetAside: (selection, place) => { selected = selection; selectedPlace = place; },
     request: async (op) => { throw new Error(`unexpected request ${op}`); },
     onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-    adoption: { checkNotice: () => null }, agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
+    adoption: { state: { discarded: { pending: null, error: null } }, checkNotice: () => null, discardNotice: () => null },
+    agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
     ...session,
   })));
 
@@ -11307,15 +11426,24 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     let held;
     let refusal;
     let opened;
-    const render = (availability, decisions) => React.act(async () => root.render(React.createElement(VerdictView, {
-      address: { kind: "verdict", id: "chg-1", runID: "run-2" }, result: run,
-      request: async (operation) => {
+    let listingTotal = 2;
+    let listingFails = false;
+    let heldListing;
+    let reviewSuffix = "";
+    const render = (availability, decisions, shownRun = run) => React.act(async () => root.render(React.createElement(VerdictView, {
+      address: { kind: "verdict", id: "chg-1", runID: shownRun.run_id }, result: shownRun,
+      request: async (operation, payload) => {
+        if (operation === "list_merge_review_files") {
+          await heldListing;
+          if (listingFails) return { ok: false, message: "listing refused" };
+          return { ok: true, result: { files: [], total_count: listingTotal } };
+        }
         if (operation !== "prepare_merge_review") throw new Error(`unexpected request ${operation}`);
         await held;
         if (refusal !== undefined) return { ok: false, message: refusal.message, body: refusal };
-        return { ok: true, result: { id: "review-1", destination: { branch: "main", head_commit: "1".repeat(40) } } };
+        return { ok: true, result: { id: `review-${payload?.run_id ?? "run-2"}${reviewSuffix}`, destination: { branch: "main", head_commit: "1".repeat(40) } } };
       },
-      history: { unreadable_runs: [], unreadable_holds_approval: true, current_target_id: "tgt-1", runs: [run] },
+      history: { unreadable_runs: [], unreadable_holds_approval: true, current_target_id: "tgt-1", runs: [shownRun] },
       deferredProposals: new Set(), branch: "main", branchCommit: "1".repeat(40), onNavigate: (address) => { opened = address; },
       onCheckAgain: () => sent.push("check"), onSetAside: () => sent.push("set aside"),
       offline: availability === "reconnecting", availability, pending: false, ...decisions,
@@ -11332,6 +11460,81 @@ test("a verdict's merge decisions, Check again and Set aside keep focus through 
     const setAside = window.document.querySelector('[aria-label="Set aside Add refund limit"]');
     assert.deepEqual([merge.disabled, merge.getAttribute("aria-disabled")], [false, null],
       "Approve and merge is ready once the merge comparison is read");
+    await React.act(async () => {});
+    assert.ok(window.document.querySelector(".verdict-merge-destination")?.textContent.includes("into main · 2 changed files"),
+      "the destination branch and changed-file count sit beside Approve and merge");
+
+    // The count arrives after the branch: the button keeps its place and state.
+    let releaseListing;
+    heldListing = new Promise((resolve) => { releaseListing = resolve; });
+    await render("available", current, { ...run, run_id: "run-3" });
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main",
+      "the branch shows before the count arrives");
+    const mergeRun3 = button("Approve and merge");
+    assert.deepEqual([mergeRun3.disabled, mergeRun3.getAttribute("aria-disabled")], [false, null]);
+    await React.act(async () => { releaseListing(); });
+    heldListing = undefined;
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main · 2 changed files");
+    assert.equal(button("Approve and merge"), mergeRun3, "the same button stays put when the count arrives");
+
+    // A count read that fails shows no number, never 0 files, and merging still works.
+    listingFails = true;
+    await render("available", current, { ...run, run_id: "run-4" });
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main",
+      "a failed count read shows no number");
+    assert.deepEqual([button("Approve and merge").disabled, button("Approve and merge").getAttribute("aria-disabled")], [false, null],
+      "Approve and merge still works when the count cannot be read");
+    listingFails = false;
+
+    // A new review never shows the previous review's count beside it.
+    listingTotal = 5;
+    await render("available", current, { ...run, run_id: "run-5" });
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main · 5 changed files",
+      "the count changes together with the review");
+    listingTotal = 2;
+
+    // A retry can prepare a different review for the same run and offer:
+    // the replacement never shows its predecessor's count while its own
+    // count read is pending or fails, and the offer itself is unchanged.
+    reviewSuffix = "-a";
+    listingTotal = 7;
+    await render("available", current);
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main · 7 changed files");
+    reviewSuffix = "-b";
+    listingTotal = 9;
+    let releaseBListing;
+    heldListing = new Promise((resolve) => { releaseBListing = resolve; });
+    await render("reconnecting", current);
+    await render("available", current);
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main",
+      "the replacement review shows no count while its own count read is pending");
+    assert.deepEqual([button("Approve and merge").disabled, button("Approve and merge").getAttribute("aria-disabled")], [false, null],
+      "Approve and merge is unchanged while the replacement count is pending");
+    await React.act(async () => { releaseBListing(); });
+    heldListing = undefined;
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main · 9 changed files",
+      "the replacement review shows its own count when it arrives");
+    reviewSuffix = "-c";
+    listingFails = true;
+    await render("reconnecting", current);
+    await render("available", current);
+    await React.act(async () => {});
+    assert.equal(window.document.querySelector(".verdict-merge-destination")?.textContent.trim(), "into main",
+      "the replacement review shows no count when its count read fails, never its predecessor's");
+    listingFails = false;
+    reviewSuffix = "";
+    listingTotal = 2;
+    await render("reconnecting", current);
+    await render("available", current);
+    await React.act(async () => {});
+    await render("available", current);
     await render("reconnecting", current);
     for (const control of [merge, checkAgain, setAside]) {
       control.focus();
@@ -12520,6 +12723,7 @@ test("live check contact transitions update Activity once without heartbeat chur
             agents: {
               state: { open, tab, terminal: null, agentMessageDrafts: new Map(), newMessages: false, inboxHasPost: false, activityFocusHandle: null },
               openPanel: noop, close: noop, selectTab: noop, openModels: noop, consumeActivityFocus: noop, storageChanged: noop, mergedMessages: () => [],
+              unconfirmedLaunch: () => undefined,
             },
             onNavigate: noop, channel: null, terminals: null,
           })),
@@ -12545,7 +12749,7 @@ test("live check contact transitions update Activity once without heartbeat chur
       observer.disconnect();
 
       // Stale check updates collapsed bar (without clipped detail), status region, badge, and tone without demoting rank.
-      const guide = { role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "active", has_terminal: false, terminal_managed: true, availability: "running" };
+      const guide = { role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "active", has_terminal: false, managed_terminal_ids: [], terminal_managed: true, availability: "running" };
       const teamWithGuide = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [guide], recent_messages: [] };
       const mixedWs = wsFor([{ subject: { type: "project", value: {} }, work: [...depWork[0].work, agentActivityFixture("guide-1", "working")] }], { team: teamWithGuide });
       await React.act(async () => { confirmServerContact(mixedWs, "v1"); });
@@ -12871,7 +13075,7 @@ test("silent dismissal calls dismiss_person_question without posting to Chorus a
   const target = "#team";
   const role = {
     role: "builder", handle: "builder-1", state: "waiting", attention: "none",
-    assignment: "no_work", has_terminal: true, terminal_managed: true, availability: "running",
+    assignment: "no_work", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const first = {
     id: target + ":1", seq: 1, target, sender: "highbay-1", sender_role: "service",
@@ -13216,7 +13420,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
       state: "working",
       attention: "none",
       assignment: "read",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
     {
@@ -13225,7 +13429,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
       state: "waiting",
       attention: "none",
       assignment: "read",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
   ];
@@ -13364,7 +13568,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
       state: "waiting",
       attention: "none",
       assignment: "read",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
   ];
@@ -13432,7 +13636,8 @@ test("repository writes stay pending until the workspace read settles", async ()
       const controller = createAdoptionController({
         closeReference: () => {},
         getCheckedReviews: () => ({
-          repair: { repair_id: "repair", candidate: { commit: "candidate", candidate_check: { op_id: "new-check" } } },
+          repair: { repair_id: "repair", reason: { type: "failed_baseline" },
+            candidate: { commit: "candidate", candidate_check: { op_id: "new-check" } } },
           cleanup: { cleanup_id: "cleanup", candidate: { commit: "candidate", module_check: { op_id: "new-check" } } },
         }),
         request: async () => {
@@ -13452,7 +13657,11 @@ test("repository writes stay pending until the workspace read settles", async ()
       assert.equal(first, "reading", `${action} must refresh after ${result.kind ?? "acceptance"}`);
       const acceptedDiscard = result.ok && (action === "discardTestRepair" || action === "discardLegacyCleanup");
       assert.deepEqual(discards, acceptedDiscard ? [result.result] : [], `${action}: effects, navigated ${navigates}`);
-      assert.equal(announced.length, result.ok && !navigates ? 1 : 0, `${action}: announcement, navigated ${navigates}`);
+      assert.equal(announced.length, result.ok && !acceptedDiscard && !navigates ? 1 : 0, `${action}: announcement, navigated ${navigates}`);
+      if (acceptedDiscard) {
+        const kind = action === "discardTestRepair" ? "repair" : "cleanup";
+        assert.equal(controller.discardNotice(kind)?.error, navigates ? undefined : false);
+      }
       const duplicate = controller[action](...args);
       assert.equal(writes, 1, `${action} is still disabled while reading after ${result.kind ?? "acceptance"}`);
       read.resolve(result.ok);
@@ -13477,6 +13686,36 @@ test("repository writes stay pending until the workspace read settles", async ()
   assert.equal(workspaceAfterDiscard(workspace, discardedCleanup).migration.cleanup, discardedCleanup);
   assert.equal(workspaceAfterDiscard(workspace, { ...discardedRepair, repair_id: "earlier" }), workspace);
   assert.equal(workspaceAfterDiscard(workspace, { ...discardedCleanup, cleanup_id: "earlier" }), workspace);
+
+  const kept = { id: "cleanup", kind: "legacy_cleanup", retention_id: "retained" };
+  const landed = [];
+  let response = { ...workspace, discarded_repairs: [kept] };
+  let readOutcome = true;
+  let readsForReopen = 0;
+  const lostReply = createAdoptionController({
+    getCheckedReviews: () => ({ repair: undefined, cleanup }),
+    canAct: () => true, visit: () => 0, render() {},
+    request: async () => lost, rereadAfterAction: async () => { readsForReopen++; return readOutcome; },
+    repositoryWork: { workspace: () => response, navigate: (target) => landed.push(target) },
+  });
+  await lostReply.discardLegacyCleanup("cleanup");
+  assert.equal(lostReply.discardNotice("cleanup").error, false, "a visible retained row proves the discard");
+  await lostReply.reopenDiscardedRepair(kept);
+  assert.equal(lostReply.state.discarded.error.retentionID, kept.retention_id);
+  assert.equal(lostReply.state.discarded.error.unconfirmed, true, "a retained row cannot prove reopen");
+  readOutcome = false;
+  const check = lostReply.checkReopenedRepair(kept);
+  assert.equal(lostReply.state.discarded.pending, kept.retention_id);
+  await Promise.all([check, lostReply.checkReopenedRepair(kept)]);
+  assert.equal(readsForReopen, 3, "a pending Check again reads once");
+  assert.equal(lostReply.state.discarded.pending, null);
+  assert.match(lostReply.state.discarded.error.message, /couldn’t check whether this copy reopened/);
+  readOutcome = true;
+  response = { ...workspace, discarded_repairs: [], migration: { cleanup: { ...cleanup, reopened_from: kept.retention_id } } };
+  await lostReply.checkReopenedRepair(kept);
+  assert.equal(landed.length, 1);
+  assert.equal(landed[0].kind, "project");
+  assert.equal(lostReply.state.discarded.error, null, "the exact reopened attempt settles the lost reply");
 
   // A late request and a late read each belong to the old browser session.
   for (const resetDuringRead of [false, true]) {
@@ -14039,6 +14278,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     export { ContractsView } from "./src/features/inspect/contracts-view.tsx";
     export { agreementBlockerPersonText } from "./src/domain/roles.ts";
     export { AnswerReceipt, receiptChoiceSelected } from "./src/features/proposal/answer-receipt.tsx";
+    export { followProposal } from "./src/workspace-route.ts";
     export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
     export { WorkspaceDesignTab } from "./src/workspace-design-tab.tsx";
     export { workspaceURL } from "./src/domain/journey.ts";
@@ -14116,7 +14356,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   };
   vm.runInNewContext(built.outputFiles[0].text, sandbox);
   const {
-    DesignDiagram, TerminalPane, ProposalView, ContractsView, AnswerReceipt, receiptChoiceSelected, nextUnansweredDecisionKey, agreementBlockerPersonText,
+    DesignDiagram, TerminalPane, ProposalView, ContractsView, AnswerReceipt, receiptChoiceSelected, followProposal, nextUnansweredDecisionKey, agreementBlockerPersonText,
     WorkspaceStageBody, createAdoptionController, computeCenteredZoomLayout, computeDiagramFit, createReviewOpenState,
     React, renderToStaticMarkup,
   } = module.exports;
@@ -14225,7 +14465,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
       state: "working",
       attention: "none",
       assignment: "read",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
     changes: [],
@@ -14253,7 +14493,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
       state: "ended",
       attention: "none",
       assignment: "read",
-      has_terminal: false,
+      has_terminal: false, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
     changes: [],
@@ -14292,7 +14532,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     defects_to_recheck: [],
     skeptic_status: "pending",
     skeptic_findings: [],
-    agreement: { state: "blocked", blockers: [{ kind: "decision", target_key: "q1", message: "Answer q1" }] },
+    agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "decision", target_key: "q1", message: "Answer q1" }] },
     areas: [],
     decisions: [
       { key: "q1", prompt: "First question?", assessment: openDecisionAssessment, architect_view: "Why 1", options: [{ label: "Yes", no_structural_change: true, in_draft: true }] },
@@ -14353,7 +14593,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     snapshot: {
       ...proposalSnapshot,
       refresh_state: "running",
-      agreement: { state: "blocked", blockers: [{ kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" }] },
     },
     questionsToAnswer: new Set(),
   }));
@@ -14369,7 +14609,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     snapshot: {
       ...proposalSnapshot,
       refresh_state: "failed",
-      agreement: { state: "blocked", blockers: [{ kind: "evaluation_failed", message: "system design evaluation failed: compile error in design/refunds.go" }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "evaluation_failed", message: "system design evaluation failed: compile error in design/refunds.go" }] },
     },
     questionsToAnswer: new Set(),
   }));
@@ -14384,7 +14624,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     ...proposalBaseProps,
     snapshot: {
       ...proposalSnapshot,
-      agreement: { state: "blocked", blockers: [{ kind: "existing_program", message: programMessage }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "existing_program", message: programMessage }] },
     },
     agreement: { ...proposalBaseProps.agreement, blocker: { message: programMessage } },
     questionsToAnswer: new Set(),
@@ -14428,7 +14668,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
       refresh_state: row.refresh_state, stale: false,
       service_contracts: [], pulse_streams: [], pulse_pools: [],
       design_docs: { files: [], source_files: {}, markdown_files: {}, service_docs: {} },
-      agreement: { state: "blocked", blockers: [row.blocker] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [row.blocker] },
     };
     const rowProposalHtml = renderToStaticMarkup(React.createElement(ProposalView, {
       ...proposalBaseProps, snapshot: rowSnapshot, questionsToAnswer: new Set(),
@@ -14571,7 +14811,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     ...proposalBaseProps,
     snapshot: {
       ...proposalSnapshot,
-      agreement: { state: "blocked", blockers: [
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [
         { kind: "decision", target_key: "q1", message: "First answer required" },
         { kind: "decision", target_key: "q2", message: "Second answer required" },
       ] },
@@ -14644,9 +14884,36 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     "opening an answer hides only its own Change action");
   const appliedWithoutLinks = renderToStaticMarkup(React.createElement(AnswerReceipt, {
     ...failedReceipt, choices: failedChoices,
-    update: { ...failedReceipt.update, status: { state: "applied", request_revision: "rev-2", changes: [] } },
+    update: { ...failedReceipt.update, status: { state: "applied", proposal_outcome: "waiting", request_revision: "rev-2", changes: [], reworded: false } },
   }));
   assert.match(appliedWithoutLinks, /data-outcome="applied"><strong role="status">Applied<\/strong><\/div>/);
+  const declinedReceiptUpdate = {
+    ...failedReceipt.update,
+    status: {
+      state: "applied",
+      proposal_outcome: "declined",
+      request_revision: "rev-declined",
+      changes: [{ kind: "flow", parent_key: "", key: "ship", title: "Ship an order" }],
+      reworded: false,
+    },
+  };
+  for (const compact of [false, true]) {
+    const html = renderToStaticMarkup(React.createElement(AnswerReceipt, {
+      ...failedReceipt, choices: failedChoices, compact, update: declinedReceiptUpdate,
+    }));
+    assert.match(html, /data-declined="true"/, `declined receipt (compact=${compact}) marks section declined`);
+    assert.match(html, /data-outcome="declined"><strong role="status">Proposal declined<\/strong>/);
+    assert.doesNotMatch(html, /data-outcome="applied"/);
+    assert.match(html, /View 1 change/, "declined receipt keeps links to inspect changes");
+  }
+  const followedOldTab = followProposal(
+    { kind: "change", id: "chg-1", proposal: { revision: "rev-declined", decision: "q-old", receipt: { kind: "update", updateID: "update-1" } } },
+    { request_revision: "rev-current", ambiguities: [] },
+    { decisions: [], flows: [], design_docs: { files: [] } },
+  );
+  assert.deepEqual(structuredClone(followedOldTab), {
+    kind: "change", id: "chg-1", proposal: { revision: "rev-current", receipt: { kind: "update", updateID: "update-1" } },
+  }, "followProposal keeps an old tab's receipt query when returning to a newer version");
   const savedChoice = { seen_revision: "rev-1", choice: { type: "selected_option", value: "Yes" } };
   const nextChoice = { type: "selected_option", value: "No" };
   assert.equal(receiptChoiceSelected(savedChoice.choice, undefined, savedChoice), true);
@@ -15093,7 +15360,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     state: "working",
     attention: "none",
     assignment: "active",
-    has_terminal: true,
+    has_terminal: true, managed_terminal_ids: [],
     terminal_managed: true, availability: "running",
     channel_read_seq: 4,
     progress: {
@@ -15127,7 +15394,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // 2. The read position confirms delivery. Live project work is a separate fact.
   const working = conv.messageDeliveryStatus([userMsg1, userMsg2], [{
-    ...baseRole, channel_read_seq: 6, has_terminal: false, terminal_managed: false, availability: "connected",
+    ...baseRole, channel_read_seq: 6, has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "connected",
   }], "#team");
   assert.equal(working?.phase, "working");
   assert.equal(working?.readByAgent, true);
@@ -15148,7 +15415,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const guidePermissionAttention = new Map([[baseRole.handle, "permission"]]);
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "starting", channel_read_seq: 4 }], "#team")?.phase, "waking");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{
-    ...baseRole, availability: "unknown", state: "starting", has_terminal: false, channel_read_seq: 4,
+    ...baseRole, availability: "unknown", state: "starting", has_terminal: false, managed_terminal_ids: [], channel_read_seq: 4,
   }], "#team")?.phase, "waking", "a confirmed launch can precede the terminal observation");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "waiting", channel_read_seq: 4 }], "#team")?.phase, "unread");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "permission", channel_read_seq: 4 }], "#team", guidePermissionAttention)?.phase, "blocked");
@@ -15184,7 +15451,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // names even when that message is outside the loaded page.
   const builderRole = {
     role: "builder", handle: "builder-1", service_key: "orders", state: "working", assignment: "active",
-    has_terminal: true, terminal_managed: true, availability: "running", attention: "none", channel_read_seq: 2,
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running", attention: "none", channel_read_seq: 2,
   };
   const replyToBuilder = { ...userMsg1, text: "Thanks, go ahead.", mentions: [], reply_to: 3,
     recipient: { type: "one", value: "builder-1" } };
@@ -15206,7 +15473,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const blockedBuilder = {
     role: "builder", handle: "builder-2", service_key: "billing",
     state: "needs_you", attention: "permission", assignment: "active",
-    has_terminal: true, terminal_managed: true, availability: "running", activity: "Waiting for tool approval",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running", activity: "Waiting for tool approval",
   };
   const blockedBuilderAttention = new Map([[blockedBuilder.handle, "permission"]]);
   const { WorkspaceActivity, WorkspaceReloadContext } = bundleModule({ contents: [
@@ -15215,7 +15482,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   ].join("\n") });
   const idleActivity = { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null };
   const stoppedArchitect = {
-    ...baseRole, state: "ended", availability: "stopped", has_terminal: false,
+    ...baseRole, state: "ended", availability: "stopped", has_terminal: false, managed_terminal_ids: [],
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
   };
   const stoppedActivity = {
@@ -15235,7 +15502,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     delivery: conv.messageDeliveryStatus([userMsg1], [stoppedArchitect], "#team"),
     serviceTitles: new Map(),
     // An idle controller has no model action in flight, so Start is offered.
-    agents: { state: { ...idleActivity, pendingModelAction: null } },
+    agents: { state: { ...idleActivity, pendingModelAction: null }, unconfirmedLaunch: () => undefined },
     disabled: false,
     disconnected: false,
   };
@@ -15257,14 +15524,14 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // "New messages" ends the Agents box. With nobody working the box is a
   // quiet "Agents" toggle that never says that nobody is working.
-  const unreadAgents = { state: { ...idleActivity, newMessages: true }, openNewMessages: () => {} };
+  const unreadAgents = { state: { ...idleActivity, newMessages: true }, openNewMessages: () => {}, unconfirmedLaunch: () => undefined };
   const idleProject = {
     stageAgents: [], working: new Set(), observed: [],
     workspace: { designing: [], merged: [], waiting: [], team: { roles: [], recent_messages: [], channel: "#team" } },
     address: { kind: "build" }, changes: [], serviceTitles: new Map(), disabled: false, disconnected: false,
   };
   const empty = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    ...idleProject, showAgents: false, agents: { state: idleActivity },
+    ...idleProject, showAgents: false, agents: { state: idleActivity, unconfirmedLaunch: () => undefined },
   }));
   assert.doesNotMatch(empty, /workspace-activity-panel|New messages/,
     "a project with no change, design, agent or message shows no Agents box");
@@ -15282,7 +15549,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.match(inboxRead, /id="highbay-agents-toggle"/, "the Agents box stays to open that post once it is read");
   assert.doesNotMatch(inboxRead, /New messages/);
   const quiet = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    ...idleProject, showAgents: true, agents: { state: idleActivity },
+    ...idleProject, showAgents: true, agents: { state: idleActivity, unconfirmedLaunch: () => undefined },
   }));
   assert.match(quiet, /data-tone="idle" data-quiet="true"[\s\S]*id="highbay-agents-toggle"[^>]*>[\s\S]*?<span class="activity-panel-name">Agents<\/span>/,
     "an idle project shows a quiet Agents toggle");
@@ -15326,7 +15593,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       }],
       workspace: firstBuildWorkspace,
       address, changes: [{ change_id: followingRequest, summary: "Extend refund support" }],
-      serviceTitles: new Map(), agents: { state: idleActivity }, disabled: false, disconnected: false,
+      serviceTitles: new Map(), agents: { state: idleActivity, unconfirmedLaunch: () => undefined }, disabled: false, disconnected: false,
     }));
     assert.match(activity, /aria-expanded="false"/, `Activity stays collapsed as the first build runs on ${address.kind}`);
   }
@@ -15350,11 +15617,11 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     };
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true,
-      ...activityProps, agents: { state: idleActivity },
+      ...activityProps, agents: { state: idleActivity, unconfirmedLaunch: () => undefined },
     }));
     const opened = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true,
-      ...activityProps, agents: { state: { ...idleActivity, open: true, tab: "activity", terminal: null } },
+      ...activityProps, agents: { state: { ...idleActivity, open: true, tab: "activity", terminal: null }, unconfirmedLaunch: () => undefined },
     }));
     const headline = activity.match(/<span class="activity-panel-line">(.+?)<\/button>/)?.[1];
     assert.ok(headline, "Activity renders a disclosure headline");
@@ -15387,7 +15654,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       },
       address: { kind: "project" }, delivery,
       changes: [], serviceTitles: new Map(),
-      agents: { state: { ...idleActivity, open, tab: "activity", terminal: null } },
+      agents: { state: { ...idleActivity, open, tab: "activity", terminal: null }, unconfirmedLaunch: () => undefined },
       disabled: false, disconnected: false,
     }));
   };
@@ -15527,7 +15794,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const { ArchitectWork, ArchitectWorkSummary } = bundleModule("src/features/brief/architect-work.tsx");
   const guideRole = {
     role: "guide", handle: "guide-1", state: "unknown", assignment: "no_work", attention: "none",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const guideState = { type: "reported", value: { last_report: {
     headline: "Reviewing delivery options", reported_at: "2026-12-15T18:50:50Z", subject: { type: "request", value: "refunds" },
@@ -15680,7 +15947,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const offlineBuilder = {
     role: "builder", handle: "builder-intake", service_key: "intake",
     state: "ended", attention: "none", assignment: "unread",
-    has_terminal: false, terminal_managed: false, availability: "stopped", channel_read_seq: 5,
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped", channel_read_seq: 5,
   };
   const newerBuilderMsg = {
     id: "#team:27", seq: 27, target: "#team", sender: "you", sender_role: "you", recipient: { type: "one", value: "builder-intake" },
@@ -15782,8 +16049,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         team: "demo-team", channel: "#demo", chorus_status: "connected", max_parallel_builders: 2,
         saved_choices: {}, dismissed_notices: [], recent_messages: [],
         roles: [
-          { role: "builder", handle: "builder-1", service_key: "alpha", state: "working", attention: "none", assignment: "active", has_terminal: true, terminal_managed: true, availability: "running" },
-          { role: "builder", handle: "builder-2", service_key: "beta", state: "not_started", attention: "none", assignment: "unread", has_terminal: false, terminal_managed: true, availability: "stopped" },
+          { role: "builder", handle: "builder-1", service_key: "alpha", state: "working", attention: "none", assignment: "active", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
+          { role: "builder", handle: "builder-2", service_key: "beta", state: "not_started", attention: "none", assignment: "unread", has_terminal: false, managed_terminal_ids: [], terminal_managed: true, availability: "stopped" },
         ],
       },
       designing: [], merged: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
@@ -15821,7 +16088,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   const stoppedBuilderRole = {
     ...overlayProps.workspace.team.roles[0],
-    has_terminal: false, terminal_managed: false, availability: "stopped", state: "ended", assignment: "unread",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped", state: "ended", assignment: "unread",
   };
   const stoppedTerminalMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
     ...overlayProps,
@@ -15867,7 +16134,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // Errored Architect names the error beside Restart rather than "no terminal yet".
   const erroredGuideRole = {
     role: "guide", handle: "guide-1", state: "error", attention: "error", assignment: "nothing_owed",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   agents.state.terminal = erroredGuideRole;
   const erroredGuideMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
@@ -15898,7 +16165,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // An unassigned Skeptic explains that it starts for proposal review, not a build.
   const idleSkepticRole = {
     role: "skeptic", handle: "skeptic-1", state: "ended", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   agents.state.terminal = idleSkepticRole;
   const idleSkepticMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
@@ -16020,7 +16287,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
           skeptic_view: "The expiry check releases the hold before the next request.", rechecks: [],
         },
       ],
-      agreement: { state: "blocked", blockers: [{ kind: "review_note", target_key: "f-card" }] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "review_note", target_key: "f-card" }] },
       defects_to_recheck: [],
     },
     onOpenLinkedQuestion: () => {},
@@ -16037,7 +16304,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const stageMod = bundleModule("src/workspace-stage-body.tsx");
   const sentTrialCalls = [];
   const trialCommit = "a".repeat(40);
-  const verdictEl = stageMod.WorkspaceStageBody({
+  const trialApp = "1".repeat(64);
+  const stageProps = {
     projectName: "Demo",
     address: { kind: "verdict", id: "chg-1", runID: "run-1", tab: "try" },
     stage: "Validate",
@@ -16047,14 +16315,14 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         team: "demo-team", channel: "#demo", chorus_status: "connected", max_parallel_builders: 2,
         saved_choices: {}, dismissed_notices: [], recent_messages: [],
         roles: [
-          { role: "builder", handle: "builder-1", service_key: "alpha", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running" },
-          { role: "builder", handle: "builder-2", service_key: "beta", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running" },
+          { role: "builder", handle: "builder-1", service_key: "alpha", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
+          { role: "builder", handle: "builder-2", service_key: "beta", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
         ],
       },
       designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [],
       ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
-      agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+      agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     disconnected: false,
     actionAvailability: "available",
@@ -16089,6 +16357,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         accepted_at: "2026-12-09T19:00:00Z",
         candidate_commit: trialCommit,
         suite_commit: "b".repeat(40),
+        app_id: trialApp,
         inputs_current: true,
         test_source: { source: "evaluator" },
         state: {
@@ -16144,13 +16413,14 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     agents: { state: { open: false, tab: "channel" }, openChannel: () => {} },
     companion: {
       state: {
-        trialCommit,
-        trialLive: { live_target: { state: "running", candidate_commit: trialCommit, url: "http://127.0.0.1:8101", started_at: "2026-12-09T19:00:00Z", prompts: [], services: [] } },
+        trialResult: trialApp,
+        trialLive: { live_target: { state: "running", candidate_commit: trialCommit, app_id: trialApp, url: "http://127.0.0.1:8101", started_at: "2026-12-09T19:00:00Z", prompts: [], services: [] } },
         trialModel: undefined,
         trialReadError: undefined,
         trialActionError: undefined,
         trialNotice: undefined,
-        trialPending: false,
+        trialPending: undefined,
+        trialStart: undefined,
         designNote: null,
         sentProposalRequest: null,
         sendingDesignNote: false,
@@ -16161,23 +16431,87 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       },
       trialDraftFor: () => ({ serviceKey: "", words: "", modelDraft: null }),
       setTrialDraft: () => {},
-      updateLiveTrial: async (commit, op, payload) => { sentTrialCalls.push({ commit, op, payload }); return true; },
+      updateLiveTrial: async (result, op, payload) => { sentTrialCalls.push({ result, op, payload }); return true; },
     },
     onNavigate: () => {},
     onRefresh: () => {},
     onRender: () => {},
     onUpdateBuild: () => {},
-  });
+  };
+  const verdictEl = stageMod.WorkspaceStageBody(stageProps);
   assert.ok(verdictEl.props.liveTrial && typeof verdictEl.props.liveTrial.onAsk === "function",
     "Validate Try it live passes inline liveTrial controller");
   await verdictEl.props.liveTrial.onAsk("Please inspect beta timeout", "beta");
   assert.equal(sentTrialCalls.length, 1);
-  assert.equal(sentTrialCalls[0].commit, trialCommit);
+  assert.equal(sentTrialCalls[0].result.candidate_commit, trialCommit);
   assert.equal(sentTrialCalls[0].op, "send_team_message");
   assert.equal("service_key" in sentTrialCalls[0].payload, false,
     "B2: inline LiveTrialPanel must not duplicate top-level service_key alongside live_target context");
   assert.equal(sentTrialCalls[0].payload.context.value.service_key, "beta",
     "B2: live_target context carries the selected second Builder service");
+
+  // The tab answers and closes the question its dialog shows, even after a newer
+  // one opened. It starts its own result, and says when that isn't the newest.
+  const trialTab = (trialState, build, inputsCurrent = true) => {
+    const calls = [];
+    const call = (name) => (...args) => void calls.push([name, ...args]);
+    const companion = {
+      ...stageProps.companion, state: { ...stageProps.companion.state, ...trialState },
+      answerTrialQuestion: call("answer"), closeTrialQuestion: call("close"), startLiveTrial: call("start"), stopLiveTrial: call("stop"),
+    };
+    const workspace = { ...stageProps.workspace, open_build: build && {
+      change_id: "chg-1", request_revision: "rev-1", started_at: "2026-12-09T18:00:00Z", total_slices: 1, checked_slices: 1,
+      target_progress: {
+        target: { id: build.target, agreements: stageProps.verdict.result.agreements }, paused: false, phase: "implementing",
+        setup: { progress: { state: "ready" } }, worker_blockers: [], assembled_commit: build.assembled,
+      },
+    } };
+    const history = { ...stageProps.verdict.history, current_target_id: build?.another ? undefined : build?.target };
+    const result = { ...stageProps.verdict.result, inputs_current: inputsCurrent };
+    const { liveTrial } = stageMod.WorkspaceStageBody({
+      ...stageProps, companion, workspace, verdict: { ...stageProps.verdict, result, history }, buildVerdict: build?.result,
+    }).props;
+    return { calls, companion, liveTrial };
+  };
+  const shownQuestion = { action: "stop", result: { run_id: "run-1", app_id: trialApp }, changed: false, prompts: [] };
+  const newest = trialTab({ trialQuestion: shownQuestion }, { target: "tgt-1", assembled: trialCommit });
+  newest.companion.state.trialQuestion = { ...shownQuestion, changed: true };
+  newest.liveTrial.onAnswer();
+  newest.liveTrial.onCloseQuestion();
+  assert.deepEqual(newest.calls.map(([name]) => name), ["answer", "close"]);
+  assert.ok(newest.calls[0][1] === shownQuestion && newest.calls[1][1] === shownQuestion,
+    "a button of the dialog on screen acts on the question that replaced it");
+  const newerCode = "d".repeat(40);
+  const nextResult = { kind: "verdict", id: "chg-1", runID: "run-2" };
+  for (const [name, build, version, label, inputsCurrent] of [
+    ["the newest version", { target: "tgt-1", assembled: trialCommit }, undefined, undefined],
+    ["newer code", { target: "tgt-1", assembled: newerCode }, "earlier", "Open build"],
+    ["newer code with its own result", { target: "tgt-1", assembled: newerCode, result: nextResult },
+      "earlier", "Open current result"],
+    ["the same code checked again", { target: "tgt-1", assembled: trialCommit, result: nextResult }, undefined, undefined],
+    ["the same code checked with a new startup", { target: "tgt-1", assembled: trialCommit, result: nextResult },
+      "earlier", "Open current result", false],
+    ["code not assembled yet", { target: "tgt-1" }, "earlier", "Open build"],
+    ["newer tests on the same code", { target: "tgt-2", assembled: trialCommit }, "earlier", "Open build"],
+    ["a build that ended", undefined, "ended", undefined],
+    ["a build that ended before another one opened", { target: "tgt-9", assembled: newerCode, another: true }, "ended", undefined],
+  ]) {
+    const { calls, liveTrial } = trialTab({}, build, inputsCurrent);
+    assert.deepEqual([name, liveTrial.version, liveTrial.newest?.label], [name, version, label]);
+    liveTrial.onStart();
+    liveTrial.onStop();
+    assert.deepEqual([name, calls.map(([press, result]) => [press, result.run_id, result.app_id])],
+      [name, [["start", "run-1", trialApp], ["stop", "run-1", trialApp]]]);
+  }
+  // What belongs to another app of the same code never shows in this tab.
+  const other = { run_id: "run-2", app_id: "2".repeat(64) };
+  for (const held of [other, shownQuestion.result]) for (const [name, trialState] of [
+    ["live", { trialResult: held.app_id }],
+    ["question", { trialQuestion: { ...shownQuestion, result: held } }],
+    ["start", { trialStart: { result: held.app_id, observed: "", state: "sending" } }],
+  ]) {
+    assert.deepEqual([name, held.run_id, trialTab(trialState, undefined).liveTrial[name] !== undefined], [name, held.run_id, held !== other]);
+  }
 
   await t.test("Activity reads the channel transcript and keeps the exact parent and words of an unsent reply", async () => {
     const storage = new Map();
@@ -16472,7 +16806,7 @@ test("an occupied saved answer gives one History recovery message and allows an 
     const props = {
       draftScope: "project", draftRevision: "revision", changeID: "change", compact: false, disabled: false,
       update: { update_id: "applied", accepted_at: "2026-12-24T17:00:00Z",
-        status: { state: "applied", request_revision: "revision", changes: [] } },
+        status: { state: "applied", proposal_outcome: "waiting", request_revision: "revision", changes: [], reworded: false } },
       choices: [{ key: "when", question: prompt, answer: "Earlier", seenRevision: "revision", updateID: "applied" }],
       onChange() {}, onNavigate: (next) => visited.push(next),
       draftActions: {
@@ -16915,8 +17249,8 @@ test("Build Activity reads and replies to the exact Architect question across tw
   const storage = new Map();
   const { WorkspaceActivity } = bundleChannelModule("src/workspace-activity.tsx", storage);
   const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", storage);
-  const architect = { handle: "guide-1", role: "guide", has_terminal: true, availability: "running" };
-  const builder = { handle: "builder-1", role: "builder", service_key: "billing", has_terminal: true };
+  const architect = { handle: "guide-1", role: "guide", has_terminal: true, managed_terminal_ids: [], availability: "running" };
+  const builder = { handle: "builder-1", role: "builder", service_key: "billing", has_terminal: true, managed_terminal_ids: [] };
   const team = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [architect, builder], recent_messages: [] };
   const orders = { type: "change", value: "orders" };
   const returns = { type: "change", value: "returns" };
@@ -17150,7 +17484,7 @@ test("Activity focuses a reply receipt when it renders without taking focus from
   try {
     const { WorkspaceActivity } = bundleChannelModule("src/workspace-activity.tsx", new Map(), runtime);
     const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), runtime);
-    const architect = { handle: "guide-1", role: "guide", has_terminal: false, availability: "stopped" };
+    const architect = { handle: "guide-1", role: "guide", has_terminal: false, managed_terminal_ids: [], availability: "stopped" };
     const team = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [architect], recent_messages: [] };
     const question = {
       question_id: "q-one", handle: architect.handle, role: architect.role,
@@ -18504,13 +18838,38 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     await t1.sendDesignNote();
     const sharedID = s2.sent.at(-1).payload.idempotency_key;
     s2.open(t2);
-    s2.setReply(() => ({ ok: true, result: { update_id: "u-shared", input: { kind: "change_request" }, status: { state: "applied" } } }));
+    s2.setReply(() => ({ ok: true, result: { update_id: "u-shared", input: { kind: "change_request" },
+      status: { state: "applied", proposal_outcome: "waiting", request_revision: "rev-2", changes: [], reworded: false } } }));
     await t2.sendDesignNote();
     assert.equal(s2.sent.at(-1).payload.idempotency_key, sharedID);
     assert.equal(t2.state.designNote, null);
     assert.equal(t2.state.sentProposalRequest, null);
     assert.equal(s2.announcements.at(-1), "This earlier change request was already included in a newer proposal.");
     assert.equal(s2.storage.has(k2), false);
+
+    // Replaying a change request whose resulting proposal was later declined
+    // keeps unsent words intact and guides an explicit new request.
+    const s2Declined = freshScenario();
+    const td1 = s2Declined.controller(), td2 = s2Declined.controller();
+    const kd = s2Declined.open(td1);
+    td1.draftDesignNote("Retry after declined proposal");
+    s2Declined.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost" }));
+    await td1.sendDesignNote();
+    const declinedReplayID = s2Declined.sent.at(-1).payload.idempotency_key;
+    s2Declined.open(td2);
+    s2Declined.setReply(() => ({ ok: true, result: { update_id: "u-declined", input: { kind: "change_request" },
+      status: { state: "applied", proposal_outcome: "declined", request_revision: "rev-declined", changes: [], reworded: false } } }));
+    await td2.sendDesignNote();
+    assert.equal(s2Declined.sent.at(-1).payload.idempotency_key, declinedReplayID);
+    assert.equal(td2.state.designNote?.words, "Retry after declined proposal",
+      "declined replay keeps the person's typed words instead of discarding them");
+    assert.equal(td2.state.designNote?.error, "That earlier request was applied to a proposal that was later declined.");
+    assert.equal(td2.state.designNote?.errorHint, "Choose Send change request again to send a new request.");
+    assert.equal(s2Declined.storage.has(kd), true, "declined replay preserves the saved draft");
+    s2Declined.setReply(() => ({ ok: true, result: { update_id: "u-new", input: { kind: "change_request" }, status: { state: "pending" } } }));
+    await td2.sendDesignNote();
+    assert.notEqual(s2Declined.sent.at(-1).payload.idempotency_key, declinedReplayID,
+      "explicit resend after a declined replay uses a fresh idempotency key");
 
     const s2b = freshScenario();
     const ta = s2b.controller(), tb = s2b.controller();
@@ -19260,7 +19619,7 @@ test("cross-view recovery uses keyed mounted editors, retained source addresses,
     decision_removals: [], skeptic_findings: [{ id: "f1", kind: "reviewed", title: "Audit check", skeptic_view: "Checked audit log", rechecks: [] }], defects_to_recheck: [],
     changes: [], services_views: [], system_context_views: [], landscape_views: [], service_contracts: [],
     design_docs: { files: [], markdown_files: {}, source_files: {}, decision_docs: {}, service_docs: {} },
-    agreement: { state: "ready", blockers: [] },
+    agreement: { review: emptyAgreementReview, state: "ready", blockers: [] },
   });
   let snapshot = makeSnapshot();
   const team = { team: "t1", channel: "c1", roles: [], recent_messages: [] };
@@ -20663,7 +21022,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       skeptic_view: "Retries could double-charge without a key.",
       rechecks: [],
     }],
-    agreement: {
+    agreement: { review: emptyAgreementReview,
       state: "blocked",
       blockers: [
         { kind: "decision", target_key: "dec-queue", message: "Answer retry strategy" },
@@ -21532,7 +21891,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     roles: [{
       role: "guide",
       handle: "guide-1",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
       state: "waiting",
       attention: "none",
@@ -21842,7 +22201,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
-      checkable_merges: [], working_copy_updates: [],
+      checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     disconnected: false,
     actionAvailability: "available",
@@ -21904,14 +22263,14 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     adoption: {
       state: {
         baseline: { pending: null, error: null },
-        repair: { pending: null, error: null }, confirmedRepairKey: null,
+        repair: { pending: null, error: null }, discarded: { pending: null, error: null }, confirmedRepairKey: null,
         cleanup: { pending: null, error: null }, confirmedCleanupKey: null,
         evidence: null,
         diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, moduleDirectory: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
       checkChangeFor: () => undefined,
-      checkNotice: () => null,
+      checkNotice: () => null, discardNotice: () => null,
       runBaseline: noop, openOutput: noop, closeEvidence: noop, loadMoreOutput: noop,
       isOutputOpen: () => false, openImportFile: noop, openImportPath: () => undefined,
       startTestRepair: noop, approveTestRepair: noop, discardTestRepair: noop, setRepairConfirmed: noop,
@@ -21950,30 +22309,78 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     "every link from a saved proposal keeps its saved revision");
   assert.ok(savedLinks.length >= liveLinks.length, savedLinks.join("\n"));
 
-  const renderAgreementWalk = (agreement, saved, position = flow, affectedFlows = snapshot.proposal_flow_keys) => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+  const renderAgreementWalk = (agreement, saved, position = flow, {
+    affectedFlows = snapshot.proposal_flow_keys, flows = snapshot.flows, agreementReview,
+  } = {}) => renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
     ...proposalStageProps,
+    agreementReview,
     address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1", saved, walk: position } },
     selected: {
       ...proposalStageProps.selected,
       card: { change_id: "chg-orders", request_revision: "rev-1", status: "needs_confirmation" },
-      design: { ...proposalStageProps.selected.design, snapshot: { ...snapshot, agreement, proposal_flow_keys: affectedFlows } },
+      design: { ...proposalStageProps.selected.design, snapshot: {
+        ...snapshot, flows, agreement: { review: emptyAgreementReview, ...agreement }, proposal_flow_keys: affectedFlows,
+      } },
     },
   }));
-  const eligible = renderAgreementWalk({ state: "ready", blockers: [] }, undefined);
+  const readyWithChoice = { state: "ready", blockers: [], review: {
+    ...emptyAgreementReview,
+    answers: [
+      { question_id: "include-link", question: "Include a link?", answer: "Yes" },
+      { question_id: "include-summary", question: "Include a summary?", answer: "Yes" },
+    ],
+    choices: [{ decision_key: "receipt", question: "How do we send the receipt?", answer: "Email the receipt" }],
+  } };
+  const eligible = renderAgreementWalk(readyWithChoice, undefined);
   assert.match(eligible, /data-primary-action="true"[^>]*>Agree and build<\/button>/,
     "the existing Agreement action is primary on the current proposal's last flow");
+  assert.match(eligible, /Choices to save.*How do we send the receipt\?.*Email the receipt.*Agree and build/,
+    "the Walk shows the reviewed answer before the Agree control");
+  const scopeWithChoice = renderAgreementWalk(readyWithChoice, undefined, scope);
+  assert.match(scopeWithChoice, /<div class="walk-agreement-review">.*Choices to save.*Email the receipt.*Agree and build/,
+    "the scope shows reviewed choices before the button in the full-width content");
+  assert.match(scopeWithChoice, /Include a link\?<\/div><strong>Yes<\/strong>.*Include a summary\?<\/div><strong>Yes<\/strong>/,
+    "the Walk pairs identical brief answers with their own questions");
+  assert.doesNotMatch(scopeWithChoice.match(/<nav class="walk-bar"[^>]*>.*?<\/nav>/)?.[0] ?? "", /Choices to save|Email the receipt/,
+    "the Walk bar leaves room for navigation");
+  const unfinished = [
+    { ...snapshot.flows[0], complete: false },
+    { ...snapshot.flows[0], key: "notify_owner", title: "Notify the owner", complete: false },
+  ];
+  const unfinishedOptions = { flows: unfinished, affectedFlows: unfinished.map(({ key }) => key) };
+  const intermediateWithChoices = renderAgreementWalk(readyWithChoice, undefined, flow, unfinishedOptions);
+  const intermediateWithoutChoices = renderAgreementWalk({ state: "ready", blockers: [] }, undefined, flow, unfinishedOptions);
+  const intermediateWithUpdatedChoices = renderAgreementWalk(readyWithChoice, undefined, flow, {
+    ...unfinishedOptions,
+    agreementReview: {
+      subject: { change_id: "chg-orders", request_revision: "rev-1" }, phase: "review", changes: [], disabled: false, act: noop,
+    },
+  });
+  const lastWithChoices = renderAgreementWalk(readyWithChoice, undefined, { kind: "flow", flowKey: "notify_owner" }, unfinishedOptions);
+  for (const [state, html] of Object.entries({ intermediateWithChoices, intermediateWithoutChoices, intermediateWithUpdatedChoices, lastWithChoices })) {
+    assert.equal([...html.matchAll(/Highbay won’t generate (?:a test|tests) for this unfinished flow/g)].length, 1, state);
+  }
+  const choicesBar = intermediateWithChoices.match(/<nav class="walk-bar"[^>]*>.*?<\/nav>/)?.[0] ?? "";
+  assert.doesNotMatch(choicesBar, /Highbay won’t generate|Choices to save/, "the Walk bar omits the agreement context when the flow shows it");
+  assert.match(choicesBar, /Review choices<\/a>/);
+  assert.doesNotMatch(intermediateWithChoices, /proposal-agreement-coverage|role="list" aria-label="Unfinished flows"/);
+  assert.doesNotMatch(intermediateWithChoices, /Agree and build<\/button>/);
+  assert.match(intermediateWithUpdatedChoices, /Review updated choices<\/a>/);
+  assert.doesNotMatch(intermediateWithUpdatedChoices, /proposal-agreement-coverage|role="list" aria-label="Unfinished flows"/);
+  assert.doesNotMatch(intermediateWithUpdatedChoices, /Agree and build<\/button>/);
+  assert.match(lastWithChoices, /proposal-agreement-coverage.*1 other flow/);
   const pendingChange = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined);
   assert.match(pendingChange, /Available when the Architect finishes your design update\./);
   assert.match(pendingChange, /<button[^>]*disabled[^>]*>Agree and build<\/button>/,
     "the last flow preserves the existing pending-update decision");
   assert.doesNotMatch(renderAgreementWalk({ state: "ready", blockers: [] }, true), /Agree and build/,
     "bookmarking a revision keeps its Walk read-only");
-  const scopeWithoutFlows = renderAgreementWalk({ state: "ready", blockers: [] }, undefined, scope, []);
+  const scopeWithoutFlows = renderAgreementWalk({ state: "ready", blockers: [] }, undefined, scope, { affectedFlows: [] });
   assert.equal([...scopeWithoutFlows.matchAll(/data-primary-action="true"[^>]*>Agree and build<\/button>/g)].length, 1,
     "a current Scope bookmark offers the Agreement once even when the proposal affects no flows");
-  assert.doesNotMatch(renderAgreementWalk({ state: "ready", blockers: [] }, true, scope, []), /Agree and build/,
+  assert.doesNotMatch(renderAgreementWalk({ state: "ready", blockers: [] }, true, scope, { affectedFlows: [] }), /Agree and build/,
     "opening the same Scope as a saved revision is read-only");
-  const scopeWithPendingEdit = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined, scope, []);
+  const scopeWithPendingEdit = renderAgreementWalk({ state: "blocked", blockers: [{ kind: "pending_design_updates" }] }, undefined, scope, { affectedFlows: [] });
   assert.match(scopeWithPendingEdit, /<button[^>]*disabled[^>]*>Agree and build<\/button>/,
     "the Scope bookmark reports the same pending Design update as the final flow");
 
@@ -23041,7 +23448,7 @@ test("live agent work follows single precedence and scopes observed and reported
     role: "builder",
     service_key: "orders",
     handle: "builder-orders",
-    has_terminal: true,
+    has_terminal: true, managed_terminal_ids: [],
     terminal_managed: true, availability: "running",
     state: "working",
     state_since: "2026-12-09T12:00:00Z",
@@ -23131,7 +23538,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     role: "builder",
     service_key: "orders",
     handle: "builder-orders",
-    has_terminal: true,
+    has_terminal: true, managed_terminal_ids: [],
     terminal_managed: true, availability: "running",
     state: "working",
     state_since: "2026-12-09T12:00:00Z",
@@ -23153,7 +23560,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   const testerRole = {
     role: "test_writer",
     handle: "tester-1",
-    has_terminal: true,
+    has_terminal: true, managed_terminal_ids: [],
     terminal_managed: true, availability: "running",
     state: "working",
     state_since: "2026-12-09T12:01:00Z",
@@ -23827,7 +24234,7 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
   const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
   const tester = {
     role: "test_writer", handle: "tester-1", state: "unknown", attention: "none", assignment: "active",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const testerActivity = { handle: tester.handle, state: { type: "reported", value: { last_report: {
     headline: "Checking what library members see", reported_at: "2026-12-15T18:50:50Z",
@@ -24170,7 +24577,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       openCopyReview() {},
       onNavigate() {},
       onRefresh() {},
-      adoption: { state: { evidence: null }, checkNotice: () => null, confirmationFor: () => undefined, isCheckGuideOpen: () => false, openCheckGuide() {}, closeEvidence() {}, confirmCheckStopped() {}, openServiceFiles() {} },
+      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null, confirmationFor: () => undefined, isCheckGuideOpen: () => false, openCheckGuide() {}, closeEvidence() {}, confirmCheckStopped() {}, openServiceFiles() {} },
       request: async () => ({ ok: true }),
       onUpdateBuild: (op) => stageActions.push(op),
       onSetAside() {},
@@ -24180,7 +24587,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
       activity: [], designing: [], ready_proposals: [], ready_agreements: [], waiting_agreements: [], preparing_agreements: [],
       waiting_agreement_details: { approval_blockers: [] }, set_aside_agreements: [], checkable_merges: [], agreement_summaries: [],
-      merged: [], waiting: [], unreadable: [], working_copy_updates: [],
+      merged: [], waiting: [], unreadable: [], working_copy_updates: [], discarded_repairs: [],
       open_build: { change_id: "chg-1", request_revision: "rev-1", started_at: "2026-12-28T09:00:00Z", target_progress: targetProgress },
       ...(testerCheckRecovery === undefined ? {} : { tester_check_recovery: testerCheckRecovery }),
     });
@@ -24295,7 +24702,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     };
     const runningTesterRole = {
       role: "test_writer", handle: "tester-1", availability: "running", state: "waiting",
-      has_terminal: true, terminal_managed: true, attention: "none", assignment: "unread",
+      has_terminal: true, managed_terminal_ids: [], terminal_managed: true, attention: "none", assignment: "unread",
     };
 
     const beforePickup = await renderAssignedStage({ read: false, roles: [runningTesterRole] });
@@ -24901,7 +25308,7 @@ test("unread delivery offers recovery on demand for the current idle recipient",
   const composer = { current: document.querySelector("textarea") };
   const agent = {
     handle: "guide-1", role: "guide", availability: "running", state: "waiting", attention: "none",
-    has_terminal: true, terminal_managed: true, channel_read_seq: 13,
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, channel_read_seq: 13,
   };
   const sent = { target: "#project", seq: 14, sent_at_ms: 11000 };
   const unread = { phase: "unread", agent, sent, queuedCount: 1, readByAgent: false };
@@ -25159,10 +25566,10 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     const openedTerminals = [];
     const managedSkeptic = {
       role: "skeptic", handle: "skeptic-1", availability: "running", state: "unknown",
-      attention: "none", assignment: "unread", has_terminal: true, terminal_managed: true, review_delivery: "unconfirmed",
+      attention: "none", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, review_delivery: "unconfirmed",
     };
     const attachedSkeptic = { ...managedSkeptic, availability: "connected", terminal_managed: false };
-    const terminalLessSkeptic = { ...managedSkeptic, availability: "unknown", has_terminal: false, terminal_managed: false };
+    const terminalLessSkeptic = { ...managedSkeptic, availability: "unknown", has_terminal: false, managed_terminal_ids: [], terminal_managed: false };
     const renderRecovery = (roles, overrides = {}) => React.act(() => root.render(React.createElement(ProposalReviewRecovery, {
       action: { kind: "reconnect" }, changeID: "alerts", revision: "revision-one",
       request: async () => ({ ok: true }), onRefresh: async () => true, availability: "available", secondary: false,
@@ -25269,9 +25676,9 @@ test("earlier requests say what Agree needs and what a failed design read builds
   // beside that agreement.
   const [later, after] = ["8e9f", "9a0b"].map(change);
   const laterPending = [
-    { change_id: lookup, request_revision: lookup + "@1", state: { kind: "proposal" } },
+    { change_id: lookup, request_revision: lookup + "@1", state: { kind: "proposal", summary: "Lookup", review: emptyAgreementReview } },
     { change_id: later, request_revision: later + "@1", state: { kind: "agreed", agreed_revision: later + "@2" } },
-    { change_id: after, request_revision: after + "@1", state: { kind: "proposal" } },
+    { change_id: after, request_revision: after + "@1", state: { kind: "proposal", summary: "Later request", review: emptyAgreementReview } },
   ];
   const laterWorkspace = {
     ...workspace,
@@ -25390,7 +25797,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
       address: savedAgreement, restore: () => resumed.push(agreement.request_revision) });
     const program = (setAside, target = later, others = [], earlier = agreedLater) => existingProgramBlocker({
       based_on: laterPending,
-      agreement: { state: "blocked", blockers: [{ kind: "existing_program", target_key: target, message: "The program is held." }, ...others] },
+      agreement: { review: emptyAgreementReview, state: "blocked", blockers: [{ kind: "existing_program", target_key: target, message: "The program is held." }, ...others] },
     }, earlier, setAside.map((revision) => row({ change_id: later, request_revision: later + revision })), row, "available");
     render(none, program(["@3", "@2"]));
     React.act(() => host.querySelector("[aria-label='Resume Email a pickup code']").click());
@@ -25500,6 +25907,41 @@ test("earlier requests say what Agree needs and what a failed design read builds
   }
 });
 
+test("saving the model a start waits for continues at the app's button", () => {
+  const React = requirePageTestDependency("react");
+  const { JSDOM } = requirePageTestDependency("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id=\"root\"></div></body></html>", { url: "http://localhost/views" });
+  const runtime = { window: dom.window, IS_REACT_ACT_ENVIRONMENT: true, queueMicrotask };
+  for (const key of ["document", "HTMLElement", "HTMLFormElement", "HTMLSelectElement", "HTMLInputElement", "Element",
+    "Node", "NodeFilter", "DocumentFragment", "CustomEvent", "Event", "MutationObserver", "getComputedStyle"]) {
+    runtime[key] = dom.window[key];
+  }
+  const prevGlobals = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const root = createRoot(dom.window.document.getElementById("root"));
+  try {
+    const { LiveTrialPanel } = bundleChannelModule("src/features/verdict/live-trial-panel.tsx", new Map(), runtime);
+    const show = (start) => React.act(() => root.render(React.createElement(LiveTrialPanel, {
+      appID: "app-1",
+      live: { live_target: { state: "none" } }, nextModel: { connection: { kind: "none" } }, start,
+      checking: false, verified: true, pending: false, draft: { serviceKey: "", words: "", modelDraft: null },
+      onChangeDraft: () => {}, onAsk: async () => true, onStart: () => {}, onCheckAgain: () => {},
+      onStop: () => {}, onConfigure: async () => true,
+    })));
+    show({ state: "refused", message: "This app needs a model.", modelRequired: true });
+    const name = dom.window.document.querySelector(".trial-model input");
+    name.focus();
+    assert.equal(dom.window.document.activeElement === name, true, "the model form takes focus");
+    show({ state: "sending" });
+    assert.equal(dom.window.document.activeElement.textContent, "Starting…",
+      "the closed form left the keyboard nowhere");
+  } finally {
+    React.act(() => root.unmount());
+    Object.assign(globalThis, prevGlobals);
+    dom.window.close();
+  }
+});
+
 test("LiveTrialPanel stays truthful about verification state and formats environments, providers, and pending actions", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
@@ -25531,6 +25973,7 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   const baseLive = {
     live_target: {
       state: "running",
+      app_id: "app-1",
       candidate_commit: "abc1234",
       environment: "sim",
       url: "http://127.0.0.1:8088",
@@ -25540,7 +25983,7 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
     },
   };
   const commonProps = {
-    selection: { target_id: "tgt-1", candidate_commit: "abc1234" },
+    appID: "app-1",
     live: baseLive,
     nextModel: { connection: { kind: "direct", provider: "openai", model_name: "gpt-5" } },
     checking: false,
@@ -25548,8 +25991,10 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
     draft: { serviceKey: "", words: "", modelDraft: null },
     onChangeDraft: () => {},
     onAsk: async () => true,
+    onStart: () => {},
+    onCheckAgain: () => {},
     onStop: () => {},
-    onConfigure: () => {},
+    onConfigure: async () => true,
   };
 
   const unverifiedHtml = renderToStaticMarkup(React.createElement(LiveTrialPanel, { ...commonProps, verified: false }));
@@ -25564,9 +26009,141 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   assert.ok(verifiedHtml.includes("The verified result is running locally (simulated dependencies)."),
     "verified trial displays verified wording");
 
-  const pendingHtml = renderToStaticMarkup(React.createElement(LiveTrialPanel, { ...commonProps, verified: false, pending: true }));
-  assert.ok(pendingHtml.includes("Sending…") && pendingHtml.includes("Stopping…") && pendingHtml.includes("Saving…"),
-    "pending state surfaces explicit busy copy on Ask, Stop, and Save buttons");
+  const shown = (props) => {
+    const html = renderToStaticMarkup(React.createElement(LiveTrialPanel, { ...commonProps, verified: true, ...props }));
+    return {
+      html, text: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "),
+      buttons: [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(([, label]) => label.replace(/<[^>]+>/g, "").trim()),
+    };
+  };
+  // Only the pressed button says that it waits for its reply.
+  const modelDraft = { serviceKey: "", words: "", modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } };
+  for (const [operation, label] of [
+    ["send_team_message", "Sending…"], ["stop_result", "Stopping…"], ["configure_model", "Saving…"],
+  ]) {
+    const { buttons } = shown({ pending: true, operation, draft: modelDraft });
+    assert.deepEqual([operation, buttons.filter((text) => text.endsWith("…"))], [operation, [label]]);
+  }
+
+  // Every state says what is happening and offers the one action that helps.
+  const none = { connection: { kind: "none" } };
+  const at = (live_target, props = {}) => shown({ live: { live_target }, nextModel: none, ...props });
+  const actions = ({ buttons }) => buttons.filter((label) =>
+    ["Start locally", "Starting…", "Check again", "Stop", "Try again", "Use this model and start"].includes(label));
+  const mine = { app_id: "app-1", candidate_commit: "abc1234" };
+  // The same code, checked with other tests or another service startup.
+  const otherApp = { ...mine, app_id: "app-2" };
+  const other = { ...baseLive.live_target, ...otherApp };
+  const failed = {
+    state: "start_failed", ...mine, failed_at: "2026-12-09T19:00:00Z", failed_step: "start",
+    message: "The service stopped. Use check_project.",
+  };
+  for (const [name, view, text, action] of [
+    ["not running", at({ state: "none" }), "This result isn’t running.", ["Start locally"]],
+    ["another app of the same code runs", at(other),
+      "Another result is running locally. Starting this one stops it.", ["Start locally"]],
+    ["another app of the same code starts", at({ state: "starting", ...otherApp, since: "" }), "Another result is starting.", []],
+    ["pressed", at({ state: "none" }, { start: { state: "sending" } }), "Starting locally…", ["Starting…"]],
+    ["starting", at({ state: "starting", ...mine, since: "" }), "You can leave this tab and come back.", ["Starting…"]],
+    ["running", at({ ...baseLive.live_target, active_model: none }), "is running locally", ["Stop"]],
+    ["start failed", at(failed), "Couldn’t start locally The service stopped.", ["Try again"]],
+    ["build failed", at({ ...failed, failed_step: "build" }),
+      "Couldn’t start locally The services or acceptance tests didn’t build. Ask the Builder to fix the services", ["Try again"]],
+    ["files not prepared", at({ ...failed, failed_step: "prepare" }),
+      "Couldn’t start locally Highbay couldn’t prepare this result’s files. Try again.", ["Try again"]],
+    ["another app of the same code failed to start", at({ ...failed, ...otherApp }), "This result isn’t running.", ["Start locally"]],
+    ["ended", at({ state: "ended", ...mine, started_at: "", ended_at: "", message: "" }),
+      "The running app stopped on its own.", ["Start locally"]],
+    ["refused", at({ state: "none" }, { start: { state: "refused", message: "The change is not confirmed.", modelRequired: false } }),
+      "Couldn’t start locally The change is not confirmed.", ["Try again"]],
+    ["model required", at({ state: "none" }, { start: { state: "refused", message: "", modelRequired: true } }),
+      "This app uses a model. Choose one to start it.", ["Use this model and start"]],
+    ["reply lost", at({ state: "none" }, { start: { state: "unconfirmed" } }), "Highbay couldn’t confirm whether it started.", ["Check again"]],
+    ["not confirmed stopped", at({ state: "not_confirmed_stopped", ...mine, message: "Restart Highbay to clear it." }),
+      "Restart Highbay to clear it.", []],
+    ["wording changed and unread, starting", at(other, { wordingUnread: true }),
+      "Prompt wording changed, so nothing was stopped, and Highbay couldn’t load the current list.", ["Check again"]],
+    ["wording changed and unread, stopping", at({ ...baseLive.live_target, active_model: none }, { wordingUnread: true }),
+      "Prompt wording changed, so nothing was stopped, and Highbay couldn’t load the current list.", ["Check again"]],
+  ]) {
+    assert.ok(view.text.includes(text), `${name}: ${view.text}`);
+    assert.deepEqual([name, actions(view)], [name, action]);
+    assert.equal(view.text.includes("Model for agents in your app"), name === "model required",
+      `${name}: an app shows its model only when one is chosen or needed`);
+  }
+
+  // A result that isn't the newest always says so, with the newest beside it,
+  // and can still be started. Builders work on the newest version, so its tab
+  // doesn't ask them.
+  const openNewest = React.createElement("a", { href: "#newest" }, "Open current result");
+  for (const [state, live_target, props, earlier, ended, action] of [
+    ["running", baseLive.live_target, {}, "An earlier version of this build is running locally (simulated dependencies). Open current result",
+      "This result from an ended build is running locally (simulated dependencies).", ["Stop"]],
+    ["nothing runs", { state: "none" }, {}, "This is an earlier version of the build. It isn’t running. Open current result",
+      "This build has ended. This result isn’t running.", ["Start locally"]],
+    ["another result runs", other, {},
+      "This is an earlier version of the build. Another result is running locally. Starting this one stops it. Open current result",
+      "This build has ended. Another result is running locally. Starting this one stops it.", ["Start locally"]],
+    ["another result starts", { state: "starting", ...otherApp, since: "" }, {},
+      "This is an earlier version of the build. Another result is starting. You can start this one when it finishes. Open current result",
+      "This build has ended. Another result is starting. You can start this one when it finishes.", []],
+    ["starting", { state: "none" }, { start: { state: "sending" } },
+      "This is an earlier version of the build. Starting locally… Open current result", "This build has ended. Starting locally…", ["Starting…"]],
+    ["stopped on its own", { state: "ended", ...mine, started_at: "", ended_at: "", message: "" }, {},
+      "This is an earlier version of the build. The running app stopped on its own. Open current result",
+      "This build has ended. The running app stopped on its own.", ["Start locally"]],
+    ["files not prepared", { ...failed, failed_step: "prepare" }, {},
+      "Highbay couldn’t prepare this result’s files. Try again. This is an earlier version of the build. Open current result",
+      "Highbay couldn’t prepare this result’s files. Try again. This build has ended.", ["Try again"]],
+    ["build failed", { ...failed, failed_step: "build" }, {},
+      "although they built when Highbay checked this result. Try again. This is an earlier version of the build. Open current result",
+      "although they built when Highbay checked this result. Try again. This build has ended.", ["Try again"]],
+  ]) {
+    for (const [version, newest, text] of [["earlier", openNewest, earlier], ["ended", undefined, ended]]) {
+      const view = at(live_target, { ...props, version, newest });
+      assert.ok(view.text.replace(/ (?=[.)])|(?<=\() /g, "").includes(text), `${version}, ${state}: ${view.text}`);
+      assert.deepEqual([version, state, actions(view)], [version, state, action]);
+      assert.ok(!view.text.includes("Ask a Builder to try something"), `${version}, ${state}: a Builder is asked about code it no longer works on`);
+      assert.ok(!view.text.includes("Ask the Builder to fix"), `${version}, ${state}: a Builder is asked to fix an old result`);
+    }
+  }
+  // Words written before the result became an earlier version stay in reach.
+  assert.ok(at(baseLive.live_target, { version: "earlier", draft: { serviceKey: "", words: "Try a refund", modelDraft: null } }).text
+    .includes("Ask a Builder to try something"), "unsent words disappeared with their form");
+  const prompts = [{ service_key: "refunds", prompt_id: "chat", version: "rev-two", sent_at: "", confirmed: true }];
+  for (const [action, changed, live, title, effect] of [
+    ["start", false, other, "Start this result?", "Another result is running with changed prompt wording."],
+    ["start", true, other, "Start this result?", "Prompt wording changed before the other app was stopped, so it is still running."],
+    ["stop", false, baseLive.live_target, "Stop this app?", "Stopping this app discards any changed prompt wording"],
+    ["stop", true, baseLive.live_target, "Stop this app?", "Prompt wording changed before this app was stopped, so it is still running."],
+  ]) {
+    // The list is the question's own, not the app's newer wording.
+    const newer = { ...live, prompts: [{ ...prompts[0], version: "rev-three" }] };
+    const dialog = at(newer, { question: { action, changed, prompts } }).html.match(/<dialog id="live-trial-question"[^]*<\/dialog>/)?.[0] ?? "";
+    assert.ok(dialog !== "" && !/^<dialog[^>]* inert/.test(dialog), `${action} ${changed}: the question is open`);
+    for (const words of [title, effect, "isn’t committed", "rev-two"]) assert.ok(dialog.includes(words), `${action} ${changed}: ${words}`);
+    assert.ok(!dialog.includes("rev-three"), `${action} ${changed}: a later read changed the list under the question`);
+    // Both lists say when the app may not use the wording they name.
+    const unsure = "rev-two · may not be in use yet";
+    const sent = [{ ...prompts[0], confirmed: false }];
+    assert.ok(at({ ...live, prompts: sent }, { question: { action, changed, prompts } }).text.includes(unsure) === (action === "stop") &&
+      at({ ...live, prompts }, { question: { action, changed, prompts: sent } }).text.includes(unsure) &&
+      !dialog.includes("may not be"), `${action} ${changed}: unconfirmed wording`);
+  }
+  assert.ok(!at(other).text.includes("isn’t running"), "one sentence says what runs when it is another result");
+  for (const failed_step of ["build", "prepare"]) {
+    assert.ok(!at({ ...failed, failed_step }).text.includes("check_project"), `${failed_step}: the page names none of the Builder's tools`);
+    assert.ok(at({ ...failed, failed_step }, { operatorTests: true }).text.includes(failed.message),
+      `${failed_step}: the message about an operator's own evaluator is the person's`);
+  }
+  const emphasized = (view) => /data-primary-action="true"[^>]*>(?:<[^>]+>)*Try again/.test(view.html);
+  assert.ok(emphasized(at(failed)) && emphasized(at({ ...failed, failed_step: "prepare" })) &&
+    !emphasized(at({ ...failed, failed_step: "build" })) &&
+    !emphasized(at({ state: "none" }, { start: { state: "refused", message: "", modelRequired: false } })),
+    "trying again is the step to emphasize only when nothing has to be fixed or changed first");
+  assert.ok(at({ state: "none" }, { nextModel: commonProps.nextModel }).text.includes("OpenAI · gpt-5"), "a saved model stays in view");
+  assert.ok(at({ state: "none" }, { operatorTests: true }).text.includes("None chosen"),
+    "Highbay cannot tell whether an operator's evaluator needs a model, so the choice stays offered");
 });
 
 test("Whole-surface polish deduplicates branch labels and Pulse calls, hides empty Walk panes and silent banners, and keeps QuickMessage honest", () => {
@@ -25865,7 +26442,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const adoptionStub = {
     state: { repair: { pending: null, error: null }, diff: { open: false } },
     checkChangeFor: () => undefined,
-    checkNotice: () => null,
+    checkNotice: () => null, discardNotice: () => null,
     candidateDiffProblem: () => undefined,
     canOpenCandidateDiff: () => false,
     runBaseline: async () => {},
@@ -26026,7 +26603,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
         stale_target: false,
         rechecks: [],
       }],
-      agreement: {
+      agreement: { review: emptyAgreementReview,
         state: "blocked",
         blockers: [{ kind: "review_note", target_key: "f-decline", message: "Needs linked decision" }],
       },
@@ -26244,19 +26821,19 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   };
   const blockedBuilderRole = {
     role: "builder", handle: "builder-1", service_key: "orders", active_change_id: "chg-orders",
-    state: "error", attention: "none", assignment: "unread", has_terminal: true, terminal_managed: true, availability: "running",
+    state: "error", attention: "none", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const blockedTesterRole = {
     role: "test_writer", handle: "tester-1", active_change_id: "chg-orders",
-    state: "needs_you", attention: "permission", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running",
+    state: "needs_you", attention: "permission", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const unrelatedArchitect = {
     role: "guide", handle: "guide-1", active_change_id: "chg-other",
-    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, terminal_managed: true, availability: "running",
+    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const unrelatedTester = {
     role: "test_writer", handle: "tester-old", active_change_id: "chg-other",
-    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, terminal_managed: true, availability: "running",
+    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
 
   const blockedRows = buildServices(blockedTargetFixture, savedBuildFixture);
@@ -26370,7 +26947,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WorkspaceBuildStage renders blocked service and Tester detail cards with attention (not Being built / Waiting for the Tester).
   const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
   const blockedBuildHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
-    adoption: { state: { evidence: null }, checkNotice: () => null },
+    adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
     heading: "Building the service",
     buildAddress: { kind: "change", id: "chg-orders" },
     buildVerdict: undefined,
@@ -26392,7 +26969,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       open_build: { ...openBuildFixture, target_progress: blockedTargetFixture },
       team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [blockedBuilderRole, blockedTesterRole] },
       designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     serviceTitles: new Map(),
     singleServiceKey: "orders",
@@ -26427,7 +27004,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const mixedStage = (tests) => {
     const saved = { ...savedBuildFixture, slices: [{ ...savedBuildFixture.slices[0], state: "checked" }], test_writer: { read: true, report: 1, tests } };
     return renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
-      adoption: { state: { evidence: null }, checkNotice: () => null },
+      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
       heading: "Verification failed", buildAddress: { kind: "change", id: "chg-orders" }, buildVerdict: undefined,
       missingAgreementTitle: false,
       agreementRow: () => ({ id: "k1", title: "Checkout order", address: { kind: "change", id: "chg-orders" } }),
@@ -26440,7 +27017,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
         open_build: { ...openBuildFixture, checked_slices: 1, target_progress: mixedTarget },
         team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
         designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-        waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+        waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
       },
       serviceTitles: new Map(), singleServiceKey: "orders",
       agents: {
@@ -26625,7 +27202,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     revision: { change_id: "chg-orders", request_revision: "rev-1", summary: "Checkout order", status: "proposed", earlier_answer_reviews: [], question_carries: [] },
     snapshot: {
       ...baseSnapshot,
-      agreement: { state: "ready", blockers: [] },
+      agreement: { review: emptyAgreementReview, state: "ready", blockers: [] },
     },
     decisionKey: undefined,
     designUpdates: [],
@@ -27076,10 +27653,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       },
       open_build: { ...openBuild, target_progress: failedAutoVerifyTarget },
       designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
-    adoption: { state: { evidence: null }, checkNotice: () => null },
+    adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
     buildAddress: { kind: "change", id: "chg-orders" },
     missingAgreementTitle: false,
     agreementRow: (a) => ({ id: a.change_id, title: "Orders", address: { kind: "change", id: a.change_id } }),
@@ -27172,42 +27749,42 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const crashedManagedBuilder = {
     role: "builder", handle: "builder-billing", service_key: "billing",
     state: "error", attention: "none", assignment: "unread",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const liveOscErrorBuilder = {
     role: "builder", handle: "builder-orders", service_key: "orders",
     state: "error", attention: "none", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, terminal_managed: true, availability: "running", managed_terminal_ids: ["t3"],
   };
   const attachedErrorGuide = {
     role: "guide", handle: "guide-1",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: true, terminal_managed: false, availability: "connected",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: false, availability: "connected",
   };
   const nonConfigurableRepair = {
     role: "test_repair", handle: "repair-1",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const settledErrorBuilder = {
     role: "builder", handle: "builder-settled", service_key: "billing",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const settledErrorTester = {
     role: "test_writer", handle: "tester-settled",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const settledErrorSkeptic = {
     role: "skeptic", handle: "skeptic-settled",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const terminalQuestionTester = {
     role: "test_writer", handle: "tester-1",
     state: "needs_you", attention: "question", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const noTerminalQuestionTester = { ...terminalQuestionTester, handle: "tester-2", has_terminal: false };
   const serviceTitles = new Map([["billing", "Billing"], ["orders", "Orders"]]);
@@ -27235,15 +27812,15 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const transientSettledRoles = [
     {
       role: "builder", handle: "builder-billing-unknown", service_key: "billing", active_change_id: "chg-orders",
-      state: "error", attention: "none", assignment: "unknown", has_terminal: false, terminal_managed: false, availability: "stopped",
+      state: "error", attention: "none", assignment: "unknown", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
     },
     {
       role: "builder", handle: "builder-orders-working", service_key: "orders", active_change_id: "chg-orders",
-      state: "working", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running",
+      state: "working", attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
     },
     {
       role: "test_writer", handle: "tester-accepted-unknown", active_change_id: "chg-orders",
-      state: "error", attention: "none", assignment: "unknown", has_terminal: false, terminal_managed: false, availability: "stopped",
+      state: "error", attention: "none", assignment: "unknown", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
     },
   ];
   const settledHandles = buildModel.settledBuildWorkerHandles(twoSliceTarget, checkedBillingSaved, transientSettledRoles);
@@ -27294,18 +27871,31 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // and clears restart errors on recovery or matching startModelRole.
   const restartRequests = [];
   let failRestart = true;
+  let lostRestartReply = false;
+  let restartOutcome = "launched";
+  let rolesOnRestartRead;
   let failStart = false;
+  let failStartConflict = false;
+  let failRestartStart = true;
   const ctrl = agentsCtrlMod.createAgentsController({
     request: async (op, payload) => {
       restartRequests.push({ op, payload });
+      if (op === "restart_team_role" && lostRestartReply) return { ok: false, kind: "network", status: 0, message: "No reply" };
       if (op === "restart_team_role" && failRestart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
+      if (op === "restart_team_role") return { ok: true, result: { outcome: restartOutcome } };
       if (op === "start_team_role" && failStart) return { ok: false, kind: "server", message: "Could not read launch options" };
+      if (op === "start_team_role" && failStartConflict) return { ok: false, kind: "server", status: 409, message: "this agent is already running" };
+      if (op === "start_team_role" && failRestartStart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
       if (op === "list_team_agent_options" || op === "list_team_installed_agents") return {
         ok: true, result: { agents: [], build_roles: ["builder", "test_writer"], suggested_choices: {} },
       };
       return { ok: true, result: {} };
     },
-    refresh: async () => true,
+    refresh: async () => {
+      if (rolesOnRestartRead === undefined) return false;
+      ctrl.reconcileRoles(rolesOnRestartRead, []);
+      return true;
+    },
     render: () => {},
     canAct: () => true,
     isSessionActive: () => true,
@@ -27313,13 +27903,29 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await ctrl.restartTerminal(crashedManagedBuilder);
   assert.deepEqual(
     JSON.parse(JSON.stringify(restartRequests[0])),
-    { op: "restart_team_role", payload: { role: "builder", service_key: "billing" } },
+    { op: "start_team_role", payload: { role: "builder", service_key: "billing" } },
+    "a stopped, startable role's Restart press starts directly with no question",
   );
   assert.equal(ctrl.state.restartingHandle, null);
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing");
   assert.equal(ctrl.state.restartFailure?.message, "herdr-core refused restart");
   failRestart = false;
+  failRestartStart = false;
+  const flushRestart = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const requestsBeforeLiveRestart = restartRequests.length;
   await ctrl.restartTerminal(liveOscErrorBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, "builder-orders",
+    "restarting a live managed terminal asks first");
+  assert.equal(restartRequests.length, requestsBeforeLiveRestart,
+    "asking first sends no restart request yet");
+  ctrl.cancelRestart();
+  assert.equal(ctrl.state.pendingRestart, null, "declining the question drops the pending restart");
+  assert.equal(restartRequests.length, requestsBeforeLiveRestart,
+    "declining the question sends no restart request");
+  await ctrl.restartTerminal(liveOscErrorBuilder);
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.equal(ctrl.state.pendingRestart, null);
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing",
     "restarting another role must not clear Billing's visible restart error");
   assert.equal(ctrl.state.restartFailure?.message, "herdr-core refused restart");
@@ -27333,8 +27939,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.equal(ctrl.state.restartFailure, null,
     "reconcileRoles clears restart error once role leaves error state");
   failRestart = true;
+  failRestartStart = true;
   await ctrl.restartTerminal(crashedManagedBuilder);
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing");
+  failRestartStart = false;
   await ctrl.startModelRole("builder", "orders");
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing",
     "startModelRole for a different service preserves Billing's restart error");
@@ -27374,7 +27982,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     launched: { client: "codex", program: "/bin/codex", skip_permissions: true },
   };
   const stoppedBuilder = {
-    ...healthyBuilder, state: "idle", has_terminal: false,
+    ...healthyBuilder, state: "idle", has_terminal: false, managed_terminal_ids: [],
     terminal_managed: false, availability: "stopped",
   };
   const renderModelSettings = (roles) => renderToStaticMarkup(React.createElement(models.ModelsView, {
@@ -27390,6 +27998,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     draft: {}, roleAttention: new Map(), serviceTitles, discoveryError: null,
     actionFailure: ctrl.state.modelActionFailure, pendingAction: ctrl.state.pendingModelAction,
     restartFailure: ctrl.state.restartFailure, refreshing: false, working: false,
+    unconfirmedLaunch: ctrl.unconfirmedLaunch,
   }));
   const renderModels = (builder) => {
     const html = renderModelSettings([builder, crashedManagedBuilder]);
@@ -27399,7 +28008,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   };
   const modelStatuses = (html) => Array.from(html.matchAll(/<span class="model-status">([^<]+)<\/span>/g), (match) => match[1]);
   const launchingGuide = {
-    ...attachedErrorGuide, availability: "unknown", state: "starting", attention: "none", has_terminal: false,
+    ...attachedErrorGuide, availability: "unknown", state: "starting", attention: "none", has_terminal: false, managed_terminal_ids: [],
   };
   const launchingBuilder = { ...stoppedBuilder, availability: "unknown", state: "starting" };
   const startingModels = renderModelSettings([launchingGuide, launchingBuilder]);
@@ -27414,6 +28023,29 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     "the only live Builder reports its error instead of a running count");
   assert.doesNotMatch(erroredModels, />Restart(?: Architect| Orders)<|>Start(?: Architect| Builder)/,
     "an error on a completed assignment offers no recovery action in Models");
+  const renderRestartDialog = (role) => renderToStaticMarkup(React.createElement(models.RestartRoleDialog, {
+    pending: { role, terminalIDs: role.managed_terminal_ids },
+    label: "Builder · Orders", availability: "available", onConfirm: () => {}, onCancel: () => {},
+  }));
+  const unknownDialog = renderRestartDialog({ ...healthyBuilder, availability: "unknown", managed_terminal_ids: [] });
+  assert.match(unknownDialog, /Highbay will start Builder · Orders if its terminal has stopped\. An active session stays open\./,
+    "the question explains that an unidentified terminal stays open");
+  assert.match(unknownDialog, />Cancel</, "the primary button for an unknown-liveness restart is Cancel");
+  assert.doesNotMatch(unknownDialog, /Keep it running/,
+    "an unknown-liveness restart never claims a session is running");
+  const stoppedDialog = renderRestartDialog({ ...healthyBuilder, availability: "stopped", managed_terminal_ids: [] });
+  assert.match(stoppedDialog, /Highbay will start Builder · Orders if its terminal has stopped\. An active session stays open\./,
+    "a stopped restart confirmation authorizes a launch only");
+  assert.match(stoppedDialog, />Cancel</, "the primary button for a stopped-agent restart is Cancel");
+  const runningDialog = renderRestartDialog(healthyBuilder);
+  assert.match(runningDialog, /Highbay replaces only the terminal you saw\. Its session and scrollback are cleared if it’s still running\. Files and commits stay intact\./,
+    "the running restart question names the live terminal outright");
+  assert.match(runningDialog, />Keep it running</, "only a running terminal is kept by name");
+  const duplicateRole = { ...healthyBuilder, state: "unknown", terminal_managed: false, launched: undefined, managed_terminal_ids: ["t3", "t8"] };
+  assert.match(renderModelSettings([duplicateRole]), />Restart Orders</, "Models offers a way out when several terminals claim the role");
+  const duplicateDialog = renderRestartDialog(duplicateRole);
+  assert.match(duplicateDialog, /2 terminals are running for Builder · Orders\. Highbay will end both, clear their sessions and scrollback, and start one new session\./);
+  assert.match(duplicateDialog, />Cancel</);
   const anotherRunningBuilder = { ...healthyBuilder, handle: "builder-billing", service_key: "billing" };
   assert.ok(modelStatuses(renderModelSettings([launchingBuilder, anotherRunningBuilder]))
     .includes("1 running · 1 starting"), "a pending launch leaves the running count truthful");
@@ -27428,6 +28060,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     "a good attached session retains its identity without obscuring the other Builder's error");
   ctrl.openModels({ focus() {} });
   await ctrl.restartTerminal(healthyBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, healthyBuilder.handle,
+    "Models restart of a running Builder asks first");
+  ctrl.confirmRestart();
+  await flushRestart();
   ctrl.reconcileRoles([healthyBuilder], []);
   assert.equal(ctrl.state.restartFailure?.handle, healthyBuilder.handle);
   assert.equal(ctrl.state.restartFailure?.source, "models");
@@ -27450,8 +28086,136 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await ctrl.startModelRole("builder", "orders");
   assert.equal(ctrl.state.modelActionFailure, null);
   await ctrl.restartTerminal(healthyBuilder);
+  ctrl.confirmRestart();
+  await flushRestart();
   ctrl.reconcileRoles([{ ...healthyBuilder, handle: "replacement" }], []);
   assert.equal(ctrl.state.restartFailure, null);
+
+  // Restart routing under one rule — every restart_team_role comes after a
+  // yes. Running asks (above); so do unknown liveness, a stopped role with
+  // no current assignment, and a stopped Builder with no service_key. A
+  // stopped startable role starts directly, and its 409 refusal (it is in
+  // fact live) shows without any restart call. A connected role — one the
+  // person runs themselves — sends nothing.
+  failRestart = false;
+  const unknownBuilder = { ...healthyBuilder, availability: "unknown", terminal_managed: false, managed_terminal_ids: [] };
+  const requestsBeforeUnknown = restartRequests.length;
+  await ctrl.restartTerminal(unknownBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, unknownBuilder.handle,
+    "restarting a role whose liveness the page cannot tell asks first");
+  assert.equal(restartRequests.length, requestsBeforeUnknown,
+    "asking first sends nothing until the person confirms");
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
+    { op: "restart_team_role", payload: { role: "builder", service_key: "orders", managed_terminal_ids: [] } },
+    "confirming an unknown-liveness restart calls restart_team_role");
+
+  const unassignedStoppedBuilder = { ...crashedManagedBuilder, assignment: "unknown" };
+  const requestsBeforeUnassigned = restartRequests.length;
+  await ctrl.restartTerminal(unassignedStoppedBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, unassignedStoppedBuilder.handle,
+    "restarting a stopped role with no current assignment asks first");
+  assert.equal(restartRequests.length, requestsBeforeUnassigned,
+    "asking first sends nothing until the person confirms");
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
+    { op: "restart_team_role", payload: { role: "builder", service_key: "billing", managed_terminal_ids: [] } },
+    "confirming a stopped, unassigned restart calls restart_team_role, not start");
+
+  const keylessStoppedBuilder = { ...crashedManagedBuilder, service_key: undefined };
+  await ctrl.restartTerminal(keylessStoppedBuilder);
+  assert.equal(ctrl.state.pendingRestart?.role.handle, keylessStoppedBuilder.handle,
+    "a stopped Builder with no service_key asks before restart");
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
+    { op: "restart_team_role", payload: { role: "builder", managed_terminal_ids: [] } },
+    "confirming a keyless stopped Builder restart calls restart_team_role, not start");
+
+  failStartConflict = true;
+  const requestsBeforeConflict = restartRequests.length;
+  await ctrl.restartTerminal(crashedManagedBuilder);
+  assert.equal(ctrl.state.pendingRestart, null, "a stopped, startable role starts without asking");
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.slice(requestsBeforeConflict))), [
+    { op: "start_team_role", payload: { role: "builder", service_key: "billing" } },
+  ], "a stopped, startable restart press calls start_team_role only");
+  assert.equal(ctrl.state.restartFailure?.message, "this agent is already running",
+    "the start refusal (the role is live after all) surfaces where restart failures show");
+  failStartConflict = false;
+
+  const requestsBeforeConnected = restartRequests.length;
+  await ctrl.restartTerminal(attachedErrorGuide);
+  assert.equal(ctrl.state.pendingRestart, null, "a connected role is never asked about restart");
+  assert.equal(restartRequests.length, requestsBeforeConnected,
+    "a connected restart press sends nothing");
+  assert.match(ctrl.state.restartFailure?.message ?? "", /This agent runs in a session Highbay didn’t start\. Restart it there\./,
+    "a connected restart press explains locally whose session it is");
+
+  lostRestartReply = true;
+  await ctrl.restartTerminal(healthyBuilder);
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.equal(restartRequests.at(-1).payload.managed_terminal_ids.join(","), "t3", "the confirmed press targets the terminal it showed");
+  assert.equal(ctrl.state.restartFailure?.handle, attachedErrorGuide.handle, "the lost reply leaves another role’s refusal alone");
+  ctrl.closeModels();
+  ctrl.reconcileRoles([healthyBuilder], []);
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders")?.kind, "restart",
+    "closing Models and rereading the old session cannot confirm the restart");
+  ctrl.openModels({ focus() {} });
+  assert.match(renderModelSettings([healthyBuilder]), /Builder · Orders may already have restarted/);
+  lostRestartReply = false;
+  const replacement = { ...healthyBuilder, managed_terminal_ids: ["t8"] };
+  const choice = { client: "codex", program: "/bin/codex", model: "new-choice" };
+  ctrl.setModelDraftChoice("builder", choice);
+  restartOutcome = "kept_running";
+  const beforeRetry = restartRequests.length;
+  await ctrl.restartTerminal(healthyBuilder, choice);
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.slice(beforeRetry))), [{
+    op: "restart_team_role", payload: { role: "builder", service_key: "orders", managed_terminal_ids: ["t3"], choice },
+  }], "the terminal list and unsaved model reach the server in the same request");
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders"), undefined,
+    "a definite success clears the notice even if the workspace read fails");
+  assert.deepEqual(ctrl.state.modelDraft.builder, choice, "a kept session leaves the new choice unsaved");
+  assert.equal(ctrl.state.restartModelKept, healthyBuilder.handle, "Models explains the kept session beside that role");
+  restartOutcome = "launched";
+  lostRestartReply = true;
+  const duplicate = { ...healthyBuilder, managed_terminal_ids: ["t3", "t8"] };
+  await ctrl.restartTerminal(duplicate);
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders")?.kind, "restart");
+  ctrl.reconcileRoles([healthyBuilder], []);
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders")?.kind, "restart", "a smaller list proves no replacement");
+  ctrl.reconcileRoles([{ ...replacement, managed_terminal_ids: ["t9"] }], []);
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders"), undefined, "an unlisted session settles the notice");
+  await ctrl.restartTerminal(healthyBuilder);
+  ctrl.confirmRestart();
+  await flushRestart();
+  lostRestartReply = false;
+  failRestart = true;
+  await ctrl.restartTerminal(healthyBuilder);
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders"), undefined, "a definite refusal replaces the uncertainty notice");
+  assert.equal(ctrl.state.restartFailure?.handle, healthyBuilder.handle);
+  failRestart = false;
+  lostRestartReply = true;
+  await ctrl.restartTerminal(replacement);
+  ctrl.confirmRestart();
+  await flushRestart();
+  ctrl.reconcileRoles([crashedManagedBuilder], []);
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders"), undefined, "a removed Builder leaves no restart notice for a future role");
+  lostRestartReply = false;
+
+  failStartConflict = true;
+  rolesOnRestartRead = [{ ...crashedManagedBuilder, state: "working", availability: "running", managed_terminal_ids: ["t12"] }];
+  await ctrl.restartTerminal(crashedManagedBuilder);
+  assert.equal(ctrl.state.restartFailure, null, "Start from the worker card also checks an already-running reply");
+  failStartConflict = false;
 
   // 3b. start_team_role 409 reconciliation across all four owners:
   // - Sibling service running never clears this service's Start refusal.
@@ -27491,10 +28255,11 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   };
   nextStartResult = { ok: false, kind: "server", status: 503, message: "Herdr Core is unreachable" };
   await conflictCtrl.startModelRole("builder", "orders");
-  assert.equal(conflictCtrl.state.modelActionFailure?.message, "Herdr Core is unreachable");
+  assert.equal(conflictCtrl.state.modelActionFailure, null);
+  assert.equal(conflictCtrl.unconfirmedLaunch("builder", "orders")?.kind, "start");
   conflictCtrl.reconcileRoles([runningBillingRole, stoppedOrdersRole], []);
-  assert.equal(conflictCtrl.state.modelActionFailure?.message, "Herdr Core is unreachable",
-    "a sibling service running must never clear Builder · Orders's Start refusal");
+  assert.equal(conflictCtrl.unconfirmedLaunch("builder", "orders")?.kind, "start",
+    "a sibling service running must never settle Builder · Orders's lost Start reply");
 
   // 409 where the exact role+service is already live clears the refusal while
   // keeping an unsaved draft intact (not faking a successful launch).
@@ -27519,7 +28284,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // alongside the actual unknown state (and offer no Start button).
   const unknownSkeptic = {
     role: "skeptic", handle: "skeptic-1", state: "unknown", attention: "none", assignment: "unread",
-    has_terminal: false, terminal_managed: false, availability: "unknown",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "unknown",
   };
   const unconfirmedMsg = "Highbay cannot confirm that the Skeptic stopped. Reconnect the existing Skeptic to Project channel. If you know it exited and left an unused shell, close that terminal in Herdr and retry.";
   nextStartResult = { ok: false, kind: "server", status: 409, message: unconfirmedMsg };
@@ -27565,7 +28330,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       version: "v1",
       team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [unknownSkeptic] },
       designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [], ready_agreements: [],
-      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     changes: [], serviceTitles, singleServiceKey: undefined, agents: conflictCtrl, disabled: false, disconnected: false,
     onNavigate: () => {}, channel: null, terminals: null,
@@ -27588,7 +28353,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       version: "v1",
       team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [unknownSkeptic] },
       designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [], ready_agreements: [],
-      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     changes: [], buildStatus: undefined, serviceTitles, singleServiceKey: undefined,
     adoption: adoptionStub, agents: conflictCtrl, companion: companionStub,
@@ -27620,9 +28385,9 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     "DeliveryStatusLine keeps the 409 conflict explanation visible on an unknown role");
 
   // Intentional Restart clears any earlier Start refusal for that same role/service.
-  nextStartResult = { ok: false, kind: "server", status: 503, message: "temporary outage" };
+  nextStartResult = { ok: false, kind: "server", status: 422, message: "Agent option is no longer available." };
   await conflictCtrl.startModelRole("builder", "billing");
-  assert.equal(conflictCtrl.state.modelActionFailure?.message, "temporary outage");
+  assert.equal(conflictCtrl.state.modelActionFailure?.message, "Agent option is no longer available.");
   await conflictCtrl.restartTerminal(crashedManagedBuilder);
   assert.equal(conflictCtrl.state.modelActionFailure, null,
     "restarting the same role and service clears its prior Start refusal");
@@ -27639,7 +28404,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const projectDefault = { type: "project_default", value: {} };
   const runningArchitect = {
     role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "no_work",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
     launched: { ...executableA, skip_permissions: false },
   };
   const renderArchitect = ({ saved, suggested, supportsA = true, roles = [], working = false, failure = null }) =>
@@ -27699,7 +28464,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       roles: [crashedManagedBuilder, attachedErrorGuide, nonConfigurableRepair, terminalQuestionTester],
     },
     designing: [], merged: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-    waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+    waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     waiting: [
       { request: { type: "agent", value: { role: "builder", handle: "builder-billing", service_key: "billing", kind: "error", summary: "Agent session failed" } } },
       { request: { type: "agent", value: { role: "guide", handle: "guide-1", kind: "error", summary: "Agent session failed" } } },
@@ -27942,10 +28707,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
           },
           open_build: { ...openBuild, target_progress: failedAutoVerifyTarget },
           designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
         },
         heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
-        adoption: { state: { evidence: null }, checkNotice: () => null },
+        adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
         buildAddress: { kind: "change", id: "chg-orders" },
         missingAgreementTitle: false,
         agreementRow: (a) => ({ id: a.change_id, title: "Orders", address: { kind: "change", id: a.change_id } }),
@@ -28029,7 +28794,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   const baseRole = {
     role: "guide",
     handle: "guide-1",
-    has_terminal: true,
+    has_terminal: true, managed_terminal_ids: [],
     terminal_managed: true, availability: "running",
     state: "working",
     attention: "none",
@@ -28084,7 +28849,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     stageAgents: [], working: rolesMod.workingAgentHandles(live), observed: live,
     workspace: { designing: [], merged: [], waiting: [], team: { roles: [progressRole], recent_messages: [], channel: "#team" } },
     address: { kind: "project" }, changes: [], serviceTitles: new Map(),
-    agents: { state: { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null } },
+    agents: { state: { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null }, unconfirmedLaunch: () => undefined },
     disabled: false, disconnected: false, showAgents: true, agentsAttention: false, agentsWorking: true,
     ...props,
   }));
@@ -28534,7 +29299,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
   // 5. ArrivalToast shows the server preview with Reply, Dismiss, and Hide actions.
   const guideRole = {
     role: "guide", handle: "guide-1", state: "waiting", attention: "none", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const attentionMod = bundleModule("src/ui/attention.tsx");
   const toastHtml = renderToStaticMarkup(React.createElement(attentionMod.ArrivalToast, {
@@ -28565,7 +29330,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const externalRole = {
     role: "builder", handle: "builder-ext", service_key: "catalog",
     state: "working", attention: "none", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: false, availability: "connected", attached_client: "codex",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: false, availability: "connected", attached_client: "codex",
     progress: { stage: "building", headline: "Writing service handler", updated_at: new Date(now).toISOString() },
   };
   const buildCardHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
@@ -28675,7 +29440,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
 
     const roster = Array.from({ length: 16 }, (_, index) => ({
       role: "builder", handle: `builder-${index}`, service_key: `service-${index}`,
-      has_terminal: true, terminal_managed: true, availability: "running",
+      has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
     }));
     const renderRoster = (roles, needingInput) => root.render(React.createElement(WorkspaceActivity, {
       stageAgents: [],
@@ -28684,7 +29449,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         agentActivityFixture(handle, handle === needingInput ? "permission" : "working")) }],
       workspace: { waiting: [], team: { channel: "#proj", roles, recent_messages: [] } },
       address: { kind: "project" }, changes: [], serviceTitles: new Map(),
-      agents: { state: openActivity },
+      agents: { state: openActivity, unconfirmedLaunch: () => undefined },
       disabled: false, disconnected: false,
     }));
     React.act(() => renderRoster(roster.slice(0, 15)));
@@ -28778,7 +29543,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
             team: {
               channel: "#proj", recent_messages: [],
               roles: [{
-                ...worker, state, has_terminal: hasTerminal, terminal_managed: hasTerminal,
+                ...worker, state, has_terminal: hasTerminal, terminal_managed: hasTerminal, managed_terminal_ids: [],
                 availability: hasTerminal ? "running" : "unknown",
               }],
             },
@@ -29072,7 +29837,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       };
       const earlier = {
         ...update, update_id: "earlier-edit",
-        status: { state: "applied", request_revision: "r1", changes: [] },
+        status: { state: "applied", proposal_outcome: "agreed", request_revision: "r1", changes: [], reworded: false },
       };
       const renderUpdates = (item, key = "design-updates") => React.act(() => root.render(React.createElement(DesignUpdates, {
         key,
@@ -29090,7 +29855,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       reading.focus();
       assert.ok(dom.window.document.activeElement === reading, "focus moves into the saved text");
 
-      renderUpdates({ ...update, status: { state: "applied", request_revision: "r2", changes: [] } });
+      renderUpdates({ ...update, status: { state: "applied", proposal_outcome: "waiting", request_revision: "r2", changes: [], reworded: false } });
       assert.equal(currentRow()?.querySelector("pre")?.textContent, "The same saved text.",
         "the saved words must stay expanded when the update moves to Earlier");
       assert.ok(dom.window.document.activeElement === currentRow()?.querySelector("pre"),
@@ -29199,7 +29964,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       React.act(() => withdraw.click());
       assert.equal(withdrawn, request.update_id);
 
-      render({ ...request, status: { state: "applied", request_revision: "r2", changes: [] } });
+      render({ ...request, status: { state: "applied", proposal_outcome: "waiting", request_revision: "r2", changes: [], reworded: false } });
       assert.equal(withdraw.isConnected, false);
       assert.ok(dom.window.document.activeElement === row().querySelector(".he-top"),
         "focus returns to the request heading when Withdraw disappears");
@@ -29226,7 +29991,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         update_id: "doc-edit-reconn", source: "document", accepted_at: new Date(now).toISOString(),
         base: { from: { kind: "revision", request_revision: "r1" } },
         input: { kind: "document_edit", path: "docs/design.md", markdown: "Kept locally." },
-        status: { state: "applied", request_revision: "r1", changes: [] },
+        status: { state: "applied", proposal_outcome: "agreed", request_revision: "r1", changes: [], reworded: false },
       };
       const conflictEdit = {
         ...docEdit, update_id: "conflict-reconn",
@@ -29290,6 +30055,190 @@ test("Project channel and live workspace rows preserve reading and focus", async
       assert.equal(reconnectCalls, 1, "recovered DesignUpdates Withdraw request runs on click");
       renderReconnectUpdates("unavailable");
       assert.equal(uBtn("Withdraw request").disabled, true, "lasting unavailability disables DesignUpdates natively");
+    });
+
+    await t.test("History, document editing, and shared undo rules reflect declined proposal outcomes and server undo limits", () => {
+      const { canUndoDesignUpdate } = bundleModule("src/domain/design-note.ts");
+      const { DesignUpdates } = bundleModule("src/features/inspect/design-updates.tsx", domGlobals);
+      const { proposalDocumentEditing } = bundleModule("src/workspace-document-editing.tsx", domGlobals);
+
+      const appliedStatus = (proposal_outcome, extra = {}) => ({
+        state: "applied", proposal_outcome, request_revision: "rev-declined", changes: [], reworded: false, ...extra,
+      });
+      const sampleInputs = {
+        document_edit: { kind: "document_edit", path: "docs/design.md", markdown: "Revised copy." },
+        answer: { kind: "answer", choices: [{ decision_key: "q1", answer: "Keep queue", selection: "selected_option", seen_revision: "rev-1" }] },
+        resolve_removal: { kind: "resolve_removal", decision_key: "d1", action: "remove",
+          previous: { decision_key: "d1", prompt: "Retry?", option: "Use queue", decided_in: "chg-0" } },
+        change_request: { kind: "change_request", subject: { target: { kind: "scope" } }, subject_title: "Order intake", text: "Keep retry." },
+        restore: { kind: "restore", target_revision: "rev-0" },
+        undo: { kind: "undo", target_update_id: "upd-0" },
+        project_refresh: { kind: "project_refresh", source: { project_commit: "a".repeat(40), earlier_revisions: [] }, instructions: "Sync." },
+        resolve_question_answer: { kind: "resolve_question_answer",
+          previous: { decision_key: "q1", prompt: "Timeout?", answer: "30s" }, response: { kind: "keep" } },
+        resolve_example_review: { kind: "resolve_example_review",
+          previous: { flow_key: "ship", example_key: "ex-1", scenario: "Duplicate order", expected_outcome: "Ignored" },
+          response: { kind: "keep" } },
+        resolve_preserved_review: { kind: "resolve_preserved_review",
+          previous: { key: "keep-1", text: "Keep idempotency key." }, response: { kind: "accept" } },
+      };
+      for (const kind of ["document_edit", "answer", "resolve_removal", "change_request", "restore", "undo"]) {
+        for (const outcome of ["waiting", "agreed", "declined"]) {
+          assert.equal(canUndoDesignUpdate({ input: sampleInputs[kind], status: appliedStatus(outcome) }), true,
+            `canUndoDesignUpdate allows applied ${kind} (${outcome})`);
+        }
+      }
+      for (const kind of ["project_refresh", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review"]) {
+        for (const outcome of ["waiting", "agreed", "declined"]) {
+          assert.equal(canUndoDesignUpdate({ input: sampleInputs[kind], status: appliedStatus(outcome) }), false,
+            `canUndoDesignUpdate suppresses server-refused ${kind} (${outcome})`);
+        }
+      }
+      for (const status of [
+        { state: "pending" },
+        { state: "applying" },
+        { state: "needs_attention", attention: { kind: "cannot_apply", reason: "Check." } },
+        { state: "not_applied" },
+        { state: "cancelled" },
+      ]) {
+        assert.equal(canUndoDesignUpdate({ input: sampleInputs.document_edit, status }), false,
+          `canUndoDesignUpdate suppresses non-applied state ${status.state}`);
+      }
+      assert.equal(canUndoDesignUpdate(undefined), false);
+
+      const undone = [];
+      const rowCases = [
+        {
+          id: "upd-agreed-doc", source: "document", from: "rev-0", input: sampleInputs.document_edit,
+          status: appliedStatus("agreed", { request_revision: "rev-current", reworded: true }),
+          tone: "ok", pill: "Applied · Wording only · Reworded by the Architect", versionLink: "View this version",
+          readText: true, restore: false, undoLabel: "Undo",
+        },
+        {
+          id: "upd-declined-doc", source: "document", from: "rev-current", input: sampleInputs.document_edit,
+          status: appliedStatus("declined", {
+            request_revision: "rev-declined",
+            changes: [{ kind: "flow", parent_key: "", key: "ship", title: "Ship an order" }],
+            reworded: true,
+          }),
+          tone: null, pill: "Proposal declined · Updated design · Reworded",
+          versionLink: "View this version", chip: "Ship an order",
+          readText: true, restore: true, undoLabel: "Undo in current design",
+        },
+        {
+          id: "upd-declined-removal", source: "answer", from: "rev-current", input: sampleInputs.resolve_removal,
+          status: appliedStatus("declined", { request_revision: "rev-declined" }),
+          tone: null, pill: "Proposal declined · Wording only", versionLink: "View this version",
+          readText: false, restore: true, undoLabel: "Undo in current design",
+        },
+        {
+          id: "upd-declined-request", source: "request", from: "rev-current", input: sampleInputs.change_request,
+          status: appliedStatus("declined", { request_revision: "rev-declined" }),
+          tone: null, pill: "Proposal declined", versionLink: "View resulting version",
+          readText: false, restore: true, undoLabel: "Undo in current design",
+        },
+        {
+          id: "upd-declined-refresh", source: "request", from: "rev-current", input: sampleInputs.project_refresh,
+          status: appliedStatus("declined", { request_revision: "rev-declined" }),
+          tone: null, pill: "Proposal declined", versionLink: "View resulting version",
+          readText: false, restore: true, undoLabel: null,
+        },
+        {
+          id: "upd-example-agreed", source: "answer", from: "rev-0", input: sampleInputs.resolve_example_review,
+          status: appliedStatus("agreed", { request_revision: "rev-earlier" }),
+          tone: "ok", pill: "Applied · Wording only", versionLink: "View this version",
+          readText: false, restore: true, undoLabel: null,
+        },
+        {
+          id: "upd-preserved-declined", source: "answer", from: "rev-current", input: sampleInputs.resolve_preserved_review,
+          status: appliedStatus("declined", { request_revision: "rev-declined" }),
+          tone: null, pill: "Proposal declined · Wording only", versionLink: "View this version",
+          readText: false, restore: true, undoLabel: null,
+        },
+      ];
+      const items = rowCases.map(({ id, source, from, input, status }) => ({
+        update_id: id, source, accepted_at: new Date(now).toISOString(),
+        base: { from: { kind: "revision", request_revision: from } }, input, status,
+      }));
+      React.act(() => root.render(React.createElement(DesignUpdates, {
+        key: "declined-outcomes",
+        changeID: "chg-1", revision: "rev-current", updates: { items },
+        open: true, disabled: false, error: null,
+        onClose() {}, onNavigate() {}, onCancel() {}, onResolve() {},
+        onUndo(id) { undone.push(id); }, onRestore() {},
+      })));
+      for (const spec of rowCases) {
+        const rowEl = host.querySelector("#design-update-" + spec.id).closest("article");
+        const buttons = [...rowEl.querySelectorAll("button")].map((b) => b.textContent.trim());
+        const links = [...rowEl.querySelectorAll("a")].map((a) => a.textContent.trim());
+        assert.equal(rowEl.querySelector(".st").getAttribute("data-tone"), spec.tone, `${spec.id} pill tone`);
+        assert.equal(rowEl.querySelector(".st").textContent, spec.pill, `${spec.id} pill text`);
+        assert.equal(links.includes(spec.versionLink), true, `${spec.id} keeps ${spec.versionLink}`);
+        if (spec.chip !== undefined) assert.equal(links.includes(spec.chip), true, `${spec.id} keeps Also updated chip`);
+        assert.equal(buttons.includes("Read saved text"), spec.readText, `${spec.id} Read saved text`);
+        assert.equal(buttons.includes("Restore this version"), spec.restore, `${spec.id} Restore this version`);
+        if (spec.undoLabel === null) {
+          assert.equal(buttons.some((t) => /undo/i.test(t)), false, `${spec.id} hides Undo`);
+        } else {
+          assert.equal(buttons.includes(spec.undoLabel), true, `${spec.id} shows ${spec.undoLabel}`);
+          assert.equal(buttons.filter((t) => /undo/i.test(t)).length, 1, `${spec.id} renders exactly one undo button`);
+        }
+      }
+      const declinedUndoBtn = [...host.querySelector("#design-update-upd-declined-doc").closest("article").querySelectorAll("button")]
+        .find((b) => b.textContent.trim() === "Undo in current design");
+      React.act(() => declinedUndoBtn.click());
+      assert.deepEqual(undone, ["upd-declined-doc"]);
+
+      // proposalDocumentEditing ignores declined applied edits even when a newer
+      // proposal repeats the same request_revision content digest.
+      const docUndoActions = [];
+      const docDrafts = {
+        read: (_c, _f, _b, text) => text,
+        status: () => ({ accepted: false, sending: false, paused: false, error: null, retry() {} }),
+      };
+      const fakeCompanion = {
+        state: { editablePath: null, designUpdatePending: false },
+        copyEditablePath() {},
+        requestDesignAction: (...args) => docUndoActions.push(args),
+      };
+      const declinedRepeatedEdit = {
+        update_id: "upd-doc-declined-same-rev", source: "document", accepted_at: new Date(now).toISOString(),
+        base: { from: { kind: "revision", request_revision: "rev-0" } },
+        input: sampleInputs.document_edit,
+        status: appliedStatus("declined", {
+          request_revision: "rev-same",
+          changes: [{ kind: "flow", parent_key: "", key: "ship", title: "Ship an order" }],
+          reworded: true,
+        }),
+      };
+      const editingWithOnlyDeclined = proposalDocumentEditing({
+        changeID: "chg-1", requestRevision: "rev-same", disabled: false,
+        updates: [declinedRepeatedEdit], documentDrafts: docDrafts,
+        companion: fakeCompanion, onNavigate() {}, onRender() {},
+      });
+      React.act(() => root.render(editingWithOnlyDeclined.feedback("docs/design.md")));
+      assert.doesNotMatch(host.textContent, /Updated design|Reworded by Architect|Undo/,
+        "declined document edit must not appear as live applied feedback when a revision digest repeats");
+
+      const liveAppliedEdit = {
+        ...declinedRepeatedEdit, update_id: "upd-doc-live-same-rev",
+        status: appliedStatus("waiting", {
+          request_revision: "rev-same",
+          changes: [{ kind: "flow", parent_key: "", key: "ship", title: "Ship an order" }],
+          reworded: false,
+        }),
+      };
+      const editingWithLive = proposalDocumentEditing({
+        changeID: "chg-1", requestRevision: "rev-same", disabled: false,
+        updates: [liveAppliedEdit, declinedRepeatedEdit], documentDrafts: docDrafts,
+        companion: fakeCompanion, onNavigate() {}, onRender() {},
+      });
+      React.act(() => root.render(editingWithLive.feedback("docs/design.md")));
+      assert.match(host.textContent, /Updated design/);
+      const liveUndoBtn = [...host.querySelectorAll("button")].find((b) => b.textContent.trim() === "Undo");
+      assert.ok(liveUndoBtn, "live applied document edit keeps Undo through shared predicate");
+      React.act(() => liveUndoBtn.click());
+      assert.deepEqual(docUndoActions, [["chg-1", "rev-same", "undo", "upd-doc-live-same-rev"]]);
     });
 
     await t.test("Escape closes a maximized option diagram, then its preview, wherever focus is", (escapeTest) => {
@@ -30912,7 +31861,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const catalogRole = {
       role: "builder", handle: "builder-catalog", service_key: "catalog",
       active_change_id: "chg-lib", state: "working", attention: "none", assignment: "nothing_owed",
-      has_terminal: true, terminal_managed: true, availability: "running",
+      has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
       progress: {
         change_id: "chg-lib", stage: "building", headline: "Catalog handler", updated_at: "2026-12-09T12:00:00Z",
         steps: [
@@ -30924,7 +31873,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const loansRole = {
       role: "builder", handle: "builder-loans", service_key: "loans",
       active_change_id: "chg-lib", state: "needs_you", attention: "permission", assignment: "nothing_owed",
-      has_terminal: true, terminal_managed: true, availability: "running",
+      has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
       progress: {
         change_id: "chg-lib", stage: "building", headline: "Loans handler", updated_at: "2026-12-09T12:01:00Z",
         steps: [{ title: "Add loan validation", status: "in_progress" }],
@@ -31833,7 +32782,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             status: "needs_confirmation", refresh_state: "succeeded",
             decisions: [], decision_answers: [], decision_removals: [], skeptic_findings: [],
             services: [], flows: [], changes: [], design_docs: [], design_checks: [], story_sources: [],
-            agreement: { state: "ready", blockers: [] },
+            agreement: { review: emptyAgreementReview, state: "ready", blockers: [] },
           };
           const declineUpdate = (id, status) => ({
             update_id: id,
@@ -31873,7 +32822,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           assert.equal(declineDlg.querySelector(".highbay-modal-body")?.textContent?.trim(), quietDeclineCopy,
             "quiet Decline proposal dialog keeps concise agreed-design copy");
           const terminalUpdates = [
-            declineUpdate("upd-applied", { state: "applied", request_revision: "rev-1", changes: [], reworded: false }),
+            declineUpdate("upd-applied", { state: "applied", proposal_outcome: "agreed", request_revision: "rev-1", changes: [], reworded: false }),
             declineUpdate("upd-not-applied", { state: "not_applied" }),
             declineUpdate("upd-cancelled", { state: "cancelled" }),
           ];
@@ -32224,7 +33173,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             max_parallel_builders: 1,
             roles: [
               { role: "skeptic", handle: "skeptic-1", state: "idle", attention: "none", assignment: "no_work",
-                has_terminal: true, terminal_managed: true, availability: "running",
+                has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
                 launched: { ...codexChoice, skip_permissions: false } },
             ],
           };
@@ -32446,7 +33395,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           let receiptReads = 0, receiptSends = 0, lastSentWords = "";
           const receiptBase = {
             draftScope: "orders", changeID: "chg-r",
-            update: { update_id: "upd-1", accepted_at: "2026-12-09T12:00:00Z", status: { state: "applied", request_revision: "rev-2", changes: [] } },
+            update: { update_id: "upd-1", accepted_at: "2026-12-09T12:00:00Z", status: { state: "applied", proposal_outcome: "waiting", request_revision: "rev-2", changes: [], reworded: false } },
             choices: [{ key: "q1", updateID: "upd-1", question: "Which timeout?", seenRevision: "rev-1", answer: "10 seconds" }],
             compact: false,
             // Historical superseded proposal is always read-only (disabled: true),
@@ -32689,11 +33638,11 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const sharedRoles = [
       {
         role: "builder", handle: "builder-1", service_key: "loans", active_change_id: "chg-lib", state: "needs_you",
-        attention: "unknown", assignment: "unread", has_terminal: true, terminal_managed: true, availability: "running",
+        attention: "unknown", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
       },
       {
         role: "test_writer", handle: "tester-1", active_change_id: "chg-lib", state: "needs_you",
-        attention: "permission", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running",
+        attention: "permission", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
       },
     ];
     const sharedActivity = [{ subject: { type: "build", value: "tgt-shared" }, work: [
@@ -32707,7 +33656,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     // workspace does: the work comes from buildStageWork.
     const renderBuildStage = (target, saved, roles, activity) => React.act(() => {
       root.render(React.createElement(WorkspaceBuildStage, {
-        adoption: { state: { evidence: null }, checkNotice: () => null }, heading: "Repairing",
+        adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null }, heading: "Repairing",
         buildAddress: { kind: "change", id: "chg-lib" }, missingAgreementTitle: false,
         agreementRow: () => sharedAgreement, included: [sharedAgreement], waitingAgreements: [],
         work: buildStageWork(target, saved, roles, activity),
@@ -32722,7 +33671,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           team: { team: "library", channel: "#library", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
             dismissed_notices: [], recent_messages: [], roles },
           designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
         },
         serviceTitles: new Map([["catalog", "Catalog"], ["loans", "Loans"]]),
         agents: {
@@ -32934,7 +33883,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
-      checkable_merges: [], working_copy_updates: [],
+      checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
       team: { team: "t", channel: "#t", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
     },
     composer: null,
@@ -33113,8 +34062,10 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     onChangeDraft: () => {},
     onOpenChannel: () => {},
     onAsk: async () => true,
+    onStart: () => {},
+    onCheckAgain: () => {},
     onStop: () => {},
-    onConfigure: () => {},
+    onConfigure: async () => true,
   };
   // 3a. verificationAgreedFlows never makes false uncovered or waiting claims.
   assert.equal(verificationEarlierFailures(passedResult, { current_target_id: "tgt-1", runs: [passedResult, earlierFailed, earlierStopped] }).length, 1,
@@ -33417,11 +34368,29 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     onNavigate: () => {},
     pending: false,
   }));
-  assert.ok(tryTabHtml.includes('id="live-trial-panel"') && tryTabHtml.includes("Ask a Builder to start it") && tryTabHtml.includes('value="gpt-5"'),
+  assert.ok(tryTabHtml.includes('id="live-trial-panel"') && tryTabHtml.includes("Start locally") && tryTabHtml.includes('value="gpt-5"'),
     "Validate Try it live tab renders LiveTrialPanel inline and restores preserved draft state");
   assert.match(tryTabHtml, /<h3 class="trial-model-heading">Model for agents in your app<\/h3>/);
   assert.doesNotMatch(tryTabHtml, /<details/);
+  const { trialVersion } = bundleModule("src/workspace-live-trial.ts");
+  const readResult = { run_id: "run-1", target_id: "tgt-1", candidate_commit: "c".repeat(40), inputs_current: false };
+  const currentResult = { kind: "verdict", id: "chg-1", runID: "run-3" };
+  const newerCode = { target: "tgt-1", commit: "d".repeat(40) };
+  for (const [name, runID, newest, current, want] of [
+    ["the newest version", "run-1", { target: "tgt-1", commit: readResult.candidate_commit }, { ...currentResult, runID: "run-1" }, {}],
+    ["a newer version has a result", "run-1", newerCode, currentResult,
+      { version: "earlier", newest: { label: "Open current result", address: { ...currentResult, tab: "try" } } }],
+    ["the newer version has none yet", "run-1", newerCode, undefined, { version: "earlier", newest: { label: "Open build", address: { kind: "build" } } }],
+    ["this is still the build's last result", "run-3", newerCode, currentResult,
+      { version: "earlier", newest: { label: "Open build", address: { kind: "build" } } }],
+    ["no build is open", "run-1", undefined, undefined, { version: "ended" }],
+  ]) {
+    assert.deepEqual([name, JSON.parse(JSON.stringify(trialVersion({ ...readResult, run_id: runID }, newest, current)))], [name, want]);
+  }
   const { createCompanionController } = bundleModule("src/workspace-companion-controller.ts");
+  const result = { run_id: "run-1", app_id: "1".repeat(64) };
+  const otherResult = { run_id: "run-2", app_id: "2".repeat(64) };
+  const appOf = ({ app_id }) => ({ app_id });
   let configureCalls = 0;
   const companion = createCompanionController({
     request: async (op) => {
@@ -33440,23 +34409,25 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     announceStatus: () => {},
     openChannel: () => {},
   });
-  companion.setTrialDraft("c".repeat(40), { words: "Try refund flow", modelDraft: { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" } });
+  companion.setTrialDraft(result, { words: "Try refund flow", modelDraft: { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" } });
   const ac = new AbortController();
-  const savedOk = await companion.updateLiveTrial("c".repeat(40), "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
+  const savedOk = await companion.updateLiveTrial(result, "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
   assert.equal(savedOk, false);
   assert.equal(configureCalls, 1);
   assert.equal(companion.state.trialActionError, "The model could not be saved.");
-  await companion.refreshLiveTrial("c".repeat(40), ac.signal);
+  await companion.refreshLiveTrial(result, ac.signal);
   assert.equal(companion.state.trialActionError, "The model could not be saved.",
     "refreshLiveTrial succeeding must not clear a prior action error");
   await companion.refreshLiveTrial(undefined, ac.signal);
-  await companion.refreshLiveTrial("c".repeat(40), ac.signal);
+  await companion.refreshLiveTrial(result, ac.signal);
   assert.equal(companion.state.trialActionError, "The model could not be saved.",
-    "leaving and returning to Try it live on the same commit preserves action error");
-  assert.equal(companion.trialDraftFor("c".repeat(40)).words, "Try refund flow",
+    "leaving and returning to Try it live on the same result preserves action error");
+  assert.equal(companion.trialDraftFor(result).words, "Try refund flow",
     "leaving and returning to Try it live preserves Ask a Builder draft");
-  assert.deepEqual(companion.trialDraftFor("c".repeat(40)).modelDraft, { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" },
+  assert.deepEqual(companion.trialDraftFor(result).modelDraft, { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" },
     "leaving and returning to Try it live preserves model draft");
+  assert.deepEqual({ ...companion.trialDraftFor(otherResult) }, { serviceKey: "", words: "", modelDraft: null },
+    "words about one result never show in another's tab");
 
   // 3f. Typing newer words or editing the model while a send/configure is in flight must not be erased on success.
   let resolveSend;
@@ -33474,38 +34445,201 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     announceStatus: () => {},
     openChannel: () => {},
   });
-  const commit = "c".repeat(40);
-  inflightCompanion.setTrialDraft(commit, {
+  inflightCompanion.setTrialDraft(result, {
     words: "Try ordering a book.",
     modelDraft: { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" },
   });
-  const sendPromise = inflightCompanion.updateLiveTrial(commit, "send_team_message", { to: "builder", text: "Try ordering a book." });
+  const sendPromise = inflightCompanion.updateLiveTrial(result, "send_team_message", { to: "builder", text: "Try ordering a book." });
   // Edit draft while send is still in flight.
-  inflightCompanion.setTrialDraft(commit, { words: "And then try returning it." });
+  inflightCompanion.setTrialDraft(result, { words: "And then try returning it." });
   resolveSend();
   await sendPromise;
-  assert.equal(inflightCompanion.trialDraftFor(commit).words, "And then try returning it.",
+  assert.equal(inflightCompanion.trialDraftFor(result).words, "And then try returning it.",
     "text typed while send_team_message is in flight is preserved on success");
 
   // Unedited draft clears cleanly on send success.
-  const clearSendPromise = inflightCompanion.updateLiveTrial(commit, "send_team_message", { to: "builder", text: "And then try returning it." });
+  const clearSendPromise = inflightCompanion.updateLiveTrial(result, "send_team_message", { to: "builder", text: "And then try returning it." });
   resolveSend();
   await clearSendPromise;
-  assert.equal(inflightCompanion.trialDraftFor(commit).words, "",
+  assert.equal(inflightCompanion.trialDraftFor(result).words, "",
     "unedited Ask a Builder draft clears cleanly when send succeeds");
 
-  const configPromise = inflightCompanion.updateLiveTrial(commit, "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
-  inflightCompanion.setTrialDraft(commit, { modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } });
+  const configPromise = inflightCompanion.updateLiveTrial(result, "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
+  inflightCompanion.setTrialDraft(result, { modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } });
   resolveConfig();
   await configPromise;
-  assert.deepEqual(inflightCompanion.trialDraftFor(commit).modelDraft, { kind: "direct", provider: "openai", model: "gpt-5" },
+  assert.deepEqual(inflightCompanion.trialDraftFor(result).modelDraft, { kind: "direct", provider: "openai", model: "gpt-5" },
     "model edits made while configure_model is in flight are preserved on success");
 
-  const clearConfigPromise = inflightCompanion.updateLiveTrial(commit, "configure_model", { provider: "openai", model_name: "gpt-5" });
+  const clearConfigPromise = inflightCompanion.updateLiveTrial(result, "configure_model", { provider: "openai", model_name: "gpt-5" });
   resolveConfig();
   await clearConfigPromise;
-  assert.equal(inflightCompanion.trialDraftFor(commit).modelDraft, null,
+  assert.equal(inflightCompanion.trialDraftFor(result).modelDraft, null,
     "unedited model draft clears cleanly when configure_model succeeds");
+
+  // 3g. A press of Start locally follows the live target, and keeps its own
+  // reply only for what that read cannot show.
+  const startCase = async (reply, next, options = {}) => {
+    let live = { state: "none" };
+    const sent = [];
+    const starting = createCompanionController({
+      request: async (op, payload) => {
+        if (op === "get_live_target") return { ok: true, result: { live_target: live } };
+        if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
+        sent.push([op, JSON.parse(JSON.stringify(payload))]);
+        if (op !== "start_result") return { ok: true, result: {} };
+        live = next;
+        return reply;
+      },
+      refresh: () => starting.refreshLiveTrial(result, ac.signal),
+      render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
+    });
+    await starting.refreshLiveTrial(result, ac.signal);
+    await starting.startLiveTrial(result);
+    assert.deepEqual(sent, [["start_result", { run_id: "run-1", discard_prompts: [] }]]);
+    const settled = starting.state.trialStart;
+    if (options.later !== undefined) live = options.later;
+    await options.then?.(starting);
+    await starting.refreshLiveTrial(result, ac.signal);
+    return [settled?.state, settled?.modelRequired, starting.state.trialStart?.state];
+  };
+  const declared = (name, status) => ({ ok: false, kind: "error", status, message: name,
+    body: { name, id: "1", message: name, temporary: false, timeout: false, fault: false } });
+  const lostReply = { ok: false, kind: "network", message: "" };
+  const runs = { state: "running", ...appOf(result), url: "", started_at: "1", prompts: [], active_model: { connection: { kind: "none" } } };
+  const drafted = { ...runs, ...appOf(otherResult) };
+  for (const [name, expected, ...run] of [
+    ["started", [undefined, undefined, undefined], { ok: true, result: {} }, runs],
+    ["a failed start is read from the server", [undefined, undefined, undefined], declared("live_target_failed", 422),
+      { state: "start_failed", ...appOf(result), failed_at: "1", failed_step: "build", message: "" }],
+    ["a refusal stays until the app changes", ["refused", false, "refused"], declared("conflict", 409), { state: "none" }],
+    ["a refusal declared with 501 is not a lost reply", ["refused", false, "refused"], declared("live_target_unavailable", 501), { state: "none" }],
+    ["a refusal ends once an app runs", ["refused", false, undefined], declared("conflict", 409), { state: "none" }, { later: runs }],
+    ["changed prompt wording keeps a refusal", ["refused", false, "refused"], declared("conflict", 409), drafted,
+      { later: { ...drafted, prompts: [{ prompt_id: "chat", version: "2", sent_at: "1", confirmed: true }] } }],
+    ["saving a model answers a start that needed one", ["refused", true, undefined], declared("live_model_required", 409), { state: "none" },
+      { then: (trial) => trial.updateLiveTrial(result, "configure_model", { provider: "openai", model_name: "gpt-5" }) }],
+    ["a lost reply the server shows is not in doubt", [undefined, undefined, undefined], lostReply, runs],
+    ["a lost reply stays in doubt", ["unconfirmed", undefined, "unconfirmed"], lostReply, { state: "none" }],
+    ["a later read answers a lost reply", ["unconfirmed", undefined, undefined], lostReply, { state: "none" }, { later: runs }],
+    ["Check again answers a lost reply", ["unconfirmed", undefined, undefined], lostReply, { state: "none" }, { then: (trial) => trial.checkLiveTrial() }],
+  ]) assert.deepEqual([name, await startCase(...run)], [name, expected]);
+
+  // 3h. Start and Stop never discard wording the person did not agree to lose.
+  // The stub compares a request's list with the app's wording as the server does.
+  for (const [action, running] of [["start", otherResult], ["stop", result]]) {
+    const draftOf = (version, prompt_id = "chat") => ({ prompt_id, version, sent_at: "1", confirmed: true });
+    const listed = (prompts) => prompts.map(({ prompt_id, version }) => ({ prompt_id, version }));
+    const app = { ...runs, ...appOf(running) };
+    const trialOf = async (prompts) => {
+      const server = { live: { ...app, prompts }, readable: true, sent: [] };
+      const trial = createCompanionController({
+        request: async (op, payload) => {
+          if (op === "get_live_target") return server.readable ? { ok: true, result: { live_target: server.live } } : lostReply;
+          if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
+          const { discard_prompts: reviewed, ...named } = JSON.parse(JSON.stringify(payload));
+          assert.deepEqual(named, action === "start" ? { run_id: "run-1" } : appOf(result));
+          server.sent.push([op, reviewed]);
+          const current = server.live.state === "running" ? listed(server.live.prompts) : [{ prompt_id: "gone", version: "1" }];
+          if (!current.every((item) => reviewed.some((seen) => JSON.stringify(seen) === JSON.stringify(item)))) {
+            return declared("prompt_wording_changed", 409);
+          }
+          server.live = action === "start" ? { ...runs, started_at: "2" } : { state: "none" };
+          return { ok: true, result: {} };
+        },
+        refresh: () => trial.refreshLiveTrial(result, ac.signal),
+        render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
+      });
+      await trial.refreshLiveTrial(result, ac.signal);
+      const press = () => action === "start" ? trial.startLiveTrial(result) : trial.stopLiveTrial(result);
+      return { server, trial, press };
+    };
+    const asks = ({ state }) => state.trialQuestion && [state.trialQuestion.changed, listed(state.trialQuestion.prompts)];
+    const equal = (got, want, why) => assert.equal(JSON.stringify(got), JSON.stringify(want), `${action}: ${why}`);
+    const first = draftOf("1");
+    const second = draftOf("2");
+
+    // The page read no changed wording. A Builder added some before the press.
+    const { server, trial, press } = await trialOf([]);
+    server.live = { ...app, prompts: [first] };
+    await press();
+    equal(server.sent, [[action + "_result", []]], "the press lists what the page showed");
+    equal(asks(trial), [true, listed([first])], "the refusal did not ask with the current list");
+    server.live = { ...app, prompts: [second] };
+    await trial.refreshLiveTrial(result, ac.signal);
+    equal(asks(trial), [true, listed([first])], "a later read changed the list under the question");
+    const shown = trial.state.trialQuestion;
+    await trial.answerTrialQuestion(shown);
+    equal(server.sent.at(-1)[1], listed([first]), "the answer listed wording the question did not show");
+    equal(asks(trial), [true, listed([second])], "newer wording did not ask again");
+    // The dialog's buttons stay those of the first question until the page is
+    // drawn again. Pressing them answers and closes nothing.
+    await trial.answerTrialQuestion(shown);
+    trial.closeTrialQuestion(shown);
+    equal([server.sent.length, asks(trial)], [2, [true, listed([second])]], "a press in the earlier dialog answered the newer question");
+    await trial.answerTrialQuestion(trial.state.trialQuestion);
+    equal([trial.state.trialQuestion, trial.state.trialStart, trial.state.trialLive.live_target.state],
+      [undefined, undefined, action === "start" ? "running" : "none"], "agreeing to the current list did not finish");
+
+    // Wording on screen is asked about before anything is sent.
+    const asked = await trialOf([first]);
+    await asked.press();
+    equal([asked.server.sent, asks(asked.trial)], [[], [false, listed([first])]], "wording on screen was not asked about first");
+    asked.trial.closeTrialQuestion(asked.trial.state.trialQuestion);
+    equal([asked.server.sent, asks(asked.trial)], [[], undefined], "Cancel sent something or kept the question");
+    await asked.press();
+    asked.server.live = { state: "none" };
+    await asked.trial.refreshLiveTrial(result, ac.signal);
+    equal(asks(asked.trial), undefined, "the question outlived its app");
+
+    // Without a new read there is no current list to ask about.
+    const unread = await trialOf([]);
+    unread.server.live = { ...app, prompts: [first] };
+    unread.server.readable = false;
+    await unread.press();
+    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, result.app_id], "a failed read asked from an outdated list");
+    unread.server.readable = true;
+    await unread.trial.checkLiveTrial();
+    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, undefined], "Check again did not clear the failed read");
+    await unread.press();
+    equal(asks(unread.trial), [false, listed([first])], "the next press did not ask with the list just read");
+
+    // The app ended meanwhile, so nothing is left to ask about.
+    const gone = await trialOf([]);
+    gone.server.live = { state: "none" };
+    await gone.press();
+    equal([asks(gone.trial), gone.trial.state.trialStart?.state], [undefined, action === "start" ? "refused" : undefined],
+      "a refused request with no app left");
+  }
+
+  // A start of one result is under way while the person opens the running
+  // result and presses Stop. Its refusal keeps their open question, and its own
+  // tab says that nothing started.
+  {
+    let refuse;
+    const live = { ...runs, ...appOf(otherResult), prompts: [{ prompt_id: "chat", version: "1", sent_at: "1", confirmed: true }] };
+    let observed = { ...live, prompts: [] };
+    const trial = createCompanionController({
+      request: async (op) => {
+        if (op === "get_live_target") return { ok: true, result: { live_target: observed } };
+        if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
+        return new Promise((resolve) => { refuse = () => resolve(declared("prompt_wording_changed", 409)); });
+      },
+      refresh: async () => true,
+      render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
+    });
+    await trial.refreshLiveTrial(result, ac.signal);
+    const start = trial.startLiveTrial(result);
+    observed = live;
+    await trial.refreshLiveTrial(otherResult, ac.signal);
+    await trial.stopLiveTrial(otherResult);
+    const open = trial.state.trialQuestion;
+    refuse();
+    await start;
+    assert.equal(open?.action, "stop");
+    assert.equal(trial.state.trialQuestion, open, "a refused start replaced the question the person had open");
+    assert.deepEqual([trial.state.trialStart?.result, trial.state.trialStart?.state], [result.app_id, "refused"]);
+  }
 
   // 4. ProjectChannel renders a person question's service post in place, with
   // no addressed-to-you cue: the post itself is the question thread.
@@ -33857,7 +34991,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const finishedCatalogBuilder = {
     role: "builder", handle: "builder-catalog", service_key: "catalog",
     state: "needs_you", attention: "permission", assignment: "no_work",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const liveTrialPermissionWaiting = [
     { request: { type: "agent", value: { role: "builder", handle: "builder-catalog", service_key: "catalog", kind: "permission", summary: "Permission requested" } } },
@@ -33895,7 +35029,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
-      working_copy_updates: [],
+      working_copy_updates: [], discarded_repairs: [],
       open_build: openBuildReady,
       team: { channel: "#team", roles: [finishedCatalogBuilder], recent_messages: [] },
     },
@@ -33925,7 +35059,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const renderBuildStage = ({ buildDetails, workspace, ...props }) =>
     renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
       ...props,
-      adoption: { state: { evidence: null }, checkNotice: () => null },
+      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
       workspace,
       work: buildStageWork(workspace.open_build?.target_progress, buildDetails, workspace.team.roles, workspace.activity ?? []),
     }));
@@ -33995,7 +35129,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       team: {
         ...buildStageProps.workspace.team,
         roles: [{ ...finishedCatalogBuilder, state: "ended", attention: "none", assignment: "nothing_owed",
-          has_terminal: false, availability: "stopped" }],
+          has_terminal: false, managed_terminal_ids: [], availability: "stopped" }],
       },
     },
     heading: "Verification failed",
@@ -34192,7 +35326,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     });
     const guideRole = {
       role: "guide", handle: "guide-1", state: "waiting", attention: "none",
-      assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running",
+      assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
     };
     const msg1Ref = { channel: "#shop", seq: 1, sent_at_ms: 1700000001000 };
     const msg2Ref = { channel: "#shop", seq: 2, sent_at_ms: 1700000002000 };
@@ -34391,11 +35525,11 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     ctrl.openTerminal(guideRole, openerBtn);
     assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle);
     // Confirmed stopped/ended keeps the terminal pane open.
-    ctrl.reconcileRoles([{ ...guideRole, has_terminal: false, availability: "stopped", state: "ended" }]);
+    ctrl.reconcileRoles([{ ...guideRole, has_terminal: false, managed_terminal_ids: [], availability: "stopped", state: "ended" }]);
     assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle,
       "confirmed stopped/ended keeps the terminal open in place");
     // Unknown observation keeps the terminal pane open.
-    ctrl.reconcileRoles([{ ...guideRole, has_terminal: false, availability: "unknown", state: "unknown" }]);
+    ctrl.reconcileRoles([{ ...guideRole, has_terminal: false, managed_terminal_ids: [], availability: "unknown", state: "unknown" }]);
     assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle,
       "unknown observation keeps the terminal open in place");
     // True disappearance returns to Activity and moves focus from the vanished terminal.
@@ -34482,7 +35616,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     let escapedFocus = 0;
     const readOnlyRole = {
       role: "skeptic", handle: "skeptic-attached", state: "waiting", attention: "none", assignment: "unread",
-      has_terminal: true, terminal_managed: false, availability: "connected",
+      has_terminal: true, managed_terminal_ids: [], terminal_managed: false, availability: "connected",
     };
     const renderTerminalPane = (props) => {
       ReactDOM.flushSync(() => {
@@ -34519,11 +35653,11 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     const termClicks = [];
     const stoppedOrdersTerm = {
       role: "builder", handle: "builder-orders", service_key: "orders", state: "ended", attention: "none",
-      assignment: "unread", has_terminal: false, terminal_managed: false, availability: "stopped",
+      assignment: "unread", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
     };
     const erroredBillingTerm = {
       role: "builder", handle: "builder-billing", service_key: "billing", state: "error", attention: "error",
-      assignment: "unread", has_terminal: false, terminal_managed: false, availability: "stopped",
+      assignment: "unread", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
     };
     renderTerminalPane({
       role: "builder", roleState: stoppedOrdersTerm, autoFocus: false,
@@ -36456,7 +37590,7 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     assert.equal(renderCount, rendersBefore + 1);
 
     // Reconnect clears in-flight layout session state without wiping trialDraft or localStorage drafts.
-    controller.setTrialDraft(commitA, { words: "Keep my live trial input" });
+    controller.setTrialDraft({ run_id: "run-1", app_id: "1".repeat(64) }, { words: "Keep my live trial input" });
     arrange(commitA, viewD2, "services", tabMove);
     const refusal = { diagram: { commit: commitA, viewKey: "services" }, message: "transient", attempt: 2, earlier: false, conflict: false };
     controller.state.layoutRefusals = [refusal, { ...refusal, message: "conflict", attempt: 1, earlier: true, conflict: true }];
@@ -39416,7 +40550,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
   });
   const role = (key) => ({
     role: "builder", handle: `builder-${key}`, service_key: key, active_change_id: "chg-orders",
-    state: "working", attention: "none", assignment: "read", has_terminal: true, terminal_managed: true, availability: "running",
+    state: "working", attention: "none", assignment: "read", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   });
   const roles = [role("orders"), role("shipments")];
   const workspace = (id, startedAt) => ({
@@ -39431,7 +40565,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     },
     designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
     waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] },
-    agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+    agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
   });
 
   // The server serves only its current target; any other gets target_changed.
@@ -39482,7 +40616,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
       evidence = { kind: "service_files", selection, build, opener: opener ?? (active instanceof dom.window.HTMLElement ? active : undefined) };
     },
     closeEvidence: () => { evidence = null; },
-    checkNotice: () => null,
+    checkNotice: () => null, discardNotice: () => null,
   };
   const stageCalls = [];
   const agents = {
@@ -39762,7 +40896,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     const stageRoles = [
       { ...role("orders"), availability: "connected" },
       { ...role("shipments"), state: "error" },
-      { role: "test_writer", handle: "tester", availability: "running", has_terminal: true, terminal_managed: true },
+      { role: "test_writer", handle: "tester", availability: "running", has_terminal: true, managed_terminal_ids: [], terminal_managed: true },
     ];
     const renderControls = (targetID, overrides = {}) => {
       serverTarget = targetID;
@@ -40063,7 +41197,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
     designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
     waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
     waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: summaries,
-    checkable_merges: [], working_copy_updates: updates,
+    checkable_merges: [], working_copy_updates: updates, discarded_repairs: [],
   });
   const firstAgreement = { change_id: "chg-1", request_revision: 1 };
   const secondAgreement = { change_id: "chg-2", request_revision: 1 };
@@ -40156,7 +41290,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
           heading: "Building", buildAddress: { kind: "build" }, missingAgreementTitle, ...lists,
           onSelectSetAside: selectSetAside, openCopyReview,
           request, onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-          adoption: { checkNotice: () => null },
+          adoption: { state: { discarded: { pending: null, error: null } }, checkNotice: () => null, discardNotice: () => null },
           agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
         })),
       ));
@@ -41035,12 +42169,12 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
       ...host.adoption,
       state: {
         baseline: { pending: null, error: null },
-        repair: { pending: null, error: null },
+        repair: { pending: null, error: null }, discarded: { pending: null, error: null },
         migration: { pending: null, error: null },
         cleanup: { pending: null, error: null },
         diff: { open: false },
       },
-      checkNotice: () => null,
+      checkNotice: () => null, discardNotice: () => null,
       confirmationFor: () => undefined,
       checkChangeFor: () => undefined,
       isOutputOpen: () => false,
@@ -41292,8 +42426,7 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
     }
 
     // A lost reply keeps the words and offers Check saved request, here and
-    // after a reopen, without sending again. Focus moves from the pressed
-    // choice to the request field, never to another action.
+    // after a reopen, without sending again. Focus follows the recovery action.
     for (const [adoption, label] of [[sendRequest, "Plan change"], [importReview, "Keep and start design"]]) {
       const { pressed, release } = await pressHeld(adoption, label);
       const sends = calls.length;
@@ -41304,7 +42437,8 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
       assert.equal(pressed.isConnected, false, `${label}: a lost reply replaces the pressed choice`);
       assert.ok(buttonNamed("Check saved request") !== undefined, `${label}: a lost reply offers Check saved request`);
       assert.equal(field.value, "Add instant refund caps.", `${label}: a lost reply keeps the words`);
-      assert.equal(doc.activeElement === field, true, `${label}: focus moves from the replaced choice to the request field`);
+      assert.equal(doc.activeElement === buttonNamed("Check saved request"), true,
+        `${label}: focus moves to the only action that is safe after the lost reply`);
       assert.equal(calls.length, sends, `${label}: a lost reply sends nothing again`);
       await React.act(async () => root.render(controllerWith({ getAdoption: () => currentAdoption })
         .renderComposer(ws(adoption), false)));
@@ -41897,7 +43031,7 @@ test("proposal architecture review owns drawing evidence, affected imports, expl
       architecture: agreementArchitectureForProposal({
         currentDesign: true,
         snapshot: {
-          agreement: { blockers },
+          agreement: { review: emptyAgreementReview, blockers },
           proposal_architecture: includeEvidence ? evidence : undefined,
           repository_document_commit: expectedCommit,
           system_context_views: [],
@@ -43544,22 +44678,22 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
   const navigations = [];
 
   const runningGuide = [{
-    role: "guide", handle: "architect-1", state: "working", availability: "running", has_terminal: true,
+    role: "guide", handle: "architect-1", state: "working", availability: "running", has_terminal: true, managed_terminal_ids: [],
   }];
   const stoppedGuide = [{
-    role: "guide", handle: "architect-1", state: "ended", availability: "stopped", has_terminal: false,
+    role: "guide", handle: "architect-1", state: "ended", availability: "stopped", has_terminal: false, managed_terminal_ids: [],
   }];
   const stoppedTerminalGuide = [{
-    role: "guide", handle: "architect-1", state: "ended", availability: "stopped", has_terminal: true,
+    role: "guide", handle: "architect-1", state: "ended", availability: "stopped", has_terminal: true, managed_terminal_ids: [],
   }];
   const failedOpenGuide = [{
-    role: "guide", handle: "architect-1", state: "error", availability: "running", has_terminal: true,
+    role: "guide", handle: "architect-1", state: "error", availability: "running", has_terminal: true, managed_terminal_ids: [],
   }];
   const failedExitedGuide = [{
-    role: "guide", handle: "architect-1", state: "error", availability: "stopped", has_terminal: false,
+    role: "guide", handle: "architect-1", state: "error", availability: "stopped", has_terminal: false, managed_terminal_ids: [],
   }];
   const firstTurnGuide = [{
-    role: "guide", handle: "architect-1", state: "waiting", availability: "running", has_terminal: true,
+    role: "guide", handle: "architect-1", state: "waiting", availability: "running", has_terminal: true, managed_terminal_ids: [],
     terminal_managed: true, first_turn_without_tools: true,
   }];
   const guideActivity = (state) => [{
@@ -43617,7 +44751,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
       merged: [],
       waiting,
       unreadable: [],
-      working_copy_updates: [],
+      working_copy_updates: [], discarded_repairs: [],
     };
     return React.act(async () => {
       root.render(React.createElement(React.Fragment, null,
@@ -43889,7 +45023,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
       merged: [],
       waiting: [],
       unreadable: [],
-      working_copy_updates: [],
+      working_copy_updates: [], discarded_repairs: [],
     };
     await React.act(async () => {
       root.render(React.createElement(ProjectHome, {
@@ -43975,7 +45109,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
     team: { team: "t", channel: "#t", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
     activity: [], designing: [], ready_proposals: [], ready_agreements: [], waiting_agreements: [], preparing_agreements: [],
     waiting_agreement_details: { approval_blockers: [] }, set_aside_agreements: [], checkable_merges: [], agreement_summaries: [],
-    merged: [], waiting: [], unreadable: [], working_copy_updates: [],
+    merged: [], waiting: [], unreadable: [], working_copy_updates: [], discarded_repairs: [],
     ...overrides,
   });
   const renderAgreement = async (page, defaults, overrides = {}, reload = false) => {
@@ -44718,9 +45852,15 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       await companion.sendDesignNote();
       assert.match(announced.at(-1) ?? "", /needs attention in History/i);
 
-      setReply(refreshResult("upd-done", { state: "applied", request_revision: rev2, changes: [], reworded: false }));
+      setReply(refreshResult("upd-done", { state: "applied", proposal_outcome: "waiting", request_revision: rev2, changes: [], reworded: false }));
       await companion.requestProposalRefresh("chg-deps", rev1, projectSource);
       assert.match(announced.at(-1) ?? "", /already included in a newer proposal/i);
+
+      setReply(refreshResult("upd-declined", { state: "applied", proposal_outcome: "declined", request_revision: rev2, changes: [], reworded: false }));
+      await companion.requestProposalRefresh("chg-deps", rev1, projectSource);
+      assert.equal(companion.state.proposalRefreshNotice?.error, "That earlier request was applied to a proposal that was later declined.");
+      assert.equal(companion.state.proposalRefreshNotice?.errorHint, "Choose Request updated proposal again to send a new request.");
+      assert.match(announced.at(-1) ?? "", /later declined/i);
     } finally {
       await cleanup();
     }
@@ -44797,7 +45937,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.match(document.querySelector(".st")?.textContent ?? "", /Withdrawn/);
       assert.ok(document.body.textContent.includes(instructions));
 
-      await renderUpdates({ state: "applied", request_revision: rev2, changes: [], reworded: false });
+      await renderUpdates({ state: "applied", proposal_outcome: "waiting", request_revision: rev2, changes: [], reworded: false });
       assert.equal(document.querySelector(".st")?.textContent, "Applied");
       assert.equal(btn("Undo"), undefined, "applied project_refresh must not offer Undo");
       await React.act(async () => { [...document.querySelectorAll("a")].find((a) => a.textContent.trim() === "View resulting version").click(); });

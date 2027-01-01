@@ -41,7 +41,7 @@ func observeChorus(t *testing.T, server *Server, fakes *teamFakes) {
 // TestMessageText checks the text Chorus stores for each recipient and each
 // kind of page context.
 func TestMessageText(t *testing.T) {
-	answerInstructions := "get_change reports each exact answer in pending_answers." +
+	answerInstructions := "Read my exact answers with get_change before revising the proposal." +
 		" Edit these saved questions by ID in question_edits, include my exact answer in the options, set its draft_option to it," +
 		" change the design, Story, examples and preserved behaviors to match, and submit the revision with revise_change," +
 		" which is refused until it implements every answer above."

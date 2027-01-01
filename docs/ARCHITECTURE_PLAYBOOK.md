@@ -133,9 +133,10 @@ to: Highbay's Tester preparation and report check do it during a build, and
 `highbay gen -dir eval` does it from a shell (see
 [the system's test module](REFERENCE.md#system-test-module)).
 
-`highbay init` and `init_project` create a system with one service in this
-layout, named after the last element of the module path, with a test module
-in `eval/`.
+`highbay init` and `init_project` create the system design before the first
+service exists. The first draft prepares the test module, and Build uses the
+agreed design to generate the service commands. The runnable worked example
+includes both modules at initialization.
 
 <a id="2-single-httpssemcp-edge-gateway-internal-grpc-services"></a>
 
@@ -163,7 +164,7 @@ Never trust an LLM to supply or preserve security principals, tenant IDs, or cre
 
 ### 6. Durable Temporal Workflows & Zero-Wait Human Suspension
 - **Deterministic Replay**: Multi-step agent runs execute on the Goa-AI Temporal engine with a durable run log (`runtime/agent/runlog`), keeping workflow definitions pure and isolating I/O inside registered activities.
-- **Zero-Wait Human Approvals**: High-consequence tools declare design-time `Confirmation(...)`, and the Story marks the step with `RequiresConfirmation()`. The run then suspends and saves its suspension, holding no worker thread, until an authorized principal decides through the public API, which resumes it by calling `PrepareContinuation` and then `StartPrepared`.
+- **Zero-Wait Human Approvals**: High-consequence tools declare design-time `Confirmation(...)`. The Story names the exact approval tool with `UsesTool(...)` and marks its step with `RequiresConfirmation()`. The run then suspends and saves its suspension, holding no worker thread, until an authorized principal decides through the public API, which resumes it by calling `PrepareContinuation` and then `StartPrepared`.
 - **Payload & Context Bounds**: Paginate collection tools with `BoundedResult`, configure `RunPolicy` (`MaxToolCalls`, `TimeBudget`, `Cache`, `History` `Compress`), and keep each tool and activity payload small: Goa-AI rejects any single encoded value that crosses one workflow-engine call above 1 MiB (`engine.MaxPayloadBytes`), well under [Temporal's 2 MB per-request payload limit](https://docs.temporal.io/evaluate/cloud/limits#transaction-payload-size-limit). Reduce large domain results to durable references before they reach that boundary.
 
 ### 7. Customizing Generated Artifacts via Goa Plugins (`codegen.RegisterPluginLast`)
@@ -497,14 +498,14 @@ checks the Git settings and the original branch before every attempt to write.
 Recovery at the exact landed commit completes the saved approval without
 another Git write.
 
-When the owner discards a repair or cleanup, Highbay
-stops its worker and removes its verified linked worktree and private branch.
-If the workspace identity changed and the isolated folder no longer has a
-verified Git link, Highbay ends the attempt, leaves Git refs alone, and reports
-where the owner can recover the retained files. When the isolated folder is
-absent, Highbay requires the original workspace identity to remove the private
-branch. A discard that encounters an inspection error without evidence of a
-changed workspace remains pending for retry.
+When the owner discards a repair or cleanup, the cards store saves the original
+attempt before changing its active phase. Highbay stops its task and agent,
+revokes the agent's credential, and records the retained linked worktree and
+branch in **Discarded repairs**. A restart completes an accepted discard by
+attempt ID. Reopening uses the same copy and registration, and checks the active
+slot before and after restart. A later Skip or merge makes the old copy available
+for inspection only. A missing or replaced copy stops a reopened attempt before
+Highbay launches its agent.
 
 `init_project` stages and checks the starter before publication and writes a
 random workspace identity token into `.git/highbay-workspace-id` (inside Git
@@ -857,7 +858,7 @@ design once and connects its parts in this order:
 1. **Goa services**: each service's methods, agents and tools.
 2. **Pulse**: the streams, pools and their payload types.
 3. **C4 model**: each container bound to its Goa service, and each relationship's transport and called operations checked against that service.
-4. **Story**: each Area bound to its container, and each step's `Calls`, `Publishes`, `Dispatches`, `Processes` and `ByAgent` resolved against the contracts and the model.
+4. **Story**: each Area's container and each step's calls, publications and jobs are checked against the contracts and Model. A later `ByActor` step needs a relationship from the actor for its calls. Highbay checks each `UsesTool` against the step's `ByAgent` agent and any `RequiresConfirmation` declaration.
 5. **Design doc**: each `@` anchor resolved, and the required files present.
 
 Go loads the authored packages with the supplied `go.mod` and `go.sum`.
@@ -882,8 +883,8 @@ entries copied from the agreed system.
 
 The evaluator reports `succeeded` when there are no findings,
 `succeeded_with_diagnostics` when the design compiles with findings, and
-`failed` when evaluation fails. Each diagnostic names its file, line, flow
-or target key when known, and a plain-English fix:
+`failed` when evaluation fails. Each diagnostic names its file, line, flow,
+step or target key when known, and explains how to fix the problem:
 
 | Code | Example cause |
 | --- | --- |
@@ -909,8 +910,9 @@ need specifications. The original branch and reviewed commit must be
 checked out before Agreement counts those import repairs as work or accepts
 existing finished Flows as their evidence.
 
-The Architect uses the saved revision identifier returned by `propose_change`
-or `revise_change` to open `get_studio_snapshot`. The Architect and Skeptic
+The Architect receives the overview of the saved revision from
+`propose_change` or `revise_change`. If only the card opens, the reply gives
+the exact `get_studio_snapshot` arguments. The Architect and Skeptic
 read the scoped findings through the overview and `read_design_detail`.
 The [Agreement gate](../internal/controlplane/studio_agreement.go) supplies
 the browser's blockers and the overview's `agreement_state`. Work checks
@@ -947,11 +949,13 @@ Design update queue records and verifies the person's response when a draft
 removes an authorized choice.
 
 A Design change request records the subject and its names from the owner's
-original proposal. The Architect evaluates its assigned source before saving
-a resulting proposal. The draft's existing write record names the exact
-saved request whose changes are entering the ordinary draft. Recovery checks
-the saved proposal before writing any file, compares the two saved designs,
-and leaves the project folder's merge history intact.
+original proposal. For any Design update that requires evaluation, the
+Architect evaluates the source prepared for its change, update and proposal
+revision. At save, the control plane checks that the succeeded operation still
+belongs to that assignment and that source folder. When the result belongs
+in the ordinary draft, its write record names the exact applied update.
+Recovery checks the saved proposal before writing any file, compares the two
+saved designs, and leaves the project folder's merge history intact.
 
 An owner who asks for an updated proposal reviews the selected project commit,
 the replacement earlier revisions, and their new prerequisites in Studio. The
@@ -1101,9 +1105,12 @@ Architect saves a proposal evaluated on its commit.
 
 ### Change Cards and builds
 
-The control plane keeps Change Cards in the Change Card folder, under the
-folder lock the running server holds. It saves the authored design and module
-manifests in a private Git repository under that folder. The card, its
+The control plane keeps Change Cards in its cards directory. Its internal
+[records package](../internal/controlplane/internal/records) owns the directory’s
+writer lock and lets a replacement server inherit it. The control plane uses
+one write lock within the running server to keep an operation’s reads, checks,
+and save together. It saves the authored design and module manifests in a
+private Git repository under that folder. The card, its
 archives, and the open build name the commit they read. An agreed revision
 stays in force while the Architect works on a new proposal, until the user
 adopts or declines it.
@@ -1133,6 +1140,29 @@ the same pending update. An intervening document edit keeps its queue position.
 Changing a waiting answer keeps the update ID and position. Highbay checks the
 complete input again before claiming work prepared outside the write lock, and
 uses each choice's own proposal revision to verify its declared commitment.
+
+Before Agree, the Studio snapshot gives the page one review for the proposal
+and for each earlier proposal waiting to save. The review carries the exact
+choices and removals, the earlier revisions it depends on, and its brief
+answers and examples. The Agree button carries the revision it showed. Under
+the same lock it uses to save an agreement, the control plane checks the
+submitted choices, removals, earlier revisions, and any brief answers already
+recorded for the waiting proposal. In a group, the page replaces an earlier
+reference only with the saved revision returned for that exact proposal in
+the same action.
+
+The saved Agreement keeps those references in design order. The proposal in
+History keeps the earlier revisions used to prepare it. Studio and the Builder
+read the saved references. A later agreement can require another review before
+a build without changing the choices on the saved Agreement.
+
+A choice keeps the Agreement that first authorized it while its promise
+continues to stand. The control plane saves that source with the choice. A new
+authorization uses the number of the proposal whose confirmation creates it.
+If a person chooses the original promise again after a different choice or a
+removal, the new authorization gets a different Agreement revision. Studio,
+Builder and saved drafts can then match a removal to the same source and
+promise the person reviewed.
 
 Agreement captures the diagram arrangement alongside the evaluated design.
 Opening an earlier agreement reads its saved views and arrangement. An SVG
@@ -1419,9 +1449,17 @@ unproposed brief from that session.
 
 After the brief is committed, the project server can notify an attached
 Architect or start a managed one and post a notice. The notice names the
-change and carries no file bytes. The control plane records an Architect
-read when that role opens the brief through `get_brief`. The browser reads
-saved state separately and can request another wake for the same brief.
+change and carries no file bytes. Opening the request with `get_brief`
+settles the first notice. The page shows the Architect at work only when
+the Architect or Highbay can take the next step. The browser reads saved
+state separately and can request another wake for the same brief.
+
+When the Architect starts a request or migration, the control plane saves
+it, releases the save locks and opens it through that same read. Saving a
+proposal or revision opens the overview for the revision just saved, even
+when the agreed revision remains in force. If the read fails, the server
+returns the saved identity and the call to reopen it. The agent can recover
+without another write.
 
 ```mermaid
 sequenceDiagram
@@ -1437,6 +1475,7 @@ sequenceDiagram
     Architect->>Cards: Open the brief
     Cards-->>Architect: Return the exact words and file paths
     Architect->>Cards: Save the first proposal for the same change
+    Cards-->>Architect: Return the saved card and design overview or the call to reopen them
 ```
 
 The browser entry point signs in with a one-use link and polls for saved
@@ -1822,11 +1861,19 @@ installed. Highbay looks for `redis-server`, then
 redis-server or valkey-server 7 or later`; when one is found but older than 7,
 the error names that program and says its version must be 7 or later.
 
-The control plane runs at most one live target for an owned, confirmed change. `start_live_target` names the change and the candidate commit. It uses `verificationPlan` too: without stored settings, the current build's accepted tests start the candidate's programs with `--live`; a stored evaluator needs no build. A live target of a system runs every service and lists each one's loopback address and prompts; a prompt draft names the service it belongs to with `service_key`. The card and plan are checked before waiting for another start, then checked again with the model snapshot under the start lock before the running target is stopped. A refusal preserves the current target and its prompt drafts.
+The control plane runs at most one live target. The Builder starts one with `start_live_target`, which names a confirmed change and a candidate commit and uses `verificationPlan`: without stored settings, the current build's accepted tests and approved service startup start the candidate's programs with `--live`; a stored evaluator needs no build. The user starts one from **Try it live** with `start_result`, which names a verification run that passed. `internal/verifyrun` saved that run's plan when Highbay accepted it, and the live target uses the plan as it is, so an earlier result runs the commits, tests and service startup it was checked with. Only the user can start a saved plan: an agent's start always needs the current approval of the service startup. A live target of a system runs every service and lists each one's loopback address and prompts; a prompt draft names the service it belongs to with `service_key`. What to start is checked before waiting for another start, then checked again with the model snapshot under the start lock before the running target is stopped. For a saved plan that includes whether the run's report describes the commits and revision its plan names, and whether the repository still holds those commits. A refusal preserves the current target and its prompt drafts. `verifyrun.AppID` identifies what a plan runs by its content, without the folders and request revision that belong to one check. A live target and a reviewed run both carry it, so the page recognizes a result's app whoever started it, and tells apart two checks of one commit that used different tests or another startup. The user's start and stop also list the changed prompt wording the page showed. One lock orders three steps: recording a draft's version before it is sent, comparing that list with the recorded versions, and disconnecting the target. A draft recorded first makes the comparison refuse a list without it, even when the target's answer is late or lost, and one that comes after the disconnect is never sent. So the user never loses newer wording than the page showed. The Builder's own start and stop discard its drafts without a comparison.
+
+The suite generator records whether the generated `--live` command needs a
+model gateway in `highbay-live.json` beside its `main.go`. The control plane
+reads both files at the accepted tests commit, checks them against the
+generation record and checks the declaration against the command's exact
+bytes. A command verified to start without a gateway receives no model
+settings. The [live-target reference](REFERENCE.md#start_live_target) describes
+when a model is required and what to do when the declaration cannot be verified.
 
 `internal/verifyrun` owns the live executor's process group and temporary directory under the Change Card folder. For written tests with a direct provider, `LaunchLive` passes the held settings over standard input rather than in the executor's starting environment. After preparation, the executor constructs the provider and serves a loopback model gateway; the accepted test program gets the gateway address and target key, without provider settings. The SDK constructor belongs to the command composition root, while `internal/verifyrun` owns gateway and process lifetime. A chosen gateway passes through, and evaluators in stored verification settings keep their existing provider-settings path. Gateway answers preserve structured model error types with server-authored messages instead of provider error text; the pinned Anthropic SDK's API-key precedence remains unchanged. See [model provider settings](REFERENCE.md#model-provider-settings) for that setting's limits.
 
-Highbay sends prompt drafts to a running target with a key minted for it. An unexpected executor ending unbinds drafts and stops the entire group. Only after confirmed cleanup does the control plane retain one in-memory `ended` value containing the commit, ready time, observed-end time and fixed recovery message, without the process, key, provider settings or draft map. Failed cleanup keeps the target owned and `not_confirmed_stopped`. Explicit successful Stop or an accepted replacement clears the observation, and restarting the server loses it. Closing the control plane stops the target and gateway; an open model stream never delays that cleanup.
+Highbay sends prompt drafts to a running target with a key minted for it. An unexpected executor ending unbinds drafts and stops the entire group. Only after confirmed cleanup does the control plane retain one in-memory `ended` value containing the commit, build target ID, ready time, observed-end time and fixed recovery message, without the process, key, provider settings or draft map. Failed cleanup keeps the target owned and `not_confirmed_stopped`. Explicit successful Stop or an accepted replacement clears the observation, and restarting the server loses it. An accepted start that fails leaves one `start_failed` value the same way, with the commit, build target ID, the failure time, the step that failed and the message its caller received, so a page that was closed during the start still shows why it failed. It lasts until the next accepted start. Closing the control plane stops the target and gateway; an open model stream never delays that cleanup.
 
 Stopping a live target during preparation lets its executor stop a Git
 download before closing the control pipe. A ready target still stops

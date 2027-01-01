@@ -25,6 +25,7 @@ import (
 	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -106,20 +107,23 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 		},
 	})
 	require.NoError(t, err)
-	proposed, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, setupCtx, client, "propose_change", args))
+	proposed, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(trustedSuiteCall(t, setupCtx, client, "propose_change", args)))
 	require.NoError(t, err)
 	require.Equal(t, controlplane.StatusNeedsConfirmation, proposed.Status)
 	require.Empty(t, proposed.Ambiguities)
 	require.Len(t, proposed.Examples, 1)
 	assert.Equal(t, "check_01", proposed.Examples[0].ID, "Highbay assigns the example ID")
-	reviewID := studioWaiverReviewID(t, setupCtx, user.GetStudioSnapshot, proposed)
+	agreement := studioWaiverAgreement(t, setupCtx, user.GetStudioSnapshot, proposed)
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
-		ChangeID:        changeID,
-		RequestRevision: proposed.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        proposed.Examples,
-		WaiveSkeptic:    true,
-		WaiveReviewID:   reviewID,
+		ChangeID:             changeID,
+		RequestRevision:      proposed.RequestRevision,
+		ReviewedPredecessors: agreement.Review.Predecessors,
+		Answers:              map[string]string{},
+		Examples:             proposed.Examples,
+		WaiveSkeptic:         true,
+		WaiveReviewID:        agreement.ReviewID,
+		ReviewedChoices:      agreement.Review.Choices,
+		ReviewedRemovals:     agreement.Review.Removals,
 	})
 	require.NoError(t, err)
 	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, setupCtx, client, "confirm_intent", args))
@@ -344,8 +348,9 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	require.NoError(t, err)
 	readCard := func() *genhighbay.ChangeCard {
 		t.Helper()
-		read, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, approvalCtx, client, "get_change", changeArgs))
+		readDetail, err := genhighbay.DecodeChangeDetail(trustedSuiteCall(t, approvalCtx, client, "get_change", changeArgs))
 		require.NoError(t, err)
+		read := readDetail.Card
 		assert.Equal(t, card.RequestRevision, read.RequestRevision)
 		return read
 	}

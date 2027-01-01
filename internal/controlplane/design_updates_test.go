@@ -14,6 +14,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -30,17 +31,16 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 		options = *opts
 	})
 	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
+	_, files["go.sum"] = studioManifests(t)
 	files[document] = original
 	agreed := confirmStudioChange(t, cp, "edit-orders", productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, dependencies, evaluation)
 	user := asCaller(studioOwner, CallerUser)
 	guide := asCaller(studioOwner, CallerGuide)
 	require.NotEmpty(t, agreed.RequestRevision)
 	readChange := &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID}
-	initial, err := cp.GetChange(user, readChange)
-	require.NoError(t, err)
+	initial := mustGetChange(t, cp, user, readChange.ChangeID)
 	require.Equal(t, &genhighbay.DesignUpdates{Items: []*genhighbay.DesignUpdate{}}, initial.DesignUpdates)
-	guideCard, err := cp.GetChange(guide, readChange)
-	require.NoError(t, err)
+	guideCard := mustGetChange(t, cp, guide, readChange.ChangeID)
 	require.Nil(t, guideCard.DesignUpdates)
 	opener, err := cp.OpenDesignDocument(user, &genhighbay.OpenDesignDocumentPayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Path: document,
@@ -56,12 +56,13 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	work, err := cp.NextArchitectTask(guide)
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{Kind: ArchitectDesignUpdate, ChangeID: agreed.ChangeID, UpdateID: first.UpdateID}, work)
-	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track the next shipment."})
-	require.NoError(t, err)
+	// The next request must still be unread to take priority over the edit.
+	const nextRequest = "track-shipment"
+	saveBriefFixture(t, cp, studioOwner, nextRequest, "Track the next shipment.")
 	work, err = cp.NextArchitectTask(guide)
 	require.NoError(t, err)
-	assert.Equal(t, ArchitectTask{Kind: ArchitectBrief, ChangeID: brief.ChangeID}, work)
-	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: brief.ChangeID})
+	assert.Equal(t, ArchitectTask{Kind: ArchitectBrief, ChangeID: nextRequest}, work)
+	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: nextRequest})
 	require.NoError(t, err)
 	assignment, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)
@@ -69,7 +70,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, first.UpdateID, working.UpdateID)
 	assert.Equal(t, agreed.RequestRevision, working.RequestRevision)
-	assert.Equal(t, "refresh_story_then_revise_change", working.ApplyWith)
+	assert.Equal(t, designUpdateAssignedRefresh, working.ApplyWith)
 	_, err = cp.CancelDesignUpdate(user, &genhighbay.CancelDesignUpdatePayload{
 		ChangeID: agreed.ChangeID, UpdateID: first.UpdateID,
 	})
@@ -103,11 +104,11 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
 	var third *genhighbay.DesignUpdate
 	require.Eventually(t, func() bool {
-		card, err := reopened.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-		if err != nil || card.DesignUpdates == nil || len(card.DesignUpdates.Items) != 3 {
+		detail, err := reopened.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
+		if err != nil || detail.Card.DesignUpdates == nil || len(detail.Card.DesignUpdates.Items) != 3 {
 			return false
 		}
-		third = card.DesignUpdates.Items[2]
+		third = detail.Card.DesignUpdates.Items[2]
 		return true
 	}, 5*time.Second, 25*time.Millisecond)
 	assert.Equal(t, "outside_file", third.Source)
@@ -119,7 +120,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	working, ok = assignment.Work.AsApplying()
 	require.True(t, ok)
 	require.Equal(t, first.UpdateID, working.UpdateID)
-	appliedFirst := applyAssignedDesignFixture(t, reopened, repo, agreed, working)
+	appliedFirst := applyAssignedDesignFixture(t, reopened, agreed, working)
 	_, err = reopened.CancelDesignUpdate(user, &genhighbay.CancelDesignUpdatePayload{
 		ChangeID: agreed.ChangeID, UpdateID: first.UpdateID,
 	})
@@ -146,7 +147,7 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	working, ok = assignment.Work.AsApplying()
 	require.True(t, ok)
 	require.Equal(t, second.UpdateID, working.UpdateID)
-	appliedSecond := applyAssignedDesignFixture(t, reopened, repo, agreed, working)
+	appliedSecond := applyAssignedDesignFixture(t, reopened, agreed, working)
 	assert.Equal(t, secondText, readDesignUpdateDocument(t, reopened, agreed.ChangeID, appliedSecond.RequestRevision, document))
 	assignment, err = reopened.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)
@@ -172,9 +173,8 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	result, err := os.ReadFile(filepath.Join(working.InputDirectory, document))
 	require.NoError(t, err)
 	assert.Equal(t, strings.Replace(outside, "Retry once", "Retry twice", 1), string(result))
-	appliedThird := applyAssignedDesignFixture(t, reopened, repo, agreed, working)
-	updated, err := reopened.GetChange(user, readChange)
-	require.NoError(t, err)
+	appliedThird := applyAssignedDesignFixture(t, reopened, agreed, working)
+	updated := mustGetChange(t, reopened, user, readChange.ChangeID)
 	applied, ok := updated.DesignUpdates.Items[2].Status.AsApplied()
 	require.True(t, ok)
 	assert.Equal(t, appliedThird.RequestRevision, applied.RequestRevision)
@@ -201,6 +201,7 @@ func TestDesignUpdatesHoldRestoreAfterInterveningEdit(t *testing.T) {
 		opts.CheckHelper = nil
 	})
 	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
+	_, files["go.sum"] = studioManifests(t)
 	files[path] = initial
 	agreed := confirmStudioChange(t, cp, "restore-order-notes",
 		productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, dependencies, evaluation)
@@ -222,9 +223,9 @@ func TestDesignUpdatesHoldRestoreAfterInterveningEdit(t *testing.T) {
 		return work
 	}
 	historical := assignEdit(agreed.RequestRevision, original, "seven-days")
-	target := applyAssignedDesignFixture(t, cp, repo, agreed, historical)
+	target := applyAssignedDesignFixture(t, cp, agreed, historical)
 	first := assignEdit(target.RequestRevision, reviewed, "fourteen-days")
-	base := applyAssignedDesignFixture(t, cp, repo, agreed, first)
+	base := applyAssignedDesignFixture(t, cp, agreed, first)
 	second := assignEdit(base.RequestRevision, newer, "thirty-days")
 	restore, err := cp.RestoreDesignRevision(user, &genhighbay.RestoreDesignRevisionPayload{
 		ChangeID: agreed.ChangeID, BaseRevision: base.RequestRevision,
@@ -233,15 +234,14 @@ func TestDesignUpdatesHoldRestoreAfterInterveningEdit(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.DesignUpdateStateKindPending, restore.Status.Kind())
 
-	current := applyAssignedDesignFixture(t, cp, repo, agreed, second)
+	current := applyAssignedDesignFixture(t, cp, agreed, second)
 	assignment, err := cp.TakeDesignUpdate(guide, take)
 	require.NoError(t, err)
 	waiting, ok := assignment.Work.AsWaiting()
 	require.True(t, ok, "the Architect must not receive files for a restore against an older proposal")
 	assert.Equal(t, restore.UpdateID, waiting.UpdateID)
 	assert.NoDirExists(t, cp.cards.designUpdateInputPath(agreed.ChangeID, restore.UpdateID, current.RequestRevision))
-	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, user, agreed.ChangeID)
 	require.Len(t, card.DesignUpdates.Items, 4)
 	attention, ok := card.DesignUpdates.Items[3].Status.AsNeedsAttention()
 	require.True(t, ok)
@@ -268,7 +268,7 @@ func TestDesignUpdatesHoldRestoreAfterInterveningEdit(t *testing.T) {
 	work, ok := assignment.Work.AsApplying()
 	require.True(t, ok)
 	assert.Equal(t, fresh.UpdateID, work.UpdateID)
-	applied := applyAssignedDesignFixture(t, cp, repo, agreed, work)
+	applied := applyAssignedDesignFixture(t, cp, agreed, work)
 	assert.Equal(t, original, readDesignUpdateDocument(t, cp, agreed.ChangeID, applied.RequestRevision, path))
 }
 
@@ -338,6 +338,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 		"go.mod": module, "go.sum": goSum,
 	}})
 	require.NoError(t, err)
+	files["go.sum"] = goSum
 	agreed := confirmStudioChange(t, cp, "receipt-recipients", productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, eval.DesignDeps, eval)
 	user := asCaller(studioOwner, CallerUser)
 	guide := asCaller(studioOwner, CallerGuide)
@@ -366,8 +367,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	assert.Nil(t, findAnswerByKey(snapshot.DecisionAnswers, decision))
 	_, err = cp.AnswerDecisions(user, answer)
 	require.NoError(t, err)
-	saved, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	saved := mustGetChange(t, cp, user, agreed.ChangeID)
 	require.Len(t, saved.DesignUpdates.Items, 2)
 	queued := saved.DesignUpdates.Items[1]
 	choice, ok := queued.Input.AsAnswer()
@@ -381,7 +381,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, queued.UpdateID, destination.UpdateID)
 
-	first := applyAssignedDesignFixture(t, cp, repo, agreed, work)
+	first := applyAssignedDesignFixture(t, cp, agreed, work)
 	assignment, err = cp.TakeDesignUpdate(guide, take)
 	require.NoError(t, err)
 	work, ok = assignment.Work.AsApplying()
@@ -399,7 +399,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	var refusal interface{ GoaErrorName() string }
 	require.ErrorAs(t, err, &refusal)
 	assert.Equal(t, "answer_update_started", refusal.GoaErrorName())
-	applied := applyAssignedDesignFixture(t, cp, repo, agreed, work, func(files map[string]string) {
+	applied := applyAssignedDesignFixture(t, cp, agreed, work, func(files map[string]string) {
 		files[document] += "\n" + words + "\n"
 	})
 	snapshot, err = cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
@@ -440,8 +440,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	_, err = cp.ReportDesignUpdateAttention(guide, pause)
 	require.NoError(t, err)
 	assert.NoDirExists(t, work.InputDirectory)
-	saved, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	saved = mustGetChange(t, cp, user, agreed.ChangeID)
 	needsAttention, ok := saved.DesignUpdates.Items[2].Status.AsNeedsAttention()
 	require.True(t, ok)
 	openedQuestion, ok := needsAttention.Attention.AsOpenedQuestion()
@@ -474,8 +473,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(acceptedInput), reply)
 	assert.NotContains(t, string(acceptedInput), "seen_revision")
-	saved, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	saved = mustGetChange(t, cp, user, agreed.ChangeID)
 	assert.Len(t, saved.DesignUpdates.Items, 3, "replying to the Architect should resume the existing edit")
 
 	// A different new answer queues behind a failed update. Changing its
@@ -530,8 +528,7 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	work, ok = assignment.Work.AsApplying()
 	require.True(t, ok)
 	assert.Equal(t, waiting.UpdateID, work.UpdateID)
-	saved, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	saved = mustGetChange(t, cp, user, agreed.ChangeID)
 	require.Len(t, saved.DesignUpdates.Items, 4)
 	assert.Equal(t, laterDestination.UpdateID, saved.DesignUpdates.Items[3].UpdateID)
 	assert.Equal(t, genhighbay.DesignUpdateStateKindPending, saved.DesignUpdates.Items[3].Status.Kind())
@@ -693,17 +690,10 @@ var _ = Story("starter", func() {
 		`			DraftOption("Requester only")`,
 		1,
 	)
-	writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), draftFiles)
-	op2, err := cp.RefreshStory(guide)
-	require.NoError(t, err)
-	require.Eventually(t, func() bool {
-		var pollErr error
-		refresh, pollErr = cp.GetStoryRefresh(guide)
-		return pollErr == nil && refresh.State != storyRefreshStateRunning
-	}, time.Minute, 25*time.Millisecond)
-	require.Equal(t, storyRefreshStateSucceeded, refresh.State)
+	writeWorkspaceFiles(t, work.InputDirectory, draftFiles)
+	op2 := mustRefreshDesignUpdate(t, cp, guide, proposed.ChangeID, work)
 
-	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID:         proposed.ChangeID,
 		RequestRevision:  work.RequestRevision,
 		Prompt:           proposed.Prompt,
@@ -711,7 +701,7 @@ var _ = Story("starter", func() {
 		StoryRefreshOpID: op2.OpID,
 		DesignUpdateID:   &work.UpdateID,
 		Analysis:         studioCP1RevisionAnalysis(proposed.Examples),
-	})
+	}))
 	require.NoError(t, err)
 
 	// Decision must transition from pending_architect to options_updated and reappear in Needs you.
@@ -781,11 +771,12 @@ var _ = Story("starter", func() {
 	assert.Equal(t, revised.RequestRevision, readyReq.RequestRevision)
 	assert.Equal(t, "Review and confirm the change.", statusAttention())
 
+	reviewed := readAgreementReviewFixture(t, cp, user, revised)
 	agreed1, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        revised.ChangeID,
-		RequestRevision: revised.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        revised.Examples,
+		ChangeID: revised.ChangeID, RequestRevision: revised.RequestRevision,
+		ReviewedPredecessors: reviewed.Predecessors,
+		ReviewedChoices:      reviewed.Choices, ReviewedRemovals: reviewed.Removals,
+		Answers: map[string]string{}, Examples: revised.Examples,
 	})
 	require.NoError(t, err)
 
@@ -872,11 +863,12 @@ var _ = Story("starter", func() {
 	})
 	require.NoError(t, err)
 
+	reviewedHeld := readAgreementReviewFixture(t, cp, user, heldCard)
 	agreedHeld, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        heldCard.ChangeID,
-		RequestRevision: heldCard.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        heldCard.Examples,
+		ChangeID: heldCard.ChangeID, RequestRevision: heldCard.RequestRevision,
+		ReviewedPredecessors: reviewedHeld.Predecessors,
+		ReviewedChoices:      reviewedHeld.Choices, ReviewedRemovals: reviewedHeld.Removals,
+		Answers: map[string]string{}, Examples: heldCard.Examples,
 	})
 	require.NoError(t, err)
 
@@ -1133,11 +1125,12 @@ var _ = Story("starter", func() {
 	})
 	require.NoError(t, err)
 
+	reviewedFollowUp := readAgreementReviewFixture(t, cp, user, followCard)
 	agreed2, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-		ChangeID:        followCard.ChangeID,
-		RequestRevision: followCard.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        followCard.Examples,
+		ChangeID: followCard.ChangeID, RequestRevision: followCard.RequestRevision,
+		ReviewedPredecessors: reviewedFollowUp.Predecessors,
+		ReviewedChoices:      reviewedFollowUp.Choices, ReviewedRemovals: reviewedFollowUp.Removals,
+		Answers: map[string]string{}, Examples: followCard.Examples,
 	})
 	require.NoError(t, err)
 
@@ -1266,8 +1259,11 @@ func testDeclineTakenAnswer(
 	answerAt(card.ChangeID, card.RequestRevision, earlierLabel, earlierWindow, earlierReceipt)
 	agreedReview := fixtureReviewID(t, cp, card.ChangeID, card.RequestRevision)
 	require.NotEmpty(t, agreedReview)
+	reviewed := readAgreementReviewFixture(t, cp, owner, card)
 	agreed, err := cp.ConfirmIntent(owner, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		ReviewedPredecessors: reviewed.Predecessors,
+		ReviewedChoices:      reviewed.Choices, ReviewedRemovals: reviewed.Removals,
 		Answers: map[string]string{}, Examples: card.Examples, WaiveSkeptic: true, WaiveReviewID: &agreedReview,
 	})
 	require.NoError(t, err)
@@ -1281,11 +1277,11 @@ func testDeclineTakenAnswer(
 	}
 	proposalOp := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("2", 32), "notice", evaluate(true),
 		map[string]string{document: original, "docs/design/proposal.md": "# Delivery notices\n"})
-	proposed, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	proposed, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 		RevisionNote: "Explore a delivery notice.", StoryRefreshOpID: &proposalOp,
 		Analysis: studioCP1RevisionAnalysis(agreed.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, proposed.ProposedRevision)
 	proposal := proposed.ProposedRevision.RequestRevision
@@ -1365,8 +1361,7 @@ func testDeclineTakenAnswer(
 	_, err = cp.DeclineRevision(owner, decline)
 	assertRefused(t, err, "conflict")
 	read := &genhighbay.GetChangePayload{ChangeID: card.ChangeID}
-	declined, err := cp.GetChange(owner, read)
-	require.NoError(t, err)
+	declined := mustGetChange(t, cp, owner, read.ChangeID)
 	assert.Equal(t, agreed.RequestRevision, declined.RequestRevision)
 	assert.Nil(t, declined.ProposedRevision)
 	require.NotNil(t, declined.DesignUpdates)
@@ -1487,8 +1482,7 @@ func testDeclineTakenAnswer(
 			cp = pageControlPlane(t, opts)
 			_, err = replace(proposal, answers.Choices[last], labels[last])
 			assertRefused(t, err, "conflict")
-			reopened, err := cp.GetChange(owner, read)
-			require.NoError(t, err)
+			reopened := mustGetChange(t, cp, owner, read.ChangeID)
 			require.NotNil(t, reopened.DesignUpdates)
 			require.Len(t, reopened.DesignUpdates.Items, itemCount)
 			assert.Equal(t, partial, reopened.DesignUpdates.Items[0])
@@ -1522,8 +1516,7 @@ func testDeclineTakenAnswer(
 						genhighbay.AcceptedDecisionChoiceBranchSelectedOption(labels[first]),
 					),
 				}, conflict.CurrentAnswer)
-				afterConflict, err := cp.GetChange(owner, read)
-				require.NoError(t, err)
+				afterConflict := mustGetChange(t, cp, owner, read.ChangeID)
 				assert.Equal(t, reopened.DesignUpdates, afterConflict.DesignUpdates)
 			}
 			corrected, err := replace(agreed.RequestRevision, answers.Choices[last], labels[last])
@@ -1654,10 +1647,10 @@ func TestSelectedDraftAnswerKeepsItsAssignment(t *testing.T) {
 	require.Equal(t, queued.UpdateID, taken.UpdateID)
 
 	files[document] = edited
-	draftFolder := filepath.Join(opts.WorkspaceDir, draftFolderName)
-	writeWorkspaceFiles(t, draftFolder, files)
+	writeWorkspaceFiles(t, taken.InputDirectory, files)
 	op := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("2", 32), "partial",
 		evaluateOptions(true, false), files)
+	bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, taken.UpdateID, taken.RequestRevision, op)
 	revision := &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: taken.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: "Document the expiry notice.", StoryRefreshOpID: &op,
@@ -1668,8 +1661,7 @@ func TestSelectedDraftAnswerKeepsItsAssignment(t *testing.T) {
 	assert.ErrorContains(t, err, noticeLabel)
 	assert.NotContains(t, err.Error(), windowKey, "the replacement option is already finalized")
 	read := &genhighbay.GetChangePayload{ChangeID: card.ChangeID}
-	saved, err := cp.GetChange(owner, read)
-	require.NoError(t, err)
+	saved := mustGetChange(t, cp, owner, read.ChangeID)
 	assert.Equal(t, card.RequestRevision, saved.RequestRevision)
 	require.NotNil(t, saved.DesignUpdates)
 	require.Len(t, saved.DesignUpdates.Items, 1)
@@ -1685,20 +1677,20 @@ func TestSelectedDraftAnswerKeepsItsAssignment(t *testing.T) {
 	resumed, ok := retaken.Work.AsApplying()
 	require.True(t, ok)
 	assert.Equal(t, taken, resumed)
-	words, err := os.ReadFile(filepath.Join(draftFolder, document))
+	words, err := os.ReadFile(filepath.Join(resumed.InputDirectory, document))
 	require.NoError(t, err)
 	assert.Equal(t, edited, string(words))
 	op = seedStudioAuthoredRefreshOp(t, reopened, studioOwner, strings.Repeat("3", 32), "finalized",
 		evaluateOptions(true, true), files)
-	finalized, err := reopened.ReviseChange(guide, revision)
+	bindSeededRefreshToAssignment(t, reopened, guide, card.ChangeID, resumed.UpdateID, resumed.RequestRevision, op)
+	finalized, err := testchange.OpenedDesignCard(reopened.ReviseChange(guide, revision))
 	require.NoError(t, err)
 	finalReview := fixtureReviewID(t, reopened, card.ChangeID, finalized.RequestRevision)
 	require.NotEmpty(t, finalReview)
 	assert.NotEqual(t, initialReview, finalReview, "the finalized Design choices require their own review")
 	_, err = reopened.ReviseChange(guide, revision)
 	assertRefused(t, err, "conflict")
-	saved, err = reopened.GetChange(owner, read)
-	require.NoError(t, err)
+	saved = mustGetChange(t, reopened, owner, read.ChangeID)
 	require.NotNil(t, saved.DesignUpdates)
 	require.Len(t, saved.DesignUpdates.Items, 1)
 	applied, ok := saved.DesignUpdates.Items[0].Status.AsApplied()
@@ -1717,7 +1709,7 @@ func TestSelectedDraftAnswerKeepsItsAssignment(t *testing.T) {
 	_, err = reopened.ConfirmIntent(owner, confirm)
 	assertRefused(t, err, "conflict")
 	confirm.WaiveReviewID = &finalReview
-	agreed, err := reopened.ConfirmIntent(owner, confirm)
+	agreed, err := confirmStudioFixture(t, reopened, owner, confirm)
 	require.NoError(t, err)
 	snapshot, err = reopened.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{ChangeID: &agreed.ChangeID})
 	require.NoError(t, err)
@@ -1789,11 +1781,12 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 			},
 		}}
 		op2 := seedGuardOp(t, cp, strings.Repeat("2", 32), "draft-only-2", nextEval)
-		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, applying.UpdateID, applying.RequestRevision, op2)
+		revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: applying.RequestRevision, Prompt: card.Prompt,
 			RevisionNote:     "Added exploratory inbox option without finalized commitment yet.",
 			StoryRefreshOpID: &op2, DesignUpdateID: &applying.UpdateID, Analysis: studioCP1RevisionAnalysis(card.Examples),
-		})
+		}))
 		require.NoError(t, err)
 
 		snap, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &revised.ChangeID})
@@ -1808,9 +1801,11 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 		const optionLabel = "Dashboard banner"
 		const originalWords = "Keep the dashboard banner with clear wording."
 		const laterWords = "Send alerts by email instead."
-		cp := pageControlPlane(t, Options{
-			Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
-		})
+		repo, _, cp := newStudioBuildHarness(t)
+		readDraftForTest(t, cp)
+		draft := studioTwoServiceModule(t)
+		draft["docs/design/index.md"] += "\nNote: unchanged-opts-1\n"
+		writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), draft)
 		user := asCaller(studioOwner, CallerUser)
 		guide := asCaller(studioOwner, CallerGuide)
 
@@ -1850,11 +1845,12 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 		require.True(t, ok)
 
 		op2 := seedGuardOp(t, cp, strings.Repeat("4", 32), "unchanged-opts-2", makeEval())
-		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, applying.UpdateID, applying.RequestRevision, op2)
+		revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: applying.RequestRevision, Prompt: card.Prompt,
 			RevisionNote:     "Updated design prose while keeping finalized option unchanged.",
 			StoryRefreshOpID: &op2, DesignUpdateID: &applying.UpdateID, Analysis: studioCP1RevisionAnalysis(card.Examples),
-		})
+		}))
 		require.NoError(t, err)
 
 		snap, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &revised.ChangeID})
@@ -1894,11 +1890,12 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 		later, ok := taken.Work.AsApplying()
 		require.True(t, ok)
 		op3 := seedGuardOp(t, cp, strings.Repeat("5", 32), "unchanged-opts-3", makeEval())
-		current, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		bindSeededRefreshToAssignment(t, cp, guide, revised.ChangeID, later.UpdateID, later.RequestRevision, op3)
+		current, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: revised.ChangeID, RequestRevision: later.RequestRevision, Prompt: revised.Prompt,
 			RevisionNote:     "Offer a choice after receiving the new custom answer.",
 			StoryRefreshOpID: &op3, DesignUpdateID: &later.UpdateID, Analysis: studioCP1RevisionAnalysis(revised.Examples),
-		})
+		}))
 		require.NoError(t, err)
 		updated := readDecisionSnapshot(t, cp, user, current.ChangeID, current.RequestRevision)
 		assert.False(t, updated.Decisions[0].Options[0].InDraft, "the later applied custom answer names no option")
@@ -1915,8 +1912,7 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 		}), "Needs you lists the question from the later answer's revision")
 		archived := readDecisionSnapshot(t, cp, user, revised.ChangeID, revised.RequestRevision)
 		assert.True(t, archived.Decisions[0].Options[0].InDraft, "the earlier draft retains its confirmed choice")
-		change, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: current.ChangeID})
-		require.NoError(t, err)
+		change := mustGetChange(t, cp, user, current.ChangeID)
 		require.Len(t, change.DesignUpdates.Items, 2)
 		assert.Equal(t, applying.UpdateID, change.DesignUpdates.Items[0].UpdateID)
 		original, ok := change.DesignUpdates.Items[0].Input.AsAnswer()
@@ -1926,39 +1922,31 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 	})
 }
 
-// applyAssignedDesignFixture uses the Architect's normal draft, refresh, and
-// revision operations to publish the prepared source for one update.
+// applyAssignedDesignFixture evaluates and publishes the prepared source for
+// one update, including any edits the test makes as the Architect.
 func applyAssignedDesignFixture(
-	t *testing.T, cp *ControlPlane, repo string, card *genhighbay.ChangeCard, work *genhighbay.DesignUpdateWorkBranchApplying,
+	t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard, work *genhighbay.DesignUpdateWorkBranchApplying,
 	edit ...func(map[string]string),
 ) *genhighbay.ProposedRevision {
 	t.Helper()
-	assert.Equal(t, "refresh_story_then_revise_change", work.ApplyWith, "every update this fixture publishes goes through a Story refresh")
+	require.Equal(t, designUpdateAssignedRefresh, work.ApplyWith)
 	guide := asCaller(studioOwner, CallerGuide)
-	readDraftForTest(t, cp)
-	input, err := os.OpenRoot(work.InputDirectory)
-	require.NoError(t, err)
-	files, err := designversion.ReadDraft(work.InputDirectory, input, "design")
-	require.NoError(t, input.Close())
-	for _, change := range edit {
-		change(files)
+	if len(edit) > 0 {
+		input, err := os.OpenRoot(work.InputDirectory)
+		require.NoError(t, err)
+		files, err := designversion.ReadDraft(work.InputDirectory, input, "design")
+		require.NoError(t, input.Close())
+		require.NoError(t, err)
+		for _, change := range edit {
+			change(files)
+		}
+		writeWorkspaceFiles(t, work.InputDirectory, files)
 	}
-	require.NoError(t, err)
-	writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), files)
-	op, err := cp.RefreshStory(guide)
-	require.NoError(t, err)
-	require.NotNil(t, op.OpID)
-	var last *genhighbay.StoryRefresh
-	require.Eventually(t, func() bool {
-		var err error
-		last, err = cp.GetStoryRefresh(guide)
-		return err == nil && last.State != storyRefreshStateRunning
-	}, time.Minute, 25*time.Millisecond)
-	require.Equal(t, storyRefreshStateSucceeded, last.State, "%+v", last)
-	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	op := mustRefreshDesignUpdate(t, cp, guide, card.ChangeID, work)
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: work.RequestRevision, Prompt: card.Prompt, RevisionNote: "Update the order notes.",
 		StoryRefreshOpID: op.OpID, DesignUpdateID: &work.UpdateID, Analysis: studioCP1RevisionAnalysis(card.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 	return revised.ProposedRevision

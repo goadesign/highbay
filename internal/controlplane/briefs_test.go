@@ -8,12 +8,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -100,7 +102,7 @@ func TestOldestUnopenedBrief(t *testing.T) {
 	task, err = cp.NextArchitectTask(guide)
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{Kind: ArchitectBriefReady, ChangeID: "waiting"}, task)
-	begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track parcels."})
+	begun, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track parcels."}))
 	require.NoError(t, err)
 	recorded, err := cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{
 		ChangeID: begun.ChangeID,
@@ -326,7 +328,7 @@ func TestBriefOutcomesFollowAndReopen(t *testing.T) {
 	cp := newControlPlane(t, opts)
 	cp.changesWait = 100 * time.Millisecond
 	const words = "Track parcels by carrier."
-	started, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: words})
+	started, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: words}))
 	require.NoError(t, err)
 	id := started.ChangeID
 	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: id})
@@ -401,8 +403,7 @@ func TestBriefOutcomesFollowAndReopen(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, words, browser.Brief)
 	assert.Equal(t, &genhighbay.BriefOutcomes{Revision: replacement.Revision, Direction: replacement.Direction}, browser.Outcomes)
-	revision, err := reopened.GetChange(user, &genhighbay.GetChangePayload{ChangeID: id})
-	require.NoError(t, err)
+	revision := mustGetChange(t, reopened, user, id)
 	snapshot, err := reopened.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
 		ChangeID: &id, RequestRevision: &revision.RequestRevision,
 	})
@@ -419,7 +420,7 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	t.Parallel()
 	cp := pageControlPlane(t, Options{})
 	guide, user := asCaller(pageOwner, CallerGuide), asCaller(pageOwner, CallerUser)
-	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track arrivals."})
+	brief, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track arrivals."}))
 	require.NoError(t, err)
 	const locator = "/evidence/carrier-interface.yaml"
 	const correctionLocator = "/evidence/carrier-arrival-example.yaml"
@@ -510,7 +511,7 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	}
 
 	stageReport("The carrier contract describes `/v1/arrivals`, as listed in `docs/design/index.md`.")
-	first, err := cp.ProposeChange(guide, proposal)
+	first, err := testchange.OpenedDesignCard(cp.ProposeChange(guide, proposal))
 	require.NoError(t, err)
 	assert.Equal(t, "Track arrivals.", first.Prompt)
 	afterProposal := &genhighbay.RecordBriefSourceReadsPayload{
@@ -527,8 +528,7 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	assertServiceError(t, err, "unprocessable")
 	require.ErrorContains(t, err, document+" includes a private source reference")
 	assert.NotContains(t, err.Error(), locator)
-	saved, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: brief.ChangeID})
-	require.NoError(t, err)
+	saved := mustGetChange(t, cp, user, brief.ChangeID)
 	assert.Equal(t, first.Prompt, saved.Prompt)
 	assert.Equal(t, first.RequestRevision, saved.RequestRevision)
 	private, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
@@ -547,19 +547,36 @@ func TestBeginChangeReusesUnproposedBrief(t *testing.T) {
 	propose := &genhighbay.ProposeChangePayload{ChangeID: "unknown", Analysis: refundAnalysis(words)}
 	_, err := cp.ProposeChange(guide, propose)
 	assertServiceError(t, err, "not_found")
-	started, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: words})
+	saved, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: words})
 	require.NoError(t, err)
-	replay, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: " " + words})
+	started, ok := saved.Request.AsOpened()
+	require.True(t, ok)
+	assert.Equal(t, words, started.Brief)
+	before, found, err := cp.cards.loadBrief(started.ChangeID)
 	require.NoError(t, err)
-	assert.Equal(t, started.ChangeID, replay.ChangeID)
-	other, err := cp.BeginChange(otherGuide, &genhighbay.BeginChangePayload{Brief: words})
+	require.True(t, found)
+	require.NotNil(t, before.ArchitectReadAt)
+	repeated, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: " " + words})
+	require.NoError(t, err)
+	replay, ok := repeated.Request.AsOpened()
+	require.True(t, ok)
+	assert.Equal(t, started, replay)
+	after, found, err := cp.cards.loadBrief(replay.ChangeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, before.ArchitectReadAt, after.ArchitectReadAt, "replay preserves the first delivery")
+	other, err := testchange.OpenedRequest(cp.BeginChange(otherGuide, &genhighbay.BeginChangePayload{Brief: words}))
 	require.NoError(t, err)
 	assert.NotEqual(t, started.ChangeID, other.ChangeID)
 
 	propose.ChangeID = started.ChangeID
-	card, err := cp.ProposeChange(guide, propose)
+	proposal, err := cp.ProposeChange(guide, propose)
 	require.NoError(t, err)
+	opened, ok := proposal.Design.AsOpened()
+	require.True(t, ok)
+	card := opened.Card
 	assert.Equal(t, started.ChangeID, card.ChangeID)
+	assert.Equal(t, &card.RequestRevision, opened.Overview.RequestRevision)
 	_, err = cp.ProposeChange(guide, propose)
 	assertServiceError(t, err, "conflict")
 	list, err := cp.ListChanges(guide)
@@ -569,9 +586,30 @@ func TestBeginChangeReusesUnproposedBrief(t *testing.T) {
 	require.Len(t, list.Changes, 1)
 	assert.Equal(t, card.ChangeID, list.Changes[0].ChangeID)
 
-	next, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: words})
+	next, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: words}))
 	require.NoError(t, err)
 	assert.NotEqual(t, started.ChangeID, next.ChangeID)
+}
+
+// TestBeginChangeKeepsTheSavedRequestWhenOpeningFails exercises the actual
+// recovery call after the workspace record becomes readable again.
+func TestBeginChangeKeepsTheSavedRequestWhenOpeningFails(t *testing.T) {
+	t.Parallel()
+	team := testTeamBinding()
+	cp := newControlPlane(t, Options{Team: team})
+	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, CallerID: "guide", Kind: CallerGuide})
+	workspace := filepath.Join(cp.cards.dir, workspaceRecordFile)
+	require.NoError(t, os.WriteFile(workspace, []byte("{"), 0o600))
+	input := &genhighbay.BeginChangePayload{Brief: "Track parcels."}
+	saved, err := cp.BeginChange(guide, input)
+	require.NoError(t, err)
+	recovery, ok := saved.Request.AsSavedOnly()
+	require.True(t, ok)
+	require.NoError(t, os.Remove(workspace))
+	opened, err := cp.GetBrief(guide, recovery.GetBrief)
+	require.NoError(t, err)
+	assert.Equal(t, input.Brief, opened.Brief)
+	assert.Equal(t, recovery.Revision, opened.Revision)
 }
 
 // slicesCount counts the recorded attempts at one operation amongst team reads.

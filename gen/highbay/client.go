@@ -25,7 +25,9 @@ type Client struct {
 	PreviewArchitectureEndpoint             goa.Endpoint
 	DraftOverrideEndpoint                   goa.Endpoint
 	StartLiveTargetEndpoint                 goa.Endpoint
+	StartResultEndpoint                     goa.Endpoint
 	StopLiveTargetEndpoint                  goa.Endpoint
+	StopResultEndpoint                      goa.Endpoint
 	GetLiveTargetEndpoint                   goa.Endpoint
 	VerifyChangeEndpoint                    goa.Endpoint
 	GetVerificationEndpoint                 goa.Endpoint
@@ -81,6 +83,7 @@ type Client struct {
 	GetRepositoryFindingFileEndpoint        goa.Endpoint
 	ListServiceImportFilesEndpoint          goa.Endpoint
 	GetServiceImportFileEndpoint            goa.Endpoint
+	ReopenDiscardedRepairEndpoint           goa.Endpoint
 	GetWorkspaceEndpoint                    goa.Endpoint
 	GetWorkingCopyUpdateEndpoint            goa.Endpoint
 	GetWorkingCopyUpdateFileEndpoint        goa.Endpoint
@@ -190,7 +193,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, refreshDrawingReview, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, retryCheckCleanup, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, getWorkspace, getWorkingCopyUpdate, getWorkingCopyUpdateFile, restoreMissingWorkingCopy, resolveWorkingCopyUpdate, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, continueRepositoryDesign, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, startRepositoryMigration, stopRepositoryMigration, resumeRepositoryMigration, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildIgnoredCollisionPaths, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, verifyBuildTarget, listTargetVerifications, runChecksAgain, prepareTestsAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getProposalDependencyFile, startArchitectureRepair, abandonArchitectureRepair, continueAfterArchitectureRepair, listProposalImportFiles, getProposalImportFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, retryDesignReview, submitDesignReview, recordDissentResponse, saveDiagramLayout, saveCurrentDesignLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, getDesignUpdateConflictFile, getDesignUpdateConflictText, readAssignedOverlapInput, submitDesignChangeRequest, requestProposalRefresh, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, startResult, stopLiveTarget, stopResult, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, refreshDesignUpdate, refreshDrawingReview, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamInstalledAgents, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, prepareMergeReview, listMergeReviewFiles, getMergeReviewFile, runBaselineCheck, rerunBaselineCheck, retryCheckCleanup, confirmCheckStopped, stopRepositoryCheck, retryRepositoryCheck, getBaselineTestFailures, getBaselineTestSource, listRepositoryFindingFiles, getRepositoryFindingFile, listServiceImportFiles, getServiceImportFile, reopenDiscardedRepair, getWorkspace, getWorkingCopyUpdate, getWorkingCopyUpdateFile, restoreMissingWorkingCopy, resolveWorkingCopyUpdate, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, continueRepositoryDesign, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, recordBriefSourceReads, addressBriefCorrection, submitBriefCorrection, withdrawBriefCorrection, startRepositoryMigration, stopRepositoryMigration, resumeRepositoryMigration, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupFileSource, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, recoverRepositoryDiff, discardTestRepair, getTestRepairDiff, getTestRepairFile, getTestRepairFileSource, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, listBuildIgnoredCollisionPaths, listBuildWorkingCopyFiles, getBuildWorkingCopyFile, listServiceCommitFiles, getServiceCommitFile, setAsideChange, restoreSetAsideChange, verifyBuildTarget, listTargetVerifications, runChecksAgain, prepareTestsAgain, proposeServiceStartup, approveServiceStartup, reviewVerification, getRepositoryDocument, getRevisionRepositoryDocument, listProposalCommandFiles, getProposalCommandFile, getProposalDependencyFile, startArchitectureRepair, abandonArchitectureRepair, continueAfterArchitectureRepair, listProposalImportFiles, getProposalImportFile, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, retryDesignReview, submitDesignReview, recordDissentResponse, saveDiagramLayout, saveCurrentDesignLayout, getDesignOverview, getArchitectureOverview, readDesignDetail, getDesignUpdateConflictFile, getDesignUpdateConflictText, readAssignedOverlapInput, submitDesignChangeRequest, requestProposalRefresh, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                      goldenPath,
 		ModelDiagramWritingEndpoint:             modelDiagramWriting,
@@ -202,7 +205,9 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		PreviewArchitectureEndpoint:             previewArchitecture,
 		DraftOverrideEndpoint:                   draftOverride,
 		StartLiveTargetEndpoint:                 startLiveTarget,
+		StartResultEndpoint:                     startResult,
 		StopLiveTargetEndpoint:                  stopLiveTarget,
+		StopResultEndpoint:                      stopResult,
 		GetLiveTargetEndpoint:                   getLiveTarget,
 		VerifyChangeEndpoint:                    verifyChange,
 		GetVerificationEndpoint:                 getVerification,
@@ -258,6 +263,7 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		GetRepositoryFindingFileEndpoint:        getRepositoryFindingFile,
 		ListServiceImportFilesEndpoint:          listServiceImportFiles,
 		GetServiceImportFileEndpoint:            getServiceImportFile,
+		ReopenDiscardedRepairEndpoint:           reopenDiscardedRepair,
 		GetWorkspaceEndpoint:                    getWorkspace,
 		GetWorkingCopyUpdateEndpoint:            getWorkingCopyUpdate,
 		GetWorkingCopyUpdateFileEndpoint:        getWorkingCopyUpdateFile,
@@ -402,36 +408,36 @@ func (c *Client) ModelDiagramWriting(ctx context.Context) (res string, err error
 //   - "drafted_before_drop" (type *goa.ServiceError): A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) ProposeChange(ctx context.Context, p *ProposeChangePayload) (res *ChangeCard, err error) {
+func (c *Client) ProposeChange(ctx context.Context, p *ProposeChangePayload) (res *SavedDesign, err error) {
 	var ires any
 	ires, err = c.ProposeChangeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeCard), nil
+	return ires.(*SavedDesign), nil
 }
 
 // ReviseChange calls the "revise_change" endpoint of the "highbay" service.
 // ReviseChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "conflict" (type *goa.ServiceError): request_revision does not name the latest revision (the waiting proposal's, when one waits); read the change with get_change.
-//   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, a question edit references an unknown or repeated ID, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, the analysis drops or does not implement an answer listed in pending_answers or keeps a question without accepting its answer listed in draft_answers, story_refresh_op_id does not name a current succeeded evaluation of this change's draft, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.
-//   - "drafted_before_drop" (type *goa.ServiceError): A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
+//   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, a question edit references an unknown or repeated ID, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, the analysis drops or does not implement an answer listed in pending_answers or keeps a question without accepting its answer listed in draft_answers, story_refresh_op_id does not name a current succeeded evaluation of the required source, a card-only assignment tries to replace an existing design, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.
+//   - "drafted_before_drop" (type *goa.ServiceError): The evaluation used a design from before a dropped build. The message identifies how the Architect can proceed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) ReviseChange(ctx context.Context, p *ReviseChangePayload) (res *ChangeCard, err error) {
+func (c *Client) ReviseChange(ctx context.Context, p *ReviseChangePayload) (res *SavedDesign, err error) {
 	var ires any
 	ires, err = c.ReviseChangeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeCard), nil
+	return ires.(*SavedDesign), nil
 }
 
 // ConfirmIntent calls the "confirm_intent" endpoint of the "highbay" service.
 // ConfirmIntent may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
-//   - "conflict" (type *goa.ServiceError): request_revision names neither the card's revision nor a waiting proposal's, or it names the confirmed revision while a proposal waits (adopt or decline the proposal first); read the change with get_change.
+//   - "conflict" (type *goa.ServiceError): The selected revision, a recorded answer, a choice the Agreement would save or end, or an earlier request changed after review, or a waiting proposal prevents refinement of the confirmed revision. Review the latest proposal before agreeing. Adopt or decline a waiting proposal before refining its confirmed revision.
 //   - "unprocessable" (type *goa.ServiceError): The submitted answers, examples, or System Studio Agreement gate checks did not pass (such as an unresolved Decision on a finished Flow, an unaddressed non-stale Skeptic needs_decision finding, a system design diagnostic or missing service specification, missing Flow or Example coverage, or an unwaived pending/running Skeptic review); the message states which check failed.
 //   - "unavailable" (type *goa.ServiceError): Highbay temporarily could not read the saved dependency comparison. No agreement was saved. The current proposal shows how to retry the comparison.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -450,13 +456,13 @@ func (c *Client) ConfirmIntent(ctx context.Context, p *ConfirmIntentPayload) (re
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) GetChange(ctx context.Context, p *GetChangePayload) (res *ChangeCard, err error) {
+func (c *Client) GetChange(ctx context.Context, p *GetChangePayload) (res *ChangeDetail, err error) {
 	var ires any
 	ires, err = c.GetChangeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
-	return ires.(*ChangeCard), nil
+	return ires.(*ChangeDetail), nil
 }
 
 // DeclineRevision calls the "decline_revision" endpoint of the "highbay"
@@ -497,7 +503,7 @@ func (c *Client) PreviewArchitecture(ctx context.Context, p *PreviewArchitecture
 //   - "no_live_target" (type *goa.ServiceError): No live target is running, so nothing changed. Call start_live_target with an owned confirmed change_id and a candidate commit first.
 //   - "prompt_not_found" (type *goa.ServiceError): The live target has no prompt with this ID; nothing changed.
 //   - "invalid_prompt" (type *goa.ServiceError): The live target rejected the template because it does not render; nothing changed.
-//   - "live_target_ended" (type *goa.ServiceError): The live target is no longer running; start it again with start_live_target.
+//   - "live_target_ended" (type *goa.ServiceError): The live target stopped or was replaced, so the text is not in force. Call get_live_target before sending it again.
 //   - "target_rejected_credential" (type *goa.ServiceError): The live target rejected this server's key; nothing changed. Start the target again with start_live_target.
 //   - "update_not_confirmed" (type *goa.ServiceError): The live target did not confirm the update, so it may or may not have applied it. Keep the draft and send it again.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -519,7 +525,8 @@ func (c *Client) DraftOverride(ctx context.Context, p *DraftOverridePayload) (re
 //   - "no_build" (type *goa.ServiceError): The current change revision has no usable build.
 //   - "tests_not_accepted" (type *goa.ServiceError): The current build has no accepted tests; the message names who acts next.
 //   - "no_test_layout" (type *goa.ServiceError): The candidate or accepted tests lacks the required test layout.
-//   - "live_target_unavailable" (type *goa.ServiceError): This server has no verification configuration, so it cannot build or run a live target.
+//   - "live_model_required" (type *goa.ServiceError): The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
+//   - "live_target_unavailable" (type *goa.ServiceError): The server cannot build or start the target. The message identifies unavailable verification or a test program whose declared requirements could not be verified.
 //   - "live_target_failed" (type *goa.ServiceError): The live target could not be built or started; the message says which step failed.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -532,16 +539,51 @@ func (c *Client) StartLiveTarget(ctx context.Context, p *StartLiveTargetPayload)
 	return ires.(*LiveTargetRecord), nil
 }
 
+// StartResult calls the "start_result" endpoint of the "highbay" service.
+// StartResult may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No verification run exists with this run_id.
+//   - "conflict" (type *goa.ServiceError): The run did not pass, its saved record does not show what passed, or a commit it used is no longer in the repository.
+//   - "live_model_required" (type *goa.ServiceError): The accepted test program needs a model and none is chosen. Nothing changed. Choose one with configure_model, then start the target again.
+//   - "live_target_unavailable" (type *goa.ServiceError): The server cannot build or start the target. The message identifies unavailable verification or a test program whose declared requirements could not be verified.
+//   - "live_target_failed" (type *goa.ServiceError): The live target could not be built or started; the message says which step failed.
+//   - "prompt_wording_changed" (type *goa.ServiceError): The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) StartResult(ctx context.Context, p *StartResultPayload) (res *LiveTargetRecord, err error) {
+	var ires any
+	ires, err = c.StartResultEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*LiveTargetRecord), nil
+}
+
 // StopLiveTarget calls the "stop_live_target" endpoint of the "highbay"
 // service.
 // StopLiveTarget may return the following errors:
 //   - "conflict" (type *goa.ServiceError): A different candidate is running. Read the live target before stopping it.
-//   - "live_target_stop_failed" (type *goa.ServiceError): The live target's processes could not be confirmed stopped; stop and start Highbay.
+//   - "live_target_stop_failed" (type *goa.ServiceError): The live target's processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) StopLiveTarget(ctx context.Context, p *StopLiveTargetPayload) (res *StopLiveTargetResult, err error) {
 	var ires any
 	ires, err = c.StopLiveTargetEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*StopLiveTargetResult), nil
+}
+
+// StopResult calls the "stop_result" endpoint of the "highbay" service.
+// StopResult may return the following errors:
+//   - "conflict" (type *goa.ServiceError): Another app is running. Read the live target before stopping it.
+//   - "prompt_wording_changed" (type *goa.ServiceError): The running app has changed prompt wording that discard_prompts does not list. Nothing was stopped. Show the user the current list from get_live_target and ask again.
+//   - "live_target_stop_failed" (type *goa.ServiceError): The live target's processes could not be confirmed stopped. Restarting Highbay clears it; another stop reports the same.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) StopResult(ctx context.Context, p *StopResultPayload) (res *StopLiveTargetResult, err error) {
+	var ires any
+	ires, err = c.StopResultEndpoint(ctx, p)
 	if err != nil {
 		return
 	}
@@ -699,7 +741,7 @@ func (c *Client) HandOverModelSettings(ctx context.Context, p *HandOverModelSett
 // InitProject may return the following errors:
 //   - "conflict" (type *goa.ServiceError): The workspace already holds a project, a pending starter setup, or durable work based on it; the target directory or an existing path cannot be preserved; or repository attribute rules or concurrent branch or working-tree changes stopped starter setup.
 //   - "unprocessable" (type *goa.ServiceError): The module path or child directory name is invalid.
-//   - "not_implemented" (type *goa.ServiceError): This control plane has no exact Highbay module version configured for starter generation.
+//   - "not_implemented" (type *goa.ServiceError): The worked example needs an exact Highbay module version, and this server has none configured.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) InitProject(ctx context.Context, p *InitProjectPayload) (res *InitProjectResult, err error) {
@@ -810,7 +852,7 @@ func (c *Client) ListTraces(ctx context.Context, p *ListTracesPayload) (res *Tra
 // RefreshStory calls the "refresh_story" endpoint of the "highbay" service.
 // RefreshStory may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed, a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.
-//   - "conflict" (type *goa.ServiceError): The saved proposal or draft changed during preparation, or the saved request overlaps existing draft work. Call update_draft and correct any listed files before refreshing.
+//   - "conflict" (type *goa.ServiceError): The saved proposal or draft changed during preparation, or the saved Design update overlaps existing draft work. Call update_draft and correct any listed files before refreshing.
 //   - "not_implemented" (type *goa.ServiceError): The draft needs its first test module and this server has no exact published Highbay version to pin it to.
 //   - "unavailable" (type *goa.ServiceError): The control plane is shutting down and is no longer starting Story refresh operations.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
@@ -971,7 +1013,8 @@ func (c *Client) StartTeamAgents(ctx context.Context, p *StartTeamAgentsPayload)
 // StartTeamRole may return the following errors:
 //   - "conflict" (type *goa.ServiceError): The role is already running, attached, or the worker no longer has this assignment. Read the team again.
 //   - "unprocessable" (type *goa.ServiceError): The role and service selection or the chosen client options are invalid.
-//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options, read the assignments, or start the terminal.
+//   - "unavailable" (type *goa.ServiceError): The requested terminal did not start because launch options could not be read or herdr-core refused to start it.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not read the assignments or confirm terminal startup.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) StartTeamRole(ctx context.Context, p *StartTeamRolePayload) (err error) {
@@ -1006,14 +1049,20 @@ func (c *Client) SetTeamAgentChoice(ctx context.Context, p *SetTeamAgentChoicePa
 // RestartTeamRole calls the "restart_team_role" endpoint of the "highbay"
 // service.
 // RestartTeamRole may return the following errors:
+//   - "conflict" (type *goa.ServiceError): More than one unlisted terminal is still live, or Highbay could not confirm the Skeptic stopped. Refresh the role before confirming another restart.
 //   - "role_not_running" (type *goa.ServiceError): The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.
 //   - "unprocessable" (type *goa.ServiceError): The selected coding-agent client is not installed or does not support the requested options.
-//   - "team_unavailable" (type *goa.ServiceError): Highbay could not check the chosen client's launch options, stop its current terminal, or start its replacement.
+//   - "unavailable" (type *goa.ServiceError): The replacement did not start because launch options could not be read or herdr-core refused to start it. A terminal already ended stays stopped.
+//   - "team_unavailable" (type *goa.ServiceError): Highbay could not confirm terminal state, shutdown, or startup.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) RestartTeamRole(ctx context.Context, p *RestartTeamRolePayload) (err error) {
-	_, err = c.RestartTeamRoleEndpoint(ctx, p)
-	return
+func (c *Client) RestartTeamRole(ctx context.Context, p *RestartTeamRolePayload) (res *RestartTeamRoleResult, err error) {
+	var ires any
+	ires, err = c.RestartTeamRoleEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RestartTeamRoleResult), nil
 }
 
 // CreateTerminalTicket calls the "create_terminal_ticket" endpoint of the
@@ -1451,6 +1500,18 @@ func (c *Client) GetServiceImportFile(ctx context.Context, p *GetServiceImportFi
 		return
 	}
 	return ires.(*ServiceImportFile), nil
+}
+
+// ReopenDiscardedRepair calls the "reopen_discarded_repair" endpoint of the
+// "highbay" service.
+// ReopenDiscardedRepair may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - "not_found" (type *goa.ServiceError): There is no retained repair with this ID.
+//   - "conflict" (type *goa.ServiceError): The copy changed, a later decision settled the work, or another operation holds its slot.
+//   - error: internal error
+func (c *Client) ReopenDiscardedRepair(ctx context.Context, p *ReopenDiscardedRepairPayload) (err error) {
+	_, err = c.ReopenDiscardedRepairEndpoint(ctx, p)
+	return
 }
 
 // GetWorkspace calls the "get_workspace" endpoint of the "highbay" service.
@@ -2478,7 +2539,7 @@ func (c *Client) SetAsideChange(ctx context.Context, p *SetAsideChangePayload) (
 // "highbay" service.
 // RestoreSetAsideChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The agreement could not be found.
-//   - "conflict" (type *goa.ServiceError): The named agreement is no longer set aside.
+//   - "conflict" (type *goa.ServiceError): The named agreement is no longer set aside, or a newer agreement replaced it.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) RestoreSetAsideChange(ctx context.Context, p *BuildAgreement) (err error) {

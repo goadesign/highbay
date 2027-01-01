@@ -87,6 +87,7 @@ func (c *ControlPlane) recordIsolatedDesignSnapshot(
 // recordRefreshedSnapshot checks Drop at the card-save boundary and enters only
 // this evaluated design's versions. The live list retains intervening work; the
 // card keeps the operation's history plus its own saved versions at this write.
+// An ordinary evaluation cannot publish across a saved edit to that draft.
 // draftMu and c.mu are held, in that order. Blobs and list precede the card.
 func (c *ControlPlane) recordRefreshedSnapshot(
 	span trace.Span, snapshot refreshedSnapshot,
@@ -97,8 +98,11 @@ func (c *ControlPlane) recordRefreshedSnapshot(
 		}
 		var refusal *goa.ServiceError
 		if errors.As(err, &refusal) {
-			span.SetAttributes(attribute.String("highbay.public_summary",
-				"The selected Story refresh cannot be saved; call refresh_story and retry with its succeeded op_id."))
+			summary := "The selected Story refresh cannot be saved; call refresh_story and retry with its succeeded op_id."
+			if snapshot.assignment != nil {
+				summary = "The selected Story evaluation cannot be saved for this Design update."
+			}
+			span.SetAttributes(attribute.String("highbay.public_summary", summary))
 			return
 		}
 		span.SetAttributes(attribute.String("highbay.public_summary", "Could not record the evaluated design snapshot."))
@@ -113,6 +117,12 @@ func (c *ControlPlane) recordRefreshedSnapshot(
 		return genhighbay.MakeUnprocessable(errors.New("Story refresh provenance is missing; call refresh_story again"))
 	}
 	if snapshot.madeFrom.Start.Write < current.Start.Write && current.Start.Dropped != nil {
+		if snapshot.assignment != nil {
+			return genhighbay.MakeDraftedBeforeDrop(fmt.Errorf(
+				"the user dropped the build for change %q after this update's proposal was drafted. Call report_design_update_attention with cannot_apply so the user can cancel or withdraw it. After that, evaluate and save a fresh proposal before asking the user to resubmit the update",
+				current.Start.Dropped.ChangeID,
+			))
+		}
 		return genhighbay.MakeDraftedBeforeDrop(fmt.Errorf(
 			"the user dropped change %q after that Story refresh; call refresh_story to remake and evaluate the draft",
 			current.Start.Dropped.ChangeID,
@@ -120,6 +130,14 @@ func (c *ControlPlane) recordRefreshedSnapshot(
 	}
 	if snapshot.madeFrom.Start.Write != current.Start.Write {
 		return genhighbay.MakeUnprocessable(errors.New("Story refresh provenance no longer matches the draft start; call refresh_story again"))
+	}
+	if snapshot.assignment == nil {
+		c.storyRefreshMu.Lock()
+		invalidated := c.ordinaryStoryRefreshInvalidated(snapshot.listWrite)
+		c.storyRefreshMu.Unlock()
+		if invalidated {
+			return genhighbay.MakeUnprocessable(errors.New(ordinaryDraftRefreshChanged))
+		}
 	}
 	design, _ := splitAuthoredAndManifests(snapshot.files, snapshot.entryDir)
 	paths := map[string]bool{}

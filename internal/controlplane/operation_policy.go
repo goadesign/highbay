@@ -94,7 +94,8 @@ var operationRoles = map[string][]CallerKind{
 	"refresh_design_update": {CallerGuide}, "refresh_drawing_review": {CallerGuide},
 	"get_story_refresh": {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}, "init_project": {CallerGuide},
 	"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder},
-	"start_live_target": {CallerBuilder}, "stop_live_target": {CallerUser, CallerBuilder}, "draft_override": {CallerBuilder},
+	"start_live_target": {CallerBuilder}, "stop_live_target": {CallerBuilder}, "draft_override": {CallerBuilder},
+	"start_result": {CallerUser}, "stop_result": {CallerUser},
 	"get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
 	"verify_change":                      {CallerBuilder},
 	"verify_build_target":                {CallerUser},
@@ -154,6 +155,7 @@ var operationRoles = map[string][]CallerKind{
 	"approve_test_repair":            {CallerUser},
 	"recover_repository_diff":        {CallerUser},
 	"discard_test_repair":            {CallerUser},
+	"reopen_discarded_repair":        {CallerUser},
 	"get_test_repair_diff":           {CallerUser},
 	"get_test_repair_file":           {CallerUser},
 	"get_test_repair_file_source":    {CallerUser},
@@ -319,6 +321,8 @@ func applyOperationPolicy(
 	e.DraftOverride = wrap("draft_override", e.DraftOverride)
 	e.StartLiveTarget = wrap("start_live_target", e.StartLiveTarget)
 	e.StopLiveTarget = wrap("stop_live_target", e.StopLiveTarget)
+	e.StartResult = wrap("start_result", e.StartResult)
+	e.StopResult = wrap("stop_result", e.StopResult)
 	e.GetLiveTarget = wrap("get_live_target", e.GetLiveTarget)
 	e.VerifyChange = wrap("verify_change", e.VerifyChange)
 	e.VerifyBuildTarget = wrap("verify_build_target", e.VerifyBuildTarget)
@@ -381,6 +385,7 @@ func applyOperationPolicy(
 	e.ApproveTestRepair = wrap("approve_test_repair", e.ApproveTestRepair)
 	e.RecoverRepositoryDiff = wrap("recover_repository_diff", e.RecoverRepositoryDiff)
 	e.DiscardTestRepair = wrap("discard_test_repair", e.DiscardTestRepair)
+	e.ReopenDiscardedRepair = wrap("reopen_discarded_repair", e.ReopenDiscardedRepair)
 	e.GetTestRepairDiff = wrap("get_test_repair_diff", e.GetTestRepairDiff)
 	e.GetTestRepairFile = wrap("get_test_repair_file", e.GetTestRepairFile)
 	e.GetTestRepairFileSource = wrap("get_test_repair_file_source", e.GetTestRepairFileSource)

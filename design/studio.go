@@ -50,7 +50,7 @@ var StudioFlowStep = Type("StudioFlowStep", func() {
 	Attribute("kind", String, "Causal step role.", func() {
 		Enum("trigger", "happens", "reaction")
 	})
-	Attribute("actor_key", String, "Actor key initiating a Trigger step.")
+	Attribute("actor_key", String, "Actor who initiates a Trigger or performs a later step.")
 	Attribute("area_key", String, "Area key hosting this step when assigned.")
 	Attribute("chapter", String, "Optional chapter band title for large multi-flow overviews.")
 	Attribute("summary", String, "Plain-English step sentence (may be empty in an incomplete early draft).")
@@ -59,7 +59,7 @@ var StudioFlowStep = Type("StudioFlowStep", func() {
 	Attribute("assumptions", ArrayOf(String), "Assumptions declared on this step in source order. Empty when the step declares none.")
 	Attribute("after", ArrayOf(String), "Predecessor step keys that precede this step.")
 	Attribute("when", String, "Preceding step key that triggers a Reaction.")
-	Attribute("by_agent", String, "Goa-AI durable Agent key executing this Reaction when agent-driven.")
+	Attribute("by_agent", String, "Goa-AI Agent key when an agent performs this step.")
 	Attribute("requires_confirmation", Boolean, "True when this step gates side effects behind human Confirmation.")
 	Attribute("is_outcome", Boolean, "True when this step marks a terminal Flow or Branch outcome.")
 	Attribute("branch_label", String, "Authored Branch label when declared inside a Branch; omitted for trunk steps.")
@@ -312,6 +312,7 @@ var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
 	Attribute("file", String, "Repository-relative file path when known.")
 	Attribute("line", Int, "1-based line number when known.", func() { Minimum(1) })
 	Attribute("flow_key", String, "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.", func() { MinLength(1) })
+	Attribute("step_key", String, "Key of the specific step within the diagnostic's Flow, when the issue belongs to that step.", func() { MinLength(1) })
 	Attribute("target_key", String, "Referenced element, relationship, service, decision, or @symbol key.")
 	Attribute("client_package", ClientPackageNaming, "Structured naming failure; present exactly when code is client_package_name.")
 	Attribute("command_dir", String, "Module-relative command directory when code is missing_program_entrypoint.", func() { MinLength(1) })
@@ -522,7 +523,10 @@ var EarlierRequestAgreement = Type("EarlierRequestAgreement", func() {
 
 // EarlierProposal is an earlier request still waiting at the recorded revision.
 var EarlierProposal = Type("EarlierProposal", func() {
-	Description("The earlier request's latest revision is the recorded one, and it still waits for agreement.")
+	Description("The earlier request's latest revision is the recorded one, and it still waits for agreement. Agreeing to it first saves these choices and ends these earlier ones.")
+	Attribute("summary", String, "The proposal summary that identifies this earlier request on the Agreement page.")
+	Attribute("review", AgreementReview, "The values shown before agreeing to the earlier request as part of a group.")
+	Required("summary", "review")
 })
 
 // RevisedEarlierRequest is an earlier request revised after this design.

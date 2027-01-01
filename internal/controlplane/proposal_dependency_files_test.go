@@ -10,6 +10,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goa "goa.design/goa/v3/pkg"
@@ -64,7 +65,8 @@ func TestProposalDependencyFilesReadPinnedChanges(t *testing.T) {
 	)
 	require.NoError(t, err)
 	unchangedID, err := computeCanonicalRevisionWithEvidence(
-		record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil, emptyReview, nil, record.madeFrom,
+		record.card, record.owner, record.designCommit, record.designDeps, record.stories,
+		nil, nil, emptyReview, nil, record.madeFrom,
 	)
 	require.NoError(t, err)
 	assert.Equal(t, oldID, unchangedID, "recording a completed empty comparison preserves the revision")
@@ -80,7 +82,7 @@ func TestProposalDependencyFilesReadPinnedChanges(t *testing.T) {
 	record.dependencyReview = review
 	record.card.RequestRevision, err = computeCanonicalRevisionWithEvidence(
 		record.card, record.owner, record.designCommit, record.designDeps, record.stories,
-		nil, review, nil, record.madeFrom,
+		nil, nil, review, nil, record.madeFrom,
 	)
 	require.NoError(t, err)
 	saveMetadataRecord(t, cp, record)
@@ -96,7 +98,7 @@ func TestProposalDependencyFilesReadPinnedChanges(t *testing.T) {
 	require.NoError(t, err)
 	renewedID, err := computeCanonicalRevisionWithEvidence(
 		record.card, record.owner, record.designCommit, record.designDeps, record.stories,
-		nil, renewed, nil, &olderBasis,
+		nil, nil, renewed, nil, &olderBasis,
 	)
 	require.NoError(t, err)
 	assert.NotEqual(t, file.RequestRevision, renewedID, "the same draft compared to other project bytes is a different proposal")
@@ -245,10 +247,10 @@ func TestAgreementRecoversAfterDependencyReadFailure(t *testing.T) {
 		revise := func(prior, summary string) (*genhighbay.ChangeCard, error) {
 			analysis := studioCP1RevisionAnalysis(agreement.Examples)
 			analysis.Summary = summary
-			return cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			return testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 				ChangeID: card.ChangeID, RequestRevision: prior, Prompt: card.Prompt,
 				RevisionNote: summary, Analysis: analysis,
-			})
+			}))
 		}
 		first, err := revise(agreement.RequestRevision, "Explain when the system records the order.")
 		require.NoError(t, err)
@@ -318,10 +320,10 @@ func TestAgreementRecoversAfterDependencyReadFailure(t *testing.T) {
 		refreshed := mustRefreshStory(t, cp, guide)
 		analysis := studioCP1RevisionAnalysis(agreement.Examples)
 		analysis.Summary = "Review the dependency on a fresh design"
-		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: stored.card.RequestRevision, Prompt: card.Prompt,
 			RevisionNote: analysis.Summary, StoryRefreshOpID: refreshed.OpID, Analysis: analysis,
-		})
+		}))
 		require.NoError(t, err)
 		require.NotNil(t, revised.ProposedRevision)
 		available, err := cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{

@@ -159,6 +159,7 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
+	{{SUITE_LIVE_LAUNCH}}
 	writeGeneratedSources(*output, sources)
 }
 
@@ -200,6 +201,7 @@ func retainSuiteOutputs(_ *generator.Plan, files []*codegen.File) ([]*codegen.Fi
 const suiteTopologySetup = `
 	var topology *c4Topology
 	var generation *c4Generation
+	var suiteCommand string
 	if model, _ := evaluatedStudioModel(); model != nil {
 		{{SUITE_PULSE}}
 		generation, err = newC4Generation(goaexpr.Root, model.Model, {{SUITE_RESOURCES}})
@@ -219,6 +221,7 @@ const suiteTopologyOutput = `func(plan *generator.Plan, files []*codegen.File) (
 			launcher, liveOptions, err := topology.evalTopologyFile(generation, fakes)
 			if err != nil { return nil, err }
 			command := c4SuiteCommandFile(plan.Generation().GenPkg(), evalexpr.Root.Suites[0].Name, topology.temporal, liveOptions)
+			suiteCommand = command.Path
 			return append(files, launcher, command), nil
 		}`
 
@@ -319,7 +322,7 @@ func (e *Evaluator) generateSuite(
 // points consistent even though the evaluator is a distinct Go module.
 func suiteGenerationProgram(c4, pulse bool, loaded designLoad) map[string]string {
 	imports, setup, output := "", "", "retainSuiteOutputs"
-	native, validate := "false", ""
+	native, validate, liveLaunch := "false", "", ""
 	program := make(map[string]string)
 	if c4 {
 		program = generateProgram(studioGeneration{
@@ -328,6 +331,9 @@ func suiteGenerationProgram(c4, pulse bool, loaded designLoad) map[string]string
 		imports, output = `_ "goa.design/goa-ai/codegen/mcp"
 	goaexpr "goa.design/goa/v3/expr"`, suiteTopologyOutput
 		native = "needsExternalProtobuf(generation)"
+		liveLaunch = `if suiteCommand != "" {
+			if err := recordSuiteLiveLaunch(sources, suiteCommand, topology.temporal); err != nil { fail(err) }
+		}`
 		validate = `
 	if _, found := goaexpr.Root.API.Meta["protoc:cmd"]; found {
 		return nil, fmt.Errorf("Highbay runs pinned protobuf tools. Remove protoc:cmd from the eval API")
@@ -348,6 +354,7 @@ func suiteGenerationProgram(c4, pulse bool, loaded designLoad) map[string]string
 	program["main.go"] = strings.NewReplacer(
 		"{{SUITE_TOPOLOGY_IMPORTS}}", imports, "{{SUITE_TOPOLOGY_SETUP}}", setup, "{{SUITE_OUTPUT}}", output,
 		"{{SUITE_PROTOBUF}}", native, "{{SUITE_VALIDATE_PROTOBUF}}", validate,
+		"{{SUITE_LIVE_LAUNCH}}", liveLaunch,
 		"{{PROTOBUF_REQUIRED_EXIT}}", strconv.Itoa(protobufRequiredExit),
 	).Replace(suiteGenerationSource)
 	return program

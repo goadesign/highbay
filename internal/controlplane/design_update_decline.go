@@ -8,11 +8,21 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+const (
+	// proposalWaiting marks a result the person has neither agreed to nor declined.
+	proposalWaiting = "waiting"
+	// proposalAgreed marks a result that counts toward the agreed design.
+	proposalAgreed = "agreed"
+	// proposalDeclined marks a result whose answers and removals no longer count.
+	proposalDeclined = "declined"
+)
+
 // settleDesignUpdatesOnDecline saves the next state of every unfinished Design
 // update after the person declines a proposal. Work made on a proposal ends in
 // History. Work that applies to the agreed design returns to the Architect or
-// keeps waiting for the person. It returns the earlier state of each update it
-// changed, so the caller can release their assignments after saving.
+// keeps waiting for the person. It returns the earlier state of each of them it
+// changed, so the caller can release their assignments after saving. Updates
+// applied on the proposal stay readable but stop counting.
 func (record *storedChangeCard) settleDesignUpdatesOnDecline(
 	declined string, agreed storedRevision,
 ) ([]*savedDesignUpdate, error) {
@@ -45,7 +55,31 @@ func (record *storedChangeCard) settleDesignUpdatesOnDecline(
 			record.designUpdates = slices.Insert(record.designUpdates, i, *history)
 		}
 	}
+	record.recordProposalOutcome(proposalDeclined)
 	return retired, nil
+}
+
+// recordProposalOutcome saves the person's decision on every update applied
+// since the last one. Agreeing and declining call it in the save that records
+// the decision. Earlier outcomes stay, even when a proposal repeats a version.
+func (record *storedChangeCard) recordProposalOutcome(outcome string) {
+	for i := range record.designUpdates {
+		applied, ok := record.designUpdates[i].Item.Status.AsApplied()
+		if ok && applied.ProposalOutcome == proposalWaiting {
+			applied.ProposalOutcome = outcome
+		}
+	}
+}
+
+// standingResult returns the version an update produced, unless the person
+// declined that proposal. The ID alone cannot tell, because a later proposal can
+// repeat the declined content.
+func (u savedDesignUpdate) standingResult() (*genhighbay.DesignUpdateStateBranchApplied, bool) {
+	applied, ok := u.Item.Status.AsApplied()
+	if !ok || applied.ProposalOutcome == proposalDeclined {
+		return nil, false
+	}
+	return applied, true
 }
 
 // settleDesignUpdate changes one unfinished update and reports whether it did.
@@ -99,14 +133,14 @@ func (record *storedChangeCard) returnChangeRequest(
 
 // startedOnProposal reports whether an update builds on a version saved after
 // the agreed design, whose order number is agreed. Such a version is a proposal
-// the person never agreed to. An applied update started from the version the
-// Architect took it on. An undo, or an edit of an earlier edit, started where
+// the person never agreed to. An applied update has its proposal's saved outcome.
+// An undo, or an edit of an earlier edit, started where
 // that earlier update did. The caller records those updates in earlier.
 func (record *storedChangeCard) startedOnProposal(
 	update *savedDesignUpdate, agreed uint64, earlier map[string]bool,
 ) bool {
-	if update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplied {
-		return record.revisionDraftSeq(update.AppliedFrom) >= agreed
+	if applied, ok := update.Item.Status.AsApplied(); ok {
+		return applied.ProposalOutcome != proposalAgreed
 	}
 	if undo, ok := update.Item.Input.AsUndo(); ok {
 		return earlier[undo.TargetUpdateID]

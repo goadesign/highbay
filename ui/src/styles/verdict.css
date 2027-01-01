@@ -187,6 +187,12 @@
   gap: var(--s2);
 }
 
+.verdict-merge-destination {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
 .verdict-decide-actions > .ui-button {
   inline-size: 100%;
   justify-content: center;
@@ -518,6 +524,7 @@
 .trial-services { display: grid; align-items: baseline; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2) var(--s3); }
 .trial-services dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .trial-services small { display: block; color: var(--muted); }
+.trial-address { color: var(--accent); }
 @media (max-width: 480px) {
   .trial-services { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
 }
@@ -525,7 +532,6 @@
 .trial-overrides ul { padding-inline-start: var(--s4); }
 .trial-form { display: grid; justify-items: start; gap: var(--s3); }
 .trial-form > label,
-.trial-service-choice,
 .trial-connection-group {
   display: grid;
   width: 100%;
@@ -544,6 +550,7 @@
   gap: var(--s3);
   margin-block-start: var(--s3);
 }
+.trial-model-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .trial-model-body input::placeholder {
   color: var(--faint);
   opacity: 0.72;

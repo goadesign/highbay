@@ -20,7 +20,7 @@ import { checkoutOwnerStep, checkRecoveryOffered } from "./domain/checkout-recov
 import { agentIsRunning, installedClient, shownAgentModel, type AgentModels } from "./domain/launch-choices";
 import { ROLE_TITLES } from "./domain/roles";
 import { baselineRepairUnderway } from "./domain/test-repair";
-import type { Failure, Outcome } from "./transport";
+import { replyUnconfirmed, type Failure, type Outcome } from "./transport";
 import type { BriefDelivery, SubmittedBrief, TeamSnapshot, WorkspaceAdoption, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
@@ -221,7 +221,7 @@ export function createBriefController(host: BriefControllerHost) {
   const state = {
     draft: restoreBriefDraft(storageKey),
     files: [] as File[],
-    draftMessage: null as string | null,
+    draftMessage: null as { text: string; tone: "warning" | "status" | "error" } | null,
     requestActions: new Map<string, RequestAction>(),
     savedServiceChoices: {} as Record<string, AdoptionService>,
     savedStrategyChoices: {} as Record<string, AdoptionStrategy>,
@@ -321,11 +321,24 @@ export function createBriefController(host: BriefControllerHost) {
     return state.draft;
   }
 
-  function acceptBrief(brief: SubmittedBrief, progress?: BriefProgress) {
+  function acceptBrief(brief: SubmittedBrief, announcement: string | undefined) {
     clearBriefDraft(storageKey, state.draft);
     state.draft = newBriefDraft();
     state.files = [];
     state.draftMessage = null;
+    if (announcement !== undefined) host.announceStatus(announcement);
+    // The request must be mounted before focus can leave the composer.
+    flushSync(() => host.onBriefAccepted(brief));
+    const original = document.getElementById("highbay-saved-request");
+    const stage = document.getElementById("highbay-workspace-view");
+    const heading = original?.dataset.changeId === brief.change_id
+      ? original : stage?.querySelector<HTMLElement>("main h1[tabindex]");
+    heading?.focus();
+  }
+
+  // savedBriefAnnouncement describes the accepted request using its delivery
+  // state, including when it has to wait for a step the new page will show.
+  function savedBriefAnnouncement(brief: SubmittedBrief, progress: BriefProgress | undefined): string | undefined {
     const adoption = host.getAdoption();
     const step = checkoutSetupStep(adoption);
     // A request saved behind a step of the checkout opens on its own page,
@@ -336,7 +349,7 @@ export function createBriefController(host: BriefControllerHost) {
     const held = brief.delivery?.state === "saved" || step === "fix_tests" ||
       (adoption !== undefined && checkoutOwnerStep(adoption) !== undefined) ||
       adoption?.next_action === "wait_for_repository_check";
-    const announcement = progress === "plan" || brief.delivery?.planning === true
+    return progress === "plan" || brief.delivery?.planning === true
       ? planDeliveryAnnouncement(brief.delivery, true)
       : brief.delivery?.state === "retry"
       ? "Request saved. Highbay couldn’t confirm the Architect notice."
@@ -348,15 +361,6 @@ export function createBriefController(host: BriefControllerHost) {
       : brief.delivery?.state === "queued" && !hasServiceCheck(adoption)
         ? "Request saved. Design waits for the checks on this commit."
         : "Request saved.";
-    if (announcement !== undefined) host.announceStatus(announcement);
-    if (step !== "fix_tests") {
-      host.onBriefAccepted(brief);
-      return;
-    }
-    // The saved request must be mounted before moving focus out of its composer.
-    flushSync(() => host.onBriefAccepted(brief));
-    const heading = document.getElementById("highbay-saved-request");
-    if (heading?.dataset.changeId === brief.change_id) heading.focus();
   }
 
   function launchPlan() {
@@ -395,12 +399,14 @@ export function createBriefController(host: BriefControllerHost) {
     const read = ++recovery;
     const result = await host.request("recover_brief_submission", { submission_key: draft.key });
     if (read !== recovery || state.draft !== draft) return;
-    if (!result.ok) state.draftMessage = result.message;
-    else if (result.result.submission.type === "saved") acceptBrief(result.result.submission.value);
+    if (!result.ok) state.draftMessage = { text: "Still couldn’t check whether this request was saved.", tone: "warning" };
+    else if (result.result.submission.type === "saved") {
+      acceptBrief(result.result.submission.value, "Request was already saved.");
+    }
     else {
       // An empty lookup proves only that nothing is saved yet, not that the
       // send never left: the message says what Highbay knows.
-      state.draftMessage = "No saved request found. Your draft is still here.";
+      state.draftMessage = { text: "No saved request found. Your draft is still here.", tone: "status" };
       markAttempted(false);
     }
   }
@@ -435,7 +441,7 @@ export function createBriefController(host: BriefControllerHost) {
       }
       if (state.draft.words.trim() === "") return;
       if (state.files.length < state.draft.fileNames.length) {
-        state.draftMessage = "Attach the selected files again or remove them before starting.";
+        state.draftMessage = { text: "Attach the selected files again or remove them before starting.", tone: "error" };
         return;
       }
       const draft = state.draft;
@@ -466,14 +472,15 @@ export function createBriefController(host: BriefControllerHost) {
         })
         : await host.request("submit_brief", payload);
       if (state.draft !== attempt) return;
-      if (result.ok) acceptBrief(result.result, useAdoptionStart ? progress : undefined);
-      else if (result.status === 400 || result.status === 409 || result.status === 422) {
-        state.draftMessage = `Highbay couldn’t accept this request: ${result.message}`;
+      if (result.ok) {
+        acceptBrief(result.result, savedBriefAnnouncement(result.result, useAdoptionStart ? progress : undefined));
+      } else if (!replyUnconfirmed(result) && result.kind !== "session" && result.kind !== "reload") {
+        state.draftMessage = { text: `Highbay couldn’t accept this request: ${result.message}`, tone: "error" };
         markAttempted(false);
         if (result.status === 409) void host.refresh();
-      } else state.draftMessage = result.message;
+      }
     } catch {
-      state.draftMessage = "A selected file could not be read. Remove it and attach it again.";
+      state.draftMessage = { text: "A selected file could not be read. Remove it and attach it again.", tone: "error" };
     } finally {
       action = null;
       host.render();
@@ -487,6 +494,13 @@ export function createBriefController(host: BriefControllerHost) {
     return state.draft.attempted && action?.kind !== "submit";
   }
 
+  // draftMessage names the unresolved submission even after a page reload,
+  // when the saved attempt survives without the original transport response.
+  function draftMessage() {
+    return state.draftMessage ?? (sendUncertain()
+      ? { text: "Highbay didn’t get a reply. Your request may already be saved.", tone: "warning" as const } : null);
+  }
+
   // requestSendStatus tells the page holding the form whether its request is
   // unsettled (a send waits for its reply, or its reply was lost and the
   // person has not checked it yet) and gives the form's message. clearMessage
@@ -494,7 +508,7 @@ export function createBriefController(host: BriefControllerHost) {
   function requestSendStatus(): RequestSendStatus {
     return {
       unsettled: action?.kind === "submit" || sendUncertain(),
-      message: state.draftMessage,
+      message: state.draftMessage?.text ?? null,
       clearMessage: () => {
         state.draftMessage = null;
         host.render();
@@ -530,6 +544,11 @@ export function createBriefController(host: BriefControllerHost) {
       import_check_op_id: importCheckOpID,
     });
     if (!result.ok) {
+      if (replyUnconfirmed(result)) {
+        await settleAfterReread(changeID, action, result, (_failure, reread) => reread ? null
+          : "Highbay couldn’t check whether the saved request started. Check the current request before trying again.");
+        return;
+      }
       // A conflict means the request or the checkout changed: Start stays
       // pending until the page shows that change.
       if (result.status === 409) {
@@ -713,6 +732,7 @@ export function createBriefController(host: BriefControllerHost) {
       submission, variant: submitVariant,
       review: review === undefined ? undefined : { key: boundaryReviewKey(review), kept: keepReviewedImports },
     };
+    const message = draftMessage();
     return (
       <BriefComposer
         draft={state.draft}
@@ -781,7 +801,8 @@ export function createBriefController(host: BriefControllerHost) {
             onRefresh={() => void host.agents.refreshInstalledChoices()}
           />
         ) : null}
-        message={state.draftMessage}
+        message={message?.text ?? null}
+        messageTone={message?.tone}
         onWords={(words) => editDraft({ ...state.draft, words })}
         onFiles={(next, missingNames) => {
           state.files = next;

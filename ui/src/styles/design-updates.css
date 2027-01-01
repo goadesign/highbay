@@ -67,23 +67,31 @@
 
 .st {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
+  max-width: 100%;
   margin: 8px 0 0;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: var(--r-pill);
-  font: 600 12.5px/1 var(--font);
+  min-height: 24px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font: 600 12.5px/16px var(--font);
   background: var(--surface-2);
   color: var(--muted);
 }
 
 .st::before {
   content: "";
+  flex: 0 0 auto;
   width: 7px;
   height: 7px;
+  margin-top: 4.5px;
   border-radius: 50%;
   background: currentColor;
+}
+
+.st > span {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .st[data-tone="ok"] {
@@ -104,7 +112,6 @@
 .st small {
   font-weight: 500;
   color: var(--muted);
-  margin-left: 2px;
 }
 
 .words {

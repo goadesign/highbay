@@ -21,7 +21,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **The Skeptic** (`skeptic`) | An independent, read-only reviewer. When the Architect proposes or revises a change to a system, the Skeptic reads the evaluated design and submits review notes (`submit_design_review`). Highbay prefers an agent of a different family than the Architect's for it. |
 | **A Builder** (`builder`) | An agent that implements one service's hand-written code for a build, one *slice* at a time, on that slice's branch `highbay/build-<n>-<service_key>`. A build runs from zero to four Builders at once. A Builder also tries prompt wording on a live target and asks the server to verify the build's assembled commit. |
 | **The Tester** (`test_writer`) | The agent that writes one scenario test per finished flow in the system's `eval/` module, in its own working copy, and reports when they are finished. |
-| **System** | One repository that holds one or more services, each under `services/<svc>/`. A system with one service is still a system. |
+| **System** | One repository that holds the shared design and its services under `services/<svc>/`. A new system starts without services. |
 | **Story** | A description, in the system's Go design, of what the system does, written with the [Story language](../story/README.md). |
 | **Area** | A group of business rules inside one service. A Story declares it with `Area` and places it in a service with `InContainer`. |
 | **Flow** | One causal path through a Story. It starts with one `Trigger` and continues with `Happens` and `Reaction` steps linked by `After` and `When`. It can declare branches. A flow is *finished* when it has exactly one trigger, at least one trunk step marked `AsOutcome()`, every branch has steps and an outcome, and every step is reachable from the trigger. Each finished flow requires one test. It can still have open Decisions. |
@@ -251,6 +251,11 @@ Highbay 1.0: updating does not convert prior-format records, and another build
 (newer or earlier) may be unable to read state saved by a different build.
 Finish work you want to keep before updating, or wait to update until active
 changes are complete.
+
+A build that binds the earlier requests used by each Agreement cannot open
+Agreements saved by an earlier build if they depend on another request. The
+earlier build cannot open those Agreements after the new build saves them
+either. Before switching builds, finish that work on the build that saved it.
 
 When a newer build still opens a record saved by an earlier build, recovery
 actions added since may not be offered for that record. For example, a failure
@@ -776,55 +781,32 @@ branch, including a manual merge. A status read never starts or stops agents.
 <a id="hbay-init"></a>
 ### `highbay init`
 
-The starter is a system with one service, named after the last element of
-`-module`:
+The starter contains a Go module, root API, C4 model, empty Story, and
+Markdown overview. `highbay init` resolves dependencies, generates the design
+outputs, and checks the module before publishing the directory. The printed
+commands commit those files and start Highbay. Describe the first task you
+need the system to support to begin the first change.
 
-```text
-<dir>/
-  go.mod, go.sum, README.md, .gitignore
-  design/design.go                 the root API
-  design/stories/                  the Story: empty, or the worked example's flow
-  diagram/model/model.go           the C4 model
-  docs/design/index.md             the design doc's overview
-  docs/design/<service>.md         the service's specification
-  services/<service>/design/       the service's contract
-  services/<service>/service.go    the hand-written service, with New
-  services/<service>/cmd/<service>/main.go, gen/   generated
-  eval/                            the test module, with its own go.mod
-```
+The first draft adds the test module in `eval/`, and the first Build
+generates service commands from the design you agree to. To start with a
+runnable service and its evaluator, pass `-example`. It creates a service
+that answers prices using a helper agent.
 
-Its test module declares the evaluation suite with one scenario,
-`starts_and_listens`, and Highbay writes its Story table and generated code
-from the system. With `-example`, the service answers prices with a helper
-agent, the Story declares the finished flow `prices-cookie` (scenario
-`prices_cookie`), the test
-module adds `prices_tea` and `unknown_item` and a scripted model, and
-`AGENTS_QUICKSTART.md` is written at the root. The printed first commit
-stages `.gitignore`, `README.md`, `go.mod`, `go.sum`, `design`, `diagram`,
-`docs`, `gen`, `services` and `eval` (and `AGENTS_QUICKSTART.md` with
-`-example`).
-
-Creates a starter system in `<dir>` with a test module in `<dir>/eval`. It
-resolves dependencies, generates each module's code with the generator
-[`highbay gen`](#highbay-gen) uses, runs `go vet ./...` and
-`go test ./...` in both modules, and prints the commands that make the first
-commit and start `highbay` in the project. It builds the project in protected
-temporary storage on the destination's file system and moves it to `<dir>` in
-one step only when everything succeeded; a failure or interrupt leaves `<dir>`
-absent, and it never replaces an existing entry.
+The initializer prepares the files in temporary storage on the destination's
+file system and publishes them in one step. A failure or interrupt leaves
+`<dir>` absent.
 
 - `-dir <path>`: the folder to create; it must not exist *(required)*.
 - `-module <path>`: the Go module path, such as `example.com/shop`
-  *(required)*. Its last element names the service and must be a lowercase Go
+  *(required)*. Its last element names the starter and must be a lowercase Go
   identifier (`^[a-z][a-z0-9]*$`, not a Go keyword or `main`); otherwise
   `highbay init` refuses with `must end in a service name of lowercase
   letters and digits starting with a letter, other than a Go keyword or
   main`.
-- `-highbay-version <version>`: the exact semantic version of
-  `github.com/goadesign/highbay` that `eval/go.mod` requires. By default, Highbay
-  uses the binary's exact module version or its
-  [generation version stamp](#starter-generation-version). Supply an exact
-  version when the binary has neither.
+- `-highbay-version <version>` requires `-example`. It sets the exact
+  `github.com/goadesign/highbay` version in the worked example's `eval/go.mod`.
+  When omitted, the example uses the binary's exact module version or its
+  [generation version stamp](#starter-generation-version).
 - `-example`: create Highbay's worked example instead of the blank starter.
 - `-yes` authorizes installation of the pinned protobuf tools if the starter's
   design declares a gRPC transport.
@@ -832,10 +814,13 @@ absent, and it never replaces an existing entry.
 <a id="starter-generation-version"></a>
 #### Generating a project with a development build
 
-When you run Highbay from a modified checkout, you can choose a published
-Highbay version for the Go modules it creates. From the Highbay checkout,
-run the following command, substituting the exact tag or pseudo-version you
-want the generated project to use for `<published-version>`.
+The default `highbay init` and `init_project` can create a project from a
+development build. When the first draft opens, the server prepares `eval/`
+using its exact published Highbay version. The worked example needs a version
+during setup because it creates `eval/` immediately.
+
+From the Highbay checkout, run the following command, substituting an exact
+tag or pseudo-version for `<published-version>`.
 
 ```sh
 go install -ldflags '-X github.com/goadesign/highbay/internal/buildversion.generationVersion=<published-version>' ./cmd/highbay
@@ -847,7 +832,7 @@ that commit to a module version, which Highbay uses ahead of the stamp.
 
 If a project server is running, run `highbay stop` in the project folder and
 restart your coding agent with the new binary available on its path. Retry
-creating the starter or draft.
+opening the draft or creating the worked example.
 
 <a id="hbay-verification-and-hbay-promotion"></a>
 ### `highbay verification` and `highbay promotion`
@@ -1315,7 +1300,7 @@ carries a credential, and the credential fixes the caller's kind:
 
 | Caller | Credential | What it is trusted with |
 | --- | --- | --- |
-| The user | A browser session from the workspace | Submitting briefs, answering Decisions, agreeing changes, building, approving, diagram layouts, the live target's model, and the agents' conversation, startup, and terminals |
+| The user | A browser session from the workspace | Submitting briefs, answering Decisions, agreeing changes, building, approving, diagram layouts, the live target and its model, and the agents' conversation, startup, and terminals |
 | The Architect (`guide`) | Its agent credential | Writing the design and proposing and revising changes, and creating the project |
 | The Skeptic (`skeptic`) | Its agent credential | Reading the evaluated design and submitting review notes |
 | A Builder (`builder`) | Its agent credential | Code, checks, live targets and prompt drafts, and asking for verification |
@@ -1352,6 +1337,7 @@ all act for that owner.
 | [`start_test_repair`](#start_test_repair) | ✓ |  | | | | | HTTP |
 | [`approve_test_repair`](#approve_test_repair) | ✓ |  | | | | | HTTP |
 | [`discard_test_repair`](#discard_test_repair) | ✓ |  | | | | | HTTP |
+| [`reopen_discarded_repair`](#reopen_discarded_repair) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_diff`](#get_test_repair_diff) | ✓ |  | | | | | HTTP |
 | [`recover_repository_diff`](#recover_repository_diff) | ✓ |  | | | | | HTTP |
 | [`get_test_repair_file`](#get_test_repair_file) | ✓ |  | | | | | HTTP |
@@ -1426,7 +1412,9 @@ all act for that owner.
 | [`get_skeptic_assignment`](#get_skeptic_assignment) | | | ✓ | | | | MCP tool and HTTP |
 | [`report_tests_finished`](#report_tests_finished) | | | | | ✓ | | MCP tool and HTTP |
 | [`start_live_target`](#start_live_target) | | | | ✓ | | | MCP tool and HTTP |
-| [`stop_live_target`](#stop_live_target) | ✓ | | | ✓ | | | MCP tool and HTTP |
+| [`stop_live_target`](#stop_live_target) | | | | ✓ | | | MCP tool and HTTP |
+| [`start_result`](#start_result) | ✓ | | | | | | HTTP |
+| [`stop_result`](#stop_result) | ✓ | | | | | | HTTP |
 | [`get_live_target`](#get_live_target) | ✓ | | | ✓ | | | MCP tool and HTTP |
 | [`draft_override`](#draft_override) | | | | ✓ | | | MCP tool and HTTP |
 | [`configure_model`](#configure_model) | ✓ | | | | | | MCP tool and HTTP |
@@ -2134,13 +2122,12 @@ Returns `TestRepair` (`200 OK`), or `not_found` (`404`), `conflict` (`409`),
 #### `discard_test_repair`
 
 `POST /workspace/adoption/repairs/{repair_id}/discard`, the browser user. Stops
-the repair worker, cancels any in-flight check, and removes the verified
-isolated worktree, including any uncommitted files and files Git ignores in it,
-and the repair branch. If the workspace changed and Highbay
-cannot verify the worktree's Git link, it ends the repair and reports where it
-left the isolated files. The project branch and saved requests are preserved.
+the repair worker, cancels any in-flight check, and keeps the isolated folder
+and repair branch, including uncommitted and ignored files. A reopened repair
+requires the displayed `reopened_from` value. The project branch and saved
+requests are preserved.
 Returns `TestRepair` (`200 OK`), or `not_found` (`404`) or `conflict` (`409`)
-when the repair is merging or already merged.
+when a newer reopen replaced the one shown or the repair is merging or merged.
 
 After replacing the initial checkout and discarding a repair, the owner can
 see in Discover where Highbay left the isolated files. If Discover says the
@@ -2148,6 +2135,16 @@ project folder changed, let other project work finish, then run `highbay stop`
 followed by `highbay` in the project folder. Reopen Discover to read the saved
 result. If Highbay asks for the original folder on startup, restore it before
 opening the project.
+
+#### `reopen_discarded_repair`
+
+`POST /workspace/discarded-repairs/{id}/reopen`, the browser user. Pass
+`retention_id` from the `discarded_repairs` row in [`get_workspace`](#get_workspace).
+Restores the original test repair or legacy cleanup in its original working copy.
+A later merge or **Keep legacy code** leaves the copy available for inspection
+only. A missing or replaced copy cannot reopen. Returns `204 No Content`,
+`not_found` (`404`) for an unknown attempt, or `conflict` (`409`) when the copy,
+discard, or available slot changed. Read `get_workspace` for the saved result.
 
 #### `get_test_repair_diff`
 
@@ -2535,8 +2532,9 @@ what prevents it.
 the `change_id` and `starting_commit` from the migration notice or
 `list_changes.migration_to_frame`, plus a `brief` describing the existing
 behavior to preserve. Highbay opens that migration on the owner-selected
-repository commit and branch. Repeating the call returns the same migration
-`change_id` after framing. A stopped migration, stale starting commit, or
+repository commit and branch. Repeating the call opens the same saved
+request. Both calls return the [opened request or the arguments to open it](#begin_change).
+A stopped migration, stale starting commit, or
 changed checkout returns `conflict` (`409`). Highbay returns
 `unprocessable` (`422`) when the baseline has not passed or its
 `service_imports.migration` is `unowned_files`. Returns `BegunChange`
@@ -2585,12 +2583,11 @@ them and says why in `message`. Returns `LegacyCleanup` (`200 OK`), or
 #### `discard_legacy_cleanup`
 
 `POST /workspace/adoption/cleanups/{cleanup_id}/discard`, the browser user.
-Stops the cleanup worker and removes its verified isolated worktree, including
-any uncommitted files and files Git ignores in it, and its branch.
-Like [`discard_test_repair`](#discard_test_repair), it reports where it left
-isolated files after a checkout replacement. The landed migration stays in
-place and the feature waits for a cleanup decision. After reopening the
-project, the saved result is shown with that decision. Returns `LegacyCleanup`
+Stops the cleanup worker and keeps its folder, branch, and any uncommitted or
+ignored files in **Discarded repairs**. Like [`discard_test_repair`](#discard_test_repair),
+a reopened attempt requires the displayed `reopened_from` value. The landed
+migration stays in place and the feature waits for a cleanup decision.
+Returns `LegacyCleanup`
 (`200 OK`), or `not_found` (`404`) or `conflict` (`409`).
 
 #### `get_legacy_cleanup_diff`
@@ -2703,17 +2700,23 @@ cause.
 
 #### `begin_change`
 
-`POST /changes/begin` or MCP tool `begin_change`, the Architect. Save the
-user's words when they request a new change in a coding session. Returns a
-server-issued `change_id` and, during first-use repository setup, `adoption` and `next_action`: who acts next for this change's setup and the
-exact step (for example, initialize the project, restart for the current commit,
-choose a service, or have the person resolve a workspace step such as
-`review_service_imports`), derived by the server from the adoption. Until the person starts the request,
-design waits for them: wherever the setup would let design continue,
-`next_action` is `start_request` (actor `person`). The person starts this same
-saved request in Highbay, and Highbay tells the Architect on its `change_id`.
-The same words in the same authenticated session reuse that ID while the brief
-has no proposal.
+`POST /changes/begin` or MCP tool `begin_change`. The Architect saves the
+person's words and opens the request. Repeating the same words in the same
+session opens that request until it has a proposal. After that, the same
+words start a new request.
+
+Both request starts return `BegunChange`. Check `request.type` before using
+`request.value`.
+
+| `request.type` | What the Architect receives in `request.value` |
+| --- | --- |
+| `opened` | The same request as [`get_brief`](#get_brief), including its `change_id`, `revision` and any `next_action`. |
+| `saved_only` | Highbay saved the request but could not open it. The reply gives the saved `revision` and the exact `get_brief` arguments. Call that tool to open the request without saving again. |
+
+Opening the request settles its first notice. During repository setup,
+`next_action` says who acts next and what to do. For example, if the person
+must choose **Start designing**, the Architect waits. The page shows the
+Architect at work only when the Architect or Highbay has the next step.
 
 #### `get_brief`
 
@@ -2752,8 +2755,10 @@ when the saved commit is stale), and the request's `repository_scope`.
   commit.
 - `address_correction` names a saved correction to address before other steps.
 
-The browser records when the Architect first opens the brief at its current
-scope. The Architect also receives any saved outcome report and a window
+Highbay records `architect_read_at` when the Architect first opens the brief
+at its current scope with no step waiting on the person. For example, reading
+before the person chooses **Start** leaves the request waiting for that choice.
+The Architect also receives any saved outcome report and a window
 of `repository_documents` from the saved repository scope or the current
 commit. The window gives the first 40 Markdown paths within 4 KiB and reports
 how many remain, including counts by folder. The Skeptic
@@ -2886,6 +2891,7 @@ change omits `latest_verification` until a newer run can be read.
 | --- | --- |
 | `run_id` | The run, as [`get_verification`](#get_verification) reads it. |
 | `state` | `running`, `passed`, `failed` or `not_completed`. |
+| `get_verification` | Arguments to inspect this exact run. Only agents allowed to inspect a run receive them, and only for `failed` or `not_completed`. |
 | `inputs_current` | `true` when the run names the agreed revision and the tests a run of that revision would use. Without stored verification settings, the change's build must be of the agreed revision and its accepted tests commit must be the run's; a later report, or the acceptance of another commit, makes the fact `false`. With stored verification settings, the run must have used the evaluator those settings name: the same repository, commit, module and command. |
 
 The latest run stays readable as history whatever `inputs_current` says. The
@@ -3206,7 +3212,7 @@ review on the open build, or a passed
 verification of the open build's agreed revision. Agent requests use `kind`
 values `auth`, `permission`, `question`
 (always surfaced unless suppressed, including for a finished worker asked to
-start a live target on **Try it live**), `unknown` (a blocked terminal without
+try something in the running app on **Try it live**), `unknown` (a blocked terminal without
 a specific prompt kind, shown for helper roles and for the Architect,
 Builders, Testers, and Skeptics while they owe work), `error` (a failed
 session that still owes work), and `first_turn_without_tools` (a managed agent
@@ -3243,7 +3249,14 @@ it returns the same version. The wait is traced outside the diagnostics history.
 
 #### `get_change`
 
-`GET /changes/{change_id}`. **Output:** `ChangeCard`.
+`GET /changes/{change_id}` returns `ChangeDetail`. The `card` field holds the
+Change Card. For coding agents, `verification` also reports
+`latest_verification` and `verification_unreadable` as in [`list_changes`](#list_changes).
+For example, a failed run with `inputs_current: false` does not establish
+that the current design fails. A Skeptic sees the outcome but receives no
+call to open the run. If Highbay cannot tell whether the open build was
+discarded, it still returns the readable card and sets
+`verification_unreadable` to true.
 
 Reads one Change Card and changes nothing. The card's fields describe the
 agreed revision, or the only revision while none is confirmed; `answers`
@@ -3310,7 +3323,15 @@ when the release binaries cannot be read.
 #### `propose_change`
 
 `POST /changes/propose`. **Input:** `change_id`, `story_refresh_op_id?`,
-`outcomes_revision`, `analysis`. **Output:** `ChangeCard`.
+`outcomes_revision`, `analysis`. Both this call and [`revise_change`](#revise_change)
+return `SavedDesign`. A successful save remains successful even when a read
+fails. Check `design.type` before using `design.value`.
+
+| `design.type` | What the Architect receives in `design.value` |
+| --- | --- |
+| `opened` | The Change Card in `card` and the saved revision's [design overview](#get_studio_snapshot) in `overview`. When a proposal waits beside an agreed revision, the overview describes `card.proposed_revision.request_revision`. |
+| `card_only` | The Change Card in `card` and the exact `get_studio_snapshot` arguments to open the saved revision. |
+| `saved_only` | The saved `request_revision` and the exact `get_change` arguments to read the current card. |
 
 Saves the Architect's analysis of a request as a Change Card waiting for the
 user, populating `ChangeCard.prompt` from the saved brief's words. Use a saved
@@ -3342,8 +3363,8 @@ the working draft. A project folder with a `go.mod` requires
 `story_refresh_op_id` for a new card. With neither a `go.mod` nor
 `story_refresh_op_id`, the card records no design.
 
-Send the `outcomes_revision` used for the analysis: `revision` from
-`get_brief`, or `revision` from the result that last saved the direction (zero
+Send the `outcomes_revision` used for the analysis. Use `revision` from
+the opened request or from the result that last saved the direction (zero
 before any saved direction or repository scope change). Highbay checks the
 revision and `outcomes.planned_commit` when saving the proposal. If the
 direction or scope changed, a correction is open, or the saved direction was
@@ -3381,9 +3402,9 @@ that when confirming.
 #### `revise_change`
 
 `POST /changes/revise`. **Input:** `change_id`, `request_revision`, `prompt`,
-`revision_note`, `story_refresh_op_id?`, `analysis` (as for `propose_change`, with
-`examples[].prior_id` and `removed_example_ids`). **Output:**
-`ChangeCard`.
+`revision_note`, `story_refresh_op_id?`, `design_update_id?`, `analysis` (as for
+`propose_change`, with `examples[].prior_id` and `removed_example_ids`).
+The result is [`SavedDesign`](#propose_change) for this revision.
 
 `prompt` is the change's complete feature request as it now stands, restated
 in full: every requirement that still applies, with additions, changes and
@@ -3427,14 +3448,22 @@ The answers the user chose on the revised revision bind the new one:
 | In `pending_answers` | The revision must keep the question's ID and include the answer in `options` and as its `draft_option`. A refusal names the question and answer. On success the answer appears in the new revision's `draft_answers`. |
 | In `draft_answers` | When the revision keeps the question, it must still accept the selected answer. The answer carries over unless the person needs to see a new option. |
 | A confirmed answer of the agreed revision | Carries over to `draft_answers` when the revision keeps the question's ID, accepts the answer, and adds no other option. |
-With `story_refresh_op_id`, the revision saves what that succeeded
-[`refresh_story`](#refresh_story) operation evaluated from the draft—its
-design, Stories, architecture, `go.mod` and made-from record—without rereading
-the working draft. Without `story_refresh_op_id`, it keeps every saved
-snapshot field of the revision it revises (design, Stories, architecture,
-`go.mod` and made-from record), even with zero Stories. When the project
-folder has a `go.mod` and the revision being revised has no design, Highbay
-requires `story_refresh_op_id`.
+
+When applying a Design update, pass the `update_id` from `take_design_update`
+as `design_update_id`. If the assignment requires evaluation, pass the
+succeeded `op_id` from `refresh_design_update` as `story_refresh_op_id`.
+For an unassigned revision or a first design, use
+[`refresh_story`](#refresh_story) for the ordinary draft or
+[`refresh_drawing_review`](#refresh_drawing_review) for a separate drawing
+review. A card-only assignment can add the first design and must keep any
+design already saved on the revision.
+
+Highbay saves the evaluated design, Stories, architecture, `go.mod` and
+made-from record without rereading the working folder. Omitting
+`story_refresh_op_id` keeps every saved snapshot field of the revision it
+revises, even with zero Stories. When the project folder has a `go.mod` and
+the revision being revised has no design, Highbay requires
+`story_refresh_op_id`.
 
 On a system's card, the new revision also carries over the review and the
 Decision answers:
@@ -3480,20 +3509,45 @@ Decision answers:
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
 | `conflict` (`409`) | `request_revision` is not the latest revision, including the agreed revision while a proposed revision waits. |
-| `drafted_before_drop` (`409`) | The user dropped a build after `story_refresh_op_id` was evaluated; call `refresh_story` to remake and evaluate the draft from the project folder, then revise again. |
-| `unprocessable` (`422`) | Blank text, including a blank `prompt` or `revision_note`, an example not accounted for exactly once, an answer in `pending_answers` the revision drops or does not implement, a kept question that no longer accepts its answer in `draft_answers`, `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation, or the project folder holds a `go.mod` and `story_refresh_op_id` is omitted when the revision being revised has no design. |
+| `drafted_before_drop` (`409`) | The evaluation used a design from before the user dropped a build. For an ordinary draft, call `refresh_story` to remake and evaluate it from the project folder. For an assigned evaluation, report `cannot_apply` with `report_design_update_attention` so the person can cancel or withdraw the update. Evaluate and save a fresh proposal before asking them to resubmit. |
+| `unprocessable` (`422`) | Blank text, including a blank `prompt` or `revision_note`, an example not accounted for exactly once, an answer in `pending_answers` the revision drops or does not implement, a kept question that no longer accepts its answer in `draft_answers`, a missing current succeeded evaluation of the required source, a card-only assignment trying to replace a saved design, or an omitted `story_refresh_op_id` when the project has a `go.mod` and the revision being revised has no design. |
 
 #### `confirm_intent`
 
 `POST /changes/confirm`. **Input:** `change_id`, `request_revision`,
-`answers`, `examples`, `waive_skeptic?` (default `false`), `waive_review_id?`,
+`reviewed_predecessors`, `reviewed_choices`, `reviewed_removals`, `answers`, `examples`, `waive_skeptic?` (default `false`), `waive_review_id?`,
 `keep_architecture?`. **Output:**
 `ChangeCard`.
 
 Confirms a waiting card, refines an agreed card, or adopts the proposed
-revision named by `request_revision`. `answers` maps every open card question's
+revision named by `request_revision`. Send the earlier requests from the
+reviewed design in order in `reviewed_predecessors`. Each item names the
+Agreement shown in Studio or the draft that is still waiting. When confirming
+several requests together, use the saved Agreement returned by each earlier
+confirmation. Send `[]` for a standalone change. If an earlier request
+changes after review, Highbay returns `conflict` and keeps the proposal.
+Read the latest proposal and review what changed before agreeing. The saved
+Agreement uses those exact earlier Agreements. A draft that was still waiting
+supplies no authorized choice, even if it is agreed to later.
+
+The proposal's `agreement.review` from the HTTP `GET /studio/snapshot` route
+supplies the earlier revisions, brief answers, examples, choices and removals
+from the same read. Show each brief question with its answer and submit the
+answers keyed by `question_id`. For an earlier request agreed in the same step,
+use the review in its `proposal` state in `based_on`. Send the displayed `choices` as
+`reviewed_choices` and `removals` as `reviewed_removals`. Send `[]` for an empty
+list. If another tab changes “Email the summary” to “Text the summary” after
+the review, Highbay refuses with `conflict` and keeps the proposal available
+for review. Agreeing again to an agreement already in force saves no new
+choice, so Highbay does not compare these two lists on that replay.
+
+`answers` maps every open card question's
 `id` to exactly one of its `options`, character for character (`{}` when the
-card has none). For a Studio change, `examples` must match the saved revision's
+card has none). When confirming a waiting proposal, send the saved answer if
+one exists. If another tab recorded a different answer after you read the
+proposal, Highbay returns `conflict` without saving the agreement. Review the
+updated answer before agreeing. You can supply an answer to a question that
+has none recorded. For a Studio change, `examples` must match the saved revision's
 table. It may be `[]` when the examples live on Story flows. If you send a
 different table, Highbay refuses the confirmation with `unprocessable` before
 saving anything. Use **Request a design change** to give the Architect your
@@ -3526,9 +3580,15 @@ Confirmation saves the agreement at its exact revision and keeps the
 finalized Story choices readable at that revision. If the person chooses
 a different finalized option during Drop recovery, the new agreement gets
 its own revision even when the evaluated design is unchanged. Agreeing
-again to the same content and choices keeps its revision. The owner can add
-an eligible prefix of agreements to a build. Agreements left outside the
-current target stay visible in the project workspace.
+again to the same content with the same choices still in force keeps its
+revision. Sending an agreed Studio design's own `request_revision` with its
+saved earlier revisions keeps that Agreement even after an earlier request
+changes. Choosing the original promise again in a new proposal after agreeing
+to change or remove it creates a new authorization and a different revision.
+A removal accepted for the original choice still applies in its saved design.
+Proposals that rely on the new authorization review it separately. The owner
+can add an eligible prefix of agreements to a build. Agreements left outside
+the current target stay visible in the project workspace.
 
 When Highbay can't verify the proposal's dependency changes, it refuses the
 confirmation. The error says that Highbay didn't save the agreement and what
@@ -3665,7 +3725,7 @@ If Highbay knows the Skeptic could not start or stopped before submitting, the o
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
-| `conflict` (`409`) | A stale `request_revision`, a waiver for a different `review_id`, or an attempt to refine the agreed revision while a proposal waits. |
+| `conflict` (`409`) | A stale `request_revision`, choices or removals that differ from what agreeing would now save or end, a changed earlier request, a waiver for a different `review_id`, or an attempt to refine the agreed revision while a proposal waits. |
 | `unprocessable` (`422`) | The [agreement gate](#agreement-gate) is not met (the first blocker's message); `waive_skeptic` when the proposal has no review still owed, including designs outside Studio; or one message naming every missing answer, every answer that is not an option or differs from `draft_option`, and every unknown question `id`. A complete Studio proposal still owes its review when its Skeptic did not start. |
 
 #### `decline_revision`
@@ -3734,9 +3794,11 @@ If evaluation of the checked-out commit times out, the method returns
 | `sections` | How many entries each design section holds, so the reader can choose what to open next with [`read_design_detail`](#read_design_detail). |
 | `evidence` | The first review references. Each Flow reference reports its declared `example_count` and whether Story test generation includes it (`included`), excludes it as `unfinished`, cannot generate the plan (`generation_blocked`), or produces no scenario for it (`not_generated`). Open `verification_plan` to see exact scenario and Example keys. |
 
-After saving a proposal, the Architect calls `get_studio_snapshot` with the
-returned `change_id` and `request_revision`. If a revision waits beside an
-agreed card, use `proposed_revision.request_revision`. Open the
+The Architect receives the overview when `propose_change` or `revise_change`
+opens the saved design. For `card_only`, use `design.value.get_studio_snapshot`.
+To reopen it later, pass the change ID and the revision from `get_change`.
+Use `card.proposed_revision.request_revision` for a waiting proposal and
+`card.request_revision` for the revision in force. Open the
 `agreement_blockers` catalog with [`read_design_detail`](#read_design_detail)
 to see which required specifications are missing from that revision.
 
@@ -3755,7 +3817,7 @@ source files, and step-through data.
 | `decision_removals` | The exact earlier choices left out of the draft that still need a response. |
 | `decision_answers` | The user's answers to Decisions on this revision (see [`answer_decisions`](#answer_decisions)). |
 | `skeptic_status`, `skeptic_findings` | The Skeptic's review of this revision; always `did_not_run` and empty for `repository_head`. |
-| `agreement` | Present only for a `proposal`: `state` (`ready`, `skeptic_running` or `blocked`) and the `blockers` of the [agreement gate](#agreement-gate), in the order `confirm_intent` checks them. |
+| `agreement` | Present only for a `proposal`. It lists the [agreement gate](#agreement-gate) state and blockers and the proposal's `review`. The review gives the earlier revisions, brief answers and examples along with `choices` the agreement would save and `removals` it would make. A choice includes its promise when the agreement authorizes one. A removal includes its previous answer, promise and revision. A declined removal or a choice made again since is absent. Send the reviewed values to [`confirm_intent`](#confirm_intent). |
 | `dependency_changes` | For the project owner reading the current proposal, `compared` names the root Go manifests changed by the proposal. An empty list means the comparison found no changes. `unavailable` gives the recovery for a comparison Highbay could not verify. Its `can_retry` field says whether the owner can retry on the same proposal after any restoration the reason names. |
 | `based_on`, `agreed_predecessors` | The earlier requests this design was made on, at the exact revisions Highbay recorded with it, in design order. `agreed_predecessors` lists the leading ones whose current agreement keeps the commitments of the recorded revision. It stops at the first earlier request without such an agreement. |
 | `trace_ticks` | The step-through moments of each flow, branch and example: the steps that fire together, with the container, relationships, contract and example value each one uses. |
@@ -3779,7 +3841,7 @@ Highbay reads the snapshot.
 | `state.kind` | Meaning |
 | --- | --- |
 | `agreed` | The request's current agreement keeps the commitments of the recorded revision. `agreed_revision` names that agreement, which can be a later revision than the recorded one. |
-| `proposal` | The request's latest revision is the recorded one, and it still waits for agreement. |
+| `proposal` | The request's latest revision is the recorded one and still waits for agreement. Its `summary` and `review` identify what to show and submit when the person agrees to this request as part of a group. |
 | `revised` | The request's latest design is a different revision, so this design needs an update. |
 | `unavailable` | The caller cannot read the request. Highbay says nothing more about it. |
 
@@ -4121,8 +4183,9 @@ a removal question, the version it started from decides the outcome:
 For example, an edit made on the proposal's notes ends, and so does one made on
 a proposal declined earlier. An edit sent from a browser tab that still shows
 the agreed notes stays open. An edit of earlier unapplied words starts where
-those words started. An undo, or an edit of applied words, starts from the
-version on which the Architect applied them. Version IDs identify content. If a
+those words started. An undo, or an edit of applied words, belongs to the
+proposal that the earlier update changed. It stays open when the person agreed to
+that proposal. Version IDs identify content. If a
 design from before the agreement is proposed again and declined, an edit that
 names its ID ends as if it were made on the later proposal. The person finds the
 words in History and can submit them again.
@@ -4133,6 +4196,43 @@ the person. A reply given on a proposal moves to its own History entry as
 behaviors end with the proposal. Change requests stay open. One the Architect is
 applying returns to the Architect when its subject still exists. Otherwise it
 waits for the person.
+
+An answer saved on any version of a declined proposal does not settle a later
+one. The next proposal asks that question again, even when it repeats the
+declined content. If the person let the declined proposal drop a choice from the
+agreed design, that permission ends too. A later proposal that leaves the choice
+out asks about it again. Answers and removals accepted before the agreement still
+count.
+
+When the person agrees to or declines a proposal, Highbay records the Decisions
+behind each of its versions. `get_studio_snapshot` reads that record, so nothing
+this change proposes afterwards changes the answers an agreement or a declined
+version shows from it. Each version shows answers and removals from the versions
+before it and nothing from later ones. A saved Agreement reads the exact earlier
+revisions the owner agreed to use. A declined draft based on a still-waiting
+version can read that earlier request's current Agreement if its design matches.
+
+A version ID identifies content, so a later proposal can repeat one. The ID then
+shows the latest version saved with that content. An agreement has its own ID,
+which repeating a draft never changes.
+
+Agreeing twice to the same design with the same answers and authorizations
+gives the same ID. If the person's answers differ, the new agreement gets
+its own ID. For example, they may have dropped a choice made in an earlier
+request. On a Flow that is not finished, they may have typed "Send it on
+Friday" where they first typed "Send it on Monday". The first agreement
+keeps those answers.
+
+Each applied update reports the person's decision in `proposal_outcome`:
+
+| `proposal_outcome` | Meaning |
+| --- | --- |
+| `waiting` | The person has neither agreed to nor declined the proposal. |
+| `agreed` | The person agreed. The update counts toward the agreed design. |
+| `declined` | The person declined. The version it produced stays readable, and its answers and removals no longer count. |
+
+Highbay saves `agreed` or `declined` once. A later proposal with the same content
+has its own updates and does not change earlier ones.
 
 Declining a proposal also ends any answer update containing only choices made
 on that proposal. History keeps the saved words. For a mixed update, answers
@@ -4148,13 +4248,14 @@ The Architect calls `take_design_update` and receives the prepared source,
 accepted input and the exact assignment: the update's `update_id`, the
 revision to prepare against, and `apply_with`, the publishing follow-up
 Highbay derives from the update and its proposal. `revise_change` publishes
-directly. `refresh_story_then_revise_change` evaluates the ordinary draft
-with `refresh_story`. `refresh_design_update_then_revise_change` evaluates
-the assignment's own folder with `refresh_design_update`. For either
-evaluation, pass the succeeded `op_id` to `revise_change`. When the person
-keeps an earlier Change Card answer that a Story proposal dropped, the
-Architect evaluates the design and names the implemented option using a
-`carry` question edit.
+directly. `refresh_design_update_then_revise_change` evaluates the
+assignment's own folder with `refresh_design_update`. Pass that succeeded
+`op_id` to `revise_change` for the same change, update and revision. A direct
+Change Card update keeps any saved design. When the Architect applies an earlier
+answer alongside the first Story design, include the succeeded draft evaluation.
+When the person keeps an earlier Change Card answer that a Story proposal
+dropped, the Architect evaluates the design and names the implemented option
+using a `carry` question edit.
 Design shows the earlier answer beside the Story commitment. Agreement
 authorizes that commitment. The Architect calls `revise_change` with the
 assignment's `update_id` as `design_update_id`. When an existing Decision or a constraint
@@ -4194,8 +4295,12 @@ update ID as `design_update_id` to `revise_change`. A withdrawn or replaced
 assignment can no longer save a proposal. If the evaluated source is
 unchanged, the request still holds Agreement. The Architect edits the
 assigned folder and evaluates it again, or reports `cannot_apply` so the
-owner can decide whether to withdraw the request. The next ordinary draft
-update brings in the exact edits saved by the completed request.
+owner can decide whether to withdraw the request. After an evaluated update
+to the ordinary draft's design, `update_draft` and `refresh_story` bring in
+the saved edits and preserve other work. If a draft file has conflicting
+edits, `refresh_story` asks the Architect to correct them through
+`update_draft`. Proposal refreshes on a selected project commit and separate
+drawing reviews keep their own source.
 
 `restore_design_revision` queues an earlier evaluated design using the
 `base_revision` the owner reviewed. If a newer proposal exists when the
@@ -4431,6 +4536,14 @@ user drops a build with [`drop_build`](#drop_build), Highbay remakes
 `.highbay-draft` from the project folder and notes in `message` that edits made
 before the drop are gone until a revision is saved.
 
+Before evaluating, Highbay brings in eligible saved Design updates as
+described under [`update_draft`](#update_draft). If the edits conflict with
+draft work, call `update_draft` to see what to correct, then refresh again.
+When Highbay saves a Design update for this draft, earlier ordinary
+evaluations can no longer publish a proposal or revision. Evaluate again
+after bringing in the saved edits, including when `update_draft` already
+copied them into the draft.
+
 Once all service locations resolve, Highbay checks the draft's service designs
 against the [import check](#the-import-check) rules and the
 [reviewed exceptions](#existing-service-import-exceptions) at the evaluated
@@ -4465,7 +4578,7 @@ requirements from this draft result. When `state` is `succeeded`,
 `eval_outcome` is `succeeded_with_diagnostics` if the returned list has
 entries, and `succeeded` if it is empty. Save the evaluation with
 [`propose_change`](#propose_change) or [`revise_change`](#revise_change), then
-open the exact revision with [`get_studio_snapshot`](#get_studio_snapshot)
+read the returned overview or reopen it with [`get_studio_snapshot`](#get_studio_snapshot)
 to see what its [Agreement gate](#agreement-gate) requires.
 The `service_placements` list shows the implementation and command paths
 relative to the project module. Its `code` field is `existing` for a resolved
@@ -4581,11 +4694,14 @@ plans from the committed files. When the person starts a request on a new
 commit, `refresh_story` returns `conflict` for a draft made from the earlier
 commit; `update_draft` brings the draft to the new one.
 
-If a completed Design change request is waiting to enter the draft,
-Highbay first applies the difference between the two saved proposals for
-that request. It keeps independent draft edits and reports any files that
-need correction. Restarting Highbay resumes an unfinished copy. An ordinary
-edit made after the copy completes can remove or revise those words.
+When a saved Design update is waiting to enter the ordinary draft, Highbay
+first applies the difference between the designs before and after that
+update. The resulting version must still be current or recorded in the
+change's active revision history. Updates to proposals reviewed on a
+selected project commit and updates to separate drawing reviews keep their
+own source. Highbay preserves independent draft edits and reports files to
+correct. Restarting Highbay resumes an unfinished copy. After the copy, the
+Architect can revise those words in the ordinary draft.
 
 For each authored design file (the files [`refresh_story`](#refresh_story)
 reads, apart from `go.mod` and `go.sum`: Go files under `design/`,
@@ -4733,8 +4849,10 @@ Evaluation checks the parts against each other, in this order:
    `Transport` (see [`highbay gen`](#highbay-gen) for client generation).
 4. **Story.** Each Area's `InContainer` names a container; keys are unique;
    each step's `Calls`, `Publishes`, `Dispatches` and `Processes` name declared
-   operations, streams and pools and have a C4 relationship; `ByAgent` and
-   `RequiresConfirmation` match the agent's tools.
+   operations, streams and pools and have a C4 relationship. A later
+   `ByActor` step needs a Model relationship from the actor for its calls.
+   Each `UsesTool` names a tool the `ByAgent` agent can call. A step with
+   `RequiresConfirmation` names one tool that asks for approval.
 5. **Design doc.** The evaluator checks for a nonempty `docs/design/index.md`,
    a `docs/design/<svc>.md` with `@service:<svc>` for every service, and a
    declared target for each `@service`, `@method`, `@event`, `@client`, and
@@ -4743,7 +4861,7 @@ Evaluation checks the parts against each other, in this order:
 The evaluator reports `succeeded` with no findings,
 `succeeded_with_diagnostics` when the design compiles with findings, or
 `failed` when evaluation fails. Each diagnostic has a `code`, a `message`
-and, when known, the `file`, `line`, `flow_key` and `target_key`:
+and, when known, the `file`, `line`, `flow_key`, `step_key` and `target_key`:
 
 | `code` | Meaning | Example message |
 | --- | --- | --- |
@@ -4782,16 +4900,15 @@ Chorus. The link and session credential stay with the server and browser.
 
 `POST /workspace/init`. **Input:** `module_path?`, `dir?`,
 `worked_example?`. **Output:**
-`InitProjectResult` (`dir`, `module_path`, `service_name`, `commit`).
+`InitProjectResult` (`dir`, `module_path`, `commit`, `service_name?`).
 
-Creates the same system as [`highbay init`](#highbay-init), blank unless
-`worked_example` is `true`; `service_name` is its one service's name, the last
-element of `module_path`. It runs `go mod tidy`,
-`go vet ./...` and `go test ./...` in both modules. The server saves
-`Initial scaffold` with its Git identity and makes the starter its active
-workspace. With an MCP `progressToken`, the server reports each phase.
+Creates the same project as [`highbay init`](#highbay-init). The default
+project is ready for its first change. Set `worked_example` to create
+the runnable example and return its service name in `service_name`.
+The server saves the initial commit and opens the project in its workspace.
+With an MCP progress token, the server reports each setup phase.
 
-Omit `module_path` to derive `example.com/<service>` from the target folder's
+Omit `module_path` to derive `example.com/<project>` from the target folder's
 name (lowercased ASCII letters and non-leading digits up to 48 characters,
 appending `svc`—clamped to 48 characters—for `main`, a Go keyword, a `vN`
 module-version suffix or a reserved module path name, and falling back to
@@ -4801,7 +4918,7 @@ a valid service name.
 
 Pass `dir: "."` (or omit both `module_path` and `dir`) to initialize the bound
 folder in place. When `module_path` is given and `dir` is omitted or empty,
-Highbay creates a child folder named for the service. A named child must match
+Highbay names the child folder from the module path. A named child must match
 `^[a-zA-Z0-9][a-zA-Z0-9._-]*$` and cannot start with `.highbay`. In-place mode preserves existing unrelated files, notes (including `README.md`
 and `prompt.txt`, keeping an existing `README.md` outside the starter commit),
 and unrelated symlinks. In a Git repository with no commits, in-place mode
@@ -5355,7 +5472,9 @@ does.
 ### Live target and model connection
 
 A live target is the one running copy of the application the server builds
-from a commit, so the Builder can try prompt wording with
+from a commit. You start it from **Try it live** in **Validate** with
+[`start_result`](#start_result) to use the application, and the Builder starts
+it with [`start_live_target`](#start_live_target) to try prompt wording with
 [`draft_override`](#draft_override). Its program follows the
 [live target prompt contract](#live-target-prompt-contract).
 
@@ -5366,10 +5485,12 @@ from a commit, so the Builder can try prompt wording with
 
 Checks the owner's confirmed change and builds the candidate as verification
 does. Without stored verification settings, the current revision must have a
-build whose tests Highbay accepted and a model from
+build whose tests Highbay accepted. The candidate's programs come from
+`candidate_commit`. The test program comes from the accepted tests commit
+and starts them with `--live`. When that generated command declares it needs
+no model gateway, Highbay starts the services without a model connection.
+Other written test programs require a model from
 [`configure_model`](#configure_model) or the Architect's provider settings.
-The candidate's programs come from `candidate_commit`; the generated test
-program comes from the accepted tests commit and starts them with `--live`.
 Builder edits to its own test module never become that live test program.
 With stored verification settings, the named evaluator starts the target and
 needs no build or accepted tests; the change must still be owned and confirmed.
@@ -5396,8 +5517,10 @@ A refusal leaves the running target and its prompt drafts, or its retained
 ended observation, in place. Once a replacement is accepted and the old
 target is confirmed stopped, its drafts are discarded, even if the new build
 or start fails. Prompt text survives only when committed. A target runs until
-`stop_live_target`, a later accepted start, its own exit or the server's stop;
-building continues if the caller disconnects.
+`stop_live_target`, [`stop_result`](#stop_result), a later accepted start, its
+own exit or the server's stop;
+building continues if the caller disconnects. When an accepted start fails,
+[`get_live_target`](#get_live_target) keeps the reason until the next one.
 
 | Refusal | When |
 | --- | --- |
@@ -5405,8 +5528,9 @@ building continues if the caller disconnects.
 | `conflict` (`409`) | The change is not confirmed, the commit is not in the repository, or the project folder was replaced. Without stored verification settings, a candidate that changes hand-written files of the test module or shares no history with the accepted tests is also refused. Follow the named user or builder step; after restoring and committing the test module, retry the intended verification or live-target start. |
 | `no_build` (`409`), `tests_not_accepted` (`409`) | Without stored settings, the current revision has no build or its tests are not accepted. The message names who acts. For `tests_not_accepted`, the Builder continues its assigned work or waits for Highbay; `start_live_target` requires accepted tests, and Highbay starts verification automatically when the build is ready. |
 | `no_test_layout` (`409`) | The required Highbay test module is missing. Follow the same layout step as verification. |
-| `live_target_failed` (`422`) | Building or starting failed. For written tests, fix the candidate's startup or tell the user so the Tester can correct and report its acceptance package. If the earlier target's processes could not be confirmed stopped, stop and start Highbay before another start. |
-| `live_target_unavailable` (`501`) | The server is stopping, or a written-tests project has no model set. Start Highbay again if it is stopping. For a missing model, run `highbay` from a shell with the provider's API key or set a running gateway with [`configure_model`](#configure_model), then retry. |
+| `live_model_required` (`409`) | The accepted tests need a model and none is chosen. Nothing changed. Choose one on **Try it live** or with [`configure_model`](#configure_model), or run `highbay` from a shell with the provider's API key, then start again. |
+| `live_target_failed` (`422`) | Building or starting failed. For written tests, the Builder fixes the candidate's startup, or the Tester corrects its acceptance package and reports again. If the earlier target's processes could not be confirmed stopped, restart Highbay before another start. |
+| `live_target_unavailable` (`501`) | Verification is unavailable, the server is stopping, or the command's declared requirements cannot be verified. Follow the action in the error before retrying. |
 
 #### `stop_live_target`
 
@@ -5420,37 +5544,112 @@ When no candidate runs, `stopped` is `false`. A matching ended notice is cleared
 | Refusal | When |
 | --- | --- |
 | `conflict` (`409`) | A different candidate is running. Read the live status before stopping it. |
-| `live_target_stop_failed` (`500`) | Its processes or folder could not be confirmed stopped; stop and start Highbay. A later stop reports the same. |
+| `live_target_stop_failed` (`500`) | Its processes or folder could not be confirmed stopped. Restart Highbay to clear it. A later stop reports the same. |
+
+#### `start_result`
+
+`POST /live-target/result`. **Input:** `run_id`, `discard_prompts`.
+**Output:** `LiveTargetRecord`.
+
+**Try it live** starts a result with this operation. `run_id` names the
+verification run that passed. Highbay saved what that run checked: the candidate
+and tests commits, the base design and the service startup you had approved. The
+app starts from exactly those, with the model chosen now. So a result from an
+earlier version of a build, or from a build that has ended, runs as it was
+checked, and a service startup approved later doesn't change it. Only you can
+start a result this way: a Builder's
+[`start_live_target`](#start_live_target) uses its build's current tests and
+approved startup.
+
+It starts the same one live target as `start_live_target` and protects prompt
+wording you haven't seen. `discard_prompts` lists each changed prompt of the
+running app that the page showed you, with its `service_key?`, `prompt_id` and
+`version`; it is empty when the page showed none.
+
+Right before stopping that app, Highbay compares the list with the newest
+wording sent to each of its prompts. For example, the page shows `chat-assist`
+at version `a1`, and a Builder sends new wording before you press **Start this
+result**. The request still lists `a1`, so Highbay refuses it. The app keeps
+running with the new wording, and the page asks you again with the current list.
+Wording counts from the moment it is sent, even if the app never answers,
+because the app may already use it. Once the page has shown you that version,
+you can stop the app.
+
+| Refusal | When |
+| --- | --- |
+| `not_found` (`404`), `forbidden` (`403`) | The run does not exist or belongs to another owner. |
+| `conflict` (`409`) | The run didn't pass, its saved record doesn't show what passed, or a commit it used is no longer in the repository. For example, the report describes another commit than the run saved. Nothing was stopped. Fetch or restore a missing commit, or start another result. |
+| `prompt_wording_changed` (`409`) | The running app has changed prompt wording that `discard_prompts` doesn't list at its newest version. Nothing was stopped. Read [`get_live_target`](#get_live_target) and ask again. |
+| `live_model_required` (`409`), `live_target_failed` (`422`), `live_target_unavailable` (`501`) | As for [`start_live_target`](#start_live_target). `live_target_unavailable` also covers a repository that Highbay couldn't read. |
+
+#### `stop_result`
+
+`POST /live-target/result/stop`. **Input:** `app_id`, `discard_prompts`.
+**Output:** `StopLiveTargetResult`.
+
+**Try it live** stops the running result with this operation. `app_id` comes from
+[`get_live_target`](#get_live_target). It refuses with `conflict` (`409`) when
+another result is running, which can be one of the same commit. It also refuses
+with `prompt_wording_changed` (`409`) as [`start_result`](#start_result) does,
+and with `live_target_stop_failed` (`500`) as
+[`stop_live_target`](#stop_live_target) does.
 
 #### `get_live_target`
 
 `GET /live-target`. **Output:** `LiveTargetStatus`.
 
-`live_target.state` is `none`; `starting` (`candidate_commit`, `since`),
-which cannot be stopped until the start finishes; `running`
-(`candidate_commit`, `target_id` when the launch belongs to a build,
-`environment` when reported, `active_model` selected when launching,
-`url`, `started_at`, and `prompts` with each accepted
-draft's `service_key?`, `prompt_id`, `version` and `accepted_at`, never its
+`app_id` identifies what a live target runs: the commits, the programs, the
+tests and the approved service startup. A result runs the same app when
+[`review_verification`](#review_verification) returns the same value for it. The
+commit alone doesn't tell, because two checks of one commit can use different
+tests or another startup. For example, you approve a new startup and check the
+same commit again: the earlier result and the new one have different `app_id`
+values, so the page shows which of them runs.
+
+`live_target.state` is `none`; `starting` (`candidate_commit`, `app_id`,
+`since`), which cannot be stopped until the start finishes; `running`
+(`candidate_commit`, `app_id`, `environment` when reported, `active_model` selected when launching,
+`url`, `started_at`, and `prompts` with each draft's `service_key?`,
+`prompt_id`, `version`, `sent_at` and `confirmed`, never its
 text, and, for a multi-service target, `services`: each service's
 `service_key`, loopback `url` and `available_prompts`);
-`ended` (`candidate_commit`, `started_at`, `ended_at`, `message`); or
+`ended` (`candidate_commit`, `app_id`, `started_at`, `ended_at`, `message`);
+`start_failed` (`candidate_commit`, `app_id`, `failed_at`, `failed_step`,
+`message`) when the last accepted start produced no running target; or
 `not_confirmed_stopped` (`candidate_commit` and a `message` naming the step:
-stop and start Highbay). An unexpected ending is published only after confirmed
+restart Highbay). An unexpected ending is published only after confirmed
 process cleanup. Its message states that the exact cause is unavailable and
 names the Builder's recovery step; it exposes no address, key, provider
 settings, prompt drafts or logs. That one observation survives reads and page
 reloads until a successful explicit Stop, an accepted replacement, or the
-server's restart. It is not durable history. A read changes and saves nothing.
+server's restart. A failed start is published the same way. Its `failed_step`
+is `prepare` (obtaining the candidate, the accepted tests and their
+dependencies), `build` or `start`, and its message says what failed and who
+acts, naming the Builder's own tool after a failed `prepare` or `build`. The
+page words those two steps for the person. It lasts until the next accepted start
+or the server's restart. Neither is durable history. A start refused before it
+was accepted is returned to its caller and never appears here. A read changes
+and saves nothing.
+
+`prompts` names the newest version sent to each prompt. `confirmed` is `false`
+while that update is under way and after its answer was lost: the app may use
+that version, or still the wording before it. The Builder sends the text again
+to settle it. A draft the app refuses leaves the entry as it was.
 
 #### `draft_override`
 
 `POST /sandbox/draft`. **Input:** `prompt_id`, `new_content`, `service_key?`.
-**Output:** `DraftOverrideResult` (`prompt_version`, `message`).
+**Output:** `DraftOverrideResult` (`prompt_version`, `message`, `next_actions`).
 
-Replaces a registered prompt template on the running live target and returns
-the `prompt_version` the target accepted along with an operator-facing status
-`message`.
+Replaces a registered prompt template on the running app. The reply names the
+version the app accepted and the commit it runs. The draft changes only that
+app, leaving the source files unchanged.
+
+Normally `next_actions` contains [`get_builder_assignment`](#get_builder_assignment),
+which reads the Builder's current work even if the app runs an earlier commit.
+If a working copy held for review blocks that read, `next_actions` is empty and
+the reply tells the Builder to wait for the assignment notice. If Highbay cannot
+read the copy's status, it confirms the draft and still names `get_builder_assignment`.
 
 On a multi-service target, Highbay sends the draft to the service that
 registers `prompt_id`. `service_key` chooses the service; it is required only
@@ -5461,8 +5660,8 @@ when several services register the same prompt.
 | `no_live_target` (`409`) | No live target runs; call `start_live_target` first. Nothing changed. |
 | `prompt_not_found` (`404`), `invalid_prompt` (`422`) | The target refused the text; its prompt is unchanged. On a multi-service target, also: no service registers the prompt, `service_key` names no running service or one without that prompt, or a single-service target received a `service_key` (`prompt_not_found`); or several services register the prompt and `service_key` is omitted (`invalid_prompt`: `prompt "<id>" is registered by multiple services (<services>); pass service_key to choose which service to update; nothing changed`). Nothing changed. |
 | `target_rejected_credential` (`502`) | The target refused the server's key; start it again. |
-| `live_target_ended` (`409`) | The target ended unexpectedly before this call, or stopped during the update. The former changes nothing and names the Builder's recovery step; during an update it may or may not have applied the text. |
-| `update_not_confirmed` (`502`) | The target did not answer, so it may or may not have applied the text; send it again. |
+| `live_target_ended` (`409`) | The target ended unexpectedly before this call, or it was stopped or replaced while the text waited its turn or was being applied. The text isn't in force. After an unexpected end, the message names the Builder's recovery step. |
+| `update_not_confirmed` (`502`) | The target did not answer, so it may or may not have applied the text; send it again. Until then [`get_live_target`](#get_live_target) lists this version with `confirmed` `false`. |
 
 #### `configure_model`
 
@@ -5643,10 +5842,10 @@ provider's settings.
 
 | Refusal (all `409`) | When and the step |
 | --- | --- |
-| `no_build` | No build is open, the open build belongs to another change or is of another revision (named), the user dropped the build, or the build was started without a Tester while verification settings were stored and they have since been removed. The user builds again. |
+| `no_build` | No build is open, the open build belongs to another change or is of an earlier revision, the user dropped the build, or the build was started without a Tester while verification settings were stored and they have since been removed. The user builds again. |
 | `build_branch_mismatch` | `candidate_commit` is not on the open build's branch `highbay/build-<n>`, does not descend from the project commit the build started from, is that commit itself, or holds commits from another build's branch. |
 | `design_changed_outside` | A design file at `candidate_commit`'s merge base with the project's commit was changed outside Highbay. |
-| `tests_not_accepted` | Highbay has not accepted the build's tests. The message names their state (assigned, reported, needs changes, could not run) and who acts next, and ends with the Builder's own step, for example `the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: continue your assigned work. If none remains, wait for Highbay. start_live_target requires accepted tests. Highbay starts verification automatically when the build is ready`. |
+| `tests_not_accepted` | Highbay has not accepted the build's tests. The message names their state (assigned, reported, needs changes, could not run) and who acts next, and ends with the Builder's own step, for example `The tests of this build are not accepted (reported). Highbay is checking the Tester's report. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.`. |
 | `no_test_layout` | A commit lacks the layout, naming what is missing (in a system, also a service's `./services/<svc>/cmd/<svc>`): the Builder fixes its commit, or the Tester reports again for the tests commit. Also an accepted tests commit the repository does not hold (the Tester reports again, or the user builds again), and a project folder in no Git repository (make it one and commit). |
 | `conflict` | The card is not confirmed or `request_revision` is stale; on a Studio build, not every slice is checked and assembled (`Highbay starts Studio verification once every service slice has passed check_project and the tests are ready.`), `candidate_commit` is not the assembled commit (`… see the assembled commit in the build view`), or a [contract check](#studio-candidate-checks) fails; Highbay is using the Builder's working copy (call `verify_change` again when that operation has ended); `candidate_commit` is not in the repository (commit it and try again) or shares no history with the project's current commit; without stored verification settings, `candidate_commit` changes the Tester's files in `eval/` (see below) or shares no commit with the accepted tests commit (build the change again from the project's current commit, then read the new assignments and verify again); or the project folder was replaced after the server started (stop and start Highbay). |
 
@@ -5731,7 +5930,9 @@ suite exercised. The Tester describes how the checks cover individual examples.
 Only the user may call this read; agents use `get_verification`.
 
 Returns the same run status and builder-safe report fields as
-[`get_verification`](#get_verification), plus required `review`:
+[`get_verification`](#get_verification), plus two required fields. `app_id`
+identifies the app that [`start_result`](#start_result) runs for this run, as
+[`get_live_target`](#get_live_target) names it. `review` holds:
 
 | Field | Meaning |
 | --- | --- |
@@ -6588,8 +6789,8 @@ compares it with the latest accepted target, including one still in setup.
 | `resume_build` | `POST /build/target/{target_id}/resume` | Resumed progress. If the project moved, Highbay checks the agreed design and any conflicting project dependency edits before accepting a successor. A dependency conflict returns `conflict` (409) with the file and commit and leaves the build paused. |
 | `finish_build_setup` | `POST /build/target/{target_id}/finish-setup` | Progress on the same target after retrying its saved preparation. |
 | `start_build_workers` | `POST /build/target/{target_id}/start-workers` | Target progress after starting missing workers for the ready build. |
-| `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | What this request did to the open build, decided when Highbay saved it: `ended` (no earlier agreement stayed, so the build ended and kept its working copies and commits), `stays_open` (the build keeps its earlier agreements; this does not say whether its agents are working), or `unchanged` (the agreement was waiting or already set aside). A refusal means nothing was saved. The page reads the workspace again for the requests and builds shown now. |
-| `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | `204 No Content` confirms the agreement was restored. Read `/workspace/overview` to see its current placement. |
+| `set_aside_change` | `POST /build/set-aside` with the exact agreement and its observed placement. | What this request did to the open build, decided when Highbay saved it: `ended` (no earlier agreement stayed, so the build ended and kept its working copies and commits), `stays_open` (the build keeps its earlier agreements; this does not say whether its agents are working), or `unchanged` (the agreement was waiting or already set aside). Setting aside an older agreement only takes it out of the build. The newer agreement stays where it is, waiting or set aside. A refusal means nothing was saved. The page reads the workspace again for the requests and builds shown now. |
+| `restore_set_aside_change` | `POST /build/set-aside/restore` with the exact agreement. | `204 No Content` confirms the agreement was restored. `409` means it is no longer set aside or a newer agreement replaced it, and nothing changed. Read `/workspace/overview` to see its current placement. |
 | `run_checks_again` | `POST /build/target/{target_id}/check-again` with an ID from `checkable_merges`. | A new checks-only build at the current project commit. The earlier merge stays visible. |
 | `prepare_tests_again` | `POST /build/target/{target_id}/tests/prepare-again` with the `attempt` from `tests.preparation.next`. | `204 No Content`: the Tester's assignment is unread again, and the Tester's next read prepares the tests. `409`, and nothing changed, when that failure is no longer the build's current one, for example after another page prepared the tests again, or when it cannot be prepared again now, such as while the build is paused; the message then gives the build's current step. |
 
@@ -7391,7 +7592,8 @@ Highbay checks the answers against that revision, posts the message, and then
 records the answers, each replacing the answer recorded earlier for its
 question, and
 [`get_change`](#get_change) reports them as `draft_answers` and
-`pending_answers`. On an agreed revision, an answer equal to the confirmed one
+`pending_answers` on `card.proposed_revision` when a proposal waits beside
+an agreed revision, otherwise on `card`. On an agreed revision, an answer equal to the confirmed one
 is recorded only when it replaces a recorded answer, which takes back an
 earlier request to change it. The message
 the Architect reads quotes each question's text and its answer as literal
@@ -7473,17 +7675,25 @@ A role with no saved choice uses `project_default`. In **Models**, turning off
 **Skip permission prompts** saves `checks_on` and turning it on saves
 `unattended` for the shown executable.
 
-`POST /team/roles/{role}/restart` (`restart_team_role`) stops and removes the
-existing Highbay-managed terminal for `role` (`guide`, `skeptic`, `builder`,
-or `test_writer`, with `service_key` to choose one of several Builders), if
-any, and starts a fresh managed terminal using the optional
-`choice` payload, the role's saved choice, or an installed default. External
-user-attached sessions are never replaced. It returns `204` on success, `409`
-(`role_not_running`) when the role runs in a session Highbay did not start or
-is a worker no build has registered, `422` (`unprocessable`) when the selected
-coding-agent client is not installed or does not support the requested options,
-or `503` (`team_unavailable`) when Highbay cannot check the client's launch
-options or restart its terminal.
+`POST /team/roles/{role}/restart` (`restart_team_role`) restarts a role (`guide`,
+`skeptic`, `builder`, or `test_writer`, with `service_key` to select a Builder).
+Send the role's `managed_terminal_ids` from the page, including `[]` if it
+showed none. Highbay ends the listed managed terminals whose programs are
+running, starting, or recovering. An idle shell stays open with its scrollback.
+If one unlisted terminal is live, Highbay keeps it and returns `kept_running`.
+If none is live, Highbay starts one and returns `launched`. Only a launch
+saves the optional `choice` of model. The role's existing permission setting
+still applies. A retry with the same list leaves the replacement running.
+
+If several unlisted terminals are live, Highbay returns `409` (`conflict`)
+without ending any of them. Read the current role and confirm its list before
+sending another restart. Highbay also refuses a session the person attached
+or a worker no build has registered (`role_not_running`), unavailable coding
+clients or unsupported options (`unprocessable`), and uncertain terminal
+service outcomes (`team_unavailable`). A failed launch-options check returns
+`unavailable` before Highbay ends or starts a terminal. A confirmed refusal
+from herdr-core to start the replacement also returns `unavailable`. Any
+terminal that was already ended stays stopped, so the page can offer **Start**.
 
 ### `start_team_agents`
 
@@ -8214,8 +8424,8 @@ only when that minimum does. For example, with the root requirements currently
 in this repository, run:
 
 ```sh
-GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.39.0 </dev/null
-GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261215084349-5da7ea3d2d23 -require=goa.design/goa/v3@v3.39.0 -require=goa.design/goa-ai@v0.91.0 </dev/null
+GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20270101175728-39c2827c8a22 -require=goa.design/goa/v3@v3.39.0 </dev/null
+GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20270101175728-39c2827c8a22 -require=goa.design/goa/v3@v3.39.0 -require=goa.design/goa-ai@v0.91.0 </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.39.0 -require=goa.design/goa-ai@v0.92.10 </dev/null
 GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null

@@ -290,6 +290,9 @@ type (
 		deferredSkepticFindings []*genhighbay.SkepticFinding
 		// decisionAnswers holds the revision-bound Studio Decision answers on the revision in force.
 		decisionAnswers []*genhighbay.DecisionAnswerState
+		// decisionChanges states how the choices behind an agreement differ from
+		// those of the requests it builds on. Only an agreement has it.
+		decisionChanges []savedDecisionChange
 		// pendingOptionChecks maps decision_key to the answered Option's delta
 		// expectation and pre-answer StructuralSnapshot for multi-revision verification.
 		pendingOptionChecks map[string]pendingDecisionOptionCheck
@@ -299,7 +302,9 @@ type (
 		// its target_key -> SHA-256 fingerprint map for Skeptic carry-forward.
 		revisionTargets map[string]map[string]string
 		// revisionOrder records saved request_revisions in chronological order so
-		// delayed Skeptic replays never overwrite newer revision findings.
+		// delayed Skeptic replays never overwrite newer revision findings. The
+		// versions after the agreed revision belong to the waiting proposal, which
+		// can repeat an earlier one. Declining the proposal removes them.
 		revisionOrder []string
 		// draftSeq is the monotonic Architect draft sequence assigned on ProposeChange or ReviseChange.
 		draftSeq uint64
@@ -310,6 +315,12 @@ type (
 		agreedLayoutJSON string
 		// designUpdates records accepted edits and their outcomes in acceptance order.
 		designUpdates []savedDesignUpdate
+		// settledDecisions records the earlier choices behind each version whose
+		// proposal the person agreed to or declined, in draft order.
+		settledDecisions []savedSettledDecision
+		// draftAgreements names the agreements that settled drafts were made on,
+		// in draft order.
+		draftAgreements []savedDraftAgreement
 		// deferredProposalRevision is the exact proposal the owner chose to review later.
 		deferredProposalRevision string
 		// architectureRepairs records separate repairs the owner chose for this feature.
@@ -372,6 +383,9 @@ type (
 		skepticFindings []*genhighbay.SkepticFinding
 		// decisionAnswers holds the revision-bound Studio Decision answers on this proposed revision.
 		decisionAnswers []*genhighbay.DecisionAnswerState
+		// decisionChanges states how the choices behind an agreement differ from
+		// those of the requests it builds on. Only an agreement has it.
+		decisionChanges []savedDecisionChange
 		// pendingOptionChecks maps decision_key to the answered Option's delta
 		// expectation and pre-answer StructuralSnapshot for multi-revision verification.
 		pendingOptionChecks map[string]pendingDecisionOptionCheck
@@ -515,9 +529,13 @@ type (
 		repositoryWork *repositoryWorkTask
 		// observeWorkspace is the source of current repository evidence.
 		observeWorkspace ObserveWorkspace
-		// storyRefreshMu guards storyRefreshes, storyRefreshAdmissions and each
-		// storyRefreshOp's state.
+		// storyRefreshMu guards the Story refresh operations, admissions, and
+		// the latest saved edit that needs to enter the ordinary draft.
 		storyRefreshMu sync.Mutex
+		// ordinaryDraftHandoffWrite is the draft list write that staged the newest
+		// published Design update for the ordinary draft. It only affects
+		// evaluations in this server, which cannot survive a restart.
+		ordinaryDraftHandoffWrite uint64
 		// storyRefreshes holds the current in-memory Story refresh operation per
 		// authenticated principal and bound workspace identity.
 		storyRefreshes map[storyRefreshKey]*storyRefreshOp
@@ -1091,9 +1109,12 @@ func (c *ControlPlane) HandOverCardsLock() (*CardsLock, error) {
 // GetChange returns the owner's current card and any waiting proposal, with
 // the last landed revision and its recorded approval when available. That past
 // decision is separate from the current approval checked by currentCard.
-// The owning user also receives Design updates. An unknown or unowned card
+// The owning user also receives Design updates. Agents get the latest
+// verification using the same rule as ListChanges. An unknown or unowned card
 // fails the read. Nothing is saved.
-func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePayload) (*genhighbay.ChangeCard, error) {
+func (c *ControlPlane) GetChange(
+	ctx context.Context, p *genhighbay.GetChangePayload,
+) (*genhighbay.ChangeDetail, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -1101,9 +1122,18 @@ func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePay
 	c.mu.RLock()
 	record, err := c.ownedCardWorkflow(principal.ID, p.ChangeID)
 	var builds projectBuilds
+	var build buildFile
+	var active bool
+	var verificationErr error
 	var staleOverlap string
 	if err == nil {
 		builds, err = c.cards.loadProjectBuilds()
+	}
+	if err == nil && principal.Kind != CallerUser && builds.Current != nil && c.runsDir != "" {
+		build = *builds.Current
+		// Read the build and its history together. Only verification needs to
+		// know whether this build was dropped.
+		active, verificationErr = c.activeBuildFound(build, true)
 	}
 	if err == nil && principal.Kind == CallerUser {
 		var sourceErr error
@@ -1122,10 +1152,13 @@ func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePay
 	}
 	result.LastMerge = builds.mergedAgreements()[p.ChangeID].change(record)
 	result.LandedApproval = record.landedApproval(result.LastMerge)
+	detail := &genhighbay.ChangeDetail{Card: result}
 	if principal.Kind == CallerUser {
 		result.DesignUpdates = record.designUpdateView(staleOverlap)
+	} else {
+		detail.Verification = c.changeVerification(ctx, principal.Kind, record, build, active, verificationErr)
 	}
-	return result, nil
+	return detail, nil
 }
 
 // PreviewArchitecture returns the evaluated architecture saved with the
@@ -1202,24 +1235,6 @@ func (c *ControlPlane) PreviewArchitecture(ctx context.Context, p *genhighbay.Pr
 		Tools:           evaluated.Tools,
 		Banner:          banner,
 	}, nil
-}
-
-// DraftOverride replaces a prompt template on the live target Highbay started
-// and returns the accepted version. A caller without a running target receives
-// no_live_target, with the step to start one.
-func (c *ControlPlane) DraftOverride(ctx context.Context, p *genhighbay.DraftOverridePayload) (*genhighbay.DraftOverrideResult, error) {
-	if _, ok := PrincipalFromContext(ctx); !ok {
-		return nil, errors.New("authenticated principal is required")
-	}
-	serviceKey := ""
-	if p.ServiceKey != nil {
-		serviceKey = strings.TrimSpace(*p.ServiceKey)
-	}
-	lt, err := c.boundLive()
-	if err != nil {
-		return nil, err
-	}
-	return c.draftLive(ctx, lt, serviceKey, strings.TrimSpace(p.PromptID), p.NewContent)
 }
 
 // Diff compares two Goa design sources and go.mod snapshots and returns the

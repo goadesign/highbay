@@ -36,6 +36,7 @@ import (
 	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -196,7 +197,7 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	proposed, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "propose_change", args))
+	proposed, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "propose_change", args)))
 	require.NoError(t, err)
 
 	userCtx := controlplane.WithPrincipal(stepContext(t, journeyQuickWait), controlplane.Principal{
@@ -212,14 +213,17 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	reviewID := studioWaiverReviewID(t, userCtx, cp.GetStudioSnapshot, proposed)
+	agreement := studioWaiverAgreement(t, userCtx, cp.GetStudioSnapshot, proposed)
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
-		ChangeID:        proposed.ChangeID,
-		RequestRevision: proposed.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        []*genhighbay.AcceptanceExample{},
-		WaiveSkeptic:    true,
-		WaiveReviewID:   reviewID,
+		ChangeID:             proposed.ChangeID,
+		RequestRevision:      proposed.RequestRevision,
+		ReviewedPredecessors: agreement.Review.Predecessors,
+		Answers:              map[string]string{},
+		Examples:             []*genhighbay.AcceptanceExample{},
+		WaiveSkeptic:         true,
+		WaiveReviewID:        agreement.ReviewID,
+		ReviewedChoices:      agreement.Review.Choices,
+		ReviewedRemovals:     agreement.Review.Removals,
 	})
 	require.NoError(t, err)
 	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))

@@ -8,6 +8,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -88,11 +89,14 @@ func TestAppliedDecisionOptionMovesDraftBaseline(t *testing.T) {
 	) *genhighbay.ChangeCard {
 		t.Helper()
 		op := seedDraft(id, note, draft)
-		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		if update != nil {
+			bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, *update, card.RequestRevision, op)
+		}
+		result, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 			RevisionNote: note, StoryRefreshOpID: &op, DesignUpdateID: update,
 			Analysis: studioCP1RevisionAnalysis(card.Examples),
-		})
+		}))
 		require.NoError(t, err)
 		return result
 	}
@@ -128,8 +132,7 @@ func TestAppliedDecisionOptionMovesDraftBaseline(t *testing.T) {
 	}
 
 	stale := revise(card, strings.Repeat("2", 32), "Write audit entries to the audit service", draftOptions{}, &work.UpdateID)
-	saved, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	saved := mustGetChange(t, cp, user, card.ChangeID)
 	require.Len(t, saved.DesignUpdates.Items, 1)
 	recorded, ok := saved.DesignUpdates.Items[0].Status.AsApplied()
 	require.True(t, ok)

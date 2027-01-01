@@ -3,7 +3,7 @@ module example.com/studiobuild
 go 1.27.3
 
 require (
-	github.com/goadesign/highbay/story v0.0.0-20261215084349-5da7ea3d2d23
+	github.com/goadesign/highbay/story v0.0.0-20270101175728-39c2827c8a22
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
 	go.opentelemetry.io/otel v1.48.0
 	goa.design/clue v1.3.0

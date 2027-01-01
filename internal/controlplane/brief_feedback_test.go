@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -18,7 +19,7 @@ func TestBriefCorrectionReopens(t *testing.T) {
 	architect := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: "architect", Kind: CallerGuide})
 	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: &TeamBinding{Owner: owner, Service: &teamServiceFixture{}}}
 	cp := newControlPlane(t, opts)
-	started, err := cp.BeginChange(architect, &genhighbay.BeginChangePayload{Brief: "Track parcels."})
+	started, err := testchange.OpenedRequest(cp.BeginChange(architect, &genhighbay.BeginChangePayload{Brief: "Track parcels."}))
 	require.NoError(t, err)
 	assert.Nil(t, started.NextAction, "the established session keeps the original optional setup result")
 	id := started.ChangeID
@@ -155,7 +156,7 @@ func TestBriefReportAfterWithdrawalKeepsEvidence(t *testing.T) {
 	t.Parallel()
 	cp := pageControlPlane(t, Options{})
 	guide, person := asCaller(pageOwner, CallerGuide), asCaller(pageOwner, CallerUser)
-	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track arrivals."})
+	brief, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Track arrivals."}))
 	require.NoError(t, err)
 	later := &genhighbay.BriefSourceRead{Label: "Carrier scan codes", Locator: "/evidence/scans.md",
 		Observed: "Arrival scans include a carrier code."}

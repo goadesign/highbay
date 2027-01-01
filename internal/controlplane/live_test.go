@@ -49,7 +49,8 @@ const (
 	// liveTargetVersionEnv; "other-prompt" accepts but answers for another
 	// prompt ID; "fail" makes the suite exit before it
 	// is ready, and "fail-pinned" does so after leaving a file its cleanup
-	// cannot remove; "prepare-hangs" blocks preparation until it is canceled.
+	// cannot remove; "build-fails" fails preparation while compiling, and
+	// "prepare-hangs" blocks it until it is canceled.
 	liveTargetModeEnv = "CONTROLPLANE_TEST_LIVE_TARGET"
 	// liveTargetVersionEnv is the version the "version" mode returns.
 	liveTargetVersionEnv = "CONTROLPLANE_TEST_LIVE_VERSION"
@@ -172,13 +173,19 @@ func (f *fakeTarget) APIKeyAuth(ctx context.Context, key string, _ *security.API
 	return ctx, nil
 }
 
-// fakeLivePrepare normally returns this test binary as the suite. The process
+// fakeLivePrepare normally returns this test binary as the suite, with the
+// evidence folder whose parent keeps an approved startup. The process
 // diagnostic fixture uses the real preparation owner to reach its live consumer.
 func fakeLivePrepare(
 	ctx context.Context, plan verify.Plan, download verify.DownloadRunner,
 ) (verify.Prepared, error) {
 	if os.Getenv(liveTargetModeEnv) == "process-diagnostics" {
 		return verify.PrepareLive(ctx, plan, os.Args[4], download)
+	}
+	if os.Getenv(liveTargetModeEnv) == "build-fails" {
+		return verify.Prepared{}, &verify.StageError{
+			Stage: verify.StageBuild, Summary: "The candidate did not build.", Err: errors.New("compile error"),
+		}
 	}
 	if os.Getenv(liveTargetModeEnv) == "prepare-hangs" {
 		fmt.Fprintln(os.Stderr, "preparing: downloading modules")
@@ -189,7 +196,11 @@ func fakeLivePrepare(
 	if err != nil {
 		return verify.Prepared{}, err
 	}
-	return verify.Prepared{SuiteBin: self}, nil
+	evidence := filepath.Join(plan.WorkDir, "evidence")
+	if err := os.MkdirAll(evidence, 0o700); err != nil {
+		return verify.Prepared{}, err
+	}
+	return verify.Prepared{SuiteBin: self, EvidenceDir: evidence}, nil
 }
 
 // serveFakeTarget acts as `<suite> --live`: it serves the prompt operation on
@@ -359,7 +370,7 @@ func TestLiveTargetAppliesDraftsThroughTheGeneratedContract(t *testing.T) {
 	require.NoError(t, err)
 	sum := sha256.Sum256([]byte("Answer in French."))
 	assert.Equal(t, "sha256:"+hex.EncodeToString(sum[:]), out.PromptVersion)
-	assert.Contains(t, out.Message, "It is not verified")
+	assert.Contains(t, out.Message, "This changes only that running app. Your source files are unchanged.")
 	assert.Equal(t, "Answer in French.", lastText(t, res.URL), "the text reached the target")
 
 	cases := []struct {
@@ -435,7 +446,7 @@ func TestLiveTargetThatEndsIsUnboundAndCleanedUp(t *testing.T) {
 	stopped, err := cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	require.NoError(t, err)
 	assert.False(t, stopped.Stopped, "nothing runs after the target ended and was cleaned up")
-	assert.Equal(t, "live_target_ended", goaErrorName(liveDraftError(errors.New("connection reset"), lt)),
+	assert.Equal(t, "live_target_ended", goaErrorName(liveDraftUnconfirmed(lt)),
 		"a draft in flight when the target ended is reported as ended")
 
 	_, err = cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("b", 40)})
@@ -444,19 +455,34 @@ func TestLiveTargetThatEndsIsUnboundAndCleanedUp(t *testing.T) {
 	require.NoError(t, err, "a new start binds a running target again")
 }
 
+// TestLiveTargetStartFailuresAreTyped verifies the refusals of a start, and
+// that an accepted start that fails stays readable with its caller's message
+// and the step that failed.
 func TestLiveTargetStartFailuresAreTyped(t *testing.T) {
 	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
-	cp, root := newLiveControlPlane(t, "fail")
-	_, err := cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
-	assert.Equal(t, "live_target_failed", goaErrorName(err))
-	assert.Contains(t, err.Error(), "The evaluator suite did not start a live target. Check that its suite.Command sets Live")
-	dirs, err := verifyrun.LeftoverLiveDirs(root)
-	require.NoError(t, err)
-	assert.Empty(t, dirs)
+	var cp *ControlPlane
+	for _, tc := range []struct{ mode, step, message string }{
+		{mode: "build-fails", step: "build", message: "The candidate did not build."},
+		{mode: "fail", step: "start", message: "The evaluator suite did not start a live target. Check that its suite.Command sets Live"},
+	} {
+		var root string
+		cp, root = newLiveControlPlane(t, tc.mode)
+		_, err := cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
+		assert.Equal(t, "live_target_failed", goaErrorName(err))
+		assert.ErrorContains(t, err, tc.message)
+		failed, ok := cp.liveTargetState().AsStartFailed()
+		require.True(t, ok, "a page opened after the start failed can still show why")
+		assert.Equal(t, strings.Repeat("a", 40), failed.CandidateCommit)
+		assert.Equal(t, tc.step, failed.FailedStep)
+		assert.Equal(t, err.Error(), failed.Message)
+		dirs, err := verifyrun.LeftoverLiveDirs(root)
+		require.NoError(t, err)
+		assert.Empty(t, dirs)
+	}
 
 	unconfigured := newControlPlane(t, Options{})
-	_, err = unconfigured.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
+	_, err := unconfigured.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
 	assert.Equal(t, "live_target_unavailable", goaErrorName(err))
 
 	_, err = cp.StartLiveTarget(context.Background(), &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
@@ -633,7 +659,7 @@ func TestAFailedStopKeepsTheOwnerAndStartsNoOtherTarget(t *testing.T) {
 	assert.NotContains(t, err.Error(), cardsDir, "the public error names no private directory")
 	_, err = cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("b", 40)})
 	assert.Equal(t, "live_target_failed", goaErrorName(err))
-	assert.Contains(t, err.Error(), "could not be confirmed stopped")
+	assert.Contains(t, err.Error(), msgStopFailed)
 	dirs, err := verifyrun.LeftoverLiveDirs(LiveRoot(cardsDir))
 	require.NoError(t, err)
 	require.Len(t, dirs, 1, "no second target was launched")
@@ -770,8 +796,8 @@ func TestDraftWithNoLiveTargetNamesTheStepThatEnablesIt(t *testing.T) {
 
 // TestLiveTargetVersionsMustNotBeBlank verifies that the generated client
 // refuses a version the target answers that is blank or longer than 256
-// characters, counted in characters, as an unconfirmed draft that leaves no
-// entry, and passes any other opaque version through unchanged.
+// characters, counted in characters, as an unconfirmed draft listed at the
+// version of its text, and passes any other opaque version through unchanged.
 func TestLiveTargetVersionsMustNotBeBlank(t *testing.T) {
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	cases := []struct {
@@ -800,12 +826,19 @@ func TestLiveTargetVersionsMustNotBeBlank(t *testing.T) {
 			out, err := draft(alice, cp, fakePromptID, "x")
 			if !tc.valid {
 				assert.Equal(t, "update_not_confirmed", goaErrorName(err), "the generated client rejects the version")
-				assert.Empty(t, readRunning(t, cp).Prompts, "a refused version leaves no entry")
+				prompts := readRunning(t, cp).Prompts
+				require.Len(t, prompts, 1, "the target may use the text")
+				assert.Equal(t, textVersion("x"), prompts[0].Version)
+				assert.False(t, prompts[0].Confirmed)
 				return
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.version, out.PromptVersion, "an opaque version is passed through unchanged")
-			assert.Equal(t, tc.version, readRunning(t, cp).Prompts[0].Version)
+			prompts := readRunning(t, cp).Prompts
+			assert.Equal(t, tc.version, prompts[0].Version)
+			_, err = draft(alice, cp, fakePromptID, "x")
+			require.NoError(t, err)
+			assert.Equal(t, prompts, readRunning(t, cp).Prompts, "the same text sent again changes nothing")
 		})
 	}
 }
@@ -837,8 +870,10 @@ func TestToolsListWarnsThatStartingDiscardsTheRunningTargetsDrafts(t *testing.T)
 			descriptions[tool.Name] = *tool.Description
 		}
 	}
-	assert.Contains(t, descriptions["start_live_target"], "Refused preflight preserves a running target; an accepted replacement discards its drafts even if startup then fails")
-	assert.Contains(t, descriptions["start_live_target"], "Commit prompt text to preserve it")
+	start := descriptions["start_live_target"]
+	assert.Contains(t, start, "A refusal preserves a running target")
+	assert.Contains(t, start, "An accepted replacement discards its prompt drafts even if the new start fails")
+	assert.Contains(t, start, "Commit prompt text to preserve it")
 	assert.Contains(t, descriptions["stop_live_target"], "discards every prompt draft applied to it")
 }
 
@@ -872,7 +907,9 @@ func TestAStartThatFailsBeforeReadyAndCannotBeCleanedUpKeepsItsOwner(t *testing.
 
 	_, err = cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
 	assert.Equal(t, "live_target_failed", goaErrorName(err))
-	assert.Contains(t, err.Error(), "could not be confirmed stopped")
+	assert.Contains(t, err.Error(), msgStopFailed)
+	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNotConfirmedStopped, cp.liveTargetState().Kind(),
+		"a start whose processes may still run is not shown as a finished failure")
 	dirs, err := verifyrun.LeftoverLiveDirs(LiveRoot(cardsDir))
 	require.NoError(t, err)
 	require.Len(t, dirs, 1)
@@ -978,14 +1015,15 @@ func TestGetLiveTargetFollowsEachTransition(t *testing.T) {
 	require.Len(t, running.Prompts, 1)
 	assert.Equal(t, fakePromptID, running.Prompts[0].PromptID)
 	assert.Equal(t, textVersion(first), running.Prompts[0].Version)
-	firstAccepted := parseLiveTime(t, running.Prompts[0].AcceptedAt)
+	assert.True(t, running.Prompts[0].Confirmed)
+	firstSent := parseLiveTime(t, running.Prompts[0].SentAt)
 	_, err = draft(alice, cp, fakePromptID, first)
 	require.NoError(t, err)
 	running = readRunning(t, cp)
 	require.Len(t, running.Prompts, 1)
 	assert.Equal(t, textVersion(first), running.Prompts[0].Version)
-	assert.Equal(t, firstAccepted, parseLiveTime(t, running.Prompts[0].AcceptedAt),
-		"the same text sent again keeps its first acceptance time")
+	assert.Equal(t, firstSent, parseLiveTime(t, running.Prompts[0].SentAt),
+		"the same text sent again keeps the time it was first sent")
 	_, err = draft(alice, cp, fakePromptID, second)
 	require.NoError(t, err)
 	_, err = draft(alice, cp, "homes.helper.unknown", "Hello.")
@@ -995,7 +1033,8 @@ func TestGetLiveTargetFollowsEachTransition(t *testing.T) {
 	running = readRunning(t, cp)
 	require.Len(t, running.Prompts, 1, "a second draft of a prompt replaces its entry, and refused drafts add none")
 	assert.Equal(t, textVersion(second), running.Prompts[0].Version)
-	assert.False(t, parseLiveTime(t, running.Prompts[0].AcceptedAt).Before(firstAccepted))
+	assert.True(t, running.Prompts[0].Confirmed, "a refused draft leaves the wording in use confirmed")
+	assert.False(t, parseLiveTime(t, running.Prompts[0].SentAt).Before(firstSent))
 
 	srv := httptest.NewServer(NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{"tok": {ID: "alice@example.com"}})))
 	defer srv.Close()
@@ -1039,6 +1078,7 @@ func TestGetLiveTargetFollowsEachTransition(t *testing.T) {
 	assert.True(t, parseLiveTime(t, running.StartedAt).After(firstStart), "a later target has a later start time")
 	_, err = cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	assert.Equal(t, "conflict", goaErrorName(err), "the stop for the earlier candidate must refuse the replacement")
+	assert.ErrorContains(t, err, "Candidate "+running.CandidateCommit+" is running now")
 	assert.Equal(t, running.CandidateCommit, readRunning(t, cp).CandidateCommit)
 	stopped, err := cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("b", 40)})
 	require.NoError(t, err)
@@ -1132,7 +1172,6 @@ func TestGetLiveTargetShowsATargetNotConfirmedStopped(t *testing.T) {
 		require.True(t, ok, "after %s the target is shown as not confirmed stopped", attempt)
 		assert.Equal(t, commit, stuck.CandidateCommit)
 		assert.Equal(t, msgStopFailed, stuck.Message)
-		assert.Contains(t, stuck.Message, "stop and start Highbay", "the read names the step the server already names")
 	}
 	require.Error(t, cp.Close(), "Close reports the target it could not confirm stopped")
 	assert.Equal(t, genhighbay.LiveTargetLifecycleKindNotConfirmedStopped, cp.liveTargetState().Kind(), "Close does not claim the target stopped")
@@ -1179,7 +1218,7 @@ func getWithToken(t *testing.T, url, token string) (int, string) {
 
 // TestChangeListVersionFollowsTheLiveTarget verifies that the version the
 // views page's waiting read compares changes when a live target starts,
-// accepts a draft of new text and ends by itself, stays the same when nothing
+// accepts a draft of new text, ends by itself and fails to start, stays the same when nothing
 // about the target changes, and that a waiting read answers soon after a
 // draft without the live target's part recording any span of its own.
 func TestChangeListVersionFollowsTheLiveTarget(t *testing.T) {
@@ -1262,6 +1301,16 @@ func TestChangeListVersionFollowsTheLiveTarget(t *testing.T) {
 	assert.NotEqual(t, before, version(), "a new target of the same commit changes the version")
 	_, err = cp.StopLiveTarget(alice, &genhighbay.StopLiveTargetPayload{CandidateCommit: strings.Repeat("a", 40)})
 	require.NoError(t, err)
+
+	cp.liveMu.Lock()
+	cp.liveCommand = []string{filepath.Join(t.TempDir(), "missing-executor")}
+	cp.liveMu.Unlock()
+	for _, attempt := range []string{"a start that failed", "a later start of the same commit that failed"} {
+		before = version()
+		_, err = cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
+		assert.Equal(t, "live_target_failed", goaErrorName(err))
+		assert.NotEqual(t, before, version(), "%s changes the version", attempt)
+	}
 }
 
 // TestStoredEvaluatorLiveTargetSurvivesDrop verifies the real live-target
@@ -1281,8 +1330,7 @@ func TestStoredEvaluatorLiveTargetSurvivesDrop(t *testing.T) {
 	require.NoError(t, err)
 	_, err = cp.StopLiveTarget(user, &genhighbay.StopLiveTargetPayload{CandidateCommit: payload.CandidateCommit})
 	require.NoError(t, err)
-	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: liveTestChangeID})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, user, liveTestChangeID)
 	first := saveAssignedBuildFixture(t, cp, card)
 	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: liveTestChangeID, StartedAt: first.StartedAt.Format(time.RFC3339Nano)})
 	require.NoError(t, err)

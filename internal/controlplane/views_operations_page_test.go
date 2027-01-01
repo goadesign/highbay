@@ -40,6 +40,7 @@ func (fixture *supportPageFixture) GetWorkspace(ctx context.Context) (*genhighba
 	workspace.Team.Roles = []*genhighbay.TeamRoleState{{
 		Role: "builder", Handle: "shipment-builder", ServiceKey: new("shipment"),
 		Assignment: "unread", Availability: "running", State: "working", Attention: "none", TerminalManaged: true, HasTerminal: true,
+		ManagedTerminalIDs: []string{"shipment-worker-terminal"},
 	}}
 	return workspace, nil
 }

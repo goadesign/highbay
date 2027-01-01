@@ -14,7 +14,10 @@ import {
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import { missingTestsNoun, verificationPassed } from "../../domain/verification";
 import { MergeReviewPane, useMergeReview } from "./merge-review";
-import { LiveTrialPanel, type LiveTrialDraft } from "./live-trial-panel";
+import {
+  LiveTrialPanel, type LiveTrialDraft, type LiveTrialOperation, type LiveTrialQuestion, type LiveTrialStart,
+  type LiveTrialVersion,
+} from "./live-trial-panel";
 import { CheckAgainButton, VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
 import {
   agreementAddress, formatVerificationEnvironment, verificationAgreedFlows,
@@ -33,18 +36,30 @@ export interface PreviousVerifiedResult {
 export interface VerdictLiveTrial {
   live?: LiveTargetStatus;
   nextModel?: ModelConnection;
+  start?: LiveTrialStart;
+  question?: LiveTrialQuestion;
+  wordingUnread: boolean;
+  // version is set for a result that isn't the open build's newest version,
+  // and newest links that version for an earlier one.
+  version?: LiveTrialVersion;
+  newest?: { label: string; address: WorkspaceAddress };
   builderServices: readonly string[];
   checking: boolean;
   verified: boolean;
   pending: boolean;
+  operation?: LiveTrialOperation;
   error?: string;
   notice?: string;
   draft: LiveTrialDraft;
   onChangeDraft: (patch: Partial<LiveTrialDraft>) => void;
   onOpenChannel: () => void;
   onAsk: (text: string, service?: string) => Promise<boolean>;
-  onStop: (candidateCommit: string) => void;
-  onConfigure: (model: Operations["configure_model"]["request"]) => void;
+  onStart: () => void;
+  onCheckAgain: () => void;
+  onStop: () => void;
+  onAnswer: () => void;
+  onCloseQuestion: () => void;
+  onConfigure: (model: Operations["configure_model"]["request"]) => Promise<boolean>;
 }
 
 interface VerdictViewProps {
@@ -346,21 +361,36 @@ export function VerdictView({
           </section>
         ) : (
           <LiveTrialPanel
-            key={result.candidate_commit}
-            selection={{ candidate_commit: result.candidate_commit, target_id: result.target_id }}
+            key={result.app_id}
+            appID={result.app_id}
             live={liveTrial.live}
             nextModel={liveTrial.nextModel}
+            start={liveTrial.start}
+            question={liveTrial.question}
+            wordingUnread={liveTrial.wordingUnread}
+            version={liveTrial.version}
+            newest={liveTrial.newest === undefined ? undefined : (
+              <WorkspaceLink variant="accent" address={liveTrial.newest.address} onNavigate={onNavigate}>
+                {liveTrial.newest.label}
+              </WorkspaceLink>
+            )}
+            operatorTests={result.test_source.source === "evaluator"}
             builderServices={liveTrial.builderServices}
             checking={liveTrial.checking}
             verified={liveTrial.verified}
             pending={liveTrial.pending}
+            operation={liveTrial.operation}
             error={liveTrial.error}
             notice={liveTrial.notice}
             draft={liveTrial.draft}
             onChangeDraft={liveTrial.onChangeDraft}
             onOpenChannel={liveTrial.onOpenChannel}
             onAsk={liveTrial.onAsk}
+            onStart={liveTrial.onStart}
+            onCheckAgain={liveTrial.onCheckAgain}
             onStop={liveTrial.onStop}
+            onAnswer={liveTrial.onAnswer}
+            onCloseQuestion={liveTrial.onCloseQuestion}
             onConfigure={liveTrial.onConfigure}
           />
         )}
@@ -666,6 +696,13 @@ export function VerdictView({
                 <WorkspaceWriteButton variant="primary" {...mergeControl} onClick={() => void applyReview(onMerge)}>
                   {pending ? "Merging…" : approvalSaved ? "Merge" : "Approve and merge"}
                 </WorkspaceWriteButton>
+              )}
+              {onMerge === undefined || review === undefined ? null : (
+                <span className="verdict-merge-destination">
+                  into <code>{review.destination.branch}</code>
+                  {preparation.fileCount === undefined ? null :
+                    ` · ${preparation.fileCount} changed ${preparation.fileCount === 1 ? "file" : "files"}`}
+                </span>
               )}
               {previous === undefined ? null : (
                 <WorkspaceWriteButton variant="secondary" {...mergeControl} onClick={() => setConfirmPrevious(previous)}>

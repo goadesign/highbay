@@ -82,8 +82,7 @@ func TestProposalRefreshReviewsEarlierEdits(t *testing.T) {
 	work, err := cp.TakeDesignUpdate(guide, take)
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.DesignUpdateWorkKindWaiting, work.Work.Kind())
-	card, err := cp.GetChange(owner, read)
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, owner, read.ChangeID)
 	attention, ok := card.DesignUpdates.Items[0].Status.AsNeedsAttention()
 	require.True(t, ok)
 	review, ok := attention.Attention.AsConflict()
@@ -177,8 +176,7 @@ func TestProposalRefreshReviewsEarlierEdits(t *testing.T) {
 	saved := loadMetadataRecord(t, reopened, later.ChangeID).designUpdate(staleUpdate.UpdateID)
 	require.NotNil(t, saved.waitingOverlap())
 	reviseOverlapDocuments(t, reopened, first, map[string]string{path: "# Retry\n\nRetry five times.\n"}, first.BasedOn)
-	card, err = reopened.GetChange(owner, read)
-	require.NoError(t, err)
+	card = mustGetChange(t, reopened, owner, read.ChangeID)
 	require.Len(t, card.DesignUpdates.Items, 2)
 	attention, ok = card.DesignUpdates.Items[1].Status.AsNeedsAttention()
 	require.True(t, ok)
@@ -234,7 +232,7 @@ func reviseOverlapDocuments(
 	next.BasedOn = basis
 	revision, err := computeCanonicalRevisionWithEvidence(
 		&next, record.owner, record.designCommit, previous.designDeps, previous.stories,
-		previous.decisionAnswers, previous.dependencyReview,
+		previous.decisionAnswers, previous.decisionChanges, previous.dependencyReview,
 		previous.architectureReview.revisionIdentity(previous.baselineCommit), previous.madeFrom,
 	)
 	require.NoError(t, err)

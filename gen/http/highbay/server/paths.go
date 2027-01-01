@@ -59,9 +59,19 @@ func StartLiveTargetHighbayPath() string {
 	return "/live-target"
 }
 
+// StartResultHighbayPath returns the URL path to the highbay service start_result HTTP endpoint.
+func StartResultHighbayPath() string {
+	return "/live-target/result"
+}
+
 // StopLiveTargetHighbayPath returns the URL path to the highbay service stop_live_target HTTP endpoint.
 func StopLiveTargetHighbayPath() string {
 	return "/live-target"
+}
+
+// StopResultHighbayPath returns the URL path to the highbay service stop_result HTTP endpoint.
+func StopResultHighbayPath() string {
+	return "/live-target/result/stop"
 }
 
 // GetLiveTargetHighbayPath returns the URL path to the highbay service get_live_target HTTP endpoint.
@@ -337,6 +347,11 @@ func ListServiceImportFilesHighbayPath() string {
 // GetServiceImportFileHighbayPath returns the URL path to the highbay service get_service_import_file HTTP endpoint.
 func GetServiceImportFileHighbayPath() string {
 	return "/workspace/adoption/service-imports/file"
+}
+
+// ReopenDiscardedRepairHighbayPath returns the URL path to the highbay service reopen_discarded_repair HTTP endpoint.
+func ReopenDiscardedRepairHighbayPath(id string) string {
+	return fmt.Sprintf("/workspace/discarded-repairs/%v/reopen", id)
 }
 
 // GetWorkspaceHighbayPath returns the URL path to the highbay service get_workspace HTTP endpoint.

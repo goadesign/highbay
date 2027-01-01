@@ -1,11 +1,7 @@
 // This file determines which choice a saved Studio revision implements.
 package controlplane
 
-import (
-	"slices"
-
-	genhighbay "github.com/goadesign/highbay/gen/highbay"
-)
+import genhighbay "github.com/goadesign/highbay/gen/highbay"
 
 // studioAppliedChoice identifies the chosen option in the revision being read.
 // An empty choice indicates that an applied answer does not identify an option.
@@ -21,25 +17,11 @@ type studioAppliedChoice struct {
 // change what the person sees when reopening a saved revision.
 func (record storedChangeCard) studioAppliedAnswers(revision storedRevision) map[string]studioAppliedChoice {
 	id := revision.card.RequestRevision
-	order := record.revisionOrder
-	index := slices.Index(order, id)
-	if index >= 0 {
-		order = order[:index+1]
-	}
-	sequence := record.revisionDraftSeq(id)
+	counted := record.decisionUpdates(id)
 	choices := make(map[string]studioAppliedChoice)
 	for _, update := range record.designUpdates {
-		applied, ok := update.Item.Status.AsApplied()
-		if !ok {
+		if !counted[update.Item.UpdateID] {
 			continue
-		}
-		if applied.RequestRevision != id {
-			if !slices.Contains(order, applied.RequestRevision) {
-				continue
-			}
-			if index < 0 && record.revisionDraftSeq(applied.RequestRevision) >= sequence {
-				continue
-			}
 		}
 		if removal, ok := update.Item.Input.AsResolveRemoval(); ok {
 			choice := studioAppliedChoice{}

@@ -16,6 +16,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/client"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestAnEffectiveDecisionChoiceStartsAnInspectableReview verifies a changed
@@ -188,10 +189,9 @@ func TestDefectRepairUsesAcceptedReviewOccurrence(t *testing.T) {
 
 	repaired := choose("On-call responder")
 	require.NoError(t, submit(repaired, "passed"))
-	agreed, err := cp.ConfirmIntent(user, confirm)
+	agreed, err := confirmStudioFixture(t, cp, user, confirm)
 	require.NoError(t, err)
-	read, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	read := mustGetChange(t, cp, user, agreed.ChangeID)
 	require.Len(t, read.SkepticFindings, 1)
 	require.False(t, openDefect(read.SkepticFindings[0]))
 	checks := read.SkepticFindings[0].Rechecks
@@ -199,10 +199,10 @@ func TestDefectRepairUsesAcceptedReviewOccurrence(t *testing.T) {
 	require.Equal(t, &repaired.ReviewID, checks[len(checks)-1].ReviewID)
 	saved := loadMetadataRecord(t, cp, agreed.ChangeID)
 	require.False(t, architectOwesCardWork([]storedChangeCard{saved}), "the adopted repair owes no Architect work")
-	next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	next, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 		RevisionNote: "Clarify the receipt request.", Analysis: studioCP1RevisionAnalysis(agreed.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, next.ProposedRevision)
 	assignment, err := cp.GetSkepticAssignment(skeptic)
@@ -680,8 +680,7 @@ func TestChangedStudioExampleReachesBuildThroughReview(t *testing.T) {
 	}
 	_, err = cp.ConfirmIntent(user, confirmation)
 	require.ErrorContains(t, err, "Request a design change")
-	stillOffered, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: first.ChangeID})
-	require.NoError(t, err)
+	stillOffered := mustGetChange(t, cp, user, first.ChangeID)
 	require.Equal(t, first.RequestRevision, stillOffered.RequestRevision)
 	require.Equal(t, first.Examples, stillOffered.Examples)
 
@@ -710,11 +709,11 @@ func TestChangedStudioExampleReachesBuildThroughReview(t *testing.T) {
 	newAnalysis := studioCP1RevisionAnalysis(first.Examples)
 	newAnalysis.Summary = "Record overlapping pings independently."
 	newAnalysis.Examples[0].ExpectedOutcome = expected
-	second, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	second, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision, Prompt: first.Prompt,
 		RevisionNote: newAnalysis.Summary, DesignUpdateID: &edits.UpdateID, StoryRefreshOpID: checked.OpID,
 		Analysis: newAnalysis,
-	})
+	}))
 	require.NoError(t, err)
 	confirmation.RequestRevision, confirmation.Examples = second.RequestRevision, second.Examples
 	_, err = cp.ConfirmIntent(user, confirmation)
@@ -744,11 +743,11 @@ func TestWaivedReviewReceiptSurvivesASecondWaiver(t *testing.T) {
 	step := changed.Flows[0].Steps[0]
 	step.RequiresConfirmation = !step.RequiresConfirmation
 	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("d", 32), "second", changed)
-	updated, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	updated, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 		RevisionNote: "Move the approval check to the alert.", StoryRefreshOpID: &op,
 		Analysis: studioCP1RevisionAnalysis(agreed.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, updated.ProposedRevision)
 	second := updated.ProposedRevision
@@ -805,8 +804,7 @@ func TestWaivedReviewReceiptSurvivesASecondWaiver(t *testing.T) {
 	current, err := reopened.GetSkepticAssignment(skeptic)
 	require.NoError(t, err)
 	require.Equal(t, result.Work, current.Work)
-	stored, err := reopened.GetChange(user, &genhighbay.GetChangePayload{ChangeID: newAgreement.ChangeID})
-	require.NoError(t, err)
+	stored := mustGetChange(t, reopened, user, newAgreement.ChangeID)
 	require.False(t, stored.EarlyAgreementReview.Reported)
 	conflict := *report
 	conflict.Findings = []*genhighbay.ReportedSkepticFinding{{
@@ -966,10 +964,10 @@ var _ = Story("Incident response", func() {
 		t.Helper()
 		analysis := studioCP1RevisionAnalysis(prior.Examples)
 		analysis.Summary = note
-		next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		next, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: prior.ChangeID, RequestRevision: prior.RequestRevision, Prompt: prior.Prompt,
 			RevisionNote: note, StoryRefreshOpID: refreshed, Analysis: analysis,
-		})
+		}))
 		require.NoError(t, err)
 		return next
 	}
@@ -1020,11 +1018,11 @@ func TestReviewOfDeclinedProposalCannotCompleteItsReturn(t *testing.T) {
 		step := changed.Flows[0].Steps[0]
 		step.RequiresConfirmation = !step.RequiresConfirmation
 		op := seedStudioRefreshOp(t, server, studioOwner, strings.Repeat(opDigit, 32), "changed", changed)
-		card, err := server.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		card, err := testchange.OpenedDesignCard(server.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 			RevisionNote: "Move the approval check to the alert.", StoryRefreshOpID: &op,
 			Analysis: studioCP1RevisionAnalysis(agreed.Examples),
-		})
+		}))
 		require.NoError(t, err)
 		require.NotNil(t, card.ProposedRevision)
 		return card.ProposedRevision

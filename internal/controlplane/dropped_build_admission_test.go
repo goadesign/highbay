@@ -9,6 +9,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -89,7 +90,7 @@ func TestDroppedBuildRecoveryKeepsTheEarlierChoice(t *testing.T) {
 			Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 		})
 		require.NoError(t, err)
-		card, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		card, err := confirmStudioFixture(t, cp, user, &genhighbay.ConfirmIntentPayload{
 			ChangeID: changeID, RequestRevision: revision,
 			Answers: map[string]string{}, Examples: examples,
 		})
@@ -114,11 +115,11 @@ func TestDroppedBuildRecoveryKeepsTheEarlierChoice(t *testing.T) {
 
 	writeDraft()
 	fresh := mustRefreshStory(t, cp, guide)
-	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: changeID, RequestRevision: before.RequestRevision,
 		Prompt: before.Prompt, RevisionNote: "Refresh after dropping the build.",
 		StoryRefreshOpID: fresh.OpID, Analysis: studioCP1RevisionAnalysis(before.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 	choose(revised.ProposedRevision.RequestRevision, "Both teams")
@@ -259,7 +260,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 				ExpectedOutcome: example.ExpectedOutcome, VerificationKind: example.VerificationKind,
 			})
 		}
-		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 			RevisionNote:     "Revise the change.",
 			StoryRefreshOpID: op,
@@ -267,7 +268,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 				Summary: card.Summary, QuestionEdits: []*genhighbay.AmbiguityEdit{},
 				Examples: examples, RemovedExampleIds: []string{}, PreservedBehaviors: card.PreservedBehaviors,
 			},
-		})
+		}))
 		require.NoError(t, err)
 		require.NotNil(t, revised.ProposedRevision)
 		return revised
@@ -370,8 +371,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 			want = blocker.Message
 		}
 		assert.ErrorContains(t, err, want)
-		stillWaiting, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-		require.NoError(t, err)
+		stillWaiting := mustGetChange(t, cp, user, card.ChangeID)
 		assert.Equal(t, card.RequestRevision, stillWaiting.RequestRevision)
 		require.NotNil(t, stillWaiting.ProposedRevision)
 		assert.Equal(t, revised.ProposedRevision.RequestRevision, stillWaiting.ProposedRevision.RequestRevision)
@@ -430,8 +430,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	assert.Equal(t, saved.designCommit, recovered.designCommit, "the same agreement still opens its original commit")
 	assert.Equal(t, saved.proposed.designCommit, recovered.designAtRevision(saved.proposed.card.RequestRevision),
 		"the newer evaluated snapshot remains available on its original proposal")
-	beforeCard, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	beforeCard := mustGetChange(t, cp, user, card.ChangeID)
 	assert.Equal(t, card.RequestRevision, beforeCard.RequestRevision)
 	assert.Nil(t, beforeCard.ProposedRevision)
 	before := read(false)
@@ -446,8 +445,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.BuildSetupStateKindReady, started.Progress.Setup.Progress.Kind())
 	assert.Equal(t, card.RequestRevision, started.Build.RequestRevision)
-	afterCard, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	afterCard := mustGetChange(t, cp, user, card.ChangeID)
 	assert.Equal(t, beforeCard.RequestRevision, afterCard.RequestRevision)
 	assert.Equal(t, beforeCard.Examples, afterCard.Examples)
 	assert.Nil(t, afterCard.ProposedRevision)

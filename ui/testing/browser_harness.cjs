@@ -3853,7 +3853,7 @@ async function runWorkingCopyReviewScenario(dt, input) {
   // the request may still arrive, so the confirmation claims nothing, says
   // where to check and leaves only Close, which takes Set aside's focus.
   const unconfirmed = "The change may still go through. Before trying again, check in " + home +
-    " whether this request is in the build or under Set aside.";
+    " whether this request is still in the build.";
   await wait(`${dialogAlert} === ${JSON.stringify(unconfirmed)} && ${dialogButtons} === 'Close' && ${dialogHeading} === 'No confirmation received' &&
     !${dialogChanged} && document.activeElement?.id === 'build-set-aside-close' && location.search === '?view=build' &&
     ${included("Hold refunds for returns")}`,
@@ -6045,6 +6045,9 @@ async function runFirstBriefScenario(dt, input, facts) {
   const reportPromptsKept = async (keeps) => {
     const response = await fetch(input.origin + "/__test/codex-keeps-prompts?keeps=" + keeps, { method: "POST" });
     if (!response.ok) throw new Error("Could not change the options the Codex fixture reports");
+    if ((await until(tab, `Boolean(${checkInstalledAgents}) && !(${checkInstalledAgents}).disabled`)).timed_out) {
+      throw new Error("Models did not finish the current check before it could check again.");
+    }
     await evaluate(tab, `(${checkInstalledAgents}).click(), true`);
   };
   const promptsKept = `${modelsPanel}?.textContent.includes("Setting saved. Codex will still ask for permission.")`;
@@ -7143,6 +7146,16 @@ async function runFirstBriefScenario(dt, input, facts) {
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
+// confirmLiveRestart answers the confirmation a restart of a live managed
+// terminal asks first, choosing the dialog's Restart action.
+async function confirmLiveRestart(tab) {
+  if ((await until(tab, `document.querySelector("#restart-role")?.open === true`)).timed_out) {
+    throw new Error("Restarting a live terminal did not ask first");
+  }
+  await evaluate(tab, `Array.from(document.querySelectorAll("#restart-role button"))
+    .find((button) => button.textContent.trim().startsWith("Restart "))?.click(), true`);
+}
+
 // checkFirstManagedTurnRecovery uses the first request's actual managed
 // launch and restarts it through the workspace before the Architect opens it.
 async function checkFirstManagedTurnRecovery(tab, input) {
@@ -7257,6 +7270,7 @@ async function checkFirstManagedTurnRecovery(tab, input) {
   }
   await captureBriefScreens(tab, input.capture_directory, "first-turn-recovery");
   await evaluate(tab, `(${restart}).click(), true`);
+  await confirmLiveRestart(tab);
   if ((await until(tab, `(${restart}) === undefined && (${needsYou}) === null`)).timed_out) {
     const details = await evaluate(tab, `(${panel})?.innerText`);
     throw new Error("Restart Architect did not clear the recovery notice. " + details);
@@ -7303,6 +7317,7 @@ async function checkManagedLaunchRefusal(tab, input) {
     throw new Error("Models did not offer to restart the running Architect");
   }
   await evaluate(tab, `(${restartInModels}).click(), true`);
+  await confirmLiveRestart(tab);
   if ((await until(tab, `(${startArchitect})?.closest('.model-pending-line')?.querySelector('[role="alert"]')
       ?.textContent.startsWith("Couldn't restart Architect.") && !(${restartInModels})`)).timed_out) {
     const models = await evaluate(tab, `(() => {
@@ -10435,6 +10450,9 @@ async function runTestRepairScenario(dt, input, facts) {
   await captureBriefScreens(tab, input.capture_directory, "repair-underway-saved");
   await setViewport(tab, 1440, 900);
 
+  const editStarted = performance.now();
+  const retained = await postRepairFixture(input, "edit-retained-repair");
+  const editSeconds = (performance.now() - editStarted) / 1000;
   await evaluate(tab, `Array.from(document.querySelectorAll('.repair-card button'))
     .find((button) => button.textContent.trim() === 'Discard repair')?.click()`);
   const discarded = `document.querySelector('main h1')?.textContent === 'Existing tests failed' &&
@@ -10443,13 +10461,11 @@ async function runTestRepairScenario(dt, input, facts) {
   if ((await until(tab, discarded)).timed_out) {
     throw new Error("Discard did not return to the saved request: " + await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
-  await reload(tab);
-  if ((await until(tab, discarded)).timed_out) throw new Error("Reloading lost the discarded repair outcome");
   await captureBriefScreens(tab, input.capture_directory, "repair-discarded-saved");
   await setViewport(tab, 1440, 900);
-  await evaluate(tab, `Array.from(document.querySelectorAll('.adoption-actions button'))
-    .find((button) => button.textContent.trim() === 'Prepare a fix')?.click()`);
-  if ((await until(tab, saved)).timed_out) throw new Error("A new repair did not keep the same saved request");
+  const retentionStarted = performance.now();
+  await checkRetainedRepairInBrowser(tab, input, { retained, savedAddress, fixing, saved });
+  const retentionSeconds = editSeconds + (performance.now() - retentionStarted) / 1000;
 
   // Trigger the real isolated worker credential to edit, commit, and call check_test_repair.
   const workerResp = await fetch(input.origin + "/__test/worker-submit-repair", { method: "POST" });
@@ -10773,10 +10789,86 @@ async function runTestRepairScenario(dt, input, facts) {
     approve_gated: approveGated,
     approved_and_passed: !approvedAndPassed.timed_out,
     candidate_commit: candidateCommit,
+    retention_seconds: retentionSeconds,
+    kept_repair_folder: retained.folder,
+    kept_repair_branch: retained.branch,
     violations,
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// postRepairFixture prepares a Git directory or restarts the real test server.
+// Discard and Reopen go through the browser controls.
+async function postRepairFixture(input, action) {
+  const reply = await fetch(input.origin + "/__test/" + action, { method: "POST" });
+  if (!reply.ok) throw new Error(`${action} failed: ${reply.status} ${await reply.text()}`);
+  return reply.status === 204 ? undefined : reply.json();
+}
+
+// checkRetainedRepairInBrowser reopens the original folder, discards a
+// substituted folder, and verifies the list and the new attempt after restart.
+async function checkRetainedRepairInBrowser(tab, input, { retained, savedAddress, fixing, saved }) {
+  const row = (folder) => `Array.from(document.querySelectorAll('.discarded-repair')).find((row) =>
+    Array.from(row.querySelectorAll('dd code')).some((code) => code.textContent === ${JSON.stringify(folder)}))`;
+  const button = (scope, label) => `Array.from((${scope})?.querySelectorAll('button') ?? [])
+    .find((button) => button.textContent.trim() === ${JSON.stringify(label)})`;
+  const must = async (condition, message) => {
+    if ((await until(tab, condition)).timed_out) {
+      throw new Error(message + ": " + await evaluate(tab, "document.querySelector('main')?.innerText"));
+    }
+  };
+  const press = async (control, message) => {
+    await must(`(${control})?.disabled === false`, message);
+    await evaluate(tab, `(${control}).click()`);
+  };
+  const openWork = async () => {
+    const link = `Array.from(document.querySelectorAll('.repair-discard-notice a'))
+      .find((link) => link.textContent.trim() === 'Discarded repairs')`;
+    await must(`Boolean(${link})`, "Discard did not link to its saved copy");
+    await evaluate(tab, `(${link}).click()`);
+    await must(`document.activeElement?.textContent === 'Discarded repairs'`, "Work did not focus the discarded list");
+  };
+  const rowShows = (copy) => `(${row(copy.folder)})?.textContent.includes(${JSON.stringify(copy.branch)})`;
+
+  await openWork();
+  await must(rowShows(retained), "Work omitted the retained folder or branch");
+  await press(button(row(retained.folder), "Reopen repair"), "The original copy could not reopen");
+  await must(`(${fixing}) && Boolean(document.activeElement?.closest('.repair-card'))`, "Reopen did not focus the restored repair");
+  await postRepairFixture(input, "replace-retained-repair");
+  await press(button("document.querySelector('.repair-card')", "Discard repair"), "The reopened repair could not be discarded again");
+  await openWork();
+  const blocked = `(${rowShows(retained)}) && (${row(retained.folder)})?.textContent.includes('could not verify the original working copy') &&
+    !(${button(row(retained.folder), "Reopen repair")})`;
+  await must(blocked, "Work did not explain why the replacement cannot reopen");
+
+  await navigate(tab, savedAddress);
+  await press(button("document.querySelector('.adoption-actions')", "Prepare a fix"), "The discarded replacement still held the active slot");
+  await must(saved, "A different repair did not start on the saved request");
+  const active = await postRepairFixture(input, "active-repair");
+  if (active.folder === retained.folder || active.branch === retained.branch) throw new Error("Start reused the discarded attempt");
+  await navigate(tab, input.origin + "/views");
+  const sameList = `document.querySelectorAll('.discarded-repair').length === 1 && (${blocked})`;
+  await must(sameList, "Work changed the discarded list after the new repair started");
+
+  await postRepairFixture(input, "restart-retained-repair");
+  const link = await fetch(input.origin + "/__test/link", { method: "POST" });
+  if (!link.ok) throw new Error(`Could not mint the restarted project's browser link: ${link.status}`);
+  const requestStart = tab.requests.length;
+  await evaluate(tab, `location.hash = ${JSON.stringify("link=" + await link.text())}`);
+  const requestPath = (request) => new URL(request.url).pathname;
+  const replayed = (request) => tab.requests.indexOf(request) >= requestStart &&
+    (requestPath(request) === "/project/browser-session" && request.method === "POST" ||
+      requestPath(request) === "/workspace/overview");
+  if (!await settle(tab, replayed, 2) || !tab.requests.slice(requestStart).some((request) =>
+    requestPath(request) === "/workspace/overview" && request.status === 200)) {
+    throw new Error("The browser did not read the discarded copies from the restarted server");
+  }
+  await must(sameList, "Restart changed the discarded list");
+  await navigate(tab, savedAddress);
+  await must(saved, "Restart lost the new repair or saved request");
+  const resumed = await postRepairFixture(input, "active-repair");
+  if (resumed.folder !== active.folder || resumed.branch !== active.branch) throw new Error("Restart changed the active repair");
 }
 
 // captureRepairDiff waits for the sheet's finite transitions at each viewport.
@@ -11426,7 +11518,9 @@ async function runMigrationScenario(dt, input, facts) {
       brief: "Preserve existing orders HTTP service behavior on the Golden Path." }),
   });
   if (!migResp.ok) throw new Error("begin_migration_change failed: " + migResp.status + " " + await migResp.text());
-  const { change_id: migrationChangeID } = await migResp.json();
+  const { request } = await migResp.json();
+  if (request.type !== "opened") throw new Error("The saved migration did not open.");
+  const migrationChangeID = request.value.change_id;
 
   const designingLinkShown = await until(tab, `(() => {
     const card = document.querySelector('.repair-card');

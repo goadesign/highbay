@@ -151,7 +151,10 @@ func TestDerivedMilestonesSkepticAndGuide(t *testing.T) {
 	guide := storedChangeCard{card: card("rev-2"), designUpdates: []savedDesignUpdate{applied("rev-2")}}
 	assert.Equal(t, []milestoneView{{Kind: "design_update_taken", Title: "Design update taken", Status: "done"}},
 		milestoneViews(cp.derivedProgressMilestones(string(CallerGuide), "guide-1", "chg", nil, facts(guide))))
-	guide.designUpdates = []savedDesignUpdate{applied("rev-1")}
+	declined := applied("rev-2")
+	result, _ := declined.Item.Status.AsApplied()
+	result.ProposalOutcome = proposalDeclined
+	guide.designUpdates = []savedDesignUpdate{applied("rev-1"), declined}
 	assert.Empty(t, cp.derivedProgressMilestones(string(CallerGuide), "guide-1", "chg", nil, facts(guide)),
 		"an update applied to an older revision must not show on the latest revision")
 	assert.Empty(t, cp.derivedProgressMilestones(string(CallerGuide), "guide-1", "chg-other", nil, facts(guide)),

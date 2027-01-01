@@ -629,6 +629,18 @@ func (c *ControlPlane) confirm(
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
+	predecessorsReviewed := slices.EqualFunc(
+		decisions.predecessors, p.ReviewedPredecessors,
+		func(saved changeRevision, reviewed *genhighbay.ChangeRevision) bool {
+			return reviewed != nil && saved.ChangeID == reviewed.ChangeID &&
+				saved.RequestRevision == reviewed.RequestRevision
+		},
+	)
+	if decisions.predecessorChanged || !predecessorsReviewed {
+		return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
+			"An earlier request changed after you opened this proposal. Review what changed before agreeing.",
+		))
+	}
 	if p.WaiveReviewID != nil && !p.WaiveSkeptic {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(
 			"waive_review_id requires an explicit waiver. Choose Agree without the Skeptic’s review or omit the review ID.",
@@ -700,6 +712,17 @@ func (c *ControlPlane) confirm(
 		base.dependencyReview = review
 		baseline.recoversDroppedAgreement = keepsPrior
 	}
+	// A proposal can still have this revision after another tab records an
+	// answer. Agree may supply an answer only where none was recorded.
+	if existing.Status != StatusConfirmed && record.answers != nil {
+		for id, saved := range record.answers.answers {
+			if p.Answers[id] != saved {
+				return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
+					"An answer in this proposal changed after you opened it. This proposal wasn’t agreed—review the updated answers before agreeing.",
+				))
+			}
+		}
+	}
 	if err := validateAmbiguityAnswers(existing.Ambiguities, p.Answers); err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}
@@ -712,8 +735,9 @@ func (c *ControlPlane) confirm(
 			"the submitted examples differ from the saved Studio design. Request a design change so the Architect can save the examples in a revision for review, then agree to that revision.",
 		))
 	}
-	// Changed answers or examples produce a new revision; an unchanged
-	// submission returns existing below.
+	// Without an evaluated design, changed answers or examples produce a new
+	// revision. An agreed Studio design keeps its ID even when an earlier
+	// request's choices have since changed, so only a new proposal replaces it.
 	confirmedBy := principal.ID
 	confirmed := &genhighbay.ChangeCard{
 		EarlierAnswerReviews:    []*genhighbay.EarlierAnswerReview{},
@@ -729,7 +753,7 @@ func (c *ControlPlane) confirm(
 		Answers:                 maps.Clone(p.Answers),
 		Examples:                examples,
 		PreservedBehaviors:      slices.Clone(existing.PreservedBehaviors),
-		BasedOn:                 revisionReferences(changeRevisions(existing.BasedOn)),
+		BasedOn:                 revisionReferences(decisions.predecessors),
 		Stories:                 storySummaryItemsOrNil(base.stories),
 		ConfirmedBy:             &confirmedBy,
 	}
@@ -743,12 +767,24 @@ func (c *ControlPlane) confirm(
 			confirmed.SkepticFindings = []*genhighbay.SkepticFinding{}
 		}
 	}
-	confirmedChoices, finalizedChoices := agreementDecisionAnswers(base, decisions)
-	rev, err := record.confirmedRevisionIdentity(
-		confirmed, &base, confirmedChoices, baseline.recoversDroppedAgreement,
-	)
-	if err != nil {
-		return storedChangeCard{}, false, err
+	confirmedChoices, finalizedChoices := agreementDecisionAnswers(base, workflow, decisions)
+	// A new agreement saves only what the person was shown. An agreement already
+	// in force has its choices, and agreeing to it again authorizes nothing new.
+	if existing.Status != StatusConfirmed &&
+		!newAgreementTerms(workflow, decisions, confirmedChoices).reviewed(p.ReviewedChoices, p.ReviewedRemovals) {
+		return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
+			"The choices in this proposal changed after you opened it. This proposal wasn’t agreed—review the updated choices before agreeing.",
+		))
+	}
+	decisionChanges := record.agreementDecisionChanges(base.draftSeq, decisions, confirmedChoices)
+	rev := existing.RequestRevision
+	if workflow == nil || existing.Status != StatusConfirmed {
+		rev, err = record.confirmedRevisionIdentity(
+			confirmed, &base, confirmedChoices, decisionChanges, baseline.recoversDroppedAgreement,
+		)
+		if err != nil {
+			return storedChangeCard{}, false, err
+		}
 	}
 	for _, choice := range confirmedChoices {
 		if _, finalized := finalizedChoices[choice.DecisionKey]; finalized {
@@ -823,43 +859,27 @@ func (c *ControlPlane) confirm(
 	if base.systemEval != nil || len(record.revisionOrder) > 0 {
 		revOrder = recordRevisionOrder(record.revisionOrder, rev)
 	}
-	// Adopting empties the proposal slot; promotion follows verification.
-	saved := storedChangeCard{
-		architectureRepairs:  record.architectureRepairs,
-		card:                 confirmed,
-		owner:                record.owner,
-		store:                c.cards,
-		designCommit:         base.designCommit,
-		designDeps:           maps.Clone(base.designDeps),
-		dependencyReview:     base.dependencyReview,
-		stories:              cloneStorySummaries(base.stories),
-		architecture:         base.architecture,
-		architectureDigest:   base.architectureDigest,
-		systemEval:           base.systemEval,
-		evaluation:           base.evaluation,
-		madeFrom:             base.madeFrom,
-		baselineCommit:       base.baselineCommit,
-		baselineDesignCommit: base.baselineDesignCommit,
-		baselineEval:         base.baselineEval,
-		baselineEvaluation:   base.baselineEvaluation,
-		architectureReview:   base.architectureReview,
-		skepticStatus:        effectiveSkepticStatus,
-		skepticPass:          base.skepticPass,
-		earlyAgreementReview: earlyAgreementReview,
-		waivedReviewHistory:  record.waivedReviewHistory,
-		skepticFindings:      cloneSkepticFindings(base.skepticFindings),
-		decisionAnswers:      confirmedChoices,
-		pendingOptionChecks:  maps.Clone(base.pendingOptionChecks),
-		verifiedTransitions:  slices.Clone(base.verifiedTransitions),
-		revisionTargets:      revTargets,
-		revisionOrder:        revOrder,
-		draftSeq:             base.draftSeq,
-		diagramLayouts:       cloneRawMessageMap(record.diagramLayouts),
-		agreedLayoutJSON:     layoutJSON,
-		designUpdates:        record.designUpdates,
-		designHistory:        record.designHistory,
-		editableDocuments:    record.editableDocuments,
+	if err := record.settleDecisions(); err != nil {
+		return storedChangeCard{}, false, err
 	}
+	agreed := base
+	agreed.card = confirmed
+	agreed.skepticStatus = effectiveSkepticStatus
+	agreed.skepticFindings = cloneSkepticFindings(base.skepticFindings)
+	agreed.decisionAnswers = confirmedChoices
+	agreed.decisionChanges = decisionChanges
+	agreed.agreedLayoutJSON = layoutJSON
+	// Agreeing empties the proposal slot and ends what belonged to it. Promotion
+	// follows verification.
+	saved := record
+	saved.setRevisionInForce(agreed)
+	saved.earlyAgreementReview = earlyAgreementReview
+	saved.revisionTargets = revTargets
+	saved.revisionOrder = revOrder
+	saved.proposed = nil
+	saved.answers = nil
+	saved.deferredProposalRevision = ""
+	saved.deferredSkepticFindings = nil
 	priorAgreement := record.revisionInForce()
 	prior := record.earlyAgreementReview
 	if prior.ProposalRevision != "" && (prior.ReviewID != earlyAgreementReview.ReviewID || rev != record.agreedRevision()) {
@@ -874,6 +894,7 @@ func (c *ControlPlane) confirm(
 	if adopting {
 		saved.rememberDesign(*record.proposed)
 	}
+	saved.recordProposalOutcome(proposalAgreed)
 	if err := c.cards.save(saved); err != nil {
 		return storedChangeCard{}, false, err
 	}
@@ -885,7 +906,7 @@ func (c *ControlPlane) confirm(
 // here. The caller sets those choices' final evidence revision once it knows
 // the agreement's identity.
 func agreementDecisionAnswers(
-	base storedRevision, decisions revisionDecisionAssessment,
+	base storedRevision, workflow *evaluationWorkflow, decisions revisionDecisionAssessment,
 ) ([]*genhighbay.DecisionAnswerState, map[string]struct{}) {
 	confirmed := cloneDecisionAnswers(base.decisionAnswers)
 	finalized := make(map[string]struct{})
@@ -906,13 +927,25 @@ func agreementDecisionAnswers(
 			authorize(carry.DecisionKey, option)
 		}
 	}
-	if base.systemEval != nil {
-		for _, decision := range base.systemEval.Decisions {
+	if workflow != nil {
+		for _, decision := range workflow.Decisions {
 			if decision == nil || decisions.carried[decision.Key] != nil {
 				continue
 			}
 			if option := decisions.appliedInDraft(decision); option != nil {
 				authorize(decision.Key, option)
+				continue
+			}
+			// An earlier draft or agreement of this change can hold the answer
+			// the design still uses. Saving it here makes the agreement's ID
+			// cover it. Earlier requests keep their own answers.
+			standing := decisions.standing[decision.Key]
+			previous, settled := standing.AsSettledInPredecessor()
+			own := standing.Kind() == genhighbay.DecisionStandingKindRecordedHere ||
+				settled && previous.Source.ChangeID == base.card.ChangeID
+			if own && findRecordedDecisionAnswer(confirmed, decision.Key) == nil {
+				answer := *decisions.answers[decision.Key]
+				confirmed = upsertDecisionAnswer(confirmed, &answer)
 			}
 		}
 	}

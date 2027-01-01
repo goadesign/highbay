@@ -4369,6 +4369,205 @@ func (u *DesignEvidenceSelection) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// DesignOpening holds exactly one of its branch values.
+type DesignOpening struct {
+	kind      DesignOpeningKind
+	opened    *OpenedDesignTransport
+	cardOnly  *UnopenedDesignTransport
+	savedOnly *UnopenedCardTransport
+}
+
+// DesignOpeningKind records which DesignOpening branch is selected.
+type DesignOpeningKind string
+
+const (
+	// DesignOpeningKindOpened identifies the opened branch.
+	DesignOpeningKindOpened DesignOpeningKind = "opened"
+	// DesignOpeningKindCardOnly identifies the card_only branch.
+	DesignOpeningKindCardOnly DesignOpeningKind = "card_only"
+	// DesignOpeningKindSavedOnly identifies the saved_only branch.
+	DesignOpeningKindSavedOnly DesignOpeningKind = "saved_only"
+)
+
+// Kind returns the selected branch.
+func (u DesignOpening) Kind() DesignOpeningKind {
+	return u.kind
+}
+
+// NewDesignOpeningOpened constructs DesignOpening with the opened branch set.
+func NewDesignOpeningOpened(v *OpenedDesignTransport) DesignOpening {
+	return DesignOpening{
+		kind:   DesignOpeningKindOpened,
+		opened: v,
+	}
+}
+
+// AsOpened returns the value when the opened branch is selected.
+func (u DesignOpening) AsOpened() (_ *OpenedDesignTransport, ok bool) {
+	if u.kind != DesignOpeningKindOpened {
+		return
+	}
+	return u.opened, true
+}
+
+// SetOpened selects the opened branch and stores v.
+func (u *DesignOpening) SetOpened(v *OpenedDesignTransport) {
+	*u = DesignOpening{
+		kind:   DesignOpeningKindOpened,
+		opened: v,
+	}
+}
+
+// NewDesignOpeningCardOnly constructs DesignOpening with the card_only branch set.
+func NewDesignOpeningCardOnly(v *UnopenedDesignTransport) DesignOpening {
+	return DesignOpening{
+		kind:     DesignOpeningKindCardOnly,
+		cardOnly: v,
+	}
+}
+
+// AsCardOnly returns the value when the card_only branch is selected.
+func (u DesignOpening) AsCardOnly() (_ *UnopenedDesignTransport, ok bool) {
+	if u.kind != DesignOpeningKindCardOnly {
+		return
+	}
+	return u.cardOnly, true
+}
+
+// SetCardOnly selects the card_only branch and stores v.
+func (u *DesignOpening) SetCardOnly(v *UnopenedDesignTransport) {
+	*u = DesignOpening{
+		kind:     DesignOpeningKindCardOnly,
+		cardOnly: v,
+	}
+}
+
+// NewDesignOpeningSavedOnly constructs DesignOpening with the saved_only branch set.
+func NewDesignOpeningSavedOnly(v *UnopenedCardTransport) DesignOpening {
+	return DesignOpening{
+		kind:      DesignOpeningKindSavedOnly,
+		savedOnly: v,
+	}
+}
+
+// AsSavedOnly returns the value when the saved_only branch is selected.
+func (u DesignOpening) AsSavedOnly() (_ *UnopenedCardTransport, ok bool) {
+	if u.kind != DesignOpeningKindSavedOnly {
+		return
+	}
+	return u.savedOnly, true
+}
+
+// SetSavedOnly selects the saved_only branch and stores v.
+func (u *DesignOpening) SetSavedOnly(v *UnopenedCardTransport) {
+	*u = DesignOpening{
+		kind:      DesignOpeningKindSavedOnly,
+		savedOnly: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DesignOpening) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DesignOpening) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(DesignOpeningKindOpened),
+			string(DesignOpeningKindCardOnly),
+			string(DesignOpeningKindSavedOnly),
+		})
+	case DesignOpeningKindOpened:
+		if u.opened == nil {
+			return nil, goa.MissingFieldError("value", "DesignOpening")
+		}
+		return u.opened, nil
+	case DesignOpeningKindCardOnly:
+		if u.cardOnly == nil {
+			return nil, goa.MissingFieldError("value", "DesignOpening")
+		}
+		return u.cardOnly, nil
+	case DesignOpeningKindSavedOnly:
+		if u.savedOnly == nil {
+			return nil, goa.MissingFieldError("value", "DesignOpening")
+		}
+		return u.savedOnly, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(DesignOpeningKindOpened),
+			string(DesignOpeningKindCardOnly),
+			string(DesignOpeningKindSavedOnly),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u DesignOpening) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *DesignOpening) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "DesignOpening")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(DesignOpeningKindOpened):
+		var v *OpenedDesignTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOpened(v)
+	case string(DesignOpeningKindCardOnly):
+		var v *UnopenedDesignTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCardOnly(v)
+	case string(DesignOpeningKindSavedOnly):
+		var v *UnopenedCardTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSavedOnly(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "DesignOpening")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(DesignOpeningKindOpened),
+			string(DesignOpeningKindCardOnly),
+			string(DesignOpeningKindSavedOnly),
+		})
+	}
+	return nil
+}
+
 // DesignTextSource holds exactly one of its branch values.
 type DesignTextSource struct {
 	kind     DesignTextSourceKind
@@ -6277,6 +6476,7 @@ type LiveTargetLifecycle struct {
 	running             *RunningLiveTargetTransport
 	notConfirmedStopped *LiveTargetNotConfirmedStoppedTransport
 	ended               *LiveTargetEndedTransport
+	startFailed         *LiveTargetStartFailureTransport
 }
 
 // LiveTargetLifecycleKind records which LiveTargetLifecycle branch is selected.
@@ -6293,6 +6493,8 @@ const (
 	LiveTargetLifecycleKindNotConfirmedStopped LiveTargetLifecycleKind = "not_confirmed_stopped"
 	// LiveTargetLifecycleKindEnded identifies the ended branch.
 	LiveTargetLifecycleKindEnded LiveTargetLifecycleKind = "ended"
+	// LiveTargetLifecycleKindStartFailed identifies the start_failed branch.
+	LiveTargetLifecycleKindStartFailed LiveTargetLifecycleKind = "start_failed"
 )
 
 // Kind returns the selected branch.
@@ -6420,6 +6622,30 @@ func (u *LiveTargetLifecycle) SetEnded(v *LiveTargetEndedTransport) {
 	}
 }
 
+// NewLiveTargetLifecycleStartFailed constructs LiveTargetLifecycle with the start_failed branch set.
+func NewLiveTargetLifecycleStartFailed(v *LiveTargetStartFailureTransport) LiveTargetLifecycle {
+	return LiveTargetLifecycle{
+		kind:        LiveTargetLifecycleKindStartFailed,
+		startFailed: v,
+	}
+}
+
+// AsStartFailed returns the value when the start_failed branch is selected.
+func (u LiveTargetLifecycle) AsStartFailed() (_ *LiveTargetStartFailureTransport, ok bool) {
+	if u.kind != LiveTargetLifecycleKindStartFailed {
+		return
+	}
+	return u.startFailed, true
+}
+
+// SetStartFailed selects the start_failed branch and stores v.
+func (u *LiveTargetLifecycle) SetStartFailed(v *LiveTargetStartFailureTransport) {
+	*u = LiveTargetLifecycle{
+		kind:        LiveTargetLifecycleKindStartFailed,
+		startFailed: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u LiveTargetLifecycle) Validate() error {
 	_, err := u.Value()
@@ -6437,6 +6663,7 @@ func (u LiveTargetLifecycle) Value() (any, error) {
 			string(LiveTargetLifecycleKindRunning),
 			string(LiveTargetLifecycleKindNotConfirmedStopped),
 			string(LiveTargetLifecycleKindEnded),
+			string(LiveTargetLifecycleKindStartFailed),
 		})
 	case LiveTargetLifecycleKindNone:
 		if u.none == nil {
@@ -6463,6 +6690,11 @@ func (u LiveTargetLifecycle) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "LiveTargetLifecycle")
 		}
 		return u.ended, nil
+	case LiveTargetLifecycleKindStartFailed:
+		if u.startFailed == nil {
+			return nil, goa.MissingFieldError("value", "LiveTargetLifecycle")
+		}
+		return u.startFailed, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(LiveTargetLifecycleKindNone),
@@ -6470,6 +6702,7 @@ func (u LiveTargetLifecycle) Value() (any, error) {
 			string(LiveTargetLifecycleKindRunning),
 			string(LiveTargetLifecycleKindNotConfirmedStopped),
 			string(LiveTargetLifecycleKindEnded),
+			string(LiveTargetLifecycleKindStartFailed),
 		})
 	}
 }
@@ -6559,6 +6792,12 @@ func (u *LiveTargetLifecycle) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetEnded(v)
+	case string(LiveTargetLifecycleKindStartFailed):
+		var v *LiveTargetStartFailureTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStartFailed(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("state", "LiveTargetLifecycle")
@@ -6569,6 +6808,7 @@ func (u *LiveTargetLifecycle) UnmarshalJSON(data []byte) error {
 			string(LiveTargetLifecycleKindRunning),
 			string(LiveTargetLifecycleKindNotConfirmedStopped),
 			string(LiveTargetLifecycleKindEnded),
+			string(LiveTargetLifecycleKindStartFailed),
 		})
 	}
 	return nil
@@ -9075,6 +9315,164 @@ func (u *RepositoryFindingFiles) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(RepositoryFindingFilesKindNone),
 			string(RepositoryFindingFilesKindListed),
+		})
+	}
+	return nil
+}
+
+// RequestOpening holds exactly one of its branch values.
+type RequestOpening struct {
+	kind      RequestOpeningKind
+	opened    *ArchitectBriefTransport
+	savedOnly *UnopenedBriefTransport
+}
+
+// RequestOpeningKind records which RequestOpening branch is selected.
+type RequestOpeningKind string
+
+const (
+	// RequestOpeningKindOpened identifies the opened branch.
+	RequestOpeningKindOpened RequestOpeningKind = "opened"
+	// RequestOpeningKindSavedOnly identifies the saved_only branch.
+	RequestOpeningKindSavedOnly RequestOpeningKind = "saved_only"
+)
+
+// Kind returns the selected branch.
+func (u RequestOpening) Kind() RequestOpeningKind {
+	return u.kind
+}
+
+// NewRequestOpeningOpened constructs RequestOpening with the opened branch set.
+func NewRequestOpeningOpened(v *ArchitectBriefTransport) RequestOpening {
+	return RequestOpening{
+		kind:   RequestOpeningKindOpened,
+		opened: v,
+	}
+}
+
+// AsOpened returns the value when the opened branch is selected.
+func (u RequestOpening) AsOpened() (_ *ArchitectBriefTransport, ok bool) {
+	if u.kind != RequestOpeningKindOpened {
+		return
+	}
+	return u.opened, true
+}
+
+// SetOpened selects the opened branch and stores v.
+func (u *RequestOpening) SetOpened(v *ArchitectBriefTransport) {
+	*u = RequestOpening{
+		kind:   RequestOpeningKindOpened,
+		opened: v,
+	}
+}
+
+// NewRequestOpeningSavedOnly constructs RequestOpening with the saved_only branch set.
+func NewRequestOpeningSavedOnly(v *UnopenedBriefTransport) RequestOpening {
+	return RequestOpening{
+		kind:      RequestOpeningKindSavedOnly,
+		savedOnly: v,
+	}
+}
+
+// AsSavedOnly returns the value when the saved_only branch is selected.
+func (u RequestOpening) AsSavedOnly() (_ *UnopenedBriefTransport, ok bool) {
+	if u.kind != RequestOpeningKindSavedOnly {
+		return
+	}
+	return u.savedOnly, true
+}
+
+// SetSavedOnly selects the saved_only branch and stores v.
+func (u *RequestOpening) SetSavedOnly(v *UnopenedBriefTransport) {
+	*u = RequestOpening{
+		kind:      RequestOpeningKindSavedOnly,
+		savedOnly: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u RequestOpening) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u RequestOpening) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(RequestOpeningKindOpened),
+			string(RequestOpeningKindSavedOnly),
+		})
+	case RequestOpeningKindOpened:
+		if u.opened == nil {
+			return nil, goa.MissingFieldError("value", "RequestOpening")
+		}
+		return u.opened, nil
+	case RequestOpeningKindSavedOnly:
+		if u.savedOnly == nil {
+			return nil, goa.MissingFieldError("value", "RequestOpening")
+		}
+		return u.savedOnly, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(RequestOpeningKindOpened),
+			string(RequestOpeningKindSavedOnly),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u RequestOpening) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *RequestOpening) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "RequestOpening")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(RequestOpeningKindOpened):
+		var v *ArchitectBriefTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOpened(v)
+	case string(RequestOpeningKindSavedOnly):
+		var v *UnopenedBriefTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSavedOnly(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "RequestOpening")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(RequestOpeningKindOpened),
+			string(RequestOpeningKindSavedOnly),
 		})
 	}
 	return nil

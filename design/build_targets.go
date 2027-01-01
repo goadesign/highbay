@@ -669,7 +669,7 @@ func buildTargetMethods() {
 	})
 
 	Method("set_aside_change", func() {
-		Description("Keep the agreement and take it out of build work. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.")
+		Description("Take the agreement out of build work. Highbay keeps a request's current agreement set aside so it can be restored. An older agreement only leaves the build, and the newer one stays where the person left it. Highbay checks that it still waits or belongs to the target the person saw. Dependent designs return to the Architect for reconciliation. Setting aside the last agreement ends the build and keeps its working copies and commits.")
 		Payload(func() {
 			Attribute("agreement", BuildAgreement, "Exact agreement the owner decided to set aside.")
 			OneOf("from", "Where the owner saw the agreement before setting it aside.", func() {
@@ -704,7 +704,7 @@ func buildTargetMethods() {
 		Description("Return an agreement that was set aside to the waiting designs. Success confirms that the exact agreement was restored. The Architect checks it with earlier changes before it becomes eligible to enter a build.")
 		Payload(BuildAgreement)
 		Error("not_found", ErrorResult, "The agreement could not be found.")
-		Error("conflict", ErrorResult, "The named agreement is no longer set aside.")
+		Error("conflict", ErrorResult, "The named agreement is no longer set aside, or a newer agreement replaced it.")
 		HTTP(func() {
 			POST("/build/set-aside/restore")
 			Response(StatusNoContent)

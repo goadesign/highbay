@@ -7,6 +7,42 @@ import (
 	. "goa.design/goa/v3/dsl"
 )
 
+// OpenedDesign pairs the Change Card with the overview of the saved proposal.
+var OpenedDesign = Type("OpenedDesign", func() {
+	Description("The Change Card and the design Highbay just saved. When a proposal waits beside an agreed revision, the overview describes the waiting proposal.")
+	Attribute("card", ChangeCard, "The Change Card, including any waiting proposal.")
+	Attribute("overview", DesignOverview, "The saved proposal's overview as returned by get_studio_snapshot.")
+	Required("card", "overview")
+})
+
+// UnopenedDesign identifies the saved design even if its overview could not be read.
+var UnopenedDesign = Type("UnopenedDesign", func() {
+	Description("Highbay saved the design but could not open its overview. Use get_studio_snapshot to open it without saving again.")
+	Attribute("card", ChangeCard, "The Change Card, including any waiting proposal.")
+	Attribute("get_studio_snapshot", ChangeRevision, "Arguments to call get_studio_snapshot for the saved proposal's overview.")
+	Required("card", "get_studio_snapshot")
+})
+
+// UnopenedCard identifies the saved revision when Highbay cannot return the card.
+var UnopenedCard = Type("UnopenedCard", func() {
+	Description("Highbay saved the revision but could not open the Change Card. Use get_change to read the current card without saving again.")
+	Attribute("request_revision", String, "The request_revision Highbay saved.")
+	Attribute("get_change", GetChangePayload, "Arguments to call get_change without saving again.")
+	Required("request_revision", "get_change")
+})
+
+// SavedDesign distinguishes a successful save from each possible read afterward.
+var SavedDesign = Type("SavedDesign", func() {
+	Description("The saved proposal and the evidence Highbay could open for the Architect.")
+	OneOf("design", "What Highbay could open after saving the proposal.", func() {
+		TypeName("DesignOpening")
+		Attribute("opened", OpenedDesign, "The Change Card and the saved design's overview.")
+		Attribute("card_only", UnopenedDesign, "The card and the call to open the saved design.")
+		Attribute("saved_only", UnopenedCard, "The saved revision and the call to open the card.")
+	})
+	Required("design")
+})
+
 // VerificationRunSummary identifies a saved verification run and its observed outcome.
 var VerificationRunSummary = Type("VerificationRunSummary", func() {
 	Description("A Checkpoint 4 verification run with its observed state, without its report.")
@@ -16,8 +52,25 @@ var VerificationRunSummary = Type("VerificationRunSummary", func() {
 	})
 	Attribute("inputs_current", Boolean, "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.")
 	Attribute("accepted_at", String, "When the server accepted the verification run.", func() { Format(FormatDateTime) })
+	Attribute("get_verification", GetVerificationPayload, "Arguments to call get_verification for this run. Present only if the run failed or did not finish and the agent can inspect it.")
 	Extend(verificationProgressFields)
 	Required("run_id", "state", "inputs_current", "accepted_at")
+})
+
+// ChangeVerification reports the newest run or a failure to read its history.
+var ChangeVerification = Type("ChangeVerification", func() {
+	Description("The most recently accepted verification for one change.")
+	Attribute("latest_verification", VerificationRunSummary, "The latest run, absent if none was started or the latest run could not be read.")
+	Attribute("verification_unreadable", Boolean, "True when Highbay cannot read the verification history or the build records needed to check the latest run's inputs. An older run cannot replace it.")
+	Required("verification_unreadable")
+})
+
+// ChangeDetail gives agents the same verification evidence as the change list.
+var ChangeDetail = Type("ChangeDetail", func() {
+	Description("The current Change Card and, for coding agents, its verification history summary.")
+	Attribute("card", ChangeCard, "The Change Card, including any waiting proposal.")
+	Attribute("verification", ChangeVerification, "For coding agents, the most recently accepted run and whether its inputs are still current.")
+	Required("card")
 })
 
 // ChangeSummary summarizes one saved Change Card for finding work.
@@ -29,15 +82,14 @@ var ChangeSummary = Type("ChangeSummary", func() {
 		Enum("needs_confirmation", "confirmed")
 	})
 	Attribute("request_revision", String, "Current request_revision of the Change Card.")
-	Attribute("latest_verification", VerificationRunSummary, "The Change Card's most recently accepted verification run; absent when none was started, and absent while verification_unreadable is true.")
-	Attribute("verification_unreadable", Boolean, "True when Highbay cannot read this Change Card's latest verification or its verification history, so latest_verification is absent. Start verification again for this change to provide fresh evidence. False when the newest run reads normally or no run was started.")
+	Extend(ChangeVerification)
 	Attribute("last_merge", MergedChange, "The latest landing Highbay recorded for this change, if one exists. It may name an earlier request_revision. get_build reports the open build's own result.")
 	Attribute("proposed_revision", String, "request_revision of the revision the guide proposed beside this confirmed change, while it waits for the user to adopt or decline it; absent otherwise. status and request_revision describe the revision in force.")
 	Attribute("drawing_refresh", PendingDrawingRefresh, "For the Architect, the work to refresh this proposal after the owner continued from its drawing review. Absent when the refresh cannot proceed on the checked-out commit or its revised proposal has been saved.")
 	Attribute("saved_at", String, "When the Change Card was last saved. It is not part of request_revision.", func() {
 		Format(FormatDateTime)
 	})
-	Required("change_id", "summary", "status", "request_revision", "verification_unreadable", "saved_at")
+	Required("change_id", "summary", "status", "request_revision", "saved_at")
 })
 
 // PendingDrawingRefresh names the authorized project commit for a feature refresh.
@@ -76,6 +128,7 @@ var ChangeListVersion = Type("ChangeListVersion", func() {
 // waiting read. The waiting read is HTTP-only: only the views page uses it.
 func changeListMethods() {
 	adoptionMethods()
+	discardedRepairMethods()
 	Method("get_workspace", func() {
 		Description("Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.")
 		Result(WorkspaceOverview)

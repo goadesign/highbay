@@ -82,6 +82,7 @@ var _ = Story("Live Incident Response", func() {
 			When("agent_triages")
 			InArea("autonomous_mitigation")
 			ByAgent("incident-commander")
+			UsesTool("commander-mitigations.execute_canary_rollback")
 			RequiresConfirmation()
 			Calls("commander", "confirm_mitigation")
 			Publishes("incident_events", "mitigation.completed")
@@ -134,7 +135,8 @@ A flow is made of steps. The Studio's Flows view labels them **Trigger**,
 | `After(keys...)`, `When(key)` | The steps that must come first. `When` also names the step a Reaction responds to. These links make the flow's causal order. |
 | `Branch(label, fn)` | An alternative path, such as a rejection, whose first steps follow a trunk step with `After` or `When`. |
 | `AsOutcome()` | Marks a `Happens` or `Reaction` step as an observable end of its flow or branch. |
-| `InArea`, `Calls`, `Publishes`, `Dispatches`, `Processes`, `RequiresConfirmation` | Where the step's rules live, and the service operation, Pulse stream topic or worker-pool job it uses. The design evaluator resolves these keys against the contracts and the C4 model. |
+| `InArea`, `Calls`, `Publishes`, `Dispatches`, `Processes` | Where the step's rules live, and the service operation, Pulse stream topic or worker-pool job it uses. The design evaluator resolves these keys against the contracts and the C4 model. |
+| `ByAgent`, `UsesTool`, `RequiresConfirmation` | The agent performing the step and the exact tool IDs it calls. If a tool asks for approval, put it on its own step and mark the step with `RequiresConfirmation()`. |
 | `Example(key, title, fn)` with `Input`, `StepValue`, `Expect`, `Kind` | A concrete case. `Kind` is `deterministic` (the default) or `model_judged`. |
 | `Decision(key, prompt, fn)` with `Option`, `DraftOption`, `ArchitectView`, `AddressesFinding` | An open choice. Each `Option` declares its structural changes, such as `AddsContainer` or `AddsCall`, or `NoStructuralChange()`. A `DraftOption` is an idea not yet modeled and declares no structural change. `AddressesFinding` links the Decision to a Skeptic review note. |
 
@@ -177,9 +179,9 @@ valid, and no keyword rule refuses one.
 A system's design imports the language, so its `go.mod` must require the
 Story module.
 
-A new system's Story, `design/stories/story.go`, declares no flow yet, so
-its test module requires no Story test; its one scenario, `starts_and_listens`,
-checks that the service starts. The worked example's Story declares the
+A new system's Story, `design/stories/story.go`, starts empty. The first
+draft adds the test module, and a finished flow gives the Tester a scenario
+to implement. The worked example's Story declares the
 finished flow `prices-cookie` (scenario `prices_cookie`), and its test module adds the scenarios
 `prices_tea` and `unknown_item`.
 

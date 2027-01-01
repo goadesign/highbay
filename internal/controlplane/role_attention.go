@@ -53,8 +53,8 @@ func roleSuppressed(role *genhighbay.TeamRoleState, ctx roleAttentionContext) bo
 //
 // Explicit terminal prompts ("auth", "permission", "question") always surface
 // on GetWorkspace and ProjectStatus unless suppressed—even for a finished
-// worker (assignment == "no_work"), such as a Builder the owner asked to start
-// a live target on Try it live. BuildTargetProgress.WorkerBlockers intentionally
+// worker (assignment == "no_work"), such as a Builder the owner asked to try
+// something in the running app on Try it live. BuildTargetProgress.WorkerBlockers intentionally
 // excludes no_work workers because the open build is no longer waiting on them.
 //
 // An unspecified blocked terminal ("unknown") surfaces for the Architect

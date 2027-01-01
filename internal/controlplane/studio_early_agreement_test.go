@@ -20,6 +20,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestConfirmIntentRequiresAnExplicitReviewWaiver verifies both waiver fields
@@ -133,10 +134,10 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 
 	revised := studioCP1RevisionAnalysis(agreed.Examples)
 	revised.Summary = "Describe the approval and rollback in one step."
-	newer, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	newer, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 		RevisionNote: revised.Summary, Analysis: revised,
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, newer.ProposedRevision)
 	require.NotEqual(t, proposal.RequestRevision, newer.ProposedRevision.RequestRevision)
@@ -170,8 +171,7 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, after, verdict(), "declining the replacement preserves this verdict")
-	read, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	read := mustGetChange(t, cp, user, agreed.ChangeID)
 	assert.Equal(t, agreed.RequestRevision, read.RequestRevision)
 	assert.Equal(t, savedFindings, read.SkepticFindings)
 	studio, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
@@ -184,10 +184,10 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 	_, noWork := replayed.Work.AsNoWork()
 	assert.True(t, noWork, "declining the successor ends its separate review")
 	assert.Equal(t, after, verdict())
-	replacement, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	replacement, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 		RevisionNote: revised.Summary, Analysis: revised,
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, replacement.ProposedRevision)
 	require.Len(t, replacement.ProposedRevision.SkepticFindings, 1)
@@ -239,15 +239,10 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	cp.assignmentWait = time.Second
 	placed, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
-	assert.Equal(t, []*genhighbay.BuildAgreement{aside}, placed.SetAsideAgreements)
+	assert.Empty(t, placed.SetAsideAgreements, "the replacement ends the older agreement's place under Set aside")
 	assignment, err = cp.GetSkepticAssignment(skeptic)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.SkepticWorkKindNoWork, assignment.Work.Kind())
-	err = cp.RestoreSetAsideChange(user, aside)
-	require.NoError(t, err)
-	restored, err := cp.GetWorkspace(user)
-	require.NoError(t, err)
-	assert.Empty(t, restored.SetAsideAgreements)
 
 	// The late report describes the old flow. The replacement can carry it
 	// for the Architect to investigate, while the waiver stays with the old Build.
@@ -269,8 +264,7 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	different.Findings = []*genhighbay.ReportedSkepticFinding{}
 	_, err = cp.SubmitDesignReview(skeptic, &different)
 	assertRefused(t, err, "conflict")
-	current, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: replacement.ChangeID})
-	require.NoError(t, err)
+	current := mustGetChange(t, cp, user, replacement.ChangeID)
 	assert.Equal(t, replacement.RequestRevision, current.RequestRevision)
 	assert.Nil(t, current.EarlyAgreementReview)
 	require.Len(t, current.SkepticFindings, 1)
@@ -517,10 +511,10 @@ func replaceWaivedAgreementFixture(
 	op := seedStudioRefreshOp(t, cp, owner, strings.Repeat("b", 32), "dispatch", design)
 	analysis := studioCP1RevisionAnalysis(agreed.Examples)
 	analysis.Summary = "Check approvals again immediately before dispatch."
-	next, err := cp.ReviseChange(asCaller(owner, CallerGuide), &genhighbay.ReviseChangePayload{
+	next, err := testchange.OpenedDesignCard(cp.ReviseChange(asCaller(owner, CallerGuide), &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 		StoryRefreshOpID: &op, RevisionNote: analysis.Summary, Analysis: analysis,
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, next.ProposedRevision)
 	_, err = submitDesignReviewFixture(t, cp, asCaller(owner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{
@@ -547,10 +541,10 @@ func TestEarlyAgreementEmptyReviewReportsCompletion(t *testing.T) {
 	skeptic := asCaller(studioOwner, CallerSkeptic)
 	analysis := studioCP1RevisionAnalysis(agreed.Examples)
 	analysis.Summary = proposal.Summary
-	newer, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	newer, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 		RevisionNote: "Keep the same design.", Analysis: analysis,
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, newer.ProposedRevision)
 	require.Equal(t, proposal.RequestRevision, newer.ProposedRevision.RequestRevision)
@@ -602,8 +596,7 @@ func TestSkepticCompletesWaivedReviewBeforeReplacement(t *testing.T) {
 	require.Len(t, work.Unread, 1)
 	assert.Equal(t, "skeptic", work.Unread[0].Role)
 
-	current, err := cp.GetChange(skeptic, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	current := mustGetChange(t, cp, skeptic, agreed.ChangeID)
 	require.Nil(t, current.ProposedRevision)
 	early := current.EarlyAgreementReview
 	require.NotNil(t, early)
@@ -662,10 +655,10 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 	target := revisedDesign.Areas[1]
 	target.Description = new("The mitigation service queues and dispatches approved rollbacks.")
 	revisedOp := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("b", 32), "approval", revisedDesign)
-	second, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	second, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision, Prompt: first.Prompt,
 		StoryRefreshOpID: &revisedOp, RevisionNote: revised.Summary, Analysis: revised,
-	})
+	}))
 	require.NoError(t, err)
 	require.NotEqual(t, first.RequestRevision, second.RequestRevision)
 	report := &genhighbay.SubmitDesignReviewPayload{
@@ -692,18 +685,17 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 	require.NoError(t, err)
 	_, delayedNoWork := delayed.Work.AsNoWork()
 	assert.True(t, delayedNoWork, "a recheck requires a proposal")
-	current, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
-	require.NoError(t, err)
+	current := mustGetChange(t, cp, user, agreed.ChangeID)
 	assert.Nil(t, current.EarlyAgreementReview)
 	require.Len(t, current.SkepticFindings, 1)
 	finding := current.SkepticFindings[0]
 	assert.True(t, finding.StaleTarget)
 	assert.Equal(t, first.RequestRevision, finding.ReviewedRevision)
 
-	next, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	next, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
 		RevisionNote: "Consider the earlier question about queued rollback.", Analysis: revised,
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, next.ProposedRevision)
 	require.Len(t, next.ProposedRevision.SkepticFindings, 1)
