@@ -221,7 +221,7 @@ installer checked, even if another install replaces the installed path
 meanwhile.
 
 When the project server is running, the command waits for it to report the
-approved version. The browser's **Update & Restart** button also targets
+approved version. The browser's **Update and restart** button also targets
 the displayed release. The page waits for the restarted server and offers
 **Reload** when new assets are ready. You can finish editing before reloading.
 
@@ -244,32 +244,33 @@ once. Agents that Highbay started are not affected.
 
 #### Project state across updates
 
-Updating from v0.5.0 or later keeps the project's saved work: its changes,
-builds and working copies. Project state saved before v0.5.0, such as by
-v0.4.0, is not upgraded: use separate project state for this version, and
-keep the earlier executable with its own project state to finish work there.
-This version may still open older state and show a record with its evidence,
-but that is not a supported upgrade, and recovery actions added since are not
-offered for such records. For example, a failure to prepare the Tester's
-tests saved before v0.5.0 shows its reason without **Prepare tests again**.
+Your Git repository is not tied to one Highbay build, and Highbay can adopt an
+existing repository in any current build. Saved Highbay project state—changes,
+builds, and working copies—is designed for the current version only before
+Highbay 1.0: updating does not convert prior-format records, and another build
+(newer or earlier) may be unable to read state saved by a different build.
+Finish work you want to keep before updating, or wait to update until active
+changes are complete.
 
-One such record needs care. Suppose you agreed to a newer version of a change
-before v0.5.0, and then merge the earlier version with v0.5.0 or later. That
-merge writes none of the positions saved on the change with
+When a newer build still opens a record saved by an earlier build, recovery
+actions added since may not be offered for that record. For example, a failure
+to prepare the Tester's tests saved before v0.5.0 shows its reason without
+**Prepare tests again**.
+
+One earlier layout record needs care. Suppose you agreed to a newer version of
+a change on an earlier build, and then merge the earlier version on a newer
+build. That merge writes none of the positions saved on the change with
 [`save_diagram_layout`](#save_diagram_layout), because the older record doesn't
 tell them apart from the project's own. The project's `diagram/layout.json`
-stays as it is. Before you change versions, keep the earlier executable with
-its project state, and note which boxes and routes you want to keep. After the
-merge, arrange those again in **Current design** and choose **Save layout**.
-Don't copy the agreed drawing over the project's file: it also holds older
-positions of diagrams you may have arranged since.
+stays as it is. Before you change versions, note which boxes and routes you
+want to keep. After the merge, arrange those again in **Current design** and
+choose **Save layout**. Don't copy the agreed drawing over the project's file:
+it also holds older positions of diagrams you may have arranged since.
 
-Keep project state with the Highbay build that wrote it if that build saved
-finalized Studio choices before agreement IDs included them. This version
-requires the choices and the saved ID to match when it opens an agreement.
-Use separate project state for this version with that repository. For rollback,
-keep the earlier executable and its project state together. An earlier build
-cannot open agreements saved by this version with choice-bound IDs.
+Keep separate project state if an earlier build saved finalized Studio choices
+before agreement IDs included them: this version requires the choices and the
+saved ID to match when it opens an agreement, and an earlier build cannot open
+agreements saved by this version with choice-bound IDs.
 
 If an earlier build wrote generated files to the wrong folder because the
 project folder name contains a literal backslash, end that build before
@@ -1522,8 +1523,8 @@ installs that release (through Homebrew or a SHA-256-verified release
 archive), refreshes the companions and global MCP registrations, and
 restarts the server in place, keeping the browser session and the model
 settings it holds. It returns `status` (`restarting`, or `up_to_date` when
-the server already runs that version) and `version`. The workspace's **Update &
-Restart** and [`highbay update`](#highbay-update) use them.
+the server already runs that version) and `version`. The workspace's **Update
+and restart** and [`highbay update`](#highbay-update) use them.
 
 | Refusal | When |
 | --- | --- |
@@ -3654,9 +3655,10 @@ message. If the review already finished, confirm normally. The associated build
 verdict reports the waiver, whether the Skeptic has reported, and any late
 observations. The Architect can address late findings in the next proposal.
 
-After updating an existing project, Highbay starts a new review for a waiting
-proposal whose earlier records cannot establish coverage of its current design.
-An existing Agreement and its findings remain available.
+When Highbay can read an existing project's saved records after an update, it
+starts a new review for a waiting proposal whose earlier records cannot
+establish coverage of its current design; readable existing Agreements and
+their findings remain available.
 
 If Highbay knows the Skeptic could not start or stopped before submitting, the owner can [retry the proposal’s review](#retry_design_review).
 
@@ -3980,7 +3982,10 @@ The owner sends `proceed` or `stop` with the same `request_revision` to
 `POST /changes/{change_id}/design-updates/{update_id}/resolve`. Proceed uses
 the reviewed files to start the Architect's work. Stop ends the update and
 keeps the current proposal. A replaced review or repeated decision returns
-`conflict`. If History shows an older incomplete review, stop it and request
+`conflict`. When an overlap cannot be reviewed—because a file is not valid UTF-8 text,
+a newer proposal overtook the review, or the overlapping files changed before
+the Architect applied the update—History offers Stop only so you can keep the
+current proposal, resolve any unreadable file bytes if reported, and request
 the change again. The saved edit or refresh instructions remain in History.
 
 #### `list_proposal_import_files`

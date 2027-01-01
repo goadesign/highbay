@@ -45322,7 +45322,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
     }
   });
 
-  await t.test("overlap review bounds 16-file undo lists in place and keeps legacy conflict_unavailable Stop-only with saved text", async () => {
+  await t.test("overlap review bounds 16-file undo lists in place and keeps unreadable conflict_unavailable Stop-only with saved text", async () => {
     const h = setupOverlapHarness(async (_op, payload) => ({ ok: true, result: overlapDetail(payload.path) }));
     try {
       const manyFiles = Array.from({ length: 16 }, (_, idx) => ({
@@ -45347,7 +45347,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       });
 
       await h.render({
-        update_id: "upd-legacy-doc", source: "document", accepted_at: "2026-12-31T20:06:00Z",
+        update_id: "upd-unreadable-doc", source: "document", accepted_at: "2026-12-31T20:06:00Z",
         base: { from: { kind: "revision", request_revision: rev1 } },
         input: { kind: "document_edit", path: "docs/design/notes.md", markdown: "# Saved words\n" },
         status: {
@@ -45356,12 +45356,13 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
             kind: "conflict_unavailable",
             request_revision: rev1,
             path: "docs/design/notes.md",
-            reason: "This overlap was recorded before Highbay reviewed all overlapping files together.",
+            reason: "Highbay couldn’t read this overlap as text. Stop the update and reconcile the file before requesting the update again.",
           },
         },
       });
       assert.equal(h.document.querySelector(".dp h2")?.textContent, "Conflict review unavailable");
       assert.match(h.document.body.textContent, /docs\/design\/notes\.md/);
+      assert.match(h.document.body.textContent, /couldn’t read this overlap as text/);
       assert.equal(h.btn("Use this starting file"), undefined);
       assert.equal(h.btn("Apply merged file"), undefined);
       assert.equal(h.btn("Cancel update"), undefined);
@@ -45369,7 +45370,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       await h.React.act(async () => { h.btn("Read saved text").click(); });
       assert.match(h.document.body.textContent, /# Saved words/);
       await h.React.act(async () => { h.btn("Stop edit").click(); });
-      assert.deepEqual(h.resolved, [{ id: "upd-legacy-doc", rev: rev1, choice: "stop" }]);
+      assert.deepEqual(h.resolved, [{ id: "upd-unreadable-doc", rev: rev1, choice: "stop" }]);
     } finally {
       await h.cleanup();
     }

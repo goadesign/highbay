@@ -286,7 +286,9 @@ See [Prerequisites and install options](docs/REFERENCE.md#prerequisites) for det
 
 ### Update Highbay
 
-Run `highbay update` (or click **Update & Restart** in the workspace banner when a new release is available) to update in place while keeping your browser session and agent terminals running; use `highbay update -check` to check without installing, or `npx @goadesign/highbay@latest` for npm installs. See [`highbay update`](docs/REFERENCE.md#highbay-update).
+Before Highbay 1.0, another build may be unable to read work saved by an earlier build—finish work you want to keep or wait to update (see [Project state across updates](docs/REFERENCE.md#project-state-across-updates)).
+
+Run `highbay update` (or select **Update and restart** in the workspace banner when a new release is available) to update in place while keeping your browser session and agent terminals running; use `highbay update -check` to check without installing, or `npx @goadesign/highbay@latest` for npm installs. See [`highbay update`](docs/REFERENCE.md#highbay-update).
 
 ### Existing repositories & server commands
 

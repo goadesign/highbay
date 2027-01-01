@@ -755,12 +755,12 @@ that committed design into the later request's proposal. If files in the committ
 project overlap with the current proposal, choose **Review conflicting files**
 (from the proposal or **History**) to inspect every overlapping file, its
 changes from the current proposal, and its exact starting file before choosing
-whether to proceed or stop the refresh and keep the current proposal. Proceeding uses the committed project on conflicting
-lines and does not automatically preserve both behaviors; to keep behaviors from
-both, use **Request a change** on the new proposal if anything from your current
-proposal is missing, or stop the refresh to keep the current proposal and
-coordinate in **Project channel**. Review the new proposal before agreeing
-again.
+whether to continue or stop the refresh and keep the current proposal.
+Continuing uses the committed project on conflicting lines and does not
+automatically preserve both behaviors; check the new proposal for both changes
+and select **Request a change** if anything from your current proposal is
+missing, or stop the refresh to keep the current proposal. Review the new
+proposal before agreeing again.
 
 If Highbay marks the review **Review incomplete**, open the proposal
 from **Needs you** or **Work**. **Overview** shows how to connect the
