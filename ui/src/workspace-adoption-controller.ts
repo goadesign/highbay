@@ -11,8 +11,8 @@ import {
   checkedSourceRead, reviewReadFailure, type CheckedFileSourceRead, type RepairDiffState, type RepairFileState,
 } from "./domain/test-repair";
 import type { ServiceFilesSource } from "./features/build/build-model";
-import type { Failure, Outcome } from "./transport";
 import type { WorkspaceAddress } from "./domain/journey";
+import { replyUnconfirmed, type Failure, type Outcome } from "./transport";
 import type {
   BaselineTestFailure, GetLegacyCleanupFileSourceRequest,
   GetTestRepairFileRequest, LegacyCleanup, Operations, TesterCheckRecovery, TestRepair, WorkspaceAdoption,
@@ -58,7 +58,7 @@ export function workspaceAfterDiscard(
 
 // ActionState is one Discover action group's step waiting for its reply, or
 // the error its last failed reply left.
-type ActionState<Step> = { pending: Step | null; error: string | null };
+type ActionState<Step> = { pending: Step | null; error: string | null; warning?: string };
 
 function actionState<Step>(): ActionState<Step> {
   return { pending: null, error: null };
@@ -216,13 +216,14 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     step: NonNullable<(typeof state)[Group]["pending"]>,
     request: () => Promise<Outcome<Result>>,
     accept: (result: Result) => string,
-    settle: (failure: Failure, reread: boolean) => string | null = (failure) => failure.message,
+    settle: (failure: Failure, reread: boolean | "outdated") => string | { warning: string } | null = (failure) => failure.message,
   ) {
     const action: ActionState<typeof step> = state[group];
     if (action.pending !== null || !host.canAct()) return;
     if (group === "baseline") checks.beginAction();
     action.pending = step;
     action.error = null;
+    action.warning = undefined;
     const visit = host.visit();
     host.render();
     const result = await request();
@@ -236,27 +237,43 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     const reread = await host.rereadAfterAction();
     if (state[group] !== action) return;
     action.pending = null;
-    if (!result.ok) action.error = settle(result, reread !== false);
+    if (!result.ok) {
+      const feedback = settle(result, reread);
+      if (typeof feedback === "string") action.error = feedback;
+      else action.warning = feedback?.warning;
+    }
     host.render();
     return result;
   }
 
   function runBaseline(commit: string) {
+    const before = host.getAdoption()?.baseline?.op_id;
     return runAction("baseline", "start", () => host.request("run_baseline_check", { commit }),
-      () => "Baseline check started.");
+      () => "Baseline check started.", (failure, reread) => baselineStartReply(failure, reread === true, before, commit));
   }
 
   // Rerun the check the owner saw, using the same in-flight guard and refresh as the first run.
   function rerunBaseline(opID: string) {
     if (checks.checkChangeFor(opID)?.pending === "retry_cleanup") return;
+    const before = host.getAdoption()?.baseline;
     return runAction("baseline", "start", () => host.request("rerun_baseline_check", { op_id: opID }),
-      () => "Baseline check started.");
+      () => "Baseline check started.", (failure, reread) =>
+        baselineStartReply(failure, reread === true, opID, before?.op_id === opID ? before.commit : undefined));
+  }
+
+  // A different operation for this commit is evidence the check has started.
+  function baselineStartReply(failure: Failure, reread: boolean, before: string | undefined, commit: string | undefined) {
+    if (!replyUnconfirmed(failure)) return failure.message;
+    const saved = reread ? host.getAdoption()?.baseline : undefined;
+    if (saved !== undefined && saved.commit === commit && saved.op_id !== before) return null;
+    return { warning: "Highbay didn’t get a reply. The baseline check may already have started." };
   }
 
   // A fresh check and cleanup retry both act on the displayed baseline.
   function retryBaselineCleanup(opID: string) {
     if (state.baseline.pending !== null) return;
     state.baseline.error = null;
+    state.baseline.warning = undefined;
     return checks.retryCleanup(opID);
   }
 
@@ -762,10 +779,16 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     }), (repair) => {
       clearCandidateReview("repair", repairID);
       return repair.reason.type === "failed_baseline" ? "Baseline test repair merged." : "Update applied.";
-    }, (failure) => {
+    }, (failure, reread) => {
       const { repair } = host.getCheckedReviews();
-      return repair?.repair_id === repairID && repair.candidate?.commit === candidateCommit &&
-        repair.candidate.candidate_check.op_id === checkOpID && repair.message === failure.message ? null : failure.message;
+      const sameCandidate = reread === true && repair?.repair_id === repairID && repair.candidate?.commit === candidateCommit &&
+        repair.candidate.candidate_check.op_id === checkOpID;
+      if (sameCandidate && (repair.state === "merging" || repair.state === "merged")) {
+        clearCandidateReview("repair", repairID);
+        return null;
+      }
+      if (sameCandidate && repair.message === failure.message) return null;
+      return replyUnconfirmed(failure) ? { warning: "Highbay didn’t get a reply. The repair may already be applying." } : failure.message;
     });
     await readEvidence(result);
   }
@@ -797,7 +820,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   function continueMigration(changeID: string, commit: string) {
     return runAction("migration", "continue",
       () => host.request("continue_repository_design", { change_id: changeID, commit }),
-      () => "The Architect was notified.", continueError);
+      () => "The Architect was notified.", (failure, reread) => continueError(failure, reread !== false));
   }
 
   function startLegacyCleanup(migrationChangeID: string) {
@@ -817,10 +840,16 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     }), () => {
       clearCandidateReview("cleanup", cleanupID);
       return "Legacy cleanup applied.";
-    }, (failure) => {
+    }, (failure, reread) => {
       const { cleanup } = host.getCheckedReviews();
-      return cleanup?.cleanup_id === cleanupID && cleanup.candidate?.commit === candidateCommit &&
-        cleanup.candidate.module_check.op_id === checkOpID && cleanup.message === failure.message ? null : failure.message;
+      const sameCandidate = reread === true && cleanup?.cleanup_id === cleanupID && cleanup.candidate?.commit === candidateCommit &&
+        cleanup.candidate.module_check.op_id === checkOpID;
+      if (sameCandidate && (cleanup.state === "merging" || cleanup.state === "merged")) {
+        clearCandidateReview("cleanup", cleanupID);
+        return null;
+      }
+      if (sameCandidate && cleanup.message === failure.message) return null;
+      return replyUnconfirmed(failure) ? { warning: "Highbay didn’t get a reply. The cleanup may already be applying." } : failure.message;
     });
     await readEvidence(result);
   }

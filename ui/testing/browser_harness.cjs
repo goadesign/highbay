@@ -12056,20 +12056,43 @@ async function runObligationsScenario(dt, input, facts) {
     if (target.answer_label) {
       await setViewport(tab, 1440, 900);
       await evaluate(tab, `document.querySelector(".decision-stepper")?.scrollIntoView()`);
+      const route = `/changes/${target.change_id}/decisions/answers`;
+      const replyPattern = { urlPattern: input.origin + route, requestStage: "Response" };
+      const submissions = () => tab.requests.filter(({ url, method }) =>
+        method === "POST" && url !== undefined && new URL(url).pathname === route).length;
+      const priorSubmissions = submissions();
+      await dt.send("Fetch.enable", { patterns: [replyPattern] }, tab.sessionId);
+      const savedReply = dt.waitForEvent(({ method, sessionId }) =>
+        method === "Fetch.requestPaused" && sessionId === tab.sessionId, "the obligation answer's saved reply");
       const clicked = await evaluate(tab, `(() => {
         const button = [...document.querySelectorAll(".decision-stepper button")]
           .find((candidate) => candidate.textContent.trim() === ${JSON.stringify(target.answer_label)});
         if (!button) return false;
+        button.focus();
         button.click();
         return true;
       })()`);
       if (!clicked) throw new Error("obligations answer button not found: " + target.answer_label);
+      const { params: reply } = await savedReply;
+      if (reply.responseStatusCode !== 200) throw new Error("Highbay did not save the obligation answer");
+      await dt.send("Fetch.failRequest", { requestId: reply.requestId, errorReason: "ConnectionReset" }, tab.sessionId);
+      await dt.send("Fetch.disable", {}, tab.sessionId);
+      const recovery = `[...document.querySelectorAll('[data-obligation-answer] button')]
+        .find((button) => button.textContent.trim() === 'Check saved answer')`;
+      if ((await until(tab, `Boolean((${recovery}) && document.activeElement === (${recovery}))`)).timed_out) {
+        throw new Error("the obligation with the lost reply did not focus its own saved-answer check");
+      }
+      if (input.capture_directory) {
+        await captureBriefScreens(tab, input.capture_directory, "obligations-" + target.name + "-lost-reply", null);
+      }
+      await evaluate(tab, `(${recovery}).click(), true`);
       // The step unmounts once the saved receipt replaces it; waiting on the
       // rows themselves (not the button label, which the receipt also shows)
       // is the settled state.
       const settledWait = await until(tab, `document.querySelector(".answer-receipt") !== null &&
         document.querySelectorAll(".decision-stepper .ui-question-box").length === 0`);
       if (settledWait.timed_out) throw new Error("obligations step did not settle after answering: " + target.answer_label);
+      if (submissions() !== priorSubmissions + 1) throw new Error("checking the saved obligation resubmitted the answer");
       const settled = await evaluate(tab, `(() => {
         const text = document.querySelector(".decision-stepper")?.textContent ?? "";
         return {

@@ -13,7 +13,7 @@ import { canStartRoleSession, describeRoleError, formatSenderName } from "../../
 import type { TeamMessage, TeamRoleState } from "../../types";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
 import {
-  Button, Icon, LinkButton, Popover, ProjectChannelAudience, RoleAvatar, Select, Textarea, WorkspaceReloadContext,
+  Button, Icon, LinkButton, MessageReplyUnconfirmed, Popover, ProjectChannelAudience, RoleAvatar, Select, Textarea, WorkspaceReloadContext,
   WorkspaceWriteButton, isBehindDialog, renderMessageMarkdown, type SelectOption,
 } from "../../ui";
 
@@ -203,6 +203,7 @@ export interface QuickMessagePopoverProps {
   busy: boolean;
   actionAvailability: WorkspaceActionAvailability;
   error: string | null;
+  sendUnconfirmed?: boolean;
   tracker?: MessageDeliveryTracker;
   offline?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
@@ -212,6 +213,7 @@ export interface QuickMessagePopoverProps {
   onRecipient: (recipient: ChannelRecipientTarget) => void;
   onSend: () => void;
   onOpenChannel: () => void;
+  onRecoverInChannel?: (opener: HTMLButtonElement) => void;
   startRole?: DeliveryStartAction;
 }
 
@@ -294,6 +296,7 @@ export function QuickMessagePopover({
   busy,
   actionAvailability,
   error,
+  sendUnconfirmed = false,
   tracker,
   offline = false,
   serviceTitles,
@@ -303,6 +306,7 @@ export function QuickMessagePopover({
   onRecipient,
   onSend,
   onOpenChannel,
+  onRecoverInChannel,
   startRole,
 }: QuickMessagePopoverProps) {
   const audienceID = useId();
@@ -432,14 +436,15 @@ export function QuickMessagePopover({
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing || event.key !== "Enter" || event.shiftKey) return;
             event.preventDefault();
-            if (canSend) onSend();
+            if (canSend && !sendUnconfirmed) onSend();
           }}
         />
         {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
+        {sendUnconfirmed && !busy ? <MessageReplyUnconfirmed action="open-channel" onAction={onRecoverInChannel ?? onOpenChannel} /> : null}
         <div className="quick-message-foot">
-          <span id={shortcutID} className="quick-message-hint">Enter to send · Shift+Enter for a new line · Esc to close</span>
-          <Button variant="primary" type="submit" disabled={!canSend}>
-            {busy ? "Sending…" : "Send"}
+          <span id={shortcutID} className="quick-message-hint">{sendUnconfirmed ? "Esc to close" : "Enter to send · Shift+Enter for a new line · Esc to close"}</span>
+          <Button variant={sendUnconfirmed ? "secondary" : "primary"} type="submit" disabled={!canSend}>
+            {busy ? "Sending…" : sendUnconfirmed ? "Send again" : "Send"}
           </Button>
         </div>
       </form>
