@@ -466,6 +466,19 @@ remove the question or ask the Architect to restore your earlier choice.
 **Agree and build** also agrees each earlier proposal the design builds on,
 in order, when they are all ready. Otherwise the agreement lists what it waits
 for and links to the current version of any earlier request that changed.
+The Agreement panel and the last step of the Walk show the answers and choices
+you are accepting and the earlier choices you are ending. If another tab saves
+a different answer while you read, review that answer before agreeing. If a
+choice or an earlier request changes, check the updated proposal before agreeing.
+When several requests are ready together, Highbay saves them in the order
+shown. If it stops partway, it links to the agreements it saved and names
+where to continue. If all agreements saved but the build did not start,
+retry the build from the saved agreement without agreeing again.
+
+An agreement keeps the choices and removals you reviewed. If you change a
+choice from email to text and later choose email again, Highbay shows the new
+choice on proposals that rely on it. Your earlier agreement keeps the choice
+you made there.
 When Highbay offers **Review earlier requests**, open it to see
 the exact revisions in order, including any additional request the new design
 needs. Add any instructions and select **Request updated proposal**. If an

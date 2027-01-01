@@ -277,7 +277,8 @@ func TestDraftKeepsTheAgreementItWasMadeOn(t *testing.T) {
 				f.revise("without")
 				request := &genhighbay.ConfirmIntentPayload{
 					ChangeID: base.ChangeID, RequestRevision: f.latest(),
-					Answers: map[string]string{}, Examples: f.card.Examples, WaiveSkeptic: true,
+					ReviewedPredecessors: f.card.ProposedRevision.BasedOn,
+					Answers:              map[string]string{}, Examples: f.card.Examples, WaiveSkeptic: true,
 				}
 				again, err := confirmStudioFixture(t, f.cp, f.user, request)
 				require.NoError(t, err)
@@ -290,7 +291,8 @@ func TestDraftKeepsTheAgreementItWasMadeOn(t *testing.T) {
 				require.ErrorContains(t, err, "request_revision mismatch")
 				_, err = f.cp.ConfirmIntent(f.user, &genhighbay.ConfirmIntentPayload{
 					ChangeID: base.ChangeID, RequestRevision: again.RequestRevision,
-					Answers: map[string]string{}, Examples: again.Examples,
+					ReviewedPredecessors: again.BasedOn,
+					Answers:              map[string]string{}, Examples: again.Examples,
 				})
 				require.NoError(t, err)
 				assert.Equal(t, before, entries(), "after the same agreement is sent again")
@@ -427,8 +429,8 @@ func TestRepeatedDraftLeavesAgreementsAlone(t *testing.T) {
 
 // TestConfirmingAnAgreementAgainKeepsIt confirms an agreed design a second time
 // after the earlier request it was proposed on agreed to another design. The
-// choice the agreement dropped no longer applies, but the agreement keeps its
-// ID. Drafts declined before and after still open, also after a restart.
+// Agreement still records the choice it dropped and keeps its ID. Drafts
+// declined before and after still open, also after a restart.
 func TestConfirmingAnAgreementAgainKeepsIt(t *testing.T) {
 	t.Parallel()
 	f := newDeclinedAnswersFixture(t)
@@ -444,7 +446,9 @@ func TestConfirmingAnAgreementAgainKeepsIt(t *testing.T) {
 
 	f.earlier, f.card = waiting, dependent
 	f.saveAppliedRemoval()
-	require.NoError(t, f.agree())
+	reviewed := f.terms()
+	require.Len(t, reviewed.removals, 1)
+	require.NoError(t, confirmReviewedDependency(f, earlier))
 	agreed := f.card
 	record := loadMetadataRecord(t, f.cp, agreed.ChangeID)
 	require.Len(t, record.decisionChanges, 1)
@@ -459,7 +463,10 @@ func TestConfirmingAnAgreementAgainKeepsIt(t *testing.T) {
 	f.earlier = waiting
 	again, err := f.cp.ConfirmIntent(f.user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
-		Answers: map[string]string{}, Examples: agreed.Examples,
+		ReviewedPredecessors: agreed.BasedOn,
+		ReviewedChoices:      reviewed.choices,
+		ReviewedRemovals:     reviewed.removals,
+		Answers:              map[string]string{}, Examples: agreed.Examples,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, agreed.RequestRevision, again.RequestRevision)
@@ -632,10 +639,28 @@ func TestRepeatedAgreementCoversOtherChoices(t *testing.T) {
 			repeat := f.card
 			assert.Equal(t, test.sameID, first.RequestRevision == repeat.RequestRevision)
 			record := loadMetadataRecord(t, f.cp, repeat.ChangeID)
+			var effects []savedDecisionChange
+			for _, change := range record.decisionChanges {
+				if change.Ended != nil || change.OwnCommitment != "" {
+					effects = append(effects, change)
+				}
+			}
 			if test.sameID {
-				assert.Empty(t, record.decisionChanges)
+				assert.Empty(t, effects)
 			} else {
-				assert.Equal(t, []savedDecisionChange{test.want}, record.decisionChanges)
+				require.Len(t, effects, 1)
+				effect := effects[0]
+				assert.Equal(t, test.want.DecisionKey, effect.DecisionKey)
+				assert.Equal(t, test.want.Ended, effect.Ended)
+				assert.Equal(t, test.want.OwnCommitment, effect.OwnCommitment)
+				if effect.OwnCommitment != "" {
+					previous, found, err := record.revisionMetadataAt(second.RequestRevision)
+					require.NoError(t, err)
+					require.True(t, found)
+					authorization := decisionChangeFor(previous.decisionChanges, effect.DecisionKey)
+					assert.Equal(t, authorization.AuthorizedDraft, effect.AuthorizedDraft)
+					assert.Equal(t, authorization.authorizationSource(previous.card), effect.authorizationSource(record.card))
+				}
 				assert.NotEqual(t, wantFirst, shown(repeat))
 			}
 			wantThird := shown(repeat)
@@ -652,7 +677,7 @@ func TestRepeatedAgreementCoversOtherChoices(t *testing.T) {
 					basis, err := f.cp.readDecisionBasis(agreedOwner, []changeRevision{
 						{ChangeID: another.ChangeID, RequestRevision: another.RequestRevision},
 						{ChangeID: first.ChangeID, RequestRevision: dropped},
-					}, true)
+					}, refreshDecisionBasis)
 					f.cp.mu.Unlock()
 					require.NoError(t, err)
 					require.NotNil(t, basis.choices[declinedNewKey].choice, when)
@@ -937,6 +962,159 @@ func (f *declinedAnswersFixture) decisionsShown(version string) string {
 	return shown.String()
 }
 
+// TestRestoredAgreementKeepsEarlierChoiceRemovals verifies that promises a
+// person agreed to end stay ended in Studio and the Builder after the earlier
+// request authorizes the same promise again.
+func TestRestoredAgreementKeepsEarlierChoiceRemovals(t *testing.T) {
+	for _, test := range []struct {
+		name, restoredDesign string
+		unfinished           bool
+	}{
+		{name: "first design and omitted Decision", restoredDesign: "first"},
+		{name: "carried choice on an unfinished Flow", restoredDesign: "carried", unfinished: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f := newDeclinedAnswersFixture(t)
+			key := declinedNewKey
+			decision := f.decisions[key]
+			decision.Options = append(decision.Options,
+				decisionOption("Text the summary", "Text the summary when the incident closes."))
+			f.proposeChange("chg-earlier", "first", key)
+			f.answer(key, 0)
+			require.NoError(t, f.agree())
+			original := f.card
+			f.revise("carried", key)
+			require.NoError(t, f.agree())
+			carried := f.card
+			require.Equal(t, f.choicesInherited(original), f.choicesInherited(carried))
+
+			f.earlier = carried
+			f.proposeChange("chg-declined", "keeps the earlier choice", key)
+			require.NoError(t, f.agree())
+			f.revise("declines a proposed removal")
+			f.saveAppliedRemoval()
+			declined := f.latest()
+			beforeDecline := f.decisionsShown(declined)
+			require.NotContains(t, beforeDecline, key)
+			f.decline()
+			declinedChange := f.card
+
+			f.proposeChange("chg-dependent", "leaves out the earlier choice", declinedAgreedKey)
+			f.answer(declinedAgreedKey, 0)
+			f.saveAppliedRemoval()
+			if test.unfinished {
+				later := *decision
+				later.FlowKey = declinedLaterFlow
+				f.decisions[key] = &later
+				f.revise("removes the choice on an unfinished Flow", declinedAgreedKey, key)
+			}
+			require.NoError(t, f.agree())
+			dependent := f.card
+			f.decisions[key] = decision
+
+			builderCommitments := func() int {
+				t.Helper()
+				f.cp.mu.RLock()
+				defer f.cp.mu.RUnlock()
+				items, err := f.cp.builderAgreements(heldBuild{
+					record: storedChangeCard{owner: agreedOwner},
+					file: buildFile{Targets: []publishedBuildTarget{{
+						buildTarget: buildTarget{Agreements: []buildAgreement{{
+							ChangeID: dependent.ChangeID, RequestRevision: dependent.RequestRevision,
+						}}},
+					}}},
+				}, "intake")
+				require.NoError(t, err)
+				require.Len(t, items, 1)
+				for _, commitment := range items[0].Commitments {
+					assert.NotEqual(t, key, commitment.DecisionKey)
+				}
+				return len(items[0].Commitments) + items[0].OtherCommitments
+			}
+			beforeAgreement := f.decisionsShown(dependent.RequestRevision)
+			require.Equal(t, 1, builderCommitments(), "the Builder receives the agreement's own choice")
+
+			f.earlier, f.card = nil, carried
+			f.revise("first", key)
+			require.NoError(t, f.agree())
+			assert.Equal(t, original.RequestRevision, f.card.RequestRevision,
+				"restoring the same design while Email still stands retains the Agreement")
+			f.revise("text", key)
+			f.answer(key, 1)
+			require.NoError(t, f.agree())
+			f.revise("without the Decision")
+			f.revise(test.restoredDesign, key)
+			f.answer(key, 0)
+			require.NoError(t, f.agree())
+			fresh := f.card
+			assert.NotEqual(t, original.RequestRevision, fresh.RequestRevision)
+			assert.NotEqual(t, carried.RequestRevision, fresh.RequestRevision)
+			assert.Contains(t, f.choicesInherited(fresh), fresh.RequestRevision)
+			f.restart()
+
+			f.card = declinedChange
+			assert.Equal(t, beforeDecline, f.decisionsShown(declined))
+			f.card = dependent
+			assert.Equal(t, beforeAgreement, f.decisionsShown(dependent.RequestRevision))
+			assert.Equal(t, 1, builderCommitments(), "the removed choice does not become a Builder commitment")
+
+			f.earlier = fresh
+			f.proposeChange("chg-fresh", "proposes removing the fresh choice", declinedAgreedKey)
+			snapshot := readDecisionSnapshot(t, f.cp, f.user, f.card.ChangeID, f.latest())
+			require.Len(t, snapshot.DecisionRemovals, 1)
+			assert.Equal(t, fresh.RequestRevision, snapshot.DecisionRemovals[0].Previous.Source.RequestRevision)
+
+			record := loadMetadataRecord(t, f.cp, fresh.ChangeID)
+			old := original
+			if test.restoredDesign == "carried" {
+				old = carried
+			}
+			compatible, err := sameDesignCommitments(record, old.RequestRevision, fresh.RequestRevision, StatusConfirmed)
+			require.NoError(t, err)
+			assert.False(t, compatible, "a Build cannot substitute the newly authorized choice")
+
+			if test.unfinished {
+				damaged := record
+				damaged.decisionChanges = slices.Clone(record.decisionChanges)
+				require.Len(t, damaged.decisionChanges, 1)
+				damaged.decisionChanges[0].AuthorizedDraft--
+				saveMetadataRecord(t, f.cp, damaged)
+				_, err = f.cp.GetChange(f.user, &genhighbay.GetChangePayload{ChangeID: fresh.ChangeID})
+				assert.ErrorContains(t, err, "does not match its request_revision")
+
+				damaged.decisionChanges[0] = record.decisionChanges[0]
+				damaged.decisionChanges[0].AuthorizationRevision = original.RequestRevision
+				card, base := *record.card, record.revisionInForce()
+				card.RequestRevision, err = record.confirmedRevisionIdentity(
+					&card, &base, record.decisionAnswers, damaged.decisionChanges, false,
+				)
+				require.NoError(t, err)
+				damaged.card = &card
+				saveMetadataRecord(t, f.cp, damaged)
+				_, err = f.cp.GetChange(f.user, &genhighbay.GetChangePayload{ChangeID: fresh.ChangeID})
+				assert.ErrorContains(t, err, "names an invalid source")
+
+				damaged = record
+				damaged.designHistory = maps.Clone(record.designHistory)
+				archived := damaged.designHistory[carried.RequestRevision]
+				require.NotNil(t, archived.Revision)
+				file := *archived.Revision
+				file.DecisionChanges = slices.Clone(file.DecisionChanges)
+				require.Len(t, file.DecisionChanges, 1)
+				require.Equal(t, original.RequestRevision, file.DecisionChanges[0].AuthorizationRevision)
+				file.DecisionChanges[0].AuthorizationRevision = ""
+				archived.Revision = &file
+				damaged.designHistory[carried.RequestRevision] = archived
+				saveMetadataRecord(t, f.cp, damaged)
+				_, err = f.cp.GetStudioSnapshot(f.user, &genhighbay.GetStudioSnapshotPayload{
+					ChangeID: &dependent.ChangeID, RequestRevision: &dependent.RequestRevision,
+				})
+				assert.ErrorContains(t, err, "does not match its request_revision")
+			}
+		})
+	}
+}
+
 // choicesInherited lists what a request built on these agreements starts from.
 func (f *declinedAnswersFixture) choicesInherited(agreements ...*genhighbay.ChangeCard) string {
 	f.t.Helper()
@@ -946,7 +1124,7 @@ func (f *declinedAnswersFixture) choicesInherited(agreements ...*genhighbay.Chan
 	}
 	f.cp.mu.Lock()
 	defer f.cp.mu.Unlock()
-	basis, err := f.cp.readDecisionBasis(agreedOwner, refs, false)
+	basis, err := f.cp.readDecisionBasis(agreedOwner, refs, agreedDecisionBasis)
 	require.NoError(f.t, err)
 	var choices strings.Builder
 	for _, key := range slices.Sorted(maps.Keys(basis.choices)) {

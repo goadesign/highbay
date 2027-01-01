@@ -252,6 +252,11 @@ Highbay 1.0: updating does not convert prior-format records, and another build
 Finish work you want to keep before updating, or wait to update until active
 changes are complete.
 
+A build that binds the earlier requests used by each Agreement cannot open
+Agreements saved by an earlier build if they depend on another request. The
+earlier build cannot open those Agreements after the new build saves them
+either. Before switching builds, finish that work on the build that saved it.
+
 When a newer build still opens a record saved by an earlier build, recovery
 actions added since may not be offered for that record. For example, a failure
 to prepare the Tester's tests saved before v0.5.0 shows its reason without
@@ -3474,14 +3479,39 @@ Decision answers:
 #### `confirm_intent`
 
 `POST /changes/confirm`. **Input:** `change_id`, `request_revision`,
-`answers`, `examples`, `waive_skeptic?` (default `false`), `waive_review_id?`,
+`reviewed_predecessors`, `reviewed_choices`, `reviewed_removals`, `answers`, `examples`, `waive_skeptic?` (default `false`), `waive_review_id?`,
 `keep_architecture?`. **Output:**
 `ChangeCard`.
 
 Confirms a waiting card, refines an agreed card, or adopts the proposed
-revision named by `request_revision`. `answers` maps every open card question's
+revision named by `request_revision`. Send the earlier requests from the
+reviewed design in order in `reviewed_predecessors`. Each item names the
+Agreement shown in Studio or the draft that is still waiting. When confirming
+several requests together, use the saved Agreement returned by each earlier
+confirmation. Send `[]` for a standalone change. If an earlier request
+changes after review, Highbay returns `conflict` and keeps the proposal.
+Read the latest proposal and review what changed before agreeing. The saved
+Agreement uses those exact earlier Agreements. A draft that was still waiting
+supplies no authorized choice, even if it is agreed to later.
+
+The proposal's `agreement.review` from the HTTP `GET /studio/snapshot` route
+supplies the earlier revisions, brief answers, examples, choices and removals
+from the same read. Show each brief question with its answer and submit the
+answers keyed by `question_id`. For an earlier request agreed in the same step,
+use the review in its `proposal` state in `based_on`. Send the displayed `choices` as
+`reviewed_choices` and `removals` as `reviewed_removals`. Send `[]` for an empty
+list. If another tab changes “Email the summary” to “Text the summary” after
+the review, Highbay refuses with `conflict` and keeps the proposal available
+for review. Agreeing again to an agreement already in force saves no new
+choice, so Highbay does not compare these two lists on that replay.
+
+`answers` maps every open card question's
 `id` to exactly one of its `options`, character for character (`{}` when the
-card has none). For a Studio change, `examples` must match the saved revision's
+card has none). When confirming a waiting proposal, send the saved answer if
+one exists. If another tab recorded a different answer after you read the
+proposal, Highbay returns `conflict` without saving the agreement. Review the
+updated answer before agreeing. You can supply an answer to a question that
+has none recorded. For a Studio change, `examples` must match the saved revision's
 table. It may be `[]` when the examples live on Story flows. If you send a
 different table, Highbay refuses the confirmation with `unprocessable` before
 saving anything. Use **Request a design change** to give the Architect your
@@ -3514,11 +3544,15 @@ Confirmation saves the agreement at its exact revision and keeps the
 finalized Story choices readable at that revision. If the person chooses
 a different finalized option during Drop recovery, the new agreement gets
 its own revision even when the evaluated design is unchanged. Agreeing
-again to the same content and choices keeps its revision. Confirming an agreed
-Studio change by its own `request_revision` also keeps that agreement, even if a
-choice in an earlier request has changed since. The owner can add
-an eligible prefix of agreements to a build. Agreements left outside the
-current target stay visible in the project workspace.
+again to the same content with the same choices still in force keeps its
+revision. Sending an agreed Studio design's own `request_revision` with its
+saved earlier revisions keeps that Agreement even after an earlier request
+changes. Choosing the original promise again in a new proposal after agreeing
+to change or remove it creates a new authorization and a different revision.
+A removal accepted for the original choice still applies in its saved design.
+Proposals that rely on the new authorization review it separately. The owner
+can add an eligible prefix of agreements to a build. Agreements left outside
+the current target stay visible in the project workspace.
 
 When Highbay can't verify the proposal's dependency changes, it refuses the
 confirmation. The error says that Highbay didn't save the agreement and what
@@ -3655,7 +3689,7 @@ If Highbay knows the Skeptic could not start or stopped before submitting, the o
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
-| `conflict` (`409`) | A stale `request_revision`, a waiver for a different `review_id`, or an attempt to refine the agreed revision while a proposal waits. |
+| `conflict` (`409`) | A stale `request_revision`, choices or removals that differ from what agreeing would now save or end, a changed earlier request, a waiver for a different `review_id`, or an attempt to refine the agreed revision while a proposal waits. |
 | `unprocessable` (`422`) | The [agreement gate](#agreement-gate) is not met (the first blocker's message); `waive_skeptic` when the proposal has no review still owed, including designs outside Studio; or one message naming every missing answer, every answer that is not an option or differs from `draft_option`, and every unknown question `id`. A complete Studio proposal still owes its review when its Skeptic did not start. |
 
 #### `decline_revision`
@@ -3745,7 +3779,7 @@ source files, and step-through data.
 | `decision_removals` | The exact earlier choices left out of the draft that still need a response. |
 | `decision_answers` | The user's answers to Decisions on this revision (see [`answer_decisions`](#answer_decisions)). |
 | `skeptic_status`, `skeptic_findings` | The Skeptic's review of this revision; always `did_not_run` and empty for `repository_head`. |
-| `agreement` | Present only for a `proposal`: `state` (`ready`, `skeptic_running` or `blocked`) and the `blockers` of the [agreement gate](#agreement-gate), in the order `confirm_intent` checks them. |
+| `agreement` | Present only for a `proposal`. It lists the [agreement gate](#agreement-gate) state and blockers and the proposal's `review`. The review gives the earlier revisions, brief answers and examples along with `choices` the agreement would save and `removals` it would make. A choice includes its promise when the agreement authorizes one. A removal includes its previous answer, promise and revision. A declined removal or a choice made again since is absent. Send the reviewed values to [`confirm_intent`](#confirm_intent). |
 | `dependency_changes` | For the project owner reading the current proposal, `compared` names the root Go manifests changed by the proposal. An empty list means the comparison found no changes. `unavailable` gives the recovery for a comparison Highbay could not verify. Its `can_retry` field says whether the owner can retry on the same proposal after any restoration the reason names. |
 | `based_on`, `agreed_predecessors` | The earlier requests this design was made on, at the exact revisions Highbay recorded with it, in design order. `agreed_predecessors` lists the leading ones whose current agreement keeps the commitments of the recorded revision. It stops at the first earlier request without such an agreement. |
 | `trace_ticks` | The step-through moments of each flow, branch and example: the steps that fire together, with the container, relationships, contract and example value each one uses. |
@@ -3769,7 +3803,7 @@ Highbay reads the snapshot.
 | `state.kind` | Meaning |
 | --- | --- |
 | `agreed` | The request's current agreement keeps the commitments of the recorded revision. `agreed_revision` names that agreement, which can be a later revision than the recorded one. |
-| `proposal` | The request's latest revision is the recorded one, and it still waits for agreement. |
+| `proposal` | The request's latest revision is the recorded one and still waits for agreement. Its `summary` and `review` identify what to show and submit when the person agrees to this request as part of a group. |
 | `revised` | The request's latest design is a different revision, so this design needs an update. |
 | `unavailable` | The caller cannot read the request. Highbay says nothing more about it. |
 
@@ -4136,20 +4170,20 @@ When the person agrees to or declines a proposal, Highbay records the Decisions
 behind each of its versions. `get_studio_snapshot` reads that record, so nothing
 this change proposes afterwards changes the answers an agreement or a declined
 version shows from it. Each version shows answers and removals from the versions
-before it and nothing from later ones. Choices from an earlier request still come
-from that request's own record, so they can change when that request is agreed
-again. A request proposed on a version that was still waiting reads the earlier
-request's current agreement to that design.
+before it and nothing from later ones. A saved Agreement reads the exact earlier
+revisions the owner agreed to use. A declined draft based on a still-waiting
+version can read that earlier request's current Agreement if its design matches.
 
 A version ID identifies content, so a later proposal can repeat one. The ID then
 shows the latest version saved with that content. An agreement has its own ID,
 which repeating a draft never changes.
 
-Agreeing twice to the same design with the same answers gives the same ID. If
-the person's answers differ, the new agreement gets its own ID. For example, they
-may have dropped a choice made in an earlier request. On a Flow that is not
-finished, they may have typed "Send it on Friday" where they first typed "Send it
-on Monday". The first agreement keeps the answers the person gave on this change.
+Agreeing twice to the same design with the same answers and authorizations
+gives the same ID. If the person's answers differ, the new agreement gets
+its own ID. For example, they may have dropped a choice made in an earlier
+request. On a Flow that is not finished, they may have typed "Send it on
+Friday" where they first typed "Send it on Monday". The first agreement
+keeps those answers.
 
 Each applied update reports the person's decision in `proposal_outcome`:
 

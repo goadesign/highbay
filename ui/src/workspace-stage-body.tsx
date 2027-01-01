@@ -28,6 +28,7 @@ import { ProposalView } from "./features/proposal/proposal-view";
 import { ProposalReviewRecoveryLink, currentReviewRecovery, reviewRecoveryTerminal } from "./features/proposal/proposal-review-recovery";
 import { SavedProposalOverview } from "./features/proposal/proposal-preview";
 import { agreementUnfinishedFlows, pendingReviewText, ProposalActionMessage, ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
+import { hasAgreementReviewValues } from "./features/proposal/proposal-agreement-review";
 import { pendingDesignUpdateBlocker } from "./features/proposal/proposal-dependency-review";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./features/proposal/answer-receipt";
 import { WalkView } from "./features/walk/walk-view";
@@ -58,12 +59,13 @@ import type { BuildAgreement, ChangeRevision, Operations, RoleAgentModel, Studio
 import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
+import { reviewedProposals, type AgreementOptions, type AgreementReviewAction } from "./workspace-agreement-review";
 import type { BuildErrorNotice, designBuildRecovery, ProposalActionNotice } from "./workspace-build-admission";
 import { pressNoticeText, type BuildPressNotice } from "./workspace-build-unconfirmed";
 import type { CompanionController } from "./workspace-companion-controller";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
-  confirmationFor, proposalReviewArrival, reviseAnswersMessage, selectedDesignRevisionFor,
+  proposalReviewArrival, reviseAnswersMessage, selectedDesignRevisionFor,
   type AddAgreements, type BuildOperation, type BuildRunActionState,
   type ProposalArrival, type SelectedChangeContent, type VerdictRead, type WorkspaceActionAvailability,
 } from "./workspace-route";
@@ -128,6 +130,7 @@ export interface WorkspaceStageBodyProps {
   subjectError: SubjectReadError | null;
   designReload?: ReturnType<typeof designReloadNotice>;
   proposalError: ProposalActionNotice | null;
+  agreementReview?: AgreementReviewAction;
   proposalPending: boolean;
   questionDraft: StoredProposalAnswer;
   observeInlineDrafts: (read: ReadInlineAnswerDrafts) => () => void;
@@ -143,10 +146,10 @@ export interface WorkspaceStageBodyProps {
     choice: RoleAgentModel,
   ) => void;
   onAgreeProposal: (
-    payload: Operations["confirm_intent"]["request"],
+    options: AgreementOptions,
     addTo: AddAgreements["base"] | undefined,
     approved: readonly BuildAgreement[],
-    pending: readonly ChangeRevision[],
+    subject: ChangeRevision,
   ) => void;
   onDeferProposal: (revision: ChangeRevision, next: WorkspaceAddress) => void;
   onUpdateProposal: <K extends "answer_decisions" | "change_design_answer" | "decline_revision" | "send_team_message">(
@@ -189,7 +192,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     included, waitingAgreements, preparingAgreements, buildWaitingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildPress, pendingBuild, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectSetAside,
-    onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, designReload, proposalError, proposalPending,
+    onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, designReload, proposalError, proposalPending, agreementReview,
     questionDraft, observeInlineDrafts, unsentAnswers, onDraftAnswer, historyButton, request,
     draftScope, visit, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onDeferProposal, onUpdateProposal, requestActions, savedServiceChoices, savedStrategyChoices,
@@ -632,7 +635,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onRefresh={() => void agents.refreshInstalledChoices()}
       />
     );
-    const confirmation = confirmationFor(changeID, design.revision);
+    const confirmationSubject = { change_id: changeID, request_revision: design.revision.request_revision };
     const pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length);
     const readyKeys = new Set(readyAgreements.map(changeRevisionKey));
     const readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item)));
@@ -667,6 +670,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       subjectError !== null || selected.newerProposal !== undefined ? "unavailable" : buildAvailability,
       companion, design.snapshot.based_on, workspace, navigateWithinProposal);
     const agreement: ProposalAgreementProps = {
+      reviewed: currentDesign && !shownVersion.saved
+        ? reviewedProposals(design.snapshot, confirmationSubject, design.revision.summary) : undefined,
+      agreementReview: currentDesign && !shownVersion.saved && agreementReview !== undefined &&
+        changeRevisionKey(agreementReview.subject) === changeRevisionKey(confirmationSubject)
+        ? { action: agreementReview, workspace } : undefined,
       newServiceCode: design.snapshot.new_service_code.map((placement) => ({
         ...placement,
         title: design.snapshot.service_contracts.find((service) => service.service_key === placement.service_key)?.title
@@ -723,11 +731,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       request, onNavigate, onRefreshProposal: () => void onRefresh(),
       holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
       onAgree: (waivedReviewID, keepArchitecture) => onAgreeProposal({
-        ...confirmation, ...(keepArchitecture ? { keep_architecture: {} } : {}),
+        ...(keepArchitecture ? { keep_architecture: {} } : {}),
         ...(waivedReviewID === undefined ? {} : { waive_skeptic: true, waive_review_id: waivedReviewID }),
-      }, addTo, readyPredecessors, pendingPredecessors),
+      }, addTo, readyPredecessors, confirmationSubject),
       onHold: buildAction.kind === "update_current"
-        ? (keepArchitecture) => onAgreeProposal({ ...confirmation, ...(keepArchitecture ? { keep_architecture: {} } : {}) }, undefined, readyPredecessors, pendingPredecessors)
+        ? (keepArchitecture) => onAgreeProposal(
+          keepArchitecture ? { keep_architecture: {} } : {}, undefined, readyPredecessors, confirmationSubject,
+        )
         : undefined,
     };
     const showsCommitStart = currentDesign && selected.newerProposal === undefined && workspaceAdoption !== undefined &&
@@ -788,7 +798,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           flows={proposalWalkFlows(design.snapshot, walk)}
           snapshot={design.snapshot}
           agreement={!currentDesign || shownVersion.saved ? undefined :
-            (closing) => <ProposalAgreement {...agreement} prominent={closing && prominentAgreement} />}
+            (closing) => <ProposalAgreement {...agreement} reviewed={closing ? agreement.reviewed : undefined} prominent={closing && prominentAgreement} />}
+          agreementHasChoices={agreement.reviewed !== undefined && hasAgreementReviewValues(agreement.reviewed)}
+          agreementReview={agreement.agreementReview === undefined ? undefined : <ProposalAgreement {...agreement} prominent={prominentAgreement} />}
           agreementDescribesFlow={walk.kind === "flow" && agreementUnfinishedFlows(agreement).some((flow) => flow.key === walk.flowKey)}
           reviewRecovery={reviewRecovery}
           disabled={proposalDisabled}

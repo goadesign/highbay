@@ -118,7 +118,7 @@ const add = { key: "POST /build/target" };
 await control(origin, "hold", wait);
 await control(origin, "hold", add);
 const page = await openPage(origin, { link: input.link, search });
-const agree = await until(() => page.$$(".walk-bar-end button").find(button => button.textContent === "Agree and build" && !button.disabled),
+const agree = await until(() => page.$$(".walk-agreement-review button").find(button => button.textContent === "Agree and build" && !button.disabled),
   "the current Scope bookmark did not offer agreement");
 await control(origin, "wait-held", wait);
 const before = page.sent("GET", "/workspace/overview").length;
@@ -157,7 +157,7 @@ func TestViewsPageKeepsManualNavigationWhenAddCompletes(t *testing.T) {
 const search = "?change=" + input.change + "&revision=" + input.revision + "&walk=scope";
 const add = { key: "POST /build/target" };
 const page = await openPage(origin, { link: input.link, search });
-const agree = await until(() => page.$$(".walk-bar-end button").find(button => button.textContent === "Agree and build" && !button.disabled),
+const agree = await until(() => page.$$(".walk-agreement-review button").find(button => button.textContent === "Agree and build" && !button.disabled),
   "the current Scope bookmark did not offer agreement");
 await control(origin, "answer-later", add);
 agree.click();

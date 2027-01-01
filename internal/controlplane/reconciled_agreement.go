@@ -141,6 +141,7 @@ func (c *ControlPlane) landedPredecessorRevisions(
 	}
 	merges := state.mergedAgreements()
 	preceding := make([]reconciledPredecessor, 0, len(removed))
+	matches := matchingEarlierDesigns{}
 	for _, prior := range removed {
 		merged, ok := merges[prior.ChangeID]
 		if !ok || merged.proof.Landing == nil {
@@ -158,8 +159,13 @@ func (c *ControlPlane) landedPredecessorRevisions(
 		if err != nil || !found {
 			return nil, err
 		}
-		if landed.card.Status != StatusConfirmed || !samePublishedBehavior(planned, landed) {
+		if landed.card.Status != StatusConfirmed || !samePublishedBehavior(planned, landed) ||
+			!studioCommitmentsMatch(planned, landed, StatusConfirmed) {
 			return nil, nil
+		}
+		matching, err := matches.compareBasis(record, planned.card, landed.card)
+		if err != nil || !matching {
+			return nil, err
 		}
 		preceding = append(preceding, reconciledPredecessor{string(merged.proof.Landing.HeadCommit), landed})
 	}

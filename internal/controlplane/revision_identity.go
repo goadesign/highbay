@@ -83,8 +83,12 @@ type (
 		DesignDeps []canonicalDepPair `json:"design_deps,omitempty"`
 		// DependencyReview binds both versions of each visibly changed manifest.
 		DependencyReview *savedDependencyReview `json:"dependency_review,omitempty"`
-		// BasedOn identifies the earlier exact agreements implemented by this design.
+		// BasedOn identifies the earlier design revisions used to prepare a proposal.
 		BasedOn []changeRevision `json:"based_on,omitempty"`
+		// AgreementBasis identifies the earlier agreements and still-waiting drafts
+		// accepted at confirmation. Older dependent agreements did not bind this
+		// distinction and cannot be read as agreements with these semantics.
+		AgreementBasis []changeRevision `json:"agreement_basis,omitempty"`
 		// Stories is the ordered slice of evaluated domain Stories adopted for
 		// this revision.
 		Stories []designeval.StorySummary `json:"stories"`
@@ -214,7 +218,6 @@ func computeCanonicalRevisionWithEvidence(
 		DesignCommit:          designCommit,
 		DesignDeps:            deps,
 		DependencyReview:      dependencyReview,
-		BasedOn:               changeRevisions(card.BasedOn),
 		Stories:               stories,
 		Summary:               card.Summary,
 		Ambiguities:           card.Ambiguities,
@@ -232,8 +235,11 @@ func computeCanonicalRevisionWithEvidence(
 		}
 	}
 	if card.Status == StatusConfirmed {
+		payload.AgreementBasis = changeRevisions(card.BasedOn)
 		payload.StudioChoices = finalizedStudioChoices(decisionAnswers)
 		payload.UnfinishedAnswers = unfinishedAnswers(decisionAnswers)
+	} else {
+		payload.BasedOn = changeRevisions(card.BasedOn)
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -246,6 +252,8 @@ func computeCanonicalRevisionWithEvidence(
 // confirmedRevisionIdentity selects the source and computes the Agreement ID.
 // Drop recovery can keep the pinned source when the card and design requirements
 // match. Each choice still contributes to the Agreement ID at that source.
+// An identical restoration writes the original Agreement's own authorizations
+// back into decisionChanges without linking that Agreement to itself.
 func (record storedChangeCard) confirmedRevisionIdentity(
 	card *genhighbay.ChangeCard, base *storedRevision,
 	choices []*genhighbay.DecisionAnswerState, decisionChanges []savedDecisionChange, recoversDroppedAgreement bool,
@@ -270,11 +278,38 @@ func (record storedChangeCard) confirmedRevisionIdentity(
 			base.designCommit = record.designCommit
 		}
 	}
-	return computeCanonicalRevisionWithEvidence(
-		card, record.owner, base.designCommit, base.designDeps, base.stories, choices, decisionChanges,
-		base.dependencyReview,
-		base.architectureReview.revisionIdentity(base.baselineCommit), base.madeFrom,
-	)
+	revisionOf := func(changes []savedDecisionChange) (string, error) {
+		return computeCanonicalRevisionWithEvidence(
+			card, record.owner, base.designCommit, base.designDeps, base.stories, choices, changes,
+			base.dependencyReview, base.architectureReview.revisionIdentity(base.baselineCommit), base.madeFrom,
+		)
+	}
+	var latest savedDecisionChange
+	for _, change := range decisionChanges {
+		if change.AuthorizedDraft > latest.AuthorizedDraft {
+			latest = change
+		}
+	}
+	// Only the Agreement that issued the newest authorization could have
+	// supplied a choice itself. It could carry older choices, but no earlier
+	// Agreement could have carried the newest one.
+	if source := latest.AuthorizationRevision; source != "" {
+		restored := slices.Clone(decisionChanges)
+		for i := range restored {
+			if restored[i].AuthorizationRevision == source {
+				restored[i].AuthorizationRevision = ""
+			}
+		}
+		revision, err := revisionOf(restored)
+		if err != nil {
+			return "", err
+		}
+		if revision == source {
+			copy(decisionChanges, restored)
+			return revision, nil
+		}
+	}
+	return revisionOf(decisionChanges)
 }
 
 // finalizedStudioChoices selects finalized promises from the recorded choices.

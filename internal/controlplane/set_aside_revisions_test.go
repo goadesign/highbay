@@ -169,7 +169,7 @@ func TestEarlierRequestStandingUsesTheCurrentAgreement(t *testing.T) {
 	}{
 		{"older agreement saved", buildAgreement(ref), agreed, programPending},
 		{"current agreement set aside", current, agreed, programWithdrawn},
-		{"proposal beside an older agreement", current, proposalState, programPending},
+		{"proposal beside an older agreement", current, waitingAt("Review larger refunds", nil), programPending},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

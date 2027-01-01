@@ -629,6 +629,18 @@ func (c *ControlPlane) confirm(
 	if err != nil {
 		return storedChangeCard{}, false, err
 	}
+	predecessorsReviewed := slices.EqualFunc(
+		decisions.predecessors, p.ReviewedPredecessors,
+		func(saved changeRevision, reviewed *genhighbay.ChangeRevision) bool {
+			return reviewed != nil && saved.ChangeID == reviewed.ChangeID &&
+				saved.RequestRevision == reviewed.RequestRevision
+		},
+	)
+	if decisions.predecessorChanged || !predecessorsReviewed {
+		return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
+			"An earlier request changed after you opened this proposal. Review what changed before agreeing.",
+		))
+	}
 	if p.WaiveReviewID != nil && !p.WaiveSkeptic {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(
 			"waive_review_id requires an explicit waiver. Choose Agree without the Skeptic’s review or omit the review ID.",
@@ -700,6 +712,17 @@ func (c *ControlPlane) confirm(
 		base.dependencyReview = review
 		baseline.recoversDroppedAgreement = keepsPrior
 	}
+	// A proposal can still have this revision after another tab records an
+	// answer. Agree may supply an answer only where none was recorded.
+	if existing.Status != StatusConfirmed && record.answers != nil {
+		for id, saved := range record.answers.answers {
+			if p.Answers[id] != saved {
+				return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
+					"An answer in this proposal changed after you opened it. This proposal wasn’t agreed—review the updated answers before agreeing.",
+				))
+			}
+		}
+	}
 	if err := validateAmbiguityAnswers(existing.Ambiguities, p.Answers); err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)
 	}
@@ -730,7 +753,7 @@ func (c *ControlPlane) confirm(
 		Answers:                 maps.Clone(p.Answers),
 		Examples:                examples,
 		PreservedBehaviors:      slices.Clone(existing.PreservedBehaviors),
-		BasedOn:                 revisionReferences(changeRevisions(existing.BasedOn)),
+		BasedOn:                 revisionReferences(decisions.predecessors),
 		Stories:                 storySummaryItemsOrNil(base.stories),
 		ConfirmedBy:             &confirmedBy,
 	}
@@ -744,8 +767,16 @@ func (c *ControlPlane) confirm(
 			confirmed.SkepticFindings = []*genhighbay.SkepticFinding{}
 		}
 	}
-	confirmedChoices, finalizedChoices := agreementDecisionAnswers(base, decisions)
-	decisionChanges := agreementDecisionChanges(p.ChangeID, decisions, confirmedChoices)
+	confirmedChoices, finalizedChoices := agreementDecisionAnswers(base, workflow, decisions)
+	// A new agreement saves only what the person was shown. An agreement already
+	// in force has its choices, and agreeing to it again authorizes nothing new.
+	if existing.Status != StatusConfirmed &&
+		!newAgreementTerms(workflow, decisions, confirmedChoices).reviewed(p.ReviewedChoices, p.ReviewedRemovals) {
+		return storedChangeCard{}, false, genhighbay.MakeConflict(errors.New(
+			"The choices in this proposal changed after you opened it. This proposal wasn’t agreed—review the updated choices before agreeing.",
+		))
+	}
+	decisionChanges := record.agreementDecisionChanges(base.draftSeq, decisions, confirmedChoices)
 	rev := existing.RequestRevision
 	if workflow == nil || existing.Status != StatusConfirmed {
 		rev, err = record.confirmedRevisionIdentity(
@@ -875,7 +906,7 @@ func (c *ControlPlane) confirm(
 // here. The caller sets those choices' final evidence revision once it knows
 // the agreement's identity.
 func agreementDecisionAnswers(
-	base storedRevision, decisions revisionDecisionAssessment,
+	base storedRevision, workflow *evaluationWorkflow, decisions revisionDecisionAssessment,
 ) ([]*genhighbay.DecisionAnswerState, map[string]struct{}) {
 	confirmed := cloneDecisionAnswers(base.decisionAnswers)
 	finalized := make(map[string]struct{})
@@ -896,8 +927,8 @@ func agreementDecisionAnswers(
 			authorize(carry.DecisionKey, option)
 		}
 	}
-	if base.systemEval != nil {
-		for _, decision := range base.systemEval.Decisions {
+	if workflow != nil {
+		for _, decision := range workflow.Decisions {
 			if decision == nil || decisions.carried[decision.Key] != nil {
 				continue
 			}

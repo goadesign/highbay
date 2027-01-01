@@ -71,23 +71,25 @@ func beginJourneyChange(t *testing.T, ctx context.Context, client *genmcphighbay
 	return brief.ChangeID
 }
 
-// studioWaiverReviewID opens the owner's proposal and returns the review that
-// the Agreement control offers to waive.
-func studioWaiverReviewID(
+// studioWaiverAgreement opens the owner's proposal and returns what the
+// Agreement control shows: the review it offers to waive and the choices that
+// agreeing saves or ends.
+func studioWaiverAgreement(
 	t *testing.T, ctx context.Context,
 	readStudio func(context.Context, *genhighbay.GetStudioSnapshotPayload) (*genhighbay.StudioSnapshot, error),
 	proposal *genhighbay.ChangeCard,
-) *genhighbay.ReviewID {
+) *genhighbay.StudioAgreementReadiness {
 	t.Helper()
 	snapshot, err := readStudio(ctx, &genhighbay.GetStudioSnapshotPayload{
 		ChangeID: &proposal.ChangeID, RequestRevision: &proposal.RequestRevision,
 	})
 	require.NoError(t, err)
 	require.NotNil(t, snapshot.Agreement)
+	require.NotNil(t, snapshot.Agreement.Review)
 	require.Equal(t, "skeptic_running", snapshot.Agreement.State)
 	require.NotNil(t, snapshot.Agreement.ReviewID)
 	require.NotEmpty(t, *snapshot.Agreement.ReviewID)
-	return snapshot.Agreement.ReviewID
+	return snapshot.Agreement
 }
 
 // trustedSuiteRefresh selects an actual succeeded draft evaluation through
@@ -207,15 +209,18 @@ func assertVerifyRefusedWithoutBuild(
 	ownerCtx := controlplane.WithPrincipal(stepContext(t, journeyQuickWait), controlplane.Principal{
 		ID: owner, CallerID: "user", Kind: controlplane.CallerUser,
 	})
-	reviewID := studioWaiverReviewID(t, ownerCtx, cp.GetStudioSnapshot, proposed)
+	agreement := studioWaiverAgreement(t, ownerCtx, cp.GetStudioSnapshot, proposed)
 	// This fixture exercises build admission without a Skeptic agent.
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
-		ChangeID:        changeID,
-		RequestRevision: proposed.RequestRevision,
-		Answers:         map[string]string{},
-		Examples:        proposed.Examples,
-		WaiveSkeptic:    true,
-		WaiveReviewID:   reviewID,
+		ChangeID:             changeID,
+		RequestRevision:      proposed.RequestRevision,
+		ReviewedPredecessors: agreement.Review.Predecessors,
+		Answers:              map[string]string{},
+		Examples:             proposed.Examples,
+		WaiveSkeptic:         true,
+		WaiveReviewID:        agreement.ReviewID,
+		ReviewedChoices:      agreement.Review.Choices,
+		ReviewedRemovals:     agreement.Review.Removals,
 	})
 	require.NoError(t, err)
 	card, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "confirm_intent", args))
