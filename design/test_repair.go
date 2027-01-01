@@ -123,6 +123,7 @@ var TestRepair = Type("TestRepair", func() {
 	Description("One isolated attempt to fix failed baseline tests or dependencies that block the selected module's design.")
 	Extend(RepairStartingPoint)
 	Attribute("repair_id", TestRepairID, "Identifier for reading the diff, approving, or discarding this repair.")
+	Attribute("reopened_from", String, "The discard this active repair was reopened from, present only for a reopened repair.", discardedRepairRetentionID)
 	Attribute("base_commit", RepositoryCommit, "Starting commit on which Highbay observed the repair reason.")
 	Attribute("target_branch", String, "Local branch checked out when the owner started the repair.")
 	Attribute("state", TestRepairState, "Progress of the isolated repair.")
@@ -271,9 +272,10 @@ func testRepairMethods() {
 		})
 	})
 	Method("discard_test_repair", func() {
-		Description("Stop the repair worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The project branch and any saved feature request are preserved.")
+		Description("Stop the repair worker and keep its folder and branch in Discarded repairs. The project branch and saved feature requests are preserved.")
 		Payload(func() {
 			Attribute("repair_id", TestRepairID, "The owner's attempt to discard.")
+			Attribute("reopened_from", String, "The value shown on the active repair if it was reopened.", discardedRepairRetentionID)
 			Required("repair_id")
 		})
 		Result(TestRepair)
@@ -281,6 +283,7 @@ func testRepairMethods() {
 		Error("conflict", ErrorResult, "The repair is being applied to the project branch or has already merged.")
 		HTTP(func() {
 			POST("/workspace/adoption/repairs/{repair_id}/discard")
+			Param("reopened_from")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)

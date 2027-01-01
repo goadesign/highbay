@@ -26,6 +26,7 @@ import (
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/scaffold"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
@@ -66,7 +67,7 @@ func beginJourneyChange(t *testing.T, ctx context.Context, client *genmcphighbay
 	t.Helper()
 	raw, err := genhighbaytools.MarshalBeginChangePayload(&genhighbaytools.BeginChangePayload{Brief: words})
 	require.NoError(t, err)
-	brief, err := genhighbay.DecodeBegunChange(trustedSuiteCall(t, ctx, client, "begin_change", raw))
+	brief, err := testchange.OpenedRequest(genhighbay.DecodeBegunChange(trustedSuiteCall(t, ctx, client, "begin_change", raw)))
 	require.NoError(t, err)
 	return brief.ChangeID
 }
@@ -204,7 +205,7 @@ func assertVerifyRefusedWithoutBuild(
 		},
 	})
 	require.NoError(t, err)
-	proposed, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "propose_change", args))
+	proposed, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "propose_change", args)))
 	require.NoError(t, err)
 	ownerCtx := controlplane.WithPrincipal(stepContext(t, journeyQuickWait), controlplane.Principal{
 		ID: owner, CallerID: "user", Kind: controlplane.CallerUser,

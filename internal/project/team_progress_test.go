@@ -744,7 +744,7 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 		})
 	}
 	refusal := &hc.KindError{Code: -32000, Kind: "name_taken", Message: "a live terminal is already named \"guide\""}
-	assert.Equal(t, "team_unavailable", errorName(restart(refusal)))
+	assert.Equal(t, "unavailable", errorName(restart(refusal)))
 	require.NotNil(t, history(reopened), "a refused start keeps the attached session's report")
 	assert.Equal(t, "Booking the carrier", history(reopened).Headline)
 	require.NoError(t, report(reopened, handle, second, "Confirming the booking"),
@@ -758,7 +758,7 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 		assert.NoError(t, report(reopened, handle, program, "Reported during the start"))
 	}
 	fakes.core.mu.Unlock()
-	assert.Equal(t, "team_unavailable", errorName(restart(refusal)))
+	assert.Equal(t, "unavailable", errorName(restart(refusal)))
 	fakes.core.mu.Lock()
 	fakes.core.onRun = nil
 	fakes.core.mu.Unlock()

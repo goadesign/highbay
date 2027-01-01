@@ -161,7 +161,7 @@ var ReviewDelivery = Type("ReviewDelivery", String, func() {
 // TeamRoleState adds the role's availability to its observed activity.
 var TeamRoleState = Type("TeamRoleState", func() {
 	Extend(RoleStatus)
-	Attribute("managed_terminal_ids", ArrayOf(String, func() { MinLength(1) }), "Observed live terminals Highbay started for this role. The page sends this list back to authorize ending those terminals. Empty when none were observed.", func() {
+	Attribute("managed_terminal_ids", ArrayOf(String, func() { MinLength(1) }), "Observed terminals Highbay started that still hold this role. The page sends this list back to authorize ending those sessions. Empty when none hold the role.", func() {
 		Meta("struct:field:name", "ManagedTerminalIDs")
 	})
 	Required("managed_terminal_ids")

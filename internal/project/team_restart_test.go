@@ -4,6 +4,7 @@ package project
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -762,6 +763,7 @@ func TestRestartRole(t *testing.T) {
 		for _, tc := range []struct {
 			name                          string
 			shown, live, ended, remaining []string
+			idle                          string
 			outcome                       string
 		}{
 			{name: "replace one", shown: []string{"t1"}, live: []string{"t1"}, ended: []string{"t1"}, remaining: []string{"t3"}, outcome: "launched"},
@@ -770,6 +772,8 @@ func TestRestartRole(t *testing.T) {
 			{name: "retry after two replacements", shown: []string{"t8", "t9"}, live: []string{"t1"}, remaining: []string{"t1"}, outcome: "kept_running"},
 			{name: "end the authorized one and keep the other", shown: []string{"t1"}, live: []string{"t1", "t8"}, ended: []string{"t1"}, remaining: []string{"t8"}, outcome: "kept_running"},
 			{name: "keep an unlisted session", shown: []string{}, live: []string{"t1"}, remaining: []string{"t1"}, outcome: "kept_running"},
+			{name: "an idle restored shell cannot replace a running agent", shown: []string{"t1"}, live: []string{"t1"}, idle: "t8", ended: []string{"t1"}, remaining: []string{"t3"}, outcome: "launched"},
+			{name: "a previously listed terminal now at a shell is kept open", shown: []string{"t1", "t8"}, live: []string{"t1"}, idle: "t8", ended: []string{"t1"}, remaining: []string{"t3"}, outcome: "launched"},
 			{name: "refuse two unlisted sessions", shown: []string{}, live: []string{"t1", "t8"}, remaining: []string{"t1", "t8"}},
 			{name: "leave even the authorized one beside two unlisted sessions", shown: []string{"t1"}, live: []string{"t1", "t8", "t9"}, remaining: []string{"t1", "t8", "t9"}},
 		} {
@@ -785,6 +789,18 @@ func TestRestartRole(t *testing.T) {
 					terminal := original
 					terminal.Address = address
 					fakes.core.add(terminal)
+				}
+				if tc.idle != "" {
+					terminal := original
+					terminal.Address = tc.idle
+					terminal.Foreground = &hc.Foreground{Argv: []string{"-zsh"}}
+					terminal.Labels = maps.Clone(terminal.Labels)
+					terminal.Labels["user.workspace"] = "keep"
+					fakes.core.add(terminal)
+					observeCore(t, server, fakes)
+					state := roleOf(t, server, "builder")
+					assert.ElementsMatch(t, tc.live, state.ManagedTerminalIDs)
+					assert.True(t, state.TerminalManaged, "the running Builder is still the role's terminal")
 				}
 				before, err := server.ReadTeam(t.Context())
 				require.NoError(t, err)
@@ -809,6 +825,12 @@ func TestRestartRole(t *testing.T) {
 					live = append(live, terminal.Address)
 				}
 				assert.ElementsMatch(t, tc.remaining, live)
+				if tc.idle != "" {
+					terminal, found := fakes.core.record(tc.idle)
+					require.True(t, found, "the idle pane and its scrollback stay open")
+					assert.Equal(t, hc.StateLive, terminal.State)
+					assert.Equal(t, map[string]string{"user.workspace": "keep"}, terminal.Labels)
+				}
 				team, err := server.ReadTeam(t.Context())
 				require.NoError(t, err)
 				if tc.outcome == "launched" {

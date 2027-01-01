@@ -378,15 +378,24 @@ func (o *teamObservation) observeRole(
 	}
 	assigned := o.currentWorkerTask(role.Role, role.Handle)
 	work.AssignedTarget = genhighbay.BuildTargetID(assigned.TargetID)
-	var live []observedTerminal
+	var live, idle []observedTerminal
 	var since time.Time
 	for _, terminal := range terminals {
-		if terminal.State == hc.StateLive {
-			live = append(live, terminal)
-			if terminal.Labels[labelManaged] == "true" {
-				state.ManagedTerminalIDs = append(state.ManagedTerminalIDs, terminal.Address)
-			}
+		running := hc.RoleRunning(terminal.Terminal, shell)
+		if !running && terminal.State != hc.StateLive {
+			continue
 		}
+		if running || role.Role == "skeptic" {
+			live = append(live, terminal)
+		} else {
+			idle = append(idle, terminal)
+		}
+		if running && terminal.Labels[labelManaged] == "true" {
+			state.ManagedTerminalIDs = append(state.ManagedTerminalIDs, terminal.Address)
+		}
+	}
+	if len(live) == 0 {
+		live = idle
 	}
 	slices.Sort(state.ManagedTerminalIDs)
 	// Keep the first request associated with its managed session even after

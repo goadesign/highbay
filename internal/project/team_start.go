@@ -85,9 +85,18 @@ func (s *Server) releaseStoppedRoleTerminals(
 		}
 		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
 	}
+	return s.releaseStoppedRoleBindings(ctx, client, record, role, terminals)
+}
+
+// releaseStoppedRoleBindings removes finished managed panes and clears the
+// role's labels from panes still open at an idle shell or attached by the user.
+func (s *Server) releaseStoppedRoleBindings(
+	ctx context.Context, client TeamTerminals, record Record, role teamRole, terminals []hc.Terminal,
+) error {
 	for _, terminal := range terminals {
 		managed := terminal.Labels[labelManaged] == "true"
 		finished := terminal.State == hc.StateFinished
+		var err error
 		if managed && finished {
 			// Core rejects Remove if its current record is live.
 			err = client.Remove(ctx, terminal.Address)

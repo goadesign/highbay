@@ -32,7 +32,10 @@ import (
 // already has a card is a conflict; a payload that breaks a rule, a blank
 // change_id or prompt, an invalid or stale story_refresh_op_id, or an
 // unreadable workspace design is unprocessable, and none saves anything.
-func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeChangePayload) (*genhighbay.ChangeCard, error) {
+// After saving, it returns the card and overview or the call to reopen them.
+func (c *ControlPlane) ProposeChange(
+	ctx context.Context, p *genhighbay.ProposeChangePayload,
+) (*genhighbay.SavedDesign, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -307,8 +310,44 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	}
 	unlockLocks()
 	span.SetAttributes(attribute.String("highbay.public_summary", fmt.Sprintf("Proposed Change Card (%s).", status)))
-	if updated, ok := c.startSkepticReview(ctx, principal.ID, saved.latest().pendingSkepticLaunch()); ok {
-		return updated, nil
+	return c.openSavedDesign(ctx, saved), nil
+}
+
+// openSavedDesign starts review after the save locks have been released.
+// The overview always names the saved proposal, even when the card still
+// carries the agreed revision or a later edit wins the race to the next read.
+func (c *ControlPlane) openSavedDesign(ctx context.Context, saved storedChangeCard) *genhighbay.SavedDesign {
+	latest := saved.latest()
+	id, revision := latest.card.ChangeID, latest.card.RequestRevision
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.open_saved_design",
+		trace.WithAttributes(attribute.String("highbay.change_id", id)))
+	defer span.End()
+	if updated := c.startSkepticReview(ctx, saved.owner, latest.pendingSkepticLaunch()); updated != nil {
+		saved = *updated
 	}
-	return card, nil
+	card, err := c.changeResult(ctx, saved)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "open saved Change Card")
+		return &genhighbay.SavedDesign{
+			Design: genhighbay.NewDesignOpeningSavedOnly(&genhighbay.UnopenedCard{
+				RequestRevision: revision, GetChange: &genhighbay.GetChangePayload{ChangeID: id},
+			}),
+		}
+	}
+	overview, err := c.GetDesignOverview(ctx, &genhighbay.GetDesignOverviewPayload{
+		ChangeID: &id, RequestRevision: &revision,
+	})
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "open saved design overview")
+		return &genhighbay.SavedDesign{
+			Design: genhighbay.NewDesignOpeningCardOnly(&genhighbay.UnopenedDesign{
+				Card: card, GetStudioSnapshot: &genhighbay.ChangeRevision{ChangeID: id, RequestRevision: revision},
+			}),
+		}
+	}
+	return &genhighbay.SavedDesign{
+		Design: genhighbay.NewDesignOpeningOpened(&genhighbay.OpenedDesign{Card: card, Overview: overview}),
+	}
 }

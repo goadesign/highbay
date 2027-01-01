@@ -8,6 +8,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -89,13 +90,13 @@ func TestStartedRequestUsesCurrentCommitAfterFirstMerge(t *testing.T) {
 	propose := func(op *string) (*genhighbay.ChangeCard, error) {
 		current, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: changeID})
 		require.NoError(t, err)
-		return cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+		return testchange.OpenedDesignCard(cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 			ChangeID: changeID, StoryRefreshOpID: op, OutcomesRevision: current.Revision,
 			Analysis: &genhighbay.CP1Analysis{
 				Summary: "Describe accepted pings.", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
 				Examples: []*genhighbay.CP1AnalysisExample{}, PreservedBehaviors: []string{},
 			},
-		})
+		}))
 	}
 	const stale = "used an older repository commit"
 	current := commit("Add notes", map[string]string{"NOTES.md": "An unrelated change.\n"})

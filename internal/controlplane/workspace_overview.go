@@ -172,6 +172,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		TestRepair:          state.testRepair,
 		TesterCheckRecovery: state.testerRecovery,
 		WorkingCopyUpdates:  state.copyUpdates,
+		DiscardedRepairs:    nonNilSlice(state.discardedRepairs),
 		Migration:           state.migration,
 		Designing:           []*genhighbay.WorkspaceChange{},
 		ReadyProposals:      []*genhighbay.WorkspaceProposal{},

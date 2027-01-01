@@ -16,6 +16,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testmodule"
 )
 
@@ -195,9 +196,9 @@ var _ = Service("shop", func() {
 		// changes after the selected refresh has completed.
 		require.NoError(t, os.WriteFile(filepath.Join(shopDir, "design", "design.go"), []byte("package design\n// later project edit\n"), 0o644))
 		guide := controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "alice@example.com", CallerID: "guide", Kind: controlplane.CallerGuide})
-		brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add coupon validation"})
+		brief, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add coupon validation"}))
 		require.NoError(t, err)
-		card, err := cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{
+		card, err := testchange.OpenedDesignCard(cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{
 			ChangeID:         brief.ChangeID,
 			StoryRefreshOpID: refresh.OpID,
 			Analysis: &genhighbay.CP1Analysis{
@@ -211,7 +212,7 @@ var _ = Service("shop", func() {
 				}},
 				PreservedBehaviors: []string{"Checkout without a coupon is unchanged."},
 			},
-		})
+		}))
 		require.NoError(t, err)
 		// The snapshot exposes the design selected by op_id even after the
 		// caller changes the working copy.

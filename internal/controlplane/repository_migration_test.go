@@ -13,6 +13,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/repoclass"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -186,7 +187,7 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
 	assert.Contains(t, fixture.calls, "wake-migration")
 	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
-	migration, err := cp.BeginMigrationChange(guide, begin)
+	migration, err := testchange.OpenedRequest(cp.BeginMigrationChange(guide, begin))
 	require.NoError(t, err)
 	require.NotNil(t, migration.Adoption.ServiceImports)
 	assert.Equal(t, 1, migration.Adoption.ServiceImports.Total)
@@ -194,7 +195,7 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, known, "a migration must fix the import rather than keep it")
 	assert.NotEqual(t, feature.ChangeID, migration.ChangeID)
-	replay, err := cp.BeginMigrationChange(guide, begin)
+	replay, err := testchange.OpenedRequest(cp.BeginMigrationChange(guide, begin))
 	require.NoError(t, err)
 	assert.Equal(t, migration.ChangeID, replay.ChangeID)
 	opened, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: migration.ChangeID})

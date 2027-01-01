@@ -166,7 +166,7 @@ export function canStartTestRepair(
 // canDiscardTestRepair reports whether the owner can discard the repair now.
 export function canDiscardTestRepair(repair: TestRepair): boolean {
   return repair.state !== "merging" && repair.state !== "merged" &&
-    repair.state !== "discarding" && repair.state !== "discarded";
+    repair.state !== "discarded" && (repair.state !== "discarding" || repair.message !== undefined);
 }
 
 // isRunningOriginalTestProof identifies a separate execution of the starting
@@ -263,7 +263,7 @@ export function repairStatusSummary(repair: TestRepair, canApprove: boolean): Re
           badgeVariant: "warning",
           badgeLabel: "Worker stopped",
           detail: repair.message ??
-            `The ${workName} worker stopped before finishing. Resume the ${workName} to continue from the isolated worktree, or discard it to clean up.`,
+            `The ${workName} worker stopped before finishing. Resume the ${workName} to continue from the isolated worktree, or discard it to keep its folder and branch in Discarded repairs.`,
         };
       }
       return {
@@ -306,7 +306,7 @@ export function repairStatusSummary(repair: TestRepair, canApprove: boolean): Re
       return {
         badgeVariant: "outline",
         badgeLabel: "Discarding",
-        detail: `Stopping the ${workName} worker and removing its isolated branch and worktree.`,
+        detail: `Stopping the ${workName} worker and keeping its folder and branch in Discarded repairs.`,
       };
     case "interrupted":
       return {

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestTestWriterAssignmentHoldsTheAgreedTerms confirms a change with two
@@ -52,7 +53,7 @@ func TestTestWriterAssignmentHoldsTheAgreedTerms(t *testing.T) {
 		{name: "later revision proposed beside the agreed one", step: func(t *testing.T) {
 			payload := revisionPayload("chg", agreed.RequestRevision, "Refunds up to $60 are instant.", agreed.Examples[0].ID)
 			payload.Analysis.RemovedExampleIds = []string{"refund_over_limit"}
-			revised, err := cp.ReviseChange(agreedGuide, payload)
+			revised, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, payload))
 			require.NoError(t, err)
 			proposal = revised.ProposedRevision
 			require.NotNil(t, proposal)

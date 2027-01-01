@@ -137,7 +137,8 @@ func (c *ControlPlane) SendBriefToArchitect(
 	return c.deliverBriefWhenReady(ctx, brief, reading.adoption, true)
 }
 
-// BeginChange accepts a new brief given to the Architect in the user's coding session.
+// BeginChange saves the request from this Architect session, then opens it
+// after releasing the card lock so GetBrief can settle delivery as usual.
 func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChangePayload) (
 	*genhighbay.BegunChange, error,
 ) {
@@ -145,57 +146,91 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 	if !ok || principal.CallerID == "" || principal.Kind != CallerGuide {
 		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
 	}
-	reading, err := c.readWorkspaceAdoption(ctx)
+	brief, err := c.saveSessionBrief(ctx, principal, p.Brief)
 	if err != nil {
 		return nil, err
 	}
-	adoption := reading.adoption
+	return c.openSavedBrief(ctx, brief), nil
+}
+
+// BeginMigrationChange opens the migration the owner chose. Its change ID
+// lets another Architect session reopen the same request.
+func (c *ControlPlane) BeginMigrationChange(
+	ctx context.Context, p *genhighbay.BeginMigrationChangePayload,
+) (*genhighbay.BegunChange, error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok || principal.Kind != CallerGuide || principal.ID != c.team.Owner || principal.CallerID == "" {
+		return nil, genhighbay.MakeForbidden(errors.New("an authenticated Architect session is required"))
+	}
+	brief, err := c.saveMigrationBrief(ctx, principal, p)
+	if err != nil {
+		return nil, err
+	}
+	return c.openSavedBrief(ctx, brief), nil
+}
+
+// saveSessionBrief reuses the original words until the Architect proposes a change.
+func (c *ControlPlane) saveSessionBrief(
+	ctx context.Context, principal Principal, words string,
+) (briefRecord, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	// The authenticated session and exact normalized request narrow the replay check
 	// to this request's previous identities. Unrelated changes are never inspected.
-	request := fmt.Sprintf("%q %q", principal.CallerID, strings.TrimSpace(p.Brief))
+	request := fmt.Sprintf("%q %q", principal.CallerID, strings.TrimSpace(words))
 	for ordinal := 0; ; ordinal++ {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return briefRecord{}, err
 		}
 		changeID := briefIdentity(principal.ID, "architect", request, ordinal)
 		existing, found, err := c.cards.loadBrief(changeID)
 		if err != nil {
-			return nil, err
+			return briefRecord{}, err
 		}
 		if found {
 			if existing.Owner != principal.ID {
-				return nil, errors.New("saved brief belongs to another owner")
+				return briefRecord{}, errors.New("saved brief belongs to another owner")
 			}
 			_, proposed, err := c.cards.load(changeID)
 			if err != nil {
-				return nil, err
+				return briefRecord{}, err
 			}
 			if proposed {
 				continue
 			}
-			checks := c.briefCommitChecks(ctx, adoption, existing.Delivery)
-			return &genhighbay.BegunChange{
-				ChangeID: changeID, Adoption: adoption, NextAction: existing.architectNextAction(adoption, checks, false),
-			}, nil
+			return existing, nil
 		}
 		brief := briefRecord{
 			ChangeID: changeID, Owner: principal.ID, SubmissionKey: changeID,
-			Brief: p.Brief, Attachments: []briefAttachment{}, SubmittedAt: time.Now().UTC(),
+			Brief: words, Attachments: []briefAttachment{}, SubmittedAt: time.Now().UTC(),
 		}
-		if err := c.cards.saveBrief(brief, nil); err != nil {
-			return nil, err
-		}
-		return &genhighbay.BegunChange{
-			ChangeID: changeID, Adoption: adoption, NextAction: brief.architectNextAction(adoption, nil, false),
-		}, nil
+		return brief, c.cards.saveBrief(brief, nil)
 	}
 }
 
+// openSavedBrief never turns a successful save into a reason to submit again.
+// Both request starts use GetBrief so delivery and the next step agree on replay.
+func (c *ControlPlane) openSavedBrief(ctx context.Context, saved briefRecord) *genhighbay.BegunChange {
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.open_saved_brief",
+		trace.WithAttributes(attribute.String("highbay.change_id", saved.ChangeID)))
+	defer span.End()
+	p := &genhighbay.GetBriefPayload{ChangeID: saved.ChangeID}
+	brief, err := c.GetBrief(ctx, p)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "open saved request")
+		return &genhighbay.BegunChange{
+			Request: genhighbay.NewRequestOpeningSavedOnly(&genhighbay.UnopenedBrief{
+				Revision: saved.revision(), GetBrief: p,
+			}),
+		}
+	}
+	return &genhighbay.BegunChange{Request: genhighbay.NewRequestOpeningOpened(brief)}
+}
+
 // GetBrief returns the change owner's original inputs to the Architect or
-// Skeptic. Only the Architect's read advances delivery: its first read records
-// the read time, and the step it is given updates the follow-up Highbay owes.
+// Skeptic. Only the Architect's read settles the first notice and updates the
+// follow-up Highbay owes. A step for the person leaves the read time unset.
 func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPayload) (
 	*genhighbay.ArchitectBrief, error,
 ) {
@@ -314,8 +349,7 @@ func (c *ControlPlane) readBriefForRole(
 		// running checks, is the read the owner sees as the Architect working
 		// on the request. A read while the owner must act still settles the
 		// first notice above.
-		if brief.ArchitectReadAt == nil &&
-			(continuedOn != "" || requireBriefAdoption(brief, adoption) == nil || briefCheckState(adoption, brief.Delivery) != "") {
+		if brief.ArchitectReadAt == nil && (nextAction == nil || nextAction.Actor != "person") {
 			readAt := time.Now().UTC()
 			brief.ArchitectReadAt = &readAt
 			changed = true

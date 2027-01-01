@@ -78,8 +78,7 @@ func listedPrompts(t *testing.T, cp *ControlPlane) (*genhighbay.RunningLiveTarge
 // isn't the one whose contracts a start of the newest agreement compiles.
 func saveCurrentCandidate(t *testing.T, cp *ControlPlane, user context.Context, commit string) {
 	t.Helper()
-	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: liveTestChangeID})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, user, liveTestChangeID)
 	build := fixtureOpenBuild(t, cp, card, buildRolesBuilderOnly)
 	build.RequestRevision = strings.Repeat("0", len(card.RequestRevision))
 	build.AssembledCommit = commit

@@ -13,6 +13,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -625,7 +626,7 @@ func TestSelectedProgramReachesBuilderAssignment(t *testing.T) {
 	_, err = cp.ProposeChange(guide, propose)
 	assertRefusalSays(t, err, "unprocessable", "the proposal must use the main package selected for this request in Discover")
 	propose.ChangeID = chosen.ChangeID
-	card, err := cp.ProposeChange(guide, propose)
+	card, err := testchange.OpenedDesignCard(cp.ProposeChange(guide, propose))
 	require.NoError(t, err)
 	proposal, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID})
 	require.NoError(t, err)

@@ -49,11 +49,11 @@ import (
 // request_revision; a payload that breaks a rule, a blank change_id,
 // request_revision or prompt, an invalid or stale story_refresh_op_id, or an
 // unknown or unsuccessful refresh is unprocessable and leaves the change as it
-// was. The result is the change as GetChange returns it.
+// was. A successful save opens that exact revision or returns the call to reopen it.
 func (c *ControlPlane) ReviseChange(
 	ctx context.Context,
 	p *genhighbay.ReviseChangePayload,
-) (*genhighbay.ChangeCard, error) {
+) (*genhighbay.SavedDesign, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -348,10 +348,7 @@ func (c *ControlPlane) ReviseChange(
 	if err != nil {
 		return nil, err
 	}
-	if updated, ok := c.startSkepticReview(ctx, principal.ID, saved.latest().pendingSkepticLaunch()); ok {
-		return updated, nil
-	}
-	return c.changeResult(ctx, saved)
+	return c.openSavedDesign(ctx, saved), nil
 }
 
 // DeclineRevision removes the revision the guide proposed beside a confirmed

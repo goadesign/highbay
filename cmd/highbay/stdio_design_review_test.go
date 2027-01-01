@@ -17,6 +17,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestStdioDesignReviewKeepsConnection verifies legacy and modern response
@@ -32,9 +33,9 @@ func TestStdioDesignReviewKeepsConnection(t *testing.T) {
 	guide := controlplane.WithPrincipal(t.Context(), controlplane.Principal{
 		ID: "owner", CallerID: "guide", Kind: controlplane.CallerGuide,
 	})
-	begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Record a refund."})
+	begun, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Record a refund."}))
 	require.NoError(t, err)
-	proposal, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+	proposal, err := testchange.OpenedDesignCard(cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 		ChangeID: begun.ChangeID, Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Record a refund on the order.",
 			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
@@ -44,7 +45,7 @@ func TestStdioDesignReviewKeepsConnection(t *testing.T) {
 				ExpectedOutcome: "The refund is recorded.", VerificationKind: "deterministic",
 			}},
 		},
-	})
+	}))
 	require.NoError(t, err)
 
 	auth := workflowAuthenticator(map[string]controlplane.Principal{"test-token": {ID: "owner"}})

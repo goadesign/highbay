@@ -436,17 +436,19 @@ func (s *Server) restartTargetLocked(
 	if availability == "connected" {
 		return nil, genhighbay.MakeRoleNotRunning(errors.New("that role runs in a session Highbay did not start; restart it there"))
 	}
-	var ending, finished, attached []hc.Terminal
+	var ending, finished, stopped []hc.Terminal
 	var unlisted int
 	for _, terminal := range terminals {
 		switch {
-		case terminal.Labels[labelManaged] != "true":
+		case terminal.State == hc.StateFinished && terminal.Labels[labelManaged] == "true":
+			finished = append(finished, terminal)
+		case !hc.RoleRunning(terminal, s.team.dependencies.Shell):
 			if target.Role == "skeptic" && terminal.State == hc.StateLive {
 				return nil, reviewerConnectionConflict()
 			}
-			attached = append(attached, terminal)
-		case terminal.State == hc.StateFinished:
-			finished = append(finished, terminal)
+			if target.Role != "skeptic" {
+				stopped = append(stopped, terminal)
+			}
 		case slices.Contains(p.ManagedTerminalIDs, terminal.Address):
 			ending = append(ending, terminal)
 		default:
@@ -460,16 +462,19 @@ func (s *Server) restartTargetLocked(
 		if err := s.endRestartTerminals(ctx, client, ending); err != nil {
 			return nil, err
 		}
+		if err := s.releaseStoppedRoleBindings(ctx, client, record, target, stopped); err != nil {
+			return nil, err
+		}
 		return &genhighbay.RestartTeamRoleResult{Outcome: "kept_running"}, nil
 	}
-	return s.launchRestartedRole(ctx, client, record, target, agentModelChoice(p.Choice), append(ending, finished...), attached)
+	return s.launchRestartedRole(ctx, client, record, target, agentModelChoice(p.Choice), append(ending, finished...), stopped)
 }
 
 // launchRestartedRole validates the new launch before ending the authorized
 // sessions. Only a successful launch writes the optional model preference.
 func (s *Server) launchRestartedRole(
 	ctx context.Context, client TeamTerminals, record Record, target teamRole,
-	model *genhighbay.RoleAgentChoice, ending, attached []hc.Terminal,
+	model *genhighbay.RoleAgentChoice, ending, stopped []hc.Terminal,
 ) (*genhighbay.RestartTeamRoleResult, error) {
 	launch, err := s.resolveRestartChoice(ctx, target, model)
 	if err != nil {
@@ -498,16 +503,11 @@ func (s *Server) launchRestartedRole(
 	if err := s.prepareWorkerTrust(ctx, record, []teamRole{target}, choices, true); err != nil {
 		return nil, err
 	}
-	if err := s.saveRoleLaunch(ctx, record, target, nil); err != nil {
+	if err := s.releaseStoppedRoleBindings(ctx, client, record, target, stopped); err != nil {
 		return nil, err
 	}
-	if target.Role != "skeptic" {
-		for _, terminal := range attached {
-			labels := clearedRoleLabels(record, target, terminal)
-			if _, err := client.Label(ctx, terminal.Address, labels); err != nil && !errors.Is(err, hc.ErrNotFound) {
-				return nil, userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
-			}
-		}
+	if err := s.saveRoleLaunch(ctx, record, target, nil); err != nil {
+		return nil, err
 	}
 	if err := s.runRole(ctx, client, record, target, launch, env); err != nil {
 		return nil, confirmedRoleLaunchRefusal(err)

@@ -498,14 +498,14 @@ checks the Git settings and the original branch before every attempt to write.
 Recovery at the exact landed commit completes the saved approval without
 another Git write.
 
-When the owner discards a repair or cleanup, Highbay
-stops its worker and removes its verified linked worktree and private branch.
-If the workspace identity changed and the isolated folder no longer has a
-verified Git link, Highbay ends the attempt, leaves Git refs alone, and reports
-where the owner can recover the retained files. When the isolated folder is
-absent, Highbay requires the original workspace identity to remove the private
-branch. A discard that encounters an inspection error without evidence of a
-changed workspace remains pending for retry.
+When the owner discards a repair or cleanup, the cards store saves the original
+attempt before changing its active phase. Highbay stops its task and agent,
+revokes the agent's credential, and records the retained linked worktree and
+branch in **Discarded repairs**. A restart completes an accepted discard by
+attempt ID. Reopening uses the same copy and registration, and checks the active
+slot before and after restart. A later Skip or merge makes the old copy available
+for inspection only. A missing or replaced copy stops a reopened attempt before
+Highbay launches its agent.
 
 `init_project` stages and checks the starter before publication and writes a
 random workspace identity token into `.git/highbay-workspace-id` (inside Git
@@ -910,8 +910,9 @@ need specifications. The original branch and reviewed commit must be
 checked out before Agreement counts those import repairs as work or accepts
 existing finished Flows as their evidence.
 
-The Architect uses the saved revision identifier returned by `propose_change`
-or `revise_change` to open `get_studio_snapshot`. The Architect and Skeptic
+The Architect receives the overview of the saved revision from
+`propose_change` or `revise_change`. If only the card opens, the reply gives
+the exact `get_studio_snapshot` arguments. The Architect and Skeptic
 read the scoped findings through the overview and `read_design_detail`.
 The [Agreement gate](../internal/controlplane/studio_agreement.go) supplies
 the browser's blockers and the overview's `agreement_state`. Work checks
@@ -1448,9 +1449,17 @@ unproposed brief from that session.
 
 After the brief is committed, the project server can notify an attached
 Architect or start a managed one and post a notice. The notice names the
-change and carries no file bytes. The control plane records an Architect
-read when that role opens the brief through `get_brief`. The browser reads
-saved state separately and can request another wake for the same brief.
+change and carries no file bytes. Opening the request with `get_brief`
+settles the first notice. The page shows the Architect at work only when
+the Architect or Highbay can take the next step. The browser reads saved
+state separately and can request another wake for the same brief.
+
+When the Architect starts a request or migration, the control plane saves
+it, releases the save locks and opens it through that same read. Saving a
+proposal or revision opens the overview for the revision just saved, even
+when the agreed revision remains in force. If the read fails, the server
+returns the saved identity and the call to reopen it. The agent can recover
+without another write.
 
 ```mermaid
 sequenceDiagram
@@ -1466,6 +1475,7 @@ sequenceDiagram
     Architect->>Cards: Open the brief
     Cards-->>Architect: Return the exact words and file paths
     Architect->>Cards: Save the first proposal for the same change
+    Cards-->>Architect: Return the saved card and design overview or the call to reopen them
 ```
 
 The browser entry point signs in with a one-use link and polls for saved

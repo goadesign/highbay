@@ -14,6 +14,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/procgroup"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -74,7 +75,7 @@ func init() {
 	// the design can show the imports, so the person's Start comes first. The
 	// step names the design run that Start also authorizes.
 	require.Equal(t, genhighbay.WorkspaceNextAction("prepare_service_imports"), view.Adoption.NextAction)
-	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add health reports."})
+	brief, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add health reports."}))
 	require.NoError(t, err)
 	assert.Equal(t, "person", brief.NextAction.Actor)
 	assert.ErrorContains(t, cp.SendBriefToArchitect(user, &genhighbay.SendBriefToArchitectPayload{
@@ -248,7 +249,7 @@ func init() {
 	check, err := cp.RunBaselineCheck(user, &genhighbay.RunBaselineCheckPayload{Commit: commit})
 	require.NoError(t, err)
 	cp.work.wait(checkWork)
-	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add health reports."})
+	brief, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Add health reports."}))
 	require.NoError(t, err)
 	assert.NoDirExists(t, evaluated)
 

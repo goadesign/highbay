@@ -36,6 +36,7 @@ var LegacyCleanupCandidate = Type("LegacyCleanupCandidate", func() {
 var LegacyCleanup = Type("LegacyCleanup", func() {
 	Description("An isolated cleanup the owner can inspect before applying it to the migration branch.")
 	Attribute("cleanup_id", LegacyCleanupID, "The attempt the owner inspects, applies, or discards.")
+	Attribute("reopened_from", String, "The discard this active cleanup was reopened from, present only for a reopened cleanup.", discardedRepairRetentionID)
 	Attribute("state", LegacyCleanupState, "Current progress of the isolated cleanup.")
 	Attribute("base_commit", RepositoryCommit, "Verified migration commit from which this cleanup started.")
 	Attribute("worker_action", RepairWorkerAction, "Whether repeating Start can resume or retry this worker now.")
@@ -105,9 +106,10 @@ func legacyCleanupMethods() {
 		})
 	})
 	Method("discard_legacy_cleanup", func() {
-		Description("Stop the cleanup worker and discard the attempt. If a checkout replacement prevents verification of the isolated copy, the result reports where Highbay left its files. The migration stays in place and the feature waits for a cleanup decision.")
+		Description("Stop the cleanup worker and keep its folder and branch in Discarded repairs. The migration stays in place and the feature waits for a cleanup decision.")
 		Payload(func() {
 			Attribute("cleanup_id", LegacyCleanupID, "The attempt the owner wants to discard.")
+			Attribute("reopened_from", String, "The value shown on the active cleanup if it was reopened.", discardedRepairRetentionID)
 			Required("cleanup_id")
 		})
 		Result(LegacyCleanup)
@@ -115,6 +117,7 @@ func legacyCleanupMethods() {
 		Error("conflict", ErrorResult, "The cleanup is being applied or has already been applied.")
 		HTTP(func() {
 			POST("/workspace/adoption/cleanups/{cleanup_id}/discard")
+			Param("reopened_from")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
