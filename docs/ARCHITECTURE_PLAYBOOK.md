@@ -133,9 +133,10 @@ to: Highbay's Tester preparation and report check do it during a build, and
 `highbay gen -dir eval` does it from a shell (see
 [the system's test module](REFERENCE.md#system-test-module)).
 
-`highbay init` and `init_project` create a system with one service in this
-layout, named after the last element of the module path, with a test module
-in `eval/`.
+`highbay init` and `init_project` create the system design before the first
+service exists. The first draft prepares the test module, and Build uses the
+agreed design to generate the service commands. The runnable worked example
+includes both modules at initialization.
 
 <a id="2-single-httpssemcp-edge-gateway-internal-grpc-services"></a>
 
@@ -1144,6 +1145,29 @@ the same pending update. An intervening document edit keeps its queue position.
 Changing a waiting answer keeps the update ID and position. Highbay checks the
 complete input again before claiming work prepared outside the write lock, and
 uses each choice's own proposal revision to verify its declared commitment.
+
+Before Agree, the Studio snapshot gives the page one review for the proposal
+and for each earlier proposal waiting to save. The review carries the exact
+choices and removals, the earlier revisions it depends on, and its brief
+answers and examples. The Agree button carries the revision it showed. Under
+the same lock it uses to save an agreement, the control plane checks the
+submitted choices, removals, earlier revisions, and any brief answers already
+recorded for the waiting proposal. In a group, the page replaces an earlier
+reference only with the saved revision returned for that exact proposal in
+the same action.
+
+The saved Agreement keeps those references in design order. The proposal in
+History keeps the earlier revisions used to prepare it. Studio and the Builder
+read the saved references. A later agreement can require another review before
+a build without changing the choices on the saved Agreement.
+
+A choice keeps the Agreement that first authorized it while its promise
+continues to stand. The control plane saves that source with the choice. A new
+authorization uses the number of the proposal whose confirmation creates it.
+If a person chooses the original promise again after a different choice or a
+removal, the new authorization gets a different Agreement revision. Studio,
+Builder and saved drafts can then match a removal to the same source and
+promise the person reviewed.
 
 Agreement captures the diagram arrangement alongside the evaluated design.
 Opening an earlier agreement reads its saved views and arrangement. An SVG

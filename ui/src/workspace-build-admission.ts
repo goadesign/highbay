@@ -2,8 +2,8 @@
 import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
 import type { BuildAgreement, BuildTarget, ChangeRevision, Operations, WorkspaceOverview } from "./types";
 import { workspaceBuildAction } from "./workspace-build-agreements";
-import { addressForBuildTarget, collectPendingConfirmations, type AddAgreements, type WorkspaceRequest } from "./workspace-route";
-import type { Failure } from "./transport";
+import { addressForBuildTarget, type AddAgreements, type WorkspaceRequest } from "./workspace-route";
+import { replyUnconfirmed, type Failure } from "./transport";
 
 // BuildErrorNotice retains a build refusal message and whether it comes from
 // a typed tests_branch_in_use refusal whose Reference section helps resolve it.
@@ -31,11 +31,21 @@ export interface BuildAdmissionNotice {
   receivedOnOtherVisit?: number;
 }
 
+// SavedEarlierAgreement identifies the reviewed proposal and the Agreement the
+// server saved for it during the same user action.
+export interface SavedEarlierAgreement extends ChangeRevision {
+  proposal: ChangeRevision;
+  title: string;
+}
+
 // ProposalActionNotice names the exact earlier proposal that stopped an
 // Agreement spanning several requests, when there was one.
 export interface ProposalActionNotice {
   message: string;
   earlier?: ChangeRevision & { title: string };
+  savedEarlier?: readonly SavedEarlierAgreement[];
+  conflict?: ChangeRevision;
+  build?: "start" | "update";
 }
 
 // confirmBuildAgreements confirms earlier proposals in order and uses the exact saved revisions.
@@ -44,30 +54,53 @@ export interface ProposalActionNotice {
 // a reload refusal after earlier agreements saved returns the truthful partial-save note.
 export async function confirmBuildAgreements(
   request: WorkspaceRequest, current: Operations["confirm_intent"]["request"],
-  approved: readonly BuildAgreement[], pending: readonly ChangeRevision[], sessionIsActive: () => boolean,
+  approved: readonly BuildAgreement[],
+  pending: readonly { confirmation: Operations["confirm_intent"]["request"]; title: string }[],
+  sessionIsActive: () => boolean,
 ): Promise<{ agreements: BuildAgreement[] } | ProposalActionNotice | { reload: true } | undefined> {
-  const collected = await collectPendingConfirmations(pending, request);
-  if (!collected.ok) return { message: collected.message };
   const agreements = [...approved];
-  for (const { confirmation, title } of [...collected.confirmations, { confirmation: current, title: undefined }]) {
+  const savedEarlier: SavedEarlierAgreement[] = [];
+  for (const { confirmation, title } of [...pending, { confirmation: current, title: undefined }]) {
     if (!sessionIsActive()) return;
-    const saved = await request("confirm_intent", confirmation);
+    const proposal = { change_id: confirmation.change_id, request_revision: confirmation.request_revision };
+    const submitted = {
+      ...confirmation,
+      reviewed_predecessors: confirmedEarlierRevisions(confirmation.reviewed_predecessors, savedEarlier),
+    };
+    const saved = await request("confirm_intent", submitted);
     if (!saved.ok) {
-      if (saved.kind === "reload") {
-        return agreements.length > approved.length
-          ? { message: "Highbay saved your agreement on earlier requests." }
-          : { reload: true };
-      }
-      const earlier = agreements.length > approved.length ? "Highbay saved your agreement on earlier requests. " : "";
-      const message = earlier + (saved.body === undefined
-        ? "Highbay could not confirm whether it saved this agreement. Check the latest design before continuing."
-        : saved.message);
-      if (title === undefined) return { message };
-      return { message, earlier: { change_id: confirmation.change_id, request_revision: confirmation.request_revision, title } };
+      if (saved.kind === "reload") return savedEarlier.length === 0 ? { reload: true } : {
+        message: "This tab could not agree to the remaining requests.", savedEarlier,
+        ...(title === undefined ? {} : { earlier: { ...proposal, title } }),
+      };
+      const message = replyUnconfirmed(saved)
+        ? "Highbay couldn’t confirm whether it saved this agreement. Check the latest design before continuing."
+        : saved.message;
+      return {
+        message,
+        ...(savedEarlier.length === 0 ? {} : { savedEarlier }),
+        ...(title === undefined ? {} : { earlier: { ...proposal, title } }),
+        ...(saved.body?.name === "conflict" ? { conflict: proposal } : {}),
+      };
     }
-    agreements.push({ change_id: saved.result.change_id, request_revision: saved.result.request_revision });
+    const agreement = { change_id: saved.result.change_id, request_revision: saved.result.request_revision };
+    agreements.push(agreement);
+    if (title !== undefined) savedEarlier.push({ ...agreement, proposal, title });
   }
   if (sessionIsActive()) return { agreements };
+}
+
+// confirmedEarlierRevisions replaces only the exact proposal confirmed by
+// this action with the Agreement returned for it.
+export function confirmedEarlierRevisions(
+  reviewed: readonly ChangeRevision[], saved: readonly SavedEarlierAgreement[],
+): ChangeRevision[] {
+  return reviewed.map((item) => {
+    const confirmed = saved.find((agreement) => changeRevisionKey(agreement.proposal) === changeRevisionKey(item));
+    return confirmed === undefined ? item : {
+      change_id: confirmed.change_id, request_revision: confirmed.request_revision,
+    };
+  });
 }
 
 // visibleAddition returns the exact target a Build route can show after an Add.
@@ -96,7 +129,7 @@ export function admissionNotice(
     return { request, message: "Highbay could not add it to the build from this tab.", retry: false, receivedOnOtherVisit };
   }
   if (failure.body === undefined || failure.body.name === "unavailable") {
-    return { request, message: "Highbay could not confirm whether the build accepted your agreement.", retry: true, receivedOnOtherVisit };
+    return { request, message: "Highbay couldn’t confirm whether the build accepted your agreement.", retry: true, receivedOnOtherVisit };
   }
   const retry = failure.body.name !== "target_changed" && failure.body.name !== "drafted_before_drop" &&
     failure.body.name !== "design_changed_outside" && failure.body.name !== "not_found";
@@ -123,9 +156,13 @@ export function designBuildRecovery(
   const base = notice?.request.base;
   const matchesBase = base?.kind === "no_open_build" ? buildAction.kind === "start_new" :
     base?.kind === "current_target" && buildAction.kind === "update_current" && base.target_id === buildAction.targetID;
-  const retry = notice?.retry === true && (retrying || matchesBase &&
-    notice.request.agreements.every((item, index) => ready[index] !== undefined &&
-      changeRevisionKey(item) === changeRevisionKey(ready[index]))) ? notice.request : undefined;
+  // The save response can arrive before Work lists the agreement. Once Work
+  // lists it, respect a changed ready prefix instead of offering a stale retry.
+  const readyListsAgreement = ready.some((item) => changeRevisionKey(item) === key);
+  const matchesReadyPrefix = notice?.request.agreements.every((item, index) =>
+    ready[index] !== undefined && changeRevisionKey(item) === changeRevisionKey(ready[index]));
+  const retry = notice?.retry === true && (retrying || matchesBase && (!readyListsAgreement || matchesReadyPrefix))
+    ? notice.request : undefined;
   const build = notice?.acceptedBuild ?? (open === undefined ? undefined : addressForBuildTarget(open.agreements));
   const waitMessage = notice?.message !== undefined ? undefined
     : buildAction.kind === "wait_for_first_use" ? `Starting a build waits until ${buildAction.reason}.`

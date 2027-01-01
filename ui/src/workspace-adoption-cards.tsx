@@ -4,6 +4,7 @@ import React, { useLayoutEffect, useRef } from "react";
 import { BriefView } from "./features/brief/brief-view";
 import { AdoptionPanel, ServiceBoundaryReview, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
 import { ExistingRepositoryOpening, type RequestSendStatus, UnsentFeatureDraft } from "./features/project/discover-opening";
+import { DiscardedRepairs } from "./features/project/discarded-repairs";
 import { RepositoryFindingFiles } from "./features/project/repository-finding-files";
 import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { UnconfirmedCheckNotice } from "./features/project/unconfirmed-check";
@@ -26,7 +27,7 @@ import type { PendingDesignNoteAttempt } from "./domain/design-note-storage";
 import type { DiscoverIntent, WorkspaceAddress } from "./domain/journey";
 import { migrationHoldsComposer, migrationOffersImportReview } from "./domain/migration";
 import type { Transport } from "./transport";
-import { LinkButton, WorkspaceLink } from "./ui";
+import { LinkButton, WorkspaceLink, type ActionAvailability } from "./ui";
 import {
   describeRoleAttention, describeRoleError, roleAttentionKind, type RoleAttentionMap,
 } from "./domain/roles";
@@ -63,6 +64,23 @@ export interface AdoptionCardsOptions {
   openRequest?: OpenRequestCheck;
   migrationDetailsShown?: boolean;
   placement?: "above" | "below";
+}
+
+// WorkspaceDiscardedRepairs keeps the deletion result mounted after the last
+// retained copy leaves Work and connects Reopen to the restored card.
+export function WorkspaceDiscardedRepairs({ workspace, adoption, disabled, availability, request, onRefresh }: {
+  workspace: WorkspaceOverview;
+  adoption: AdoptionController;
+  disabled: boolean;
+  availability: ActionAvailability;
+  request: Transport;
+  onRefresh: () => Promise<boolean>;
+}) {
+  return <DiscardedRepairs copies={workspace.discarded_repairs} disabled={disabled}
+    reopenState={() => adoption.state.discarded} availability={availability} request={request} onRefresh={onRefresh}
+    onHeading={(node) => adoption.focusRepairTarget(node, "list")}
+    onCheckAgain={(copy) => void adoption.checkReopenedRepair(copy)}
+    onReopen={(copy) => void adoption.reopenDiscardedRepair(copy)} />;
 }
 
 // projectDiscoverEntry chooses the opening for the current repository and

@@ -920,7 +920,7 @@ func (c *ControlPlane) readStoryRefreshResult(
 
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	basis, err := c.readDecisionBasis(key.owner, precedingChangeRevisions(revisions, ""), true)
+	basis, err := c.readDecisionBasis(key.owner, precedingChangeRevisions(revisions, ""), refreshDecisionBasis)
 	if err != nil {
 		return nil, err
 	}

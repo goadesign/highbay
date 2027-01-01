@@ -3,6 +3,9 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -12,6 +15,18 @@ import (
 	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/shquote"
 )
+
+// TestInitRefusesTheVersionFlagBeforeWriting includes an explicit empty
+// value, which still asks to set the version for a default project.
+func TestInitRefusesTheVersionFlagBeforeWriting(t *testing.T) {
+	parent := t.TempDir()
+	err := runInit([]string{"-dir", filepath.Join(parent, "shop"), "-module", "example.com/shop", "-highbay-version="}, io.Discard)
+	require.ErrorContains(t, err, "-highbay-version applies only with -example")
+	assert.ErrorContains(t, err, "the Highbay server chooses the Highbay version when it prepares eval/ for your first draft")
+	entries, err := os.ReadDir(parent)
+	require.NoError(t, err)
+	assert.Empty(t, entries)
+}
 
 // TestInitNextStepsGiveAWorkingFirstRunPath verifies the CLI handoff for the
 // blank project and the worked example: the first line says which was
@@ -28,8 +43,8 @@ func TestInitNextStepsGiveAWorkingFirstRunPath(t *testing.T) {
 		staged  string
 	}{
 		{name: "blank", created: initCreatedBlank,
-			first:  "Created the bakery service as a blank project: no methods yet,",
-			staged: "git add .gitignore README.md go.mod go.sum design diagram docs gen services eval"},
+			first:  "Created bakery with a system design,",
+			staged: "git add .gitignore README.md go.mod go.sum design diagram docs gen"},
 		{name: "worked example", example: true, created: initCreatedExample,
 			first:  "Created the bakery service as Highbay's worked example:",
 			staged: "git add .gitignore README.md AGENTS_QUICKSTART.md go.mod go.sum design diagram docs gen services eval"},
@@ -53,8 +68,8 @@ func TestInitNextStepsGiveAWorkingFirstRunPath(t *testing.T) {
 			}, commands)
 			_, after, ok := strings.Cut(out, "\n  highbay\n")
 			require.True(t, ok)
-			assert.Contains(t, after, "views page")
-			assert.Contains(t, after, "Operator tools: highbay verify and highbay approve")
+			assert.Contains(t, after, "where you agree to designs and approve merges")
+			assert.Contains(t, after, "highbay verify and highbay")
 			assert.Contains(t, out, "check_project before committing")
 			assert.Contains(t, out, "check the clean committed slice again")
 			assert.Contains(t, out, "Highbay starts Studio verification")

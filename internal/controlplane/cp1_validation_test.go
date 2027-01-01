@@ -408,9 +408,10 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 		{"get_change wrong owner", handler, http.MethodGet, "/changes/chg", "bob-token", nil, http.StatusForbidden, false, `principal "bob@example.com" is not the owner of change_id "chg"`},
 		{"revise stale revision", handler, http.MethodPost, "/changes/revise", "alice-token", map[string]any{"change_id": "chg", "request_revision": strings.Repeat("0", 64), "prompt": "p", "revision_note": "n", "analysis": revisionAnalysis("check_01")}, http.StatusConflict, false, "request_revision mismatch"},
 		{"confirm invalid answer", handler, http.MethodPost, "/changes/confirm", "alice-token", map[string]any{
-			"change_id":        "chg",
-			"request_revision": pending.RequestRevision,
-			"answers":          map[string]string{"chg-ambiguity-01": "wrong"},
+			"change_id":             "chg",
+			"request_revision":      pending.RequestRevision,
+			"reviewed_predecessors": []any{}, "reviewed_choices": []any{}, "reviewed_removals": []any{},
+			"answers": map[string]string{"chg-ambiguity-01": "wrong"},
 			"examples": []map[string]any{{
 				"id":                pending.Examples[0].ID,
 				"scenario":          pending.Examples[0].Scenario,

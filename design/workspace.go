@@ -373,7 +373,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("checkable_merges", ArrayOf(BuildTarget), "Merged targets whose agreements changed no service and whose checks can run again. Empty while a build is open.")
 	Attribute("agreement_summaries", ArrayOf(AgreedChangeSummary), "Saved titles for the exact agreements shown by this read.")
 	Attribute("merged", ArrayOf(MergedChange), "Agreed changes whose passing result is present in the project branch, newest landing first, with ties by change ID.")
-	Attribute("has_current_design", Boolean, "True when the project has a merged change or a committed Goa Golden Path repository design readable under Current design.")
+	Attribute("has_current_design", Boolean, "Offers Current design after the first merge or when a committed Golden Path design already declares services.")
 	Attribute("current_design_source", CurrentDesignSource, "Source read by Current design when the checked-out workspace has a commit.")
 	Attribute("waiting", ArrayOf(WorkspaceAttention), "Actual requests requiring the project owner's attention, drawn from readable project state. Open person questions appear in the order they were asked.")
 	Attribute("unreadable", ArrayOf(UnreadableWorkspaceChange), "Saved Change Cards and pending briefs that could not be read.")

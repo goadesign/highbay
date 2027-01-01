@@ -27,7 +27,7 @@ var _ = Story("Incident Response", func() {
 		OwnsState("mitigation_runs")
 	})
 
-	Flow("mitigate-error-spike", "Triage 5xx spike and propose canary rollback", func() {
+	Flow("mitigate-error-spike", "Review and roll back a canary that raises the error rate", func() {
 		Trigger("alert-fired", "pager", "Delivers elevated 5xx alert webhook", func() {
 			Sees("Service SLO breach payload with deployment SHA")
 			InArea("ingestion")
@@ -41,12 +41,26 @@ var _ = Story("Incident Response", func() {
 			// 1. Record a default on the step that owns the behavior.
 			Assumption("The incident stays visible until a responder acknowledges it.")
 		})
-		Reaction("propose-rollback", "Commander agent inspects error spans and proposes canary rollback", func() {
+		Reaction("read-errors", "The commander agent inspects error spans", func() {
 			When("incident-opened")
 			InArea("command")
-			ByAgent("incident_commander")
-			Calls("intake", "read_error_spans")
+			ByAgent("incident-commander")
+			UsesTool("intake-telemetry.read_error_spans")
+		})
+		Reaction("propose-rollback", "The commander agent proposes a rollback and waits for approval", func() {
+			When("read-errors")
+			InArea("command")
+			ByAgent("incident-commander")
+			UsesTool("commander-mitigations.execute_canary_rollback")
 			RequiresConfirmation()
+		})
+		Reaction("approve-rollback", "The on-call engineer approves the pending rollback", func() {
+			When("propose-rollback")
+			ByActor("oncall")
+			Calls("commander", "confirm_mitigation")
+		})
+		Happens("release-rolled-back", "The release is rolled back", func() {
+			After("approve-rollback")
 			AsOutcome()
 		})
 
@@ -64,7 +78,7 @@ var _ = Story("Incident Response", func() {
 
 		Example("canary-regression", "Canary deploy causes 18% 5xx rate", func() {
 			Input(`{"service":"api-edge","canary_sha":"9f1c2a","error_rate":0.18}`)
-			Expect(`{"proposed_action":"rollback_canary","requires_confirmation":true}`)
+			Expect(`{"release_state":"rolled_back"}`)
 			Kind("deterministic")
 		})
 	})
@@ -76,9 +90,9 @@ var _ = Story("Incident Response", func() {
 - **Start from what happens:** `Area(...)` on a `Story`, `InArea(...)` on a
   step, and `InContainer(...)` on an `Area` are optional while exploring a
   domain. Cross-layer references (`Calls`, `Publishes`, `Dispatches`,
-  `Processes`, `ByAgent`, `InContainer`) use stable string keys so a Story-only
-  draft compiles and evaluates standalone before Goa services or C4 containers
-  exist.
+  `Processes`, `ByAgent`, `UsesTool`, `InContainer`) use stable string keys
+  so a Story-only draft compiles and evaluates standalone before Goa services
+  or C4 containers exist.
 - **Flow completion and Decision answers.** `flow.Complete()` reports
   whether a flow has one trunk `Trigger`, at least one reachable trunk outcome,
   at least one reachable outcome in every declared `Branch`, and every step
@@ -88,6 +102,18 @@ var _ = Story("Incident Response", func() {
   with their `Option` deltas and `AddressesFinding(id)` links intact while
   Highbay's Change Card Agreement gate checks that every declared `Decision` has
   a verified answer.
+
+### Who performs each step
+
+Name the starting actor in `Trigger`. For a later `Reaction` or `Happens`,
+use `ByActor` to name a person or external agent declared with `Actor` in
+the same Story. Use `Calls` for operations that actor invokes.
+
+For a step performed by a Goa-AI agent, use `ByAgent` and list the tools it
+uses with one `UsesTool` per tool. Copy each ID exactly as it appears in that
+agent's tool list, such as `intake-telemetry.read_error_spans`. Use at most one
+of `ByActor` and `ByAgent` on each step. Use `UsesTool` only on a step with
+`ByAgent`.
 
 ### Assumptions and commitments
 

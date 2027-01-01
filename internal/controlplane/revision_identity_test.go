@@ -12,6 +12,28 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestSavedAgreementBindsItsEarlierRevisions refuses a saved Agreement whose
+// earlier revision changes without changing the Agreement's ID.
+func TestSavedAgreementBindsItsEarlierRevisions(t *testing.T) {
+	t.Parallel()
+	const owner = "owner"
+	card := &genhighbay.ChangeCard{
+		ChangeID: "receipt", Status: StatusConfirmed, Summary: "Record receipts.",
+		BasedOn: revisionReferences([]changeRevision{{ChangeID: "refunds", RequestRevision: strings.Repeat("a", 64)}}),
+	}
+	revision, err := computeCanonicalRevision(card, owner, "")
+	require.NoError(t, err)
+	card.RequestRevision = revision
+	saved := savedCardOf(card)
+	loaded, _, err := decodeRevision(card.ChangeID, owner, saved, "", nil, nil, nil, "", nil, nil, nil, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, card.BasedOn, loaded.BasedOn)
+
+	saved.BasedOn[0].RequestRevision = strings.Repeat("b", 64)
+	_, _, err = decodeRevision(card.ChangeID, owner, saved, "", nil, nil, nil, "", nil, nil, nil, nil, nil)
+	assert.ErrorContains(t, err, "does not match its request_revision")
+}
+
 // TestProposalRefreshBindsReviewToSelectedCommit keeps older revision IDs
 // readable and rejects reuse of review evidence on another selected source.
 func TestProposalRefreshBindsReviewToSelectedCommit(t *testing.T) {
@@ -87,7 +109,7 @@ func TestPredecessorRequiresRefreshedProjectSource(t *testing.T) {
 	ordinaryAgreement := record
 	ordinaryAgreement.card, ordinaryAgreement.designCommit = &card, moduleCommit
 	ordinaryAgreement.architecture, ordinaryAgreement.madeFrom = architecture, ordinary
-	equivalent, err := sameDesignCommitments(ordinaryAgreement, priorProposal.RequestRevision, card.RequestRevision)
+	equivalent, err := sameDesignCommitments(ordinaryAgreement, priorProposal.RequestRevision, card.RequestRevision, StatusNeedsConfirmation)
 	require.NoError(t, err)
 	assert.True(t, equivalent, "an ordinary proposal can match its Agreement")
 
@@ -109,7 +131,7 @@ func TestPredecessorRequiresRefreshedProjectSource(t *testing.T) {
 			require.NotEqual(t, card.RequestRevision, next.RequestRevision)
 			current := record
 			current.card, current.designCommit, current.architecture, current.madeFrom = &next, moduleCommit, architecture, nextSource
-			matches, err := sameDesignCommitments(current, card.RequestRevision, next.RequestRevision)
+			matches, err := sameDesignCommitments(current, card.RequestRevision, next.RequestRevision, StatusConfirmed)
 			require.NoError(t, err)
 			assert.Equal(t, tc.matches, matches)
 		})
@@ -145,13 +167,13 @@ func TestRecoveredAgreementCoversEndedChoices(t *testing.T) {
 
 	current := original
 	current.decisionChanges = ended
-	assert.False(t, studioCommitmentsMatch(original, current))
-	assert.True(t, studioCommitmentsMatch(current, current))
+	assert.False(t, studioCommitmentsMatch(original, current, StatusConfirmed))
+	assert.True(t, studioCommitmentsMatch(current, current, StatusConfirmed))
 }
 
-// TestConfirmedStudioChoicesKeepExactAgreementReferences reuses the ID of an
-// identical retake and reads both agreements after adopting A, B, then A again.
-// Replacing a saved choice invalidates the agreement's ID.
+// TestConfirmedStudioChoicesKeepExactAgreementReferences preserves an
+// unchanged authorization and can read both earlier Agreements after a new
+// authorization. Replacing a saved choice invalidates the Agreement's ID.
 func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 	t.Parallel()
 	card := &genhighbay.ChangeCard{
@@ -163,24 +185,30 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 		confirmedChoiceForIdentity("recipient", "Requester", "Send the receipt to the requester."),
 	}
 	base := record.revisionInForce()
-	first, err := record.confirmedRevisionIdentity(card, &base, original, nil, false)
+	decisions := revisionDecisionAssessment{}
+	firstChanges := record.agreementDecisionChanges(1, decisions, original)
+	first, err := record.confirmedRevisionIdentity(card, &base, original, firstChanges, false)
 	require.NoError(t, err)
 	card.RequestRevision = first
 	record.decisionAnswers = original
+	record.decisionChanges = firstChanges
+	record.draftSeq = 1
 
 	// Reviewing the same choices again can change their order and evidence IDs.
 	reordered := cloneDecisionAnswers(original)
 	slices.Reverse(reordered)
 	reordered[0].SeenRevision = "second proposal"
 	base = record.revisionInForce()
-	unchanged, err := record.confirmedRevisionIdentity(card, &base, reordered, nil, false)
+	unchangedChanges := record.agreementDecisionChanges(2, decisions, reordered)
+	unchanged, err := record.confirmedRevisionIdentity(card, &base, reordered, unchangedChanges, false)
 	require.NoError(t, err)
 	assert.Equal(t, first, unchanged)
 
 	changed := cloneDecisionAnswers(original)
 	changed[1].Answer = "Both teams"
 	changed[1].Commitment = new("Send the receipt to the requester and the operating team.")
-	next, err := record.confirmedRevisionIdentity(card, &base, changed, nil, false)
+	nextChanges := record.agreementDecisionChanges(2, decisions, changed)
+	next, err := record.confirmedRevisionIdentity(card, &base, changed, nextChanges, false)
 	require.NoError(t, err)
 	require.NotEqual(t, first, next, "a changed choice must produce a different agreement ID")
 
@@ -188,7 +216,8 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 	slices.Reverse(reordered)
 	reordered[0].SeenRevision = "another proposal"
 	reordered[0].VerifiedAtRevision = new("another reviewed proposal")
-	same, err := record.confirmedRevisionIdentity(card, &base, reordered, nil, false)
+	sameChanges := record.agreementDecisionChanges(2, decisions, reordered)
+	same, err := record.confirmedRevisionIdentity(card, &base, reordered, sameChanges, false)
 	require.NoError(t, err)
 	assert.Equal(t, next, same)
 
@@ -198,24 +227,38 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 	record.designHistory = map[string]savedHistoricalDesign{first: {Revision: firstFile}}
 	record.card = &secondCard
 	record.decisionAnswers = changed
+	record.decisionChanges = nextChanges
+	record.draftSeq = 2
+
+	base = record.revisionInForce()
+	restoredChanges := record.agreementDecisionChanges(3, decisions, changed)
+	restored, err := record.confirmedRevisionIdentity(&secondCard, &base, changed, restoredChanges, false)
+	require.NoError(t, err)
+	assert.Equal(t, next, restored)
+	require.Len(t, restoredChanges, 2)
+	assert.Equal(t, first, restoredChanges[0].AuthorizationRevision, "the older authorization is still carried")
+	assert.Empty(t, restoredChanges[1].AuthorizationRevision, "the restored Agreement remains the source of the newer choice")
 
 	read, found, err := record.revisionMetadataAt(first)
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, original, read.decisionAnswers)
-	matches, err := sameDesignCommitments(record, first, next)
+	matches, err := sameDesignCommitments(record, first, next, StatusConfirmed)
 	require.NoError(t, err)
 	assert.False(t, matches, "an earlier agreement cannot use the changed promise")
 
 	base = record.revisionInForce()
-	retake, err := record.confirmedRevisionIdentity(card, &base, original, nil, false)
+	retakeChanges := record.agreementDecisionChanges(3, decisions, original)
+	retake, err := record.confirmedRevisionIdentity(card, &base, original, retakeChanges, false)
 	require.NoError(t, err)
-	assert.Equal(t, first, retake)
+	assert.NotEqual(t, first, retake, "reauthorizing the first promise gives it a new Agreement ID")
 
 	secondFile := revisionFileOf(record.revisionInForce())
 	record.designHistory[next] = savedHistoricalDesign{Revision: secondFile}
 	record.card = card
 	record.decisionAnswers = original
+	record.decisionChanges = firstChanges
+	record.draftSeq = 1
 	read, found, err = record.revisionMetadataAt(next)
 	require.NoError(t, err)
 	require.True(t, found)
@@ -297,15 +340,17 @@ func TestStudioPredecessorCanAuthorizeAnOpenChoice(t *testing.T) {
 			confirmedChoiceForIdentity("recipient", "Requester", "Send the receipt to the requester."),
 		},
 	}
-	assert.True(t, studioCommitmentsMatch(proposal, agreement))
+	assert.True(t, studioCommitmentsMatch(proposal, agreement, StatusNeedsConfirmation))
+	assert.False(t, studioCommitmentsMatch(proposal, agreement, StatusConfirmed),
+		"a pending predecessor cannot add authorization to a saved Agreement")
 
 	proposal.decisionAnswers = []*genhighbay.DecisionAnswerState{
 		confirmedChoiceForIdentity("recipient", "Requester only", "Send the receipt to the requester."),
 	}
-	assert.True(t, studioCommitmentsMatch(proposal, agreement), "the authorized promise is unchanged")
+	assert.True(t, studioCommitmentsMatch(proposal, agreement, StatusNeedsConfirmation), "the authorized promise is unchanged")
 
 	proposal.decisionAnswers[0].Commitment = new("Send the receipt to both teams.")
-	assert.False(t, studioCommitmentsMatch(proposal, agreement))
+	assert.False(t, studioCommitmentsMatch(proposal, agreement, StatusNeedsConfirmation))
 }
 
 // confirmedChoiceForIdentity supplies one verified option for identity tests.
