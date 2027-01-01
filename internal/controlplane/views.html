@@ -143313,7 +143313,7 @@ switch (input2.kind) {
 case "project_refresh": {
 let commit = shortCommit(input2.source.project_commit), earlierCount = input2.source.earlier_revisions.length;
 if (earlierCount > 0) {
-let earlierLabel = earlierCount === 1 ? "1 earlier request" : "".concat(earlierCount, " earlier requests"), lead = earlierCount === 1 ? "Where changes conflict, the project and earlier request replace your current proposal. Highbay applies project changes first, then the earlier request, replacing earlier conflicts. You\u2019ll review the new proposal before agreeing." : "Where changes conflict, the project and earlier requests replace your current proposal. Highbay applies project changes first, then earlier requests in order, each replacing earlier conflicts. You\u2019ll review the new proposal before agreeing.";
+let earlierLabel = earlierCount === 1 ? "1 earlier request" : "".concat(earlierCount, " earlier requests");
 return {
 countLine: "".concat(fileCount, " ").concat(plural2, " with the updated sources."),
 paneSub: /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
@@ -143322,9 +143322,9 @@ paneSub: /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.F
 " and ",
 earlierLabel
 ] }),
-lead,
+lead: "On conflicting lines, incoming edits replace yours. Highbay applies project changes first, then changes from earlier requests in order. You\u2019ll review the new proposal before agreeing.",
 footerHelp,
-replacedNote: "Both sides added this file; the starting copy replaces your file with the last applied source.",
+replacedNote: "Both sides added this file; the starting copy replaces it with the last applied source.",
 proceedLabel: startingAction,
 stopLabel: "Stop refresh"
 };

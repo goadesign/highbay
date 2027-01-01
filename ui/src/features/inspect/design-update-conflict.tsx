@@ -124,15 +124,12 @@ function overlapCopy(input: DesignUpdate["input"], fileCount: number): OverlapCo
       const earlierCount = input.source.earlier_revisions.length;
       if (earlierCount > 0) {
         const earlierLabel = earlierCount === 1 ? "1 earlier request" : `${earlierCount} earlier requests`;
-        const lead = earlierCount === 1
-          ? "Where changes conflict, the project and earlier request replace your current proposal. Highbay applies project changes first, then the earlier request, replacing earlier conflicts. You’ll review the new proposal before agreeing."
-          : "Where changes conflict, the project and earlier requests replace your current proposal. Highbay applies project changes first, then earlier requests in order, each replacing earlier conflicts. You’ll review the new proposal before agreeing.";
         return {
           countLine: `${fileCount} ${plural} with the updated sources.`,
           paneSub: <>Request to update proposal · Project commit <code title={input.source.project_commit}>{commit}</code> and {earlierLabel}</>,
-          lead,
+          lead: "On conflicting lines, incoming edits replace yours. Highbay applies project changes first, then changes from earlier requests in order. You’ll review the new proposal before agreeing.",
           footerHelp,
-          replacedNote: "Both sides added this file; the starting copy replaces your file with the last applied source.",
+          replacedNote: "Both sides added this file; the starting copy replaces it with the last applied source.",
           proceedLabel: startingAction,
           stopLabel: "Stop refresh",
         };
