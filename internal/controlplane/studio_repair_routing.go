@@ -75,10 +75,11 @@ func (c *ControlPlane) readBuilderRepairMaterial(held heldBuild, slot int) (buil
 // buildDesign returns the design saved with the version build was started from,
 // which decides which service owns a failed flow. The design of a newer
 // agreement doesn't describe the code this build's Builders wrote. The result
-// is nil when the build's version was saved without an evaluated design, and
-// every Builder then shares a repair. record is the build's change. Saved
-// designs never change, so a caller needs no lock beyond the one it read record
-// under.
+// is nil when the build's version was saved without an evaluated design. The
+// Story alone can't say which services a failed flow belongs to, so only the
+// service paths that failed checks name can then narrow a repair. record is the
+// build's change. Saved designs never change, so a caller needs no lock beyond
+// the one it read record under.
 func (c *ControlPlane) buildDesign(build buildFile, record storedChangeCard) (*designeval.SystemEvaluation, error) {
 	revision, err := buildRevision(build, record)
 	if err != nil {
