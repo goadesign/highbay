@@ -14039,6 +14039,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     export { ContractsView } from "./src/features/inspect/contracts-view.tsx";
     export { agreementBlockerPersonText } from "./src/domain/roles.ts";
     export { AnswerReceipt, receiptChoiceSelected } from "./src/features/proposal/answer-receipt.tsx";
+    export { followProposal } from "./src/workspace-route.ts";
     export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
     export { WorkspaceDesignTab } from "./src/workspace-design-tab.tsx";
     export { workspaceURL } from "./src/domain/journey.ts";
@@ -14116,7 +14117,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   };
   vm.runInNewContext(built.outputFiles[0].text, sandbox);
   const {
-    DesignDiagram, TerminalPane, ProposalView, ContractsView, AnswerReceipt, receiptChoiceSelected, nextUnansweredDecisionKey, agreementBlockerPersonText,
+    DesignDiagram, TerminalPane, ProposalView, ContractsView, AnswerReceipt, receiptChoiceSelected, followProposal, nextUnansweredDecisionKey, agreementBlockerPersonText,
     WorkspaceStageBody, createAdoptionController, computeCenteredZoomLayout, computeDiagramFit, createReviewOpenState,
     React, renderToStaticMarkup,
   } = module.exports;
@@ -14644,9 +14645,36 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     "opening an answer hides only its own Change action");
   const appliedWithoutLinks = renderToStaticMarkup(React.createElement(AnswerReceipt, {
     ...failedReceipt, choices: failedChoices,
-    update: { ...failedReceipt.update, status: { state: "applied", request_revision: "rev-2", changes: [] } },
+    update: { ...failedReceipt.update, status: { state: "applied", proposal_outcome: "waiting", request_revision: "rev-2", changes: [], reworded: false } },
   }));
   assert.match(appliedWithoutLinks, /data-outcome="applied"><strong role="status">Applied<\/strong><\/div>/);
+  const declinedReceiptUpdate = {
+    ...failedReceipt.update,
+    status: {
+      state: "applied",
+      proposal_outcome: "declined",
+      request_revision: "rev-declined",
+      changes: [{ kind: "flow", parent_key: "", key: "ship", title: "Ship an order" }],
+      reworded: false,
+    },
+  };
+  for (const compact of [false, true]) {
+    const html = renderToStaticMarkup(React.createElement(AnswerReceipt, {
+      ...failedReceipt, choices: failedChoices, compact, update: declinedReceiptUpdate,
+    }));
+    assert.match(html, /data-declined="true"/, `declined receipt (compact=${compact}) marks section declined`);
+    assert.match(html, /data-outcome="declined"><strong role="status">Applied to declined proposal<\/strong>/);
+    assert.doesNotMatch(html, /data-outcome="applied"/);
+    assert.match(html, /View 1 change/, "declined receipt keeps links to inspect changes");
+  }
+  const followedOldTab = followProposal(
+    { kind: "change", id: "chg-1", proposal: { revision: "rev-declined", decision: "q-old", receipt: { kind: "update", updateID: "update-1" } } },
+    { request_revision: "rev-current", ambiguities: [] },
+    { decisions: [], flows: [], design_docs: { files: [] } },
+  );
+  assert.deepEqual(structuredClone(followedOldTab), {
+    kind: "change", id: "chg-1", proposal: { revision: "rev-current", receipt: { kind: "update", updateID: "update-1" } },
+  }, "followProposal keeps an old tab's receipt query when returning to a newer version");
   const savedChoice = { seen_revision: "rev-1", choice: { type: "selected_option", value: "Yes" } };
   const nextChoice = { type: "selected_option", value: "No" };
   assert.equal(receiptChoiceSelected(savedChoice.choice, undefined, savedChoice), true);
@@ -16472,7 +16500,7 @@ test("an occupied saved answer gives one History recovery message and allows an 
     const props = {
       draftScope: "project", draftRevision: "revision", changeID: "change", compact: false, disabled: false,
       update: { update_id: "applied", accepted_at: "2026-12-24T17:00:00Z",
-        status: { state: "applied", request_revision: "revision", changes: [] } },
+        status: { state: "applied", proposal_outcome: "waiting", request_revision: "revision", changes: [], reworded: false } },
       choices: [{ key: "when", question: prompt, answer: "Earlier", seenRevision: "revision", updateID: "applied" }],
       onChange() {}, onNavigate: (next) => visited.push(next),
       draftActions: {
@@ -18504,13 +18532,38 @@ test("design-note draft safety across tabs, storage failures, replays, and legac
     await t1.sendDesignNote();
     const sharedID = s2.sent.at(-1).payload.idempotency_key;
     s2.open(t2);
-    s2.setReply(() => ({ ok: true, result: { update_id: "u-shared", input: { kind: "change_request" }, status: { state: "applied" } } }));
+    s2.setReply(() => ({ ok: true, result: { update_id: "u-shared", input: { kind: "change_request" },
+      status: { state: "applied", proposal_outcome: "waiting", request_revision: "rev-2", changes: [], reworded: false } } }));
     await t2.sendDesignNote();
     assert.equal(s2.sent.at(-1).payload.idempotency_key, sharedID);
     assert.equal(t2.state.designNote, null);
     assert.equal(t2.state.sentProposalRequest, null);
     assert.equal(s2.announcements.at(-1), "This earlier change request was already included in a newer proposal.");
     assert.equal(s2.storage.has(k2), false);
+
+    // Replaying a change request whose resulting proposal was later declined
+    // keeps unsent words intact and guides an explicit new request.
+    const s2Declined = freshScenario();
+    const td1 = s2Declined.controller(), td2 = s2Declined.controller();
+    const kd = s2Declined.open(td1);
+    td1.draftDesignNote("Retry after declined proposal");
+    s2Declined.setReply(() => ({ ok: false, kind: "network", status: 0, message: "Lost" }));
+    await td1.sendDesignNote();
+    const declinedReplayID = s2Declined.sent.at(-1).payload.idempotency_key;
+    s2Declined.open(td2);
+    s2Declined.setReply(() => ({ ok: true, result: { update_id: "u-declined", input: { kind: "change_request" },
+      status: { state: "applied", proposal_outcome: "declined", request_revision: "rev-declined", changes: [], reworded: false } } }));
+    await td2.sendDesignNote();
+    assert.equal(s2Declined.sent.at(-1).payload.idempotency_key, declinedReplayID);
+    assert.equal(td2.state.designNote?.words, "Retry after declined proposal",
+      "declined replay keeps the person's typed words instead of discarding them");
+    assert.equal(td2.state.designNote?.error, "That earlier request was applied to a proposal that was later declined.");
+    assert.equal(td2.state.designNote?.errorHint, "Choose Send change request again to send a new request.");
+    assert.equal(s2Declined.storage.has(kd), true, "declined replay preserves the saved draft");
+    s2Declined.setReply(() => ({ ok: true, result: { update_id: "u-new", input: { kind: "change_request" }, status: { state: "pending" } } }));
+    await td2.sendDesignNote();
+    assert.notEqual(s2Declined.sent.at(-1).payload.idempotency_key, declinedReplayID,
+      "explicit resend after a declined replay uses a fresh idempotency key");
 
     const s2b = freshScenario();
     const ta = s2b.controller(), tb = s2b.controller();
@@ -29072,7 +29125,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       };
       const earlier = {
         ...update, update_id: "earlier-edit",
-        status: { state: "applied", request_revision: "r1", changes: [] },
+        status: { state: "applied", proposal_outcome: "agreed", request_revision: "r1", changes: [], reworded: false },
       };
       const renderUpdates = (item, key = "design-updates") => React.act(() => root.render(React.createElement(DesignUpdates, {
         key,
@@ -29090,7 +29143,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       reading.focus();
       assert.ok(dom.window.document.activeElement === reading, "focus moves into the saved text");
 
-      renderUpdates({ ...update, status: { state: "applied", request_revision: "r2", changes: [] } });
+      renderUpdates({ ...update, status: { state: "applied", proposal_outcome: "waiting", request_revision: "r2", changes: [], reworded: false } });
       assert.equal(currentRow()?.querySelector("pre")?.textContent, "The same saved text.",
         "the saved words must stay expanded when the update moves to Earlier");
       assert.ok(dom.window.document.activeElement === currentRow()?.querySelector("pre"),
@@ -29199,7 +29252,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       React.act(() => withdraw.click());
       assert.equal(withdrawn, request.update_id);
 
-      render({ ...request, status: { state: "applied", request_revision: "r2", changes: [] } });
+      render({ ...request, status: { state: "applied", proposal_outcome: "waiting", request_revision: "r2", changes: [], reworded: false } });
       assert.equal(withdraw.isConnected, false);
       assert.ok(dom.window.document.activeElement === row().querySelector(".he-top"),
         "focus returns to the request heading when Withdraw disappears");
@@ -29226,7 +29279,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
         update_id: "doc-edit-reconn", source: "document", accepted_at: new Date(now).toISOString(),
         base: { from: { kind: "revision", request_revision: "r1" } },
         input: { kind: "document_edit", path: "docs/design.md", markdown: "Kept locally." },
-        status: { state: "applied", request_revision: "r1", changes: [] },
+        status: { state: "applied", proposal_outcome: "agreed", request_revision: "r1", changes: [], reworded: false },
       };
       const conflictEdit = {
         ...docEdit, update_id: "conflict-reconn",
@@ -29290,6 +29343,190 @@ test("Project channel and live workspace rows preserve reading and focus", async
       assert.equal(reconnectCalls, 1, "recovered DesignUpdates Withdraw request runs on click");
       renderReconnectUpdates("unavailable");
       assert.equal(uBtn("Withdraw request").disabled, true, "lasting unavailability disables DesignUpdates natively");
+    });
+
+    await t.test("History, document editing, and shared undo rules reflect declined proposal outcomes and server undo limits", () => {
+      const { canUndoDesignUpdate } = bundleModule("src/domain/design-note.ts");
+      const { DesignUpdates } = bundleModule("src/features/inspect/design-updates.tsx", domGlobals);
+      const { proposalDocumentEditing } = bundleModule("src/workspace-document-editing.tsx", domGlobals);
+
+      const appliedStatus = (proposal_outcome, extra = {}) => ({
+        state: "applied", proposal_outcome, request_revision: "rev-declined", changes: [], reworded: false, ...extra,
+      });
+      const sampleInputs = {
+        document_edit: { kind: "document_edit", path: "docs/design.md", markdown: "Revised copy." },
+        answer: { kind: "answer", choices: [{ decision_key: "q1", answer: "Keep queue", selection: "selected_option", seen_revision: "rev-1" }] },
+        resolve_removal: { kind: "resolve_removal", decision_key: "d1", action: "remove",
+          previous: { decision_key: "d1", prompt: "Retry?", option: "Use queue", decided_in: "chg-0" } },
+        change_request: { kind: "change_request", subject: { target: { kind: "scope" } }, subject_title: "Order intake", text: "Keep retry." },
+        restore: { kind: "restore", target_revision: "rev-0" },
+        undo: { kind: "undo", target_update_id: "upd-0" },
+        project_refresh: { kind: "project_refresh", source: { project_commit: "a".repeat(40), earlier_revisions: [] }, instructions: "Sync." },
+        resolve_question_answer: { kind: "resolve_question_answer",
+          previous: { decision_key: "q1", prompt: "Timeout?", answer: "30s" }, response: { kind: "keep" } },
+        resolve_example_review: { kind: "resolve_example_review",
+          previous: { flow_key: "ship", example_key: "ex-1", scenario: "Duplicate order", expected_outcome: "Ignored" },
+          response: { kind: "keep" } },
+        resolve_preserved_review: { kind: "resolve_preserved_review",
+          previous: { key: "keep-1", text: "Keep idempotency key." }, response: { kind: "accept" } },
+      };
+      for (const kind of ["document_edit", "answer", "resolve_removal", "change_request", "restore", "undo"]) {
+        for (const outcome of ["waiting", "agreed", "declined"]) {
+          assert.equal(canUndoDesignUpdate({ input: sampleInputs[kind], status: appliedStatus(outcome) }), true,
+            `canUndoDesignUpdate allows applied ${kind} (${outcome})`);
+        }
+      }
+      for (const kind of ["project_refresh", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review"]) {
+        for (const outcome of ["waiting", "agreed", "declined"]) {
+          assert.equal(canUndoDesignUpdate({ input: sampleInputs[kind], status: appliedStatus(outcome) }), false,
+            `canUndoDesignUpdate suppresses server-refused ${kind} (${outcome})`);
+        }
+      }
+      for (const status of [
+        { state: "pending" },
+        { state: "applying" },
+        { state: "needs_attention", attention: { kind: "cannot_apply", reason: "Check." } },
+        { state: "not_applied" },
+        { state: "cancelled" },
+      ]) {
+        assert.equal(canUndoDesignUpdate({ input: sampleInputs.document_edit, status }), false,
+          `canUndoDesignUpdate suppresses non-applied state ${status.state}`);
+      }
+      assert.equal(canUndoDesignUpdate(undefined), false);
+
+      const undone = [];
+      const rowCases = [
+        {
+          id: "upd-agreed-doc", source: "document", from: "rev-0", input: sampleInputs.document_edit,
+          status: appliedStatus("agreed", { request_revision: "rev-current" }),
+          tone: "ok", pill: "Applied · Wording only", versionLink: "View this version",
+          readText: true, restore: false, undoLabel: "Undo",
+        },
+        {
+          id: "upd-declined-doc", source: "document", from: "rev-current", input: sampleInputs.document_edit,
+          status: appliedStatus("declined", {
+            request_revision: "rev-declined",
+            changes: [{ kind: "flow", parent_key: "", key: "ship", title: "Ship an order" }],
+            reworded: true,
+          }),
+          tone: null, pill: "Applied to declined proposal · Updated design · Reworded by the Architect",
+          versionLink: "View this version", chip: "Ship an order",
+          readText: true, restore: true, undoLabel: "Request undo in current design",
+        },
+        {
+          id: "upd-declined-removal", source: "answer", from: "rev-current", input: sampleInputs.resolve_removal,
+          status: appliedStatus("declined", { request_revision: "rev-declined" }),
+          tone: null, pill: "Applied to declined proposal · Wording only", versionLink: "View this version",
+          readText: false, restore: true, undoLabel: "Request undo in current design",
+        },
+        {
+          id: "upd-declined-request", source: "request", from: "rev-current", input: sampleInputs.change_request,
+          status: appliedStatus("declined", { request_revision: "rev-declined" }),
+          tone: null, pill: "Applied to declined proposal", versionLink: "View resulting version",
+          readText: false, restore: true, undoLabel: "Request undo in current design",
+        },
+        {
+          id: "upd-declined-refresh", source: "request", from: "rev-current", input: sampleInputs.project_refresh,
+          status: appliedStatus("declined", { request_revision: "rev-declined" }),
+          tone: null, pill: "Applied to declined proposal", versionLink: "View resulting version",
+          readText: false, restore: true, undoLabel: null,
+        },
+        {
+          id: "upd-example-agreed", source: "answer", from: "rev-0", input: sampleInputs.resolve_example_review,
+          status: appliedStatus("agreed", { request_revision: "rev-earlier" }),
+          tone: "ok", pill: "Applied · Wording only", versionLink: "View this version",
+          readText: false, restore: true, undoLabel: null,
+        },
+        {
+          id: "upd-preserved-declined", source: "answer", from: "rev-current", input: sampleInputs.resolve_preserved_review,
+          status: appliedStatus("declined", { request_revision: "rev-declined" }),
+          tone: null, pill: "Applied to declined proposal · Wording only", versionLink: "View this version",
+          readText: false, restore: true, undoLabel: null,
+        },
+      ];
+      const items = rowCases.map(({ id, source, from, input, status }) => ({
+        update_id: id, source, accepted_at: new Date(now).toISOString(),
+        base: { from: { kind: "revision", request_revision: from } }, input, status,
+      }));
+      React.act(() => root.render(React.createElement(DesignUpdates, {
+        key: "declined-outcomes",
+        changeID: "chg-1", revision: "rev-current", updates: { items },
+        open: true, disabled: false, error: null,
+        onClose() {}, onNavigate() {}, onCancel() {}, onResolve() {},
+        onUndo(id) { undone.push(id); }, onRestore() {},
+      })));
+      for (const spec of rowCases) {
+        const rowEl = host.querySelector("#design-update-" + spec.id).closest("article");
+        const buttons = [...rowEl.querySelectorAll("button")].map((b) => b.textContent.trim());
+        const links = [...rowEl.querySelectorAll("a")].map((a) => a.textContent.trim());
+        assert.equal(rowEl.querySelector(".st").getAttribute("data-tone"), spec.tone, `${spec.id} pill tone`);
+        assert.equal(rowEl.querySelector(".st").textContent, spec.pill, `${spec.id} pill text`);
+        assert.equal(links.includes(spec.versionLink), true, `${spec.id} keeps ${spec.versionLink}`);
+        if (spec.chip !== undefined) assert.equal(links.includes(spec.chip), true, `${spec.id} keeps Also updated chip`);
+        assert.equal(buttons.includes("Read saved text"), spec.readText, `${spec.id} Read saved text`);
+        assert.equal(buttons.includes("Restore this version"), spec.restore, `${spec.id} Restore this version`);
+        if (spec.undoLabel === null) {
+          assert.equal(buttons.some((t) => /undo/i.test(t)), false, `${spec.id} hides Undo`);
+        } else {
+          assert.equal(buttons.includes(spec.undoLabel), true, `${spec.id} shows ${spec.undoLabel}`);
+          assert.equal(buttons.filter((t) => /undo/i.test(t)).length, 1, `${spec.id} renders exactly one undo button`);
+        }
+      }
+      const declinedUndoBtn = [...host.querySelector("#design-update-upd-declined-doc").closest("article").querySelectorAll("button")]
+        .find((b) => b.textContent.trim() === "Request undo in current design");
+      React.act(() => declinedUndoBtn.click());
+      assert.deepEqual(undone, ["upd-declined-doc"]);
+
+      // proposalDocumentEditing ignores declined applied edits even when a newer
+      // proposal repeats the same request_revision content digest.
+      const docUndoActions = [];
+      const docDrafts = {
+        read: (_c, _f, _b, text) => text,
+        status: () => ({ accepted: false, sending: false, paused: false, error: null, retry() {} }),
+      };
+      const fakeCompanion = {
+        state: { editablePath: null, designUpdatePending: false },
+        copyEditablePath() {},
+        requestDesignAction: (...args) => docUndoActions.push(args),
+      };
+      const declinedRepeatedEdit = {
+        update_id: "upd-doc-declined-same-rev", source: "document", accepted_at: new Date(now).toISOString(),
+        base: { from: { kind: "revision", request_revision: "rev-0" } },
+        input: sampleInputs.document_edit,
+        status: appliedStatus("declined", {
+          request_revision: "rev-same",
+          changes: [{ kind: "flow", parent_key: "", key: "ship", title: "Ship an order" }],
+          reworded: true,
+        }),
+      };
+      const editingWithOnlyDeclined = proposalDocumentEditing({
+        changeID: "chg-1", requestRevision: "rev-same", disabled: false,
+        updates: [declinedRepeatedEdit], documentDrafts: docDrafts,
+        companion: fakeCompanion, onNavigate() {}, onRender() {},
+      });
+      React.act(() => root.render(editingWithOnlyDeclined.feedback("docs/design.md")));
+      assert.doesNotMatch(host.textContent, /Updated design|Reworded by Architect|Undo/,
+        "declined document edit must not appear as live applied feedback when a revision digest repeats");
+
+      const liveAppliedEdit = {
+        ...declinedRepeatedEdit, update_id: "upd-doc-live-same-rev",
+        status: appliedStatus("waiting", {
+          request_revision: "rev-same",
+          changes: [{ kind: "flow", parent_key: "", key: "ship", title: "Ship an order" }],
+          reworded: false,
+        }),
+      };
+      const editingWithLive = proposalDocumentEditing({
+        changeID: "chg-1", requestRevision: "rev-same", disabled: false,
+        updates: [liveAppliedEdit, declinedRepeatedEdit], documentDrafts: docDrafts,
+        companion: fakeCompanion, onNavigate() {}, onRender() {},
+      });
+      React.act(() => root.render(editingWithLive.feedback("docs/design.md")));
+      assert.match(host.textContent, /Updated design/);
+      const liveUndoBtn = [...host.querySelectorAll("button")].find((b) => b.textContent.trim() === "Undo");
+      assert.ok(liveUndoBtn, "live applied document edit keeps Undo through shared predicate");
+      React.act(() => liveUndoBtn.click());
+      assert.deepEqual(docUndoActions, [["chg-1", "rev-same", "undo", "upd-doc-live-same-rev"]]);
     });
 
     await t.test("Escape closes a maximized option diagram, then its preview, wherever focus is", (escapeTest) => {
@@ -31873,7 +32110,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           assert.equal(declineDlg.querySelector(".highbay-modal-body")?.textContent?.trim(), quietDeclineCopy,
             "quiet Decline proposal dialog keeps concise agreed-design copy");
           const terminalUpdates = [
-            declineUpdate("upd-applied", { state: "applied", request_revision: "rev-1", changes: [], reworded: false }),
+            declineUpdate("upd-applied", { state: "applied", proposal_outcome: "agreed", request_revision: "rev-1", changes: [], reworded: false }),
             declineUpdate("upd-not-applied", { state: "not_applied" }),
             declineUpdate("upd-cancelled", { state: "cancelled" }),
           ];
@@ -32446,7 +32683,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           let receiptReads = 0, receiptSends = 0, lastSentWords = "";
           const receiptBase = {
             draftScope: "orders", changeID: "chg-r",
-            update: { update_id: "upd-1", accepted_at: "2026-12-09T12:00:00Z", status: { state: "applied", request_revision: "rev-2", changes: [] } },
+            update: { update_id: "upd-1", accepted_at: "2026-12-09T12:00:00Z", status: { state: "applied", proposal_outcome: "waiting", request_revision: "rev-2", changes: [], reworded: false } },
             choices: [{ key: "q1", updateID: "upd-1", question: "Which timeout?", seenRevision: "rev-1", answer: "10 seconds" }],
             compact: false,
             // Historical superseded proposal is always read-only (disabled: true),
@@ -44718,9 +44955,15 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       await companion.sendDesignNote();
       assert.match(announced.at(-1) ?? "", /needs attention in History/i);
 
-      setReply(refreshResult("upd-done", { state: "applied", request_revision: rev2, changes: [], reworded: false }));
+      setReply(refreshResult("upd-done", { state: "applied", proposal_outcome: "waiting", request_revision: rev2, changes: [], reworded: false }));
       await companion.requestProposalRefresh("chg-deps", rev1, projectSource);
       assert.match(announced.at(-1) ?? "", /already included in a newer proposal/i);
+
+      setReply(refreshResult("upd-declined", { state: "applied", proposal_outcome: "declined", request_revision: rev2, changes: [], reworded: false }));
+      await companion.requestProposalRefresh("chg-deps", rev1, projectSource);
+      assert.equal(companion.state.proposalRefreshNotice?.error, "That earlier request was applied to a proposal that was later declined.");
+      assert.equal(companion.state.proposalRefreshNotice?.errorHint, "Choose Request updated proposal again to send a new request.");
+      assert.match(announced.at(-1) ?? "", /later declined/i);
     } finally {
       await cleanup();
     }
@@ -44797,7 +45040,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.match(document.querySelector(".st")?.textContent ?? "", /Withdrawn/);
       assert.ok(document.body.textContent.includes(instructions));
 
-      await renderUpdates({ state: "applied", request_revision: rev2, changes: [], reworded: false });
+      await renderUpdates({ state: "applied", proposal_outcome: "waiting", request_revision: rev2, changes: [], reworded: false });
       assert.equal(document.querySelector(".st")?.textContent, "Applied");
       assert.equal(btn("Undo"), undefined, "applied project_refresh must not offer Undo");
       await React.act(async () => { [...document.querySelectorAll("a")].find((a) => a.textContent.trim() === "View resulting version").click(); });
