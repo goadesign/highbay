@@ -128,10 +128,12 @@ export interface SetAsideOrigin {
   address: string;
 }
 
-// setAsideOrigin records the request row of the focused action. It returns
-// undefined when focus is on no request row, as for a verdict's Set aside.
+// setAsideOrigin records the request row of the focused action, including a
+// single-request card whose action sits in the card header. It returns
+// undefined when focus is on no request row, as for a working copy review's
+// Set aside.
 export function setAsideOrigin(): SetAsideOrigin | undefined {
-  const row = document.activeElement?.closest<HTMLElement>("[data-request-row]") ?? null;
+  const row = originRow(document.activeElement);
   const list = row?.parentElement ?? null;
   const name = list?.dataset.requestList;
   const request = row?.dataset.requestRow;
@@ -155,32 +157,40 @@ export function setAsideRowLeft(origin: SetAsideOrigin): boolean {
   return list === undefined || !requestIDs(list).includes(origin.request);
 }
 
-// setAsideRowFocus finds where focus goes once a Set aside removed the
-// request row it was opened from: the link of the first request after it in
-// origin's order that the list still shows, else of the nearest one before
-// it. Requests that left with it are skipped. When none of them shows, a
-// visible section or Build heading takes it (setAsideFocusTarget). While the
-// request stays, as after a refusal, only the visible heading is offered.
-export function setAsideRowFocus(origin: SetAsideOrigin | undefined): HTMLElement | null {
+// setAsideRowFocus finds where focus goes when Set aside cannot return to its
+// opener button. While the request row still shows (for example, its Set aside
+// action is disabled while pending or replaced by a newer build target), focus
+// stays on that row's own enabled request link so reading position and Tab
+// order stay intact. Once the request row has left, focus moves to the link of
+// the first request after it in origin's order that still shows, else of the
+// nearest one before it (skipping requests that left with it), else to a
+// visible heading (setAsideFocusTarget).
+export function setAsideRowFocus(origin: SetAsideOrigin | undefined, preferPane = false): HTMLElement | null {
   const list = origin === undefined ? undefined : requestList(origin.list);
   const rows = new Map((list === undefined ? [] : requestRows(list)).map((row) => [row.dataset.requestRow, row]));
-  if (origin === undefined || rows.has(origin.request)) return setAsideFocusTarget();
+  if (origin === undefined) return setAsideFocusTarget(preferPane);
+  const sameRow = rows.get(origin.request);
+  if (sameRow !== undefined) return sameRow.querySelector<HTMLElement>("a[href]") ?? setAsideFocusTarget(preferPane);
   const at = origin.requests.indexOf(origin.request);
   const next = origin.requests.slice(at + 1).find((id) => rows.has(id)) ??
     origin.requests.slice(0, Math.max(at, 0)).reverse().find((id) => rows.has(id));
   const row = next === undefined ? undefined : rows.get(next);
-  return row?.querySelector<HTMLElement>("a[href]") ?? setAsideFocusTarget();
+  return row?.querySelector<HTMLElement>("a[href]") ?? setAsideFocusTarget(preferPane);
 }
 
 // setAsideFocusTarget finds a visible heading when confirming Set aside, or
 // dismissing its last notice, removes the control that held focus. A full
-// file sheet can cover the Build heading.
-export function setAsideFocusTarget(): HTMLElement | null {
+// file sheet can cover the Build heading; when preferPane is true (the action
+// opened from inside a detail pane such as working copy review), the pane's
+// own heading is checked before the main stage headings.
+export function setAsideFocusTarget(preferPane = false): HTMLElement | null {
   const view = document.getElementById("highbay-workspace-view");
   if (view === null) return null;
+  const mainHeadings = Array.from(view.querySelectorAll<HTMLElement>("main h1[tabindex], main h2[tabindex]"));
+  const paneHeadings = Array.from(view.querySelectorAll<HTMLElement>("[data-detail-pane] .dp-head h2"));
   const targets = [
-    ...view.querySelectorAll<HTMLElement>("main h1[tabindex], main h2[tabindex]"),
-    ...view.querySelectorAll<HTMLElement>("[data-detail-pane] .dp-head h2"),
+    ...(preferPane ? paneHeadings : mainHeadings),
+    ...(preferPane ? mainHeadings : paneHeadings),
     view.querySelector<HTMLElement>(".workspace-where a[href]"),
   ];
   return targets.find((target) => {
@@ -191,6 +201,18 @@ export function setAsideFocusTarget(): HTMLElement | null {
         bounds.left + Math.min(bounds.width / 2, 8), bounds.top + bounds.height / 2,
       ) ?? null);
   }) ?? null;
+}
+
+// originRow finds the request row directly containing active, or the matching
+// single-request row owned by a card header marked with data-request-row-header.
+function originRow(active: Element | null): HTMLElement | null {
+  const direct = active?.closest<HTMLElement>("[data-request-row]") ?? null;
+  if (direct !== null) return direct;
+  const header = active?.closest<HTMLElement>("[data-request-row-header]");
+  const id = header?.dataset.requestRowHeader;
+  if (header === null || header === undefined || id === undefined || id === "") return null;
+  const rows = Array.from(header.parentElement?.querySelectorAll<HTMLElement>("[data-request-list] > [data-request-row]") ?? []);
+  return rows.find((row) => row.dataset.requestRow === id) ?? null;
 }
 
 // requestList finds the request list of that name on the page. Each view

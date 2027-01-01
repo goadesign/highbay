@@ -630,6 +630,14 @@ body:has(#highbay-workspace-view .workspace-toasts > .set-aside-notice) {
     calc(var(--set-aside-notice-cover) + var(--s2)));
 }
 
+/* Keep the bottom of the stage scrollable past the floating Set aside card so
+   a focused control in the last card (such as In this build) can scroll
+   completely clear of the notice without shifting content above it. */
+#highbay-workspace-view:not(:has(> .ui-dock[data-state="open"]:not([hidden]))):has(.workspace-toasts > .set-aside-notice) > main {
+  margin-block-end: max(calc(var(--workspace-activity-h) + var(--s6)),
+    calc(var(--set-aside-notice-cover) + var(--s2)));
+}
+
 .set-aside-notice-summary,
 .set-aside-notice-list,
 .set-aside-notice-list > li {

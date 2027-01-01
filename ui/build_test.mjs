@@ -10919,22 +10919,47 @@ test("a Set aside that removes its request's row hands focus to the next request
   const kept = currentSetAsideOrigin(reordered);
   cases.push(["a new order read while the request still shows", structuredClone(kept.requests), target(kept)]);
   assert.deepEqual(cases, [
-    ["the request stays", false, null],
+    ["the request stays", false, "#b"],
     ["the next request", true, "#c"],
     ["requests that left with it are skipped", true, "#d"],
     ["the nearest earlier request when none after it remains", true, "#a"],
     ["no request remains", true, null],
     ["a new order read while the request still shows", ["d", "b", "a"], "#a"],
   ]);
+  // A single-request card whose Set aside sits in the card header still maps
+  // to its request row so closing while pending focuses that row's link.
+  window.document.body.innerHTML = `<section class="build-agreement-card">` +
+    `<div class="build-agreement-head" data-request-row-header="solo"><h2>In this build</h2><button>Actions</button></div>` +
+    `<ul data-request-list="In this build"><li data-request-row="solo"><a href="#solo">Solo</a></li></ul></section>`;
+  window.document.querySelector(".build-agreement-head button").focus();
+  const soloOrigin = setAsideOrigin();
+  assert.deepEqual(structuredClone(soloOrigin), {
+    list: "In this build", request: "solo", requests: ["solo"], address: "http://localhost/views?view=build",
+  }, "single-request header action records its request row");
+  assert.equal(target(soloOrigin), "#solo", "single-request header action returns focus to its row link while disabled");
   // When main has no focusable heading (e.g. ending a build and landing on
   // Work), fallback focus lands on the workspace home link inside .workspace-top.
   window.document.body.innerHTML = `<div id="highbay-workspace-view">` +
     `<div class="workspace-top"><header class="workspace-bar"><nav class="workspace-where"><a href="/views">Refunds</a></nav></header></div>` +
-    `<main><h1>Work</h1></main></div>`;
+    `<main><h1 tabindex="-1">Build</h1></main>` +
+    `<aside data-detail-pane=""><header class="dp-head"><h2 tabindex="-1">Review working copy</h2></header></aside></div>`;
+  const mainH1 = window.document.querySelector("#highbay-workspace-view main h1");
+  const paneH2 = window.document.querySelector("#highbay-workspace-view [data-detail-pane] .dp-head h2");
   const homeLink = window.document.querySelector("#highbay-workspace-view .workspace-where a");
-  homeLink.getBoundingClientRect = () => ({ left: 12, top: 8, width: 80, height: 32, right: 92, bottom: 40 });
-  window.document.elementFromPoint = () => homeLink;
-  assert.equal(setAsideFocusTarget(), homeLink,
+  for (const el of [mainH1, paneH2, homeLink]) {
+    el.getBoundingClientRect = () => ({ left: 12, top: 8, width: 80, height: 32, right: 92, bottom: 40 });
+  }
+  window.document.elementFromPoint = () => mainH1;
+  assert.equal(setAsideFocusTarget(false), mainH1, "stage-opened fallback prefers main heading first");
+  window.document.elementFromPoint = () => paneH2;
+  assert.equal(setAsideFocusTarget(true), paneH2, "detail-pane-opened fallback prefers the pane heading first");
+  window.document.body.innerHTML = `<div id="highbay-workspace-view">` +
+    `<div class="workspace-top"><header class="workspace-bar"><nav class="workspace-where"><a href="/views">Refunds</a></nav></header></div>` +
+    `<main><h1>Work</h1></main></div>`;
+  const onlyHomeLink = window.document.querySelector("#highbay-workspace-view .workspace-where a");
+  onlyHomeLink.getBoundingClientRect = () => ({ left: 12, top: 8, width: 80, height: 32, right: 92, bottom: 40 });
+  window.document.elementFromPoint = () => onlyHomeLink;
+  assert.equal(setAsideFocusTarget(), onlyHomeLink,
     "setAsideFocusTarget locates the workspace home link inside #highbay-workspace-view");
   window.close();
 });

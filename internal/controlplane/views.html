@@ -4220,6 +4220,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   body:has(#highbay-workspace-view .workspace-toasts > .set-aside-notice) {
     scroll-padding-block-end: max(calc(var(--workspace-activity-h) + var(--s6)), calc(var(--set-aside-notice-cover) + var(--s2)));
   }
+  #highbay-workspace-view:not(:has(> .ui-dock[data-state=open]:not([hidden]))):has(.workspace-toasts > .set-aside-notice) > main {
+    margin-block-end: max(calc(var(--workspace-activity-h) + var(--s6)), calc(var(--set-aside-notice-cover) + var(--s2)));
+  }
   .set-aside-notice-summary,
   .set-aside-notice-list,
   .set-aside-notice-list > li {
@@ -10173,6 +10176,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     gap: 4px 16px;
     padding: 12px 16px;
     border-radius: 0;
+  }
+  .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant=navigation])):focus-visible {
+    outline-offset: -2px;
+    border-radius: var(--r-sm);
   }
   .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant=navigation])):has(> [data-icon=chevron]) {
     flex-wrap: nowrap;
@@ -128966,8 +128973,9 @@ milestone.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime58.js
 
 var import_jsx_runtime59 = __toESM(require_jsx_runtime(), 1);
 function BuildScopeCard({ requests, onNavigate, headerAction, children }) {
+let soloRowID = requests.length === 1 && headerAction !== null && headerAction !== void 0 ? requests[0].id : void 0;
 return /* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("section", { className: "build-agreement-card", "aria-label": "In this build", children: [
-/* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "build-agreement-head", children: [
+/* @__PURE__ */ (0, import_jsx_runtime59.jsxs)("div", { className: "build-agreement-head", "data-request-row-header": soloRowID, children: [
 /* @__PURE__ */ (0, import_jsx_runtime59.jsx)("h2", { children: "In this build" }),
 headerAction
 ] }),
@@ -139621,7 +139629,7 @@ function focusLeftPage() {
 return document.activeElement === null || document.activeElement === document.body;
 }
 function setAsideOrigin() {
-let row = document.activeElement?.closest("[data-request-row]") ?? null, list2 = row?.parentElement ?? null, name = list2?.dataset.requestList, request = row?.dataset.requestRow;
+let row = originRow(document.activeElement), list2 = row?.parentElement ?? null, name = list2?.dataset.requestList, request = row?.dataset.requestRow;
 if (!(row === null || list2 === null || name === void 0 || request === void 0))
 return { list: name, request, requests: requestIDs(list2), address: window.location.href };
 }
@@ -139633,17 +139641,21 @@ function setAsideRowLeft(origin) {
 let list2 = requestList(origin.list);
 return list2 === void 0 || !requestIDs(list2).includes(origin.request);
 }
-function setAsideRowFocus(origin) {
+function setAsideRowFocus(origin, preferPane = !1) {
 let list2 = origin === void 0 ? void 0 : requestList(origin.list), rows = new Map((list2 === void 0 ? [] : requestRows(list2)).map((row2) => [row2.dataset.requestRow, row2]));
-if (origin === void 0 || rows.has(origin.request)) return setAsideFocusTarget();
+if (origin === void 0) return setAsideFocusTarget(preferPane);
+let sameRow = rows.get(origin.request);
+if (sameRow !== void 0) return sameRow.querySelector("a[href]") ?? setAsideFocusTarget(preferPane);
 let at4 = origin.requests.indexOf(origin.request), next = origin.requests.slice(at4 + 1).find((id) => rows.has(id)) ?? origin.requests.slice(0, Math.max(at4, 0)).reverse().find((id) => rows.has(id));
-return (next === void 0 ? void 0 : rows.get(next))?.querySelector("a[href]") ?? setAsideFocusTarget();
+return (next === void 0 ? void 0 : rows.get(next))?.querySelector("a[href]") ?? setAsideFocusTarget(preferPane);
 }
-function setAsideFocusTarget() {
+function setAsideFocusTarget(preferPane = !1) {
 let view = document.getElementById("highbay-workspace-view");
-return view === null ? null : [
-...view.querySelectorAll("main h1[tabindex], main h2[tabindex]"),
-...view.querySelectorAll("[data-detail-pane] .dp-head h2"),
+if (view === null) return null;
+let mainHeadings = Array.from(view.querySelectorAll("main h1[tabindex], main h2[tabindex]")), paneHeadings = Array.from(view.querySelectorAll("[data-detail-pane] .dp-head h2"));
+return [
+...preferPane ? paneHeadings : mainHeadings,
+...preferPane ? mainHeadings : paneHeadings,
 view.querySelector(".workspace-where a[href]")
 ].find((target) => {
 if (target === null || target.closest("[hidden], [inert]") !== null) return !1;
@@ -139653,6 +139665,12 @@ bounds.left + Math.min(bounds.width / 2, 8),
 bounds.top + bounds.height / 2
 ) ?? null);
 }) ?? null;
+}
+function originRow(active) {
+let direct = active?.closest("[data-request-row]") ?? null;
+if (direct !== null) return direct;
+let header = active?.closest("[data-request-row-header]"), id = header?.dataset.requestRowHeader;
+return header == null || id === void 0 || id === "" ? null : Array.from(header.parentElement?.querySelectorAll("[data-request-list] > [data-request-row]") ?? []).find((row) => row.dataset.requestRow === id) ?? null;
 }
 function requestList(name) {
 return Array.from(document.querySelectorAll("[data-request-list]")).find((list2) => list2.dataset.requestList === name);
@@ -140354,9 +140372,9 @@ let pending = outcome?.kind === "pending", problem = outcome?.kind === "refused"
 (0, import_react62.useLayoutEffect)(() => {
 closeOnly && focusLeftPage() && document.getElementById("build-set-aside-close")?.focus();
 }, [closeOnly]);
-let origin = (0, import_react62.useRef)(void 0), held = (0, import_react62.useRef)(void 0);
+let origin = (0, import_react62.useRef)(void 0), fromPane = (0, import_react62.useRef)(!1), held = (0, import_react62.useRef)(void 0);
 (0, import_react62.useLayoutEffect)(() => {
-selection !== void 0 ? (origin.current = setAsideOrigin(), held.current = void 0) : held.current = origin.current !== void 0 && !setAsideRowLeft(origin.current) ? origin.current : void 0;
+selection !== void 0 ? (origin.current = setAsideOrigin(), fromPane.current = (document.activeElement?.closest("[data-detail-pane]") ?? null) !== null, held.current = void 0) : held.current = origin.current !== void 0 && !setAsideRowLeft(origin.current) ? origin.current : void 0;
 }, [selection]), (0, import_react62.useLayoutEffect)(() => {
 origin.current !== void 0 && (origin.current = currentSetAsideOrigin(origin.current));
 let row = held.current;
@@ -140365,7 +140383,7 @@ if (!setAsideRowLeft(row)) {
 held.current = origin.current;
 return;
 }
-held.current = void 0, focusLeftPage() && window.location.href === row.address && setAsideRowFocus(row)?.focus({ preventScroll: !0 });
+held.current = void 0, focusLeftPage() && window.location.href === row.address && setAsideRowFocus(row, fromPane.current)?.focus({ preventScroll: !0 });
 }
 });
 let confirm2 = () => {
@@ -140380,7 +140398,7 @@ title,
 description: selection?.title,
 availability: closeOnly ? void 0 : availability,
 onClose,
-returnFocusTo: () => setAsideRowFocus(origin.current),
+returnFocusTo: () => setAsideRowFocus(origin.current, fromPane.current),
 footer: closeOnly ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime86.jsxs)("div", { className: "build-confirm-actions", children: [
 keep === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(Button, { variant: "primary", onClick: onClose, children: keep }),
 /* @__PURE__ */ (0, import_jsx_runtime86.jsx)(
@@ -154378,9 +154396,9 @@ missingTests.label,
 /* @__PURE__ */ (0, import_jsx_runtime138.jsx)("li", { children: "This failed result stays on record for comparison." })
 ] }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)("div", { className: "verification-agreements", "data-separated": repairing || void 0, children: [
-/* @__PURE__ */ (0, import_jsx_runtime138.jsx)("ul", { children: agreements.map((agreement) => {
+/* @__PURE__ */ (0, import_jsx_runtime138.jsx)("ul", { "data-request-list": "Verification requests", children: agreements.map((agreement) => {
 let key = changeRevisionKey(agreement), label = agreementLabels.get(key) ?? agreement.summary;
-return /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)("li", { children: [
+return /* @__PURE__ */ (0, import_jsx_runtime138.jsxs)("li", { "data-request-row": key, children: [
 /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(WorkspaceLink, { variant: "accent", proposalLink: !0, address: agreementAddress(agreement), onNavigate, children: label }),
 onSetAside === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime138.jsx)(
 Button,
