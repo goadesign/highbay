@@ -329,8 +329,8 @@ type Service interface {
 	// Read the guide's draft, .highbay-draft in the project folder: its go.mod,
 	// go.sum, Go design files under design/, services/*/design/, and diagram/ in
 	// gofmt form, diagram/layout.json, and Markdown specifications under
-	// docs/design/, never the rest of the project. If a saved Design change
-	// request is waiting to enter the draft, apply its exact edits before
+	// docs/design/, never the rest of the project. If a saved Design update is
+	// waiting to enter the ordinary draft, apply its exact edits before
 	// evaluating. If those edits overlap existing draft work, call update_draft to
 	// see what to correct. When the draft is missing, Highbay makes it first, from
 	// the newest design a Change Card holds whose versions are all on the draft's
@@ -371,39 +371,41 @@ type Service interface {
 	// go.mod or draft folder exists.
 	GetStoryRefresh(context.Context) (res *StoryRefresh, err error)
 	// The Architect updates its draft before drafting a new change or after the
-	// project folder changes. Highbay first brings in the exact before-and-after
-	// edits of a saved Design change request whose proposal is still current. It
-	// preserves independent draft edits and reports conflicts. It then brings in
-	// changes from the project. Until a change lands on the project, the project
-	// inputs come from the commit the person started. In an established workspace
-	// they come from the project folder. Highbay compares each draft file with its
-	// project version over a recorded base. The history base is the latest
-	// recorded version present in the project's committed history since the
-	// draft's start, or the starting folder version when that history supplies
-	// none. The comparison base is whichever of that history base and the outside
-	// version the draft last took was recorded later; with no previous take, it is
-	// the history base. A project version equal to the comparison base brings
-	// nothing. If the project's committed history gained a recorded version since
-	// the last take, Highbay takes and reports the project version without merging
-	// it. Otherwise an outside change is taken when the draft did not change that
-	// file, merged with git merge-file when both changed it, and listed to correct
-	// when both changed the same lines or one side removed what the other changed.
-	// Highbay lists draft files Go cannot parse and committed module settings the
-	// draft needs to carry forward. Highbay leaves go.mod edits to the file's
-	// owner. Each listed file names its folder. The Architect corrects draft
-	// files, and the project owner corrects project files. When a committed
-	// toolchain setting prevents the design check from loading, the project owner
-	// chooses and commits the correction before the Architect retries. When the
-	// relevant proposal, draft or project changes during preparation, call
-	// update_draft again. Highbay resumes any file write it recorded before the
-	// interruption. Highbay records an interrupted update so a later call can
-	// finish it without merging its result again; if the guide changed the file in
-	// between, the file is listed to correct. An uncommitted revert to an older
-	// version may bring nothing; when a build reports design_changed_outside for
-	// an uncommitted design change, the user commits the change in the project
-	// folder, then asks the guide to call update_draft, refresh_story and
-	// revise_change. Otherwise call refresh_story after this update. Takes no
-	// input.
+	// project folder changes. Highbay first brings in the exact edits of a saved
+	// Design update to the ordinary draft while the version it produced is current
+	// or still recorded in the change's active revision history. Updates to
+	// proposals reviewed on a selected project commit and updates to separate
+	// drawing reviews keep their own source. Highbay preserves independent draft
+	// edits and reports conflicts. It then brings in changes from the project.
+	// Until a change lands on the project, the project inputs come from the commit
+	// the person started. In an established workspace they come from the project
+	// folder. Highbay compares each draft file with its project version over a
+	// recorded base. The history base is the latest recorded version present in
+	// the project's committed history since the draft's start, or the starting
+	// folder version when that history supplies none. The comparison base is
+	// whichever of that history base and the outside version the draft last took
+	// was recorded later; with no previous take, it is the history base. A project
+	// version equal to the comparison base brings nothing. If the project's
+	// committed history gained a recorded version since the last take, Highbay
+	// takes and reports the project version without merging it. Otherwise an
+	// outside change is taken when the draft did not change that file, merged with
+	// git merge-file when both changed it, and listed to correct when both changed
+	// the same lines or one side removed what the other changed. Highbay lists
+	// draft files Go cannot parse and committed module settings the draft needs to
+	// carry forward. Highbay leaves go.mod edits to the file's owner. Each listed
+	// file names its folder. The Architect corrects draft files, and the project
+	// owner corrects project files. When a committed toolchain setting prevents
+	// the design check from loading, the project owner chooses and commits the
+	// correction before the Architect retries. When the relevant proposal, draft
+	// or project changes during preparation, call update_draft again. Highbay
+	// resumes any file write it recorded before the interruption. Highbay records
+	// an interrupted update so a later call can finish it without merging its
+	// result again; if the guide changed the file in between, the file is listed
+	// to correct. An uncommitted revert to an older version may bring nothing;
+	// when a build reports design_changed_outside for an uncommitted design
+	// change, the user commits the change in the project folder, then asks the
+	// guide to call update_draft, refresh_story and revise_change. Otherwise call
+	// refresh_story after this update. Takes no input.
 	UpdateDraft(context.Context) (res *DraftUpdateResult, err error)
 	// Read the project's registered agent roles and current herdr-core terminal,
 	// Chorus liveness, and unread-assignment facts. Reading creates nothing and

@@ -1650,10 +1650,10 @@ func TestSelectedDraftAnswerKeepsItsAssignment(t *testing.T) {
 	require.Equal(t, queued.UpdateID, taken.UpdateID)
 
 	files[document] = edited
-	draftFolder := filepath.Join(opts.WorkspaceDir, draftFolderName)
-	writeWorkspaceFiles(t, draftFolder, files)
+	writeWorkspaceFiles(t, taken.InputDirectory, files)
 	op := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("2", 32), "partial",
 		evaluateOptions(true, false), files)
+	bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, taken.UpdateID, taken.RequestRevision, op)
 	revision := &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: taken.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: "Document the expiry notice.", StoryRefreshOpID: &op,
@@ -1681,11 +1681,12 @@ func TestSelectedDraftAnswerKeepsItsAssignment(t *testing.T) {
 	resumed, ok := retaken.Work.AsApplying()
 	require.True(t, ok)
 	assert.Equal(t, taken, resumed)
-	words, err := os.ReadFile(filepath.Join(draftFolder, document))
+	words, err := os.ReadFile(filepath.Join(resumed.InputDirectory, document))
 	require.NoError(t, err)
 	assert.Equal(t, edited, string(words))
 	op = seedStudioAuthoredRefreshOp(t, reopened, studioOwner, strings.Repeat("3", 32), "finalized",
 		evaluateOptions(true, true), files)
+	bindSeededRefreshToAssignment(t, reopened, guide, card.ChangeID, resumed.UpdateID, resumed.RequestRevision, op)
 	finalized, err := reopened.ReviseChange(guide, revision)
 	require.NoError(t, err)
 	finalReview := fixtureReviewID(t, reopened, card.ChangeID, finalized.RequestRevision)

@@ -690,6 +690,7 @@ func TestViewsPageRetriesAppliedDesignUpdateRead(t *testing.T) {
 		files[path] = edited
 		refreshed := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("e", 32), "after-edit",
 			evaluation, files)
+		bindSeededRefreshToAssignment(t, cp, guide, card.ChangeID, applying.UpdateID, applying.RequestRevision, refreshed)
 		_, err = cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: applying.RequestRevision, Prompt: card.Prompt,
 			RevisionNote: "Clarify the notification timing.", StoryRefreshOpID: &refreshed,

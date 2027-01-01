@@ -66714,7 +66714,7 @@ var updateDraftPayloadFields = []tools.FieldMetadata{
 var updateDraftResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Design changes brought into the Architect's draft from an incorporated Design change request or from the project folder. The lists report files taken, merged, or needing correction in this call.",
+		Description: "Design changes brought into the Architect's ordinary draft from a saved Design update or from the project folder. The lists report files taken, merged, or needing correction in this call.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_folder")},
