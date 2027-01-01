@@ -9,7 +9,6 @@ func AdoptedSuite(modulePath, entryDir, highbayVersion, projectSums string) (map
 	if err != nil {
 		return nil, err
 	}
-	d.Adopted = true
 	files := map[string]string{SuiteDir + "/go.sum": projectSums}
 	err = visitTemplates(blankTemplates+"/eval", d, func(name string, content []byte) error {
 		files[SuiteDir+"/"+name] = string(content)

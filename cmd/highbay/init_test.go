@@ -28,8 +28,8 @@ func TestInitNextStepsGiveAWorkingFirstRunPath(t *testing.T) {
 		staged  string
 	}{
 		{name: "blank", created: initCreatedBlank,
-			first:  "Created the bakery service as a blank project: no methods yet,",
-			staged: "git add .gitignore README.md go.mod go.sum design diagram docs gen services eval"},
+			first:  "Created bakery with a system design,",
+			staged: "git add .gitignore README.md go.mod go.sum design diagram docs gen"},
 		{name: "worked example", example: true, created: initCreatedExample,
 			first:  "Created the bakery service as Highbay's worked example:",
 			staged: "git add .gitignore README.md AGENTS_QUICKSTART.md go.mod go.sum design diagram docs gen services eval"},
@@ -54,7 +54,7 @@ func TestInitNextStepsGiveAWorkingFirstRunPath(t *testing.T) {
 			_, after, ok := strings.Cut(out, "\n  highbay\n")
 			require.True(t, ok)
 			assert.Contains(t, after, "views page")
-			assert.Contains(t, after, "Operator tools: highbay verify and highbay approve")
+			assert.Contains(t, after, "highbay verify and highbay")
 			assert.Contains(t, out, "check_project before committing")
 			assert.Contains(t, out, "check the clean committed slice again")
 			assert.Contains(t, out, "Highbay starts Studio verification")

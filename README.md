@@ -306,10 +306,10 @@ Run `highbay update` (or select **Update and restart** in the workspace banner w
 You can scaffold, regenerate, verify, and approve Highbay systems directly from the CLI with no running server, coding agents, or model keys:
 
 ```bash
-# 1. Scaffold a new starter system (one initial service) and its eval/ test module.
+# 1. Create a project with a system design and an empty Story.
 highbay init -dir incidents -module example.com/incidents
 
-# 2. Regenerate Goa/Goa-AI servers, service mains, C4-derived clients, and diagram JSON.
+# 2. Regenerate the starter's design outputs.
 highbay gen -dir incidents
 
 # 3. Inspect all standalone commands and flags (including verify and approve).
@@ -336,7 +336,7 @@ To try generation and end-to-end verification on the reference platform in this 
 | Term | Meaning |
 | --- | --- |
 | **Browser workspace** | Where you submit and reopen requests, read the Project channel, and see what needs your input. |
-| **System** | One repository holding one or more services under `services/<service>/`, shared Story flows in `design/stories/`, a C4 model in `diagram/`, a design doc in `docs/design/`, and acceptance scenarios in `eval/`. |
+| **System** | One repository holding a root API, Story flows, diagram, and design docs. Its first change adds services under `services/<service>/` and acceptance scenarios in `eval/`. |
 | **Flow & Area** | A **Flow** is one end-to-end domain path (**Trigger** → **What happens** → **Reaction** → outcome) written with the Story DSL (`design/stories/`), with each step placed in an **Area** inside an owning service. |
 | **Decision & Review note** | A **Decision** is an open choice pinned to a flow or step whose options declare their structural impact; a **Review note** is a Skeptic finding the Architect can link to a Decision. |
 | **Change Card & Revision** | The saved record of one request, its evaluated design, Decisions, and review notes; edits after agreement become a proposed **Revision** you can **Adopt** or decline. |

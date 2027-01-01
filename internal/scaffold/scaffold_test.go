@@ -238,13 +238,7 @@ func TestInitLeavesNothingWhenAStepFails(t *testing.T) {
 	full, err := os.ReadFile(step.Log)
 	require.NoError(t, err, "the failed step's log is kept")
 	assert.Len(t, full, 5000+len("internal/service/service.go:3: boom"))
-	assert.Equal(t, [][]string{
-		{"go", "mod", "tidy"},
-		{"go", "get", "github.com/goadesign/highbay@" + published},
-		{"go", "list", "-mod=mod", "-deps", "./..."},
-		{"go", "mod", "tidy"},
-		step.Args,
-	}, ran)
+	assert.Equal(t, [][]string{{"go", "mod", "tidy"}, step.Args}, ran)
 	assertOnly(t, parent)
 }
 
@@ -317,31 +311,20 @@ func TestInitWritesABlankProjectByDefault(t *testing.T) {
 	}, run, gen)
 	require.NoError(t, err)
 	assert.Equal(t, "bakery", name)
-	require.Len(t, gen.inputs, 2)
+	require.Len(t, gen.inputs, 1)
 	assert.Equal(t, []string{
 		"design/design.go", "design/stories/story.go", "diagram/model/model.go", "go.mod", "go.sum",
-		"services/bakery/design/design.go",
 	}, slices.Sorted(maps.Keys(gen.inputs[0])))
-	assert.Equal(t, []string{
-		"acceptance/acceptance.go", "design/design.go", "go.mod", "go.sum",
-	}, slices.Sorted(maps.Keys(gen.inputs[1])))
-	assert.Equal(t, "example.com/bakery", gen.suiteParent)
-	assert.Contains(t, gen.inputs[1]["go.mod"], "replace example.com/bakery => ..")
-	assert.Contains(t, gen.inputs[1]["design/design.go"], `_ "example.com/bakery/design"`)
-	assert.Equal(t, []string{"starts_and_listens"}, scenarioNames(gen.inputs[1]["design/design.go"]))
-	assert.NotContains(t, gen.inputs[0]["services/bakery/design/design.go"], "Method(")
+	assert.Empty(t, gen.suiteParent)
 	assertOnly(t, dir, FirstCommitPaths(false)...)
-	assertOnly(t, filepath.Join(dir, "eval"), "go.mod", "go.sum", "design", "gen", "acceptance")
+	assert.NoDirExists(t, filepath.Join(dir, "services"))
+	assert.NoDirExists(t, filepath.Join(dir, "eval"))
 	assertReadmeStagesTheProject(t, dir)
 	designDoc, err := os.ReadFile(filepath.Join(dir, "docs", "design", "index.md"))
 	require.NoError(t, err)
-	assert.Contains(t, string(designDoc), "Describe the first task someone needs to complete with @service:bakery.")
-	assert.NotContains(t, string(designDoc), "generated readiness endpoint")
-	assert.NotContains(t, string(designDoc), "the Story records")
-	serviceDoc, err := os.ReadFile(filepath.Join(dir, "docs", "design", "bakery.md"))
-	require.NoError(t, err)
-	assert.Contains(t, string(serviceDoc), "Describe what people and other services ask @service:bakery to do.")
-	assert.NotContains(t, string(serviceDoc), "generated readiness endpoint")
+	assert.Contains(t, string(designDoc), "Describe the first task someone needs to complete.")
+	assert.NotContains(t, string(designDoc), "@service:")
+
 }
 
 func TestInitWritesTheProjectWithTheServiceName(t *testing.T) {
@@ -449,14 +432,16 @@ func TestInitLeavesNoProjectWhenGenerationFails(t *testing.T) {
 		name string
 		// gen is the generator.
 		gen *fakeGenerator
-		// cancelInGenerate cancels Init's context during the last
+		// example selects the runnable worked example.
+		example bool
+		// cancelInGenerate cancels Init's context during the default project's
 		// generation, after which every remaining step succeeds.
 		cancelInGenerate bool
 		// wantErr is part of the expected error.
 		wantErr string
 	}{
 		{name: "generation fails", gen: &fakeGenerator{err: errors.New("design/design.go:3: boom")}, wantErr: "generate code for module .: design/design.go:3: boom"},
-		{name: "missing implementation package", gen: &fakeGenerator{}, wantErr: "read generated implementation package for shop"},
+		{name: "missing implementation package", gen: &fakeGenerator{}, example: true, wantErr: "read generated implementation package for shop"},
 		{name: "closing the generator fails", gen: &fakeGenerator{pkgs: []string{"shop"}, closeErr: errors.New("workspace not removed")}, wantErr: "workspace not removed"},
 		{name: "path outside the module", gen: &fakeGenerator{pkgs: []string{"shop"}, extra: map[string]string{"../escape.go": "x"}}, wantErr: `refusing to write "../escape.go"`},
 		{name: "path outside gen/", gen: &fakeGenerator{pkgs: []string{"shop"}, extra: map[string]string{"design/design.go": "x"}}, wantErr: `refusing to write "design/design.go"`},
@@ -470,7 +455,7 @@ func TestInitLeavesNoProjectWhenGenerationFails(t *testing.T) {
 			defer cancel()
 			if tc.cancelInGenerate {
 				tc.gen.onGenerate = func(n int) {
-					if n == 2 {
+					if n == 1 {
 						cancel()
 					}
 				}
@@ -478,7 +463,10 @@ func TestInitLeavesNoProjectWhenGenerationFails(t *testing.T) {
 			run := func(_ context.Context, moduleDir, _ string, args ...string) error {
 				return fakeGo(moduleDir, args)
 			}
-			_, err := Init(ctx, Options{Dir: filepath.Join(parent, "shop"), WorkDir: t.TempDir(), Module: "example.com/shop", HighbayVersion: published}, run, tc.gen)
+			_, err := Init(ctx, Options{
+				Dir: filepath.Join(parent, "shop"), WorkDir: t.TempDir(), Module: "example.com/shop",
+				HighbayVersion: published, Example: tc.example,
+			}, run, tc.gen)
 			require.ErrorContains(t, err, tc.wantErr)
 			assertOnly(t, parent)
 			assert.Equal(t, 1, tc.gen.closes)
@@ -522,7 +510,7 @@ func TestInitReadmeFirstRunSnippetsMatchTheProject(t *testing.T) {
 }
 
 // TestPrepareCommitsInitialScaffoldAndStripsRedirectingGitEnv verifies that
-// Prepare runs `go test ./...` in both modules and creates the initial Git
+// Prepare runs `go test ./...` on the project and creates the initial Git
 // commit in the protected staging directory using the operator's Git identity
 // (including via GIT_CONFIG_COUNT) while stripping inherited
 // repository-redirecting GIT_* variables and neutralizing hooks, fsmonitor,
@@ -608,8 +596,7 @@ func TestPrepareCommitsInitialScaffoldAndStripsRedirectingGitEnv(t *testing.T) {
 	gitPrefix := "git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.worktree= -c init.templateDir= -c core.attributesFile=/dev/null -c core.autocrlf=false -c core.safecrlf=false"
 	repoPrefix := gitPrefix + " --git-dir=.git --work-tree=."
 	assert.Equal(t, []string{
-		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go list -mod=mod -deps ./...", "go mod tidy", "go vet ./...", "go test ./...",
-		"go mod tidy", "go get github.com/goadesign/highbay@" + published, "go list -mod=mod -deps ./...", "go mod tidy", "go vet ./...", "go test ./...",
+		"go mod tidy", "go vet ./...", "go test ./...",
 		gitPrefix + " init --template=",
 		repoPrefix + " add -A",
 		repoPrefix + " commit --no-verify -m Initial scaffold",

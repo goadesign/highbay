@@ -24,8 +24,8 @@ import (
 )
 
 // TestInPlaceInitPublishesGitLastAndPreservesFiles uses real Git to confirm
-// the starter history remains readable from the original workspace after
-// restart. The existing scaffold tests cover compilation and execution.
+// the starter history remains readable after restart and its first draft can
+// prepare the test module without an adoption baseline.
 func TestInPlaceInitPublishesGitLastAndPreservesFiles(t *testing.T) {
 	t.Parallel()
 	opts := inPlaceInitOptions(t)
@@ -67,7 +67,7 @@ func TestInPlaceInitPublishesGitLastAndPreservesFiles(t *testing.T) {
 	result, err := initInPlaceForTest(cp)
 	require.NoError(t, err)
 	assert.Equal(t, opts.WorkspaceDir, result.Dir)
-	assert.Equal(t, "shop", result.ServiceName)
+	assert.Nil(t, result.ServiceName)
 	assert.Equal(t, len(pending.Entries), moves)
 	require.NotEmpty(t, pending.Entries)
 	assert.Equal(t, ".git", pending.Entries[len(pending.Entries)-1].Name)
@@ -118,6 +118,10 @@ func TestInPlaceInitPublishesGitLastAndPreservesFiles(t *testing.T) {
 	}
 	_, err = initInPlaceForTest(reopened)
 	assert.True(t, isConflictError(err), "%v", err)
+	draft, err := reopened.UpdateDraft(inPlaceTestGuide())
+	require.NoError(t, err)
+	assert.FileExists(t, filepath.Join(draft.DraftFolder, scaffold.SuiteDir, "go.mod"))
+	assert.NoDirExists(t, filepath.Join(root, scaffold.SuiteDir))
 	require.NoError(t, reopened.Close())
 
 	// A new directory at the old path cannot inherit the stored binding.
@@ -536,10 +540,18 @@ func TestInitProjectCreatesABlankProjectUnlessAskedForTheWorkedExample(t *testin
 				ModulePath: &shopModule, WorkedExample: tc.example,
 			})
 			require.NoError(t, err)
+			if !tc.example {
+				assert.Nil(t, result.ServiceName)
+				assert.NoDirExists(t, filepath.Join(result.Dir, "services"))
+				assert.NoDirExists(t, filepath.Join(result.Dir, "eval"))
+				assert.FileExists(t, filepath.Join(result.Dir, "design", "design.go"))
+				return
+			}
+			require.NotNil(t, result.ServiceName)
+			assert.Equal(t, "shop", *result.ServiceName)
 			design, err := os.ReadFile(filepath.Join(result.Dir, "services", "shop", "design", "design.go"))
 			require.NoError(t, err)
 			assert.Equal(t, tc.example, strings.Contains(string(design), `Method("ask"`), "the example's ask method")
-			assert.Equal(t, !tc.example, !strings.Contains(string(design), "Method("), "the blank service declares no method")
 		})
 	}
 }
@@ -590,8 +602,7 @@ func TestInitProjectDerivesDefaultModulePath(t *testing.T) {
 			cp := newControlPlane(t, opts)
 			res, err := cp.InitProject(inPlaceTestGuide(), &genhighbay.InitProjectPayload{Dir: tc.dir})
 			require.NoError(t, err)
-			assert.Equal(t, tc.wantService, res.ServiceName)
-			assert.LessOrEqual(t, len(res.ServiceName), 48)
+			assert.Nil(t, res.ServiceName)
 			assert.Equal(t, tc.wantModule, res.ModulePath)
 			_, pathMajor, splitOK := module.SplitPathVersion(res.ModulePath)
 			assert.True(t, splitOK)
@@ -741,12 +752,11 @@ func TestInitProjectReportsItsPhaseOnTheChangeList(t *testing.T) {
 			_, err = initInPlaceForTest(cp)
 			if outcome == "fails" {
 				require.Error(t, err)
-				assert.Equal(t, []string{"Resolving the service's Go modules", "Building and testing the service"}, phases)
+				assert.Equal(t, []string{"Resolving the project's Go modules", "Building and testing the project"}, phases)
 			} else {
 				require.NoError(t, err)
 				assert.Equal(t, []string{
-					"Resolving the service's Go modules", "Building and testing the service",
-					"Resolving the test module's Go modules", "Building and testing the test module",
+					"Resolving the project's Go modules", "Building and testing the project",
 					"Committing the starter project",
 				}, phases, "generation runs through the generator, not a command")
 			}
@@ -863,7 +873,7 @@ func TestOnlyTheAdmittedInitPublishesAPhase(t *testing.T) {
 	_, err := initInPlaceForTest(cp)
 	require.NoError(t, err)
 	for _, phase := range during {
-		assert.Equal(t, "Resolving the service's Go modules", phase, "the waiting call must not replace the running one's phase")
+		assert.Equal(t, "Resolving the project's Go modules", phase, "the waiting call must not replace the running one's phase")
 	}
 	select {
 	case err := <-second:

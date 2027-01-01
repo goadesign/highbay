@@ -39,10 +39,9 @@ type (
 )
 
 const (
-	// initProgressSteps is how many phases init_project reports: resolving,
-	// generating and building each of the starter's two modules, committing
-	// the starter, and publishing it.
-	initProgressSteps = 8
+	// initProgressSteps counts the default project's three preparation phases,
+	// then commit and publication.
+	initProgressSteps = 5
 	// workspaceGitTimeout bounds git read probes when checking whether a
 	// workspace directory already has a committed HEAD.
 	workspaceGitTimeout = 10 * time.Second
@@ -274,9 +273,13 @@ func (c *ControlPlane) InitProject(
 	// Each phase reaches the user on the views page through the change list
 	// and the calling agent through its progress updates.
 	done := 0.0
+	total := float64(initProgressSteps)
+	if p.WorkedExample {
+		total += 3 // The example also resolves, generates and tests eval/.
+	}
 	reportPhase := func(phase string) error {
 		c.initPhase.Store(&phase)
-		err := reportProgress(initCtx, done, initProgressSteps, phase)
+		err := reportProgress(initCtx, done, total, phase)
 		done++
 		return err
 	}
@@ -298,7 +301,7 @@ func (c *ControlPlane) InitProject(
 	if inPlace {
 		prepareDir = filepath.Join(c.initialWorkspaceRoot, serviceName)
 	}
-	builtService, stagePath, initialCommit, err := scaffold.Prepare(
+	builtName, stagePath, initialCommit, err := scaffold.Prepare(
 		initCtx,
 		scaffold.Options{
 			Dir:            prepareDir,
@@ -314,6 +317,10 @@ func (c *ControlPlane) InitProject(
 	)
 	if err != nil {
 		return nil, failInitFault(span, "prepare starter project failed", err)
+	}
+	var createdService *string
+	if p.WorkedExample {
+		createdService = &builtName
 	}
 	if !commitIDPattern.MatchString(initialCommit) {
 		return nil, failInitFault(
@@ -416,7 +423,7 @@ func (c *ControlPlane) InitProject(
 		if err != nil {
 			return nil, failInitFault(span, "publish starter into the existing repository failed", err)
 		}
-		return c.initializedProject(principal.ID, span, targetPath, modulePath, builtService, commit), nil
+		return c.initializedProject(principal.ID, span, targetPath, modulePath, createdService, commit), nil
 	}
 	if err := writeWorkspaceGitID(stageFD, stageDev, wsToken); err != nil {
 		stageClosed = true
@@ -496,7 +503,7 @@ func (c *ControlPlane) InitProject(
 		if err := c.finishInPlaceWorkspace(wal, liveVolID, workspaceFD, stageParentFD, stageFD); err != nil {
 			return nil, failInitFault(span, "in-place publication interrupted; restart Highbay to recover the workspace", err)
 		}
-		return c.initializedProject(principal.ID, span, targetPath, modulePath, builtService, initialCommit), nil
+		return c.initializedProject(principal.ID, span, targetPath, modulePath, createdService, initialCommit), nil
 	}
 
 	if gotWSPath, err := abspath.FDPath(workspaceFD); err != nil || gotWSPath != c.initialWorkspaceRoot {
@@ -597,25 +604,23 @@ func (c *ControlPlane) InitProject(
 		recordWorkspaceCleanupFailure("highbay.controlplane.finalize_init_project", err)
 	}
 
-	return c.initializedProject(principal.ID, span, targetPath, modulePath, builtService, initialCommit), nil
+	return c.initializedProject(principal.ID, span, targetPath, modulePath, createdService, initialCommit), nil
 }
 
 // initializedProject records completed publication and returns the bound project.
 func (c *ControlPlane) initializedProject(
-	owner string, span trace.Span, targetPath, modulePath, builtService, initialCommit string,
+	owner string, span trace.Span, targetPath, modulePath string, createdService *string, initialCommit string,
 ) *genhighbay.InitProjectResult {
 	c.initOwner.Store(&owner)
-	span.AddEvent(
-		"project_initialized",
-		trace.WithAttributes(
-			attribute.String("highbay.init.service_name", builtService),
-			attribute.String("highbay.init.commit", initialCommit),
-		),
-	)
+	attributes := []attribute.KeyValue{attribute.String("highbay.init.commit", initialCommit)}
+	if createdService != nil {
+		attributes = append(attributes, attribute.String("highbay.init.service_name", *createdService))
+	}
+	span.AddEvent("project_initialized", trace.WithAttributes(attributes...))
 	return &genhighbay.InitProjectResult{
 		Dir:         targetPath,
 		ModulePath:  modulePath,
-		ServiceName: builtService,
+		ServiceName: createdService,
 		Commit:      initialCommit,
 	}
 }

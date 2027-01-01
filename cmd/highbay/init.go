@@ -45,13 +45,13 @@ and follow the next actions. Coding agents read the architecture
 and evaluator guide at highbay://golden-path. Tool inputs and results:
 https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#mcp-tools
 
-Operator tools: highbay verify and highbay approve check a commit outside the
-server; README.md shows the highbay verify command for the evaluator suite.
+After the project has a verification suite, highbay verify and highbay
+approve can check a commit outside the server.
 `
 
 const (
 	// initCreatedBlank says what `highbay init` created by default.
-	initCreatedBlank = "Created the %s service as a blank project: no methods yet, an empty Story (design/stories/) and an evaluator suite (eval/) with one test that the program starts."
+	initCreatedBlank = "Created %s with a system design, diagram, and empty Story. The first change adds its services and tests."
 	// initCreatedExample says what `highbay init -example` created.
 	initCreatedExample = "Created the %s service as Highbay's worked example: a price-answering service with a helper agent, its Story (design/stories/prices.go) and its evaluator suite (eval/)."
 )
@@ -65,7 +65,7 @@ const (
 func (runtime projectRuntime) init(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("init", flag.ContinueOnError)
 	dir := fs.String("dir", "", "directory to create; it must not exist (required)")
-	modulePath := fs.String("module", "", "Go module path of the new service, such as example.com/shop; its last element names the service (required)")
+	modulePath := fs.String("module", "", "Go module path of the new project, such as example.com/shop (required)")
 	version := fs.String("highbay-version", "", "exact github.com/goadesign/highbay version the project requires (default: this binary's module version or its build stamp)")
 	yes := fs.Bool("yes", false, "Install missing pinned build tools if the starter requires them")
 	example := fs.Bool("example", false, "create Highbay's worked example, a price-answering service with a helper agent, instead of a blank project")
