@@ -4134,6 +4134,13 @@ behaviors end with the proposal. Change requests stay open. One the Architect is
 applying returns to the Architect when its subject still exists. Otherwise it
 waits for the person.
 
+An answer saved on any version of a declined proposal does not settle a later
+one. The next proposal asks that question again, even when it repeats the
+declined content. If the person let the declined proposal drop a choice from the
+agreed design, that permission ends too, and History shows it as **Not applied**.
+A later proposal that leaves the choice out asks about it again. Answers and
+removals accepted before the agreement still count.
+
 Declining a proposal also ends any answer update containing only choices made
 on that proposal. History keeps the saved words. For a mixed update, answers
 to Decisions absent from the kept design appear in History as **Not applied**.

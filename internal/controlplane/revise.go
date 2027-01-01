@@ -669,12 +669,16 @@ func (c *ControlPlane) saveRevision(
 		applying.ApprovedOverlap = nil
 	}
 	revTargets := cloneRevisionTargets(current.revisionTargets)
-	var revOrder []string
 	if next.systemEval != nil {
 		next.draftSeq = c.nextDraftSeqLocked()
-		revOrder = recordRevisionOrder(current.revisionOrder, next.card.RequestRevision)
-	} else if len(current.revisionOrder) > 0 {
-		revOrder = recordRevisionOrder(current.revisionOrder, next.card.RequestRevision)
+	}
+	var revOrder []string
+	if next.systemEval != nil || len(current.revisionOrder) > 0 {
+		var agreed []string
+		if current.card.Status == StatusConfirmed {
+			agreed = current.agreedVersions()
+		}
+		revOrder = slices.Concat(agreed, recordRevisionOrder(current.revisionOrder[len(agreed):], rev))
 	}
 	refreshed := p.StoryRefreshOpID != nil
 	var optionDiagnostics []designeval.OptionDiagnostic
@@ -832,23 +836,15 @@ func (c *ControlPlane) declineRevision(
 	if err != nil {
 		return storedChangeCard{}, err
 	}
-	if declinedRev != record.card.RequestRevision && declinedRev != record.earlyAgreementReview.ProposalRevision {
-		delete(record.revisionTargets, declinedRev)
-		if len(record.revisionTargets) == 0 {
-			record.revisionTargets = nil
-		}
-		pruned := make([]string, 0, len(record.revisionOrder))
-		for _, r := range record.revisionOrder {
-			if r != declinedRev {
-				pruned = append(pruned, r)
-			}
-		}
-		if len(pruned) == 0 {
-			record.revisionOrder = nil
-		} else {
-			record.revisionOrder = pruned
+	// Kept versions include any proposal whose review the person waived, so a
+	// late report still finds the targets it reviewed.
+	kept := record.agreedVersions()
+	for _, version := range record.revisionOrder[len(kept):] {
+		if !slices.Contains(kept, version) {
+			delete(record.revisionTargets, version)
 		}
 	}
+	record.revisionOrder = kept
 	if err := c.cards.save(record); err != nil {
 		return storedChangeCard{}, err
 	}

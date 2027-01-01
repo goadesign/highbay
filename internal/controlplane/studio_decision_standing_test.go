@@ -319,7 +319,7 @@ func TestAppliedRemovalClearsOnlyTheAcceptedChoice(t *testing.T) {
 			choices := map[string]earlierDecision{key: {choice: &genhighbay.RecordedCommitment{
 				Commitment: test.commitment, Source: &test.source,
 			}}}
-			record.clearAcceptedRemovals(revision, choices)
+			clearAcceptedRemovals(record.acceptedRemovals()[applied], choices)
 			_, kept := choices[key]
 			assert.Equal(t, test.wantChoice, kept)
 		})

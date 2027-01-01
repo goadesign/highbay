@@ -11,8 +11,10 @@ import (
 // settleDesignUpdatesOnDecline saves the next state of every unfinished Design
 // update after the person declines a proposal. Work made on a proposal ends in
 // History. Work that applies to the agreed design returns to the Architect or
-// keeps waiting for the person. It returns the earlier state of each update it
-// changed, so the caller can release their assignments after saving.
+// keeps waiting for the person. It returns the earlier state of each of them it
+// changed, so the caller can release their assignments after saving. A removal
+// the person accepted on the proposal stops counting, so the same design
+// proposed again has to ask.
 func (record *storedChangeCard) settleDesignUpdatesOnDecline(
 	declined string, agreed storedRevision,
 ) ([]*savedDesignUpdate, error) {
@@ -20,10 +22,14 @@ func (record *storedChangeCard) settleDesignUpdatesOnDecline(
 	// An update can build only on one accepted before it, so one pass in
 	// acceptance order finds where each update started.
 	onProposal := make(map[string]bool)
+	kept := record.agreedVersions()
 	for i := 0; i < len(record.designUpdates); i++ {
 		update := &record.designUpdates[i]
 		if record.startedOnProposal(update, agreed.draftSeq, onProposal) {
 			onProposal[update.Item.UpdateID] = true
+		}
+		if record.acceptedRemovalOnProposal(update, kept, agreed) {
+			update.Item.Status = genhighbay.NewDesignUpdateStateNotApplied(&genhighbay.DesignUpdateNotApplied{})
 		}
 		switch update.Item.Status.Kind() {
 		case genhighbay.DesignUpdateStateKindPending, genhighbay.DesignUpdateStateKindApplying,
@@ -95,6 +101,25 @@ func (record *storedChangeCard) returnChangeRequest(
 		})
 	}
 	return true, nil
+}
+
+// acceptedRemovalOnProposal reports whether the person let the waiting proposal
+// drop an earlier choice. Kept versions end with the agreed design. A proposal
+// can repeat one of them, so a removal there belongs to the proposal when the
+// agreed design still has the Decision.
+func (record *storedChangeCard) acceptedRemovalOnProposal(
+	update *savedDesignUpdate, kept []string, agreed storedRevision,
+) bool {
+	applied, ok := update.Item.Status.AsApplied()
+	if !ok || !slices.Contains(record.revisionOrder[len(kept):], applied.RequestRevision) {
+		return false
+	}
+	response, removal := update.Item.Input.AsResolveRemoval()
+	if !removal || response.Action != "remove" {
+		return false
+	}
+	return !slices.Contains(kept, applied.RequestRevision) ||
+		agreed.systemEval != nil && findDecision(agreed.systemEval.Decisions, response.DecisionKey) != nil
 }
 
 // startedOnProposal reports whether an update builds on a version saved after

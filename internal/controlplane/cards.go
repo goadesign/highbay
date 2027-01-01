@@ -216,7 +216,7 @@ type (
 		// RevisionTargets maps each 4-layer request_revision saved on this card to
 		// its target_key -> fingerprint map for Skeptic carry-forward.
 		RevisionTargets map[string]map[string]string `json:"revision_targets,omitempty"`
-		// RevisionOrder records saved request_revisions in chronological order.
+		// RevisionOrder lists saved versions in order. The waiting proposal's follow the agreed one.
 		RevisionOrder []string `json:"revision_order,omitempty"`
 		// DraftSeq is the monotonic Architect draft sequence assigned when this
 		// revision was proposed or revised from .highbay-draft.

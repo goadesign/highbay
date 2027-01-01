@@ -299,7 +299,9 @@ type (
 		// its target_key -> SHA-256 fingerprint map for Skeptic carry-forward.
 		revisionTargets map[string]map[string]string
 		// revisionOrder records saved request_revisions in chronological order so
-		// delayed Skeptic replays never overwrite newer revision findings.
+		// delayed Skeptic replays never overwrite newer revision findings. The
+		// versions after the agreed revision belong to the waiting proposal, which
+		// can repeat an earlier one. Declining the proposal removes them.
 		revisionOrder []string
 		// draftSeq is the monotonic Architect draft sequence assigned on ProposeChange or ReviseChange.
 		draftSeq uint64

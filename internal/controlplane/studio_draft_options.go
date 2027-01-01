@@ -21,10 +21,10 @@ type studioAppliedChoice struct {
 // change what the person sees when reopening a saved revision.
 func (record storedChangeCard) studioAppliedAnswers(revision storedRevision) map[string]studioAppliedChoice {
 	id := revision.card.RequestRevision
-	order := record.revisionOrder
-	index := slices.Index(order, id)
-	if index >= 0 {
-		order = order[:index+1]
+	order := record.versionsThrough(id)
+	index := len(order) - 1
+	if index < 0 {
+		order = record.revisionOrder
 	}
 	sequence := record.revisionDraftSeq(id)
 	choices := make(map[string]studioAppliedChoice)

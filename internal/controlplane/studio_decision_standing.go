@@ -99,31 +99,39 @@ func (c *ControlPlane) assessWorkflowDecisions(
 func (record storedChangeCard) readEarlierDecisionChoices(revision storedRevision, basis decisionBasis) error {
 	id := revision.card.RequestRevision
 	seq := record.revisionDraftSeq(id)
-	for _, previous := range record.revisionOrder {
-		if previous == id {
-			break
-		}
-		if record.revisionDraftSeq(previous) >= seq {
-			continue
-		}
-		prior, found, err := record.revisionMetadataAt(previous)
-		if err != nil {
-			return err
-		}
-		if found {
-			if len(prior.decisionAnswers) != 0 {
-				workflow, err := record.revisionWorkflow(prior)
-				if err != nil {
-					return err
-				}
-				if workflow != nil {
-					basis.acceptChoices(prior, workflow.Decisions)
-				}
-			}
-			record.clearAcceptedRemovals(prior, basis.choices)
-		}
+	removals := record.acceptedRemovals()
+	// A declined version left the order. It followed the agreed versions.
+	earlier := record.revisionOrder
+	if versions := record.versionsThrough(id); len(versions) != 0 {
+		earlier = versions[:len(versions)-1]
 	}
-	record.clearAcceptedRemovals(revision, basis.choices)
+	agreed := len(record.agreedVersions())
+	for position, previous := range earlier {
+		sequence := record.revisionDraftSeq(previous)
+		// A later proposal can repeat a version saved before the agreement. Its
+		// record then holds that proposal's answers, not the earlier ones.
+		if sequence < seq && (position >= agreed || sequence <= record.draftSeq) {
+			if err := record.readDecisionChoices(previous, basis); err != nil {
+				return err
+			}
+		}
+		clearAcceptedRemovals(removals[previous], basis.choices)
+	}
+	clearAcceptedRemovals(removals[id], basis.choices)
+	return nil
+}
+
+// readDecisionChoices adds the answers recorded on one saved version.
+func (record storedChangeCard) readDecisionChoices(version string, basis decisionBasis) error {
+	prior, found, err := record.revisionMetadataAt(version)
+	if err != nil || !found || len(prior.decisionAnswers) == 0 {
+		return err
+	}
+	workflow, err := record.revisionWorkflow(prior)
+	if err != nil || workflow == nil {
+		return err
+	}
+	basis.acceptChoices(prior, workflow.Decisions)
 	return nil
 }
 
@@ -318,27 +326,30 @@ func (b decisionBasis) assessDecisions(
 	return assessment
 }
 
-// clearAcceptedRemovals uses only Design updates already applied by this
-// revision. A later update cannot alter an older revision's questions.
-func (record storedChangeCard) clearAcceptedRemovals(
-	revision storedRevision, choices map[string]earlierDecision,
-) {
-	id := revision.card.RequestRevision
-	seq := record.revisionDraftSeq(id)
+// acceptedRemovals groups the removals the person accepted by the version that
+// applied them, so each ends only a choice recorded up to that version.
+func (record storedChangeCard) acceptedRemovals() map[string][]*genhighbay.DesignUpdateEditBranchResolveRemoval {
+	removals := make(map[string][]*genhighbay.DesignUpdateEditBranchResolveRemoval)
 	for _, update := range record.designUpdates {
 		applied, ok := update.Item.Status.AsApplied()
 		if !ok {
 			continue
 		}
-		appliedSeq := record.revisionDraftSeq(applied.RequestRevision)
-		if applied.RequestRevision != id && (appliedSeq == 0 || appliedSeq > seq) {
-			continue
-		}
 		if response, removal := update.Item.Input.AsResolveRemoval(); removal && response.Action == "remove" {
-			prior := choices[response.DecisionKey].choice
-			if prior != nil && *prior.Source == *response.Previous.Source && prior.Commitment == response.Previous.Commitment {
-				delete(choices, response.DecisionKey)
-			}
+			removals[applied.RequestRevision] = append(removals[applied.RequestRevision], response)
+		}
+	}
+	return removals
+}
+
+// clearAcceptedRemovals ends the exact choices one version was allowed to drop.
+func clearAcceptedRemovals(
+	removals []*genhighbay.DesignUpdateEditBranchResolveRemoval, choices map[string]earlierDecision,
+) {
+	for _, response := range removals {
+		prior := choices[response.DecisionKey].choice
+		if prior != nil && *prior.Source == *response.Previous.Source && prior.Commitment == response.Previous.Commitment {
+			delete(choices, response.DecisionKey)
 		}
 	}
 }
