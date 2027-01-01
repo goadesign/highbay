@@ -30,6 +30,7 @@ export interface AdoptionControllerHost extends CheckActionsHost {
   // session ended.
   rereadAfterAction: () => Promise<boolean | "outdated">;
   acceptDiscard: (attempt: TestRepair | LegacyCleanup) => void;
+  acceptDiscardRemoval: (retentionID: string) => void;
   repositoryWork: { workspace: () => WorkspaceOverview | null; navigate: (target: WorkspaceAddress) => void };
   // closeReference closes the Reference pane, which shares the side place
   // with check output and review files; only one of them is open at a time.
@@ -952,6 +953,11 @@ export function createAdoptionController(host: AdoptionControllerHost) {
     discardNotice: retained.discardNotice,
     openDiscardedRepairs: retained.openDiscardedRepairs,
     focusRepairTarget: retained.focusRepairTarget,
+    openDiscardRemoval: retained.openDiscardRemoval,
+    closeDiscardRemoval: retained.closeDiscardRemoval,
+    confirmDiscardRemoval: retained.confirmDiscardRemoval,
+    checkDiscardRemoval: retained.checkDiscardRemoval,
+    discardRemovalNotice: retained.discardRemovalNotice,
     setCleanupConfirmed,
     openCleanupStoryReport,
     retryCleanupStoryReport,

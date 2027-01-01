@@ -690,6 +690,8 @@ export interface DiscardedRepair {
   folder: string;
   id: string;
   kind: "test_repair" | "legacy_cleanup";
+  removal: "trash" | "remove_missing" | "remove_present" | "unavailable";
+  removal_blocker?: string;
   reopen_blocker?: string;
   retention_id: string;
 }
@@ -3165,6 +3167,10 @@ export interface DiscardTestRepairRequest {
 
 export type ReopenDiscardedRepairRequest = ReopenDiscardedRepairRequestBody & { "id": string };
 
+export type TrashDiscardedRepairRequest = ReopenDiscardedRepairRequestBody & { "id": string };
+
+export type RemoveDiscardedRepairFromListRequest = ReopenDiscardedRepairRequestBody & { "id": string };
+
 export interface GetTestRepairDiffRequest {
   "cursor"?: string;
   "repair_id": string;
@@ -3532,6 +3538,8 @@ export interface Operations {
   recover_repository_diff: { request: RecoverRepositoryDiffRequest; result: undefined; failure: ServerError };
   discard_test_repair: { request: DiscardTestRepairRequest; result: TestRepair; failure: ServerError };
   reopen_discarded_repair: { request: ReopenDiscardedRepairRequest; result: undefined; failure: ServerError };
+  trash_discarded_repair: { request: TrashDiscardedRepairRequest; result: undefined; failure: ServerError };
+  remove_discarded_repair_from_list: { request: RemoveDiscardedRepairFromListRequest; result: undefined; failure: ServerError };
   get_test_repair_diff: { request: GetTestRepairDiffRequest; result: RepairDiffPage; failure: ServerError };
   get_test_repair_file: { request: GetTestRepairFileRequest; result: RepairFileComparison; failure: ServerError };
   get_test_repair_file_source: { request: GetTestRepairFileSourceRequest; result: CheckedFileSource; failure: ServerError };
@@ -3899,6 +3907,16 @@ function encodeDiscardTestRepair(request: DiscardTestRepairRequest): EncodedRequ
 function encodeReopenDiscardedRepair(request: ReopenDiscardedRepairRequest): EncodedRequest {
   const { id: _id, ...payload } = request;
   return { path: "/workspace/discarded-repairs/" + encodeURIComponent(String(request.id)) + "/reopen", body: JSON.stringify(payload) };
+}
+
+function encodeTrashDiscardedRepair(request: TrashDiscardedRepairRequest): EncodedRequest {
+  const { id: _id, ...payload } = request;
+  return { path: "/workspace/discarded-repairs/" + encodeURIComponent(String(request.id)) + "/trash", body: JSON.stringify(payload) };
+}
+
+function encodeRemoveDiscardedRepairFromList(request: RemoveDiscardedRepairFromListRequest): EncodedRequest {
+  const { id: _id, ...payload } = request;
+  return { path: "/workspace/discarded-repairs/" + encodeURIComponent(String(request.id)) + "/remove-from-list", body: JSON.stringify(payload) };
 }
 
 function encodeGetTestRepairDiff(request: GetTestRepairDiffRequest): EncodedRequest {
@@ -4581,6 +4599,14 @@ function decodeReopenDiscardedRepairFailure(_status: number, value: unknown): va
   return isServerError(value);
 }
 
+function decodeTrashDiscardedRepairFailure(_status: number, value: unknown): value is Operations["trash_discarded_repair"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeRemoveDiscardedRepairFromListFailure(_status: number, value: unknown): value is Operations["remove_discarded_repair_from_list"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeGetTestRepairDiffFailure(_status: number, value: unknown): value is Operations["get_test_repair_diff"]["failure"] {
   return isServerError(value);
 }
@@ -4990,6 +5016,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   recover_repository_diff: { method: "POST", success: 204, encode: encodeRecoverRepositoryDiff, decode: isNoContent, decodeFailure: decodeRecoverRepositoryDiffFailure },
   discard_test_repair: { method: "POST", success: 200, encode: encodeDiscardTestRepair, decode: isTestRepair, decodeFailure: decodeDiscardTestRepairFailure },
   reopen_discarded_repair: { method: "POST", success: 204, encode: encodeReopenDiscardedRepair, decode: isNoContent, decodeFailure: decodeReopenDiscardedRepairFailure },
+  trash_discarded_repair: { method: "POST", success: 204, encode: encodeTrashDiscardedRepair, decode: isNoContent, decodeFailure: decodeTrashDiscardedRepairFailure },
+  remove_discarded_repair_from_list: { method: "POST", success: 204, encode: encodeRemoveDiscardedRepairFromList, decode: isNoContent, decodeFailure: decodeRemoveDiscardedRepairFromListFailure },
   get_test_repair_diff: { method: "GET", success: 200, encode: encodeGetTestRepairDiff, decode: isRepairDiffPage, decodeFailure: decodeGetTestRepairDiffFailure },
   get_test_repair_file: { method: "GET", success: 200, encode: encodeGetTestRepairFile, decode: isRepairFileComparison, decodeFailure: decodeGetTestRepairFileFailure },
   get_test_repair_file_source: { method: "GET", success: 200, encode: encodeGetTestRepairFileSource, decode: isCheckedFileSource, decodeFailure: decodeGetTestRepairFileSourceFailure },
@@ -9829,7 +9857,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "kind",
       "folder",
       "branch",
-      "copy_available"
+      "copy_available",
+      "removal"
     ],
     "properties": {
       "branch": {
@@ -9850,6 +9879,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "test_repair",
           "legacy_cleanup"
         ]
+      },
+      "removal": {
+        "type": "string",
+        "enum": [
+          "trash",
+          "remove_missing",
+          "remove_present",
+          "unavailable"
+        ]
+      },
+      "removal_blocker": {
+        "type": "string"
       },
       "reopen_blocker": {
         "type": "string"

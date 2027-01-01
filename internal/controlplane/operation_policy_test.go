@@ -471,6 +471,10 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"get_test_repair_file_source": {CallerUser},
 		"get_test_repair_assignment":  {CallerTestRepair}, "check_test_repair": {CallerTestRepair},
 		"get_team": {CallerUser}, "start_team_agents": {CallerUser},
+
+		"trash_discarded_repair":            {CallerUser},
+		"remove_discarded_repair_from_list": {CallerUser},
+
 		// The conversation and each role's terminal belong to the user's session
 		// alone; no agent or management credential reads, posts or types there.
 		"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser}, "dismiss_person_question": {CallerUser},

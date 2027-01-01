@@ -10835,9 +10835,39 @@ async function checkRetainedRepairInBrowser(tab, input, { retained, savedAddress
     await must(`document.activeElement?.textContent === 'Discarded repairs'`, "Work did not focus the discarded list");
   };
   const rowShows = (copy) => `(${row(copy.folder)})?.textContent.includes(${JSON.stringify(copy.branch)})`;
+  const dialog = `document.querySelector('#discarded-repair-removal[open]')`;
+  const captureDirectory = input.trash_capture_directory || input.capture_directory;
+  const captureRemoval = (name, match) => captureBriefScreens(tab, captureDirectory, name, async () => {
+    await evaluate(tab, `(${match})?.scrollIntoView({ block: 'center' })`);
+    if (match === dialog) {
+      await waitForDialogAnimation(tab, "#discarded-repair-removal[open]");
+    } else {
+      await evaluate(tab, "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+    }
+  }, [[1280, 820, "desktop"], [390, 844, "phone"]]);
 
   await openWork();
   await must(rowShows(retained), "Work omitted the retained folder or branch");
+  const trash = button(row(retained.folder), "Move to Trash");
+  await must(`Boolean(${trash})`, "Work offered no Trash action for the verified copy");
+  await captureRemoval("discarded-repair-row", row(retained.folder));
+  await press(trash, "The verified copy could not open its Trash confirmation");
+  await must(`(${dialog})?.textContent.includes('Move copy to Trash?') &&
+    document.activeElement === (${button(dialog, "Cancel")})`, "Trash confirmation did not focus Cancel");
+  await captureRemoval("discarded-repair-trash-dialog", dialog);
+  await setViewport(tab, 390, 350, true);
+  const dialogBody = `(${dialog})?.querySelector('.highbay-modal-body')`;
+  await evaluate(tab, `(() => { const body = ${dialogBody}; body.scrollTop = body.scrollHeight; })()`);
+  await must(`(${dialogBody})?.scrollTop > 0`, "The short dialog did not scroll before the refusal test");
+  await press(button(dialog, "Move to Trash"), "The Trash confirmation had no available action");
+  await must(`(${dialogBody})?.scrollTop === 0 &&
+    (${dialogBody})?.querySelector('.discarded-repair-removal-details')?.firstElementChild?.textContent.includes(
+      'Highbay couldn’t move this folder to Trash (this volume has no available Trash). Nothing was changed.')`,
+    "A refused move did not return the dialog to the reason above its details");
+  await captureRemoval("discarded-repair-trash-refusal", dialog);
+  await press(button(dialog, "Cancel"), "The Trash refusal could not be dismissed");
+  await must(`!(${dialog}) && (${rowShows(retained)})`, "A refused Trash move removed the row");
+  await setViewport(tab, 1440, 900);
   await press(button(row(retained.folder), "Reopen repair"), "The original copy could not reopen");
   await must(`(${fixing}) && Boolean(document.activeElement?.closest('.repair-card'))`, "Reopen did not focus the restored repair");
   await postRepairFixture(input, "replace-retained-repair");
@@ -10874,19 +10904,41 @@ async function checkRetainedRepairInBrowser(tab, input, { retained, savedAddress
   await must(saved, "Restart lost the new repair or saved request");
   const resumed = await postRepairFixture(input, "active-repair");
   if (resumed.folder !== active.folder || resumed.branch !== active.branch) throw new Error("Restart changed the active repair");
+
+  await navigate(tab, input.origin + "/views");
+  await must(sameList, "Work did not show the retained row after returning");
+  await press(button(row(retained.folder), "Remove from list"), "Work did not offer list removal for the replacement copy");
+  await must(`(${dialog})?.textContent.includes('Remove from Discarded repairs?') &&
+    (${dialog})?.textContent.includes(${JSON.stringify(retained.folder)}) &&
+    document.activeElement === (${button(dialog, "Cancel")})`, "List removal did not identify the folder and focus Cancel");
+  await captureRemoval("discarded-repair-remove-dialog", dialog);
+  await press(button(dialog, "Remove from list"), "The list removal confirmation had no available action");
+  await must(`!(${row(retained.folder)}) && !(${dialog}) &&
+    document.querySelector('[aria-label="Discarded repairs"]')?.textContent.includes('Removed entry from Discarded repairs.')`,
+  "Removing the last entry did not keep a visible confirmation");
+  if (captureDirectory) await setViewport(tab, 1440, 900);
+  await navigate(tab, savedAddress);
+  await must(saved, "Removing the discarded entry changed the saved request or active repair");
 }
 
 // captureRepairDiff waits for the sheet's finite transitions at each viewport.
 async function captureRepairDiff(tab, directory, name) {
-  await captureBriefScreens(tab, directory, name, async () => {
-    await evaluate(tab, "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
-    const settled = await until(tab, `document.querySelector('#workspace-repair-diff[open]')
-      ?.getAnimations({ subtree: true }).every(animation =>
-        !(animation.timeline instanceof DocumentTimeline) ||
-        !Number.isFinite(animation.effect?.getComputedTiming().endTime) ||
-        (!animation.pending && animation.playState !== 'running'))`);
-    if (settled.timed_out) throw new Error("The repair diff sheet did not finish opening.");
-  });
+  await captureBriefScreens(tab, directory, name, () => waitForDialogAnimation(tab, "#workspace-repair-diff[open]"));
+}
+
+// waitForDialogAnimation lets the dialog and its contents finish opening
+// before a capture at the current viewport and color scheme.
+async function waitForDialogAnimation(tab, selector) {
+  await evaluate(tab, "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+  const settled = await until(tab, `(() => {
+    const dialog = document.querySelector(${JSON.stringify(selector)});
+    if (!dialog || getComputedStyle(dialog).opacity !== "1" || getComputedStyle(dialog, "::backdrop").opacity !== "1") return false;
+    return dialog.getAnimations({ subtree: true }).every(animation =>
+      !(animation.timeline instanceof DocumentTimeline) ||
+      !Number.isFinite(animation.effect?.getComputedTiming().endTime) ||
+      (!animation.pending && animation.playState !== 'running'));
+  })()`);
+  if (settled.timed_out) throw new Error(`The dialog ${selector} did not finish opening.`);
 }
 
 // checkRestoredRepairDiff restores the checked patch through the real server.

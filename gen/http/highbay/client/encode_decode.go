@@ -11698,6 +11698,329 @@ func decodeReopenDiscardedRepairResponse(decoder func(*http.Response) goahttp.De
 	}
 }
 
+// BuildTrashDiscardedRepairRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "trash_discarded_repair"
+// endpoint
+func (c *Client) BuildTrashDiscardedRepairRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		id string
+	)
+	{
+		p, ok := v.(*highbay.TrashDiscardedRepairPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "trash_discarded_repair", "*highbay.TrashDiscardedRepairPayload", v)
+		}
+		id = p.ID
+	}
+
+	rawPath := fmt.Sprintf("/workspace/discarded-repairs/%v/trash", url.PathEscape(fmt.Sprint(id)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: TrashDiscardedRepairHighbayPath(id), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "trash_discarded_repair", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeTrashDiscardedRepairRequest returns an encoder for requests sent to
+// the highbay trash_discarded_repair server.
+func EncodeTrashDiscardedRepairRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.TrashDiscardedRepairPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "trash_discarded_repair", "*highbay.TrashDiscardedRepairPayload", v)
+		}
+		body := NewTrashDiscardedRepairRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "trash_discarded_repair", err)
+		}
+		return nil
+	}
+}
+
+// DecodeTrashDiscardedRepairResponse returns a decoder for responses returned
+// by the highbay trash_discarded_repair endpoint. restoreBody controls whether
+// the response body should be restored after having been read.
+// DecodeTrashDiscardedRepairResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "trash_entry_not_removed" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - error: internal error
+func DecodeTrashDiscardedRepairResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeTrashDiscardedRepairResponse(decoder, restoreBody, nil)
+}
+
+// decodeTrashDiscardedRepairResponse decodes a response like
+// DecodeTrashDiscardedRepairResponse and calls responseErrorDecoder for a
+// response no generated case recognizes. A nil responseErrorDecoder, or one
+// that returns a nil error, keeps the invalid response fallback.
+func decodeTrashDiscardedRepairResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "trash_discarded_repair", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "trash_discarded_repair", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		case http.StatusForbidden:
+			var (
+				body TrashDiscardedRepairForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "trash_discarded_repair", err)
+			}
+			err = ValidateTrashDiscardedRepairForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "trash_discarded_repair", err)
+			}
+			return nil, NewTrashDiscardedRepairForbidden(&body)
+		case http.StatusNotFound:
+			var (
+				body TrashDiscardedRepairNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "trash_discarded_repair", err)
+			}
+			err = ValidateTrashDiscardedRepairNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "trash_discarded_repair", err)
+			}
+			return nil, NewTrashDiscardedRepairNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body TrashDiscardedRepairConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "trash_discarded_repair", err)
+			}
+			err = ValidateTrashDiscardedRepairConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "trash_discarded_repair", err)
+			}
+			return nil, NewTrashDiscardedRepairConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body TrashDiscardedRepairUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "trash_discarded_repair", err)
+			}
+			err = ValidateTrashDiscardedRepairUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "trash_discarded_repair", err)
+			}
+			return nil, NewTrashDiscardedRepairUnavailable(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body TrashDiscardedRepairTrashEntryNotRemovedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "trash_discarded_repair", err)
+			}
+			err = ValidateTrashDiscardedRepairTrashEntryNotRemovedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "trash_discarded_repair", err)
+			}
+			return nil, NewTrashDiscardedRepairTrashEntryNotRemoved(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "trash_discarded_repair", err)
+			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "trash_discarded_repair", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildRemoveDiscardedRepairFromListRequest instantiates a HTTP request object
+// with method and path set to call the "highbay" service
+// "remove_discarded_repair_from_list" endpoint
+func (c *Client) BuildRemoveDiscardedRepairFromListRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		id string
+	)
+	{
+		p, ok := v.(*highbay.RemoveDiscardedRepairFromListPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "remove_discarded_repair_from_list", "*highbay.RemoveDiscardedRepairFromListPayload", v)
+		}
+		id = p.ID
+	}
+
+	rawPath := fmt.Sprintf("/workspace/discarded-repairs/%v/remove-from-list", url.PathEscape(fmt.Sprint(id)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RemoveDiscardedRepairFromListHighbayPath(id), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "remove_discarded_repair_from_list", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeRemoveDiscardedRepairFromListRequest returns an encoder for requests
+// sent to the highbay remove_discarded_repair_from_list server.
+func EncodeRemoveDiscardedRepairFromListRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.RemoveDiscardedRepairFromListPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "remove_discarded_repair_from_list", "*highbay.RemoveDiscardedRepairFromListPayload", v)
+		}
+		body := NewRemoveDiscardedRepairFromListRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "remove_discarded_repair_from_list", err)
+		}
+		return nil
+	}
+}
+
+// DecodeRemoveDiscardedRepairFromListResponse returns a decoder for responses
+// returned by the highbay remove_discarded_repair_from_list endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeRemoveDiscardedRepairFromListResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - error: internal error
+func DecodeRemoveDiscardedRepairFromListResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return decodeRemoveDiscardedRepairFromListResponse(decoder, restoreBody, nil)
+}
+
+// decodeRemoveDiscardedRepairFromListResponse decodes a response like
+// DecodeRemoveDiscardedRepairFromListResponse and calls responseErrorDecoder
+// for a response no generated case recognizes. A nil responseErrorDecoder, or
+// one that returns a nil error, keeps the invalid response fallback.
+func decodeRemoveDiscardedRepairFromListResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "remove_discarded_repair_from_list", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "remove_discarded_repair_from_list", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		case http.StatusForbidden:
+			var (
+				body RemoveDiscardedRepairFromListForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "remove_discarded_repair_from_list", err)
+			}
+			err = ValidateRemoveDiscardedRepairFromListForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "remove_discarded_repair_from_list", err)
+			}
+			return nil, NewRemoveDiscardedRepairFromListForbidden(&body)
+		case http.StatusNotFound:
+			var (
+				body RemoveDiscardedRepairFromListNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "remove_discarded_repair_from_list", err)
+			}
+			err = ValidateRemoveDiscardedRepairFromListNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "remove_discarded_repair_from_list", err)
+			}
+			return nil, NewRemoveDiscardedRepairFromListNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body RemoveDiscardedRepairFromListConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "remove_discarded_repair_from_list", err)
+			}
+			err = ValidateRemoveDiscardedRepairFromListConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "remove_discarded_repair_from_list", err)
+			}
+			return nil, NewRemoveDiscardedRepairFromListConflict(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "remove_discarded_repair_from_list", err)
+			}
+			if responseErrorDecoder != nil {
+				errResp := *resp
+				errResp.Body = io.NopCloser(bytes.NewReader(body))
+				if err := responseErrorDecoder(&errResp); err != nil {
+					return nil, err
+				}
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "remove_discarded_repair_from_list", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetWorkspaceRequest instantiates a HTTP request object with method and
 // path set to call the "highbay" service "get_workspace" endpoint
 func (c *Client) BuildGetWorkspaceRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -36468,13 +36791,15 @@ func unmarshalRepairApprovalUnavailableResponseBodyToHighbayRepairApprovalUnavai
 // *DiscardedRepairResponseBody.
 func unmarshalDiscardedRepairResponseBodyToHighbayDiscardedRepair(v *DiscardedRepairResponseBody) *highbay.DiscardedRepair {
 	res := &highbay.DiscardedRepair{
-		ID:            *v.ID,
-		RetentionID:   *v.RetentionID,
-		Kind:          *v.Kind,
-		Folder:        *v.Folder,
-		Branch:        *v.Branch,
-		CopyAvailable: *v.CopyAvailable,
-		ReopenBlocker: v.ReopenBlocker,
+		ID:             *v.ID,
+		RetentionID:    *v.RetentionID,
+		Kind:           *v.Kind,
+		Folder:         *v.Folder,
+		Branch:         *v.Branch,
+		CopyAvailable:  *v.CopyAvailable,
+		ReopenBlocker:  v.ReopenBlocker,
+		Removal:        *v.Removal,
+		RemovalBlocker: v.RemovalBlocker,
 	}
 
 	return res

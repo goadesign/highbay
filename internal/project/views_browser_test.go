@@ -47,6 +47,7 @@ type (
 	browserInput struct {
 		DevTools         string   `json:"devtools"`
 		CaptureDirectory string   `json:"capture_directory,omitempty"`
+		TrashCaptureDir  string   `json:"trash_capture_directory,omitempty"`
 		Origin           string   `json:"origin"`
 		SameSiteOrigin   string   `json:"same_site_origin,omitempty"`
 		CrossSiteOrigin  string   `json:"cross_site_origin,omitempty"`

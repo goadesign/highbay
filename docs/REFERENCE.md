@@ -2146,6 +2146,21 @@ only. A missing or replaced copy cannot reopen. Returns `204 No Content`,
 `not_found` (`404`) for an unknown attempt, or `conflict` (`409`) when the copy,
 discard, or available slot changed. Read `get_workspace` for the saved result.
 
+#### `trash_discarded_repair` and `remove_discarded_repair_from_list`
+
+The project owner sends `POST /workspace/discarded-repairs/{id}/trash` when
+the row's `removal` is `trash`, or `POST /workspace/discarded-repairs/{id}/remove-from-list`
+when it is `remove_missing` or `remove_present`. Both take the `retention_id`
+from that row. An `unavailable` row explains what must finish in `removal_blocker`.
+
+Trash moves the verified folder and removes the entry. List removal removes
+only the entry. Both preserve the Git branch and registration. Success returns
+`204 No Content`. `not_found` (`404`) means the row is gone. `conflict` (`409`)
+means the discard or the allowed action changed. For Trash, `unavailable`
+(`503`) names a reason the folder could not move and `trash_entry_not_removed`
+(`422`) means the move finished but the entry's removal could not be saved.
+Read `get_workspace` after a lost reply to see the current list.
+
 #### `get_test_repair_diff`
 
 `GET /workspace/adoption/repairs/{repair_id}/diff?cursor=...`, the browser user.

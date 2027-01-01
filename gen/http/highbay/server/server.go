@@ -88,6 +88,8 @@ type Server struct {
 	ListServiceImportFiles          http.Handler
 	GetServiceImportFile            http.Handler
 	ReopenDiscardedRepair           http.Handler
+	TrashDiscardedRepair            http.Handler
+	RemoveDiscardedRepairFromList   http.Handler
 	GetWorkspace                    http.Handler
 	GetWorkingCopyUpdate            http.Handler
 	GetWorkingCopyUpdateFile        http.Handler
@@ -293,6 +295,8 @@ func New(
 			{"ListServiceImportFiles", "GET", "/workspace/adoption/service-imports/files"},
 			{"GetServiceImportFile", "GET", "/workspace/adoption/service-imports/file"},
 			{"ReopenDiscardedRepair", "POST", "/workspace/discarded-repairs/{id}/reopen"},
+			{"TrashDiscardedRepair", "POST", "/workspace/discarded-repairs/{id}/trash"},
+			{"RemoveDiscardedRepairFromList", "POST", "/workspace/discarded-repairs/{id}/remove-from-list"},
 			{"GetWorkspace", "GET", "/workspace/overview"},
 			{"GetWorkingCopyUpdate", "GET", "/workspace/working-copy-updates/{update_id}"},
 			{"GetWorkingCopyUpdateFile", "GET", "/workspace/working-copy-updates/{update_id}/files/{file}"},
@@ -465,6 +469,8 @@ func New(
 		ListServiceImportFiles:          NewListServiceImportFilesHandler(e.ListServiceImportFiles, mux, decoder, encoder, errhandler, formatter),
 		GetServiceImportFile:            NewGetServiceImportFileHandler(e.GetServiceImportFile, mux, decoder, encoder, errhandler, formatter),
 		ReopenDiscardedRepair:           NewReopenDiscardedRepairHandler(e.ReopenDiscardedRepair, mux, decoder, encoder, errhandler, formatter),
+		TrashDiscardedRepair:            NewTrashDiscardedRepairHandler(e.TrashDiscardedRepair, mux, decoder, encoder, errhandler, formatter),
+		RemoveDiscardedRepairFromList:   NewRemoveDiscardedRepairFromListHandler(e.RemoveDiscardedRepairFromList, mux, decoder, encoder, errhandler, formatter),
 		GetWorkspace:                    NewGetWorkspaceHandler(e.GetWorkspace, mux, decoder, encoder, errhandler, formatter),
 		GetWorkingCopyUpdate:            NewGetWorkingCopyUpdateHandler(e.GetWorkingCopyUpdate, mux, decoder, encoder, errhandler, formatter),
 		GetWorkingCopyUpdateFile:        NewGetWorkingCopyUpdateFileHandler(e.GetWorkingCopyUpdateFile, mux, decoder, encoder, errhandler, formatter),
@@ -644,6 +650,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ListServiceImportFiles = m(s.ListServiceImportFiles)
 	s.GetServiceImportFile = m(s.GetServiceImportFile)
 	s.ReopenDiscardedRepair = m(s.ReopenDiscardedRepair)
+	s.TrashDiscardedRepair = m(s.TrashDiscardedRepair)
+	s.RemoveDiscardedRepairFromList = m(s.RemoveDiscardedRepairFromList)
 	s.GetWorkspace = m(s.GetWorkspace)
 	s.GetWorkingCopyUpdate = m(s.GetWorkingCopyUpdate)
 	s.GetWorkingCopyUpdateFile = m(s.GetWorkingCopyUpdateFile)
@@ -822,6 +830,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountListServiceImportFilesHandler(mux, h.ListServiceImportFiles)
 	MountGetServiceImportFileHandler(mux, h.GetServiceImportFile)
 	MountReopenDiscardedRepairHandler(mux, h.ReopenDiscardedRepair)
+	MountTrashDiscardedRepairHandler(mux, h.TrashDiscardedRepair)
+	MountRemoveDiscardedRepairFromListHandler(mux, h.RemoveDiscardedRepairFromList)
 	MountGetWorkspaceHandler(mux, h.GetWorkspace)
 	MountGetWorkingCopyUpdateHandler(mux, h.GetWorkingCopyUpdate)
 	MountGetWorkingCopyUpdateFileHandler(mux, h.GetWorkingCopyUpdateFile)
@@ -4493,6 +4503,113 @@ func NewReopenDiscardedRepairHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "reopen_discarded_repair")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountTrashDiscardedRepairHandler configures the mux to serve the "highbay"
+// service "trash_discarded_repair" endpoint.
+func MountTrashDiscardedRepairHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/discarded-repairs/{id}/trash", f)
+}
+
+// NewTrashDiscardedRepairHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "trash_discarded_repair" endpoint.
+func NewTrashDiscardedRepairHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeTrashDiscardedRepairRequest(mux, decoder)
+		encodeResponse = EncodeTrashDiscardedRepairResponse(encoder)
+		encodeError    = EncodeTrashDiscardedRepairError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "trash_discarded_repair")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRemoveDiscardedRepairFromListHandler configures the mux to serve the
+// "highbay" service "remove_discarded_repair_from_list" endpoint.
+func MountRemoveDiscardedRepairFromListHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/discarded-repairs/{id}/remove-from-list", f)
+}
+
+// NewRemoveDiscardedRepairFromListHandler creates a HTTP handler which loads
+// the HTTP request and calls the "highbay" service
+// "remove_discarded_repair_from_list" endpoint.
+func NewRemoveDiscardedRepairFromListHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRemoveDiscardedRepairFromListRequest(mux, decoder)
+		encodeResponse = EncodeRemoveDiscardedRepairFromListResponse(encoder)
+		encodeError    = EncodeRemoveDiscardedRepairFromListError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "remove_discarded_repair_from_list")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

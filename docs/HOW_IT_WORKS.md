@@ -326,7 +326,12 @@ observed repository class, module path, commit, and any readiness findings:
   **Discard** stops the agent and keeps its working copy, branch, and any
   uncommitted or ignored files. Open **Discarded repairs** in **Work** to find
   the folder or reopen the same attempt. This also applies to **Discard cleanup**.
-  You can still inspect a cleanup you later skipped or merged.
+  You can still inspect a cleanup you later skipped or merged. When Work can
+  verify the original copy, choose **Move to Trash** to move the folder to the
+  project server user's system Trash. The branch stays in your repository. If
+  Work cannot verify the original copy, choose **Remove from list** to clear
+  the entry and leave the folder and branch alone. If the reply is interrupted,
+  **Check discarded repairs** refreshes the list.
   If a repair check stops during testing, Discover shows the package failures
   Go confirmed and keeps the saved output. Approval stays unavailable until
   both checks finish.
