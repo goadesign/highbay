@@ -80,6 +80,7 @@ export interface DesignNoteDraft extends DesignNoteStorageState {
   // Replace correction's already-saved wording), never a loaded browser draft.
   readonly initialWords: string;
   error: string | null;
+  messageUnconfirmed?: boolean;
   // errorHint adds the next-step send instruction only when the send action is visible and available.
   errorHint?: string;
   context: DesignNoteContext;

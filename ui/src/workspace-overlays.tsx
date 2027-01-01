@@ -549,6 +549,7 @@ export function WorkspaceOverlays({
         address={address} stage={stage} card={card} selected={selected} subjectLoadFailed={subjectLoadFailed}
         workspace={workspace} actionAvailability={actionAvailability}
         companion={companion} onNavigate={onNavigate}
+        channelOpen={agentsState.open && agentsState.tab === "channel"} onOpenChannel={agents.openChannelFrom}
       />
       {companionState.referenceOpen ? (
         <DetailPane
@@ -653,6 +654,7 @@ export function WorkspaceOverlays({
         busy={agentsState.sendingMessage}
         actionAvailability={actionAvailability}
         error={agentsState.channelError}
+        sendUnconfirmed={agentsState.channelSendUnconfirmed}
         tracker={deliveryTracker}
         offline={disconnected}
         serviceTitles={serviceTitles}
@@ -662,6 +664,7 @@ export function WorkspaceOverlays({
         onRecipient={agents.setChannelRecipient}
         onSend={() => void agents.sendChannelMessage()}
         onOpenChannel={agents.openChannel}
+        onRecoverInChannel={agents.openChannelFrom}
         startRole={deliveryStart}
       />
       <WorkspaceActivity
@@ -712,6 +715,7 @@ export function WorkspaceOverlays({
             busy={agentsState.sendingMessage}
             disabled={disabled || agentsState.channelReadError !== null}
             message={agentsState.channelError}
+            sendUnconfirmed={agentsState.channelSendUnconfirmed}
             readError={agentsState.channelReadError}
             onRefresh={agents.forceChannelRefresh}
             replyTo={agentsState.channelDraft.replyTo}

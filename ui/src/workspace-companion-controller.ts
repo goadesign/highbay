@@ -1,7 +1,7 @@
 // Companion dialogs and drawers controller: Design Notes/Updates, Editable Path,
 // Support & Reference. It shares its state with the Try it live and History
 // actions, which live in their own modules.
-import type { Operations, ProposalSource, TraceSpan } from "./types";
+import type { Operations, ProposalSource, StudioSnapshot, TraceSpan } from "./types";
 import { draftKey, saveStoredValue, storedValue } from "./browser-storage";
 import { briefCorrectionSubject, isProposalRefreshAddressKey, proposalRefreshDraftKey } from "./domain/corrections";
 import {
@@ -16,7 +16,7 @@ import {
 } from "./domain/design-note-storage";
 import { replyUnconfirmed } from "./transport";
 import {
-  sameDiagram, type ArrangedDiagram, type DiagramLayoutDraft, type DiagramLayoutEditor, type DrawnArrangement,
+  isSavedLayout, sameDiagram, type ArrangedDiagram, type DiagramLayoutDraft, type DiagramLayoutEditor, type DrawnArrangement,
   type LayoutRefusal,
 } from "./domain/diagram-layout-draft";
 import { keepDiagramLayouts } from "./domain/diagram-layout-storage";
@@ -33,7 +33,7 @@ export interface CompanionControllerHost {
   request: WorkspaceRequest;
   refresh: () => Promise<boolean>;
   // refreshDesign also waits until the page has read Current design again.
-  refreshDesign: () => Promise<boolean>;
+  refreshDesign: () => Promise<StudioSnapshot | null>;
   render: () => void;
   canAct: () => boolean;
   readError: () => string | null;
@@ -410,7 +410,8 @@ export function createCompanionController(host: CompanionControllerHost) {
         void host.refresh();
       } else host.agents.openChannel();
     } else if (state.designNote !== null && sameInFlightNote(state.designNote, sendingNote, openSeq)) {
-      state.designNote = { ...state.designNote, error: result.message, errorHint: undefined };
+      const messageUnconfirmed = replyUnconfirmed(result);
+      state.designNote = { ...state.designNote, messageUnconfirmed, error: messageUnconfirmed ? null : result.message, errorHint: undefined };
     }
     host.render();
     return undefined;
@@ -721,10 +722,10 @@ export function createCompanionController(host: CompanionControllerHost) {
   }
 
   // refuseLayout adds the newest reason. The same reason moves to the front.
-  function refuseLayout(diagram: ArrangedDiagram, message: string, conflict: boolean) {
+  function refuseLayout(diagram: ArrangedDiagram, message: string, conflict: boolean, unconfirmed?: boolean) {
     refusedSaves += 1;
     state.layoutRefusals = [
-      { diagram, message, attempt: refusedSaves, earlier: false, conflict },
+      { diagram, message, attempt: refusedSaves, earlier: false, conflict, unconfirmed },
       ...state.layoutRefusals.filter((refused) => !sameDiagram(refused.diagram, diagram) || refused.message !== message)
         .map((refused) => sameDiagram(refused.diagram, diagram) ? { ...refused, earlier: true } : refused),
     ];
@@ -774,21 +775,29 @@ export function createCompanionController(host: CompanionControllerHost) {
       view_key: diagram.viewKey,
       view_layout_json: draft.layout,
     });
-    if (saved.ok) {
+    const unconfirmed = !saved.ok && replyUnconfirmed(saved);
+    const readback = unconfirmed ? await host.refreshDesign() : null;
+    const digest = saved.ok ? saved.result.view_layout_digest :
+      readback?.head_commit === diagram.commit && isSavedLayout(readback.layout_json, diagram.viewKey, draft.layout)
+        ? readback.view_layout_digests?.[diagram.viewKey] ?? "" : undefined;
+    if (digest !== undefined) {
       clearLayoutRefusals(diagram, false);
       // The arrangement on screen now starts from the saved one, also after a
       // move made during the save or while the page reads the design again.
-      layouts.rebase(drawn, draft, entries, saved.result.view_layout_digest);
+      layouts.rebase(drawn, draft, entries, digest);
       if (state.layoutSave === drawn) {
         host.announceStatus("Saved diagram/layout.json.");
-        await host.refreshDesign();
+        if (saved.ok) await host.refreshDesign();
       }
       if (layouts.current(drawn)?.layout === draft.layout) layouts.drop(drawn);
       if (state.layoutSave === drawn) state.layoutSave = null;
       host.render();
       return;
     }
-    if (saved.body?.name === "conflict") {
+    if (saved.ok) return;
+    if (unconfirmed && state.layoutSave === drawn) {
+      refuseLayout(diagram, "Highbay didn’t get a reply. Your layout may already be saved. Your arrangement is still here.", false, true);
+    } else if (saved.body?.name === "conflict") {
       await host.refreshDesign();
       refuseLayout(diagram, saved.message, true);
     } else if (state.layoutSave === drawn && saved.kind !== "session" && saved.kind !== "aborted") {

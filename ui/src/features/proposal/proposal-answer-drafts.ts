@@ -6,11 +6,29 @@ import {
   type ProposalAnswerDraft, type StoredProposalAnswer,
 } from "../../domain/proposal-answer-storage";
 import { submittedAnswerLabel } from "../../review-labels";
+import { replyUnconfirmed } from "../../transport";
+import type { AgentsController } from "../../workspace-agents-controller";
+import type { WorkspaceRequest } from "../../workspace-route";
 import type { ProposalQuestionItem } from "./decision-stepper";
 
 // A mounted editor can supply the drafts it owns for this exact proposal.
 export type ReadInlineAnswerDrafts = (changeID: string, revision: string) =>
   readonly { key: string; value: StoredProposalAnswer }[];
+
+// sendUnsentAnswer posts an earlier answer as a Project channel message. Its
+// caller keeps the draft while delivery is uncertain.
+export async function sendUnsentAnswer(
+  request: WorkspaceRequest, agents: Pick<AgentsController, "rememberAcceptedMessage" | "focusChannelMessage">,
+  changeID: string, draft: ProposalAnswerDraft,
+) {
+  const posted = await request("send_team_message", unsentAnswerMessage(changeID, draft));
+  if (!posted.ok) {
+    return replyUnconfirmed(posted) ? { kind: "unconfirmed" as const } : { kind: "failed" as const, message: posted.message };
+  }
+  agents.rememberAcceptedMessage(posted.result);
+  agents.focusChannelMessage(posted.result.id);
+  return { kind: "sent" as const };
+}
 
 // proposalAnswerTextAtRisk keeps the exact question and chosen answer with
 // the person's words when this editor's draft cannot be restored.

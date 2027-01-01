@@ -4,7 +4,7 @@
 import React from "react";
 import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations } from "../../types";
 import {
-  Alert, Button, LinkButton, ModalDialog, PillSwitch, ProjectChannelAudience, Select, Textarea, TextInput,
+  Alert, Button, LinkButton, MessageReplyUnconfirmed, ModalDialog, PillSwitch, ProjectChannelAudience, Select, Textarea, TextInput,
   WorkspaceReloadContext, WorkspaceWriteButton,
 } from "../../ui";
 import { formatVerificationEnvironment } from "./verification-model";
@@ -80,9 +80,11 @@ export interface LiveTrialPanelProps {
   operation?: LiveTrialOperation;
   error?: string;
   notice?: string;
+  messageUnconfirmed?: boolean;
   draft: LiveTrialDraft;
   onChangeDraft: (patch: Partial<LiveTrialDraft>) => void;
   onOpenChannel?: () => void;
+  onRecoverMessage?: (opener: HTMLButtonElement) => void;
   onAsk: (text: string, service?: string) => Promise<boolean>;
   onStart: () => void;
   // onCheckAgain reads the live target again when the page could not tell
@@ -127,7 +129,7 @@ const QUESTION = {
 // button the person pressed stays put, with its focus, while the app starts and runs.
 export function LiveTrialPanel({
   selection, live, nextModel, start, question, wordingUnread = false, cannotStart, operatorTests = false,
-  builderServices = [], checking, verified, pending, operation, error, notice, draft, onChangeDraft, onOpenChannel,
+  builderServices = [], checking, verified, pending, operation, error, notice, messageUnconfirmed, draft, onChangeDraft, onOpenChannel, onRecoverMessage,
   onAsk, onStart, onCheckAgain, onStop, onAnswer, onCloseQuestion, onConfigure,
 }: LiveTrialPanelProps) {
   const askAudienceID = React.useId();
@@ -321,14 +323,16 @@ export function LiveTrialPanel({
                     if (event.nativeEvent.isComposing) return;
                     if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canAsk) {
                       event.preventDefault();
-                      void onAsk(words, requestedSubject);
+                      if (!messageUnconfirmed) void onAsk(words, requestedSubject);
                     }
                   }}
                 />
               </label>
               <ProjectChannelAudience id={askAudienceID} notify={`${trialBuilder(requestedSubject)} and anyone you @mention`} />
+              {messageUnconfirmed && operation !== "send_team_message" && onRecoverMessage !== undefined
+                ? <MessageReplyUnconfirmed action="open-channel" onAction={onRecoverMessage} /> : null}
               <WorkspaceWriteButton type="submit" variant="secondary" disabled={!canAsk}>
-                {operation === "send_team_message" ? "Sending…" : "Ask Builder"}
+                {operation === "send_team_message" ? "Sending…" : messageUnconfirmed ? "Send again" : "Ask Builder"}
               </WorkspaceWriteButton>
             </form>
           </>

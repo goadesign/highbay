@@ -68,6 +68,7 @@ export interface LiveTrialState {
   // wording changed, while the current list could not be read.
   trialWordingUnread: string | undefined;
   trialDraftCommit: string | undefined;
+  trialMessageUnconfirmed: string | undefined;
   trialDraft: LiveTrialDraft;
 }
 
@@ -127,6 +128,7 @@ export function emptyLiveTrial(): LiveTrialState {
     trialQuestion: undefined,
     trialWordingUnread: undefined,
     trialDraftCommit: undefined,
+    trialMessageUnconfirmed: undefined,
     trialDraft: { serviceKey: "", words: "", modelDraft: null },
   };
 }
@@ -256,12 +258,28 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
     host.render();
     const before = runningApp(state.trialLive);
     const updated = await host.request(operation, payload);
+    const unconfirmedModel = operation === "configure_model" && !updated.ok && replyUnconfirmed(updated);
+    let saved = updated.ok;
+    if (unconfirmedModel && state.trialCommit === candidateCommit) {
+      const current = await host.request("get_model_connection", {});
+      if (current.ok && state.trialCommit === candidateCommit) {
+        state.trialModel = current.result;
+        const { connection } = current.result;
+        if (connection.kind !== "none") {
+          const choice: TrialModelDraft = connection.kind === "gateway" ? { kind: "gateway", address: connection.gateway_addr }
+            : { kind: "direct", provider: connection.provider, model: connection.model_name };
+          saved = modelDraftMatchesPayload(choice, payload);
+        }
+      }
+    }
     if (wordingChanged(updated)) {
       await askAgain({ action: "stop", commit: candidateCommit }, before);
     } else if (state.trialCommit === candidateCommit) {
       if (updated.ok || updated.status === 409) await host.refresh();
       if (state.trialCommit === candidateCommit) {
-        if (updated.ok) {
+        const unconfirmedMessage = operation === "send_team_message" && !updated.ok && replyUnconfirmed(updated);
+        if (operation === "send_team_message") state.trialMessageUnconfirmed = unconfirmedMessage ? candidateCommit : undefined;
+        if (saved) {
           state.trialNotice = notice;
           // A saved model answers a start refused for having none.
           if (operation === "configure_model" && state.trialStart?.state === "refused" &&
@@ -273,14 +291,14 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
             "text" in payload && state.trialDraft.words === payload.text) {
             state.trialDraft = { ...state.trialDraft, words: "" };
           }
-        } else if (updated.kind !== "session") {
-          state.trialActionError = updated.message;
+        } else if (!updated.ok && updated.kind !== "session" && !unconfirmedMessage) {
+          state.trialActionError = unconfirmedModel ? "Highbay didn’t get a reply. Your model choice may already be saved." : updated.message;
         }
       }
     }
     state.trialPending = undefined;
     host.render();
-    return updated.ok;
+    return saved;
   }
 
   // startLiveTrial starts candidateCommit, asking first when that discards

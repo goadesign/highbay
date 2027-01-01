@@ -35,11 +35,12 @@ interface ProposalFeedbackProps {
   onCancelUnbacked?: () => void;
   onHistory: (id?: string, opener?: HTMLElement) => void;
   onOpenQuestion: (id: string, trigger: HTMLButtonElement) => void;
+  onRecoverMessage?: (opener: HTMLButtonElement) => void;
 }
 
 export function ProposalFeedback({
   branch, editor, threads, sentRequest, editable, availability, saving,
-  onOpen, onWords, onCancel, onSend, onRetryAttempt, onDismissAttempt, onSendUnbacked, onCancelUnbacked, onHistory, onOpenQuestion,
+  onOpen, onWords, onCancel, onSend, onRetryAttempt, onDismissAttempt, onSendUnbacked, onCancelUnbacked, onHistory, onOpenQuestion, onRecoverMessage,
 }: ProposalFeedbackProps) {
   const askButton = useRef<HTMLButtonElement | null>(null);
   const requestButton = useRef<HTMLButtonElement | null>(null);
@@ -74,6 +75,7 @@ export function ProposalFeedback({
       closePromptTick={editor.closePromptTick}
       pendingAttempts={editor.pendingAttempts} unbackedConfirm={editor.unbackedConfirm}
       onWords={onWords} onCancel={cancel} onSend={onSend}
+      onRecoverMessage={onRecoverMessage}
       onOpenHistory={(opener) => onHistory(undefined, opener)}
       onRetryAttempt={onRetryAttempt} onDismissAttempt={onDismissAttempt} onSendUnbacked={onSendUnbacked} onCancelUnbacked={onCancelUnbacked} />}
     {sentRequest === undefined ? null : <div className="workspace-actions">

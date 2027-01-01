@@ -642,12 +642,17 @@ if (!input.keep) {
     await control(origin, "reply", { key: "POST " + postPath, status: 502,
       body: { name: "delivery_unknown", id: "draft-delivery", message, fault: false, temporary: false, timeout: false } });
     sendDraft(uncertain).click();
-    await until(() => uncertain.text(draftCard + ' [role="alert"]') === message,
-      "unknown delivery did not tell the person to check Project channel");
+    await until(() => uncertain.text(draftCard + ' [role="status"]').includes("Your message may already have been sent."),
+      "unknown delivery did not offer the truthful Project channel recovery notice");
     expect(hasDraft(uncertain) && uncertain.win.localStorage.getItem(key) === saved &&
       uncertain.sent("POST", postPath).length === 1 && answerButton(uncertain, "Discard draft") &&
-      sendDraft(uncertain)?.textContent === "Send as a new message",
+      sendDraft(uncertain)?.textContent === "Send again" && sendDraft(uncertain)?.dataset.variant === "secondary",
       "unknown delivery discarded the draft or sent it again");
+    answerButton(uncertain, "Open Project channel").click();
+    await until(() => uncertain.text('#highbay-agents [role="tab"][aria-selected="true"]').includes("Project channel"),
+      "the notice did not open Project channel");
+    expect(uncertain.win.localStorage.getItem(key) === saved && uncertain.sent("POST", postPath).length === 1,
+      "opening Project channel discarded the draft or sent it again");
     uncertain.close();
   }
   const denyRemoval = (tab) => {

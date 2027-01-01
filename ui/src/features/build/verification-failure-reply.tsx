@@ -2,7 +2,8 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { attachmentError, encodeAttachments } from "../../domain/attachments";
 import type { TeamMessage, VerificationCheckLocation, VerificationRepairBuilder } from "../../types";
-import { Button, FileInput, Icon, LinkButton, SavedVerificationReply, Textarea, WorkspaceReloadContext } from "../../ui";
+import { replyUnconfirmed } from "../../transport";
+import { Button, FileInput, Icon, LinkButton, MessageReplyUnconfirmed, SavedVerificationReply, Textarea, WorkspaceReloadContext } from "../../ui";
 import type { WorkspaceRequest } from "../../workspace-route";
 import {
   discardVerificationReplyDraft, hasVerificationReplyContent, readVerificationReplyDraft, verificationReplyDraftKey,
@@ -190,7 +191,7 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
         if (cleared?.written) saved.current = undefined;
         else if (cleared === undefined) setError("This browser couldn’t clear the saved draft after posting.");
         else setError("A newer draft for this check is still saved.");
-      } else if (result.body !== undefined && result.body.name !== "delivery_unknown") {
+      } else if (!replyUnconfirmed(result)) {
         const refused: VerificationReplyContent = { ...draft, delivery: "draft" };
         setDraft(refused);
         if (await save(refused)) setError(result.message);
@@ -242,12 +243,7 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
     <form className="verification-reply" ref={trackComposerFocus} onSubmit={(event) => { event.preventDefault(); void send(); }}>
       <p>{replyLabel}</p>
       {reply.delivery === "unknown" && !sending ? (
-        <div>
-          <p role="status">Highbay couldn’t confirm delivery. Check Project channel before sending again.</p>
-          <LinkButton variant="text" onClick={(event) => actions.viewChannel(undefined, event.currentTarget)}>
-            Open Project channel
-          </LinkButton>
-        </div>
+        <MessageReplyUnconfirmed action="open-channel" onAction={(opener) => actions.viewChannel(undefined, opener)} />
       ) : null}
       <Textarea ref={field} aria-label={replyLabel} value={reply.words} rows={3} maxLength={3500}
         readOnly={sending}
@@ -255,7 +251,7 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
           event.preventDefault();
-          void send();
+          if (reply.delivery !== "unknown") void send();
         }} />
       {reply.files.length === 0 ? null : (
         <ul className="brief-files" aria-label="Attached files">
@@ -280,7 +276,7 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
           <Icon name="paperclip" /> Attach files
         </Button>
         <Button type="button" variant="ghost" disabled={sending} onClick={() => closeReply(true)}>Close</Button>
-        <Button type="submit" variant="primary" disabled={!canSend}>
+        <Button type="submit" variant={reply.delivery === "unknown" ? "secondary" : "primary"} disabled={!canSend}>
           {sending ? "Sending…" : reply.delivery === "unknown" ? "Send again" : "Send"}
         </Button>
       </div>

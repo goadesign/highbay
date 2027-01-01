@@ -12,8 +12,9 @@ import {
   WorkspaceLink, WorkspaceReloadContext, WorkspaceStage, WorkspaceWriteButton, renderMessageMarkdown,
 } from "../../ui";
 import type { WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
+import type { VerdictReplyRecovery } from "../../workspace-verdict-actions";
 import { missingTestsNoun, verificationPassed } from "../../domain/verification";
-import { MergeReviewPane, useMergeReview } from "./merge-review";
+import { MergeReviewPane, useMergeReview, VerdictReplyNotice } from "./merge-review";
 import {
   LiveTrialPanel, type LiveTrialDraft, type LiveTrialOperation, type LiveTrialQuestion, type LiveTrialStart,
 } from "./live-trial-panel";
@@ -53,9 +54,11 @@ export interface VerdictLiveTrial {
   operation?: LiveTrialOperation;
   error?: string;
   notice?: string;
+  messageUnconfirmed?: boolean;
   draft: LiveTrialDraft;
   onChangeDraft: (patch: Partial<LiveTrialDraft>) => void;
   onOpenChannel: () => void;
+  onRecoverMessage: (opener: HTMLButtonElement) => void;
   onAsk: (text: string, service?: string) => Promise<boolean>;
   onStart: () => void;
   onCheckAgain: () => void;
@@ -66,6 +69,7 @@ export interface VerdictLiveTrial {
 }
 
 interface VerdictViewProps {
+  replyRecovery?: VerdictReplyRecovery;
   address: VerdictAddress;
   request: WorkspaceRequest;
   result: VerificationReviewResult;
@@ -159,7 +163,7 @@ function AgreementReview({ evidence, agreementLabel, onNavigate }: {
 export function VerdictView({
   address, request, result, evidenceResult = result, history, currentResult, currentNotice, deferredProposals, merged, branch, branchCommit,
   nextProposal, buildAddress, repairing = false, previous, liveTrial, replyDraftScope,
-  onNavigate, onMerge, onCheckAgain, onSetAside, offline, availability, pending, error,
+  onNavigate, onMerge, onCheckAgain, onSetAside, offline, availability, pending, error, replyRecovery,
 }: VerdictViewProps) {
   const [confirmPrevious, setConfirmPrevious] = useState<PreviousVerifiedResult>();
   const [reviewPane, setReviewPane] = useState<{runID: string; opener: HTMLElement}>();
@@ -332,6 +336,7 @@ export function VerdictView({
     return (
       <WorkspaceStage layout="wide" view="verdict" motionKey={motionKey}>
         {tabBar}
+        {replyRecovery === undefined ? null : <VerdictReplyNotice {...replyRecovery} />}
         <VerificationEvidencePanel
           address={address}
           result={evidenceResult}
@@ -387,9 +392,11 @@ export function VerdictView({
             operation={liveTrial.operation}
             error={liveTrial.error}
             notice={liveTrial.notice}
+            messageUnconfirmed={liveTrial.messageUnconfirmed}
             draft={liveTrial.draft}
             onChangeDraft={liveTrial.onChangeDraft}
             onOpenChannel={liveTrial.onOpenChannel}
+            onRecoverMessage={liveTrial.onRecoverMessage}
             onAsk={liveTrial.onAsk}
             onStart={liveTrial.onStart}
             onCheckAgain={liveTrial.onCheckAgain}
@@ -452,6 +459,8 @@ export function VerdictView({
       </div>
       <StageLead>
         {error === undefined ? null : <p className="workspace-error" role="alert">{error}</p>}
+        {replyRecovery === undefined || replyRecovery.kind === "merge" && reviewOpener !== undefined ? null
+          : <VerdictReplyNotice {...replyRecovery} />}
         {merged !== undefined ? (
           <>
             <div className="surface-card">
@@ -699,7 +708,7 @@ export function VerdictView({
             {preparation.recorded ? null : <div className="verdict-decide-actions">
               {onMerge === undefined ? null : (
                 <WorkspaceWriteButton variant="primary" {...mergeControl} onClick={() => void applyReview(onMerge)}>
-                  {pending ? "Merging…" : approvalSaved ? "Merge" : "Approve and merge"}
+                  {pending && replyRecovery === undefined ? "Merging…" : approvalSaved ? "Merge" : "Approve and merge"}
                 </WorkspaceWriteButton>
               )}
               {onMerge === undefined || review === undefined ? null : (
@@ -779,6 +788,7 @@ export function VerdictView({
       {offer === undefined || reviewOpener === undefined ? null : (
         <MergeReviewPane runID={offer.runID} earlier={onMerge === undefined} review={review} request={request}
           loading={preparation.loading} message={preparation.message} evidence={conflictEvidence} opener={reviewOpener}
+          replyRecovery={replyRecovery?.kind === "merge" ? replyRecovery : undefined}
           onClose={closeReview} onRefresh={preparation.refresh} onStale={preparation.invalidate} />
       )}
       <ModalDialog

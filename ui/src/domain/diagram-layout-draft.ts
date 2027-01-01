@@ -51,6 +51,7 @@ export interface LayoutRefusal {
   // stays until a save succeeds, the person drops the last unsaved arrangement
   // of the diagram, or the project moves. Other reasons end with the next move.
   readonly conflict: boolean;
+  readonly unconfirmed?: boolean;
 }
 
 // DiagramLayoutEditor binds InspectView's Current design diagram toolbar to

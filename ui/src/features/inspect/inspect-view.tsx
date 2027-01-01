@@ -476,13 +476,15 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
                   Saving removes some positions from the file. To keep a copy, back up <code>diagram/layout.json</code> first.
                 </p>
               )}
-              {layoutRefusals.length === 0 ? null : (
+              {layoutRefusals.filter(({ unconfirmed }) => !unconfirmed).length === 0 ? null : (
                 <div className="workspace-error">
-                  {layoutRefusals.map(({ attempt, message, earlier }) => earlier
+                  {layoutRefusals.filter(({ unconfirmed }) => !unconfirmed).map(({ attempt, message, earlier }) => earlier
                     ? <p key={attempt}><strong>Earlier save:</strong> {message}</p>
                     : <p key={attempt} role="alert">{message}</p>)}
                 </div>
               )}
+              {layoutRefusals.filter(({ unconfirmed }) => unconfirmed).map(({ attempt, message }) =>
+                <p key={attempt} role="status">{message}</p>)}
               {layoutNotice === null ? null : <p role="status">{layoutNotice}</p>}
             </div>
           )}

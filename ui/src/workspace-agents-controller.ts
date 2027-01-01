@@ -31,6 +31,7 @@ import {
 } from "./workspace-route";
 import { agentsWaiting, claimAgentsSlot, isNarrowEditableFocused, waitingDetailReturnFocus } from "./ui";
 import { saveStoredValue } from "./browser-storage";
+import { replyUnconfirmed } from "./transport";
 
 // ChannelReadingPosition restores the displayed window when the dock unmounts.
 export interface ChannelReadingPosition {
@@ -136,6 +137,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     quickMessageOpen: false,
     quickMessageOpener: null as HTMLElement | null,
     channelError: null as string | null,
+    channelSendUnconfirmed: false,
     channelReadError: null as string | null,
     terminal: null as TeamRoleState | null,
     terminalExpanded: false,
@@ -533,6 +535,13 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel");
   }
 
+  // A draft’s recovery action opens the channel and moves focus to its tab.
+  function openChannelFrom(trigger: HTMLElement) {
+    const previousFocus = document.activeElement;
+    reveal("channel", trigger);
+    focusPanel(trigger, previousFocus, "channel");
+  }
+
   // openActivity opens the Activity tab, with focus moving into the panel
   // when the Agents box opened it.
   function openActivity(trigger?: HTMLElement) {
@@ -791,13 +800,15 @@ export function createAgentsController(host: AgentsControllerHost) {
         rememberAcceptedMessage(posted);
         resetChannelReadingToLatest();
       }
-      if (!result.ok) state.channelError = result.message;
+      state.channelSendUnconfirmed = !result.ok && posted === undefined && replyUnconfirmed(result);
+      if (!result.ok && !state.channelSendUnconfirmed) state.channelError = result.message;
     } catch {
       state.channelError = "A selected file could not be read. Remove it and attach it again.";
     } finally {
       channel.finishSend(wasPosted);
       host.render();
       if (wasPosted) void host.refresh();
+      else if (state.channelSendUnconfirmed) forceChannelRefresh();
     }
   }
 
@@ -885,7 +896,9 @@ export function createAgentsController(host: AgentsControllerHost) {
       { role: role.role, agent_handle: role.handle, service_key: role.service_key },
       signal,
     );
-    return out.ok ? { ok: true as const, ticket: out.result.ticket } : { ok: false as const, message: out.message };
+    if (out.ok) return { ok: true as const, ticket: out.result.ticket };
+    const message = replyUnconfirmed(out) ? "Highbay didn’t get a reply while connecting to the terminal." : out.message;
+    return { ok: false as const, message };
   }
 
   const modelActions = createModelActions(state, host);
@@ -941,6 +954,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     openAgentActivity,
     showAllActivity,
     openChannel,
+    openChannelFrom,
     openModels,
     closeModels,
     toggleChannel,
