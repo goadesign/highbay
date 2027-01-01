@@ -3,10 +3,12 @@ import { workspaceURL, type WorkspaceAddress } from "../../domain/journey";
 import type { Operations } from "../../types";
 import {
   hasProposalAnswerDraft, proposalDecisionStorageKey, readProposalAnswer, readProposalDrafts, readProposalRevisionDrafts,
+  restoreProposalAnswer,
   type ProposalAnswerDraft, type StoredProposalAnswer,
 } from "../../domain/proposal-answer-storage";
 import { submittedAnswerLabel } from "../../review-labels";
 import { replyUnconfirmed } from "../../transport";
+import type { DiscardedDraft } from "../../ui";
 import type { AgentsController } from "../../workspace-agents-controller";
 import type { WorkspaceRequest } from "../../workspace-route";
 import type { ProposalQuestionItem } from "./decision-stepper";
@@ -81,6 +83,21 @@ export function finishInlineAnswer(
   const remaining = { ...drafts };
   delete remaining[key];
   return remaining;
+}
+
+// discardedAnswer describes a discarded answer draft for Undo. slot is the
+// editor or card it left, and removedFrom is the key it goes back to. An empty
+// draft has nothing to bring back.
+export function discardedAnswer(
+  slot: string, removedFrom: string, draft: StoredProposalAnswer, control: DiscardedDraft["control"],
+): DiscardedDraft | undefined {
+  if (!hasProposalAnswerDraft(draft)) return undefined;
+  const answer = draft.attempt?.answer;
+  return {
+    slot, name: "Draft", control,
+    words: answer === undefined || answer.type === "custom_answer" ? draft.words : submittedAnswerLabel(answer),
+    restore: () => restoreProposalAnswer(removedFrom, draft),
+  };
 }
 
 // stillAnswers excludes a changed question.

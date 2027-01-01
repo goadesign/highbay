@@ -26,10 +26,12 @@ export { DesignCheckLocation, type DocumentEdits } from "./design-check-location
 export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown";
 export { SplitPane } from "./split-pane";
 export {
-  DesignNoteCloseGuard, DesignNoteEditorScope, DesignNoteSwitchSlot, EarlierCorrectionDrafts, Ledger, LedgerRow, QuestionCard,
+  DesignNoteCloseGuard, DesignNoteEditorScope, DesignNoteSwitchSlot, Ledger, LedgerRow, QuestionCard,
   RowRequest, RowRequestLegend, UnbackedSendGuard, focusDesignNoteControl, useDesignNoteReveal, useMountedDesignNoteEditor,
   type DesignNoteTarget, type QuestionDraft,
 } from "./design-review";
+export { DiscardButton, DiscardedNotice, useDiscardUndo, type DiscardedDraft, type DiscardUndo } from "./discarded-draft";
+export { EarlierCorrectionDrafts } from "./earlier-correction-drafts";
 export { SavedVerificationReply } from "./saved-verification-reply";
 export { AgreedDiagramExportContext, type AgreedDiagramExport } from "./agreed-diagram-export";
 export { DesignDiagram } from "./design-diagram";

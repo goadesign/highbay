@@ -140,6 +140,7 @@ export interface WorkspaceStageBodyProps {
   observeInlineDrafts: (read: ReadInlineAnswerDrafts) => () => void;
   unsentAnswers: readonly UnsentProposalAnswer[];
   onDraftAnswer: (draft: QuestionDraft, question: string, source?: SubmittedAnswerDraft) => StoredProposalAnswer | undefined;
+  onReadDraftAnswer: () => void;
   historyButton: React.ReactNode;
   request: Transport;
   documentDrafts: ReturnType<typeof keepDocumentDrafts>;
@@ -198,7 +199,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     testFindings, testFindingsError, buildError, buildPress, pendingBuild, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictReplyRecovery, verdictPending, onSelectSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, designReload, proposalError, proposalPending, agreementReview,
-    questionDraft, observeInlineDrafts, unsentAnswers, onDraftAnswer, historyButton, request,
+    questionDraft, observeInlineDrafts, unsentAnswers, onDraftAnswer, onReadDraftAnswer, historyButton, request,
     draftScope, visit, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onDeferProposal, onUpdateProposal, proposalReplies, requestActions, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
@@ -882,7 +883,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         draft={questionDraft} observeInlineDrafts={observeInlineDrafts}
         activeNote={companionState.designNote}
         sendingNote={companionState.sendingDesignNote}
-        onDraft={onDraftAnswer}
+        onDraft={onDraftAnswer} onReadDraft={onReadDraftAnswer}
         onRecoverMessage={agents.openChannelFrom}
         onSendUnsentAnswer={(draft) => sendUnsentAnswer(request, agents, changeID, draft)}
         openCurrent={revisionNotice === undefined && (subjectError !== null || (successor !== undefined &&

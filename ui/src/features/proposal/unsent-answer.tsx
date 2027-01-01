@@ -1,8 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Button, MessageReplyUnconfirmed, ProjectChannelAudience, WorkspaceLink, WorkspaceWriteButton } from "../../ui";
+import {
+  DiscardButton, MessageReplyUnconfirmed, ProjectChannelAudience, WorkspaceLink, WorkspaceWriteButton, type DiscardedDraft, type DiscardUndo,
+} from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { clearProposalAnswer, proposalAnswerDiscardChanged, proposalAnswerDiscardFailure,
   type ProposalAnswerDraft } from "../../domain/proposal-answer-storage";
+import { discardedAnswer } from "./proposal-answer-drafts";
 
 type EarlierDraftDelivery =
   | { kind: "sent" }
@@ -16,12 +19,14 @@ type EarlierDraftResult = { stored: string | undefined; state: EarlierDraftState
 // UnsentAnswer lets the reader recover a draft that does not belong in a current editor.
 // It stays mounted while its draft is saved, also when another editor replaces the text.
 // onSettled rereads the saved drafts, which removes the card once its draft is gone.
-export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabled, onNavigate, onOpenChannel, onSend, onSettled }: {
+// undo belongs to the page, which offers the discarded draft where the card was.
+export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabled, undo, onNavigate, onOpenChannel, onSend, onSettled }: {
   draft: ProposalAnswerDraft;
   removed: boolean;
   currentRevision: string;
   changeID: string;
   disabled: boolean;
+  undo: DiscardUndo;
   onNavigate: (address: WorkspaceAddress) => void;
   onOpenChannel: (opener: HTMLButtonElement) => void;
   onSend: (draft: ProposalAnswerDraft) => Promise<EarlierDraftDelivery>;
@@ -44,11 +49,11 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
   const sent = state === "sent";
   const problem = state === "discard_failed" ? proposalAnswerDiscardFailure
     : typeof state === "object" ? state.message : undefined;
-  const discard = () => {
+  const discard = (): DiscardedDraft | undefined => {
     const outcome = clearProposalAnswer(draft);
     if (outcome === "blocked") {
       if (!sent) setState("discard_failed");
-      return;
+      return undefined;
     }
     // Move off Discard, so pressing it again cannot remove the newer draft.
     if (outcome === "changed" && !sent) {
@@ -56,6 +61,8 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
       setState("changed");
     }
     onSettled();
+    return outcome === "changed" ? undefined : discardedAnswer(draft.key, draft.key, draft, () =>
+      [...document.querySelectorAll<HTMLElement>(".unsent-answer")].find((item) => item.dataset.draft === draft.key) ?? null);
   };
   async function send() {
     if (disabled || state === "sending" || sent) return;
@@ -71,7 +78,7 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
     else onSettled();
   }
   return (
-    <section ref={card} tabIndex={-1} className="proposal-section unsent-answer" aria-label="Saved answer draft">
+    <section ref={card} tabIndex={-1} className="proposal-section unsent-answer" aria-label="Saved answer draft" data-draft={draft.key}>
       <p className="overview-status">{removed ? "The Architect removed this question." : "You drafted this answer on an earlier proposal."}</p>
       {draft.question === undefined ? null : <strong id={questionID}>{draft.question}</strong>}
       <UnsentAnswerQuote words={draft.words} describedBy={draft.question === undefined ? undefined : questionID} />
@@ -84,7 +91,7 @@ export function UnsentAnswer({ draft, removed, currentRevision, changeID, disabl
         {sent ? null : <WorkspaceWriteButton variant="secondary" disabled={disabled || state === "sending"} aria-describedby={audienceID} onClick={() => void send()}>
           {state === "sending" ? "Sending…" : state === "unconfirmed" ? "Send again" : "Send as a new message"}
         </WorkspaceWriteButton>}
-        <Button variant="ghost" disabled={state === "sending"} onClick={discard}>Discard draft</Button>
+        <DiscardButton undo={undo} disabled={state === "sending"} discard={discard} />
       </div>
       {state === "unconfirmed" ? <MessageReplyUnconfirmed action="open-channel" onAction={onOpenChannel} /> : null}
       {state === "changed" ? <p className="overview-status" role="status">{proposalAnswerDiscardChanged}</p> : null}
