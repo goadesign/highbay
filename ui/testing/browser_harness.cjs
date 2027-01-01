@@ -6045,6 +6045,9 @@ async function runFirstBriefScenario(dt, input, facts) {
   const reportPromptsKept = async (keeps) => {
     const response = await fetch(input.origin + "/__test/codex-keeps-prompts?keeps=" + keeps, { method: "POST" });
     if (!response.ok) throw new Error("Could not change the options the Codex fixture reports");
+    if ((await until(tab, `Boolean(${checkInstalledAgents}) && !(${checkInstalledAgents}).disabled`)).timed_out) {
+      throw new Error("Models did not finish the current check before it could check again.");
+    }
     await evaluate(tab, `(${checkInstalledAgents}).click(), true`);
   };
   const promptsKept = `${modelsPanel}?.textContent.includes("Setting saved. Codex will still ask for permission.")`;
