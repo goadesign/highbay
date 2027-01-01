@@ -60,16 +60,18 @@ func Trigger(key, actorKey, summary string, fn ...func()) *expr.StepExpr {
 	return appendFlowStep(expr.TriggerKind, key, actorKey, summary, fn)
 }
 
-// Happens declares a domain fact or state transition in a Flow or Branch without
-// requiring an ActorKey. Inside fn, call After, InArea, Chapter, Publishes,
-// Dispatches, AsOutcome, Assumption, Decision, and Description.
+// Happens declares a domain fact or state transition in a Flow or Branch.
+// Inside fn, call After, InArea, Chapter, ByActor, Calls, Publishes, Dispatches,
+// AsOutcome, Assumption, Decision, and Description.
 func Happens(key, summary string, fn ...func()) *expr.StepExpr {
 	return appendFlowStep(expr.HappensKind, key, "", summary, fn)
 }
 
-// Reaction declares an automated policy or Goa-AI Agent reaction in a Flow or
-// Branch. Inside fn, call When, After, InArea, ByAgent, Calls, Processes,
-// Publishes, Dispatches, RequiresConfirmation, AsOutcome, Assumption, Decision, and Description.
+// Reaction declares the response to a preceding step in a Flow or Branch.
+// Inside fn, ByActor or ByAgent can name the responder, and UsesTool can list
+// tools used by an agent. Other declarations include When, After, InArea, Calls,
+// Processes, Publishes, Dispatches, RequiresConfirmation, AsOutcome, Assumption,
+// Decision, and Description.
 func Reaction(key, summary string, fn ...func()) *expr.StepExpr {
 	return appendFlowStep(expr.ReactionKind, key, "", summary, fn)
 }
@@ -160,7 +162,23 @@ func Chapter(title string) {
 	step.ChapterTitle = title
 }
 
-// ByAgent binds the enclosing Reaction step to a Goa-AI Agent key.
+// ByActor names the Actor in the same Story who performs a Happens or Reaction
+// step. Use Calls for operations that actor invokes. Use the Trigger argument
+// to name the actor who starts a flow.
+func ByActor(actorKey string) {
+	step, ok := eval.Current().(*expr.StepExpr)
+	if !ok || step.InitiatesFlow() {
+		eval.ReportError("invalid use of ByActor: must appear in Happens or Reaction")
+		return
+	}
+	if actorKey == "" {
+		eval.ReportError("ByActor requires the key of an Actor declared in the Story")
+		return
+	}
+	step.ActorKey = actorKey
+}
+
+// ByAgent binds the enclosing flow step to a Goa-AI Agent key.
 func ByAgent(agentKey string) {
 	step, ok := eval.Current().(*expr.StepExpr)
 	if !ok {
@@ -168,6 +186,21 @@ func ByAgent(agentKey string) {
 		return
 	}
 	step.AgentKey = agentKey
+}
+
+// UsesTool records an exact ID from the ByAgent agent's tool list, for example
+// "catalog.lookup_sku". Repeat UsesTool when a step uses several tools.
+func UsesTool(toolID string) {
+	step, ok := eval.Current().(*expr.StepExpr)
+	if !ok {
+		eval.ReportError("invalid use of UsesTool: must appear in a Flow step")
+		return
+	}
+	if toolID == "" {
+		eval.ReportError("UsesTool requires a tool ID")
+		return
+	}
+	step.ToolIDs = append(step.ToolIDs, toolID)
 }
 
 // RequiresConfirmation marks the enclosing step as gated by an explicit human

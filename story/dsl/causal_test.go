@@ -309,6 +309,132 @@ func TestDisconnectedCausalStepsRemainUnfinishedDrafts(t *testing.T) {
 	assert.False(t, root.Stories[0].Flows[1].Complete(), "disconnected causal branch must not be marked complete")
 }
 
+// TestStepPerformers evaluates a standalone Story that assigns different steps
+// to its initiating actor, a Goa-AI agent, and a second actor.
+func TestStepPerformers(t *testing.T) {
+	root := runDSL(t, func() {
+		Story("Refunds", func() {
+			Actor("customer", "Customer")
+			Actor("supervisor", "Support supervisor")
+			Flow("refund", "Review a refund", func() {
+				Trigger("request", "customer", "Requests a refund")
+				Reaction("check", "Agent checks the order and refund policy", func() {
+					When("request")
+					UsesTool("order-history.lookup_order")
+					ByAgent("refund-triage")
+					UsesTool("refund-policy.check_eligibility")
+				})
+				Reaction("approve", "The supervisor approves the refund", func() {
+					When("check")
+					ByActor("supervisor")
+					Calls("refunds", "approve")
+					AsOutcome()
+				})
+				Branch("withdrawn", func() {
+					Happens("withdraw", "The customer withdraws the request", func() {
+						After("request")
+						ByActor("customer")
+						AsOutcome()
+					})
+				})
+			})
+		})
+	})
+
+	flow := root.Stories[0].Flows[0]
+	assert.True(t, flow.Complete())
+	assert.Equal(t, "customer", flow.Steps[0].ActorKey)
+	assert.Equal(t, "refund-triage", flow.Steps[1].AgentKey)
+	assert.Equal(t, []string{"order-history.lookup_order", "refund-policy.check_eligibility"}, flow.Steps[1].ToolIDs)
+	assert.Equal(t, "supervisor", flow.Steps[2].ActorKey)
+	assert.Equal(t, []*expr.CallRefExpr{{ServiceKey: "refunds", OperationKey: "approve"}}, flow.Steps[2].Calls)
+	assert.Equal(t, "customer", flow.Branches[0].Steps[0].ActorKey)
+}
+
+// TestStepPerformerValidation checks placement, Story actor membership, and
+// errors that depend on the full step rather than the order of its declarations.
+func TestStepPerformerValidation(t *testing.T) {
+	tests := []struct {
+		name string
+		dsl  func()
+		want string
+	}{
+		{
+			name: "actor outside a step",
+			dsl:  func() { ByActor("customer") },
+			want: "ByActor: must appear in Happens or Reaction",
+		},
+		{
+			name: "tool outside a step",
+			dsl:  func() { UsesTool("refunds.check") },
+			want: "UsesTool: must appear in a Flow step",
+		},
+		{
+			name: "actor on trigger",
+			dsl: func() {
+				Trigger("request", "customer", "Requests a refund", func() { ByActor("customer") })
+			},
+			want: "ByActor: must appear in Happens or Reaction",
+		},
+		{
+			name: "undeclared actor",
+			dsl:  func() { Happens("approve", "Approves refund", func() { ByActor("supervisor") }) },
+			want: `actor "supervisor" is not declared`,
+		},
+		{
+			name: "empty actor",
+			dsl:  func() { Happens("approve", "Approves refund", func() { ByActor("") }) },
+			want: "ByActor requires the key of an Actor declared in the Story",
+		},
+		{
+			name: "empty tool ID",
+			dsl: func() {
+				Reaction("check", "Checks order", func() {
+					ByAgent("refund-triage")
+					UsesTool("")
+				})
+			},
+			want: "UsesTool requires a tool ID",
+		},
+		{
+			name: "tool without agent",
+			dsl:  func() { Reaction("check", "Checks order", func() { UsesTool("refunds.check") }) },
+			want: "UsesTool requires ByAgent on the same step",
+		},
+		{
+			name: "actor before agent",
+			dsl: func() {
+				Reaction("check", "Checks order", func() {
+					ByActor("customer")
+					ByAgent("refund-triage")
+				})
+			},
+			want: "ByActor and ByAgent cannot appear on the same step",
+		},
+		{
+			name: "agent before actor",
+			dsl: func() {
+				Reaction("check", "Checks order", func() {
+					ByAgent("refund-triage")
+					ByActor("customer")
+				})
+			},
+			want: "ByActor and ByAgent cannot appear on the same step",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := evaluate(t, func() {
+				Story("Refunds", func() {
+					Actor("customer", "Customer")
+					Flow("refund", "Review a refund", test.dsl)
+				})
+			})
+			assert.ErrorContains(t, err, test.want)
+		})
+	}
+}
+
 func TestCausalValidationFailures(t *testing.T) {
 	tests := []struct {
 		name string
