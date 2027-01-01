@@ -239,15 +239,10 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	cp.assignmentWait = time.Second
 	placed, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
-	assert.Equal(t, []*genhighbay.BuildAgreement{aside}, placed.SetAsideAgreements)
+	assert.Empty(t, placed.SetAsideAgreements, "the replacement ends the older agreement's place under Set aside")
 	assignment, err = cp.GetSkepticAssignment(skeptic)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.SkepticWorkKindNoWork, assignment.Work.Kind())
-	err = cp.RestoreSetAsideChange(user, aside)
-	require.NoError(t, err)
-	restored, err := cp.GetWorkspace(user)
-	require.NoError(t, err)
-	assert.Empty(t, restored.SetAsideAgreements)
 
 	// The late report describes the old flow. The replacement can carry it
 	// for the Architect to investigate, while the waiver stays with the old Build.
