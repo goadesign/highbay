@@ -246,7 +246,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	}
 	rev, err := computeCanonicalRevisionWithEvidence(
 		card, principal.ID, designCommit, snapshot.designDeps,
-		canonicalStorySummariesFromItems(card.Stories), nil, dependencyReview,
+		canonicalStorySummariesFromItems(card.Stories), nil, nil, dependencyReview,
 		architectureReview.revisionIdentity(baselineCommit), snapshot.madeFrom,
 	)
 	if err != nil {

@@ -290,6 +290,9 @@ type (
 		deferredSkepticFindings []*genhighbay.SkepticFinding
 		// decisionAnswers holds the revision-bound Studio Decision answers on the revision in force.
 		decisionAnswers []*genhighbay.DecisionAnswerState
+		// decisionChanges states how the choices behind an agreement differ from
+		// those of the requests it builds on. Only an agreement has it.
+		decisionChanges []savedDecisionChange
 		// pendingOptionChecks maps decision_key to the answered Option's delta
 		// expectation and pre-answer StructuralSnapshot for multi-revision verification.
 		pendingOptionChecks map[string]pendingDecisionOptionCheck
@@ -312,9 +315,9 @@ type (
 		agreedLayoutJSON string
 		// designUpdates records accepted edits and their outcomes in acceptance order.
 		designUpdates []savedDesignUpdate
-		// declinedDecisions records the earlier choices behind each declined
-		// version, in draft order. Only reopening such a version reads it.
-		declinedDecisions []savedDeclinedDecision
+		// settledDecisions records the earlier choices behind each version whose
+		// proposal the person agreed to or declined, in draft order.
+		settledDecisions []savedSettledDecision
 		// deferredProposalRevision is the exact proposal the owner chose to review later.
 		deferredProposalRevision string
 		// architectureRepairs records separate repairs the owner chose for this feature.
@@ -377,6 +380,9 @@ type (
 		skepticFindings []*genhighbay.SkepticFinding
 		// decisionAnswers holds the revision-bound Studio Decision answers on this proposed revision.
 		decisionAnswers []*genhighbay.DecisionAnswerState
+		// decisionChanges states how the choices behind an agreement differ from
+		// those of the requests it builds on. Only an agreement has it.
+		decisionChanges []savedDecisionChange
 		// pendingOptionChecks maps decision_key to the answered Option's delta
 		// expectation and pre-answer StructuralSnapshot for multi-revision verification.
 		pendingOptionChecks map[string]pendingDecisionOptionCheck

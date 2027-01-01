@@ -410,11 +410,41 @@ func (r storedChangeCard) revisionInForce() storedRevision {
 		skepticPass:          r.skepticPass,
 		skepticFindings:      r.skepticFindings,
 		decisionAnswers:      r.decisionAnswers,
+		decisionChanges:      r.decisionChanges,
 		pendingOptionChecks:  maps.Clone(r.pendingOptionChecks),
 		verifiedTransitions:  r.verifiedTransitions,
 		draftSeq:             r.draftSeq,
 		agreedLayoutJSON:     r.agreedLayoutJSON,
 	}
+}
+
+// setRevisionInForce replaces the design in force and keeps everything else the
+// change has saved. It is the reverse of revisionInForce.
+func (r *storedChangeCard) setRevisionInForce(revision storedRevision) {
+	r.card = revision.card
+	r.designCommit = revision.designCommit
+	r.designDeps = revision.designDeps
+	r.dependencyReview = revision.dependencyReview
+	r.stories = revision.stories
+	r.architecture = revision.architecture
+	r.architectureDigest = revision.architectureDigest
+	r.systemEval = revision.systemEval
+	r.evaluation = revision.evaluation
+	r.madeFrom = revision.madeFrom
+	r.baselineCommit = revision.baselineCommit
+	r.baselineDesignCommit = revision.baselineDesignCommit
+	r.baselineEval = revision.baselineEval
+	r.baselineEvaluation = revision.baselineEvaluation
+	r.architectureReview = revision.architectureReview
+	r.skepticStatus = revision.skepticStatus
+	r.skepticPass = revision.skepticPass
+	r.skepticFindings = revision.skepticFindings
+	r.decisionAnswers = revision.decisionAnswers
+	r.decisionChanges = revision.decisionChanges
+	r.pendingOptionChecks = maps.Clone(revision.pendingOptionChecks)
+	r.verifiedTransitions = revision.verifiedTransitions
+	r.draftSeq = revision.draftSeq
+	r.agreedLayoutJSON = revision.agreedLayoutJSON
 }
 
 // agreedRevision returns the revision the user agreed, which is the revision
@@ -628,7 +658,7 @@ func (c *ControlPlane) saveRevision(
 		}
 	}
 	rev, err := computeCanonicalRevisionWithEvidence(
-		next.card, principal.ID, next.designCommit, next.designDeps, next.stories, nil, next.dependencyReview,
+		next.card, principal.ID, next.designCommit, next.designDeps, next.stories, nil, nil, next.dependencyReview,
 		next.architectureReview.revisionIdentity(next.baselineCommit), next.madeFrom,
 	)
 	if err != nil {
@@ -722,50 +752,19 @@ func (c *ControlPlane) saveRevision(
 			revTargets[next.card.RequestRevision] = allTargetFingerprints(next.systemEval)
 		}
 	}
-	saved := storedChangeCard{
-		card:                 next.card,
-		owner:                principal.ID,
-		store:                c.cards,
-		designCommit:         next.designCommit,
-		designDeps:           next.designDeps,
-		dependencyReview:     next.dependencyReview,
-		stories:              next.stories,
-		architecture:         next.architecture,
-		architectureDigest:   next.architectureDigest,
-		systemEval:           next.systemEval,
-		evaluation:           next.evaluation,
-		madeFrom:             next.madeFrom,
-		baselineCommit:       next.baselineCommit,
-		baselineDesignCommit: next.baselineDesignCommit,
-		baselineEval:         next.baselineEval,
-		baselineEvaluation:   next.baselineEvaluation,
-		architectureReview:   next.architectureReview,
-		architectureRepairs:  current.architectureRepairs,
-		skepticStatus:        next.skepticStatus,
-		skepticPass:          next.skepticPass,
-		skepticFindings:      next.skepticFindings,
-		decisionAnswers:      next.decisionAnswers,
-		pendingOptionChecks:  maps.Clone(next.pendingOptionChecks),
-		verifiedTransitions:  next.verifiedTransitions,
-		revisionTargets:      revTargets,
-		revisionOrder:        revOrder,
-		draftSeq:             next.draftSeq,
-		diagramLayouts:       cloneRawMessageMap(current.diagramLayouts),
-		designUpdates:        current.designUpdates,
-		designHistory:        current.designHistory,
-		editableDocuments:    current.editableDocuments,
-		answers:              carried,
-	}
+	saved := current
 	summary := "Revised Change Card (needs_confirmation)."
 	if current.card.Status == StatusConfirmed {
-		saved = current
 		saved.proposed = &next
-		saved.deferredSkepticFindings = nil
-		saved.revisionTargets = revTargets
-		saved.revisionOrder = revOrder
-		saved.answers = carried
 		summary = "Proposed a revision beside the confirmed Change Card (needs the user's adoption)."
+	} else {
+		saved.setRevisionInForce(next)
+		saved.deferredProposalRevision = ""
 	}
+	saved.deferredSkepticFindings = nil
+	saved.revisionTargets = revTargets
+	saved.revisionOrder = revOrder
+	saved.answers = carried
 	saved.rememberDesign(current.latest())
 	var handoff pendingDraftRequest
 	var handoffWrite uint64
@@ -830,7 +829,7 @@ func (c *ControlPlane) declineRevision(
 			record.proposed.card.RequestRevision,
 		))
 	}
-	if err := record.recordDeclinedDecisions(); err != nil {
+	if err := record.settleDecisions(); err != nil {
 		return storedChangeCard{}, err
 	}
 	declined := *record.proposed

@@ -28,13 +28,14 @@ func TestStudioDraftOptionUsesCurrentCommitment(t *testing.T) {
 	answer := &genhighbay.DesignAnswer{DecisionKey: key, Selection: "selected_option", Answer: oldLabel}
 	card := &genhighbay.ChangeCard{RequestRevision: revisionID}
 	record := storedChangeCard{
-		card: card,
+		card:          card,
+		revisionOrder: []string{revisionID},
 		designUpdates: []savedDesignUpdate{{Item: genhighbay.DesignUpdate{
 			Input: genhighbay.NewDesignUpdateEditAnswer(&genhighbay.DesignUpdateEditBranchAnswer{
 				Choices: []*genhighbay.DesignAnswer{answer},
 			}),
 			Status: genhighbay.NewDesignUpdateStateApplied(&genhighbay.DesignUpdateStateBranchApplied{
-				RequestRevision: revisionID, ProposalOutcome: proposalAgreed,
+				RequestRevision: revisionID, ProposalOutcome: proposalWaiting,
 			}),
 		}}},
 	}

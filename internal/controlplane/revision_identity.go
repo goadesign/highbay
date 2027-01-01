@@ -91,6 +91,9 @@ type (
 		ConfirmedBy string `json:"confirmed_by"`
 		// StudioChoices holds the choices finalized at Agreement, in Decision key order.
 		StudioChoices []canonicalStudioChoice `json:"studio_choices,omitempty"`
+		// DecisionChanges binds the earlier choices that ended or that this change
+		// still holds without using them in the agreed design.
+		DecisionChanges []savedDecisionChange `json:"decision_changes,omitempty"`
 		// Architecture binds the inspected architecture choice when the owner is offered one.
 		Architecture *architectureRevisionIdentity `json:"architecture_choice,omitempty"`
 		// ReviewedProjectCommit binds the owner's selected project source for a refreshed proposal.
@@ -129,7 +132,7 @@ func computeCanonicalRevisionWithStories(
 	decisionAnswers []*genhighbay.DecisionAnswerState,
 ) (string, error) {
 	return computeCanonicalRevisionWithEvidence(
-		card, owner, designCommit, designDeps, stories, decisionAnswers, nil, nil, nil,
+		card, owner, designCommit, designDeps, stories, decisionAnswers, nil, nil, nil, nil,
 	)
 }
 
@@ -141,6 +144,7 @@ func computeCanonicalRevisionWithEvidence(
 	designDeps map[string]string,
 	stories []designeval.StorySummary,
 	decisionAnswers []*genhighbay.DecisionAnswerState,
+	decisionChanges []savedDecisionChange,
 	dependencyReview *savedDependencyReview,
 	architecture *architectureRevisionIdentity,
 	madeFrom *madeFromSnapshot,
@@ -206,6 +210,7 @@ func computeCanonicalRevisionWithEvidence(
 		ConfirmedBy:           confirmedBy,
 		Architecture:          architecture,
 		ReviewedProjectCommit: madeFrom.reviewedProjectCommit(),
+		DecisionChanges:       decisionChanges,
 	}
 	if madeFrom != nil && madeFrom.ReconcilesAgreement != "" {
 		payload.ReconciledAgreement = &canonicalReconciledAgreement{
@@ -228,7 +233,7 @@ func computeCanonicalRevisionWithEvidence(
 // match. Each choice still contributes to the Agreement ID at that source.
 func (record storedChangeCard) confirmedRevisionIdentity(
 	card *genhighbay.ChangeCard, base *storedRevision,
-	choices []*genhighbay.DecisionAnswerState, recoversDroppedAgreement bool,
+	choices []*genhighbay.DecisionAnswerState, decisionChanges []savedDecisionChange, recoversDroppedAgreement bool,
 ) (string, error) {
 	if recoversDroppedAgreement && base.designCommit != record.designCommit &&
 		sameDependencyReview(base.dependencyReview, record.dependencyReview) {
@@ -251,7 +256,8 @@ func (record storedChangeCard) confirmedRevisionIdentity(
 		}
 	}
 	return computeCanonicalRevisionWithEvidence(
-		card, record.owner, base.designCommit, base.designDeps, base.stories, choices, base.dependencyReview,
+		card, record.owner, base.designCommit, base.designDeps, base.stories, choices, decisionChanges,
+		base.dependencyReview,
 		base.architectureReview.revisionIdentity(base.baselineCommit), base.madeFrom,
 	)
 }

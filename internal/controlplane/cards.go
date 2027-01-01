@@ -195,6 +195,9 @@ type (
 		DeferredSkepticFindings []*genhighbay.SkepticFinding `json:"deferred_skeptic_findings,omitempty"`
 		// DecisionAnswers holds the revision-bound Studio Decision answers on the revision in force.
 		DecisionAnswers []*genhighbay.DecisionAnswerState `json:"decision_answers,omitempty"`
+		// DecisionChanges states how the choices behind an agreement differ from those
+		// of the requests it builds on. Only an agreement has it.
+		DecisionChanges []savedDecisionChange `json:"decision_changes,omitempty"`
 		// PendingOptionChecks maps decision_key to pre-answer Option expectations.
 		PendingOptionChecks map[string]pendingDecisionOptionCheck `json:"pending_option_checks,omitempty"`
 		// VerifiedTransitions holds chronological verified Decision transitions.
@@ -213,8 +216,8 @@ type (
 		AgreedDiagramLayout json.RawMessage `json:"agreed_diagram_layout,omitempty"`
 		// DesignUpdates records accepted edits and their current status.
 		DesignUpdates []savedDesignUpdate `json:"design_updates,omitempty"`
-		// DeclinedDecisions records the earlier choices behind each declined version.
-		DeclinedDecisions []savedDeclinedDecision `json:"declined_decisions,omitempty"`
+		// SettledDecisions records the earlier choices behind agreed and declined versions.
+		SettledDecisions []savedSettledDecision `json:"settled_decisions,omitempty"`
 		// DeferredProposalRevision removes that proposal's request from Needs you.
 		DeferredProposalRevision string `json:"deferred_proposal_revision,omitempty"`
 		// ArchitectureRepairs keeps the owner's exact choices and accepted continuations.
@@ -278,6 +281,9 @@ type (
 		SkepticFindings []*genhighbay.SkepticFinding `json:"skeptic_findings,omitempty"`
 		// DecisionAnswers holds the revision-bound Studio Decision answers on this proposed revision.
 		DecisionAnswers []*genhighbay.DecisionAnswerState `json:"decision_answers,omitempty"`
+		// DecisionChanges states how the choices behind an agreement differ from those
+		// of the requests it builds on. Only an agreement has it.
+		DecisionChanges []savedDecisionChange `json:"decision_changes,omitempty"`
 		// PendingOptionChecks maps decision_key to pre-answer Option expectations.
 		PendingOptionChecks map[string]pendingDecisionOptionCheck `json:"pending_option_checks,omitempty"`
 		// VerifiedTransitions holds chronological verified Decision transitions up to this proposal.
@@ -456,6 +462,7 @@ func decodeRevision(
 	skepticStatus string,
 	skepticFindings []*genhighbay.SkepticFinding,
 	decisionAnswers []*genhighbay.DecisionAnswerState,
+	decisionChanges []savedDecisionChange,
 	architecture *architectureRevisionIdentity, madeFrom *madeFromSnapshot,
 ) (*genhighbay.ChangeCard, []designeval.StorySummary, error) {
 	stories := cloneStorySummaries(savedStories)
@@ -496,7 +503,8 @@ func decodeRevision(
 		return nil, nil, fmt.Errorf("change card %q has invalid earlier agreements: %w", label, err)
 	}
 	rev, err := computeCanonicalRevisionWithEvidence(
-		card, owner, designCommit, designDeps, stories, decisionAnswers, dependencyReview, architecture, madeFrom,
+		card, owner, designCommit, designDeps, stories, decisionAnswers, decisionChanges,
+		dependencyReview, architecture, madeFrom,
 	)
 	if err != nil {
 		return nil, nil, err
@@ -567,6 +575,7 @@ func (s *cardStore) saveAt(record storedChangeCard, savedAt time.Time) error {
 		SkepticFindings:         cloneSkepticFindings(record.skepticFindings),
 		DeferredSkepticFindings: cloneSkepticFindings(record.deferredSkepticFindings),
 		DecisionAnswers:         cloneDecisionAnswers(record.decisionAnswers),
+		DecisionChanges:         record.decisionChanges,
 		PendingOptionChecks:     maps.Clone(record.pendingOptionChecks),
 		VerifiedTransitions:     slices.Clone(record.verifiedTransitions),
 		RevisionTargets:         cloneRevisionTargets(record.revisionTargets),
@@ -575,7 +584,7 @@ func (s *cardStore) saveAt(record storedChangeCard, savedAt time.Time) error {
 		DiagramLayouts:          cloneRawMessageMap(record.diagramLayouts),
 		AgreedDiagramLayout:     json.RawMessage(record.agreedLayoutJSON),
 		DesignUpdates:           record.designUpdates,
-		DeclinedDecisions:       record.declinedDecisions,
+		SettledDecisions:        record.settledDecisions,
 		ArchitectureRepairs:     record.architectureRepairs,
 		DesignHistory:           record.designHistory,
 		EditableDocuments:       record.editableDocuments,
@@ -658,6 +667,7 @@ func revisionFileOf(r storedRevision) *proposedFile {
 		SkepticPass:          r.skepticPass,
 		SkepticFindings:      r.skepticFindings,
 		DecisionAnswers:      r.decisionAnswers,
+		DecisionChanges:      r.decisionChanges,
 		PendingOptionChecks:  r.pendingOptionChecks,
 		VerifiedTransitions:  r.verifiedTransitions,
 		DraftSeq:             r.draftSeq,

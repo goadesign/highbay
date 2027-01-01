@@ -4150,20 +4150,20 @@ agreed design, that permission ends too. A later proposal that leaves the choice
 out asks about it again. Answers and removals accepted before the agreement still
 count.
 
-Opening a version of a declined proposal with `get_studio_snapshot` shows its
-Decisions as they stood at that version just before the decline. It includes
-answers and removals from earlier versions of that proposal, and nothing from
-later ones. Choices from an earlier request still come from that request's own
-record.
+When the person agrees to or declines a proposal, Highbay records the Decisions
+behind each of its versions. `get_studio_snapshot` and later requests read that
+record, so nothing proposed afterwards changes it. Each version shows answers and
+removals from the versions before it and nothing from later ones. Choices from an
+earlier request still come from that request's own record.
 
-A version ID identifies content, so a later proposal can repeat one:
+A version ID identifies content, so a later proposal can repeat one. The ID then
+shows the latest version saved with that content. An agreement has its own ID,
+which repeating a draft never changes.
 
-- If only declined proposals contained the version, its ID shows the latest one
-  saved.
-- If the version was saved on the way to an agreement and a declined proposal
-  repeated it, its ID keeps its place before that agreement. Highbay reads
-  earlier choices from that place. The answers on the version itself are the
-  latest ones saved.
+Agreeing twice to the same design with the same choices gives the same ID. If
+the person's choices differ, the new agreement gets its own ID. For example, they
+may have dropped a choice made in an earlier request. The first agreement and
+the requests built on it keep their choices.
 
 Each applied update reports the person's decision in `proposal_outcome`:
 

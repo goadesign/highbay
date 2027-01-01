@@ -299,7 +299,7 @@ func TestAppliedRemovalClearsOnlyTheAcceptedChoice(t *testing.T) {
 				Previous:    &genhighbay.RecordedCommitment{Commitment: previous, Source: &source},
 			}),
 			Status: genhighbay.NewDesignUpdateStateApplied(&genhighbay.DesignUpdateStateBranchApplied{
-				RequestRevision: applied, ProposalOutcome: proposalAgreed,
+				RequestRevision: applied, ProposalOutcome: proposalWaiting,
 			}),
 		}}},
 	}
@@ -319,7 +319,7 @@ func TestAppliedRemovalClearsOnlyTheAcceptedChoice(t *testing.T) {
 			choices := map[string]earlierDecision{key: {choice: &genhighbay.RecordedCommitment{
 				Commitment: test.commitment, Source: &test.source,
 			}}}
-			clearAcceptedRemovals(record.acceptedRemovals()[applied], choices)
+			clearAcceptedRemovals(record.openRemovals()[applied], choices)
 			_, kept := choices[key]
 			assert.Equal(t, test.wantChoice, kept)
 		})

@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -25,6 +26,11 @@ type revisionDecisionAssessment struct {
 	answers map[string]*genhighbay.DecisionAnswerState
 	// unfinished marks flows whose open Decisions do not hold up Agreement.
 	unfinished map[string]bool
+	// inherited holds the choices of the requests this design builds on.
+	inherited map[string]earlierDecision
+	// choices holds those that still stand behind this design, with this
+	// change's own earlier choices in place of the ones they replaced.
+	choices map[string]earlierDecision
 	// removals retains questions omitted from the draft that still need consent.
 	removals []*genhighbay.DecisionRemoval
 }
@@ -75,10 +81,12 @@ func (c *ControlPlane) assessWorkflowDecisions(
 	if err != nil {
 		return revisionDecisionAssessment{}, err
 	}
+	inherited := maps.Clone(basis.choices)
 	if err := record.readEarlierDecisionChoices(revision, basis); err != nil {
 		return revisionDecisionAssessment{}, err
 	}
 	assessment := basis.assessDecisions(revision.card.ChangeID, workflow, revision.decisionAnswers)
+	assessment.inherited, assessment.choices = inherited, basis.choices
 	if revision.card.Status != StatusConfirmed && len(revision.card.QuestionCarries) != 0 {
 		assessment.carried = make(map[string]*genhighbay.StudioDecisionOption, len(revision.card.QuestionCarries))
 		for _, carry := range revision.card.QuestionCarries {
@@ -94,37 +102,16 @@ func (c *ControlPlane) assessWorkflowDecisions(
 	return assessment, nil
 }
 
-// readEarlierDecisionChoices includes answers recorded before this revision,
-// even when a later draft removed the Decision or changed its options. An
-// Agreement saves every answer its design uses. Before the latest one, only
-// agreed versions supply answers, because a later proposal can repeat another
-// version and replace its saved answers. A declined version left the order, so
-// it reads what the decline recorded.
+// readEarlierDecisionChoices adds this change's choices that stood behind the
+// revision, even when a later draft removed the Decision or changed its
+// options. Agreed and declined versions read what the person's decision saved.
+// Only the open proposal reads its versions' current answers.
 func (record storedChangeCard) readEarlierDecisionChoices(revision storedRevision, basis decisionBasis) error {
 	id := revision.card.RequestRevision
-	versions := record.versionsThrough(id)
-	if len(versions) == 0 {
-		record.readDeclinedDecisions(id, basis)
-		return nil
+	if !slices.Contains(record.openVersions(), id) {
+		return record.readSettledDecisions(revision, basis)
 	}
-	removals := record.acceptedRemovals()
-	earlier := versions[:len(versions)-1]
-	latestAgreement := -1
-	for position, previous := range earlier {
-		if _, agreed := record.agreementSummary(previous); agreed {
-			latestAgreement = position
-		}
-	}
-	for position, previous := range earlier {
-		if _, agreed := record.agreementSummary(previous); agreed || position > latestAgreement {
-			if err := record.readDecisionChoices(previous, basis); err != nil {
-				return err
-			}
-		}
-		clearAcceptedRemovals(removals[previous], basis.choices)
-	}
-	clearAcceptedRemovals(removals[id], basis.choices)
-	return nil
+	return record.readOpenDecisions(basis, func(version string) bool { return version != id })
 }
 
 // readDecisionChoices adds the answers recorded on one saved version.
@@ -332,31 +319,27 @@ func (b decisionBasis) assessDecisions(
 	return assessment
 }
 
-// acceptedRemovals groups the removals that count by the version that applied
-// them, so each ends only a choice recorded up to then.
-func (record storedChangeCard) acceptedRemovals() map[string][]*genhighbay.DesignUpdateEditBranchResolveRemoval {
-	removals := make(map[string][]*genhighbay.DesignUpdateEditBranchResolveRemoval)
-	for _, update := range record.designUpdates {
-		applied, ok := update.standingResult()
-		if !ok {
-			continue
-		}
-		if response, removal := update.Item.Input.AsResolveRemoval(); removal && response.Action == "remove" {
-			removals[applied.RequestRevision] = append(removals[applied.RequestRevision], response)
-		}
-	}
-	return removals
-}
-
 // clearAcceptedRemovals ends the exact choices one version was allowed to drop.
 func clearAcceptedRemovals(
 	removals []*genhighbay.DesignUpdateEditBranchResolveRemoval, choices map[string]earlierDecision,
 ) {
 	for _, response := range removals {
-		prior := choices[response.DecisionKey].choice
-		if prior != nil && *prior.Source == *response.Previous.Source && prior.Commitment == response.Previous.Commitment {
-			delete(choices, response.DecisionKey)
-		}
+		source := response.Previous.Source
+		endExactChoice(choices, response.DecisionKey, changeRevision{
+			ChangeID: source.ChangeID, RequestRevision: source.RequestRevision,
+		}, response.Previous.Commitment)
+	}
+}
+
+// endExactChoice ends a choice only when its source and promise both match, so
+// another request's newer choice for the same Decision stays.
+func endExactChoice(
+	choices map[string]earlierDecision, key string, source changeRevision, commitment string,
+) {
+	prior := choices[key].choice
+	if prior != nil && prior.Commitment == commitment &&
+		prior.Source.ChangeID == source.ChangeID && prior.Source.RequestRevision == source.RequestRevision {
+		delete(choices, key)
 	}
 }
 

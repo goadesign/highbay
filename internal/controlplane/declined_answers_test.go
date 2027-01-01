@@ -18,6 +18,8 @@ const (
 	declinedAgreedKey = "keep_sse_timeline"
 	// declinedNewKey names the Decision a proposal adds.
 	declinedNewKey = "summary_delivery"
+	// declinedLaterFlow names a Flow the design has not finished.
+	declinedLaterFlow = "later_work"
 )
 
 // declinedAnswersFixture saves versions of one change whose Decisions vary.
@@ -26,6 +28,8 @@ type declinedAnswersFixture struct {
 	t *testing.T
 	// cp owns the change.
 	cp *ControlPlane
+	// earlier is the agreed change that later drafts also include, when set.
+	earlier *genhighbay.ChangeCard
 	// options reopen the same project after a restart.
 	options Options
 	// guide and user call as the Architect and the project owner.
@@ -354,14 +358,9 @@ func newDeclinedAnswersFixture(t *testing.T) *declinedAnswersFixture {
 		Team: &TeamBinding{Owner: agreedOwner, Service: &teamServiceFixture{}},
 	}
 	cp := newControlPlane(t, options)
-	option := func(label, commitment string) *genhighbay.StudioDecisionOption {
-		return &genhighbay.StudioDecisionOption{
-			Label: label, Commitment: &commitment, NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
-		}
-	}
 	agreed := baseStudioSystemEval().Decisions[0]
 	agreed.Options = append(agreed.Options,
-		option("Show timeline on request", "Responders open the timeline when they need it."))
+		decisionOption("Show timeline on request", "Responders open the timeline when they need it."))
 	return &declinedAnswersFixture{
 		t: t, cp: cp, options: options, guide: asCaller(agreedOwner, CallerGuide), user: asCaller(agreedOwner, CallerUser),
 		decisions: map[string]*genhighbay.StudioDecision{
@@ -369,10 +368,17 @@ func newDeclinedAnswersFixture(t *testing.T) *declinedAnswersFixture {
 			declinedNewKey: {
 				Key: declinedNewKey, FlowKey: agreed.FlowKey, Prompt: "How should the incident summary arrive?",
 				Options: []*genhighbay.StudioDecisionOption{
-					option("Email the summary", "Email the summary when the incident closes."),
+					decisionOption("Email the summary", "Email the summary when the incident closes."),
 				},
 			},
 		},
+	}
+}
+
+// decisionOption offers one promise that changes nothing in the design.
+func decisionOption(label, commitment string) *genhighbay.StudioDecisionOption {
+	return &genhighbay.StudioDecisionOption{
+		Label: label, Commitment: &commitment, NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
 	}
 }
 
@@ -391,10 +397,24 @@ func (f *declinedAnswersFixture) evaluate(tag string, keys ...string) *string {
 	for _, key := range keys {
 		decision := *f.decisions[key]
 		evaluation.Decisions = append(evaluation.Decisions, &decision)
+		if decision.FlowKey == declinedLaterFlow {
+			later := *evaluation.Flows[0]
+			later.Key, later.Complete = decision.FlowKey, false
+			evaluation.Flows = append(evaluation.Flows, &later)
+		}
 	}
 	// Agreement needs a finished Flow that differs from the agreed design.
 	evaluation.Flows[0].Steps[1].Summary = "Confirmed canary rollback completes: " + tag
 	op := seedStudioRefreshOp(f.t, f.cp, agreedOwner, fmt.Sprintf("%032x", f.operations), tag, evaluation)
+	if f.earlier != nil {
+		dir, dev, ino := f.cp.currentWorkspaceTarget()
+		key := storyRefreshKey{owner: agreedOwner, workspaceDir: dir, workspaceDev: dev, workspaceIno: ino}
+		f.cp.storyRefreshMu.Lock()
+		f.cp.storyRefreshes[key].revisions = []draftDesignRevision{{
+			Ref: changeRevision{ChangeID: f.earlier.ChangeID, RequestRevision: f.earlier.RequestRevision}, InDraft: true,
+		}}
+		f.cp.storyRefreshMu.Unlock()
+	}
 	return &op
 }
 
@@ -417,23 +437,9 @@ func (f *declinedAnswersFixture) proposeChange(changeID, tag string, keys ...str
 // revise saves the next version.
 func (f *declinedAnswersFixture) revise(tag string, keys ...string) {
 	f.t.Helper()
-	f.saveRevision(tag, nil, keys...)
-}
-
-// saveRevision saves the next version on the earlier changes its draft includes.
-func (f *declinedAnswersFixture) saveRevision(tag string, earlier []draftDesignRevision, keys ...string) {
-	f.t.Helper()
-	operation := f.evaluate(tag, keys...)
-	if earlier != nil {
-		dir, dev, ino := f.cp.currentWorkspaceTarget()
-		key := storyRefreshKey{owner: agreedOwner, workspaceDir: dir, workspaceDev: dev, workspaceIno: ino}
-		f.cp.storyRefreshMu.Lock()
-		f.cp.storyRefreshes[key].revisions = earlier
-		f.cp.storyRefreshMu.Unlock()
-	}
 	card, err := f.cp.ReviseChange(f.guide, &genhighbay.ReviseChangePayload{
 		ChangeID: f.card.ChangeID, RequestRevision: f.latest(), Prompt: f.card.Prompt,
-		RevisionNote: "Update the summary.", StoryRefreshOpID: operation,
+		RevisionNote: "Update the summary.", StoryRefreshOpID: f.evaluate(tag, keys...),
 		Analysis: studioCP1RevisionAnalysis(f.card.Examples),
 	})
 	require.NoError(f.t, err)
