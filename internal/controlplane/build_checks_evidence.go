@@ -220,15 +220,16 @@ func (c *ControlPlane) readEarlierChecksProof(
 			return err
 		}
 	}
-	if !checksAgainReportMatches(req, state) {
+	if !passedAsAccepted(req, state) {
 		return errChecksAgainUnproved
 	}
 	return nil
 }
 
-// checksAgainReportMatches compares the run's accepted inputs to the
-// candidate, suite, and revision recorded by the issued verification.
-func checksAgainReportMatches(req verifyrun.Request, state verifyrun.State) bool {
+// passedAsAccepted reports whether the run's suite passed and its report names
+// the candidate, tests and revision that Highbay accepted for the run. A report
+// about other code proves nothing about this run.
+func passedAsAccepted(req verifyrun.Request, state verifyrun.State) bool {
 	binding := state.Report.Binding
 	return state.Kind == verifyrun.StateCompleted && state.Report.Passed &&
 		binding.CandidateCommit == req.Plan.CandidateCommit &&

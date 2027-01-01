@@ -15,7 +15,7 @@ import { CurrentDesignReadState, WorkspaceDesignTab } from "./workspace-design-t
 import { proposalDocumentEditing } from "./workspace-document-editing";
 import type { buildStageWork } from "./features/build/build-model";
 import type { GuideStageWork } from "./workspace-stage-activity";
-import { projectDiscoverEntry, WorkspaceAdoptionCards, WorkspaceBriefStage, WorkspaceProposalCommitStart, type AdoptionCardsOptions, type WorkspaceBriefStageProps } from "./workspace-adoption-cards";
+import { projectDiscoverEntry, WorkspaceAdoptionCards, WorkspaceBriefStage, WorkspaceDiscardedRepairs, WorkspaceProposalCommitStart, type AdoptionCardsOptions, type WorkspaceBriefStageProps } from "./workspace-adoption-cards";
 import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { DependencyUpdate } from "./features/project/adoption-panel";
 import type { RequestSendStatus } from "./features/project/discover-opening";
@@ -65,7 +65,7 @@ import { reviewedProposals, type AgreementOptions, type AgreementReviewAction } 
 import type { BuildErrorNotice, designBuildRecovery, ProposalActionNotice } from "./workspace-build-admission";
 import { pressNoticeText, type BuildPressNotice } from "./workspace-build-unconfirmed";
 import type { CompanionController } from "./workspace-companion-controller";
-import { cannotStartResult, trialRequest } from "./workspace-live-trial";
+import { trialRequest, trialVersion } from "./workspace-live-trial";
 import { latestFromEarlierProposal, type WorkspaceNavigationOptions } from "./workspace-navigation";
 import {
   proposalReviewArrival, reviseAnswersMessage, selectedDesignRevisionFor,
@@ -221,7 +221,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     <WorkspaceAdoptionCards
       workspaceAdoption={workspaceAdoption}
       activity={workspace.activity}
-      testRepair={activeRepair}
+      testRepair={workspace.test_repair}
       migration={showMigration ? workspaceMigration : undefined}
       designing={workspace.designing}
       roles={team.roles}
@@ -312,6 +312,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           {build}
         </>}
         setAside={setAside}
+        discardedRepairs={<WorkspaceDiscardedRepairs workspace={workspace} adoption={adoption} disabled={disabled} />}
         mergeChecks={mergeChecks}
         mergeCheckNotice={buildPress?.operation === "run_checks_again" ? pressNoticeText(buildPress, agreementRow) : undefined}
         onRetry={onRefresh}
@@ -423,22 +424,20 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       openBuild !== undefined && target?.id === run.target_id && latestRun?.run_id === run.run_id && building;
     const builderServices = team.roles.flatMap((item) =>
       item.role === "builder" && item.service_key !== undefined && item.service_key !== "" ? [item.service_key] : []);
-    const trialMatchesRun = companionState.trialCommit === run.candidate_commit;
+    const trialMatchesRun = companionState.trialResult === run.app_id;
     const trialChecking = target?.id === run.target_id &&
       assembledCommit === run.candidate_commit &&
       latestRun?.state === "running";
-    // A start names the open build's request and runs the commit it assembled
-    // last, so an earlier result, or one of an ended build, has nothing to start.
-    const startChange = run.candidate_commit === assembledCommit ? openBuild?.change_id : undefined;
-    const trialQuestion = companionState.trialQuestion?.commit === run.candidate_commit ? companionState.trialQuestion : undefined;
+    const askedTrial = companionState.trialQuestion;
+    const trialQuestion = askedTrial?.result.app_id === run.app_id ? askedTrial : undefined;
+    const buildOpen = openBuild !== undefined && history.current_target_id !== undefined;
     const liveTrial: VerdictLiveTrial | undefined = !completed?.report.passed || markedMerged !== undefined ? undefined : {
       live: trialMatchesRun ? companionState.trialLive : undefined,
       nextModel: trialMatchesRun ? companionState.trialModel : undefined,
-      start: companionState.trialStart?.commit === run.candidate_commit ? companionState.trialStart : undefined,
+      start: companionState.trialStart?.result === run.app_id ? companionState.trialStart : undefined,
       question: trialQuestion,
-      wordingUnread: companionState.trialWordingUnread === run.candidate_commit,
-      cannotStart: startChange !== undefined ? undefined
-        : cannotStartResult(run.run_id, openBuild !== undefined && history.current_target_id !== undefined, currentResult),
+      wordingUnread: companionState.trialWordingUnread === run.app_id,
+      ...trialVersion(run, buildOpen ? { target: target?.id, commit: assembledCommit } : undefined, currentResult),
       builderServices,
       checking: trialChecking,
       verified: passed,
@@ -446,22 +445,22 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       operation: companionState.trialPending,
       error: trialMatchesRun ? (companionState.trialActionError ?? companionState.trialReadError) : undefined,
       notice: trialMatchesRun ? companionState.trialNotice : undefined,
-      messageUnconfirmed: companionState.trialMessageUnconfirmed === run.candidate_commit,
-      draft: companion.trialDraftFor(run.candidate_commit),
-      onChangeDraft: (patch) => companion.setTrialDraft(run.candidate_commit, patch),
+      messageUnconfirmed: companionState.trialMessageUnconfirmed === run.app_id,
+      draft: companion.trialDraftFor(run),
+      onChangeDraft: (patch) => companion.setTrialDraft(run, patch),
       onOpenChannel: () => agents.openChannel(),
       onRecoverMessage: agents.openChannelFrom,
       onAsk: (text, service) => {
         const message = trialRequest(run, builderServices, text, service);
         return message === undefined ? Promise.resolve(false)
-          : companion.updateLiveTrial(run.candidate_commit, "send_team_message", message, "Request sent to the Builder.");
+          : companion.updateLiveTrial(run, "send_team_message", message, "Request sent to the Builder.");
       },
-      onStart: () => { if (startChange !== undefined) void companion.startLiveTrial(run.candidate_commit, startChange); },
+      onStart: () => void companion.startLiveTrial(run),
       onCheckAgain: () => void companion.checkLiveTrial(),
-      onStop: () => void companion.stopLiveTrial(run.candidate_commit),
+      onStop: () => void companion.stopLiveTrial(run),
       onAnswer: () => { if (trialQuestion !== undefined) void companion.answerTrialQuestion(trialQuestion); },
       onCloseQuestion: () => { if (trialQuestion !== undefined) companion.closeTrialQuestion(trialQuestion); },
-      onConfigure: (model) => companion.updateLiveTrial(run.candidate_commit, "configure_model", model, "Model saved for the next start."),
+      onConfigure: (model) => companion.updateLiveTrial(run, "configure_model", model, "Model saved for the next start."),
     };
     return (
       <VerdictView

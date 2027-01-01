@@ -27,6 +27,7 @@ interface BriefComposerProps {
   uncertainSend: boolean;
   disabled: boolean;
   message: string | null;
+  messageTone?: "warning" | "status" | "error";
   architect: string | undefined;
   strategySelector?: React.ReactNode;
   serviceSelector?: React.ReactNode;
@@ -66,7 +67,7 @@ const disjunctionList = new Intl.ListFormat("en", { style: "long", type: "disjun
 
 // BriefComposer uses the same form for the first request and a later addition or change.
 export function BriefComposer({
-  draft, files, saving, submittingProgress = null, uncertainSend, disabled, message, architect, strategySelector, serviceSelector,
+  draft, files, saving, submittingProgress = null, uncertainSend, disabled, message, messageTone = "error", architect, strategySelector, serviceSelector,
   reviewChoiceLabels, reviewActions, savingForRepair = false, existingRepository = false, primaryProgress = "start",
   submitLabel, submitVariant, submittingLabel, secondaryPlan, startNotice, startNoticeAction, submitHint, launchOptions,
   onWords, onFiles, onSubmit,
@@ -200,8 +201,9 @@ export function BriefComposer({
       {strategySelector}
       {serviceSelector}
       {fileError !== null ? <p className="workspace-error" role="alert">{fileError}</p> : null}
-      {message === null ? null : uncertainSend
+      {message === null ? null : messageTone === "warning"
         ? <Alert variant="warning" id={messageID} role="status">{message}</Alert>
+        : messageTone === "error" ? <p className="workspace-error" id={messageID} role="alert">{message}</p>
         : <p className="brief-submit-note" id={messageID} role="status">{message}</p>}
       <div className="brief-submit">
         <FileInput ref={input} hidden multiple onChange={(event) => {

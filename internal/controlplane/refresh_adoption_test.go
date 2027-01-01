@@ -11,6 +11,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/codes"
@@ -241,7 +242,7 @@ func TestNoOpRevisionCannotOverwriteAConcurrentModuleRefresh(t *testing.T) {
 		_, err := cp.ReviseChange(guide, payload(nil))
 		return err
 	})
-	newer, err := cp.ReviseChange(guide, payload(&opB))
+	newer, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, payload(&opB)))
 	require.NoError(t, err)
 	assert.NotEqual(t, card.RequestRevision, newer.RequestRevision, "the evaluated module is part of the saved design")
 	selected := loadMetadataRecord(t, cp, "chg")

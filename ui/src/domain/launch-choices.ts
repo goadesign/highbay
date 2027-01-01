@@ -33,13 +33,11 @@ export interface AgentRestartFailure {
 }
 
 // UnconfirmedAgentLaunch identifies the role and service whose reply was lost.
-// For a restart, the previous terminal is the only one the press can replace.
-export interface UnconfirmedAgentLaunch {
-  kind: "start" | "restart";
+// For a restart, only the terminals the person confirmed may be replaced.
+export type UnconfirmedAgentLaunch = {
   role: ConfigurableAgentRole;
   serviceKey: string | undefined;
-  previousTerminalID?: string;
-}
+} & ({ kind: "start" } | { kind: "restart"; previousTerminalIDs: readonly string[] });
 
 // unconfirmedLaunchMessage explains the outcome the browser could not read.
 export function unconfirmedLaunchMessage(launch: UnconfirmedAgentLaunch, name: string): string {

@@ -726,6 +726,7 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	// session keeps its report and still reports. A start whose outcome is
 	// unknown may run one, so the attached session no longer reports.
 	require.NoError(t, report(reopened, handle, second, "Booking the carrier"))
+	shown := []string{}
 	restart := func(launch error) error {
 		t.Helper()
 		guidePresentInChorus(reopened, reopened.now().Add(-2*chorusOnlineWindow))
@@ -738,10 +739,12 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 			fakes.core.mu.Unlock()
 			guidePresentInChorus(reopened, reopened.now())
 		}()
-		return reopened.RestartRole(userContext(reopened.state), &genhighbay.RestartTeamRolePayload{Role: "guide"})
+		return restartRoleError(reopened, userContext(reopened.state), &genhighbay.RestartTeamRolePayload{
+			Role: "guide", ManagedTerminalIDs: shown,
+		})
 	}
 	refusal := &hc.KindError{Code: -32000, Kind: "name_taken", Message: "a live terminal is already named \"guide\""}
-	assert.Equal(t, "team_unavailable", errorName(restart(refusal)))
+	assert.Equal(t, "unavailable", errorName(restart(refusal)))
 	require.NotNil(t, history(reopened), "a refused start keeps the attached session's report")
 	assert.Equal(t, "Booking the carrier", history(reopened).Headline)
 	require.NoError(t, report(reopened, handle, second, "Confirming the booking"),
@@ -755,7 +758,7 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 		assert.NoError(t, report(reopened, handle, program, "Reported during the start"))
 	}
 	fakes.core.mu.Unlock()
-	assert.Equal(t, "team_unavailable", errorName(restart(refusal)))
+	assert.Equal(t, "unavailable", errorName(restart(refusal)))
 	fakes.core.mu.Lock()
 	fakes.core.onRun = nil
 	fakes.core.mu.Unlock()
@@ -790,6 +793,10 @@ func TestAttachedArchitectStartsWithoutEarlierChecklist(t *testing.T) {
 	}
 	fakes.core.mu.Unlock()
 	require.NoError(t, restart(nil))
+	terminals, err := fakes.core.List(t.Context(), hc.ListRequest{Labels: map[string]string{labelRole: "guide"}})
+	require.NoError(t, err)
+	require.Len(t, terminals, 1)
+	shown = []string{terminals[0].Address}
 	require.NoError(t, restart(nil))
 	require.Len(t, programs, 2)
 	assert.NotEqual(t, programs[0], programs[1])

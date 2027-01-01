@@ -795,7 +795,7 @@ export async function readSelectedChange(
   }
   if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
 
-  const card = proposal.result;
+  const card = proposal.result.card;
   const workspaceProposal = latest.designing.find((item) => item.state === "proposal" && item.change_id === current.id);
   const savedProposal = card.proposed_revision ?? (card.status === "needs_confirmation" ? card : undefined);
   // An ordinary revision can land between the two reads. Keep the previous

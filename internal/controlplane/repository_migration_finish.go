@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -160,7 +161,8 @@ func (c *ControlPlane) requireMigrationCheckout(
 	}
 	ref, err := existingStarterBranch(ctx, repo)
 	if err != nil || repo != migration.Repo || ref != migration.Ref || head != string(expected) {
-		return migrationStartingPointChanged()
+		return genhighbay.MakeConflict(fmt.Errorf("%w. Expected commit %s. Found commit %s.",
+			errMigrationCheckoutMoved, expected, head))
 	}
 	return nil
 }

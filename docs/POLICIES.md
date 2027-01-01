@@ -159,7 +159,7 @@ again.
 
 When the project’s test suite uses project-owned service commands, approve
 their startup settings before the first run and whenever the inputs change.
-**Try it live** uses the same approval. An optional
+**Try it live** starts a result with the settings its check used. An optional
 [external evaluator](REFERENCE.md#highbay-verification-and-highbay-promotion)
 supplies its own scenarios and starts the services itself without this
 approval.

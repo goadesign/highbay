@@ -449,8 +449,8 @@ func TestTerminalRefusals(t *testing.T) {
 				return &genhighbay.AttachRoleTerminalPayload{Role: "builder", Ticket: ticket, Cols: 80, Rows: 24}
 			},
 			arrange: func(server *Server, fakes *teamFakes) {
-				require.NoError(t, server.RestartRole(userContext(server.state), &genhighbay.RestartTeamRolePayload{
-					Role: "builder", ManagedTerminalID: new("t1"),
+				require.NoError(t, restartRoleError(server, userContext(server.state), &genhighbay.RestartTeamRolePayload{
+					Role: "builder", ManagedTerminalIDs: []string{"t1"},
 				}))
 				fakes.core.stream.events <- hc.TerminalClosed{Reason: hc.CloseReason{Reason: "exited"}}
 			},

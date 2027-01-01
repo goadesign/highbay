@@ -6,18 +6,24 @@ import type { VerdictAddress } from "./domain/journey";
 import type {
   LiveTrialDraft, LiveTrialOperation, LiveTrialStart, RunningApp, TrialModelDraft,
 } from "./features/verdict/live-trial-panel";
-import type { CannotStartResult } from "./features/verdict/verdict-view";
+import type { VerdictLiveTrial } from "./features/verdict/verdict-view";
 import { replyUnconfirmed, type Outcome } from "./transport";
-import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations } from "./types";
+import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations, VerificationReviewResult } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
 
-// TrialStartPress is one press of Start locally for commit. observed is the
-// live target when the press settled: once a later read differs, the live
-// target says what is happening and the refusal or lost reply is over.
-export type TrialStartPress = LiveTrialStart & { commit: string; observed: string };
+// TrialResult is the passed result whose tab acts: the run that a start names,
+// and the app_id that a starting, running or failed app is recognized by. Two
+// results can share a commit and build target and still run different apps.
+export type TrialResult = Pick<VerificationReviewResult, "run_id" | "app_id">;
 
-// TrialIntent is a pressed Start locally or Stop in commit's tab.
-type TrialIntent = { action: "start"; commit: string; changeID: string } | { action: "stop"; commit: string };
+// TrialStartPress is one press of Start locally for result, an app_id.
+// observed is the live target when the press settled: once a later read
+// differs, the live target says what is happening and the refusal or lost
+// reply is over.
+export type TrialStartPress = LiveTrialStart & { result: string; observed: string };
+
+// TrialIntent is a pressed Start locally or Stop in result's tab.
+type TrialIntent = { action: "start" | "stop"; result: TrialResult };
 
 // TrialQuestion asks the person before intent discards prompts, the changed
 // wording of the running app when they were asked. A later read never changes
@@ -50,7 +56,8 @@ function liveTargetFacts(live: LiveTargetStatus | undefined): string {
 
 // LiveTrialState holds the Try it live fields on companion.state.
 export interface LiveTrialState {
-  trialCommit: string | undefined;
+  // trialResult is the app_id of the tab that was read last.
+  trialResult: string | undefined;
   trialLive: LiveTargetStatus | undefined;
   trialModel: ModelConnection | undefined;
   trialReadError: string | undefined;
@@ -59,15 +66,15 @@ export interface LiveTrialState {
   // trialPending is the action, other than Start, whose reply is due.
   trialPending: LiveTrialOperation | undefined;
   // trialStart is the latest press of Start locally while the live target
-  // does not yet show what it did. It names its own commit, so opening
+  // does not yet show what it did. It names its own result, so opening
   // another result meanwhile neither shows nor forgets it.
   trialStart: TrialStartPress | undefined;
   // trialQuestion waits for the person before an action discards wording.
   trialQuestion: TrialQuestion | undefined;
-  // trialWordingUnread is the result whose start or stop was refused because
+  // trialWordingUnread is the app_id whose start or stop was refused because
   // wording changed, while the current list could not be read.
   trialWordingUnread: string | undefined;
-  trialDraftCommit: string | undefined;
+  trialDraftResult: string | undefined;
   trialMessageUnconfirmed: string | undefined;
   trialDraft: LiveTrialDraft;
 }
@@ -80,19 +87,21 @@ interface LiveTrialHost {
   canAct: () => boolean;
 }
 
-// cannotStartResult explains why runID's result, which isn't the commit the
-// open build assembled last, can't be started. It links the build's newest
-// result, or the build until there is one newer than this.
-export function cannotStartResult(runID: string, buildOpen: boolean, current: VerdictAddress | undefined): CannotStartResult {
-  if (!buildOpen) {
-    return {
-      reason: "This build has ended, so this result can’t be started.",
-      next: { label: "Open Work", address: { kind: "project" } },
-    };
-  }
+// trialVersion says which version of the build run is, when it isn't the one
+// the open build assembled last. newest is that one, or undefined when no build
+// is open. A newer result of the same commit replaces run once run's tests or
+// service startup are no longer the build's. An earlier version links the
+// build's current result, or the build until there is one newer than run.
+export function trialVersion(
+  run: Pick<VerificationReviewResult, "run_id" | "candidate_commit" | "target_id" | "inputs_current">,
+  newest: { target?: string; commit?: string } | undefined, current: VerdictAddress | undefined,
+): Pick<VerdictLiveTrial, "version" | "newest"> {
+  if (newest === undefined) return { version: "ended" };
+  const replaced = current !== undefined && current.runID !== run.run_id;
+  if (run.target_id === newest.target && run.candidate_commit === newest.commit && (!replaced || run.inputs_current)) return {};
   return {
-    reason: "This result is from an earlier version of the build, so it can’t be started.",
-    next: current === undefined || current.runID === runID ? { label: "Open build", address: { kind: "build" } }
+    version: "earlier",
+    newest: !replaced ? { label: "Open build", address: { kind: "build" } }
       : { label: "Open current result", address: { ...current, tab: "try" } },
   };
 }
@@ -117,7 +126,7 @@ export function trialRequest(
 // emptyLiveTrial is the state before any result's tab was opened.
 export function emptyLiveTrial(): LiveTrialState {
   return {
-    trialCommit: undefined,
+    trialResult: undefined,
     trialLive: undefined,
     trialModel: undefined,
     trialReadError: undefined,
@@ -127,7 +136,7 @@ export function emptyLiveTrial(): LiveTrialState {
     trialStart: undefined,
     trialQuestion: undefined,
     trialWordingUnread: undefined,
-    trialDraftCommit: undefined,
+    trialDraftResult: undefined,
     trialMessageUnconfirmed: undefined,
     trialDraft: { serviceKey: "", words: "", modelDraft: null },
   };
@@ -142,16 +151,16 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
     Object.assign(state, { ...emptyLiveTrial(), trialPending: state.trialPending });
   }
 
-  function trialDraftFor(candidateCommit: string): LiveTrialDraft {
-    if (state.trialDraftCommit !== candidateCommit) {
+  function trialDraftFor(result: TrialResult): LiveTrialDraft {
+    if (state.trialDraftResult !== result.app_id) {
       return { serviceKey: "", words: "", modelDraft: null };
     }
     return state.trialDraft;
   }
 
-  function setTrialDraft(candidateCommit: string, patch: Partial<LiveTrialDraft>) {
-    const base = trialDraftFor(candidateCommit);
-    state.trialDraftCommit = candidateCommit;
+  function setTrialDraft(result: TrialResult, patch: Partial<LiveTrialDraft>) {
+    const base = trialDraftFor(result);
+    state.trialDraftResult = result.app_id;
     state.trialDraft = { ...base, ...patch };
     host.render();
   }
@@ -159,12 +168,13 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
   // refreshLiveTrial reads the observed live target and saved model config only
   // when the Validate "Try it live" tab is active; it never starts a server and
   // keeps prior action errors separate from read errors.
-  async function refreshLiveTrial(candidateCommit: string | undefined, signal: AbortSignal): Promise<boolean> {
-    if (candidateCommit === undefined) {
+  async function refreshLiveTrial(result: TrialResult | undefined, signal: AbortSignal): Promise<boolean> {
+    if (result === undefined) {
       return true;
     }
-    if (state.trialCommit !== candidateCommit) {
-      state.trialCommit = candidateCommit;
+    const key = result.app_id;
+    if (state.trialResult !== key) {
+      state.trialResult = key;
       state.trialLive = undefined;
       state.trialModel = undefined;
       state.trialReadError = undefined;
@@ -178,7 +188,7 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
     if (signal.aborted || (!live.ok && live.kind === "session") || (!model.ok && model.kind === "session")) {
       return false;
     }
-    if (state.trialCommit === candidateCommit) {
+    if (state.trialResult === key) {
       state.trialLive = live.ok ? live.result : undefined;
       if (live.ok) observeLiveTarget(live.result);
       state.trialModel = model.ok ? model.result : undefined;
@@ -203,7 +213,7 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
   function askFirst(intent: TrialIntent, before?: RunningApp): boolean {
     const app = runningApp(state.trialLive);
     if (app === undefined || app.prompts.length === 0 ||
-      (intent.action === "stop") !== (app.candidate_commit === intent.commit)) return false;
+      (intent.action === "stop") !== (app.app_id === intent.result.app_id)) return false;
     state.trialQuestion = { ...intent, app: app.started_at, prompts: app.prompts, changed: app.started_at === before?.started_at };
     return true;
   }
@@ -216,13 +226,13 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
   async function askAgain(intent: TrialIntent, before: RunningApp | undefined): Promise<boolean> {
     const live = await host.request("get_live_target", {});
     if (!live.ok) {
-      if (live.kind !== "session") state.trialWordingUnread = intent.commit;
+      if (live.kind !== "session") state.trialWordingUnread = intent.result.app_id;
       return true;
     }
     state.trialLive = live.result;
     observeLiveTarget(live.result);
-    const open = state.trialQuestion;
-    if (open !== undefined && open.commit !== intent.commit && open.commit === state.trialCommit) return false;
+    const open = state.trialQuestion?.result.app_id;
+    if (open !== undefined && open !== intent.result.app_id && open === state.trialResult) return false;
     return askFirst(intent, before);
   }
 
@@ -240,18 +250,18 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
   async function answerTrialQuestion(question: TrialQuestion): Promise<void> {
     if (state.trialQuestion !== question || state.trialPending !== undefined || !host.canAct()) return;
     state.trialQuestion = undefined;
-    if (question.action === "start") await sendStart(question.commit, question.changeID, question.prompts);
-    else await sendStop(question.commit, question.prompts);
+    await (question.action === "start" ? sendStart : sendStop)(question.result, question.prompts);
   }
 
   async function updateLiveTrial<K extends LiveTrialOperation>(
-    candidateCommit: string,
+    result: TrialResult,
     operation: K,
     payload: Operations[K]["request"],
     notice?: string,
   ): Promise<boolean> {
     if (state.trialPending !== undefined || !host.canAct()) return false;
-    state.trialCommit = candidateCommit;
+    const key = result.app_id;
+    state.trialResult = key;
     state.trialPending = operation;
     state.trialActionError = undefined;
     state.trialNotice = undefined;
@@ -260,9 +270,9 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
     const updated = await host.request(operation, payload);
     const unconfirmedModel = operation === "configure_model" && !updated.ok && replyUnconfirmed(updated);
     let saved = updated.ok;
-    if (unconfirmedModel && state.trialCommit === candidateCommit) {
+    if (unconfirmedModel && state.trialResult === key) {
       const current = await host.request("get_model_connection", {});
-      if (current.ok && state.trialCommit === candidateCommit) {
+      if (current.ok && state.trialResult === key) {
         state.trialModel = current.result;
         const { connection } = current.result;
         if (connection.kind !== "none") {
@@ -273,21 +283,21 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
       }
     }
     if (wordingChanged(updated)) {
-      await askAgain({ action: "stop", commit: candidateCommit }, before);
-    } else if (state.trialCommit === candidateCommit) {
+      await askAgain({ action: "stop", result }, before);
+    } else if (state.trialResult === key) {
       if (updated.ok || updated.status === 409) await host.refresh();
-      if (state.trialCommit === candidateCommit) {
+      if (state.trialResult === key) {
         const unconfirmedMessage = operation === "send_team_message" && !updated.ok && replyUnconfirmed(updated);
-        if (operation === "send_team_message") state.trialMessageUnconfirmed = unconfirmedMessage ? candidateCommit : undefined;
+        if (operation === "send_team_message") state.trialMessageUnconfirmed = unconfirmedMessage ? key : undefined;
         if (saved) {
           state.trialNotice = notice;
           // A saved model answers a start refused for having none.
           if (operation === "configure_model" && state.trialStart?.state === "refused" &&
             state.trialStart.modelRequired) state.trialStart = undefined;
-          if (operation === "configure_model" && state.trialDraftCommit === candidateCommit &&
+          if (operation === "configure_model" && state.trialDraftResult === key &&
             modelDraftMatchesPayload(state.trialDraft.modelDraft, payload)) {
             state.trialDraft = { ...state.trialDraft, modelDraft: null };
-          } else if (operation === "send_team_message" && state.trialDraftCommit === candidateCommit &&
+          } else if (operation === "send_team_message" && state.trialDraftResult === key &&
             "text" in payload && state.trialDraft.words === payload.text) {
             state.trialDraft = { ...state.trialDraft, words: "" };
           }
@@ -301,49 +311,50 @@ export function createLiveTrialActions(state: LiveTrialState, host: LiveTrialHos
     return saved;
   }
 
-  // startLiveTrial starts candidateCommit, asking first when that discards
-  // another app's changed wording.
-  async function startLiveTrial(candidateCommit: string, changeID: string): Promise<void> {
+  // startLiveTrial starts result, asking first when that discards another
+  // app's changed wording.
+  async function startLiveTrial(result: TrialResult): Promise<void> {
     if (state.trialStart?.state === "sending" || state.trialPending !== undefined || !host.canAct()) return;
-    if (askFirst({ action: "start", commit: candidateCommit, changeID })) host.render();
-    else await sendStart(candidateCommit, changeID, []);
+    if (askFirst({ action: "start", result })) host.render();
+    else await sendStart(result, []);
   }
 
-  // stopLiveTrial stops candidateCommit's app, asking first when that discards
-  // its changed wording.
-  async function stopLiveTrial(candidateCommit: string): Promise<void> {
+  // stopLiveTrial stops result's app, asking first when that discards its
+  // changed wording.
+  async function stopLiveTrial(result: TrialResult): Promise<void> {
     if (state.trialPending !== undefined || !host.canAct()) return;
-    if (askFirst({ action: "stop", commit: candidateCommit })) host.render();
-    else await sendStop(candidateCommit, []);
+    if (askFirst({ action: "stop", result })) host.render();
+    else await sendStop(result, []);
   }
 
-  async function sendStop(candidateCommit: string, reviewed: RunningApp["prompts"]): Promise<void> {
-    await updateLiveTrial(candidateCommit, "stop_result", { candidate_commit: candidateCommit, discard_prompts: promptVersions(reviewed) });
+  async function sendStop(result: TrialResult, reviewed: RunningApp["prompts"]): Promise<void> {
+    await updateLiveTrial(result, "stop_result", {
+      app_id: result.app_id, discard_prompts: promptVersions(reviewed),
+    });
   }
 
-  // sendStart asks the server to start candidateCommit. Building can take
+  // sendStart asks the server to start result. Building can take
   // minutes and continues without this page, so the page shows what
   // get_live_target reports and keeps the reply only when it says something
   // that read cannot: why the server refused, or that the reply was lost.
-  async function sendStart(candidateCommit: string, changeID: string, reviewed: RunningApp["prompts"]): Promise<void> {
+  async function sendStart(result: TrialResult, reviewed: RunningApp["prompts"]): Promise<void> {
     if (state.trialStart?.state === "sending" || state.trialPending !== undefined) return;
+    const key = result.app_id;
     const before = state.trialLive;
-    state.trialStart = { commit: candidateCommit, observed: liveTargetFacts(before), state: "sending" };
+    state.trialStart = { result: key, observed: liveTargetFacts(before), state: "sending" };
     state.trialActionError = undefined;
     state.trialNotice = undefined;
     host.render();
-    const reply = await host.request("start_result", {
-      change_id: changeID, candidate_commit: candidateCommit, discard_prompts: promptVersions(reviewed),
-    });
+    const reply = await host.request("start_result", { run_id: result.run_id, discard_prompts: promptVersions(reviewed) });
     if (!reply.ok && wordingChanged(reply)) {
-      const asked = await askAgain({ action: "start", commit: candidateCommit, changeID }, runningApp(before));
-      state.trialStart = asked ? undefined : { commit: candidateCommit, observed: liveTargetFacts(state.trialLive),
+      const asked = await askAgain({ action: "start", result }, runningApp(before));
+      state.trialStart = asked ? undefined : { result: key, observed: liveTargetFacts(state.trialLive),
         state: "refused", message: reply.message, modelRequired: false };
       host.render();
       return;
     }
     await host.refresh();
-    const settled = { commit: candidateCommit, observed: liveTargetFacts(state.trialLive ?? before) };
+    const settled = { result: key, observed: liveTargetFacts(state.trialLive ?? before) };
     const name = !reply.ok && reply.body !== undefined && "name" in reply.body ? reply.body.name : undefined;
     if (reply.ok || reply.kind === "session" || name === "live_target_failed") {
       // The live target keeps a running app and a failed start.

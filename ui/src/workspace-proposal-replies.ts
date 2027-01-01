@@ -40,12 +40,13 @@ export function createProposalReplyChecks(host: ProposalRepliesHost) {
     const before = host.current();
     const source = host.stagePosition();
     const saved = await host.request("get_change", { change_id: changeID });
-    if (host.current().address !== before.address || !saved.ok || saved.result.change_id !== changeID) return "unreadable";
-    if (saved.result.request_revision === agreedRevision && saved.result.proposed_revision === undefined) {
+    if (host.current().address !== before.address || !saved.ok || saved.result.card.change_id !== changeID) return "unreadable";
+    const { card } = saved.result;
+    if (card.request_revision === agreedRevision && card.proposed_revision === undefined) {
       host.navigate(next, completedProposalArrival("decline_revision", before.address, next, before.selected?.design, before.openBuild, source));
       return "saved";
     }
-    if (saved.result.request_revision === agreedRevision && saved.result.proposed_revision?.request_revision === proposalRevision) return "waiting";
+    if (card.request_revision === agreedRevision && card.proposed_revision?.request_revision === proposalRevision) return "waiting";
     await host.refresh();
     return "changed";
   }

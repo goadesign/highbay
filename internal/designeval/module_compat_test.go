@@ -275,6 +275,30 @@ var _ = API("orders", func() {})
 	}}, blocks)
 }
 
+// TestEvaluateSystemRejectsStoryWithoutToolDeclarations verifies that the
+// evaluator asks the project to upgrade Story before building its harness.
+func TestEvaluateSystemRejectsStoryWithoutToolDeclarations(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the Go toolchain; the full suite covers it")
+	}
+	const older = "v0.0.0-20261206235228-f92b7124876d"
+	current := testmodule.HighbayVersion(t, harnessStoryModule)
+	manifests := testmodule.FixtureManifests(t, "testdata/incidents_v2")
+	manifests = testmodule.Replace(t, manifests, "go.mod", harnessStoryModule+" "+current, harnessStoryModule+" "+older)
+	manifests["go.sum"] += harnessStoryModule + " " + older + " h1:kqg2c9oPICm4ysFs69oj3u0ipRycBtHtmREaZNgbw68=\n" +
+		harnessStoryModule + " " + older + "/go.mod h1:Ijn8jDMbkUcZ9c6laGxwA1lWJvR/L0TZZHTtqO7t2qs=\n"
+	_, err := testEvaluator.EvaluateSystem(t.Context(), SystemSnapshot{
+		Authored:  map[string]string{"design/design.go": minimalDesign},
+		Manifests: manifests,
+	})
+	require.Error(t, err)
+	assert.True(t, FailedLoadingDependencies(err), "the incompatibility must be reported before compiling the harness")
+	assert.Contains(t, ModuleFloorBlocks(err), ModuleFloorBlock{
+		Module: harnessStoryModule, ResolvedVersion: older, UpdateVersion: current,
+	})
+	assert.Contains(t, GenerationDiagnostic(err), "GOWORK=off go get "+harnessStoryModule+"@"+current)
+}
+
 // TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator verifies
 // that when goa.design/goa/v3 is replaced by a local directory (without a
 // semver string), CheckSystemModuleCompatibility inspects the Go AST of

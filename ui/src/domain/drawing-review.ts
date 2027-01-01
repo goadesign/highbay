@@ -116,7 +116,7 @@ export type ArchitectRefreshRecovery =
 // to a live control the person can actually take. Activity Restart takes
 // precedence over Models Start so errored sessions never split prompts.
 export function architectRefreshRecovery(
-  roles: readonly Pick<TeamRoleState, "role" | "handle" | "state" | "availability" | "assignment" | "has_terminal">[],
+  roles: readonly Pick<TeamRoleState, "role" | "handle" | "state" | "availability" | "assignment" | "has_terminal" | "managed_terminal_ids">[],
   activity: readonly WorkspaceActivity[] = [],
 ): ArchitectRefreshRecovery | undefined {
   const guide = roles.find((role) => role.role === "guide");

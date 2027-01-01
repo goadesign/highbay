@@ -22,6 +22,7 @@ import (
 	"github.com/goadesign/highbay/internal/designeval/designdoc"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/repoclass"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestStudioBuildMigrationRepairsEachService leaves the design unchanged.
@@ -192,9 +193,9 @@ func TestMigrationSpecificationFollowsSavedIntent(t *testing.T) {
 		require.NoError(t, err)
 		return seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat(tag, 32), tag, eval, authored)
 	}
-	proposal, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+	proposal, err := testchange.OpenedDesignCard(cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 		ChangeID: id, StoryRefreshOpID: new(seed("a", files)), Analysis: studioCP1Analysis(),
-	})
+	}))
 	require.NoError(t, err)
 	assert.Equal(t, skepticStatusDidNotRun, derefStr(proposal.SkepticStatus))
 
@@ -255,11 +256,11 @@ func TestMigrationSpecificationFollowsSavedIntent(t *testing.T) {
 	assertBlocked(proposal.RequestRevision, false)
 	const alphaDoc = "docs/design/alpha.md"
 	files[alphaDoc] += "\nThe Caller can send a ping while the service is receiving another.\n"
-	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: id, RequestRevision: proposal.RequestRevision, Prompt: proposal.Prompt,
 		RevisionNote: "Document requests that overlap.", Analysis: studioCP1RevisionAnalysis(proposal.Examples),
 		StoryRefreshOpID: new(seed("b", files)),
-	})
+	}))
 	require.NoError(t, err)
 	assertBlocked(revised.RequestRevision, false)
 	productionBuildGit(t, repo, "switch", "main")
@@ -274,11 +275,11 @@ func TestMigrationSpecificationFollowsSavedIntent(t *testing.T) {
 	assert.Zero(t, launches.Load())
 
 	files["docs/design/beta.md"] = betaDoc
-	fixed, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+	fixed, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: id, RequestRevision: revised.RequestRevision, Prompt: revised.Prompt,
 		RevisionNote: "Document the service that owns the repair.", Analysis: studioCP1RevisionAnalysis(revised.Examples),
 		StoryRefreshOpID: new(seed("c", files)),
-	})
+	}))
 	require.NoError(t, err)
 	assert.Equal(t, skepticStatusRunning, derefStr(fixed.SkepticStatus))
 	wantWork, err := cp.assignmentGenerations(t.Context())

@@ -82,6 +82,7 @@ var _ = Story("Live Incident Response", func() {
 			When("agent_triages")
 			InArea("autonomous_mitigation")
 			ByAgent("incident-commander")
+			UsesTool("commander-mitigations.execute_canary_rollback")
 			RequiresConfirmation()
 			Calls("commander", "confirm_mitigation")
 			Publishes("incident_events", "mitigation.completed")
@@ -134,7 +135,8 @@ A flow is made of steps. The Studio's Flows view labels them **Trigger**,
 | `After(keys...)`, `When(key)` | The steps that must come first. `When` also names the step a Reaction responds to. These links make the flow's causal order. |
 | `Branch(label, fn)` | An alternative path, such as a rejection, whose first steps follow a trunk step with `After` or `When`. |
 | `AsOutcome()` | Marks a `Happens` or `Reaction` step as an observable end of its flow or branch. |
-| `InArea`, `Calls`, `Publishes`, `Dispatches`, `Processes`, `RequiresConfirmation` | Where the step's rules live, and the service operation, Pulse stream topic or worker-pool job it uses. The design evaluator resolves these keys against the contracts and the C4 model. |
+| `InArea`, `Calls`, `Publishes`, `Dispatches`, `Processes` | Where the step's rules live, and the service operation, Pulse stream topic or worker-pool job it uses. The design evaluator resolves these keys against the contracts and the C4 model. |
+| `ByAgent`, `UsesTool`, `RequiresConfirmation` | The agent performing the step and the exact tool IDs it calls. If a tool asks for approval, put it on its own step and mark the step with `RequiresConfirmation()`. |
 | `Example(key, title, fn)` with `Input`, `StepValue`, `Expect`, `Kind` | A concrete case. `Kind` is `deterministic` (the default) or `model_judged`. |
 | `Decision(key, prompt, fn)` with `Option`, `DraftOption`, `ArchitectView`, `AddressesFinding` | An open choice. Each `Option` declares its structural changes, such as `AddsContainer` or `AddsCall`, or `NoStructuralChange()`. A `DraftOption` is an idea not yet modeled and declares no structural change. `AddressesFinding` links the Decision to a Skeptic review note. |
 

@@ -155,6 +155,7 @@ var operationRoles = map[string][]CallerKind{
 	"approve_test_repair":            {CallerUser},
 	"recover_repository_diff":        {CallerUser},
 	"discard_test_repair":            {CallerUser},
+	"reopen_discarded_repair":        {CallerUser},
 	"get_test_repair_diff":           {CallerUser},
 	"get_test_repair_file":           {CallerUser},
 	"get_test_repair_file_source":    {CallerUser},
@@ -384,6 +385,7 @@ func applyOperationPolicy(
 	e.ApproveTestRepair = wrap("approve_test_repair", e.ApproveTestRepair)
 	e.RecoverRepositoryDiff = wrap("recover_repository_diff", e.RecoverRepositoryDiff)
 	e.DiscardTestRepair = wrap("discard_test_repair", e.DiscardTestRepair)
+	e.ReopenDiscardedRepair = wrap("reopen_discarded_repair", e.ReopenDiscardedRepair)
 	e.GetTestRepairDiff = wrap("get_test_repair_diff", e.GetTestRepairDiff)
 	e.GetTestRepairFile = wrap("get_test_repair_file", e.GetTestRepairFile)
 	e.GetTestRepairFileSource = wrap("get_test_repair_file_source", e.GetTestRepairFileSource)

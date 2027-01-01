@@ -339,11 +339,9 @@ func (c *ControlPlane) repositoryWorkerAction(
 func (c *ControlPlane) prepareTestRepair(ctx context.Context, repair testRepairRecord) {
 	work, cancel := context.WithTimeout(ctx, mergeWriteTimeout)
 	defer cancel()
-	message := repositoryWorkerLaunchFailure
-	err := repair.checkout(c.cards.dir).create(work, string(repair.Target.Commit))
-	if err != nil {
-		message = isolatedCheckoutFailure(err)
-	} else {
+	message, err := c.prepareRepositoryCheckout(work, string(repair.ID), repair.checkout(c.cards.dir), string(repair.Target.Commit))
+	if err == nil {
+		message = repositoryWorkerLaunchFailure
 		folder := filepath.Join(repair.worktree(c.cards.dir), filepath.FromSlash(repair.Prefix))
 		err = c.team.Service.StartTestRepairWorker(work, repair.workerHandle(), folder, repair.reason().Kind())
 	}
@@ -451,6 +449,7 @@ func (c *ControlPlane) testRepairResult(ctx context.Context, repair testRepairRe
 	approvalErr := c.requireRepairApproval(ctx, repair)
 	workerAction, workerErr := c.repairWorkerAction(ctx, repair)
 	result.RunningCheck = c.runningRepairProgress(repair)
+	result.ReopenedFrom = c.reopenedFrom(string(repair.ID))
 	c.mu.RUnlock()
 	if approvalErr == nil && !result.DiffAvailable {
 		approvalErr = errRepositoryDiffMissing
@@ -485,11 +484,30 @@ func (c *ControlPlane) readTestRepairOverview(ctx context.Context) (*genhighbay.
 // when the saved check has no task, even if startup could not save that state.
 // The caller holds the card lock.
 func (c *ControlPlane) loadTestRepairState() (testRepairRecord, bool, error) {
-	repair, found, err := c.cards.loadTestRepair()
+	repair, found, err := c.loadTestRepairDiscardState()
 	if err == nil && found && repair.State == "checking" && c.repositoryTask(string(repair.ID)) == nil {
 		repair.interruptCheck()
 	}
 	return repair, found, err
+}
+
+// loadTestRepairDiscardState projects a pending discard saved before the active
+// slot switched phases. It gives recovery and in-flight requests the same state.
+func (c *ControlPlane) loadTestRepairDiscardState() (testRepairRecord, bool, error) {
+	repair, found, err := c.cards.loadTestRepair()
+	if err != nil || !found {
+		return repair, found, err
+	}
+	if repair.State != "discarded" && repair.State != "merged" {
+		pending, err := c.discardPending(string(repair.ID))
+		if err != nil {
+			return testRepairRecord{}, false, err
+		}
+		if pending {
+			repair.State = "discarding"
+		}
+	}
+	return repair, true, nil
 }
 
 // repairWorkerAction is shared by Discover and repeat Start. The caller holds

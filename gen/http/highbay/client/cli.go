@@ -381,15 +381,14 @@ func BuildStartResultPayload(highbayStartResultBody *string) (*highbay.StartResu
 		}
 		err = json.Unmarshal([]byte(*highbayStartResultBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"4f0b3c1d2e5a6978877665544332211009988776\",\n      \"change_id\": \"cw\",\n      \"discard_prompts\": [\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         }\n      ]\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"discard_prompts\": [\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         }\n      ],\n      \"run_id\": \"2\"\n   }'")
 		}
 		if body.DiscardPrompts == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
 		}
-		if utf8.RuneCountInString(body.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
+		if utf8.RuneCountInString(body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", body.RunID, utf8.RuneCountInString(body.RunID), 1, true))
 		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 		for _, e := range body.DiscardPrompts {
 			if e != nil {
 				if err2 := validatePromptVersionRequestBody(e, "body.discard_prompts[*]"); err2 != nil {
@@ -402,8 +401,7 @@ func BuildStartResultPayload(highbayStartResultBody *string) (*highbay.StartResu
 		}
 	}
 	v := &highbay.StartResultPayload{
-		ChangeID:        body.ChangeID,
-		CandidateCommit: body.CandidateCommit,
+		RunID: body.RunID,
 	}
 	if body.DiscardPrompts != nil {
 		v.DiscardPrompts = make([]*highbay.PromptVersion, len(body.DiscardPrompts))
@@ -453,12 +451,12 @@ func BuildStopResultPayload(highbayStopResultBody *string) (*highbay.StopResultP
 		}
 		err = json.Unmarshal([]byte(*highbayStopResultBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"candidate_commit\": \"435796f2b253b3fa96e6e7cbb1c1cd11fe3f09c8\",\n      \"discard_prompts\": [\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         }\n      ]\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"app_id\": \"57267c565f1ef3e008484d290dca891c2c496fde68d9ee3e8d530e58e82cfbf4\",\n      \"discard_prompts\": [\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         },\n         {\n            \"prompt_id\": \"Ipsam suscipit nesciunt cupiditate.\",\n            \"service_key\": \"08\",\n            \"version\": \"Autem earum impedit.\"\n         }\n      ]\n   }'")
 		}
 		if body.DiscardPrompts == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("discard_prompts", "body"))
 		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app_id", body.AppID, "^[0-9a-f]{64}$"))
 		for _, e := range body.DiscardPrompts {
 			if e != nil {
 				if err2 := validatePromptVersionRequestBody(e, "body.discard_prompts[*]"); err2 != nil {
@@ -471,7 +469,7 @@ func BuildStopResultPayload(highbayStopResultBody *string) (*highbay.StopResultP
 		}
 	}
 	v := &highbay.StopResultPayload{
-		CandidateCommit: body.CandidateCommit,
+		AppID: highbay.LiveAppID(body.AppID),
 	}
 	if body.DiscardPrompts != nil {
 		v.DiscardPrompts = make([]*highbay.PromptVersion, len(body.DiscardPrompts))
@@ -1290,15 +1288,18 @@ func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRest
 		}
 		err = json.Unmarshal([]byte(*highbayRestartTeamRoleBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"managed_terminal_id\": \"4x\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"managed_terminal_ids\": [\n         \"0ar\",\n         \"xce\",\n         \"i\"\n      ]\n   }'")
 		}
-		if body.ManagedTerminalID != nil {
-			if utf8.RuneCountInString(*body.ManagedTerminalID) < 1 {
-				err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_id", *body.ManagedTerminalID, utf8.RuneCountInString(*body.ManagedTerminalID), 1, true))
+		if body.ManagedTerminalIDs == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "body"))
+		}
+		for _, e := range body.ManagedTerminalIDs {
+			if utf8.RuneCountInString(e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_ids[*]", e, utf8.RuneCountInString(e), 1, true))
 			}
 		}
 		if body.Choice != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
+			if err2 := validateRoleAgentModelRequestBody(body.Choice, "body.choice"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -1331,11 +1332,17 @@ func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRest
 			}
 		}
 	}
-	v := &highbay.RestartTeamRolePayload{
-		ManagedTerminalID: body.ManagedTerminalID,
+	v := &highbay.RestartTeamRolePayload{}
+	if body.ManagedTerminalIDs != nil {
+		v.ManagedTerminalIDs = make([]string, len(body.ManagedTerminalIDs))
+		for i, val := range body.ManagedTerminalIDs {
+			v.ManagedTerminalIDs[i] = val
+		}
+	} else {
+		v.ManagedTerminalIDs = []string{}
 	}
 	if body.Choice != nil {
-		v.Choice = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(body.Choice)
+		v.Choice = marshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(body.Choice)
 	}
 	v.Role = role
 	v.ServiceKey = serviceKey
@@ -2329,6 +2336,43 @@ func BuildGetServiceImportFilePayload(highbayGetServiceImportFileOpID *string, h
 	v.OpID = opID
 	v.Commit = highbay.RepositoryCommit(commit)
 	v.Path = path
+
+	return v, nil
+}
+
+// BuildReopenDiscardedRepairPayload builds the payload for the highbay
+// reopen_discarded_repair endpoint from CLI flags.
+func BuildReopenDiscardedRepairPayload(highbayReopenDiscardedRepairBody *string, highbayReopenDiscardedRepairID *string) (*highbay.ReopenDiscardedRepairPayload, error) {
+	var err error
+	var body ReopenDiscardedRepairRequestBody
+	{
+		if highbayReopenDiscardedRepairBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayReopenDiscardedRepairBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"retention_id\": \"33a0f90b20d0df532b45019a8a50802b\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.retention_id", body.RetentionID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var id string
+	{
+		if highbayReopenDiscardedRepairID == nil {
+			return nil, fmt.Errorf("missing required flag --id")
+		}
+		id = *highbayReopenDiscardedRepairID
+		err = goa.MergeErrors(err, goa.ValidatePattern("id", id, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ReopenDiscardedRepairPayload{
+		RetentionID: body.RetentionID,
+	}
+	v.ID = id
 
 	return v, nil
 }
@@ -3586,7 +3630,7 @@ func BuildApproveLegacyCleanupPayload(highbayApproveLegacyCleanupBody *string, h
 
 // BuildDiscardLegacyCleanupPayload builds the payload for the highbay
 // discard_legacy_cleanup endpoint from CLI flags.
-func BuildDiscardLegacyCleanupPayload(highbayDiscardLegacyCleanupCleanupID *string) (*highbay.DiscardLegacyCleanupPayload, error) {
+func BuildDiscardLegacyCleanupPayload(highbayDiscardLegacyCleanupCleanupID *string, highbayDiscardLegacyCleanupReopenedFrom *string) (*highbay.DiscardLegacyCleanupPayload, error) {
 	var err error
 	var cleanupID string
 	{
@@ -3599,8 +3643,19 @@ func BuildDiscardLegacyCleanupPayload(highbayDiscardLegacyCleanupCleanupID *stri
 			return nil, err
 		}
 	}
+	var reopenedFrom *string
+	{
+		if highbayDiscardLegacyCleanupReopenedFrom != nil {
+			reopenedFrom = highbayDiscardLegacyCleanupReopenedFrom
+			err = goa.MergeErrors(err, goa.ValidatePattern("reopened_from", *highbayDiscardLegacyCleanupReopenedFrom, "^[0-9a-f]{32}$"))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	v := &highbay.DiscardLegacyCleanupPayload{}
 	v.CleanupID = highbay.LegacyCleanupID(cleanupID)
+	v.ReopenedFrom = reopenedFrom
 
 	return v, nil
 }
@@ -3817,7 +3872,7 @@ func BuildRecoverRepositoryDiffPayload(highbayRecoverRepositoryDiffBody *string)
 
 // BuildDiscardTestRepairPayload builds the payload for the highbay
 // discard_test_repair endpoint from CLI flags.
-func BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairID *string) (*highbay.DiscardTestRepairPayload, error) {
+func BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairID *string, highbayDiscardTestRepairReopenedFrom *string) (*highbay.DiscardTestRepairPayload, error) {
 	var err error
 	var repairID string
 	{
@@ -3830,8 +3885,19 @@ func BuildDiscardTestRepairPayload(highbayDiscardTestRepairRepairID *string) (*h
 			return nil, err
 		}
 	}
+	var reopenedFrom *string
+	{
+		if highbayDiscardTestRepairReopenedFrom != nil {
+			reopenedFrom = highbayDiscardTestRepairReopenedFrom
+			err = goa.MergeErrors(err, goa.ValidatePattern("reopened_from", *highbayDiscardTestRepairReopenedFrom, "^[0-9a-f]{32}$"))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	v := &highbay.DiscardTestRepairPayload{}
 	v.RepairID = highbay.TestRepairID(repairID)
+	v.ReopenedFrom = reopenedFrom
 
 	return v, nil
 }

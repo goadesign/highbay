@@ -30,8 +30,7 @@ func TestOneBuildRefusesLegacyMetadataBeforeEffects(t *testing.T) {
 	assert.ErrorContains(t, err, "Ask your coding agent to propose a revision from its draft, adopt it, then build.")
 	_, statErr := os.Stat(filepath.Join(cp.cards.dir, openBuildRecordFile))
 	assert.ErrorIs(t, statErr, os.ErrNotExist)
-	read, err := cp.GetChange(asCaller("alice@example.com", CallerGuide), &genhighbay.GetChangePayload{ChangeID: "old"})
-	require.NoError(t, err)
+	read := mustGetChange(t, cp, asCaller("alice@example.com", CallerGuide), "old")
 	assert.Equal(t, card.RequestRevision, read.RequestRevision)
 }
 
@@ -126,7 +125,7 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 				assert.NotContains(t, sendErr.Error(), "retry starting the agents")
 			}
 
-			restartErr := cp.RestartTeamRole(user, &genhighbay.RestartTeamRolePayload{Role: "builder"})
+			_, restartErr := cp.RestartTeamRole(user, &genhighbay.RestartTeamRolePayload{Role: "builder", ManagedTerminalIDs: []string{}})
 			assertRefused(t, restartErr, "unprocessable")
 			assert.ErrorContains(t, restartErr, tc.wantSubstr)
 			assert.ErrorContains(t, restartErr, "then choose Restart again.")

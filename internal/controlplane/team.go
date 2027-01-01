@@ -141,7 +141,7 @@ type (
 		EnsureSkeptic(ctx context.Context, review func(ctx context.Context, start func() error) error) error
 		// RestartRole replaces the managed terminal the owner saw, or starts
 		// the role if it has stopped. A newer terminal remains running.
-		RestartRole(context.Context, *genhighbay.RestartTeamRolePayload) error
+		RestartRole(context.Context, *genhighbay.RestartTeamRolePayload) (*genhighbay.RestartTeamRoleResult, error)
 		// CreateTerminalTicket links one browser session to the selected agent's terminal.
 		CreateTerminalTicket(context.Context, *genhighbay.CreateTerminalTicketPayload) (*genhighbay.TerminalTicketResult, error)
 		AttachTerminal(context.Context, *genhighbay.AttachRoleTerminalPayload, genhighbay.AttachRoleTerminalServerStream) error
@@ -549,20 +549,20 @@ func (c *ControlPlane) StartTeamRole(ctx context.Context, p *genhighbay.StartTea
 	return err
 }
 
-// RestartTeamRole ends the role's managed terminal and starts the role
-// again for the user, and maps a coding client's setting that blocks the
-// start to an actionable error.
-func (c *ControlPlane) RestartTeamRole(ctx context.Context, p *genhighbay.RestartTeamRolePayload) error {
+// RestartTeamRole replaces the authorized managed terminals or keeps an
+// unlisted session. It maps coding-client settings that block launch to an
+// actionable refusal.
+func (c *ControlPlane) RestartTeamRole(ctx context.Context, p *genhighbay.RestartTeamRolePayload) (*genhighbay.RestartTeamRoleResult, error) {
 	team, err := c.ownedTeam(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	err = team.RestartRole(ctx, p)
+	result, err := team.RestartRole(ctx, p)
 	var policy *TeamPolicyRefusal
 	if errors.As(err, &policy) {
-		return genhighbay.MakeUnprocessable(errors.New(policy.Step("then choose Restart again.")))
+		return nil, genhighbay.MakeUnprocessable(errors.New(policy.Step("then choose Restart again.")))
 	}
-	return err
+	return result, err
 }
 
 // CreateTerminalTicket mints the single-use value the page presents when it

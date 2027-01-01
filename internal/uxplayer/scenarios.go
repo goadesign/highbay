@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // scenarioDefinition pairs browser milestones with their repository fixture.
@@ -355,8 +356,8 @@ func postQueueTerminalRequest(ctx context.Context, ws *workspace) error {
 func postQueueProposalQuestion(ctx context.Context, ws *workspace) error {
 	const summary = "Reserve seats for library events"
 	const question = "Should members be able to reserve more than one seat?"
-	brief, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
-		&genhighbay.BeginChangePayload{Brief: summary})
+	brief, err := testchange.OpenedRequest(invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
+		&genhighbay.BeginChangePayload{Brief: summary}))
 	if err != nil {
 		return err
 	}
@@ -452,7 +453,7 @@ func replaceArchitect(ctx context.Context, ws *workspace) error {
 		return fmt.Errorf("the original Architect terminal was missing before restart")
 	}
 	if _, err := ws.user.RestartTeamRole()(ctx, &genhighbay.RestartTeamRolePayload{
-		Role: "guide", ManagedTerminalID: &previous.Address,
+		Role: "guide", ManagedTerminalIDs: []string{previous.Address},
 	}); err != nil {
 		return err
 	}

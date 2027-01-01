@@ -17,6 +17,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 // TestStudioComparisonBaselinePresentationAndState locks the two settled
@@ -181,6 +182,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		{
 			Code:      "unresolved_key",
 			FlowKey:   &escalateKey,
+			StepKey:   new("draft_step"),
 			TargetKey: &escalateKey,
 			Message:   `Step "draft_step" in flow "escalate" needs a declared Model Container.`,
 		},
@@ -252,14 +254,14 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	}
 	cp.storyRefreshMu.Unlock()
 
-	card, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	card, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         confirmedDay1.ChangeID,
 		RequestRevision:  confirmedDay1.RequestRevision,
 		Prompt:           "Tighten commander rollback confirmation timeout",
 		RevisionNote:     "Updated commander timeout policy, added intake_health_ping, and started draft escalate flow",
 		StoryRefreshOpID: &opID,
 		Analysis:         studioCP1RevisionAnalysis(confirmedDay1.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, card.ProposedRevision)
 	proposedRev := card.ProposedRevision.RequestRevision
@@ -289,8 +291,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		}},
 	})
 	require.NoError(t, err)
-	withAnswer, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	withAnswer := mustGetChange(t, cp, userCtx, card.ChangeID)
 	require.Len(t, withAnswer.DesignUpdates.Items, 1)
 	item := withAnswer.DesignUpdates.Items[0]
 	accepted, ok := item.Input.AsAnswer()
@@ -351,14 +352,14 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	}
 	cp.storyRefreshMu.Unlock()
 
-	revised, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         card.ChangeID,
 		RequestRevision:  proposedRev,
 		Prompt:           "Tighten commander rollback confirmation timeout",
 		RevisionNote:     "Added commander_timeout_expiry Example on auto_triage_and_rollback",
 		StoryRefreshOpID: &opID2,
 		Analysis:         studioCP1RevisionAnalysis(card.ProposedRevision.Examples),
-	})
+	}))
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)
 

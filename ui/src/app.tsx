@@ -118,7 +118,7 @@ function openWorkspace(
     announceStatus: (text: string) => { status.textContent = text; },
   };
   const adoption = createAdoptionController({
-    ...workspaceActions,
+    ...workspaceActions, repositoryWork: { workspace: () => workspace, navigate: (target) => navigate(target) },
     acceptDiscard: (attempt) => { workspace = workspaceAfterDiscard(workspace, attempt); },
     closeReference: () => { companion.state.referenceOpen = false; },
     getCheckedReviews: () => ({ repair: workspace?.test_repair, cleanup: workspace?.migration?.cleanup }),
@@ -347,8 +347,8 @@ function openWorkspace(
         verdictRead = read.read;
         verdictError = null;
       }
-      const trialCommit = current.tab === "try" && read.ok ? read.read.result.candidate_commit : undefined;
-      if (!await companion.refreshLiveTrial(trialCommit, controller.signal)) return false;
+      const trialResult = current.tab === "try" && read.ok ? read.read.result : undefined;
+      if (!await companion.refreshLiveTrial(trialResult, controller.signal)) return false;
     } else {
       if (!await companion.refreshLiveTrial(undefined, controller.signal)) return false;
       if (current.kind === "change" && !showsBuild && agreementAction?.visit !== visit) {

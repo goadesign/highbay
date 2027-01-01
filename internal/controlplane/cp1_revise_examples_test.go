@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -132,12 +133,12 @@ func TestReviseChangePreservesSurvivingPriorExamples_Decision1A(t *testing.T) {
 	assert.Equal(t, "ex-search", confirmed.Examples[1].ID)
 
 	// Revise the confirmed card.
-	revised, err := cp.ReviseChange(aliceCtx, withRevisionAnalysis(t, &genhighbay.ReviseChangePayload{
+	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(aliceCtx, withRevisionAnalysis(t, &genhighbay.ReviseChangePayload{
 		ChangeID:        "search-feature",
 		RequestRevision: confirmed.RequestRevision,
 		Prompt:          "Search products with fast filtering.",
 		RevisionNote:    "Revise the change.",
-	}, revisionJSON))
+	}, revisionJSON)))
 	require.NoError(t, err)
 	require.Len(t, revised.Examples, 2)
 	assert.Equal(t, "check_01", revised.Examples[0].ID)
@@ -196,12 +197,12 @@ func TestReviseChangeAllocatesLowestUnusedIDAbsentFromBothTables(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		revised, err := cp.ReviseChange(aliceCtx, withRevisionAnalysis(t, &genhighbay.ReviseChangePayload{
+		revised, err := testchange.OpenedDesignCard(cp.ReviseChange(aliceCtx, withRevisionAnalysis(t, &genhighbay.ReviseChangePayload{
 			ChangeID:        "chg-gap",
 			RequestRevision: card1Conf.RequestRevision,
 			Prompt:          "Revised feature.",
 			RevisionNote:    "Revise the change.",
-		}, revisionJSON))
+		}, revisionJSON)))
 		require.NoError(t, err)
 		revised = proposalCard(t, revised)
 		require.Len(t, revised.Examples, 3)
@@ -241,12 +242,12 @@ func TestReviseChangeAllocatesLowestUnusedIDAbsentFromBothTables(t *testing.T) {
 		assert.Equal(t, "check_01", card1.Examples[0].ID)
 		assert.Equal(t, "check_02", card1.Examples[1].ID)
 
-		revised, err := cp.ReviseChange(aliceCtx, withRevisionAnalysis(t, &genhighbay.ReviseChangePayload{
+		revised, err := testchange.OpenedDesignCard(cp.ReviseChange(aliceCtx, withRevisionAnalysis(t, &genhighbay.ReviseChangePayload{
 			ChangeID:        "chg-retired",
 			RequestRevision: card1.RequestRevision,
 			Prompt:          "Revised feature.",
 			RevisionNote:    "Revise the change.",
-		}, revisionJSON))
+		}, revisionJSON)))
 		require.NoError(t, err)
 		require.Len(t, revised.Examples, 2)
 		assert.Equal(t, "check_02", revised.Examples[0].ID)
@@ -296,8 +297,7 @@ func TestReviseChangeRejectsOmittedPriorExampleID_Decision1A(t *testing.T) {
 	assert.ErrorContains(t, err, `prior example ID "check_02" is omitted from both examples and removed_example_ids`)
 
 	// Verify saved card remains untouched.
-	saved, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg-omission"})
-	require.NoError(t, err)
+	saved := mustGetChange(t, cp, aliceCtx, "chg-omission")
 	assert.Equal(t, card1.RequestRevision, saved.RequestRevision, "saved card revision must remain untouched")
 }
 
@@ -421,8 +421,7 @@ func TestReviseChangeRejectsInvalidPriorAccounting_Decision1A(t *testing.T) {
 			assertServiceError(t, err, "unprocessable")
 			assert.ErrorContains(t, err, tc.wantErr)
 
-			saved, err := cp.GetChange(aliceCtx, &genhighbay.GetChangePayload{ChangeID: "chg-test"})
-			require.NoError(t, err)
+			saved := mustGetChange(t, cp, aliceCtx, "chg-test")
 			assert.Equal(t, card1.RequestRevision, saved.RequestRevision, "prior card must remain untouched")
 		})
 	}
@@ -517,12 +516,12 @@ func TestReviseChangeWhitespaceManualIDRemovalAndCollision(t *testing.T) {
 	assert.Equal(t, " custom ", confirmedR1.Examples[1].ID)
 
 	// Revise to R2: removes " custom ", keeps " check_01 ", and adds a brand-new row.
-	r2, err := cp.ReviseChange(aliceCtx, withRevisionAnalysis(t, &genhighbay.ReviseChangePayload{
+	r2, err := testchange.OpenedDesignCard(cp.ReviseChange(aliceCtx, withRevisionAnalysis(t, &genhighbay.ReviseChangePayload{
 		ChangeID:        "chg-ws-ids",
 		RequestRevision: confirmedR1.RequestRevision,
 		Prompt:          "Remove custom and add a new row.",
 		RevisionNote:    "Revise the change.",
-	}, reviseR2JSON))
+	}, reviseR2JSON)))
 	require.NoError(t, err)
 	r2 = proposalCard(t, r2)
 	require.Len(t, r2.Examples, 2)
@@ -551,12 +550,12 @@ func TestReviseChangeWhitespaceManualIDRemovalAndCollision(t *testing.T) {
 	assert.Equal(t, StatusConfirmed, confirmedR2.Status)
 
 	// Revise to R3: removes " check_01 " and adds a new row; "check_01" is still reserved during R3 construction.
-	r3, err := cp.ReviseChange(aliceCtx, withRevisionAnalysis(t, &genhighbay.ReviseChangePayload{
+	r3, err := testchange.OpenedDesignCard(cp.ReviseChange(aliceCtx, withRevisionAnalysis(t, &genhighbay.ReviseChangePayload{
 		ChangeID:        "chg-ws-ids",
 		RequestRevision: confirmedR2.RequestRevision,
 		Prompt:          "Remove padded check_01 and add a row.",
 		RevisionNote:    "Revise the change.",
-	}, reviseR3JSON))
+	}, reviseR3JSON)))
 	require.NoError(t, err)
 	r3 = proposalCard(t, r3)
 	require.Len(t, r3.Examples, 2)
@@ -564,12 +563,12 @@ func TestReviseChangeWhitespaceManualIDRemovalAndCollision(t *testing.T) {
 	assert.Equal(t, "check_03", r3.Examples[1].ID, "removed ' check_01 ' is reserved during R3 construction")
 
 	// Revise to R4: " check_01 " is no longer in the immediately prior table (R3), so "check_01" is reusable.
-	r4, err := cp.ReviseChange(aliceCtx, withRevisionAnalysis(t, &genhighbay.ReviseChangePayload{
+	r4, err := testchange.OpenedDesignCard(cp.ReviseChange(aliceCtx, withRevisionAnalysis(t, &genhighbay.ReviseChangePayload{
 		ChangeID:        "chg-ws-ids",
 		RequestRevision: r3.RequestRevision,
 		Prompt:          "Add another row in R4.",
 		RevisionNote:    "Revise the change.",
-	}, reviseR4JSON))
+	}, reviseR4JSON)))
 	require.NoError(t, err)
 	r4 = proposalCard(t, r4)
 	require.Len(t, r4.Examples, 3)

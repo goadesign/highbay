@@ -41,6 +41,38 @@ func TestLiveRequestIgnoresRemovedFields(t *testing.T) {
 	require.NoError(t, decodeLiveRequest(dir, &req))
 }
 
+// TestAppIDNamesWhatRuns gives two checks of the same commits, programs, tests
+// and startup one identity, and another one to a check that differs in any.
+func TestAppIDNamesWhatRuns(t *testing.T) {
+	plan := evaluatorPlan
+	plan.CandidateCommit, plan.SuiteCommit = strings.Repeat("a", 40), strings.Repeat("b", 40)
+	plan.Binaries = map[string]string{"intake": "./cmd/intake", "triage": "./cmd/triage"}
+	plan.Startup = &verify.ServiceStartup{ID: strings.Repeat("1", 32)}
+	id, err := AppID(plan)
+	require.NoError(t, err)
+	assert.Regexp(t, "^[0-9a-f]{64}$", id)
+	for _, tc := range []struct {
+		name   string
+		change func(*verify.Plan)
+		same   bool
+	}{
+		{name: "checked again", same: true, change: func(p *verify.Plan) {
+			p.WorkDir, p.ReportDir, p.RequestRevision = "work", "reports", strings.Repeat("c", 64)
+		}},
+		{name: "another candidate", change: func(p *verify.Plan) { p.CandidateCommit = strings.Repeat("d", 40) }},
+		{name: "another program", change: func(p *verify.Plan) { p.Binaries = map[string]string{"intake": "./cmd/intake"} }},
+		{name: "other tests", change: func(p *verify.Plan) { p.SuiteCommit = strings.Repeat("d", 40) }},
+		{name: "another base design", change: func(p *verify.Plan) { p.BaseCommit = strings.Repeat("d", 40) }},
+		{name: "another startup", change: func(p *verify.Plan) { p.Startup = &verify.ServiceStartup{ID: strings.Repeat("2", 32)} }},
+	} {
+		changed := plan
+		tc.change(&changed)
+		got, err := AppID(changed)
+		require.NoError(t, err, tc.name)
+		assert.Equal(t, tc.same, got == id, tc.name)
+	}
+}
+
 const (
 	// liveFakeEnv selects what the fake live preparation and suite do:
 	//   - "ready": prepare succeeds and the suite starts a child, prints the

@@ -106,7 +106,7 @@ func EncodeModelDiagramWritingError(encoder func(context.Context, http.ResponseW
 // highbay propose_change endpoint.
 func EncodeProposeChangeResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.ChangeCard)
+		res, _ := v.(*highbay.SavedDesign)
 		enc := encoder(ctx, w)
 		body := NewProposeChangeResponseBody(res)
 		w.WriteHeader(http.StatusOK)
@@ -229,7 +229,7 @@ func EncodeProposeChangeError(encoder func(context.Context, http.ResponseWriter)
 // highbay revise_change endpoint.
 func EncodeReviseChangeResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.ChangeCard)
+		res, _ := v.(*highbay.SavedDesign)
 		enc := encoder(ctx, w)
 		body := NewReviseChangeResponseBody(res)
 		w.WriteHeader(http.StatusOK)
@@ -475,7 +475,7 @@ func EncodeConfirmIntentError(encoder func(context.Context, http.ResponseWriter)
 // highbay get_change endpoint.
 func EncodeGetChangeResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.ChangeCard)
+		res, _ := v.(*highbay.ChangeDetail)
 		enc := encoder(ctx, w)
 		body := NewGetChangeResponseBody(res)
 		w.WriteHeader(http.StatusOK)
@@ -1147,45 +1147,6 @@ func EncodeStartResultError(encoder func(context.Context, http.ResponseWriter) g
 				body = formatter(ctx, res)
 			} else {
 				body = NewStartResultConflictResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "no_build":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartResultNoBuildResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "tests_not_accepted":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartResultTestsNotAcceptedResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "no_test_layout":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartResultNoTestLayoutResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
@@ -4174,6 +4135,19 @@ func EncodeStartTeamRoleError(encoder func(context.Context, http.ResponseWriter)
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartTeamRoleUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
 		case "team_unavailable":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -4411,8 +4385,11 @@ func EncodeSetTeamAgentChoiceError(encoder func(context.Context, http.ResponseWr
 // the highbay restart_team_role endpoint.
 func EncodeRestartTeamRoleResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		w.WriteHeader(http.StatusNoContent)
-		return nil
+		res, _ := v.(*highbay.RestartTeamRoleResult)
+		enc := encoder(ctx, w)
+		body := NewRestartTeamRoleResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
 	}
 }
 
@@ -4479,6 +4456,19 @@ func EncodeRestartTeamRoleError(encoder func(context.Context, http.ResponseWrite
 			return encodeError(ctx, w, v)
 		}
 		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRestartTeamRoleConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
 		case "role_not_running":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -4504,6 +4494,19 @@ func EncodeRestartTeamRoleError(encoder func(context.Context, http.ResponseWrite
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRestartTeamRoleUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
 			return enc.Encode(body)
 		case "team_unavailable":
 			var res *goa.ServiceError
@@ -7667,6 +7670,111 @@ func EncodeGetServiceImportFileError(encoder func(context.Context, http.Response
 	}
 }
 
+// EncodeReopenDiscardedRepairResponse returns an encoder for responses
+// returned by the highbay reopen_discarded_repair endpoint.
+func EncodeReopenDiscardedRepairResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodeReopenDiscardedRepairRequest returns a decoder for requests sent to
+// the highbay reopen_discarded_repair endpoint.
+func DecodeReopenDiscardedRepairRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ReopenDiscardedRepairPayload, error) {
+	return func(r *http.Request) (*highbay.ReopenDiscardedRepairPayload, error) {
+		var payload *highbay.ReopenDiscardedRepairPayload
+		var (
+			body ReopenDiscardedRepairRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateReopenDiscardedRepairRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			id string
+
+			params = mux.Vars(r)
+		)
+		id = params["id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("id", id, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewReopenDiscardedRepairPayload(&body, id)
+
+		return payload, nil
+	}
+}
+
+// EncodeReopenDiscardedRepairError returns an encoder for errors returned by
+// the reopen_discarded_repair highbay endpoint.
+func EncodeReopenDiscardedRepairError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewReopenDiscardedRepairForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewReopenDiscardedRepairNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewReopenDiscardedRepairConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeGetWorkspaceResponse returns an encoder for responses returned by the
 // highbay get_workspace endpoint.
 func EncodeGetWorkspaceResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -10612,17 +10720,25 @@ func DecodeDiscardLegacyCleanupRequest(mux goahttp.Muxer, decoder func(*http.Req
 	return func(r *http.Request) (*highbay.DiscardLegacyCleanupPayload, error) {
 		var payload *highbay.DiscardLegacyCleanupPayload
 		var (
-			cleanupID string
-			err       error
+			cleanupID    string
+			reopenedFrom *string
+			err          error
 
 			params = mux.Vars(r)
 		)
 		cleanupID = params["cleanup_id"]
 		err = goa.MergeErrors(err, goa.ValidatePattern("cleanup_id", cleanupID, "^[0-9a-f]{32}$"))
+		reopenedFromRaw := r.URL.Query().Get("reopened_from")
+		if reopenedFromRaw != "" {
+			reopenedFrom = &reopenedFromRaw
+		}
+		if reopenedFrom != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("reopened_from", *reopenedFrom, "^[0-9a-f]{32}$"))
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewDiscardLegacyCleanupPayload(cleanupID)
+		payload = NewDiscardLegacyCleanupPayload(cleanupID, reopenedFrom)
 
 		return payload, nil
 	}
@@ -11457,17 +11573,25 @@ func DecodeDiscardTestRepairRequest(mux goahttp.Muxer, decoder func(*http.Reques
 	return func(r *http.Request) (*highbay.DiscardTestRepairPayload, error) {
 		var payload *highbay.DiscardTestRepairPayload
 		var (
-			repairID string
-			err      error
+			repairID     string
+			reopenedFrom *string
+			err          error
 
 			params = mux.Vars(r)
 		)
 		repairID = params["repair_id"]
 		err = goa.MergeErrors(err, goa.ValidatePattern("repair_id", repairID, "^[0-9a-f]{32}$"))
+		reopenedFromRaw := r.URL.Query().Get("reopened_from")
+		if reopenedFromRaw != "" {
+			reopenedFrom = &reopenedFromRaw
+		}
+		if reopenedFrom != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("reopened_from", *reopenedFrom, "^[0-9a-f]{32}$"))
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewDiscardTestRepairPayload(repairID)
+		payload = NewDiscardTestRepairPayload(repairID, reopenedFrom)
 
 		return payload, nil
 	}
@@ -19552,6 +19676,192 @@ func unmarshalCP1AnalysisExampleRequestBodyToHighbayCP1AnalysisExample(v *CP1Ana
 	return res
 }
 
+// marshalHighbayOpenedDesignToOpenedDesignResponseBody builds a value of type
+// *OpenedDesignResponseBody from a value of type *highbay.OpenedDesign.
+func marshalHighbayOpenedDesignToOpenedDesignResponseBody(v *highbay.OpenedDesign) *OpenedDesignResponseBody {
+	res := &OpenedDesignResponseBody{}
+	if v.Card != nil {
+		res.Card = marshalHighbayChangeCardToChangeCardResponseBody(v.Card)
+	}
+	if v.Overview != nil {
+		res.Overview = marshalHighbayDesignOverviewToDesignOverviewResponseBody(v.Overview)
+	}
+
+	return res
+}
+
+// marshalHighbayChangeCardToChangeCardResponseBody builds a value of type
+// *ChangeCardResponseBody from a value of type *highbay.ChangeCard.
+func marshalHighbayChangeCardToChangeCardResponseBody(v *highbay.ChangeCard) *ChangeCardResponseBody {
+	res := &ChangeCardResponseBody{
+		ChangeID:        v.ChangeID,
+		Status:          v.Status,
+		Prompt:          v.Prompt,
+		RevisionNote:    v.RevisionNote,
+		Summary:         v.Summary,
+		ConfirmedBy:     v.ConfirmedBy,
+		RequestRevision: v.RequestRevision,
+		SkepticStatus:   v.SkepticStatus,
+	}
+	if v.Ambiguities != nil {
+		res.Ambiguities = make([]*AmbiguityQuestionResponseBody, len(v.Ambiguities))
+		for i, val := range v.Ambiguities {
+			if val == nil {
+				res.Ambiguities[i] = nil
+				continue
+			}
+			res.Ambiguities[i] = marshalHighbayAmbiguityQuestionToAmbiguityQuestionResponseBody(val)
+		}
+	}
+	if v.QuestionCarries != nil {
+		res.QuestionCarries = make([]*QuestionCarryResponseBody, len(v.QuestionCarries))
+		for i, val := range v.QuestionCarries {
+			if val == nil {
+				res.QuestionCarries[i] = nil
+				continue
+			}
+			res.QuestionCarries[i] = marshalHighbayQuestionCarryToQuestionCarryResponseBody(val)
+		}
+	} else {
+		res.QuestionCarries = []*QuestionCarryResponseBody{}
+	}
+	if v.EarlierAnswerReviews != nil {
+		res.EarlierAnswerReviews = make([]*EarlierAnswerReviewResponseBody, len(v.EarlierAnswerReviews))
+		for i, val := range v.EarlierAnswerReviews {
+			if val == nil {
+				res.EarlierAnswerReviews[i] = nil
+				continue
+			}
+			res.EarlierAnswerReviews[i] = marshalHighbayEarlierAnswerReviewToEarlierAnswerReviewResponseBody(val)
+		}
+	} else {
+		res.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
+	}
+	if v.EarlierExampleReviews != nil {
+		res.EarlierExampleReviews = make([]*EarlierExampleReviewResponseBody, len(v.EarlierExampleReviews))
+		for i, val := range v.EarlierExampleReviews {
+			if val == nil {
+				res.EarlierExampleReviews[i] = nil
+				continue
+			}
+			res.EarlierExampleReviews[i] = marshalHighbayEarlierExampleReviewToEarlierExampleReviewResponseBody(val)
+		}
+	} else {
+		res.EarlierExampleReviews = []*EarlierExampleReviewResponseBody{}
+	}
+	if v.EarlierPreservedReviews != nil {
+		res.EarlierPreservedReviews = make([]*EarlierPreservedReviewResponseBody, len(v.EarlierPreservedReviews))
+		for i, val := range v.EarlierPreservedReviews {
+			if val == nil {
+				res.EarlierPreservedReviews[i] = nil
+				continue
+			}
+			res.EarlierPreservedReviews[i] = marshalHighbayEarlierPreservedReviewToEarlierPreservedReviewResponseBody(val)
+		}
+	} else {
+		res.EarlierPreservedReviews = []*EarlierPreservedReviewResponseBody{}
+	}
+	if v.Answers != nil {
+		res.Answers = make(map[string]string, len(v.Answers))
+		for key, val := range v.Answers {
+			tk := key
+			tv := val
+			res.Answers[tk] = tv
+		}
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*AcceptanceExampleResponseBody, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
+		}
+	} else {
+		res.Examples = []*AcceptanceExampleResponseBody{}
+	}
+	if v.PreservedBehaviors != nil {
+		res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+		for i, val := range v.PreservedBehaviors {
+			res.PreservedBehaviors[i] = val
+		}
+	} else {
+		res.PreservedBehaviors = []string{}
+	}
+	if v.Stories != nil {
+		res.Stories = make([]*StorySummaryResponseBody, len(v.Stories))
+		for i, val := range v.Stories {
+			if val == nil {
+				res.Stories[i] = nil
+				continue
+			}
+			res.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
+		}
+	}
+	if v.BasedOn != nil {
+		res.BasedOn = make([]*ChangeRevisionResponseBody, len(v.BasedOn))
+		for i, val := range v.BasedOn {
+			if val == nil {
+				res.BasedOn[i] = nil
+				continue
+			}
+			res.BasedOn[i] = marshalHighbayChangeRevisionToChangeRevisionResponseBody(val)
+		}
+	} else {
+		res.BasedOn = []*ChangeRevisionResponseBody{}
+	}
+	if v.SkepticFindings != nil {
+		res.SkepticFindings = make([]*SkepticFindingResponseBody, len(v.SkepticFindings))
+		for i, val := range v.SkepticFindings {
+			if val == nil {
+				res.SkepticFindings[i] = nil
+				continue
+			}
+			res.SkepticFindings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
+		}
+	}
+	if v.Approval != nil {
+		res.Approval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(v.Approval)
+	}
+	if v.UnverifiedApproval != nil {
+		res.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(v.UnverifiedApproval)
+	}
+	if v.LastMerge != nil {
+		res.LastMerge = marshalHighbayMergedChangeToMergedChangeResponseBody(v.LastMerge)
+	}
+	if v.LandedApproval != nil {
+		res.LandedApproval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(v.LandedApproval)
+	}
+	if v.DraftAnswers != nil {
+		res.DraftAnswers = make(map[string]string, len(v.DraftAnswers))
+		for key, val := range v.DraftAnswers {
+			tk := key
+			tv := val
+			res.DraftAnswers[tk] = tv
+		}
+	}
+	if v.PendingAnswers != nil {
+		res.PendingAnswers = make(map[string]string, len(v.PendingAnswers))
+		for key, val := range v.PendingAnswers {
+			tk := key
+			tv := val
+			res.PendingAnswers[tk] = tv
+		}
+	}
+	if v.ProposedRevision != nil {
+		res.ProposedRevision = marshalHighbayProposedRevisionToProposedRevisionResponseBody(v.ProposedRevision)
+	}
+	if v.EarlyAgreementReview != nil {
+		res.EarlyAgreementReview = marshalHighbayEarlyAgreementReviewToEarlyAgreementReviewResponseBody(v.EarlyAgreementReview)
+	}
+	if v.DesignUpdates != nil {
+		res.DesignUpdates = marshalHighbayDesignUpdatesToDesignUpdatesResponseBody(v.DesignUpdates)
+	}
+
+	return res
+}
+
 // marshalHighbayAmbiguityQuestionToAmbiguityQuestionResponseBody builds a
 // value of type *AmbiguityQuestionResponseBody from a value of type
 // *highbay.AmbiguityQuestion.
@@ -21066,6 +21376,129 @@ func marshalHighbayDesignUpdateCancelledToDesignUpdateCancelledResponseBody(v *h
 	return res
 }
 
+// marshalHighbayDesignOverviewToDesignOverviewResponseBody builds a value of
+// type *DesignOverviewResponseBody from a value of type
+// *highbay.DesignOverview.
+func marshalHighbayDesignOverviewToDesignOverviewResponseBody(v *highbay.DesignOverview) *DesignOverviewResponseBody {
+	res := &DesignOverviewResponseBody{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
+		SubjectKind:     v.SubjectKind,
+		RefreshState:    v.RefreshState,
+		SkepticStatus:   v.SkepticStatus,
+		AgreementState:  v.AgreementState,
+		ComparedWith:    v.ComparedWith,
+		HeadVerified:    v.HeadVerified,
+		Stale:           v.Stale,
+	}
+	if v.ReviewID != nil {
+		reviewID := string(*v.ReviewID)
+		res.ReviewID = &reviewID
+	}
+	if v.HeadCommit != nil {
+		headCommit := string(*v.HeadCommit)
+		res.HeadCommit = &headCommit
+	}
+	if v.BaseCommit != nil {
+		baseCommit := string(*v.BaseCommit)
+		res.BaseCommit = &baseCommit
+	}
+	if v.Sections != nil {
+		res.Sections = make([]*DesignEvidenceCountResponseBody, len(v.Sections))
+		for i, val := range v.Sections {
+			if val == nil {
+				res.Sections[i] = nil
+				continue
+			}
+			res.Sections[i] = marshalHighbayDesignEvidenceCountToDesignEvidenceCountResponseBody(val)
+		}
+	} else {
+		res.Sections = []*DesignEvidenceCountResponseBody{}
+	}
+	if v.Evidence != nil {
+		res.Evidence = make([]*DesignEvidenceReferenceResponseBody, len(v.Evidence))
+		for i, val := range v.Evidence {
+			if val == nil {
+				res.Evidence[i] = nil
+				continue
+			}
+			res.Evidence[i] = marshalHighbayDesignEvidenceReferenceToDesignEvidenceReferenceResponseBody(val)
+		}
+	} else {
+		res.Evidence = []*DesignEvidenceReferenceResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayDesignEvidenceCountToDesignEvidenceCountResponseBody builds a
+// value of type *DesignEvidenceCountResponseBody from a value of type
+// *highbay.DesignEvidenceCount.
+func marshalHighbayDesignEvidenceCountToDesignEvidenceCountResponseBody(v *highbay.DesignEvidenceCount) *DesignEvidenceCountResponseBody {
+	res := &DesignEvidenceCountResponseBody{
+		Kind:  string(v.Kind),
+		Count: v.Count,
+	}
+
+	return res
+}
+
+// marshalHighbayDesignEvidenceReferenceToDesignEvidenceReferenceResponseBody
+// builds a value of type *DesignEvidenceReferenceResponseBody from a value of
+// type *highbay.DesignEvidenceReference.
+func marshalHighbayDesignEvidenceReferenceToDesignEvidenceReferenceResponseBody(v *highbay.DesignEvidenceReference) *DesignEvidenceReferenceResponseBody {
+	res := &DesignEvidenceReferenceResponseBody{
+		Kind:         string(v.Kind),
+		Reference:    v.Reference,
+		Key:          v.Key,
+		Scope:        v.Scope,
+		Label:        v.Label,
+		Verification: v.Verification,
+		ExampleCount: v.ExampleCount,
+	}
+
+	return res
+}
+
+// marshalHighbayUnopenedDesignToUnopenedDesignResponseBody builds a value of
+// type *UnopenedDesignResponseBody from a value of type
+// *highbay.UnopenedDesign.
+func marshalHighbayUnopenedDesignToUnopenedDesignResponseBody(v *highbay.UnopenedDesign) *UnopenedDesignResponseBody {
+	res := &UnopenedDesignResponseBody{}
+	if v.Card != nil {
+		res.Card = marshalHighbayChangeCardToChangeCardResponseBody(v.Card)
+	}
+	if v.GetStudioSnapshot != nil {
+		res.GetStudioSnapshot = marshalHighbayChangeRevisionToChangeRevisionResponseBody(v.GetStudioSnapshot)
+	}
+
+	return res
+}
+
+// marshalHighbayUnopenedCardToUnopenedCardResponseBody builds a value of type
+// *UnopenedCardResponseBody from a value of type *highbay.UnopenedCard.
+func marshalHighbayUnopenedCardToUnopenedCardResponseBody(v *highbay.UnopenedCard) *UnopenedCardResponseBody {
+	res := &UnopenedCardResponseBody{
+		RequestRevision: v.RequestRevision,
+	}
+	if v.GetChange != nil {
+		res.GetChange = marshalHighbayGetChangePayloadToGetChangePayloadResponseBody(v.GetChange)
+	}
+
+	return res
+}
+
+// marshalHighbayGetChangePayloadToGetChangePayloadResponseBody builds a value
+// of type *GetChangePayloadResponseBody from a value of type
+// *highbay.GetChangePayload.
+func marshalHighbayGetChangePayloadToGetChangePayloadResponseBody(v *highbay.GetChangePayload) *GetChangePayloadResponseBody {
+	res := &GetChangePayloadResponseBody{
+		ChangeID: v.ChangeID,
+	}
+
+	return res
+}
+
 // unmarshalCP1RevisionAnalysisRequestBodyToHighbayCP1RevisionAnalysis builds a
 // value of type *highbay.CP1RevisionAnalysis from a value of type
 // *CP1RevisionAnalysisRequestBody.
@@ -21279,6 +21712,95 @@ func unmarshalKeepProposalArchitectureRequestBodyToHighbayKeepProposalArchitectu
 	return res
 }
 
+// marshalHighbayChangeVerificationToChangeVerificationResponseBody builds a
+// value of type *ChangeVerificationResponseBody from a value of type
+// *highbay.ChangeVerification.
+func marshalHighbayChangeVerificationToChangeVerificationResponseBody(v *highbay.ChangeVerification) *ChangeVerificationResponseBody {
+	res := &ChangeVerificationResponseBody{
+		VerificationUnreadable: v.VerificationUnreadable,
+	}
+	if v.LatestVerification != nil {
+		res.LatestVerification = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v.LatestVerification)
+	}
+
+	return res
+}
+
+// marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody
+// builds a value of type *VerificationRunSummaryResponseBody from a value of
+// type *highbay.VerificationRunSummary.
+func marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v *highbay.VerificationRunSummary) *VerificationRunSummaryResponseBody {
+	res := &VerificationRunSummaryResponseBody{
+		RunID:         v.RunID,
+		State:         v.State,
+		InputsCurrent: v.InputsCurrent,
+		AcceptedAt:    v.AcceptedAt,
+	}
+	if v.GetVerification != nil {
+		res.GetVerification = marshalHighbayGetVerificationPayloadToGetVerificationPayloadResponseBody(v.GetVerification)
+	}
+	if v.Progress.Kind() != "" {
+		var progressValue VerificationProgressResponseBody
+		switch string(v.Progress.Kind()) {
+		case "preparing":
+			actual, _ := v.Progress.AsPreparing()
+			var obj *VerificationPreparationResponseBody
+			if actual != nil {
+				obj = marshalHighbayVerificationPreparationToVerificationPreparationResponseBody(actual)
+			}
+			u := progressValue
+			u.SetPreparing((*VerificationPreparationResponseBody)(obj))
+			progressValue = u
+		case "running_scenarios":
+			actual, _ := v.Progress.AsRunningScenarios()
+			var obj *VerificationScenariosResponseBody
+			if actual != nil {
+				obj = marshalHighbayVerificationScenariosToVerificationScenariosResponseBody(actual)
+			}
+			u := progressValue
+			u.SetRunningScenarios((*VerificationScenariosResponseBody)(obj))
+			progressValue = u
+		}
+		res.Progress = &progressValue
+	}
+
+	return res
+}
+
+// marshalHighbayGetVerificationPayloadToGetVerificationPayloadResponseBody
+// builds a value of type *GetVerificationPayloadResponseBody from a value of
+// type *highbay.GetVerificationPayload.
+func marshalHighbayGetVerificationPayloadToGetVerificationPayloadResponseBody(v *highbay.GetVerificationPayload) *GetVerificationPayloadResponseBody {
+	res := &GetVerificationPayloadResponseBody{
+		RunID: v.RunID,
+	}
+
+	return res
+}
+
+// marshalHighbayVerificationPreparationToVerificationPreparationResponseBody
+// builds a value of type *VerificationPreparationResponseBody from a value of
+// type *highbay.VerificationPreparation.
+func marshalHighbayVerificationPreparationToVerificationPreparationResponseBody(v *highbay.VerificationPreparation) *VerificationPreparationResponseBody {
+	res := &VerificationPreparationResponseBody{
+		Stage: string(v.Stage),
+	}
+
+	return res
+}
+
+// marshalHighbayVerificationScenariosToVerificationScenariosResponseBody
+// builds a value of type *VerificationScenariosResponseBody from a value of
+// type *highbay.VerificationScenarios.
+func marshalHighbayVerificationScenariosToVerificationScenariosResponseBody(v *highbay.VerificationScenarios) *VerificationScenariosResponseBody {
+	res := &VerificationScenariosResponseBody{
+		Stage:         string(v.Stage),
+		ScenarioTotal: v.ScenarioTotal,
+	}
+
+	return res
+}
+
 // marshalHighbayC4ContainerToC4ContainerResponseBody builds a value of type
 // *C4ContainerResponseBody from a value of type *highbay.C4Container.
 func marshalHighbayC4ContainerToC4ContainerResponseBody(v *highbay.C4Container) *C4ContainerResponseBody {
@@ -21400,6 +21922,7 @@ func marshalHighbayLiveTargetNoneToLiveTargetNoneResponseBody(v *highbay.LiveTar
 func marshalHighbayLiveTargetStartingToLiveTargetStartingResponseBody(v *highbay.LiveTargetStarting) *LiveTargetStartingResponseBody {
 	res := &LiveTargetStartingResponseBody{
 		CandidateCommit: v.CandidateCommit,
+		AppID:           string(v.AppID),
 		Since:           v.Since,
 	}
 
@@ -21414,11 +21937,8 @@ func marshalHighbayRunningLiveTargetToRunningLiveTargetResponseBody(v *highbay.R
 		CandidateCommit: v.CandidateCommit,
 		URL:             v.URL,
 		StartedAt:       v.StartedAt,
+		AppID:           string(v.AppID),
 		Environment:     v.Environment,
-	}
-	if v.TargetID != nil {
-		targetID := string(*v.TargetID)
-		res.TargetID = &targetID
 	}
 	if v.Prompts != nil {
 		res.Prompts = make([]*LivePromptResponseBody, len(v.Prompts))
@@ -21570,6 +22090,7 @@ func marshalHighbayLiveTargetNotConfirmedStoppedToLiveTargetNotConfirmedStoppedR
 func marshalHighbayLiveTargetEndedToLiveTargetEndedResponseBody(v *highbay.LiveTargetEnded) *LiveTargetEndedResponseBody {
 	res := &LiveTargetEndedResponseBody{
 		CandidateCommit: v.CandidateCommit,
+		AppID:           string(v.AppID),
 		StartedAt:       v.StartedAt,
 		EndedAt:         v.EndedAt,
 		Message:         v.Message,
@@ -21584,6 +22105,7 @@ func marshalHighbayLiveTargetEndedToLiveTargetEndedResponseBody(v *highbay.LiveT
 func marshalHighbayLiveTargetStartFailureToLiveTargetStartFailureResponseBody(v *highbay.LiveTargetStartFailure) *LiveTargetStartFailureResponseBody {
 	res := &LiveTargetStartFailureResponseBody{
 		CandidateCommit: v.CandidateCommit,
+		AppID:           string(v.AppID),
 		FailedAt:        v.FailedAt,
 		FailedStep:      v.FailedStep,
 		Message:         v.Message,
@@ -21620,29 +22142,6 @@ func marshalHighbayVerificationRunningToVerificationRunningResponseBody(v *highb
 			u.SetRunningScenarios((*VerificationScenariosResponseBody)(obj))
 			res.Progress = u
 		}
-	}
-
-	return res
-}
-
-// marshalHighbayVerificationPreparationToVerificationPreparationResponseBody
-// builds a value of type *VerificationPreparationResponseBody from a value of
-// type *highbay.VerificationPreparation.
-func marshalHighbayVerificationPreparationToVerificationPreparationResponseBody(v *highbay.VerificationPreparation) *VerificationPreparationResponseBody {
-	res := &VerificationPreparationResponseBody{
-		Stage: string(v.Stage),
-	}
-
-	return res
-}
-
-// marshalHighbayVerificationScenariosToVerificationScenariosResponseBody
-// builds a value of type *VerificationScenariosResponseBody from a value of
-// type *highbay.VerificationScenarios.
-func marshalHighbayVerificationScenariosToVerificationScenariosResponseBody(v *highbay.VerificationScenarios) *VerificationScenariosResponseBody {
-	res := &VerificationScenariosResponseBody{
-		Stage:         string(v.Stage),
-		ScenarioTotal: v.ScenarioTotal,
 	}
 
 	return res
@@ -21969,6 +22468,7 @@ func marshalHighbayStudioDesignDiagnosticToStudioDesignDiagnosticResponseBody(v 
 		File:       v.File,
 		Line:       v.Line,
 		FlowKey:    v.FlowKey,
+		StepKey:    v.StepKey,
 		TargetKey:  v.TargetKey,
 		CommandDir: v.CommandDir,
 		Message:    v.Message,
@@ -22175,7 +22675,6 @@ func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleS
 		Handle:                v.Handle,
 		HasTerminal:           v.HasTerminal,
 		TerminalManaged:       v.TerminalManaged,
-		ManagedTerminalID:     v.ManagedTerminalID,
 		State:                 v.State,
 		StateSince:            v.StateSince,
 		Attention:             v.Attention,
@@ -22190,6 +22689,14 @@ func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleS
 	if v.ReviewDelivery != nil {
 		reviewDelivery := string(*v.ReviewDelivery)
 		res.ReviewDelivery = &reviewDelivery
+	}
+	if v.ManagedTerminalIDs != nil {
+		res.ManagedTerminalIDs = make([]string, len(v.ManagedTerminalIDs))
+		for i, val := range v.ManagedTerminalIDs {
+			res.ManagedTerminalIDs[i] = val
+		}
+	} else {
+		res.ManagedTerminalIDs = []string{}
 	}
 	if v.Choice != nil {
 		res.Choice = marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(v.Choice)
@@ -24946,6 +25453,9 @@ func marshalHighbayVerificationAttemptToVerificationAttemptResponseBody(v *highb
 	if v.StartupFailure != nil {
 		res.StartupFailure = marshalHighbayVerificationStartupFailureToVerificationStartupFailureResponseBody(v.StartupFailure)
 	}
+	if v.GetVerification != nil {
+		res.GetVerification = marshalHighbayGetVerificationPayloadToGetVerificationPayloadResponseBody(v.GetVerification)
+	}
 	if v.Progress.Kind() != "" {
 		var progressValue VerificationProgressResponseBody
 		switch string(v.Progress.Kind()) {
@@ -25934,6 +26444,7 @@ func marshalHighbayReadingSavedRepositoryCheckToReadingSavedRepositoryCheckRespo
 func marshalHighbayTestRepairToTestRepairResponseBody(v *highbay.TestRepair) *TestRepairResponseBody {
 	res := &TestRepairResponseBody{
 		RepairID:      string(v.RepairID),
+		ReopenedFrom:  v.ReopenedFrom,
 		BaseCommit:    string(v.BaseCommit),
 		TargetBranch:  v.TargetBranch,
 		State:         string(v.State),
@@ -26149,6 +26660,23 @@ func marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseB
 	return res
 }
 
+// marshalHighbayDiscardedRepairToDiscardedRepairResponseBody builds a value of
+// type *DiscardedRepairResponseBody from a value of type
+// *highbay.DiscardedRepair.
+func marshalHighbayDiscardedRepairToDiscardedRepairResponseBody(v *highbay.DiscardedRepair) *DiscardedRepairResponseBody {
+	res := &DiscardedRepairResponseBody{
+		ID:            v.ID,
+		RetentionID:   v.RetentionID,
+		Kind:          v.Kind,
+		Folder:        v.Folder,
+		Branch:        v.Branch,
+		CopyAvailable: v.CopyAvailable,
+		ReopenBlocker: v.ReopenBlocker,
+	}
+
+	return res
+}
+
 // marshalHighbayTesterCheckRecoveryToTesterCheckRecoveryResponseBody builds a
 // value of type *TesterCheckRecoveryResponseBody from a value of type
 // *highbay.TesterCheckRecovery.
@@ -26301,6 +26829,7 @@ func marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(v *highb
 func marshalHighbayLegacyCleanupToLegacyCleanupResponseBody(v *highbay.LegacyCleanup) *LegacyCleanupResponseBody {
 	res := &LegacyCleanupResponseBody{
 		CleanupID:     string(v.CleanupID),
+		ReopenedFrom:  v.ReopenedFrom,
 		State:         string(v.State),
 		BaseCommit:    string(v.BaseCommit),
 		WorkerAction:  string(v.WorkerAction),
@@ -26447,12 +26976,9 @@ func marshalHighbayChangeSummaryToChangeSummaryResponseBody(v *highbay.ChangeSum
 		Summary:                v.Summary,
 		Status:                 v.Status,
 		RequestRevision:        v.RequestRevision,
-		VerificationUnreadable: v.VerificationUnreadable,
 		ProposedRevision:       v.ProposedRevision,
 		SavedAt:                v.SavedAt,
-	}
-	if v.LatestVerification != nil {
-		res.LatestVerification = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v.LatestVerification)
+		VerificationUnreadable: v.VerificationUnreadable,
 	}
 	if v.LastMerge != nil {
 		res.LastMerge = marshalHighbayMergedChangeToMergedChangeResponseBody(v.LastMerge)
@@ -26460,43 +26986,8 @@ func marshalHighbayChangeSummaryToChangeSummaryResponseBody(v *highbay.ChangeSum
 	if v.DrawingRefresh != nil {
 		res.DrawingRefresh = marshalHighbayPendingDrawingRefreshToPendingDrawingRefreshResponseBody(v.DrawingRefresh)
 	}
-
-	return res
-}
-
-// marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody
-// builds a value of type *VerificationRunSummaryResponseBody from a value of
-// type *highbay.VerificationRunSummary.
-func marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v *highbay.VerificationRunSummary) *VerificationRunSummaryResponseBody {
-	res := &VerificationRunSummaryResponseBody{
-		RunID:         v.RunID,
-		State:         v.State,
-		InputsCurrent: v.InputsCurrent,
-		AcceptedAt:    v.AcceptedAt,
-	}
-	if v.Progress.Kind() != "" {
-		var progressValue VerificationProgressResponseBody
-		switch string(v.Progress.Kind()) {
-		case "preparing":
-			actual, _ := v.Progress.AsPreparing()
-			var obj *VerificationPreparationResponseBody
-			if actual != nil {
-				obj = marshalHighbayVerificationPreparationToVerificationPreparationResponseBody(actual)
-			}
-			u := progressValue
-			u.SetPreparing((*VerificationPreparationResponseBody)(obj))
-			progressValue = u
-		case "running_scenarios":
-			actual, _ := v.Progress.AsRunningScenarios()
-			var obj *VerificationScenariosResponseBody
-			if actual != nil {
-				obj = marshalHighbayVerificationScenariosToVerificationScenariosResponseBody(actual)
-			}
-			u := progressValue
-			u.SetRunningScenarios((*VerificationScenariosResponseBody)(obj))
-			progressValue = u
-		}
-		res.Progress = &progressValue
+	if v.LatestVerification != nil {
+		res.LatestVerification = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v.LatestVerification)
 	}
 
 	return res
@@ -26993,6 +27484,61 @@ func marshalHighbayUnsubmittedBriefToUnsubmittedBriefResponseBody(v *highbay.Uns
 	return res
 }
 
+// marshalHighbayArchitectBriefToArchitectBriefResponseBody builds a value of
+// type *ArchitectBriefResponseBody from a value of type
+// *highbay.ArchitectBrief.
+func marshalHighbayArchitectBriefToArchitectBriefResponseBody(v *highbay.ArchitectBrief) *ArchitectBriefResponseBody {
+	res := &ArchitectBriefResponseBody{
+		ChangeID: v.ChangeID,
+		Brief:    v.Brief,
+		Revision: v.Revision,
+	}
+	if v.Attachments != nil {
+		res.Attachments = make([]*ArchitectBriefFileResponseBody, len(v.Attachments))
+		for i, val := range v.Attachments {
+			if val == nil {
+				res.Attachments[i] = nil
+				continue
+			}
+			res.Attachments[i] = marshalHighbayArchitectBriefFileToArchitectBriefFileResponseBody(val)
+		}
+	} else {
+		res.Attachments = []*ArchitectBriefFileResponseBody{}
+	}
+	if v.Adoption != nil {
+		res.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(v.Adoption)
+	}
+	if v.NextAction != nil {
+		res.NextAction = marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(v.NextAction)
+	}
+	if v.RepositoryScope != nil {
+		res.RepositoryScope = marshalHighbayRepositoryScopeToRepositoryScopeResponseBody(v.RepositoryScope)
+	}
+	if v.RepositoryDocuments != nil {
+		res.RepositoryDocuments = marshalHighbayRepositoryDocumentWindowToRepositoryDocumentWindowResponseBody(v.RepositoryDocuments)
+	}
+	if v.RepairDrawings != nil {
+		res.RepairDrawings = marshalHighbayRepairDrawingEvidenceToRepairDrawingEvidenceResponseBody(v.RepairDrawings)
+	}
+	if v.Outcomes != nil {
+		res.Outcomes = marshalHighbayBriefOutcomesToBriefOutcomesResponseBody(v.Outcomes)
+	}
+
+	return res
+}
+
+// marshalHighbayArchitectBriefFileToArchitectBriefFileResponseBody builds a
+// value of type *ArchitectBriefFileResponseBody from a value of type
+// *highbay.ArchitectBriefFile.
+func marshalHighbayArchitectBriefFileToArchitectBriefFileResponseBody(v *highbay.ArchitectBriefFile) *ArchitectBriefFileResponseBody {
+	res := &ArchitectBriefFileResponseBody{
+		Name: v.Name,
+		Path: v.Path,
+	}
+
+	return res
+}
+
 // marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody
 // builds a value of type *BriefNextActionOutcomeResponseBody from a value of
 // type *highbay.BriefNextActionOutcome.
@@ -27281,18 +27827,6 @@ func marshalHighbayOutcomesRecheckToOutcomesRecheckResponseBody(v *highbay.Outco
 	return res
 }
 
-// marshalHighbayArchitectBriefFileToArchitectBriefFileResponseBody builds a
-// value of type *ArchitectBriefFileResponseBody from a value of type
-// *highbay.ArchitectBriefFile.
-func marshalHighbayArchitectBriefFileToArchitectBriefFileResponseBody(v *highbay.ArchitectBriefFile) *ArchitectBriefFileResponseBody {
-	res := &ArchitectBriefFileResponseBody{
-		Name: v.Name,
-		Path: v.Path,
-	}
-
-	return res
-}
-
 // marshalHighbayRepositoryScopeToRepositoryScopeResponseBody builds a value of
 // type *RepositoryScopeResponseBody from a value of type
 // *highbay.RepositoryScope.
@@ -27446,18 +27980,25 @@ func marshalHighbayDesignEvidencePageToDesignEvidencePageResponseBody(v *highbay
 	return res
 }
 
-// marshalHighbayDesignEvidenceReferenceToDesignEvidenceReferenceResponseBody
-// builds a value of type *DesignEvidenceReferenceResponseBody from a value of
-// type *highbay.DesignEvidenceReference.
-func marshalHighbayDesignEvidenceReferenceToDesignEvidenceReferenceResponseBody(v *highbay.DesignEvidenceReference) *DesignEvidenceReferenceResponseBody {
-	res := &DesignEvidenceReferenceResponseBody{
-		Kind:         string(v.Kind),
-		Reference:    v.Reference,
-		Key:          v.Key,
-		Scope:        v.Scope,
-		Label:        v.Label,
-		Verification: v.Verification,
-		ExampleCount: v.ExampleCount,
+// marshalHighbayUnopenedBriefToUnopenedBriefResponseBody builds a value of
+// type *UnopenedBriefResponseBody from a value of type *highbay.UnopenedBrief.
+func marshalHighbayUnopenedBriefToUnopenedBriefResponseBody(v *highbay.UnopenedBrief) *UnopenedBriefResponseBody {
+	res := &UnopenedBriefResponseBody{
+		Revision: v.Revision,
+	}
+	if v.GetBrief != nil {
+		res.GetBrief = marshalHighbayGetBriefPayloadToGetBriefPayloadResponseBody(v.GetBrief)
+	}
+
+	return res
+}
+
+// marshalHighbayGetBriefPayloadToGetBriefPayloadResponseBody builds a value of
+// type *GetBriefPayloadResponseBody from a value of type
+// *highbay.GetBriefPayload.
+func marshalHighbayGetBriefPayloadToGetBriefPayloadResponseBody(v *highbay.GetBriefPayload) *GetBriefPayloadResponseBody {
+	res := &GetBriefPayloadResponseBody{
+		ChangeID: v.ChangeID,
 	}
 
 	return res

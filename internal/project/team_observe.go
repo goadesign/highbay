@@ -353,11 +353,12 @@ func (o *teamObservation) observeRole(
 	defer o.mu.RUnlock()
 	terminals := o.workerTerminalsLocked(role)
 	state = &genhighbay.TeamRoleState{
-		Role:       role.Role,
-		Handle:     role.Handle,
-		State:      "unknown",
-		Attention:  "none",
-		Assignment: o.workerAssignment(role),
+		Role:               role.Role,
+		Handle:             role.Handle,
+		State:              "unknown",
+		Attention:          "none",
+		Assignment:         o.workerAssignment(role),
+		ManagedTerminalIDs: []string{},
 	}
 	state.Availability = o.roleAvailability(now, role, shell, func(yield func(hc.Terminal) bool) {
 		for _, terminal := range terminals {
@@ -377,13 +378,26 @@ func (o *teamObservation) observeRole(
 	}
 	assigned := o.currentWorkerTask(role.Role, role.Handle)
 	work.AssignedTarget = genhighbay.BuildTargetID(assigned.TargetID)
-	var live []observedTerminal
+	var live, idle []observedTerminal
 	var since time.Time
 	for _, terminal := range terminals {
-		if terminal.State == hc.StateLive {
+		running := hc.RoleRunning(terminal.Terminal, shell)
+		if !running && terminal.State != hc.StateLive {
+			continue
+		}
+		if running || role.Role == "skeptic" {
 			live = append(live, terminal)
+		} else {
+			idle = append(idle, terminal)
+		}
+		if running && terminal.Labels[labelManaged] == "true" {
+			state.ManagedTerminalIDs = append(state.ManagedTerminalIDs, terminal.Address)
 		}
 	}
+	if len(live) == 0 {
+		live = idle
+	}
+	slices.Sort(state.ManagedTerminalIDs)
 	// Keep the first request associated with its managed session even after
 	// the program stops. Multiple competing live terminals prove no identity.
 	if role.Role == "guide" {
@@ -424,7 +438,6 @@ func (o *teamObservation) observeRole(
 		state.HasTerminal = true
 		state.TerminalManaged = live[0].Labels[labelManaged] == "true"
 		if state.TerminalManaged {
-			state.ManagedTerminalID = &live[0].Address
 			state.Launched = readManagedLaunch(live[0].Labels)
 			state.FirstTurnWithoutTools = state.Availability == "running" && o.needsManagedToolRecovery(role, live[0])
 		}

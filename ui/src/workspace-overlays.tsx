@@ -601,6 +601,7 @@ export function WorkspaceOverlays({
           pendingAction={agentsState.pendingModelAction}
           restartingHandle={agentsState.restartingHandle}
           restartFailure={agentsState.restartFailure?.source === "models" ? agentsState.restartFailure : null}
+          restartModelKept={agentsState.restartModelKept}
           unconfirmedLaunch={agents.unconfirmedLaunch}
           refreshing={agentsState.refreshingOptions}
           working={agentsState.pendingModelAction !== null || agentsState.restartRole}
@@ -612,7 +613,6 @@ export function WorkspaceOverlays({
           onSave={agents.saveModelChoice}
           onPermissions={agents.saveModelPermissions}
           onStart={agents.startModelRole}
-          onCheckLaunch={() => void agents.checkAgentLaunch()}
           onRestart={(role, choice) => void agents.restartTerminal(role, choice)}
           onLimit={agents.setParallelBuilderLimit}
         />

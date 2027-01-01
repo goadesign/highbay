@@ -225,14 +225,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	BeginChangeResultTransport struct {
-		// Server-issued identity to name in propose_change.
-		ChangeID *string `json:"change_id"`
-		// Current setup and next action for a first-use repository.
-		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
-		// Who acts next on this change and the exact step, derived like get_brief's: a
-		// repository setup step, the person's start of this same saved request, or the
-		// Architect's own step.
-		NextAction *BriefNextActionOutcomeTransport `json:"next_action,omitempty"`
+		// The saved request or the call to open it if the read failed.
+		Request *RequestOpening `json:"request"`
 	}
 	// BeginMigrationChangePayloadTransport is the internal JSON transport type for BeginMigrationChangePayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -251,14 +245,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	BeginMigrationChangeResultTransport struct {
-		// Server-issued identity to name in propose_change.
-		ChangeID *string `json:"change_id"`
-		// Current setup and next action for a first-use repository.
-		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
-		// Who acts next on this change and the exact step, derived like get_brief's: a
-		// repository setup step, the person's start of this same saved request, or the
-		// Architect's own step.
-		NextAction *BriefNextActionOutcomeTransport `json:"next_action,omitempty"`
+		// The saved request or the call to open it if the read failed.
+		Request *RequestOpening `json:"request"`
 	}
 	// CheckLegacyCleanupPayloadTransport is the internal JSON transport type for CheckLegacyCleanupPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -713,11 +701,11 @@ type (
 		// Publication warnings that do not prevent using the generated mocks.
 		Warnings []string `json:"warnings"`
 	}
-	// GetBriefPayloadTransport is the internal JSON transport type for GetBriefPayload.
+	// GetBriefPayloadTransport2 is the internal JSON transport type for GetBriefPayload2.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
-	GetBriefPayloadTransport struct {
+	GetBriefPayloadTransport2 struct {
 		// Server-issued change identifier from begin_change, list_changes, or a notice
 		// in the project channel.
 		ChangeID *string `json:"change_id"`
@@ -813,11 +801,11 @@ type (
 		// withdraw_question returns first.
 		Answers []*PersonQuestionAnswerTransport `json:"answers"`
 	}
-	// GetChangePayloadTransport is the internal JSON transport type for GetChangePayload.
+	// GetChangePayloadTransport2 is the internal JSON transport type for GetChangePayload2.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
-	GetChangePayloadTransport struct {
+	GetChangePayloadTransport2 struct {
 		// Change identifier.
 		ChangeID *string `json:"change_id"`
 	}
@@ -826,117 +814,11 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	GetChangeResultTransport struct {
-		// Change identifier.
-		ChangeID *string `json:"change_id"`
-		// Checkpoint status (needs_confirmation or confirmed).
-		Status *string `json:"status"`
-		// The change's complete feature request as this revision states it.
-		Prompt *string `json:"prompt"`
-		// What this revision changes and why, as revise_change recorded it. Absent on
-		// the initial proposal. Confirming or adopting keeps it. It is saved with the
-		// revision but is not part of request_revision, which covers prompt and the
-		// rest of the card's content.
-		RevisionNote *string `json:"revision_note,omitempty"`
-		// Plain-English summary of the proposed change from propose_change or
-		// revise_change. confirm_intent does not rewrite this text; when status is
-		// confirmed, answers records the owner's resolutions for ambiguities.
-		Summary *string `json:"summary"`
-		// Domain questions surfaced at CP1, retained for audit after confirmation.
-		Ambiguities []*AmbiguityQuestionTransport `json:"ambiguities,omitempty"`
-		// Earlier Change Card answers shown beside the Story options that carry them,
-		// in question order.
-		QuestionCarries []*QuestionCarryTransport `json:"question_carries"`
-		// Earlier answers the unconfirmed revision changes or drops. A pending
-		// proposal reports its reviews inside proposed_revision.
-		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
-		// Agreed acceptance examples the unconfirmed revision drops or edits. A
-		// pending proposal reports its reviews inside proposed_revision.
-		EarlierExampleReviews []*EarlierExampleReviewTransport `json:"earlier_example_reviews"`
-		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-		// pending proposal reports its reviews inside proposed_revision.
-		EarlierPreservedReviews []*EarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
-		// Owner-confirmed answers keyed by ambiguity question ID when status is
-		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-		// ambiguity questions). Each answer equals one of its question's declared
-		// options and takes precedence over open phrasing in summary.
-		Answers map[string]string `json:"answers,omitempty"`
-		// Concrete examples mapped to evaluator checks.
-		Examples []*AcceptanceExampleTransport `json:"examples"`
-		// Existing contract invariants preserved by this change.
-		PreservedBehaviors []string `json:"preserved_behaviors"`
-		// Evaluated domain Stories adopted from refresh_story for this Change Card
-		// revision in declaration order; omitted when the card has no Stories.
-		// Included in request_revision.
-		Stories []*StorySummaryTransport `json:"stories,omitempty"`
-		// Earlier design revisions in design order. A proposal names the revisions
-		// used to prepare it. An agreement names the exact earlier agreements it used
-		// and any drafts that were still waiting when it was saved. A waiting draft
-		// supplies no authorized choice. Empty for a standalone change. Highbay checks
-		// the earlier commitments before adding this agreement to a build.
-		BasedOn []*ChangeRevisionTransport `json:"based_on"`
-		// User who confirmed the Change Card.
-		ConfirmedBy *string `json:"confirmed_by,omitempty"`
-		// SHA-256 digest of the canonical versioned Change Card.
-		RequestRevision *string `json:"request_revision"`
-		// Skeptic review state for this revision: pending, running, reviewed,
-		// same_model_family, waived_while_running, or did_not_run.
-		SkepticStatus *string `json:"skeptic_status,omitempty"`
-		// Findings submitted by the Skeptic for this revision or carried forward by
-		// target key.
-		SkepticFindings []*SkepticFindingTransport `json:"skeptic_findings,omitempty"`
-		// Checkpoint 5 approval of this revision, present while suite_commit is still
-		// the tests' commit chosen for this revision and (when a promotion target is
-		// configured) the promotion target's current binary digests still equal
-		// artifacts on this read. It is absent before approve_merge succeeds, whenever
-		// the chosen tests' commit or the staged binary digests have changed since,
-		// and whenever a configured promotion target's staged binaries cannot be
-		// verified (see unverified_approval). It is never hashed into request_revision.
-		Approval *PromotionApprovalTransport `json:"approval,omitempty"`
-		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-		// the chosen tests' commit and promotion settings are configured, but the
-		// staged binaries could not be verified on this read. At most one of approval
-		// or unverified_approval is set. It is never saved to disk or hashed into
-		// request_revision.
-		UnverifiedApproval *UnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-		// The latest landing Highbay recorded for this change, returned by get_change
-		// when available. It may name an earlier request_revision. get_build reports
-		// the open build's own result.
-		LastMerge *MergedChangeTransport `json:"last_merge,omitempty"`
-		// The owner's recorded approval of the exact target and run in last_merge,
-		// returned by get_change when the change has that approval saved. This
-		// describes a past decision and grants no authorization for a new candidate or
-		// promotion.
-		LandedApproval *PromotionApprovalTransport `json:"landed_approval,omitempty"`
-		// Answers the user chose on this revision and has not confirmed, keyed by
-		// ambiguity question ID, that the revision already implements: each is one of
-		// its question's options, and is that question's draft_option when it names
-		// one, so confirm_intent accepts it as it stands. Reported on the change's
-		// latest revision: here while no proposal waits, otherwise on
-		// proposed_revision. send_team_message records them from a revise_answers
-		// context. A revision that keeps the question must still accept the answer,
-		// and carries it over unless it adds other options to the question, which the
-		// user then answers again; on an agreed revision an answer here can equal the
-		// confirmed one, when the user took back a change they had asked for. Never
-		// part of request_revision.
-		DraftAnswers map[string]string `json:"draft_answers,omitempty"`
-		// Answers the user asked the guide to implement on this revision, keyed by
-		// ambiguity question ID, that the revision does not implement yet: the user's
-		// own text, or an option other than the question's draft_option. Reported on
-		// the change's latest revision: here while no proposal waits, otherwise on
-		// proposed_revision. revise_change accepts a new revision only when it keeps
-		// each of these questions with the answer as its draft_option; they then
-		// appear in that revision's draft_answers. Never part of request_revision.
-		PendingAnswers map[string]string `json:"pending_answers,omitempty"`
-		// The revision the guide proposed beside this confirmed revision, while it
-		// waits for the user to adopt or decline it; absent otherwise. This card's own
-		// fields describe the revision in force.
-		ProposedRevision *ProposedRevisionTransport `json:"proposed_revision,omitempty"`
-		// The accepted proposal's waived review. When reported is false, the Skeptic
-		// reads and reports on proposal_revision even if another proposal is waiting.
-		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
-		// The change owner's current Design updates history, available when the user
-		// reads this change with get_change.
-		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
+		// The Change Card, including any waiting proposal.
+		Card *ChangeCardTransport `json:"card"`
+		// For coding agents, the most recently accepted run and whether its inputs are
+		// still current.
+		Verification *ChangeVerificationTransport `json:"verification,omitempty"`
 	}
 	// GetLegacyCleanupAssignmentPayloadTransport is the internal JSON transport type for GetLegacyCleanupAssignmentPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1166,11 +1048,11 @@ type (
 		// ask_person, or withdraw_question returns first.
 		Answers []*PersonQuestionAnswerTransport `json:"answers"`
 	}
-	// GetVerificationPayloadTransport is the internal JSON transport type for GetVerificationPayload.
+	// GetVerificationPayloadTransport2 is the internal JSON transport type for GetVerificationPayload2.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
-	GetVerificationPayloadTransport struct {
+	GetVerificationPayloadTransport2 struct {
 		// Verification run identifier returned by verify_change.
 		RunID *string `json:"run_id"`
 	}
@@ -1435,117 +1317,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ProposeChangeResultTransport struct {
-		// Change identifier.
-		ChangeID *string `json:"change_id"`
-		// Checkpoint status (needs_confirmation or confirmed).
-		Status *string `json:"status"`
-		// The change's complete feature request as this revision states it.
-		Prompt *string `json:"prompt"`
-		// What this revision changes and why, as revise_change recorded it. Absent on
-		// the initial proposal. Confirming or adopting keeps it. It is saved with the
-		// revision but is not part of request_revision, which covers prompt and the
-		// rest of the card's content.
-		RevisionNote *string `json:"revision_note,omitempty"`
-		// Plain-English summary of the proposed change from propose_change or
-		// revise_change. confirm_intent does not rewrite this text; when status is
-		// confirmed, answers records the owner's resolutions for ambiguities.
-		Summary *string `json:"summary"`
-		// Domain questions surfaced at CP1, retained for audit after confirmation.
-		Ambiguities []*AmbiguityQuestionTransport `json:"ambiguities,omitempty"`
-		// Earlier Change Card answers shown beside the Story options that carry them,
-		// in question order.
-		QuestionCarries []*QuestionCarryTransport `json:"question_carries"`
-		// Earlier answers the unconfirmed revision changes or drops. A pending
-		// proposal reports its reviews inside proposed_revision.
-		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
-		// Agreed acceptance examples the unconfirmed revision drops or edits. A
-		// pending proposal reports its reviews inside proposed_revision.
-		EarlierExampleReviews []*EarlierExampleReviewTransport `json:"earlier_example_reviews"`
-		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-		// pending proposal reports its reviews inside proposed_revision.
-		EarlierPreservedReviews []*EarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
-		// Owner-confirmed answers keyed by ambiguity question ID when status is
-		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-		// ambiguity questions). Each answer equals one of its question's declared
-		// options and takes precedence over open phrasing in summary.
-		Answers map[string]string `json:"answers,omitempty"`
-		// Concrete examples mapped to evaluator checks.
-		Examples []*AcceptanceExampleTransport `json:"examples"`
-		// Existing contract invariants preserved by this change.
-		PreservedBehaviors []string `json:"preserved_behaviors"`
-		// Evaluated domain Stories adopted from refresh_story for this Change Card
-		// revision in declaration order; omitted when the card has no Stories.
-		// Included in request_revision.
-		Stories []*StorySummaryTransport `json:"stories,omitempty"`
-		// Earlier design revisions in design order. A proposal names the revisions
-		// used to prepare it. An agreement names the exact earlier agreements it used
-		// and any drafts that were still waiting when it was saved. A waiting draft
-		// supplies no authorized choice. Empty for a standalone change. Highbay checks
-		// the earlier commitments before adding this agreement to a build.
-		BasedOn []*ChangeRevisionTransport `json:"based_on"`
-		// User who confirmed the Change Card.
-		ConfirmedBy *string `json:"confirmed_by,omitempty"`
-		// SHA-256 digest of the canonical versioned Change Card.
-		RequestRevision *string `json:"request_revision"`
-		// Skeptic review state for this revision: pending, running, reviewed,
-		// same_model_family, waived_while_running, or did_not_run.
-		SkepticStatus *string `json:"skeptic_status,omitempty"`
-		// Findings submitted by the Skeptic for this revision or carried forward by
-		// target key.
-		SkepticFindings []*SkepticFindingTransport `json:"skeptic_findings,omitempty"`
-		// Checkpoint 5 approval of this revision, present while suite_commit is still
-		// the tests' commit chosen for this revision and (when a promotion target is
-		// configured) the promotion target's current binary digests still equal
-		// artifacts on this read. It is absent before approve_merge succeeds, whenever
-		// the chosen tests' commit or the staged binary digests have changed since,
-		// and whenever a configured promotion target's staged binaries cannot be
-		// verified (see unverified_approval). It is never hashed into request_revision.
-		Approval *PromotionApprovalTransport `json:"approval,omitempty"`
-		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-		// the chosen tests' commit and promotion settings are configured, but the
-		// staged binaries could not be verified on this read. At most one of approval
-		// or unverified_approval is set. It is never saved to disk or hashed into
-		// request_revision.
-		UnverifiedApproval *UnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-		// The latest landing Highbay recorded for this change, returned by get_change
-		// when available. It may name an earlier request_revision. get_build reports
-		// the open build's own result.
-		LastMerge *MergedChangeTransport `json:"last_merge,omitempty"`
-		// The owner's recorded approval of the exact target and run in last_merge,
-		// returned by get_change when the change has that approval saved. This
-		// describes a past decision and grants no authorization for a new candidate or
-		// promotion.
-		LandedApproval *PromotionApprovalTransport `json:"landed_approval,omitempty"`
-		// Answers the user chose on this revision and has not confirmed, keyed by
-		// ambiguity question ID, that the revision already implements: each is one of
-		// its question's options, and is that question's draft_option when it names
-		// one, so confirm_intent accepts it as it stands. Reported on the change's
-		// latest revision: here while no proposal waits, otherwise on
-		// proposed_revision. send_team_message records them from a revise_answers
-		// context. A revision that keeps the question must still accept the answer,
-		// and carries it over unless it adds other options to the question, which the
-		// user then answers again; on an agreed revision an answer here can equal the
-		// confirmed one, when the user took back a change they had asked for. Never
-		// part of request_revision.
-		DraftAnswers map[string]string `json:"draft_answers,omitempty"`
-		// Answers the user asked the guide to implement on this revision, keyed by
-		// ambiguity question ID, that the revision does not implement yet: the user's
-		// own text, or an option other than the question's draft_option. Reported on
-		// the change's latest revision: here while no proposal waits, otherwise on
-		// proposed_revision. revise_change accepts a new revision only when it keeps
-		// each of these questions with the answer as its draft_option; they then
-		// appear in that revision's draft_answers. Never part of request_revision.
-		PendingAnswers map[string]string `json:"pending_answers,omitempty"`
-		// The revision the guide proposed beside this confirmed revision, while it
-		// waits for the user to adopt or decline it; absent otherwise. This card's own
-		// fields describe the revision in force.
-		ProposedRevision *ProposedRevisionTransport `json:"proposed_revision,omitempty"`
-		// The accepted proposal's waived review. When reported is false, the Skeptic
-		// reads and reports on proposal_revision even if another proposal is waiting.
-		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
-		// The change owner's current Design updates history, available when the user
-		// reads this change with get_change.
-		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
+		// What Highbay could open after saving the proposal.
+		Design *DesignOpening `json:"design"`
 	}
 	// ProposeServiceStartupPayloadTransport is the internal JSON transport type for ProposeServiceStartupPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2014,6 +1787,9 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ReviewVerificationResultTransport struct {
+		// What start_result runs for this run. get_live_target returns the same value
+		// for that app.
+		AppID *LiveAppIDTransport `json:"app_id"`
 		// Immutable Story evidence, independent review evidence and the owner's
 		// current approval observation.
 		Review *VerificationReviewTransport `json:"review"`
@@ -2059,9 +1835,8 @@ type (
 	ReviseChangePayloadTransport struct {
 		// Change identifier.
 		ChangeID *string `json:"change_id"`
-		// request_revision of the latest revision you read: the proposed revision's
-		// when the change shows one waiting (proposed_revision.request_revision),
-		// otherwise the change's own.
+		// Use card.proposed_revision.request_revision when get_change shows a waiting
+		// proposal, otherwise card.request_revision.
 		RequestRevision *string `json:"request_revision"`
 		// The change's complete feature request as it now stands, restated in full
 		// from what the user asked for and the answers they chose: every user-stated
@@ -2097,117 +1872,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ReviseChangeResultTransport struct {
-		// Change identifier.
-		ChangeID *string `json:"change_id"`
-		// Checkpoint status (needs_confirmation or confirmed).
-		Status *string `json:"status"`
-		// The change's complete feature request as this revision states it.
-		Prompt *string `json:"prompt"`
-		// What this revision changes and why, as revise_change recorded it. Absent on
-		// the initial proposal. Confirming or adopting keeps it. It is saved with the
-		// revision but is not part of request_revision, which covers prompt and the
-		// rest of the card's content.
-		RevisionNote *string `json:"revision_note,omitempty"`
-		// Plain-English summary of the proposed change from propose_change or
-		// revise_change. confirm_intent does not rewrite this text; when status is
-		// confirmed, answers records the owner's resolutions for ambiguities.
-		Summary *string `json:"summary"`
-		// Domain questions surfaced at CP1, retained for audit after confirmation.
-		Ambiguities []*AmbiguityQuestionTransport `json:"ambiguities,omitempty"`
-		// Earlier Change Card answers shown beside the Story options that carry them,
-		// in question order.
-		QuestionCarries []*QuestionCarryTransport `json:"question_carries"`
-		// Earlier answers the unconfirmed revision changes or drops. A pending
-		// proposal reports its reviews inside proposed_revision.
-		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
-		// Agreed acceptance examples the unconfirmed revision drops or edits. A
-		// pending proposal reports its reviews inside proposed_revision.
-		EarlierExampleReviews []*EarlierExampleReviewTransport `json:"earlier_example_reviews"`
-		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
-		// pending proposal reports its reviews inside proposed_revision.
-		EarlierPreservedReviews []*EarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
-		// Owner-confirmed answers keyed by ambiguity question ID when status is
-		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
-		// ambiguity questions). Each answer equals one of its question's declared
-		// options and takes precedence over open phrasing in summary.
-		Answers map[string]string `json:"answers,omitempty"`
-		// Concrete examples mapped to evaluator checks.
-		Examples []*AcceptanceExampleTransport `json:"examples"`
-		// Existing contract invariants preserved by this change.
-		PreservedBehaviors []string `json:"preserved_behaviors"`
-		// Evaluated domain Stories adopted from refresh_story for this Change Card
-		// revision in declaration order; omitted when the card has no Stories.
-		// Included in request_revision.
-		Stories []*StorySummaryTransport `json:"stories,omitempty"`
-		// Earlier design revisions in design order. A proposal names the revisions
-		// used to prepare it. An agreement names the exact earlier agreements it used
-		// and any drafts that were still waiting when it was saved. A waiting draft
-		// supplies no authorized choice. Empty for a standalone change. Highbay checks
-		// the earlier commitments before adding this agreement to a build.
-		BasedOn []*ChangeRevisionTransport `json:"based_on"`
-		// User who confirmed the Change Card.
-		ConfirmedBy *string `json:"confirmed_by,omitempty"`
-		// SHA-256 digest of the canonical versioned Change Card.
-		RequestRevision *string `json:"request_revision"`
-		// Skeptic review state for this revision: pending, running, reviewed,
-		// same_model_family, waived_while_running, or did_not_run.
-		SkepticStatus *string `json:"skeptic_status,omitempty"`
-		// Findings submitted by the Skeptic for this revision or carried forward by
-		// target key.
-		SkepticFindings []*SkepticFindingTransport `json:"skeptic_findings,omitempty"`
-		// Checkpoint 5 approval of this revision, present while suite_commit is still
-		// the tests' commit chosen for this revision and (when a promotion target is
-		// configured) the promotion target's current binary digests still equal
-		// artifacts on this read. It is absent before approve_merge succeeds, whenever
-		// the chosen tests' commit or the staged binary digests have changed since,
-		// and whenever a configured promotion target's staged binaries cannot be
-		// verified (see unverified_approval). It is never hashed into request_revision.
-		Approval *PromotionApprovalTransport `json:"approval,omitempty"`
-		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
-		// the chosen tests' commit and promotion settings are configured, but the
-		// staged binaries could not be verified on this read. At most one of approval
-		// or unverified_approval is set. It is never saved to disk or hashed into
-		// request_revision.
-		UnverifiedApproval *UnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-		// The latest landing Highbay recorded for this change, returned by get_change
-		// when available. It may name an earlier request_revision. get_build reports
-		// the open build's own result.
-		LastMerge *MergedChangeTransport `json:"last_merge,omitempty"`
-		// The owner's recorded approval of the exact target and run in last_merge,
-		// returned by get_change when the change has that approval saved. This
-		// describes a past decision and grants no authorization for a new candidate or
-		// promotion.
-		LandedApproval *PromotionApprovalTransport `json:"landed_approval,omitempty"`
-		// Answers the user chose on this revision and has not confirmed, keyed by
-		// ambiguity question ID, that the revision already implements: each is one of
-		// its question's options, and is that question's draft_option when it names
-		// one, so confirm_intent accepts it as it stands. Reported on the change's
-		// latest revision: here while no proposal waits, otherwise on
-		// proposed_revision. send_team_message records them from a revise_answers
-		// context. A revision that keeps the question must still accept the answer,
-		// and carries it over unless it adds other options to the question, which the
-		// user then answers again; on an agreed revision an answer here can equal the
-		// confirmed one, when the user took back a change they had asked for. Never
-		// part of request_revision.
-		DraftAnswers map[string]string `json:"draft_answers,omitempty"`
-		// Answers the user asked the guide to implement on this revision, keyed by
-		// ambiguity question ID, that the revision does not implement yet: the user's
-		// own text, or an option other than the question's draft_option. Reported on
-		// the change's latest revision: here while no proposal waits, otherwise on
-		// proposed_revision. revise_change accepts a new revision only when it keeps
-		// each of these questions with the answer as its draft_option; they then
-		// appear in that revision's draft_answers. Never part of request_revision.
-		PendingAnswers map[string]string `json:"pending_answers,omitempty"`
-		// The revision the guide proposed beside this confirmed revision, while it
-		// waits for the user to adopt or decline it; absent otherwise. This card's own
-		// fields describe the revision in force.
-		ProposedRevision *ProposedRevisionTransport `json:"proposed_revision,omitempty"`
-		// The accepted proposal's waived review. When reported is false, the Skeptic
-		// reads and reports on proposal_revision even if another proposal is waiting.
-		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
-		// The change owner's current Design updates history, available when the user
-		// reads this change with get_change.
-		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
+		// What Highbay could open after saving the proposal.
+		Design *DesignOpening `json:"design"`
 	}
 	// StartLiveTargetPayloadTransport is the internal JSON transport type for StartLiveTargetPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2551,6 +2217,44 @@ type (
 		Name *string `json:"name"`
 		// Absolute path to the saved file.
 		Path *string `json:"path"`
+	}
+	// ArchitectBriefTransport is the internal JSON transport type for ArchitectBriefTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ArchitectBriefTransport struct {
+		// Server-issued identity of the change the person described.
+		ChangeID *string `json:"change_id"`
+		// The person's submitted words.
+		Brief *string `json:"brief"`
+		// The local files submitted with the brief, in attachment order.
+		Attachments []*ArchitectBriefFileTransport `json:"attachments"`
+		// Current repository facts and the permitted next step during first-use
+		// repository setup.
+		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
+		// Who acts next on this brief and the exact step, derived from its pending
+		// corrections and repository setup. Available to the Architect when the brief
+		// has a next step. The Skeptic's read does not return it.
+		NextAction *BriefNextActionOutcomeTransport `json:"next_action,omitempty"`
+		// The repository commit and any service the owner selected for this request.
+		// For a selected plain Go program, name its package_dir as commandPackage in
+		// the service's Model container and name a free implementationPackage for the
+		// new service.
+		RepositoryScope *RepositoryScopeTransport `json:"repository_scope,omitempty"`
+		// Committed Markdown references for the Architect, using the authorized
+		// repository scope when present.
+		RepositoryDocuments *RepositoryDocumentWindowTransport `json:"repository_documents,omitempty"`
+		// For an active separate drawing review, the exact starting gaps, the proposal
+		// to use when continuing the catalog, and the private draft folder for the
+		// Architect.
+		RepairDrawings *RepairDrawingEvidenceTransport `json:"repair_drawings,omitempty"`
+		// The saved design direction, returned to the Architect after they report it.
+		Outcomes *BriefOutcomesTransport `json:"outcomes,omitempty"`
+		// Pass as previous_revision to record_brief_outcomes and as outcomes_revision
+		// to propose_change. It changes whenever the direction or its corrections
+		// change, and whenever the request's repository scope changes, such as a start
+		// on another commit.
+		Revision *int64 `json:"revision"`
 	}
 	// AutoVerifyFailureTransport is the internal JSON transport type for AutoVerifyFailureTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3376,6 +3080,123 @@ type (
 		// each stated in plain domain terms; empty when none apply.
 		PreservedBehaviors []*string `json:"preserved_behaviors"`
 	}
+	// ChangeCardTransport is the internal JSON transport type for ChangeCardTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ChangeCardTransport struct {
+		// Change identifier.
+		ChangeID *string `json:"change_id"`
+		// Checkpoint status (needs_confirmation or confirmed).
+		Status *string `json:"status"`
+		// The change's complete feature request as this revision states it.
+		Prompt *string `json:"prompt"`
+		// What this revision changes and why, as revise_change recorded it. Absent on
+		// the initial proposal. Confirming or adopting keeps it. It is saved with the
+		// revision but is not part of request_revision, which covers prompt and the
+		// rest of the card's content.
+		RevisionNote *string `json:"revision_note,omitempty"`
+		// Plain-English summary of the proposed change from propose_change or
+		// revise_change. confirm_intent does not rewrite this text; when status is
+		// confirmed, answers records the owner's resolutions for ambiguities.
+		Summary *string `json:"summary"`
+		// Domain questions surfaced at CP1, retained for audit after confirmation.
+		Ambiguities []*AmbiguityQuestionTransport `json:"ambiguities,omitempty"`
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarryTransport `json:"question_carries"`
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReviewTransport `json:"earlier_example_reviews"`
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
+		// Owner-confirmed answers keyed by ambiguity question ID when status is
+		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
+		// ambiguity questions). Each answer equals one of its question's declared
+		// options and takes precedence over open phrasing in summary.
+		Answers map[string]string `json:"answers,omitempty"`
+		// Concrete examples mapped to evaluator checks.
+		Examples []*AcceptanceExampleTransport `json:"examples"`
+		// Existing contract invariants preserved by this change.
+		PreservedBehaviors []string `json:"preserved_behaviors"`
+		// Evaluated domain Stories adopted from refresh_story for this Change Card
+		// revision in declaration order; omitted when the card has no Stories.
+		// Included in request_revision.
+		Stories []*StorySummaryTransport `json:"stories,omitempty"`
+		// Earlier design revisions in design order. A proposal names the revisions
+		// used to prepare it. An agreement names the exact earlier agreements it used
+		// and any drafts that were still waiting when it was saved. A waiting draft
+		// supplies no authorized choice. Empty for a standalone change. Highbay checks
+		// the earlier commitments before adding this agreement to a build.
+		BasedOn []*ChangeRevisionTransport `json:"based_on"`
+		// User who confirmed the Change Card.
+		ConfirmedBy *string `json:"confirmed_by,omitempty"`
+		// SHA-256 digest of the canonical versioned Change Card.
+		RequestRevision *string `json:"request_revision"`
+		// Skeptic review state for this revision: pending, running, reviewed,
+		// same_model_family, waived_while_running, or did_not_run.
+		SkepticStatus *string `json:"skeptic_status,omitempty"`
+		// Findings submitted by the Skeptic for this revision or carried forward by
+		// target key.
+		SkepticFindings []*SkepticFindingTransport `json:"skeptic_findings,omitempty"`
+		// Checkpoint 5 approval of this revision, present while suite_commit is still
+		// the tests' commit chosen for this revision and (when a promotion target is
+		// configured) the promotion target's current binary digests still equal
+		// artifacts on this read. It is absent before approve_merge succeeds, whenever
+		// the chosen tests' commit or the staged binary digests have changed since,
+		// and whenever a configured promotion target's staged binaries cannot be
+		// verified (see unverified_approval). It is never hashed into request_revision.
+		Approval *PromotionApprovalTransport `json:"approval,omitempty"`
+		// Saved Checkpoint 5 approval of this revision when suite_commit still matches
+		// the chosen tests' commit and promotion settings are configured, but the
+		// staged binaries could not be verified on this read. At most one of approval
+		// or unverified_approval is set. It is never saved to disk or hashed into
+		// request_revision.
+		UnverifiedApproval *UnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+		// The latest landing Highbay recorded for this change, returned by get_change
+		// when available. It may name an earlier request_revision. get_build reports
+		// the open build's own result.
+		LastMerge *MergedChangeTransport `json:"last_merge,omitempty"`
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApprovalTransport `json:"landed_approval,omitempty"`
+		// Answers the user chose on this revision and has not confirmed, keyed by
+		// ambiguity question ID, that the revision already implements: each is one of
+		// its question's options, and is that question's draft_option when it names
+		// one, so confirm_intent accepts it as it stands. Reported on the change's
+		// latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. send_team_message records them from a revise_answers
+		// context. A revision that keeps the question must still accept the answer,
+		// and carries it over unless it adds other options to the question, which the
+		// user then answers again; on an agreed revision an answer here can equal the
+		// confirmed one, when the user took back a change they had asked for. Never
+		// part of request_revision.
+		DraftAnswers map[string]string `json:"draft_answers,omitempty"`
+		// Answers the user asked the guide to implement on this revision, keyed by
+		// ambiguity question ID, that the revision does not implement yet: the user's
+		// own text, or an option other than the question's draft_option. Reported on
+		// the change's latest revision: here while no proposal waits, otherwise on
+		// proposed_revision. revise_change accepts a new revision only when it keeps
+		// each of these questions with the answer as its draft_option; they then
+		// appear in that revision's draft_answers. Never part of request_revision.
+		PendingAnswers map[string]string `json:"pending_answers,omitempty"`
+		// The revision the guide proposed beside this confirmed revision, while it
+		// waits for the user to adopt or decline it; absent otherwise. This card's own
+		// fields describe the revision in force.
+		ProposedRevision *ProposedRevisionTransport `json:"proposed_revision,omitempty"`
+		// The accepted proposal's waived review. When reported is false, the Skeptic
+		// reads and reports on proposal_revision even if another proposal is waiting.
+		EarlyAgreementReview *EarlyAgreementReviewTransport `json:"early_agreement_review,omitempty"`
+		// The change owner's current Design updates history, available when the user
+		// reads this change with get_change.
+		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
+	}
 	// ChangeRevisionTransport is the internal JSON transport type for ChangeRevisionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3399,14 +3220,6 @@ type (
 		Status *string `json:"status"`
 		// Current request_revision of the Change Card.
 		RequestRevision *string `json:"request_revision"`
-		// The Change Card's most recently accepted verification run; absent when none
-		// was started, and absent while verification_unreadable is true.
-		LatestVerification *VerificationRunSummaryTransport `json:"latest_verification,omitempty"`
-		// True when Highbay cannot read this Change Card's latest verification or its
-		// verification history, so latest_verification is absent. Start verification
-		// again for this change to provide fresh evidence. False when the newest run
-		// reads normally or no run was started.
-		VerificationUnreadable *bool `json:"verification_unreadable"`
 		// The latest landing Highbay recorded for this change, if one exists. It may
 		// name an earlier request_revision. get_build reports the open build's own
 		// result.
@@ -3421,6 +3234,24 @@ type (
 		DrawingRefresh *PendingDrawingRefreshTransport `json:"drawing_refresh,omitempty"`
 		// When the Change Card was last saved. It is not part of request_revision.
 		SavedAt *string `json:"saved_at"`
+		// The latest run, absent if none was started or the latest run could not be
+		// read.
+		LatestVerification *VerificationRunSummaryTransport `json:"latest_verification,omitempty"`
+		// True when Highbay cannot read the verification history or the build records
+		// needed to check the latest run's inputs. An older run cannot replace it.
+		VerificationUnreadable *bool `json:"verification_unreadable"`
+	}
+	// ChangeVerificationTransport is the internal JSON transport type for ChangeVerificationTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ChangeVerificationTransport struct {
+		// The latest run, absent if none was started or the latest run could not be
+		// read.
+		LatestVerification *VerificationRunSummaryTransport `json:"latest_verification,omitempty"`
+		// True when Highbay cannot read the verification history or the build records
+		// needed to check the latest run's inputs. An older run cannot replace it.
+		VerificationUnreadable *bool `json:"verification_unreadable"`
 	}
 	// ChooseServiceTransport is the internal JSON transport type for ChooseServiceTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3741,6 +3572,52 @@ type (
 		// What prevents review and how to restart without losing the current proposal.
 		Reason *string `json:"reason"`
 	}
+	// DesignOverviewTransport is the internal JSON transport type for DesignOverviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignOverviewTransport struct {
+		// Change Card owning the selected revision, when reviewing a saved design.
+		ChangeID *string `json:"change_id,omitempty"`
+		// Exact saved revision to pass to read_design_detail.
+		RequestRevision *string `json:"request_revision,omitempty"`
+		// Assigned review selected by the Skeptic for these evidence reads.
+		ReviewID *ReviewIDTransport `json:"review_id,omitempty"`
+		// Exact repository HEAD to pass to read_design_detail when reviewing the
+		// current design.
+		HeadCommit *RepositoryCommitTransport `json:"head_commit,omitempty"`
+		// Whether this is the repository design, a proposal, or an agreed design.
+		SubjectKind *string `json:"subject_kind"`
+		// Latest system design evaluation state. awaiting_start means Highbay has not
+		// run the repository's committed design because no request is started on this
+		// commit yet: before a project has its own Highbay design, Highbay runs design
+		// code only on a commit the person started a request or a migration on. The
+		// source files and documents are still returned.
+		RefreshState *string `json:"refresh_state"`
+		// Saved Skeptic review state for this revision. Running records that the
+		// Skeptic started for this review. Team availability can change before the
+		// report arrives.
+		SkepticStatus *string `json:"skeptic_status"`
+		// Agreement readiness for proposals that have a current readiness verdict.
+		AgreementState *string `json:"agreement_state,omitempty"`
+		// Comparison baseline used to compute changes: none when viewing
+		// repository_head or an initial greenfield Change Card with no prior baseline;
+		// base_commit when comparing against the Change Card's starting repository
+		// commit; confirmed_revision when comparing a waiting mid-build Proposed
+		// Revision against the agreed revision in force.
+		ComparedWith *string `json:"compared_with"`
+		// Baseline commit when compared_with is base_commit.
+		BaseCommit *RepositoryCommitTransport `json:"base_commit,omitempty"`
+		// Whether the reviewed repository HEAD has a passing verification.
+		HeadVerified *bool `json:"head_verified"`
+		// True when a failed refresh left this previously evaluated design visible.
+		Stale *bool `json:"stale"`
+		// Total available entries in every evidence collection.
+		Sections []*DesignEvidenceCountTransport `json:"sections"`
+		// First review entries, including Flow and Example coverage and affected
+		// design changes.
+		Evidence []*DesignEvidenceReferenceTransport `json:"evidence"`
+	}
 	// DesignSnapshotTransport is the internal JSON transport type for DesignSnapshotTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4034,8 +3911,8 @@ type (
 		Summary *string `json:"summary"`
 		// When Highbay first committed the brief.
 		SubmittedAt *string `json:"submitted_at"`
-		// When the Architect first opened the brief at its current scope. Absent until
-		// that read succeeds.
+		// When the Architect first opened the request at its current scope with no
+		// step waiting on the person.
 		ArchitectReadAt *string `json:"architect_read_at,omitempty"`
 		// Notification state when design was requested after a repository baseline.
 		Delivery *BriefDeliveryTransport `json:"delivery,omitempty"`
@@ -4219,6 +4096,31 @@ type (
 		// Exact text, absence, or the reason no text is shown.
 		Content *FileTextContent `json:"content"`
 	}
+	// GetBriefPayloadTransport is the internal JSON transport type for GetBriefPayloadTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	GetBriefPayloadTransport struct {
+		// Server-issued change identifier from begin_change, list_changes, or a notice
+		// in the project channel.
+		ChangeID *string `json:"change_id"`
+	}
+	// GetChangePayloadTransport is the internal JSON transport type for GetChangePayloadTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	GetChangePayloadTransport struct {
+		// Change identifier.
+		ChangeID *string `json:"change_id"`
+	}
+	// GetVerificationPayloadTransport is the internal JSON transport type for GetVerificationPayloadTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	GetVerificationPayloadTransport struct {
+		// Verification run identifier returned by verify_change.
+		RunID *string `json:"run_id"`
+	}
 	// GoTestPackagesTransport is the internal JSON transport type for GoTestPackagesTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4263,6 +4165,11 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	LegacyCleanupStateTransport string
+	// LiveAppIDTransport is the internal JSON transport type for LiveAppIDTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	LiveAppIDTransport string
 	// LivePromptTransport is the internal JSON transport type for LivePromptTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4300,6 +4207,9 @@ type (
 	LiveTargetEndedTransport struct {
 		// The commit the ended target ran.
 		CandidateCommit *string `json:"candidate_commit"`
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID *LiveAppIDTransport `json:"app_id"`
 		// When that target became ready.
 		StartedAt *string `json:"started_at"`
 		// When the server observed that target ending.
@@ -4330,6 +4240,9 @@ type (
 	LiveTargetStartFailureTransport struct {
 		// The commit that did not start.
 		CandidateCommit *string `json:"candidate_commit"`
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID *LiveAppIDTransport `json:"app_id"`
 		// When the server observed the failure.
 		FailedAt *string `json:"failed_at"`
 		// Which step failed: prepare obtains the candidate, the accepted tests and
@@ -4347,6 +4260,9 @@ type (
 	LiveTargetStartingTransport struct {
 		// The commit being built.
 		CandidateCommit *string `json:"candidate_commit"`
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID *LiveAppIDTransport `json:"app_id"`
 		// When the start began.
 		Since *string `json:"since"`
 	}
@@ -4502,6 +4418,16 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	OpenDecisionTransport struct {
+	}
+	// OpenedDesignTransport is the internal JSON transport type for OpenedDesignTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	OpenedDesignTransport struct {
+		// The Change Card, including any waiting proposal.
+		Card *ChangeCardTransport `json:"card"`
+		// The saved proposal's overview as returned by get_studio_snapshot.
+		Overview *DesignOverviewTransport `json:"overview"`
 	}
 	// OperatorEvaluatorTestsTransport is the internal JSON transport type for OperatorEvaluatorTestsTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5353,9 +5279,9 @@ type (
 		// Per-service loopback origins and discovered prompt registries for
 		// multi-service live targets.
 		Services []*LiveServiceTargetTransport `json:"services,omitempty"`
-		// Exact target selected at start. Absent only when a stored evaluator starts a
-		// confirmed change with no open build.
-		TargetID *BuildTargetIDTransport `json:"target_id,omitempty"`
+		// What it runs. A result whose review_verification returns the same value was
+		// checked with the same commits, tests and service startup.
+		AppID *LiveAppIDTransport `json:"app_id"`
 		// Dependency profile used for this start, when one was recorded.
 		Environment *string `json:"environment,omitempty"`
 		// Model connection supplied when this result started.
@@ -5974,6 +5900,9 @@ type (
 		// Enclosing Story Flow key when the diagnostic belongs to a Flow step or
 		// flow-scoped binding.
 		FlowKey *string `json:"flow_key,omitempty"`
+		// Key of the specific step within the diagnostic's Flow, when the issue
+		// belongs to that step.
+		StepKey *string `json:"step_key,omitempty"`
 		// Referenced element, relationship, service, decision, or @symbol key.
 		TargetKey *string `json:"target_key,omitempty"`
 		// Structured naming failure; present exactly when code is client_package_name.
@@ -6428,6 +6357,36 @@ type (
 	// the public tool type.
 	UnobservedRepositoryCheckTransport struct {
 	}
+	// UnopenedBriefTransport is the internal JSON transport type for UnopenedBriefTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	UnopenedBriefTransport struct {
+		// Revision of the saved request.
+		Revision *int64 `json:"revision"`
+		// Arguments to call get_brief with the saved change_id.
+		GetBrief *GetBriefPayloadTransport `json:"get_brief"`
+	}
+	// UnopenedCardTransport is the internal JSON transport type for UnopenedCardTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	UnopenedCardTransport struct {
+		// The request_revision Highbay saved.
+		RequestRevision *string `json:"request_revision"`
+		// Arguments to call get_change without saving again.
+		GetChange *GetChangePayloadTransport `json:"get_change"`
+	}
+	// UnopenedDesignTransport is the internal JSON transport type for UnopenedDesignTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	UnopenedDesignTransport struct {
+		// The Change Card, including any waiting proposal.
+		Card *ChangeCardTransport `json:"card"`
+		// Arguments to call get_studio_snapshot for the saved proposal's overview.
+		GetStudioSnapshot *ChangeRevisionTransport `json:"get_studio_snapshot"`
+	}
 	// UnreadableWorkspaceChangeTransport is the internal JSON transport type for UnreadableWorkspaceChangeTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -6508,6 +6467,9 @@ type (
 		InputsCurrent *bool `json:"inputs_current"`
 		// When the server accepted the verification run.
 		AcceptedAt *string `json:"accepted_at"`
+		// Arguments to call get_verification for this run. Present only if the run
+		// failed or did not finish and the agent can inspect it.
+		GetVerification *GetVerificationPayloadTransport `json:"get_verification,omitempty"`
 		// The recorded stage of a running verification. The scenario total becomes
 		// known after the suite declares it. In a run summary or attempt, this field
 		// is present exactly when state is running.
@@ -6656,6 +6618,9 @@ type (
 		InputsCurrent *bool `json:"inputs_current"`
 		// When the server accepted the verification run.
 		AcceptedAt *string `json:"accepted_at"`
+		// Arguments to call get_verification for this run. Present only if the run
+		// failed or did not finish and the agent can inspect it.
+		GetVerification *GetVerificationPayloadTransport `json:"get_verification,omitempty"`
 		// The recorded stage of a running verification. The scenario total becomes
 		// known after the suite declares it. In a run summary or attempt, this field
 		// is present exactly when state is running.

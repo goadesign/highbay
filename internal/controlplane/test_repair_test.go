@@ -19,6 +19,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
 	"github.com/goadesign/highbay/internal/importguard"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goahttp "goa.design/goa/v3/http"
@@ -993,6 +994,31 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
 	require.NoError(t, os.Remove(attributes))
 
+	adoptionTestGit(t, repo, "switch", "-c", "newer-tip")
+	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance the project")
+	newerTip := adoptionTestGit(t, repo, "rev-parse", "HEAD")
+	_, err = cp.ApproveTestRepair(user, approval)
+	require.ErrorContains(t, err, "Expected commit "+string(base))
+	require.ErrorContains(t, err, "Found commit "+newerTip)
+	adoptionTestGit(t, repo, "switch", "main")
+
+	_, err = cp.DiscardTestRepair(user, &genhighbay.DiscardTestRepairPayload{RepairID: approval.RepairID})
+	require.NoError(t, err)
+	keptView, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, keptView.DiscardedRepairs, 1)
+	kept := keptView.DiscardedRepairs[0]
+	require.NoError(t, cp.ReopenDiscardedRepair(user, &genhighbay.ReopenDiscardedRepairPayload{ID: kept.ID, RetentionID: kept.RetentionID}))
+	originalCopy := worktree + "-original"
+	require.NoError(t, os.Rename(worktree, originalCopy))
+	require.NoError(t, os.CopyFS(worktree, os.DirFS(originalCopy)))
+	require.NoError(t, checked.checkout(cp.cards.dir).inspect(user))
+	_, err = cp.ApproveTestRepair(user, approval)
+	require.ErrorContains(t, err, "original repair copy")
+	assert.Equal(t, string(base), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	require.NoError(t, os.Rename(worktree, worktree+"-replacement"))
+	require.NoError(t, os.Rename(originalCopy, worktree))
+
 	notes := filepath.Join(repo, "notes.txt")
 	require.NoError(t, os.WriteFile(notes, []byte("untracked project notes"), 0o600))
 	merged, err := cp.ApproveTestRepair(user, approval)
@@ -1115,10 +1141,10 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	changes, err := cp.ListChanges(guide)
 	require.NoError(t, err)
 	require.NotNil(t, changes.MigrationToFrame)
-	migration, err := cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
+	migration, err := testchange.OpenedRequest(cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{
 		ChangeID: changes.MigrationToFrame.ChangeID, StartingCommit: changes.MigrationToFrame.StartingCommit,
 		Brief: "Move the existing service without changing its behavior.",
-	})
+	}))
 	require.NoError(t, err)
 	opened, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: migration.ChangeID})
 	require.NoError(t, err)

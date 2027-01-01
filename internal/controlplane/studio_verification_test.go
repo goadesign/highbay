@@ -302,9 +302,10 @@ var reply string
 	cp.mu.Unlock()
 	require.NoError(t, saveErr)
 
-	// Start the candidate assembled after a later accepted target. The live
-	// observation must carry that target, even though the numbered build kept
-	// its original attempt ID.
+	// Start the candidate assembled after a later accepted target, and then
+	// check it. The run names that target, even though the numbered build kept
+	// its original attempt ID. The Builder's app is the one the check ran, so
+	// the page shows it in the tab of that result.
 	next := saved.Targets[len(saved.Targets)-1]
 	next.ID, err = newStudioAttemptID()
 	require.NoError(t, err)
@@ -334,17 +335,18 @@ var reply string
 	})
 	require.NoError(t, err)
 	observed := readRunning(t, cp)
-	require.NotNil(t, observed.TargetID)
-	assert.Equal(t, genhighbay.BuildTargetID(next.ID), *observed.TargetID)
 	assert.Equal(t, cleanCandidate, observed.CandidateCommit)
 
 	run, err := cp.VerifyBuildTarget(userCtx, &genhighbay.VerifyBuildTargetPayload{TargetID: genhighbay.BuildTargetID(next.ID)})
 	require.NoError(t, err)
-	assert.Equal(t, *observed.TargetID, run.TargetID)
+	assert.Equal(t, genhighbay.BuildTargetID(next.ID), run.TargetID)
 	assert.Equal(t, cleanCandidate, run.CandidateCommit)
 	require.NoError(t, verifyrun.Wait(cp.runsDir, run.RunID))
 	req, _, err := verifyrun.Read(cp.runsDir, run.RunID)
 	require.NoError(t, err)
+	checked, err := verifyrun.AppID(req.Plan)
+	require.NoError(t, err)
+	assert.Equal(t, observed.AppID, genhighbay.LiveAppID(checked))
 	assert.Equal(t, next.ID, req.StoryContext.TargetID)
 	assert.Equal(t, []string{"alpha", "beta"}, req.StoryContext.CheckedServices)
 	assert.Equal(t, map[string]importguard.ServiceLocation{

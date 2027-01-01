@@ -25,6 +25,7 @@ import (
 	genmcp "github.com/goadesign/highbay/gen/mcp_highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goacodegen "goa.design/goa/v3/codegen"
@@ -140,7 +141,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	require.Equal(t, http.StatusCreated, begun.StatusCode)
 	briefBody, err := io.ReadAll(begun.Body)
 	require.NoError(t, err)
-	brief, err := genhighbay.DecodeBegunChange(briefBody)
+	brief, err := testchange.OpenedRequest(genhighbay.DecodeBegunChange(briefBody))
 	require.NoError(t, err)
 	require.NoError(t, begun.Body.Close())
 	payload := &genhighbay.ProposeChangePayload{ChangeID: brief.ChangeID, Analysis: &genhighbay.CP1Analysis{Summary: "Bound refunds", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{}, Examples: []*genhighbay.CP1AnalysisExample{{Scenario: "refund", InputSummary: "refund 10", ExpectedOutcome: "refund 10", VerificationKind: "deterministic"}}, PreservedBehaviors: []string{}}}
@@ -151,7 +152,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	cardRaw, err := io.ReadAll(response.Body)
 	require.NoError(t, err)
 	require.NoError(t, response.Body.Close())
-	card, err := genhighbay.DecodeChangeCard(cardRaw)
+	card, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(cardRaw))
 	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusNeedsConfirmation, card.Status)
 	assert.Nil(t, card.ConfirmedBy)
@@ -259,8 +260,9 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, string(beforeStaleWrites), string(stillProposedRaw), "stale writes preserve the saved proposal")
 	require.NoError(t, unchanged.Body.Close())
-	stillProposed, err := genhighbay.DecodeChangeCard(stillProposedRaw)
+	stillProposedDetail, err := genhighbay.DecodeChangeDetail(stillProposedRaw)
 	require.NoError(t, err)
+	stillProposed := stillProposedDetail.Card
 	assert.Equal(t, card.RequestRevision, stillProposed.RequestRevision)
 	assert.Nil(t, stillProposed.ConfirmedBy, "the previous page did not agree the proposal")
 	accepted := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/changes/confirm", string(confirmRaw), session.Session, true)
@@ -535,8 +537,9 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				require.Nil(t, envelope.Error)
 				require.NotNil(t, envelope.Result)
 				assert.False(t, envelope.Result.IsError != nil && *envelope.Result.IsError)
-				saved, err := genhighbay.DecodeChangeCard(envelope.Result.StructuredContent)
+				savedDetail, err := genhighbay.DecodeChangeDetail(envelope.Result.StructuredContent)
 				require.NoError(t, err)
+				saved := savedDetail.Card
 				assert.Equal(t, confirmed.ChangeID, saved.ChangeID)
 				assert.Equal(t, confirmed.RequestRevision, saved.RequestRevision)
 			}
@@ -734,7 +737,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"dismiss_person_question", http.MethodPost, "/team/questions/q1/dismiss", ""},
 		{"ask_person", http.MethodPost, "/team/questions", `{"question":"Which amount is allowed?","context":""}`},
 		{"withdraw_question", http.MethodPost, "/team/questions/q1/withdraw", `{"reason":"Answered in channel."}`},
-		{"restart_team_role", http.MethodPost, "/team/roles/guide/restart", "{}"},
+		{"restart_team_role", http.MethodPost, "/team/roles/guide/restart", `{"managed_terminal_ids":[]}`},
 		{"start_team_role", http.MethodPost, "/team/roles/guide/start", "{}"},
 		{"set_parallel_builder_limit", http.MethodPut, "/team/parallel-builders", `{"limit":2}`},
 		{"set_team_agent_choice", http.MethodPut, "/team/roles/guide/choice", `{"choice":{"client":"codex","program":"/bin/codex"},"unattended":false}`},
@@ -801,8 +804,8 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"draft_override", "POST", "/sandbox/draft", `{"prompt_id":"refunds.system","new_content":"bounded"}`},
 		{"start_live_target", "POST", "/live-target", fmt.Sprintf(`{"change_id":%q,"candidate_commit":%q}`, card.ChangeID, commit)},
 		{"stop_live_target", "DELETE", "/live-target?candidate_commit=" + commit, ""},
-		{"start_result", "POST", "/live-target/result", fmt.Sprintf(`{"change_id":%q,"candidate_commit":%q,"discard_prompts":[]}`, card.ChangeID, commit)},
-		{"stop_result", "POST", "/live-target/result/stop", fmt.Sprintf(`{"candidate_commit":%q,"discard_prompts":[]}`, commit)},
+		{"start_result", "POST", "/live-target/result", `{"run_id":"run","discard_prompts":[]}`},
+		{"stop_result", "POST", "/live-target/result/stop", fmt.Sprintf(`{"app_id":%q,"discard_prompts":[]}`, strings.Repeat("a", 64))},
 		{"get_live_target", "GET", "/live-target", ""},
 		{"get_model_connection", "GET", "/cp1/model", ""},
 		{"verify_change", "POST", "/changes/change/verifications", fmt.Sprintf(`{"request_revision":%q,"candidate_commit":%q}`, revision, commit)},
@@ -858,6 +861,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"start_test_repair", http.MethodPost, "/workspace/adoption/repairs", fmt.Sprintf(`{"commit":%q}`, commit)},
 		{"approve_test_repair", http.MethodPost, "/workspace/adoption/repairs/" + strings.Repeat("a", 32) + "/approve", fmt.Sprintf(`{"candidate_commit":%q,"check_op_id":"0123456789abcdef0123456789abcdef"}`, commit)},
 		{"discard_test_repair", http.MethodPost, "/workspace/adoption/repairs/" + strings.Repeat("a", 32) + "/discard", ""},
+		{"reopen_discarded_repair", http.MethodPost, "/workspace/discarded-repairs/" + strings.Repeat("a", 32) + "/reopen", `{"retention_id":"0123456789abcdef0123456789abcdef"}`},
 		{"recover_repository_diff", http.MethodPost, "/workspace/adoption/review-diff/recover",
 			fmt.Sprintf(`{"review":{"type":"repair","value":"0123456789abcdef0123456789abcdef"},"candidate_commit":%q,"check_op_id":"0123456789abcdef0123456789abcdef"}`, commit)},
 		{"get_test_repair_diff", http.MethodGet, "/workspace/adoption/repairs/" + strings.Repeat("a", 32) + "/diff", ""},

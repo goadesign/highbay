@@ -1109,9 +1109,12 @@ func (c *ControlPlane) HandOverCardsLock() (*CardsLock, error) {
 // GetChange returns the owner's current card and any waiting proposal, with
 // the last landed revision and its recorded approval when available. That past
 // decision is separate from the current approval checked by currentCard.
-// The owning user also receives Design updates. An unknown or unowned card
+// The owning user also receives Design updates. Agents get the latest
+// verification using the same rule as ListChanges. An unknown or unowned card
 // fails the read. Nothing is saved.
-func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePayload) (*genhighbay.ChangeCard, error) {
+func (c *ControlPlane) GetChange(
+	ctx context.Context, p *genhighbay.GetChangePayload,
+) (*genhighbay.ChangeDetail, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -1119,9 +1122,18 @@ func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePay
 	c.mu.RLock()
 	record, err := c.ownedCardWorkflow(principal.ID, p.ChangeID)
 	var builds projectBuilds
+	var build buildFile
+	var active bool
+	var verificationErr error
 	var staleOverlap string
 	if err == nil {
 		builds, err = c.cards.loadProjectBuilds()
+	}
+	if err == nil && principal.Kind != CallerUser && builds.Current != nil && c.runsDir != "" {
+		build = *builds.Current
+		// Read the build and its history together. Only verification needs to
+		// know whether this build was dropped.
+		active, verificationErr = c.activeBuildFound(build, true)
 	}
 	if err == nil && principal.Kind == CallerUser {
 		var sourceErr error
@@ -1140,10 +1152,13 @@ func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePay
 	}
 	result.LastMerge = builds.mergedAgreements()[p.ChangeID].change(record)
 	result.LandedApproval = record.landedApproval(result.LastMerge)
+	detail := &genhighbay.ChangeDetail{Card: result}
 	if principal.Kind == CallerUser {
 		result.DesignUpdates = record.designUpdateView(staleOverlap)
+	} else {
+		detail.Verification = c.changeVerification(ctx, principal.Kind, record, build, active, verificationErr)
 	}
-	return result, nil
+	return detail, nil
 }
 
 // PreviewArchitecture returns the evaluated architecture saved with the

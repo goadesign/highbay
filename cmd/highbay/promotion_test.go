@@ -257,8 +257,8 @@ func (f *workflowTeamFixture) SaveParallelBuilderLimit(context.Context, int) err
 }
 
 // RestartRole refuses: this fixture runs no agent.
-func (f *workflowTeamFixture) RestartRole(context.Context, *genhighbay.RestartTeamRolePayload) error {
-	return errors.New("the test host runs no agents")
+func (f *workflowTeamFixture) RestartRole(context.Context, *genhighbay.RestartTeamRolePayload) (*genhighbay.RestartTeamRoleResult, error) {
+	return nil, errors.New("the test host runs no agents")
 }
 
 // CreateTerminalTicket refuses: this fixture has no terminals.

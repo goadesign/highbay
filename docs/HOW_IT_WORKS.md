@@ -323,9 +323,10 @@ observed repository class, module path, commit, and any readiness findings:
   page explain that the code changed and the Architect needs to check your plan
   again before design starts); Highbay waits until the Architect confirms or
   updates the scope and outcomes on the new commit before drafting continues.
-  Discarding the repair removes its separate working
-  copy, including any uncommitted or ignored files in it, and keeps the
-  request saved on your current branch.
+  **Discard** stops the agent and keeps its working copy, branch, and any
+  uncommitted or ignored files. Open **Discarded repairs** in **Work** to find
+  the folder or reopen the same attempt. This also applies to **Discard cleanup**.
+  You can still inspect a cleanup you later skipped or merged.
   If a repair check stops during testing, Discover shows the package failures
   Go confirmed and keeps the saved output. Approval stays unavailable until
   both checks finish.
@@ -376,7 +377,7 @@ observed repository class, module path, commit, and any readiness findings:
   migration's branch to continue.
 
 In an attached coding session using `/highbay` or `$highbay`, `begin_change`
-saves your request and returns the current setup state. Finish any baseline
+saves your request and opens it for the Architect. Finish any baseline
 check, boundary review, or service selection in Discover before the Architect
 saves its first proposal. Until the project's first change merges, the
 Architect can plan each request from the committed files but runs no design
@@ -1016,15 +1017,23 @@ Highbay runs one result at a time, so starting another one stops the first. If
 the running app has changed prompt wording, Highbay lists it and asks before you
 stop that app or start another result, because wording that isn't committed is
 lost. Wording marked **may not be in use yet** was sent to the app, but the app
-hasn't confirmed it. Only the current version of an open build can be started.
+hasn't confirmed it.
+
+You can start any result that passed, also one from an earlier version of a
+build or from a build that has ended. For example, run an earlier version again
+to see whether it already had a problem you just found. Highbay starts it with
+the code, tests and approved service startup that its check used, and with the
+model you have chosen now. The tab always says when you look at an earlier
+version, and links the current one. If the result's commit is no longer in your
+repository, the tab says so and the running app stays as it is.
 
 If the app has agents, choose their model when the tab asks for one. A later
 change to the model applies on the next start. An app whose tests run without a
 model starts without that step.
 
-To have a Builder try something for you, describe it in the form on the same
-tab and choose the service whose Builder should do it. Everyone in Project
-channel can read the request.
+To have a Builder try something for you in the current version, describe it in
+the form on the same tab and choose the service whose Builder should do it.
+Everyone in Project channel can read the request.
 
 The Builder can try a prompt draft in the running candidate. Commit the prompt
 change and check again to include it in the verified result.
@@ -1042,7 +1051,8 @@ the requests that affected them. Holdout results appear without scenario names.
 If your project supplies its own service commands, the Tester prepares how to
 start them. Open **Build**, select **Verify**, and review the proposed service
 startup before the first run or when its inputs change. **Try it live** uses the
-same approved startup. A configured external evaluator starts services itself.
+startup that the result's check used. A configured external evaluator starts
+services itself.
 
 If a scenario fails, the Builder uses the evidence to fix the affected
 service. In **Build**, choose **Reply** beside a failed check to address its

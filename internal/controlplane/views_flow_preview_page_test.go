@@ -376,8 +376,7 @@ liveOverview.close();
 inspected.close();
 page.close();
 `)
-	saved, err := cp.GetChange(asCaller(pageOwner, CallerUser), &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
+	saved := mustGetChange(t, cp, asCaller(pageOwner, CallerUser), card.ChangeID)
 	require.NotNil(t, saved.DesignUpdates)
 	require.Len(t, saved.DesignUpdates.Items, 3)
 	require.Equal(t, genhighbay.DesignUpdateStateKindCancelled, saved.DesignUpdates.Items[0].Status.Kind())

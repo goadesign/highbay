@@ -18,6 +18,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/client"
 	"github.com/goadesign/highbay/internal/repoclass"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1406,7 +1407,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	fixture.mu.Unlock()
 
 	// A passing baseline alone cannot accept a proposal begun in an attached session.
-	attached, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Show active incidents."})
+	attached, err := testchange.OpenedRequest(cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Show active incidents."}))
 	require.NoError(t, err)
 	opened, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: attached.ChangeID})
 	require.NoError(t, err)

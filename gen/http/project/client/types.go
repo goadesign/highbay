@@ -749,9 +749,6 @@ type RoleStatusResponseBody struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged *bool `form:"terminal_managed,omitempty" json:"terminal_managed,omitempty" xml:"terminal_managed,omitempty"`
-	// Identity of the role's one observed live terminal when Highbay started it.
-	// The page sends it back to authorize replacing only that terminal.
-	ManagedTerminalID *string `form:"managed_terminal_id,omitempty" json:"managed_terminal_id,omitempty" xml:"managed_terminal_id,omitempty"`
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// UTC time for the current role state when known. Uses the terminal's recorded
@@ -2727,11 +2724,6 @@ func ValidateRoleStatusResponseBody(body *RoleStatusResponseBody) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
-	if body.ManagedTerminalID != nil {
-		if utf8.RuneCountInString(*body.ManagedTerminalID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_id", *body.ManagedTerminalID, utf8.RuneCountInString(*body.ManagedTerminalID), 1, true))
-		}
-	}
 	if body.State != nil {
 		if !(*body.State == "not_started" || *body.State == "ended" || *body.State == "starting" || *body.State == "needs_you" || *body.State == "working" || *body.State == "waiting" || *body.State == "error" || *body.State == "unknown") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
@@ -2829,11 +2821,6 @@ func validateRoleStatusResponseBody(body *RoleStatusResponseBody, path string) (
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
-		}
-	}
-	if body.ManagedTerminalID != nil {
-		if utf8.RuneCountInString(*body.ManagedTerminalID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".managed_terminal_id", *body.ManagedTerminalID, utf8.RuneCountInString(*body.ManagedTerminalID), 1, true))
 		}
 	}
 	if body.State != nil {

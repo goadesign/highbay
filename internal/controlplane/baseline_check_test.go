@@ -15,6 +15,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -180,7 +181,7 @@ exit 1
 
 	toolErr, begunRaw := mcpToolCall(t, server.URL, "guide", "begin_change", `{"brief":"Show open orders"}`)
 	require.Empty(t, toolErr)
-	begun, err := genhighbay.DecodeBegunChange(begunRaw)
+	begun, err := testchange.OpenedRequest(genhighbay.DecodeBegunChange(begunRaw))
 	require.NoError(t, err)
 	toolErr, briefRaw := mcpToolCall(t, server.URL, "guide", "get_brief", fmt.Sprintf(`{"change_id":%q}`, begun.ChangeID))
 	require.Empty(t, toolErr)

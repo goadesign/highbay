@@ -549,8 +549,8 @@ test("while an earlier check waits for its stop to be confirmed, a request whose
   assert.equal(composer().submitVariant, "secondary", "the confirmation card leads the page");
   assert.equal(composer().startNotice, undefined);
   await submit();
-  assert.deepEqual([composer().message, page.controller.requestSendStatus().unsettled],
-    ["Highbay couldn’t accept this request: Try the request again.", false], "a refusal is settled and gives its reason");
+  assert.deepEqual([composer().message, composer().messageTone, page.controller.requestSendStatus().unsettled],
+    ["Highbay couldn’t accept this request: Try the request again.", "error", false], "a refusal has the tone of an error");
   host.request = async (operation, payload) => {
     calls.push({ operation, payload });
     return { ok: false, kind: "server", status: 503, message: "Highbay is unavailable." };
@@ -1489,7 +1489,7 @@ test("dismissed notices are an array of enum values in types and results", () =>
   const overview = {
     version: "version", activity: [], designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [], ready_proposals: [],
     ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [],
-    checkable_merges: [], working_copy_updates: [],
+    checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
   };
   const snapshot = { team: "team", channel: "#team", roles: [], recent_messages: [], saved_choices: {},
     max_parallel_builders: 4, chorus_status: "connected" };
@@ -1882,7 +1882,7 @@ test("Activity keeps the Tester's recovery after acceptance tests are submitted"
   const { selectStageActivity } = module.exports;
   const role = {
     role: "test_writer", handle: "tester", assignment: "active", active_change_id: "change",
-    state: "needs_you", attention: "question", has_terminal: true, terminal_managed: true, availability: "running",
+    state: "needs_you", attention: "question", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const target = {
     target: { id: "build", agreements: [{ change_id: "change" }] },
@@ -1930,7 +1930,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
   const diagnostics = "Server diagnostic.";
   const result = {
     read_submitted_brief: {},
-    get_change: { change_id: change.id, request_revision: change.proposal.revision },
+    get_change: { card: { change_id: change.id, request_revision: change.proposal.revision } },
     get_build: {
       build: {
         state: "started", target_progress: build.target_progress,
@@ -1986,12 +1986,12 @@ test("workspace reads explain known recovery failures and preserve other errors"
   });
   await t.test("design read failure keeps what the requested revision builds on", async () => {
     const basedOn = [{ change_id: "earlier", request_revision: "earlier-1" }];
-    const card = { ...result.get_change, based_on: basedOn };
+    const card = { ...result.get_change.card, based_on: basedOn };
     // Goa encodes an error the service did not name as a fault (500).
     let body = { name: "fault", id: "a1", message: diagnostics, fault: true, temporary: false, timeout: false };
     const failing = async (op) => op === "get_studio_snapshot"
       ? { ok: false, kind: "server", status: body.fault ? 500 : 400, message: diagnostics, body }
-      : { ok: true, result: op === "get_change" ? card : result[op] };
+      : { ok: true, result: op === "get_change" ? { card } : result[op] };
     const designRead = (address, latest) => readSelectedChange(address, latest, null, signal, failing,
       { editingProposal: () => false, observeUpdates: () => {} });
     const current = await designRead(change, { unreadable: [], designing: [] });
@@ -2045,7 +2045,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
       assert.equal(title, "Email a pickup code", name);
       const requested = [];
       const reading = async (op, payload) => {
-        if (op === "get_change") return { ok: true, result: card };
+        if (op === "get_change") return { ok: true, result: { card } };
         if (op !== "get_studio_snapshot") return { ok: true, result: {} };
         requested.push(payload.request_revision);
         return { ok: true, result: { request_revision: payload.request_revision, based_on: [], agreed_predecessors: [] } };
@@ -2095,7 +2095,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const newer = { change_id: "refunds", brief: "Cap refunds", actions: { start: false, plan: false, notice: "none" } };
     const older = { change_id: "refunds", brief: "Cap refunds", actions: { start: false, plan: false, notice: "continue" } };
     const card = { change_id: "refunds", request_revision: "refunds@2", status: "needs_confirmation", based_on: [] };
-    const reading = async (op) => ({ ok: true, result: op === "read_submitted_brief" ? newer : card });
+    const reading = async (op) => ({ ok: true, result: op === "read_submitted_brief" ? newer : { card } });
     const page = { kind: "change", id: "refunds" };
     for (const [name, at, existing, shown] of [
       ["the request page shows the request its reply changed", page, { brief: older }, true],
@@ -2119,7 +2119,7 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const calls = [];
     const reading = async (op, payload) => {
       calls.push([op, payload]);
-      if (op === "get_change") return { ok: true, result: card };
+      if (op === "get_change") return { ok: true, result: { card } };
       if (op === "read_submitted_brief") return { ok: true, result: { change_id: "refunds" } };
       return { ok: true, result: { request_revision: payload.request_revision } };
     };
@@ -2816,7 +2816,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
     brief: sentBrief,
     team: { ...idleTeam, roles: [{
       role: "guide", handle: "guide-1", state: "starting", availability: "running",
-      attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+      attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true,
     }] },
   }));
   assert.match(startingHtml, /<h1 tabindex="-1" data-check-destination="">Your request<\/h1>/);
@@ -2825,7 +2825,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
     brief: sentBrief,
     team: { ...idleTeam, roles: [{
       role: "guide", handle: "guide-1", state: "ended", availability: "stopped",
-      attention: "none", assignment: "nothing_owed", has_terminal: false, terminal_managed: true,
+      attention: "none", assignment: "nothing_owed", has_terminal: false, managed_terminal_ids: [], terminal_managed: true,
     }] },
   }));
   assert.match(stoppedHtml, /<h1 tabindex="-1" data-check-destination="">Your request<\/h1>/);
@@ -2837,7 +2837,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
     brief: { ...sentBrief, actions: { start: false, plan: false, notice: "retry" }, delivery: undefined },
     team: { ...idleTeam, roles: [{
       role: "guide", handle: "guide-1", state: "waiting", availability: "running",
-      attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+      attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true,
     }] },
   }));
   assert.match(waitingHtml, /<h1 tabindex="-1" data-check-destination="">Your request<\/h1>/);
@@ -2911,7 +2911,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
   const earlyRead = { ...sentBrief, architect_read_at: sentBrief.submitted_at, outcomes: earlyDirection };
   const runningArchitect = { ...idleTeam, roles: [{
     role: "guide", handle: "guide-1", state: "waiting", availability: "running",
-    attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+    attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true,
   }] };
   for (const architectReadAt of [earlyRead.architect_read_at, undefined]) {
     const resumeHtml = renderToStaticMarkup(React.createElement(BriefView, {
@@ -3645,7 +3645,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
   const emptyOverview = {
     version: "version", activity: [], designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [],
     ready_proposals: [], ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
-    waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], team: idleTeam,
+    waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [], team: idleTeam,
   };
   for (const inFeatureBrief of [false, true]) {
     for (const [state, verdict, badge, evidence, primary] of [
@@ -3737,7 +3737,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
-      checkable_merges: [], working_copy_updates: [],
+      checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     disconnected: false,
     actionAvailability: "available",
@@ -3802,7 +3802,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
     adoption: {
       state: {
         baseline: { pending: null, error: null },
-        repair: { pending: null, error: null },
+        repair: { pending: null, error: null }, discarded: { pending: null, error: null },
         confirmedRepairKey: null,
         cleanup: { pending: null, error: null },
         confirmedCleanupKey: null,
@@ -3812,6 +3812,8 @@ test("Discover views derive manual actions strictly from server brief.actions an
       },
       checkChangeFor: () => undefined,
       checkNotice: () => null,
+      discardNotice: () => null,
+      focusRepairTarget: noop,
       runBaseline: noop,
       openOutput: noop,
       closeEvidence: noop,
@@ -3821,7 +3823,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
       loadMoreOutput: noop,
       startTestRepair: noop,
       approveTestRepair: noop,
-      discardTestRepair: noop,
+      discardTestRepair: noop, reopenDiscardedRepair: noop,
       setRepairConfirmed: noop,
       startLegacyCleanup: noop,
       skipLegacyCleanup: noop,
@@ -5377,7 +5379,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       state: "working",
       attention: "none",
       assignment: "unread",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
     new AbortController().signal,
@@ -8028,7 +8030,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       preparing_agreements: [],
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
-      checkable_merges: [], working_copy_updates: [],
+      checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
       agreement_summaries: [],
       merged: [],
       waiting: [],
@@ -8289,7 +8291,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       preparing_agreements: [],
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
-      checkable_merges: [], working_copy_updates: [],
+      checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
       agreement_summaries: [],
       merged: [],
       waiting: [],
@@ -9995,7 +9997,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       state: "working",
       attention: "none",
       assignment: "unread",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
     new AbortController().signal,
@@ -11103,7 +11105,7 @@ test("Check again and Validate's next steps follow the current build's latest at
       waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [{ ...refunds, summary: "Cap refunds at $500." }],
-      checkable_merges: [], working_copy_updates: [],
+      checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     };
     const titles = new Map([["chg-refunds\u0000rev-1", "Cap refunds at $500."]]);
     const lists = buildWorkspaceAgreementLists(workspace, titles, false, async () => {}, () => {});
@@ -11121,7 +11123,7 @@ test("Check again and Validate's next steps follow the current build's latest at
       verdictError: null, verdictPending: false, onSelectSetAside: noop, onCheckTargetAgain: noop,
       request: async (op) => { throw new Error(`unexpected request ${op}`); },
       onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-      adoption: { checkNotice: () => null }, agents: { state: { open: false, tab: "channel" } },
+      adoption: { checkNotice: () => null, discardNotice: () => null }, agents: { state: { open: false, tab: "channel" } },
       companion: { state: {}, trialDraftFor: () => ({ serviceKey: "", words: "", modelDraft: null }), setTrialDraft: noop },
     }));
   };
@@ -11211,7 +11213,7 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
     waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
     waiting_agreement_details: { approval_blockers: [] },
     agreement_summaries: [{ ...refunds, summary: "Refunds up to $50 are instant." }],
-    checkable_merges: [], working_copy_updates: [],
+    checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
   };
   const titles = new Map(workspace.agreement_summaries.map((item) => [changeRevisionKey(item), item.summary]));
   const missingAgreementTitle = hasMissingAgreementTitle(workspace, [refunds, cap], titles);
@@ -11258,7 +11260,8 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
     onSelectSetAside: (selection, place) => { selected = selection; selectedPlace = place; },
     request: async (op) => { throw new Error(`unexpected request ${op}`); },
     onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-    adoption: { checkNotice: () => null }, agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
+    adoption: { state: { discarded: { pending: null, error: null } }, checkNotice: () => null, discardNotice: () => null },
+    agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
     ...session,
   })));
 
@@ -11444,7 +11447,8 @@ test("a lost model configuration reply checks the saved connection without confi
   for (const savedModel of ["another-model", payload.model_name]) {
     const calls = [];
     const state = emptyLiveTrial();
-    state.trialDraftCommit = "checked-commit";
+    const result = { run_id: "checked-run", app_id: "checked-app" };
+    state.trialDraftResult = result.app_id;
     const draft = { kind: "direct", provider: payload.provider, model: payload.model_name };
     state.trialDraft.modelDraft = draft;
 
@@ -11459,7 +11463,7 @@ test("a lost model configuration reply checks the saved connection without confi
       render: () => {},
     });
     const matches = savedModel === payload.model_name;
-    assert.equal(await actions.updateLiveTrial("checked-commit", "configure_model", payload, "Model saved."), matches);
+    assert.equal(await actions.updateLiveTrial(result, "configure_model", payload, "Model saved."), matches);
     assert.deepEqual(calls, ["configure_model", "get_model_connection"]);
     assert.equal(state.trialModel.connection.model_name, savedModel);
     assert.equal(state.trialDraft.modelDraft, matches ? null : draft);
@@ -12826,7 +12830,7 @@ test("live check contact transitions update Activity once without heartbeat chur
       observer.disconnect();
 
       // Stale check updates collapsed bar (without clipped detail), status region, badge, and tone without demoting rank.
-      const guide = { role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "active", has_terminal: false, terminal_managed: true, availability: "running" };
+      const guide = { role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "active", has_terminal: false, managed_terminal_ids: [], terminal_managed: true, availability: "running" };
       const teamWithGuide = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [guide], recent_messages: [] };
       const mixedWs = wsFor([{ subject: { type: "project", value: {} }, work: [...depWork[0].work, agentActivityFixture("guide-1", "working")] }], { team: teamWithGuide });
       await React.act(async () => { confirmServerContact(mixedWs, "v1"); });
@@ -13152,7 +13156,7 @@ test("silent dismissal calls dismiss_person_question without posting to Chorus a
   const target = "#team";
   const role = {
     role: "builder", handle: "builder-1", state: "waiting", attention: "none",
-    assignment: "no_work", has_terminal: true, terminal_managed: true, availability: "running",
+    assignment: "no_work", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const first = {
     id: target + ":1", seq: 1, target, sender: "highbay-1", sender_role: "service",
@@ -13497,7 +13501,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
       state: "working",
       attention: "none",
       assignment: "read",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
     {
@@ -13506,7 +13510,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
       state: "waiting",
       attention: "none",
       assignment: "read",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
   ];
@@ -13645,7 +13649,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
       state: "waiting",
       attention: "none",
       assignment: "read",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
   ];
@@ -13714,7 +13718,8 @@ test("repository writes stay pending until the workspace read settles", async ()
         closeReference: () => {},
         getAdoption: () => undefined,
         getCheckedReviews: () => ({
-          repair: { repair_id: "repair", candidate: { commit: "candidate", candidate_check: { op_id: "new-check" } } },
+          repair: { repair_id: "repair", reason: { type: "failed_baseline" },
+            candidate: { commit: "candidate", candidate_check: { op_id: "new-check" } } },
           cleanup: { cleanup_id: "cleanup", candidate: { commit: "candidate", module_check: { op_id: "new-check" } } },
         }),
         request: async () => {
@@ -13734,7 +13739,11 @@ test("repository writes stay pending until the workspace read settles", async ()
       assert.equal(first, "reading", `${action} must refresh after ${result.kind ?? "acceptance"}`);
       const acceptedDiscard = result.ok && (action === "discardTestRepair" || action === "discardLegacyCleanup");
       assert.deepEqual(discards, acceptedDiscard ? [result.result] : [], `${action}: effects, navigated ${navigates}`);
-      assert.equal(announced.length, result.ok && !navigates ? 1 : 0, `${action}: announcement, navigated ${navigates}`);
+      assert.equal(announced.length, result.ok && !acceptedDiscard && !navigates ? 1 : 0, `${action}: announcement, navigated ${navigates}`);
+      if (acceptedDiscard) {
+        const kind = action === "discardTestRepair" ? "repair" : "cleanup";
+        assert.equal(controller.discardNotice(kind)?.error, navigates ? undefined : false);
+      }
       const duplicate = controller[action](...args);
       assert.equal(writes, 1, `${action} is still disabled while reading after ${result.kind ?? "acceptance"}`);
       read.resolve(result.ok);
@@ -13759,6 +13768,36 @@ test("repository writes stay pending until the workspace read settles", async ()
   assert.equal(workspaceAfterDiscard(workspace, discardedCleanup).migration.cleanup, discardedCleanup);
   assert.equal(workspaceAfterDiscard(workspace, { ...discardedRepair, repair_id: "earlier" }), workspace);
   assert.equal(workspaceAfterDiscard(workspace, { ...discardedCleanup, cleanup_id: "earlier" }), workspace);
+
+  const kept = { id: "cleanup", kind: "legacy_cleanup", retention_id: "retained" };
+  const landed = [];
+  let response = { ...workspace, discarded_repairs: [kept] };
+  let readOutcome = true;
+  let readsForReopen = 0;
+  const lostReply = createAdoptionController({
+    getCheckedReviews: () => ({ repair: undefined, cleanup }),
+    canAct: () => true, visit: () => 0, render() {},
+    request: async () => lost, rereadAfterAction: async () => { readsForReopen++; return readOutcome; },
+    repositoryWork: { workspace: () => response, navigate: (target) => landed.push(target) },
+  });
+  await lostReply.discardLegacyCleanup("cleanup");
+  assert.equal(lostReply.discardNotice("cleanup").error, false, "a visible retained row proves the discard");
+  await lostReply.reopenDiscardedRepair(kept);
+  assert.equal(lostReply.state.discarded.error.retentionID, kept.retention_id);
+  assert.equal(lostReply.state.discarded.error.unconfirmed, true, "a retained row cannot prove reopen");
+  readOutcome = false;
+  const check = lostReply.checkReopenedRepair(kept);
+  assert.equal(lostReply.state.discarded.pending, kept.retention_id);
+  await Promise.all([check, lostReply.checkReopenedRepair(kept)]);
+  assert.equal(readsForReopen, 3, "a pending Check again reads once");
+  assert.equal(lostReply.state.discarded.pending, null);
+  assert.match(lostReply.state.discarded.error.message, /couldn’t check whether this copy reopened/);
+  readOutcome = true;
+  response = { ...workspace, discarded_repairs: [], migration: { cleanup: { ...cleanup, reopened_from: kept.retention_id } } };
+  await lostReply.checkReopenedRepair(kept);
+  assert.equal(landed.length, 1);
+  assert.equal(landed[0].kind, "project");
+  assert.equal(lostReply.state.discarded.error, null, "the exact reopened attempt settles the lost reply");
 
   // A late request and a late read each belong to the old browser session.
   for (const resetDuringRead of [false, true]) {
@@ -14508,7 +14547,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
       state: "working",
       attention: "none",
       assignment: "read",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
     changes: [],
@@ -14536,7 +14575,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
       state: "ended",
       attention: "none",
       assignment: "read",
-      has_terminal: false,
+      has_terminal: false, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
     },
     changes: [],
@@ -15403,7 +15442,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     state: "working",
     attention: "none",
     assignment: "active",
-    has_terminal: true,
+    has_terminal: true, managed_terminal_ids: [],
     terminal_managed: true, availability: "running",
     channel_read_seq: 4,
     progress: {
@@ -15437,7 +15476,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // 2. The read position confirms delivery. Live project work is a separate fact.
   const working = conv.messageDeliveryStatus([userMsg1, userMsg2], [{
-    ...baseRole, channel_read_seq: 6, has_terminal: false, terminal_managed: false, availability: "connected",
+    ...baseRole, channel_read_seq: 6, has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "connected",
   }], "#team");
   assert.equal(working?.phase, "working");
   assert.equal(working?.readByAgent, true);
@@ -15458,7 +15497,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const guidePermissionAttention = new Map([[baseRole.handle, "permission"]]);
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "starting", channel_read_seq: 4 }], "#team")?.phase, "waking");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{
-    ...baseRole, availability: "unknown", state: "starting", has_terminal: false, channel_read_seq: 4,
+    ...baseRole, availability: "unknown", state: "starting", has_terminal: false, managed_terminal_ids: [], channel_read_seq: 4,
   }], "#team")?.phase, "waking", "a confirmed launch can precede the terminal observation");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "waiting", channel_read_seq: 4 }], "#team")?.phase, "unread");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "permission", channel_read_seq: 4 }], "#team", guidePermissionAttention)?.phase, "blocked");
@@ -15494,7 +15533,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // names even when that message is outside the loaded page.
   const builderRole = {
     role: "builder", handle: "builder-1", service_key: "orders", state: "working", assignment: "active",
-    has_terminal: true, terminal_managed: true, availability: "running", attention: "none", channel_read_seq: 2,
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running", attention: "none", channel_read_seq: 2,
   };
   const replyToBuilder = { ...userMsg1, text: "Thanks, go ahead.", mentions: [], reply_to: 3,
     recipient: { type: "one", value: "builder-1" } };
@@ -15516,7 +15555,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const blockedBuilder = {
     role: "builder", handle: "builder-2", service_key: "billing",
     state: "needs_you", attention: "permission", assignment: "active",
-    has_terminal: true, terminal_managed: true, availability: "running", activity: "Waiting for tool approval",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running", activity: "Waiting for tool approval",
   };
   const blockedBuilderAttention = new Map([[blockedBuilder.handle, "permission"]]);
   const { WorkspaceActivity, WorkspaceReloadContext } = bundleModule({ contents: [
@@ -15525,7 +15564,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   ].join("\n") });
   const idleActivity = { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null };
   const stoppedArchitect = {
-    ...baseRole, state: "ended", availability: "stopped", has_terminal: false,
+    ...baseRole, state: "ended", availability: "stopped", has_terminal: false, managed_terminal_ids: [],
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
   };
   const stoppedActivity = {
@@ -15837,7 +15876,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const { ArchitectWork, ArchitectWorkSummary } = bundleModule("src/features/brief/architect-work.tsx");
   const guideRole = {
     role: "guide", handle: "guide-1", state: "unknown", assignment: "no_work", attention: "none",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const guideState = { type: "reported", value: { last_report: {
     headline: "Reviewing delivery options", reported_at: "2026-12-15T18:50:50Z", subject: { type: "request", value: "refunds" },
@@ -15990,7 +16029,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const offlineBuilder = {
     role: "builder", handle: "builder-intake", service_key: "intake",
     state: "ended", attention: "none", assignment: "unread",
-    has_terminal: false, terminal_managed: false, availability: "stopped", channel_read_seq: 5,
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped", channel_read_seq: 5,
   };
   const newerBuilderMsg = {
     id: "#team:27", seq: 27, target: "#team", sender: "you", sender_role: "you", recipient: { type: "one", value: "builder-intake" },
@@ -16092,8 +16131,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         team: "demo-team", channel: "#demo", chorus_status: "connected", max_parallel_builders: 2,
         saved_choices: {}, dismissed_notices: [], recent_messages: [],
         roles: [
-          { role: "builder", handle: "builder-1", service_key: "alpha", state: "working", attention: "none", assignment: "active", has_terminal: true, terminal_managed: true, availability: "running" },
-          { role: "builder", handle: "builder-2", service_key: "beta", state: "not_started", attention: "none", assignment: "unread", has_terminal: false, terminal_managed: true, availability: "stopped" },
+          { role: "builder", handle: "builder-1", service_key: "alpha", state: "working", attention: "none", assignment: "active", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
+          { role: "builder", handle: "builder-2", service_key: "beta", state: "not_started", attention: "none", assignment: "unread", has_terminal: false, managed_terminal_ids: [], terminal_managed: true, availability: "stopped" },
         ],
       },
       designing: [], merged: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
@@ -16131,7 +16170,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   const stoppedBuilderRole = {
     ...overlayProps.workspace.team.roles[0],
-    has_terminal: false, terminal_managed: false, availability: "stopped", state: "ended", assignment: "unread",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped", state: "ended", assignment: "unread",
   };
   const stoppedTerminalMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
     ...overlayProps,
@@ -16177,7 +16216,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // Errored Architect names the error beside Restart rather than "no terminal yet".
   const erroredGuideRole = {
     role: "guide", handle: "guide-1", state: "error", attention: "error", assignment: "nothing_owed",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   agents.state.terminal = erroredGuideRole;
   const erroredGuideMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
@@ -16208,7 +16247,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // An unassigned Skeptic explains that it starts for proposal review, not a build.
   const idleSkepticRole = {
     role: "skeptic", handle: "skeptic-1", state: "ended", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   agents.state.terminal = idleSkepticRole;
   const idleSkepticMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
@@ -16347,6 +16386,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const stageMod = bundleModule("src/workspace-stage-body.tsx");
   const sentTrialCalls = [];
   const trialCommit = "a".repeat(40);
+  const trialApp = "1".repeat(64);
   const stageProps = {
     projectName: "Demo",
     address: { kind: "verdict", id: "chg-1", runID: "run-1", tab: "try" },
@@ -16357,14 +16397,14 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         team: "demo-team", channel: "#demo", chorus_status: "connected", max_parallel_builders: 2,
         saved_choices: {}, dismissed_notices: [], recent_messages: [],
         roles: [
-          { role: "builder", handle: "builder-1", service_key: "alpha", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running" },
-          { role: "builder", handle: "builder-2", service_key: "beta", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running" },
+          { role: "builder", handle: "builder-1", service_key: "alpha", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
+          { role: "builder", handle: "builder-2", service_key: "beta", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
         ],
       },
       designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [],
       ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
-      agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+      agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     disconnected: false,
     actionAvailability: "available",
@@ -16399,6 +16439,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         accepted_at: "2026-12-09T19:00:00Z",
         candidate_commit: trialCommit,
         suite_commit: "b".repeat(40),
+        app_id: trialApp,
         inputs_current: true,
         test_source: { source: "evaluator" },
         state: {
@@ -16454,8 +16495,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     agents: { state: { open: false, tab: "channel" }, openChannel: () => {} },
     companion: {
       state: {
-        trialCommit,
-        trialLive: { live_target: { state: "running", candidate_commit: trialCommit, url: "http://127.0.0.1:8101", started_at: "2026-12-09T19:00:00Z", prompts: [], services: [] } },
+        trialResult: trialApp,
+        trialLive: { live_target: { state: "running", candidate_commit: trialCommit, app_id: trialApp, url: "http://127.0.0.1:8101", started_at: "2026-12-09T19:00:00Z", prompts: [], services: [] } },
         trialModel: undefined,
         trialReadError: undefined,
         trialActionError: undefined,
@@ -16472,7 +16513,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       },
       trialDraftFor: () => ({ serviceKey: "", words: "", modelDraft: null }),
       setTrialDraft: () => {},
-      updateLiveTrial: async (commit, op, payload) => { sentTrialCalls.push({ commit, op, payload }); return true; },
+      updateLiveTrial: async (result, op, payload) => { sentTrialCalls.push({ result, op, payload }); return true; },
     },
     onNavigate: () => {},
     onRefresh: () => {},
@@ -16484,7 +16525,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "Validate Try it live passes inline liveTrial controller");
   await verdictEl.props.liveTrial.onAsk("Please inspect beta timeout", "beta");
   assert.equal(sentTrialCalls.length, 1);
-  assert.equal(sentTrialCalls[0].commit, trialCommit);
+  assert.equal(sentTrialCalls[0].result.candidate_commit, trialCommit);
   assert.equal(sentTrialCalls[0].op, "send_team_message");
   assert.equal("service_key" in sentTrialCalls[0].payload, false,
     "B2: inline LiveTrialPanel must not duplicate top-level service_key alongside live_target context");
@@ -16492,41 +16533,70 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "B2: live_target context carries the selected second Builder service");
 
   // The tab answers and closes the question its dialog shows, even after a newer
-  // one opened. It starts only the commit that the open build assembled last.
-  const trialTab = (trialQuestion, assembled_commit) => {
+  // one opened. It starts its own result, and says when that isn't the newest.
+  const trialTab = (trialState, build, inputsCurrent = true) => {
     const calls = [];
     const call = (name) => (...args) => void calls.push([name, ...args]);
     const companion = {
-      ...stageProps.companion, state: { ...stageProps.companion.state, trialQuestion },
-      answerTrialQuestion: call("answer"), closeTrialQuestion: call("close"), startLiveTrial: call("start"),
+      ...stageProps.companion, state: { ...stageProps.companion.state, ...trialState },
+      answerTrialQuestion: call("answer"), closeTrialQuestion: call("close"), startLiveTrial: call("start"), stopLiveTrial: call("stop"),
     };
-    const workspace = { ...stageProps.workspace, open_build: {
+    const workspace = { ...stageProps.workspace, open_build: build && {
       change_id: "chg-1", request_revision: "rev-1", started_at: "2026-12-09T18:00:00Z", total_slices: 1, checked_slices: 1,
       target_progress: {
-        target: { id: "tgt-1", agreements: stageProps.verdict.result.agreements }, paused: false, phase: "implementing",
-        setup: { progress: { state: "ready" } }, worker_blockers: [], assembled_commit, verification: {},
+        target: { id: build.target, agreements: stageProps.verdict.result.agreements }, paused: false, phase: "implementing",
+        setup: { progress: { state: "ready" } }, worker_blockers: [], assembled_commit: build.assembled,
       },
     } };
-    const verdict = { ...stageProps.verdict, history: { ...stageProps.verdict.history, current_target_id: "tgt-1" } };
-    const { liveTrial } = stageMod.WorkspaceStageBody({ ...stageProps, companion, workspace, verdict }).props;
+    const history = { ...stageProps.verdict.history, current_target_id: build?.another ? undefined : build?.target };
+    const result = { ...stageProps.verdict.result, inputs_current: inputsCurrent };
+    const { liveTrial } = stageMod.WorkspaceStageBody({
+      ...stageProps, companion, workspace, verdict: { ...stageProps.verdict, result, history }, buildVerdict: build?.result,
+    }).props;
     return { calls, companion, liveTrial };
   };
-  const shownQuestion = { action: "stop", commit: trialCommit, changed: false, prompts: [] };
-  const current = trialTab(shownQuestion, trialCommit);
-  current.companion.state.trialQuestion = { ...shownQuestion, changed: true };
-  current.liveTrial.onAnswer();
-  current.liveTrial.onCloseQuestion();
-  current.liveTrial.onStart();
-  assert.deepEqual(current.calls.map(([name]) => name), ["answer", "close", "start"]);
-  assert.ok(current.calls[0][1] === shownQuestion && current.calls[1][1] === shownQuestion,
+  const shownQuestion = { action: "stop", result: { run_id: "run-1", app_id: trialApp }, changed: false, prompts: [] };
+  const newest = trialTab({ trialQuestion: shownQuestion }, { target: "tgt-1", assembled: trialCommit });
+  newest.companion.state.trialQuestion = { ...shownQuestion, changed: true };
+  newest.liveTrial.onAnswer();
+  newest.liveTrial.onCloseQuestion();
+  assert.deepEqual(newest.calls.map(([name]) => name), ["answer", "close"]);
+  assert.ok(newest.calls[0][1] === shownQuestion && newest.calls[1][1] === shownQuestion,
     "a button of the dialog on screen acts on the question that replaced it");
-  assert.equal(current.liveTrial.cannotStart, undefined);
-  for (const [name, assembled] of [["newer code", "d".repeat(40)], ["code not assembled yet", undefined]]) {
-    const outdated = trialTab(undefined, assembled);
-    outdated.liveTrial.onStart();
-    assert.deepEqual([name, outdated.calls], [name, []]);
-    assert.ok(outdated.liveTrial.cannotStart?.reason.includes("earlier version of the build"), name);
+  const newerCode = "d".repeat(40);
+  const nextResult = { kind: "verdict", id: "chg-1", runID: "run-2" };
+  for (const [name, build, version, label, inputsCurrent] of [
+    ["the newest version", { target: "tgt-1", assembled: trialCommit }, undefined, undefined],
+    ["newer code", { target: "tgt-1", assembled: newerCode }, "earlier", "Open build"],
+    ["newer code with its own result", { target: "tgt-1", assembled: newerCode, result: nextResult },
+      "earlier", "Open current result"],
+    ["the same code checked again", { target: "tgt-1", assembled: trialCommit, result: nextResult }, undefined, undefined],
+    ["the same code checked with a new startup", { target: "tgt-1", assembled: trialCommit, result: nextResult },
+      "earlier", "Open current result", false],
+    ["code not assembled yet", { target: "tgt-1" }, "earlier", "Open build"],
+    ["newer tests on the same code", { target: "tgt-2", assembled: trialCommit }, "earlier", "Open build"],
+    ["a build that ended", undefined, "ended", undefined],
+    ["a build that ended before another one opened", { target: "tgt-9", assembled: newerCode, another: true }, "ended", undefined],
+  ]) {
+    const { calls, liveTrial } = trialTab({}, build, inputsCurrent);
+    assert.deepEqual([name, liveTrial.version, liveTrial.newest?.label], [name, version, label]);
+    liveTrial.onStart();
+    liveTrial.onStop();
+    assert.deepEqual([name, calls.map(([press, result]) => [press, result.run_id, result.app_id])],
+      [name, [["start", "run-1", trialApp], ["stop", "run-1", trialApp]]]);
   }
+  // What belongs to another app of the same code never shows in this tab.
+  const other = { run_id: "run-2", app_id: "2".repeat(64) };
+  for (const held of [other, shownQuestion.result]) for (const [name, trialState] of [
+    ["live", { trialResult: held.app_id }],
+    ["question", { trialQuestion: { ...shownQuestion, result: held } }],
+    ["start", { trialStart: { result: held.app_id, observed: "", state: "sending" } }],
+  ]) {
+    assert.deepEqual([name, held.run_id, trialTab(trialState, undefined).liveTrial[name] !== undefined], [name, held.run_id, held !== other]);
+  }
+  assert.equal(trialTab({ trialMessageUnconfirmed: trialApp }, undefined).liveTrial.messageUnconfirmed, true);
+  assert.equal(trialTab({ trialMessageUnconfirmed: other.app_id }, undefined).liveTrial.messageUnconfirmed, false,
+    "a lost Ask Builder reply for another startup of the same code is specific to that app");
 
   await t.test("Activity reads the channel transcript and keeps the exact parent and words of an unsent reply", async () => {
     const storage = new Map();
@@ -17310,8 +17380,8 @@ test("Build Activity reads and replies to the exact Architect question across tw
   const storage = new Map();
   const { WorkspaceActivity } = bundleChannelModule("src/workspace-activity.tsx", storage);
   const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", storage);
-  const architect = { handle: "guide-1", role: "guide", has_terminal: true, availability: "running" };
-  const builder = { handle: "builder-1", role: "builder", service_key: "billing", has_terminal: true };
+  const architect = { handle: "guide-1", role: "guide", has_terminal: true, managed_terminal_ids: [], availability: "running" };
+  const builder = { handle: "builder-1", role: "builder", service_key: "billing", has_terminal: true, managed_terminal_ids: [] };
   const team = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [architect, builder], recent_messages: [] };
   const orders = { type: "change", value: "orders" };
   const returns = { type: "change", value: "returns" };
@@ -17545,7 +17615,7 @@ test("Activity focuses a reply receipt when it renders without taking focus from
   try {
     const { WorkspaceActivity } = bundleChannelModule("src/workspace-activity.tsx", new Map(), runtime);
     const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), runtime);
-    const architect = { handle: "guide-1", role: "guide", has_terminal: false, availability: "stopped" };
+    const architect = { handle: "guide-1", role: "guide", has_terminal: false, managed_terminal_ids: [], availability: "stopped" };
     const team = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [architect], recent_messages: [] };
     const question = {
       question_id: "q-one", handle: architect.handle, role: architect.role,
@@ -21952,7 +22022,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     roles: [{
       role: "guide",
       handle: "guide-1",
-      has_terminal: true,
+      has_terminal: true, managed_terminal_ids: [],
       terminal_managed: true, availability: "running",
       state: "waiting",
       attention: "none",
@@ -22262,7 +22332,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
-      checkable_merges: [], working_copy_updates: [],
+      checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     disconnected: false,
     actionAvailability: "available",
@@ -22324,14 +22394,14 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     adoption: {
       state: {
         baseline: { pending: null, error: null },
-        repair: { pending: null, error: null }, confirmedRepairKey: null,
+        repair: { pending: null, error: null }, discarded: { pending: null, error: null }, confirmedRepairKey: null,
         cleanup: { pending: null, error: null }, confirmedCleanupKey: null,
         evidence: null,
         diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, checkOpID: null, moduleDirectory: null, files: [], source: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
         storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
       checkChangeFor: () => undefined,
-      checkNotice: () => null,
+      checkNotice: () => null, discardNotice: () => null,
       runBaseline: noop, openOutput: noop, closeEvidence: noop, loadMoreOutput: noop,
       isOutputOpen: () => false, openImportFile: noop, openImportPath: () => undefined,
       startTestRepair: noop, approveTestRepair: noop, discardTestRepair: noop, setRepairConfirmed: noop,
@@ -23509,7 +23579,7 @@ test("live agent work follows single precedence and scopes observed and reported
     role: "builder",
     service_key: "orders",
     handle: "builder-orders",
-    has_terminal: true,
+    has_terminal: true, managed_terminal_ids: [],
     terminal_managed: true, availability: "running",
     state: "working",
     state_since: "2026-12-09T12:00:00Z",
@@ -23599,7 +23669,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     role: "builder",
     service_key: "orders",
     handle: "builder-orders",
-    has_terminal: true,
+    has_terminal: true, managed_terminal_ids: [],
     terminal_managed: true, availability: "running",
     state: "working",
     state_since: "2026-12-09T12:00:00Z",
@@ -23621,7 +23691,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   const testerRole = {
     role: "test_writer",
     handle: "tester-1",
-    has_terminal: true,
+    has_terminal: true, managed_terminal_ids: [],
     terminal_managed: true, availability: "running",
     state: "working",
     state_since: "2026-12-09T12:01:00Z",
@@ -24295,7 +24365,7 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
   const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
   const tester = {
     role: "test_writer", handle: "tester-1", state: "unknown", attention: "none", assignment: "active",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const testerActivity = { handle: tester.handle, state: { type: "reported", value: { last_report: {
     headline: "Checking what library members see", reported_at: "2026-12-15T18:50:50Z",
@@ -24638,7 +24708,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       openCopyReview() {},
       onNavigate() {},
       onRefresh() {},
-      adoption: { state: { evidence: null }, checkNotice: () => null, confirmationFor: () => undefined, isCheckGuideOpen: () => false, openCheckGuide() {}, closeEvidence() {}, confirmCheckStopped() {}, openServiceFiles() {} },
+      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null, confirmationFor: () => undefined, isCheckGuideOpen: () => false, openCheckGuide() {}, closeEvidence() {}, confirmCheckStopped() {}, openServiceFiles() {} },
       request: async () => ({ ok: true }),
       onUpdateBuild: (op) => stageActions.push(op),
       onSetAside() {},
@@ -24648,7 +24718,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
       activity: [], designing: [], ready_proposals: [], ready_agreements: [], waiting_agreements: [], preparing_agreements: [],
       waiting_agreement_details: { approval_blockers: [] }, set_aside_agreements: [], checkable_merges: [], agreement_summaries: [],
-      merged: [], waiting: [], unreadable: [], working_copy_updates: [],
+      merged: [], waiting: [], unreadable: [], working_copy_updates: [], discarded_repairs: [],
       open_build: { change_id: "chg-1", request_revision: "rev-1", started_at: "2026-12-28T09:00:00Z", target_progress: targetProgress },
       ...(testerCheckRecovery === undefined ? {} : { tester_check_recovery: testerCheckRecovery }),
     });
@@ -24763,7 +24833,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     };
     const runningTesterRole = {
       role: "test_writer", handle: "tester-1", availability: "running", state: "waiting",
-      has_terminal: true, terminal_managed: true, attention: "none", assignment: "unread",
+      has_terminal: true, managed_terminal_ids: [], terminal_managed: true, attention: "none", assignment: "unread",
     };
 
     const beforePickup = await renderAssignedStage({ read: false, roles: [runningTesterRole] });
@@ -25369,7 +25439,7 @@ test("unread delivery offers recovery on demand for the current idle recipient",
   const composer = { current: document.querySelector("textarea") };
   const agent = {
     handle: "guide-1", role: "guide", availability: "running", state: "waiting", attention: "none",
-    has_terminal: true, terminal_managed: true, channel_read_seq: 13,
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, channel_read_seq: 13,
   };
   const sent = { target: "#project", seq: 14, sent_at_ms: 11000 };
   const unread = { phase: "unread", agent, sent, queuedCount: 1, readByAgent: false };
@@ -25627,10 +25697,10 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     const openedTerminals = [];
     const managedSkeptic = {
       role: "skeptic", handle: "skeptic-1", availability: "running", state: "unknown",
-      attention: "none", assignment: "unread", has_terminal: true, terminal_managed: true, review_delivery: "unconfirmed",
+      attention: "none", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, review_delivery: "unconfirmed",
     };
     const attachedSkeptic = { ...managedSkeptic, availability: "connected", terminal_managed: false };
-    const terminalLessSkeptic = { ...managedSkeptic, availability: "unknown", has_terminal: false, terminal_managed: false };
+    const terminalLessSkeptic = { ...managedSkeptic, availability: "unknown", has_terminal: false, managed_terminal_ids: [], terminal_managed: false };
     const renderRecovery = (roles, overrides = {}) => React.act(() => root.render(React.createElement(ProposalReviewRecovery, {
       action: { kind: "reconnect" }, changeID: "alerts", revision: "revision-one",
       request: async () => ({ ok: true }), onRefresh: async () => true, availability: "available", secondary: false,
@@ -25983,7 +26053,7 @@ test("saving the model a start waits for continues at the app's button", () => {
   try {
     const { LiveTrialPanel } = bundleChannelModule("src/features/verdict/live-trial-panel.tsx", new Map(), runtime);
     const show = (start) => React.act(() => root.render(React.createElement(LiveTrialPanel, {
-      selection: { target_id: "tgt-1", candidate_commit: "abc1234" },
+      appID: "app-1",
       live: { live_target: { state: "none" } }, nextModel: { connection: { kind: "none" } }, start,
       checking: false, verified: true, pending: false, draft: { serviceKey: "", words: "", modelDraft: null },
       onChangeDraft: () => {}, onAsk: async () => true, onStart: () => {}, onCheckAgain: () => {},
@@ -26034,6 +26104,7 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   const baseLive = {
     live_target: {
       state: "running",
+      app_id: "app-1",
       candidate_commit: "abc1234",
       environment: "sim",
       url: "http://127.0.0.1:8088",
@@ -26043,7 +26114,7 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
     },
   };
   const commonProps = {
-    selection: { target_id: "tgt-1", candidate_commit: "abc1234" },
+    appID: "app-1",
     live: baseLive,
     nextModel: { connection: { kind: "direct", provider: "openai", model_name: "gpt-5" } },
     checking: false,
@@ -26090,37 +26161,37 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   const at = (live_target, props = {}) => shown({ live: { live_target }, nextModel: none, ...props });
   const actions = ({ buttons }) => buttons.filter((label) =>
     ["Start locally", "Starting…", "Check again", "Stop", "Try again", "Use this model and start"].includes(label));
-  const other = { ...baseLive.live_target, candidate_commit: "fff9999" };
+  const mine = { app_id: "app-1", candidate_commit: "abc1234" };
+  // The same code, checked with other tests or another service startup.
+  const otherApp = { ...mine, app_id: "app-2" };
+  const other = { ...baseLive.live_target, ...otherApp };
   const failed = {
-    state: "start_failed", candidate_commit: "abc1234", failed_at: "2026-12-09T19:00:00Z", failed_step: "start",
+    state: "start_failed", ...mine, failed_at: "2026-12-09T19:00:00Z", failed_step: "start",
     message: "The service stopped. Use check_project.",
   };
   for (const [name, view, text, action] of [
     ["not running", at({ state: "none" }), "This result isn’t running.", ["Start locally"]],
-    ["another result runs", at(other), "Another result is running locally. Starting this one stops it.", ["Start locally"]],
-    ["another result starts", at({ state: "starting", candidate_commit: "fff9999", since: "" }), "Another result is starting.", []],
+    ["another app of the same code runs", at(other),
+      "Another result is running locally. Starting this one stops it.", ["Start locally"]],
+    ["another app of the same code starts", at({ state: "starting", ...otherApp, since: "" }), "Another result is starting.", []],
     ["pressed", at({ state: "none" }, { start: { state: "sending" } }), "Starting locally…", ["Starting…"]],
-    ["starting", at({ state: "starting", candidate_commit: "abc1234", since: "" }), "You can leave this tab and come back.", ["Starting…"]],
+    ["starting", at({ state: "starting", ...mine, since: "" }), "You can leave this tab and come back.", ["Starting…"]],
     ["running", at({ ...baseLive.live_target, active_model: none }), "is running locally", ["Stop"]],
     ["start failed", at(failed), "Couldn’t start locally The service stopped.", ["Try again"]],
     ["build failed", at({ ...failed, failed_step: "build" }),
       "Couldn’t start locally The services or acceptance tests didn’t build. Ask the Builder to fix the services", ["Try again"]],
     ["files not prepared", at({ ...failed, failed_step: "prepare" }),
       "Couldn’t start locally Highbay couldn’t prepare this result’s files. Try again.", ["Try again"]],
-    ["another result failed to start", at({ ...failed, candidate_commit: "fff9999" }), "This result isn’t running.", ["Start locally"]],
-    ["ended", at({ state: "ended", candidate_commit: "abc1234", started_at: "", ended_at: "", message: "" }),
+    ["another app of the same code failed to start", at({ ...failed, ...otherApp }), "This result isn’t running.", ["Start locally"]],
+    ["ended", at({ state: "ended", ...mine, started_at: "", ended_at: "", message: "" }),
       "The running app stopped on its own.", ["Start locally"]],
     ["refused", at({ state: "none" }, { start: { state: "refused", message: "The change is not confirmed.", modelRequired: false } }),
       "Couldn’t start locally The change is not confirmed.", ["Try again"]],
     ["model required", at({ state: "none" }, { start: { state: "refused", message: "", modelRequired: true } }),
       "This app uses a model. Choose one to start it.", ["Use this model and start"]],
     ["reply lost", at({ state: "none" }, { start: { state: "unconfirmed" } }), "Highbay couldn’t confirm whether it started.", ["Check again"]],
-    ["not confirmed stopped", at({ state: "not_confirmed_stopped", candidate_commit: "abc1234", message: "Restart Highbay to clear it." }),
+    ["not confirmed stopped", at({ state: "not_confirmed_stopped", ...mine, message: "Restart Highbay to clear it." }),
       "Restart Highbay to clear it.", []],
-    ["cannot start", at({ state: "none" }, { cannotStart: "This build has ended." }), "This build has ended.", []],
-    ["cannot start, after the server refused an old tab's press",
-      at({ state: "none" }, { cannotStart: "This build has ended.", start: { state: "refused", message: "Ended.", modelRequired: false } }),
-      "This build has ended.", []],
     ["wording changed and unread, starting", at(other, { wordingUnread: true }),
       "Prompt wording changed, so nothing was stopped, and Highbay couldn’t load the current list.", ["Check again"]],
     ["wording changed and unread, stopping", at({ ...baseLive.live_target, active_model: none }, { wordingUnread: true }),
@@ -26128,10 +26199,48 @@ test("LiveTrialPanel stays truthful about verification state and formats environ
   ]) {
     assert.ok(view.text.includes(text), `${name}: ${view.text}`);
     assert.deepEqual([name, actions(view)], [name, action]);
-    assert.ok(!name.startsWith("cannot start") || !view.text.includes("Couldn’t start locally"), `${name}: one sentence says why`);
     assert.equal(view.text.includes("Model for agents in your app"), name === "model required",
       `${name}: an app shows its model only when one is chosen or needed`);
   }
+
+  // A result that isn't the newest always says so, with the newest beside it,
+  // and can still be started. Builders work on the newest version, so its tab
+  // doesn't ask them.
+  const openNewest = React.createElement("a", { href: "#newest" }, "Open current result");
+  for (const [state, live_target, props, earlier, ended, action] of [
+    ["running", baseLive.live_target, {}, "An earlier version of this build is running locally (simulated dependencies). Open current result",
+      "This result from an ended build is running locally (simulated dependencies).", ["Stop"]],
+    ["nothing runs", { state: "none" }, {}, "This is an earlier version of the build. It isn’t running. Open current result",
+      "This build has ended. This result isn’t running.", ["Start locally"]],
+    ["another result runs", other, {},
+      "This is an earlier version of the build. Another result is running locally. Starting this one stops it. Open current result",
+      "This build has ended. Another result is running locally. Starting this one stops it.", ["Start locally"]],
+    ["another result starts", { state: "starting", ...otherApp, since: "" }, {},
+      "This is an earlier version of the build. Another result is starting. You can start this one when it finishes. Open current result",
+      "This build has ended. Another result is starting. You can start this one when it finishes.", []],
+    ["starting", { state: "none" }, { start: { state: "sending" } },
+      "This is an earlier version of the build. Starting locally… Open current result", "This build has ended. Starting locally…", ["Starting…"]],
+    ["stopped on its own", { state: "ended", ...mine, started_at: "", ended_at: "", message: "" }, {},
+      "This is an earlier version of the build. The running app stopped on its own. Open current result",
+      "This build has ended. The running app stopped on its own.", ["Start locally"]],
+    ["files not prepared", { ...failed, failed_step: "prepare" }, {},
+      "Highbay couldn’t prepare this result’s files. Try again. This is an earlier version of the build. Open current result",
+      "Highbay couldn’t prepare this result’s files. Try again. This build has ended.", ["Try again"]],
+    ["build failed", { ...failed, failed_step: "build" }, {},
+      "although they built when Highbay checked this result. Try again. This is an earlier version of the build. Open current result",
+      "although they built when Highbay checked this result. Try again. This build has ended.", ["Try again"]],
+  ]) {
+    for (const [version, newest, text] of [["earlier", openNewest, earlier], ["ended", undefined, ended]]) {
+      const view = at(live_target, { ...props, version, newest });
+      assert.ok(view.text.replace(/ (?=[.)])|(?<=\() /g, "").includes(text), `${version}, ${state}: ${view.text}`);
+      assert.deepEqual([version, state, actions(view)], [version, state, action]);
+      assert.ok(!view.text.includes("Ask a Builder to try something"), `${version}, ${state}: a Builder is asked about code it no longer works on`);
+      assert.ok(!view.text.includes("Ask the Builder to fix"), `${version}, ${state}: a Builder is asked to fix an old result`);
+    }
+  }
+  // Words written before the result became an earlier version stay in reach.
+  assert.ok(at(baseLive.live_target, { version: "earlier", draft: { serviceKey: "", words: "Try a refund", modelDraft: null } }).text
+    .includes("Ask a Builder to try something"), "unsent words disappeared with their form");
   const prompts = [{ service_key: "refunds", prompt_id: "chat", version: "rev-two", sent_at: "", confirmed: true }];
   for (const [action, changed, live, title, effect] of [
     ["start", false, other, "Start this result?", "Another result is running with changed prompt wording."],
@@ -26464,7 +26573,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const adoptionStub = {
     state: { repair: { pending: null, error: null }, diff: { open: false } },
     checkChangeFor: () => undefined,
-    checkNotice: () => null,
+    checkNotice: () => null, discardNotice: () => null,
     candidateDiffProblem: () => undefined,
     canOpenCandidateDiff: () => false,
     runBaseline: async () => {},
@@ -26843,19 +26952,19 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   };
   const blockedBuilderRole = {
     role: "builder", handle: "builder-1", service_key: "orders", active_change_id: "chg-orders",
-    state: "error", attention: "none", assignment: "unread", has_terminal: true, terminal_managed: true, availability: "running",
+    state: "error", attention: "none", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const blockedTesterRole = {
     role: "test_writer", handle: "tester-1", active_change_id: "chg-orders",
-    state: "needs_you", attention: "permission", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running",
+    state: "needs_you", attention: "permission", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const unrelatedArchitect = {
     role: "guide", handle: "guide-1", active_change_id: "chg-other",
-    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, terminal_managed: true, availability: "running",
+    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const unrelatedTester = {
     role: "test_writer", handle: "tester-old", active_change_id: "chg-other",
-    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, terminal_managed: true, availability: "running",
+    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
 
   const blockedRows = buildServices(blockedTargetFixture, savedBuildFixture);
@@ -26969,7 +27078,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // WorkspaceBuildStage renders blocked service and Tester detail cards with attention (not Being built / Waiting for the Tester).
   const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
   const blockedBuildHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
-    adoption: { state: { evidence: null }, checkNotice: () => null },
+    adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
     heading: "Building the service",
     buildAddress: { kind: "change", id: "chg-orders" },
     buildVerdict: undefined,
@@ -26991,7 +27100,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       open_build: { ...openBuildFixture, target_progress: blockedTargetFixture },
       team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [blockedBuilderRole, blockedTesterRole] },
       designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     serviceTitles: new Map(),
     singleServiceKey: "orders",
@@ -27026,7 +27135,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const mixedStage = (tests) => {
     const saved = { ...savedBuildFixture, slices: [{ ...savedBuildFixture.slices[0], state: "checked" }], test_writer: { read: true, report: 1, tests } };
     return renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
-      adoption: { state: { evidence: null }, checkNotice: () => null },
+      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
       heading: "Verification failed", buildAddress: { kind: "change", id: "chg-orders" }, buildVerdict: undefined,
       missingAgreementTitle: false,
       agreementRow: () => ({ id: "k1", title: "Checkout order", address: { kind: "change", id: "chg-orders" } }),
@@ -27039,7 +27148,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
         open_build: { ...openBuildFixture, checked_slices: 1, target_progress: mixedTarget },
         team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
         designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-        waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+        waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
       },
       serviceTitles: new Map(), singleServiceKey: "orders",
       agents: {
@@ -27675,10 +27784,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       },
       open_build: { ...openBuild, target_progress: failedAutoVerifyTarget },
       designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
-    adoption: { state: { evidence: null }, checkNotice: () => null },
+    adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
     buildAddress: { kind: "change", id: "chg-orders" },
     missingAgreementTitle: false,
     agreementRow: (a) => ({ id: a.change_id, title: "Orders", address: { kind: "change", id: a.change_id } }),
@@ -27771,42 +27880,42 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const crashedManagedBuilder = {
     role: "builder", handle: "builder-billing", service_key: "billing",
     state: "error", attention: "none", assignment: "unread",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const liveOscErrorBuilder = {
     role: "builder", handle: "builder-orders", service_key: "orders",
     state: "error", attention: "none", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: true, availability: "running", managed_terminal_id: "t3",
+    has_terminal: true, terminal_managed: true, availability: "running", managed_terminal_ids: ["t3"],
   };
   const attachedErrorGuide = {
     role: "guide", handle: "guide-1",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: true, terminal_managed: false, availability: "connected",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: false, availability: "connected",
   };
   const nonConfigurableRepair = {
     role: "test_repair", handle: "repair-1",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const settledErrorBuilder = {
     role: "builder", handle: "builder-settled", service_key: "billing",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const settledErrorTester = {
     role: "test_writer", handle: "tester-settled",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const settledErrorSkeptic = {
     role: "skeptic", handle: "skeptic-settled",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false, availability: "stopped",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const terminalQuestionTester = {
     role: "test_writer", handle: "tester-1",
     state: "needs_you", attention: "question", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const noTerminalQuestionTester = { ...terminalQuestionTester, handle: "tester-2", has_terminal: false };
   const serviceTitles = new Map([["billing", "Billing"], ["orders", "Orders"]]);
@@ -27834,15 +27943,15 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const transientSettledRoles = [
     {
       role: "builder", handle: "builder-billing-unknown", service_key: "billing", active_change_id: "chg-orders",
-      state: "error", attention: "none", assignment: "unknown", has_terminal: false, terminal_managed: false, availability: "stopped",
+      state: "error", attention: "none", assignment: "unknown", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
     },
     {
       role: "builder", handle: "builder-orders-working", service_key: "orders", active_change_id: "chg-orders",
-      state: "working", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running",
+      state: "working", attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
     },
     {
       role: "test_writer", handle: "tester-accepted-unknown", active_change_id: "chg-orders",
-      state: "error", attention: "none", assignment: "unknown", has_terminal: false, terminal_managed: false, availability: "stopped",
+      state: "error", attention: "none", assignment: "unknown", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
     },
   ];
   const settledHandles = buildModel.settledBuildWorkerHandles(twoSliceTarget, checkedBillingSaved, transientSettledRoles);
@@ -27894,18 +28003,17 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const restartRequests = [];
   let failRestart = true;
   let lostRestartReply = false;
-  let replacementOnSave;
+  let restartOutcome = "launched";
+  let rolesOnRestartRead;
   let failStart = false;
   let failStartConflict = false;
   let failRestartStart = true;
   const ctrl = agentsCtrlMod.createAgentsController({
     request: async (op, payload) => {
       restartRequests.push({ op, payload });
-      if (op === "set_team_agent_choice" && replacementOnSave !== undefined) {
-        ctrl.reconcileRoles([replacementOnSave], []);
-      }
       if (op === "restart_team_role" && lostRestartReply) return { ok: false, kind: "network", status: 0, message: "No reply" };
       if (op === "restart_team_role" && failRestart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
+      if (op === "restart_team_role") return { ok: true, result: { outcome: restartOutcome } };
       if (op === "start_team_role" && failStart) return { ok: false, kind: "server", message: "Could not read launch options" };
       if (op === "start_team_role" && failStartConflict) return { ok: false, kind: "server", status: 409, message: "this agent is already running" };
       if (op === "start_team_role" && failRestartStart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
@@ -27914,7 +28022,11 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       };
       return { ok: true, result: {} };
     },
-    refresh: async () => true,
+    refresh: async () => {
+      if (rolesOnRestartRead === undefined) return false;
+      ctrl.reconcileRoles(rolesOnRestartRead, []);
+      return true;
+    },
     render: () => {},
     canAct: () => true,
     isSessionActive: () => true,
@@ -28001,7 +28113,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     launched: { client: "codex", program: "/bin/codex", skip_permissions: true },
   };
   const stoppedBuilder = {
-    ...healthyBuilder, state: "idle", has_terminal: false,
+    ...healthyBuilder, state: "idle", has_terminal: false, managed_terminal_ids: [],
     terminal_managed: false, availability: "stopped",
   };
   const renderModelSettings = (roles) => renderToStaticMarkup(React.createElement(models.ModelsView, {
@@ -28027,7 +28139,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   };
   const modelStatuses = (html) => Array.from(html.matchAll(/<span class="model-status">([^<]+)<\/span>/g), (match) => match[1]);
   const launchingGuide = {
-    ...attachedErrorGuide, availability: "unknown", state: "starting", attention: "none", has_terminal: false,
+    ...attachedErrorGuide, availability: "unknown", state: "starting", attention: "none", has_terminal: false, managed_terminal_ids: [],
   };
   const launchingBuilder = { ...stoppedBuilder, availability: "unknown", state: "starting" };
   const startingModels = renderModelSettings([launchingGuide, launchingBuilder]);
@@ -28043,16 +28155,16 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.doesNotMatch(erroredModels, />Restart(?: Architect| Orders)<|>Start(?: Architect| Builder)/,
     "an error on a completed assignment offers no recovery action in Models");
   const renderRestartDialog = (role) => renderToStaticMarkup(React.createElement(models.RestartRoleDialog, {
-    pending: { role },
+    pending: { role, terminalIDs: role.managed_terminal_ids },
     label: "Builder · Orders", availability: "available", onConfirm: () => {}, onCancel: () => {},
   }));
-  const unknownDialog = renderRestartDialog({ ...healthyBuilder, availability: "unknown", managed_terminal_id: undefined });
+  const unknownDialog = renderRestartDialog({ ...healthyBuilder, availability: "unknown", managed_terminal_ids: [] });
   assert.match(unknownDialog, /Highbay will start Builder · Orders if its terminal has stopped\. An active session stays open\./,
     "the question explains that an unidentified terminal stays open");
   assert.match(unknownDialog, />Cancel</, "the primary button for an unknown-liveness restart is Cancel");
   assert.doesNotMatch(unknownDialog, /Keep it running/,
     "an unknown-liveness restart never claims a session is running");
-  const stoppedDialog = renderRestartDialog({ ...healthyBuilder, availability: "stopped", managed_terminal_id: undefined });
+  const stoppedDialog = renderRestartDialog({ ...healthyBuilder, availability: "stopped", managed_terminal_ids: [] });
   assert.match(stoppedDialog, /Highbay will start Builder · Orders if its terminal has stopped\. An active session stays open\./,
     "a stopped restart confirmation authorizes a launch only");
   assert.match(stoppedDialog, />Cancel</, "the primary button for a stopped-agent restart is Cancel");
@@ -28060,6 +28172,11 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.match(runningDialog, /Highbay replaces only the terminal you saw\. Its session and scrollback are cleared if it’s still running\. Files and commits stay intact\./,
     "the running restart question names the live terminal outright");
   assert.match(runningDialog, />Keep it running</, "only a running terminal is kept by name");
+  const duplicateRole = { ...healthyBuilder, state: "unknown", terminal_managed: false, launched: undefined, managed_terminal_ids: ["t3", "t8"] };
+  assert.match(renderModelSettings([duplicateRole]), />Restart Orders</, "Models offers a way out when several terminals claim the role");
+  const duplicateDialog = renderRestartDialog(duplicateRole);
+  assert.match(duplicateDialog, /2 terminals are running for Builder · Orders\. Highbay will end both, clear their sessions and scrollback, and start one new session\./);
+  assert.match(duplicateDialog, />Cancel</);
   const anotherRunningBuilder = { ...healthyBuilder, handle: "builder-billing", service_key: "billing" };
   assert.ok(modelStatuses(renderModelSettings([launchingBuilder, anotherRunningBuilder]))
     .includes("1 running · 1 starting"), "a pending launch leaves the running count truthful");
@@ -28112,7 +28229,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // fact live) shows without any restart call. A connected role — one the
   // person runs themselves — sends nothing.
   failRestart = false;
-  const unknownBuilder = { ...healthyBuilder, availability: "unknown", terminal_managed: false, managed_terminal_id: undefined };
+  const unknownBuilder = { ...healthyBuilder, availability: "unknown", terminal_managed: false, managed_terminal_ids: [] };
   const requestsBeforeUnknown = restartRequests.length;
   await ctrl.restartTerminal(unknownBuilder);
   assert.equal(ctrl.state.pendingRestart?.role.handle, unknownBuilder.handle,
@@ -28122,7 +28239,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   ctrl.confirmRestart();
   await flushRestart();
   assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
-    { op: "restart_team_role", payload: { role: "builder", service_key: "orders" } },
+    { op: "restart_team_role", payload: { role: "builder", service_key: "orders", managed_terminal_ids: [] } },
     "confirming an unknown-liveness restart calls restart_team_role");
 
   const unassignedStoppedBuilder = { ...crashedManagedBuilder, assignment: "unknown" };
@@ -28135,7 +28252,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   ctrl.confirmRestart();
   await flushRestart();
   assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
-    { op: "restart_team_role", payload: { role: "builder", service_key: "billing" } },
+    { op: "restart_team_role", payload: { role: "builder", service_key: "billing", managed_terminal_ids: [] } },
     "confirming a stopped, unassigned restart calls restart_team_role, not start");
 
   const keylessStoppedBuilder = { ...crashedManagedBuilder, service_key: undefined };
@@ -28145,7 +28262,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   ctrl.confirmRestart();
   await flushRestart();
   assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
-    { op: "restart_team_role", payload: { role: "builder" } },
+    { op: "restart_team_role", payload: { role: "builder", managed_terminal_ids: [] } },
     "confirming a keyless stopped Builder restart calls restart_team_role, not start");
 
   failStartConflict = true;
@@ -28171,7 +28288,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await ctrl.restartTerminal(healthyBuilder);
   ctrl.confirmRestart();
   await flushRestart();
-  assert.equal(restartRequests.at(-1).payload.managed_terminal_id, "t3", "the confirmed press targets the terminal it showed");
+  assert.equal(restartRequests.at(-1).payload.managed_terminal_ids.join(","), "t3", "the confirmed press targets the terminal it showed");
   assert.equal(ctrl.state.restartFailure?.handle, attachedErrorGuide.handle, "the lost reply leaves another role’s refusal alone");
   ctrl.closeModels();
   ctrl.reconcileRoles([healthyBuilder], []);
@@ -28180,22 +28297,56 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   ctrl.openModels({ focus() {} });
   assert.match(renderModelSettings([healthyBuilder]), /Builder · Orders may already have restarted/);
   lostRestartReply = false;
-  const replacement = { ...healthyBuilder, managed_terminal_id: "t8" };
-  replacementOnSave = replacement;
-  await ctrl.restartTerminal(healthyBuilder, { client: "codex", program: "/bin/codex", model: "new-choice" });
+  const replacement = { ...healthyBuilder, managed_terminal_ids: ["t8"] };
+  const choice = { client: "codex", program: "/bin/codex", model: "new-choice" };
+  ctrl.setModelDraftChoice("builder", choice);
+  restartOutcome = "kept_running";
+  const beforeRetry = restartRequests.length;
+  await ctrl.restartTerminal(healthyBuilder, choice);
   ctrl.confirmRestart();
   await flushRestart();
-  assert.equal(restartRequests.at(-1).payload.managed_terminal_id, "t3",
-    "a replacement observed during model save does not change the confirmation");
+  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.slice(beforeRetry))), [{
+    op: "restart_team_role", payload: { role: "builder", service_key: "orders", managed_terminal_ids: ["t3"], choice },
+  }], "the terminal list and unsaved model reach the server in the same request");
   assert.equal(ctrl.unconfirmedLaunch("builder", "orders"), undefined,
-    "the new session clears the notice on observation");
+    "a definite success clears the notice even if the workspace read fails");
+  assert.deepEqual(ctrl.state.modelDraft.builder, choice, "a kept session leaves the new choice unsaved");
+  assert.equal(ctrl.state.restartModelKept, healthyBuilder.handle, "Models explains the kept session beside that role");
+  restartOutcome = "launched";
+  lostRestartReply = true;
+  const duplicate = { ...healthyBuilder, managed_terminal_ids: ["t3", "t8"] };
+  await ctrl.restartTerminal(duplicate);
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders")?.kind, "restart");
+  ctrl.reconcileRoles([healthyBuilder], []);
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders")?.kind, "restart", "a smaller list proves no replacement");
+  ctrl.reconcileRoles([{ ...replacement, managed_terminal_ids: ["t9"] }], []);
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders"), undefined, "an unlisted session settles the notice");
+  await ctrl.restartTerminal(healthyBuilder);
+  ctrl.confirmRestart();
+  await flushRestart();
+  lostRestartReply = false;
+  failRestart = true;
+  await ctrl.restartTerminal(healthyBuilder);
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders"), undefined, "a definite refusal replaces the uncertainty notice");
+  assert.equal(ctrl.state.restartFailure?.handle, healthyBuilder.handle);
+  failRestart = false;
   lostRestartReply = true;
   await ctrl.restartTerminal(replacement);
   ctrl.confirmRestart();
   await flushRestart();
-  assert.equal(ctrl.unconfirmedLaunch("builder", "orders")?.kind, "restart");
   ctrl.reconcileRoles([crashedManagedBuilder], []);
   assert.equal(ctrl.unconfirmedLaunch("builder", "orders"), undefined, "a removed Builder leaves no restart notice for a future role");
+  lostRestartReply = false;
+
+  failStartConflict = true;
+  rolesOnRestartRead = [{ ...crashedManagedBuilder, state: "working", availability: "running", managed_terminal_ids: ["t12"] }];
+  await ctrl.restartTerminal(crashedManagedBuilder);
+  assert.equal(ctrl.state.restartFailure, null, "Start from the worker card also checks an already-running reply");
+  failStartConflict = false;
 
   // 3b. start_team_role 409 reconciliation across all four owners:
   // - Sibling service running never clears this service's Start refusal.
@@ -28264,7 +28415,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // alongside the actual unknown state (and offer no Start button).
   const unknownSkeptic = {
     role: "skeptic", handle: "skeptic-1", state: "unknown", attention: "none", assignment: "unread",
-    has_terminal: false, terminal_managed: false, availability: "unknown",
+    has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "unknown",
   };
   const unconfirmedMsg = "Highbay cannot confirm that the Skeptic stopped. Reconnect the existing Skeptic to Project channel. If you know it exited and left an unused shell, close that terminal in Herdr and retry.";
   nextStartResult = { ok: false, kind: "server", status: 409, message: unconfirmedMsg };
@@ -28310,7 +28461,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       version: "v1",
       team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [unknownSkeptic] },
       designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [], ready_agreements: [],
-      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     changes: [], serviceTitles, singleServiceKey: undefined, agents: conflictCtrl, disabled: false, disconnected: false,
     onNavigate: () => {}, channel: null, terminals: null,
@@ -28333,7 +28484,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       version: "v1",
       team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [unknownSkeptic] },
       designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [], ready_agreements: [],
-      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
     changes: [], buildStatus: undefined, serviceTitles, singleServiceKey: undefined,
     adoption: adoptionStub, agents: conflictCtrl, companion: companionStub,
@@ -28384,7 +28535,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const projectDefault = { type: "project_default", value: {} };
   const runningArchitect = {
     role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "no_work",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
     launched: { ...executableA, skip_permissions: false },
   };
   const renderArchitect = ({ saved, suggested, supportsA = true, roles = [], working = false, failure = null }) =>
@@ -28444,7 +28595,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       roles: [crashedManagedBuilder, attachedErrorGuide, nonConfigurableRepair, terminalQuestionTester],
     },
     designing: [], merged: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-    waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+    waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     waiting: [
       { request: { type: "agent", value: { role: "builder", handle: "builder-billing", service_key: "billing", kind: "error", summary: "Agent session failed" } } },
       { request: { type: "agent", value: { role: "guide", handle: "guide-1", kind: "error", summary: "Agent session failed" } } },
@@ -28687,10 +28838,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
           },
           open_build: { ...openBuild, target_progress: failedAutoVerifyTarget },
           designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
         },
         heading: buildModel.buildHeading(openBuild, failedAutoVerifyTarget),
-        adoption: { state: { evidence: null }, checkNotice: () => null },
+        adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
         buildAddress: { kind: "change", id: "chg-orders" },
         missingAgreementTitle: false,
         agreementRow: (a) => ({ id: a.change_id, title: "Orders", address: { kind: "change", id: a.change_id } }),
@@ -28774,7 +28925,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   const baseRole = {
     role: "guide",
     handle: "guide-1",
-    has_terminal: true,
+    has_terminal: true, managed_terminal_ids: [],
     terminal_managed: true, availability: "running",
     state: "working",
     attention: "none",
@@ -29279,7 +29430,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
   // 5. ArrivalToast shows the server preview with Reply, Dismiss, and Hide actions.
   const guideRole = {
     role: "guide", handle: "guide-1", state: "waiting", attention: "none", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const attentionMod = bundleModule("src/ui/attention.tsx");
   const toastHtml = renderToStaticMarkup(React.createElement(attentionMod.ArrivalToast, {
@@ -29310,7 +29461,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const externalRole = {
     role: "builder", handle: "builder-ext", service_key: "catalog",
     state: "working", attention: "none", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: false, availability: "connected", attached_client: "codex",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: false, availability: "connected", attached_client: "codex",
     progress: { stage: "building", headline: "Writing service handler", updated_at: new Date(now).toISOString() },
   };
   const buildCardHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
@@ -29420,7 +29571,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
 
     const roster = Array.from({ length: 16 }, (_, index) => ({
       role: "builder", handle: `builder-${index}`, service_key: `service-${index}`,
-      has_terminal: true, terminal_managed: true, availability: "running",
+      has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
     }));
     const renderRoster = (roles, needingInput) => root.render(React.createElement(WorkspaceActivity, {
       stageAgents: [],
@@ -29523,7 +29674,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
             team: {
               channel: "#proj", recent_messages: [],
               roles: [{
-                ...worker, state, has_terminal: hasTerminal, terminal_managed: hasTerminal,
+                ...worker, state, has_terminal: hasTerminal, terminal_managed: hasTerminal, managed_terminal_ids: [],
                 availability: hasTerminal ? "running" : "unknown",
               }],
             },
@@ -31841,7 +31992,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const catalogRole = {
       role: "builder", handle: "builder-catalog", service_key: "catalog",
       active_change_id: "chg-lib", state: "working", attention: "none", assignment: "nothing_owed",
-      has_terminal: true, terminal_managed: true, availability: "running",
+      has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
       progress: {
         change_id: "chg-lib", stage: "building", headline: "Catalog handler", updated_at: "2026-12-09T12:00:00Z",
         steps: [
@@ -31853,7 +32004,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const loansRole = {
       role: "builder", handle: "builder-loans", service_key: "loans",
       active_change_id: "chg-lib", state: "needs_you", attention: "permission", assignment: "nothing_owed",
-      has_terminal: true, terminal_managed: true, availability: "running",
+      has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
       progress: {
         change_id: "chg-lib", stage: "building", headline: "Loans handler", updated_at: "2026-12-09T12:01:00Z",
         steps: [{ title: "Add loan validation", status: "in_progress" }],
@@ -33154,7 +33305,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             max_parallel_builders: 1,
             roles: [
               { role: "skeptic", handle: "skeptic-1", state: "idle", attention: "none", assignment: "no_work",
-                has_terminal: true, terminal_managed: true, availability: "running",
+                has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
                 launched: { ...codexChoice, skip_permissions: false } },
             ],
           };
@@ -33648,11 +33799,11 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const sharedRoles = [
       {
         role: "builder", handle: "builder-1", service_key: "loans", active_change_id: "chg-lib", state: "needs_you",
-        attention: "unknown", assignment: "unread", has_terminal: true, terminal_managed: true, availability: "running",
+        attention: "unknown", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
       },
       {
         role: "test_writer", handle: "tester-1", active_change_id: "chg-lib", state: "needs_you",
-        attention: "permission", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running",
+        attention: "permission", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
       },
     ];
     const sharedActivity = [{ subject: { type: "build", value: "tgt-shared" }, work: [
@@ -33666,7 +33817,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     // workspace does: the work comes from buildStageWork.
     const renderBuildStage = (target, saved, roles, activity) => React.act(() => {
       root.render(React.createElement(WorkspaceBuildStage, {
-        adoption: { state: { evidence: null }, checkNotice: () => null }, heading: "Repairing",
+        adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null }, heading: "Repairing",
         buildAddress: { kind: "change", id: "chg-lib" }, missingAgreementTitle: false,
         agreementRow: () => sharedAgreement, included: [sharedAgreement], waitingAgreements: [],
         work: buildStageWork(target, saved, roles, activity),
@@ -33681,7 +33832,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           team: { team: "library", channel: "#library", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
             dismissed_notices: [], recent_messages: [], roles },
           designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
-          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+          waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
         },
         serviceTitles: new Map([["catalog", "Catalog"], ["loans", "Loans"]]),
         agents: {
@@ -33893,7 +34044,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
-      checkable_merges: [], working_copy_updates: [],
+      checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
       team: { team: "t", channel: "#t", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
     },
     composer: null,
@@ -34382,18 +34533,25 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     "Validate Try it live tab renders LiveTrialPanel inline and restores preserved draft state");
   assert.match(tryTabHtml, /<h3 class="trial-model-heading">Model for agents in your app<\/h3>/);
   assert.doesNotMatch(tryTabHtml, /<details/);
-  const { cannotStartResult } = bundleModule("src/workspace-live-trial.ts");
+  const { trialVersion } = bundleModule("src/workspace-live-trial.ts");
+  const readResult = { run_id: "run-1", target_id: "tgt-1", candidate_commit: "c".repeat(40), inputs_current: false };
   const currentResult = { kind: "verdict", id: "chg-1", runID: "run-3" };
-  for (const [name, runID, buildOpen, current, label, address] of [
-    ["the current version has a result", "run-1", true, currentResult, "Open current result", { ...currentResult, tab: "try" }],
-    ["the current version has none yet", "run-1", true, undefined, "Open build", { kind: "build" }],
-    ["the build's newer code has no result yet", "run-3", true, currentResult, "Open build", { kind: "build" }],
-    ["no build is open", "run-1", false, undefined, "Open Work", { kind: "project" }],
+  const newerCode = { target: "tgt-1", commit: "d".repeat(40) };
+  for (const [name, runID, newest, current, want] of [
+    ["the newest version", "run-1", { target: "tgt-1", commit: readResult.candidate_commit }, { ...currentResult, runID: "run-1" }, {}],
+    ["a newer version has a result", "run-1", newerCode, currentResult,
+      { version: "earlier", newest: { label: "Open current result", address: { ...currentResult, tab: "try" } } }],
+    ["the newer version has none yet", "run-1", newerCode, undefined, { version: "earlier", newest: { label: "Open build", address: { kind: "build" } } }],
+    ["this is still the build's last result", "run-3", newerCode, currentResult,
+      { version: "earlier", newest: { label: "Open build", address: { kind: "build" } } }],
+    ["no build is open", "run-1", undefined, undefined, { version: "ended" }],
   ]) {
-    const { next } = cannotStartResult(runID, buildOpen, current);
-    assert.deepEqual([name, next.label, { ...next.address }], [name, label, address]);
+    assert.deepEqual([name, JSON.parse(JSON.stringify(trialVersion({ ...readResult, run_id: runID }, newest, current)))], [name, want]);
   }
   const { createCompanionController } = bundleModule("src/workspace-companion-controller.ts");
+  const result = { run_id: "run-1", app_id: "1".repeat(64) };
+  const otherResult = { run_id: "run-2", app_id: "2".repeat(64) };
+  const appOf = ({ app_id }) => ({ app_id });
   let configureCalls = 0;
   const companion = createCompanionController({
     request: async (op) => {
@@ -34412,23 +34570,25 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     announceStatus: () => {},
     openChannel: () => {},
   });
-  companion.setTrialDraft("c".repeat(40), { words: "Try refund flow", modelDraft: { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" } });
+  companion.setTrialDraft(result, { words: "Try refund flow", modelDraft: { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" } });
   const ac = new AbortController();
-  const savedOk = await companion.updateLiveTrial("c".repeat(40), "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
+  const savedOk = await companion.updateLiveTrial(result, "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
   assert.equal(savedOk, false);
   assert.equal(configureCalls, 1);
   assert.equal(companion.state.trialActionError, "The model could not be saved.");
-  await companion.refreshLiveTrial("c".repeat(40), ac.signal);
+  await companion.refreshLiveTrial(result, ac.signal);
   assert.equal(companion.state.trialActionError, "The model could not be saved.",
     "refreshLiveTrial succeeding must not clear a prior action error");
   await companion.refreshLiveTrial(undefined, ac.signal);
-  await companion.refreshLiveTrial("c".repeat(40), ac.signal);
+  await companion.refreshLiveTrial(result, ac.signal);
   assert.equal(companion.state.trialActionError, "The model could not be saved.",
-    "leaving and returning to Try it live on the same commit preserves action error");
-  assert.equal(companion.trialDraftFor("c".repeat(40)).words, "Try refund flow",
+    "leaving and returning to Try it live on the same result preserves action error");
+  assert.equal(companion.trialDraftFor(result).words, "Try refund flow",
     "leaving and returning to Try it live preserves Ask a Builder draft");
-  assert.deepEqual(companion.trialDraftFor("c".repeat(40)).modelDraft, { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" },
+  assert.deepEqual(companion.trialDraftFor(result).modelDraft, { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" },
     "leaving and returning to Try it live preserves model draft");
+  assert.deepEqual({ ...companion.trialDraftFor(otherResult) }, { serviceKey: "", words: "", modelDraft: null },
+    "words about one result never show in another's tab");
 
   // 3f. Typing newer words or editing the model while a send/configure is in flight must not be erased on success.
   let resolveSend;
@@ -34446,37 +34606,36 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     announceStatus: () => {},
     openChannel: () => {},
   });
-  const commit = "c".repeat(40);
-  inflightCompanion.setTrialDraft(commit, {
+  inflightCompanion.setTrialDraft(result, {
     words: "Try ordering a book.",
     modelDraft: { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" },
   });
-  const sendPromise = inflightCompanion.updateLiveTrial(commit, "send_team_message", { to: "builder", text: "Try ordering a book." });
+  const sendPromise = inflightCompanion.updateLiveTrial(result, "send_team_message", { to: "builder", text: "Try ordering a book." });
   // Edit draft while send is still in flight.
-  inflightCompanion.setTrialDraft(commit, { words: "And then try returning it." });
+  inflightCompanion.setTrialDraft(result, { words: "And then try returning it." });
   resolveSend();
   await sendPromise;
-  assert.equal(inflightCompanion.trialDraftFor(commit).words, "And then try returning it.",
+  assert.equal(inflightCompanion.trialDraftFor(result).words, "And then try returning it.",
     "text typed while send_team_message is in flight is preserved on success");
 
   // Unedited draft clears cleanly on send success.
-  const clearSendPromise = inflightCompanion.updateLiveTrial(commit, "send_team_message", { to: "builder", text: "And then try returning it." });
+  const clearSendPromise = inflightCompanion.updateLiveTrial(result, "send_team_message", { to: "builder", text: "And then try returning it." });
   resolveSend();
   await clearSendPromise;
-  assert.equal(inflightCompanion.trialDraftFor(commit).words, "",
+  assert.equal(inflightCompanion.trialDraftFor(result).words, "",
     "unedited Ask a Builder draft clears cleanly when send succeeds");
 
-  const configPromise = inflightCompanion.updateLiveTrial(commit, "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
-  inflightCompanion.setTrialDraft(commit, { modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } });
+  const configPromise = inflightCompanion.updateLiveTrial(result, "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
+  inflightCompanion.setTrialDraft(result, { modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } });
   resolveConfig();
   await configPromise;
-  assert.deepEqual(inflightCompanion.trialDraftFor(commit).modelDraft, { kind: "direct", provider: "openai", model: "gpt-5" },
+  assert.deepEqual(inflightCompanion.trialDraftFor(result).modelDraft, { kind: "direct", provider: "openai", model: "gpt-5" },
     "model edits made while configure_model is in flight are preserved on success");
 
-  const clearConfigPromise = inflightCompanion.updateLiveTrial(commit, "configure_model", { provider: "openai", model_name: "gpt-5" });
+  const clearConfigPromise = inflightCompanion.updateLiveTrial(result, "configure_model", { provider: "openai", model_name: "gpt-5" });
   resolveConfig();
   await clearConfigPromise;
-  assert.equal(inflightCompanion.trialDraftFor(commit).modelDraft, null,
+  assert.equal(inflightCompanion.trialDraftFor(result).modelDraft, null,
     "unedited model draft clears cleanly when configure_model succeeds");
 
   // 3g. A press of Start locally follows the live target, and keeps its own
@@ -34493,34 +34652,34 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         live = next;
         return reply;
       },
-      refresh: () => starting.refreshLiveTrial(commit, ac.signal),
+      refresh: () => starting.refreshLiveTrial(result, ac.signal),
       render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
     });
-    await starting.refreshLiveTrial(commit, ac.signal);
-    await starting.startLiveTrial(commit, "chg-1");
-    assert.deepEqual(sent, [["start_result", { change_id: "chg-1", candidate_commit: commit, discard_prompts: [] }]]);
+    await starting.refreshLiveTrial(result, ac.signal);
+    await starting.startLiveTrial(result);
+    assert.deepEqual(sent, [["start_result", { run_id: "run-1", discard_prompts: [] }]]);
     const settled = starting.state.trialStart;
     if (options.later !== undefined) live = options.later;
     await options.then?.(starting);
-    await starting.refreshLiveTrial(commit, ac.signal);
+    await starting.refreshLiveTrial(result, ac.signal);
     return [settled?.state, settled?.modelRequired, starting.state.trialStart?.state];
   };
   const declared = (name, status) => ({ ok: false, kind: "error", status, message: name,
     body: { name, id: "1", message: name, temporary: false, timeout: false, fault: false } });
   const lostReply = { ok: false, kind: "network", message: "" };
-  const runs = { state: "running", candidate_commit: commit, url: "", started_at: "1", prompts: [], active_model: { connection: { kind: "none" } } };
-  const drafted = { ...runs, candidate_commit: "d".repeat(40) };
+  const runs = { state: "running", ...appOf(result), url: "", started_at: "1", prompts: [], active_model: { connection: { kind: "none" } } };
+  const drafted = { ...runs, ...appOf(otherResult) };
   for (const [name, expected, ...run] of [
     ["started", [undefined, undefined, undefined], { ok: true, result: {} }, runs],
     ["a failed start is read from the server", [undefined, undefined, undefined], declared("live_target_failed", 422),
-      { state: "start_failed", candidate_commit: commit, failed_at: "1", failed_step: "build", message: "" }],
+      { state: "start_failed", ...appOf(result), failed_at: "1", failed_step: "build", message: "" }],
     ["a refusal stays until the app changes", ["refused", false, "refused"], declared("conflict", 409), { state: "none" }],
     ["a refusal declared with 501 is not a lost reply", ["refused", false, "refused"], declared("live_target_unavailable", 501), { state: "none" }],
     ["a refusal ends once an app runs", ["refused", false, undefined], declared("conflict", 409), { state: "none" }, { later: runs }],
     ["changed prompt wording keeps a refusal", ["refused", false, "refused"], declared("conflict", 409), drafted,
       { later: { ...drafted, prompts: [{ prompt_id: "chat", version: "2", sent_at: "1", confirmed: true }] } }],
     ["saving a model answers a start that needed one", ["refused", true, undefined], declared("live_model_required", 409), { state: "none" },
-      { then: (trial) => trial.updateLiveTrial(commit, "configure_model", { provider: "openai", model_name: "gpt-5" }) }],
+      { then: (trial) => trial.updateLiveTrial(result, "configure_model", { provider: "openai", model_name: "gpt-5" }) }],
     ["a lost reply the server shows is not in doubt", [undefined, undefined, undefined], lostReply, runs],
     ["a lost reply stays in doubt", ["unconfirmed", undefined, "unconfirmed"], lostReply, { state: "none" }],
     ["a later read answers a lost reply", ["unconfirmed", undefined, undefined], lostReply, { state: "none" }, { later: runs }],
@@ -34529,17 +34688,18 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
 
   // 3h. Start and Stop never discard wording the person did not agree to lose.
   // The stub compares a request's list with the app's wording as the server does.
-  for (const action of ["start", "stop"]) {
+  for (const [action, running] of [["start", otherResult], ["stop", result]]) {
     const draftOf = (version, prompt_id = "chat") => ({ prompt_id, version, sent_at: "1", confirmed: true });
     const listed = (prompts) => prompts.map(({ prompt_id, version }) => ({ prompt_id, version }));
-    const app = { ...runs, candidate_commit: action === "start" ? "d".repeat(40) : commit };
+    const app = { ...runs, ...appOf(running) };
     const trialOf = async (prompts) => {
       const server = { live: { ...app, prompts }, readable: true, sent: [] };
       const trial = createCompanionController({
         request: async (op, payload) => {
           if (op === "get_live_target") return server.readable ? { ok: true, result: { live_target: server.live } } : lostReply;
           if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
-          const reviewed = JSON.parse(JSON.stringify(payload.discard_prompts));
+          const { discard_prompts: reviewed, ...named } = JSON.parse(JSON.stringify(payload));
+          assert.deepEqual(named, action === "start" ? { run_id: "run-1" } : appOf(result));
           server.sent.push([op, reviewed]);
           const current = server.live.state === "running" ? listed(server.live.prompts) : [{ prompt_id: "gone", version: "1" }];
           if (!current.every((item) => reviewed.some((seen) => JSON.stringify(seen) === JSON.stringify(item)))) {
@@ -34548,11 +34708,11 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
           server.live = action === "start" ? { ...runs, started_at: "2" } : { state: "none" };
           return { ok: true, result: {} };
         },
-        refresh: () => trial.refreshLiveTrial(commit, ac.signal),
+        refresh: () => trial.refreshLiveTrial(result, ac.signal),
         render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
       });
-      await trial.refreshLiveTrial(commit, ac.signal);
-      const press = () => action === "start" ? trial.startLiveTrial(commit, "chg-1") : trial.stopLiveTrial(commit);
+      await trial.refreshLiveTrial(result, ac.signal);
+      const press = () => action === "start" ? trial.startLiveTrial(result) : trial.stopLiveTrial(result);
       return { server, trial, press };
     };
     const asks = ({ state }) => state.trialQuestion && [state.trialQuestion.changed, listed(state.trialQuestion.prompts)];
@@ -34567,7 +34727,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     equal(server.sent, [[action + "_result", []]], "the press lists what the page showed");
     equal(asks(trial), [true, listed([first])], "the refusal did not ask with the current list");
     server.live = { ...app, prompts: [second] };
-    await trial.refreshLiveTrial(commit, ac.signal);
+    await trial.refreshLiveTrial(result, ac.signal);
     equal(asks(trial), [true, listed([first])], "a later read changed the list under the question");
     const shown = trial.state.trialQuestion;
     await trial.answerTrialQuestion(shown);
@@ -34590,7 +34750,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     equal([asked.server.sent, asks(asked.trial)], [[], undefined], "Cancel sent something or kept the question");
     await asked.press();
     asked.server.live = { state: "none" };
-    await asked.trial.refreshLiveTrial(commit, ac.signal);
+    await asked.trial.refreshLiveTrial(result, ac.signal);
     equal(asks(asked.trial), undefined, "the question outlived its app");
 
     // Without a new read there is no current list to ask about.
@@ -34598,7 +34758,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     unread.server.live = { ...app, prompts: [first] };
     unread.server.readable = false;
     await unread.press();
-    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, commit], "a failed read asked from an outdated list");
+    equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, result.app_id], "a failed read asked from an outdated list");
     unread.server.readable = true;
     await unread.trial.checkLiveTrial();
     equal([asks(unread.trial), unread.trial.state.trialWordingUnread], [undefined, undefined], "Check again did not clear the failed read");
@@ -34617,9 +34777,8 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   // result and presses Stop. Its refusal keeps their open question, and its own
   // tab says that nothing started.
   {
-    const app = "d".repeat(40);
     let refuse;
-    const live = { ...runs, candidate_commit: app, prompts: [{ prompt_id: "chat", version: "1", sent_at: "1", confirmed: true }] };
+    const live = { ...runs, ...appOf(otherResult), prompts: [{ prompt_id: "chat", version: "1", sent_at: "1", confirmed: true }] };
     let observed = { ...live, prompts: [] };
     const trial = createCompanionController({
       request: async (op) => {
@@ -34630,17 +34789,17 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       refresh: async () => true,
       render: () => {}, canAct: () => true, readError: () => null, announceStatus: () => {}, openChannel: () => {},
     });
-    await trial.refreshLiveTrial(commit, ac.signal);
-    const start = trial.startLiveTrial(commit, "chg-1");
+    await trial.refreshLiveTrial(result, ac.signal);
+    const start = trial.startLiveTrial(result);
     observed = live;
-    await trial.refreshLiveTrial(app, ac.signal);
-    await trial.stopLiveTrial(app);
+    await trial.refreshLiveTrial(otherResult, ac.signal);
+    await trial.stopLiveTrial(otherResult);
     const open = trial.state.trialQuestion;
     refuse();
     await start;
     assert.equal(open?.action, "stop");
     assert.equal(trial.state.trialQuestion, open, "a refused start replaced the question the person had open");
-    assert.deepEqual([trial.state.trialStart?.commit, trial.state.trialStart?.state], [commit, "refused"]);
+    assert.deepEqual([trial.state.trialStart?.result, trial.state.trialStart?.state], [result.app_id, "refused"]);
   }
 
   // 4. ProjectChannel renders a person question's service post in place, with
@@ -34993,7 +35152,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const finishedCatalogBuilder = {
     role: "builder", handle: "builder-catalog", service_key: "catalog",
     state: "needs_you", attention: "permission", assignment: "no_work",
-    has_terminal: true, terminal_managed: true, availability: "running",
+    has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const liveTrialPermissionWaiting = [
     { request: { type: "agent", value: { role: "builder", handle: "builder-catalog", service_key: "catalog", kind: "permission", summary: "Permission requested" } } },
@@ -35031,7 +35190,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       set_aside_agreements: [],
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
-      working_copy_updates: [],
+      working_copy_updates: [], discarded_repairs: [],
       open_build: openBuildReady,
       team: { channel: "#team", roles: [finishedCatalogBuilder], recent_messages: [] },
     },
@@ -35061,7 +35220,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const renderBuildStage = ({ buildDetails, workspace, ...props }) =>
     renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
       ...props,
-      adoption: { state: { evidence: null }, checkNotice: () => null },
+      adoption: { state: { evidence: null }, checkNotice: () => null, discardNotice: () => null },
       workspace,
       work: buildStageWork(workspace.open_build?.target_progress, buildDetails, workspace.team.roles, workspace.activity ?? []),
     }));
@@ -35131,7 +35290,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       team: {
         ...buildStageProps.workspace.team,
         roles: [{ ...finishedCatalogBuilder, state: "ended", attention: "none", assignment: "nothing_owed",
-          has_terminal: false, availability: "stopped" }],
+          has_terminal: false, managed_terminal_ids: [], availability: "stopped" }],
       },
     },
     heading: "Verification failed",
@@ -35328,7 +35487,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     });
     const guideRole = {
       role: "guide", handle: "guide-1", state: "waiting", attention: "none",
-      assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running",
+      assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
     };
     const msg1Ref = { channel: "#shop", seq: 1, sent_at_ms: 1700000001000 };
     const msg2Ref = { channel: "#shop", seq: 2, sent_at_ms: 1700000002000 };
@@ -35527,11 +35686,11 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     ctrl.openTerminal(guideRole, openerBtn);
     assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle);
     // Confirmed stopped/ended keeps the terminal pane open.
-    ctrl.reconcileRoles([{ ...guideRole, has_terminal: false, availability: "stopped", state: "ended" }]);
+    ctrl.reconcileRoles([{ ...guideRole, has_terminal: false, managed_terminal_ids: [], availability: "stopped", state: "ended" }]);
     assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle,
       "confirmed stopped/ended keeps the terminal open in place");
     // Unknown observation keeps the terminal pane open.
-    ctrl.reconcileRoles([{ ...guideRole, has_terminal: false, availability: "unknown", state: "unknown" }]);
+    ctrl.reconcileRoles([{ ...guideRole, has_terminal: false, managed_terminal_ids: [], availability: "unknown", state: "unknown" }]);
     assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle,
       "unknown observation keeps the terminal open in place");
     // True disappearance returns to Activity and moves focus from the vanished terminal.
@@ -35618,7 +35777,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     let escapedFocus = 0;
     const readOnlyRole = {
       role: "skeptic", handle: "skeptic-attached", state: "waiting", attention: "none", assignment: "unread",
-      has_terminal: true, terminal_managed: false, availability: "connected",
+      has_terminal: true, managed_terminal_ids: [], terminal_managed: false, availability: "connected",
     };
     const renderTerminalPane = (props) => {
       ReactDOM.flushSync(() => {
@@ -35655,11 +35814,11 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     const termClicks = [];
     const stoppedOrdersTerm = {
       role: "builder", handle: "builder-orders", service_key: "orders", state: "ended", attention: "none",
-      assignment: "unread", has_terminal: false, terminal_managed: false, availability: "stopped",
+      assignment: "unread", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
     };
     const erroredBillingTerm = {
       role: "builder", handle: "builder-billing", service_key: "billing", state: "error", attention: "error",
-      assignment: "unread", has_terminal: false, terminal_managed: false, availability: "stopped",
+      assignment: "unread", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
     };
     renderTerminalPane({
       role: "builder", roleState: stoppedOrdersTerm, autoFocus: false,
@@ -37592,7 +37751,7 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     assert.equal(renderCount, rendersBefore + 1);
 
     // Reconnect clears in-flight layout session state without wiping trialDraft or localStorage drafts.
-    controller.setTrialDraft(commitA, { words: "Keep my live trial input" });
+    controller.setTrialDraft({ run_id: "run-1", app_id: "1".repeat(64) }, { words: "Keep my live trial input" });
     arrange(commitA, viewD2, "services", tabMove);
     const refusal = { diagram: { commit: commitA, viewKey: "services" }, message: "transient", attempt: 2, earlier: false, conflict: false };
     controller.state.layoutRefusals = [refusal, { ...refusal, message: "conflict", attempt: 1, earlier: true, conflict: true }];
@@ -40552,7 +40711,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
   });
   const role = (key) => ({
     role: "builder", handle: `builder-${key}`, service_key: key, active_change_id: "chg-orders",
-    state: "working", attention: "none", assignment: "read", has_terminal: true, terminal_managed: true, availability: "running",
+    state: "working", attention: "none", assignment: "read", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   });
   const roles = [role("orders"), role("shipments")];
   const workspace = (id, startedAt) => ({
@@ -40567,7 +40726,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     },
     designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
     waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] },
-    agreement_summaries: [], checkable_merges: [], working_copy_updates: [],
+    agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
   });
 
   // The server serves only its current target; any other gets target_changed.
@@ -40618,7 +40777,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
       evidence = { kind: "service_files", selection, build, opener: opener ?? (active instanceof dom.window.HTMLElement ? active : undefined) };
     },
     closeEvidence: () => { evidence = null; },
-    checkNotice: () => null,
+    checkNotice: () => null, discardNotice: () => null,
   };
   const stageCalls = [];
   const agents = {
@@ -40898,7 +41057,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     const stageRoles = [
       { ...role("orders"), availability: "connected" },
       { ...role("shipments"), state: "error" },
-      { role: "test_writer", handle: "tester", availability: "running", has_terminal: true, terminal_managed: true },
+      { role: "test_writer", handle: "tester", availability: "running", has_terminal: true, managed_terminal_ids: [], terminal_managed: true },
     ];
     const renderControls = (targetID, overrides = {}) => {
       serverTarget = targetID;
@@ -41199,7 +41358,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
     designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
     waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
     waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: summaries,
-    checkable_merges: [], working_copy_updates: updates,
+    checkable_merges: [], working_copy_updates: updates, discarded_repairs: [],
   });
   const firstAgreement = { change_id: "chg-1", request_revision: 1 };
   const secondAgreement = { change_id: "chg-2", request_revision: 1 };
@@ -41292,7 +41451,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
           heading: "Building", buildAddress: { kind: "build" }, missingAgreementTitle, ...lists,
           onSelectSetAside: selectSetAside, openCopyReview,
           request, onNavigate: noop, onRefresh: noop, onUpdateBuild: noop, composer: () => null,
-          adoption: { checkNotice: () => null },
+          adoption: { state: { discarded: { pending: null, error: null } }, checkNotice: () => null, discardNotice: () => null },
           agents: { state: { open: false, tab: "channel" } }, companion: { state: {} },
         })),
       ));
@@ -42171,12 +42330,12 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
       ...host.adoption,
       state: {
         baseline: { pending: null, error: null },
-        repair: { pending: null, error: null },
+        repair: { pending: null, error: null }, discarded: { pending: null, error: null },
         migration: { pending: null, error: null },
         cleanup: { pending: null, error: null },
         diff: { open: false },
       },
-      checkNotice: () => null,
+      checkNotice: () => null, discardNotice: () => null,
       confirmationFor: () => undefined,
       checkChangeFor: () => undefined,
       isOutputOpen: () => false,
@@ -44680,22 +44839,22 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
   const navigations = [];
 
   const runningGuide = [{
-    role: "guide", handle: "architect-1", state: "working", availability: "running", has_terminal: true,
+    role: "guide", handle: "architect-1", state: "working", availability: "running", has_terminal: true, managed_terminal_ids: [],
   }];
   const stoppedGuide = [{
-    role: "guide", handle: "architect-1", state: "ended", availability: "stopped", has_terminal: false,
+    role: "guide", handle: "architect-1", state: "ended", availability: "stopped", has_terminal: false, managed_terminal_ids: [],
   }];
   const stoppedTerminalGuide = [{
-    role: "guide", handle: "architect-1", state: "ended", availability: "stopped", has_terminal: true,
+    role: "guide", handle: "architect-1", state: "ended", availability: "stopped", has_terminal: true, managed_terminal_ids: [],
   }];
   const failedOpenGuide = [{
-    role: "guide", handle: "architect-1", state: "error", availability: "running", has_terminal: true,
+    role: "guide", handle: "architect-1", state: "error", availability: "running", has_terminal: true, managed_terminal_ids: [],
   }];
   const failedExitedGuide = [{
-    role: "guide", handle: "architect-1", state: "error", availability: "stopped", has_terminal: false,
+    role: "guide", handle: "architect-1", state: "error", availability: "stopped", has_terminal: false, managed_terminal_ids: [],
   }];
   const firstTurnGuide = [{
-    role: "guide", handle: "architect-1", state: "waiting", availability: "running", has_terminal: true,
+    role: "guide", handle: "architect-1", state: "waiting", availability: "running", has_terminal: true, managed_terminal_ids: [],
     terminal_managed: true, first_turn_without_tools: true,
   }];
   const guideActivity = (state) => [{
@@ -44753,7 +44912,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
       merged: [],
       waiting,
       unreadable: [],
-      working_copy_updates: [],
+      working_copy_updates: [], discarded_repairs: [],
     };
     return React.act(async () => {
       root.render(React.createElement(React.Fragment, null,
@@ -45025,7 +45184,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
       merged: [],
       waiting: [],
       unreadable: [],
-      working_copy_updates: [],
+      working_copy_updates: [], discarded_repairs: [],
     };
     await React.act(async () => {
       root.render(React.createElement(ProjectHome, {
@@ -45111,7 +45270,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
     team: { team: "t", channel: "#t", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
     activity: [], designing: [], ready_proposals: [], ready_agreements: [], waiting_agreements: [], preparing_agreements: [],
     waiting_agreement_details: { approval_blockers: [] }, set_aside_agreements: [], checkable_merges: [], agreement_summaries: [],
-    merged: [], waiting: [], unreadable: [], working_copy_updates: [],
+    merged: [], waiting: [], unreadable: [], working_copy_updates: [], discarded_repairs: [],
     ...overrides,
   });
   const renderAgreement = async (page, defaults, overrides = {}, reload = false) => {

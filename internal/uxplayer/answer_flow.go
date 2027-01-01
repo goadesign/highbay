@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 const (
@@ -38,8 +39,8 @@ func saveAnswerBrief(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	begun, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
-		&genhighbay.BeginChangePayload{Brief: "Help members understand when an unclaimed reservation expires."})
+	begun, err := testchange.OpenedRequest(invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
+		&genhighbay.BeginChangePayload{Brief: "Help members understand when an unclaimed reservation expires."}))
 	if err != nil {
 		return err
 	}
@@ -47,13 +48,6 @@ func saveAnswerBrief(ctx context.Context, ws *workspace) error {
 		return err
 	}
 	ws.run.changeID = begun.ChangeID
-	brief, err := invoke[genhighbay.ArchitectBrief](ctx, ws.guide.GetBrief(), &genhighbay.GetBriefPayload{ChangeID: begun.ChangeID})
-	if err != nil {
-		return err
-	}
-	if err := requirePersonStartAction(brief.NextAction, nextAction, "saveAnswerBrief get_brief"); err != nil {
-		return err
-	}
 	if err := ws.setTerminalStatus(ws.guideHandle, "working"); err != nil {
 		return err
 	}
@@ -121,7 +115,7 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	_, err = invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(), &genhighbay.ProposeChangePayload{
+	_, err = testchange.OpenedDesignCard(invoke[genhighbay.SavedDesign](ctx, ws.guide.ProposeChange(), &genhighbay.ProposeChangePayload{
 		ChangeID: ws.run.changeID, StoryRefreshOpID: draft.OpID, OutcomesRevision: brief.Revision,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Explain how reservation holds expire",
@@ -129,7 +123,7 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 			Examples:           []*genhighbay.CP1AnalysisExample{},
 			PreservedBehaviors: []string{"Members can still search the catalog."},
 		},
-	})
+	}))
 	if err != nil {
 		return err
 	}
@@ -144,11 +138,12 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 // reviewAnswerFlow completes the Skeptic's turn before following the Architect
 // through evaluation and the application of answers.
 func reviewAnswerFlow(ctx context.Context, ws *workspace) error {
-	proposal, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+	proposalDetail, err := invoke[genhighbay.ChangeDetail](ctx, ws.user.GetChange(),
 		&genhighbay.GetChangePayload{ChangeID: ws.run.changeID})
 	if err != nil {
 		return err
 	}
+	proposal := proposalDetail.Card
 	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision, true); err != nil {
 		return err
 	}
@@ -235,11 +230,12 @@ func evaluateDraftBeforeAnswers(ctx context.Context, ws *workspace) error {
 // reviseProposalBeforeAnswers publishes the evaluated draft separately so the
 // browser can receive workspace and proposal reads taken across publication.
 func reviseProposalBeforeAnswers(ctx context.Context, ws *workspace) error {
-	card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+	cardDetail, err := invoke[genhighbay.ChangeDetail](ctx, ws.user.GetChange(),
 		&genhighbay.GetChangePayload{ChangeID: ws.run.changeID})
 	if err != nil {
 		return err
 	}
+	card := cardDetail.Card
 	err = reviseReservationProposal(ctx, ws, card, card.RequestRevision, nil,
 		ws.run.answerDraftRefresh, "Explain where members collect a reservation.")
 	if err == nil {
@@ -250,11 +246,12 @@ func reviseProposalBeforeAnswers(ctx context.Context, ws *workspace) error {
 
 // publishAnswerFlow records the result on the exact update the Architect took.
 func publishAnswerFlow(ctx context.Context, ws *workspace) error {
-	card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+	cardDetail, err := invoke[genhighbay.ChangeDetail](ctx, ws.user.GetChange(),
 		&genhighbay.GetChangePayload{ChangeID: ws.run.changeID})
 	if err != nil {
 		return err
 	}
+	card := cardDetail.Card
 	assigned, err := invoke[genhighbay.DesignUpdateAssignment](ctx, ws.guide.TakeDesignUpdate(),
 		&genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
 	if err != nil {
@@ -355,11 +352,12 @@ func proposeReservationHistory(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+	cardDetail, err := invoke[genhighbay.ChangeDetail](ctx, ws.user.GetChange(),
 		&genhighbay.GetChangePayload{ChangeID: ws.run.changeID})
 	if err != nil {
 		return err
 	}
+	card := cardDetail.Card
 	err = reviseReservationProposal(ctx, ws, card, card.RequestRevision, nil,
 		refreshed.OpID, "Ask who can see expired holds in reservation history.")
 	if err == nil {
