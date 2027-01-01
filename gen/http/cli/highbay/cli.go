@@ -2583,7 +2583,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    start-team-role: Start one eligible project role in a managed terminal. A Builder must name the service it is currently assigned. A running or attached role keeps its terminal and a stale request returns conflict.`)
 	fmt.Fprintln(os.Stderr, `    set-parallel-builder-limit: Save the maximum number of Builders for the next build. Already assigned workers continue on their current build.`)
 	fmt.Fprintln(os.Stderr, `    set-team-agent-choice: Save the role's client, model and effort, or explicitly edit permissions for its selected executable. A currently running role keeps its terminal and settings.`)
-	fmt.Fprintln(os.Stderr, `    restart-team-role: Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.`)
+	fmt.Fprintln(os.Stderr, `    restart-team-role: End the listed managed terminals still running for this role. Start one new session if no other managed terminal is live, or report that the one unlisted session was kept. Refuse when several unlisted terminals are live or the role uses a session the owner attached.`)
 	fmt.Fprintln(os.Stderr, `    create-terminal-ticket: Mint a single-use 30-second WebSocket upgrade ticket for the live terminal of the registered agent the project owner selected.`)
 	fmt.Fprintln(os.Stderr, `    attach-role-terminal: Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.`)
 	fmt.Fprintln(os.Stderr, `    list-team-installed-agents: List the owner's installed coding agents and role choices before a design or build starts. Highbay resolves executable paths without running the clients. Launch still checks the selected executable and required switches.`)
@@ -3459,7 +3459,7 @@ func highbayRestartTeamRoleUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.`)
+	fmt.Fprintln(os.Stderr, `End the listed managed terminals still running for this role. Start one new session if no other managed terminal is live, or report that the one unlisted session was kept. Refuse when several unlisted terminals are live or the role uses a session the owner attached.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -3468,7 +3468,7 @@ func highbayRestartTeamRoleUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restart-team-role --body '{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }' --role \"skeptic\" --service-key \"vml\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restart-team-role --body '{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"managed_terminal_ids\": [\n         \"0ar\",\n         \"xce\",\n         \"i\"\n      ]\n   }' --role \"skeptic\" --service-key \"vml\"")
 }
 
 func highbayCreateTerminalTicketUsage() {

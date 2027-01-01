@@ -4,7 +4,7 @@ import type { ProgressMilestone, ProgressStep } from "../types";
 import { useFocusOnRemoval } from "./focus-on-removal";
 import { Icon } from "./icon";
 import { animateLiveLayout, finishLiveLayout } from "./motion";
-import { Button, LinkButton } from "./primitives";
+import { Alert, Button, LinkButton } from "./primitives";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -44,6 +44,7 @@ export interface ActivityPanelRole {
   // its work, so leaving the panel later is completion, not lost work.
   settled?: boolean;
   error?: string | null;
+  notice?: string;
   steps?: readonly ProgressStep[];
   milestones?: readonly ProgressMilestone[];
   composer?: React.ReactNode;
@@ -430,6 +431,7 @@ function ActivityCard({ subjectID, title, role, emphasize = true, cardRef }: Act
           </p>
         )}
         {role.error ? <p className="workspace-error" role="alert">{role.error}</p> : null}
+        {role.notice === undefined ? null : <Alert variant="warning" role="status">{role.notice}</Alert>}
         {steps.length === 0 ? null : (
           <ol className="activity-panel-checklist" data-reported="" data-compact={steps.length > 6 || undefined}>
             {steps.map((step, index) => (

@@ -1533,7 +1533,11 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 
 	// Restart retires the previous managed terminal. Its old MCP process
 	// cannot bind as the Architect once the replacement is registered.
-	require.NoError(t, management.RestartRole(t.Context(), "guide", nil))
+	restarted, err := management.RestartRole(t.Context(), &genhighbay.RestartTeamRolePayload{
+		Role: "guide", ManagedTerminalIDs: []string{"t1"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "launched", restarted.Outcome)
 	assert.False(t, managedGuideRegistered(t.Context(), runtime, workspace, "t1"))
 	assert.True(t, managedGuideRegistered(t.Context(), runtime, workspace, "t2"))
 	_, err = bindStdioManagedGuide(t.Context(), runtime, workspace, "t1", "")

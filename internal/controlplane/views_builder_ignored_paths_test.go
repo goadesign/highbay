@@ -202,6 +202,7 @@ func (fixture *ignoredPathsPageFixture) GetWorkspace(ctx context.Context) (*genh
 	workspace.Team.Roles = []*genhighbay.TeamRoleState{{
 		Role: "builder", Handle: "shipment-builder", ServiceKey: new("shipments"),
 		Assignment: "nothing_owed", Availability: "connected", State: "waiting", Attention: "none", HasTerminal: true,
+		ManagedTerminalIDs: []string{},
 	}}
 	return workspace, nil
 }

@@ -27986,6 +27986,8 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_ids:
+                                        - c
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -28059,6 +28061,8 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_ids:
+                                        - c
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -28132,6 +28136,8 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_ids:
+                                        - c
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -28205,6 +28211,8 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      managed_terminal_ids:
+                                        - c
                                       milestones:
                                         - detail: sh
                                           kind: slice_check_passed
@@ -29464,7 +29472,7 @@ paths:
             tags:
                 - highbay
             summary: restart_team_role highbay
-            description: Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.
+            description: End the listed managed terminals still running for this role. Start one new session if no other managed terminal is live, or report that the one unlisted session was kept. Refuse when several unlisted terminals are live or the role uses a session the owner attached.
             operationId: highbay#restart_team_role
             parameters:
                 - name: service_key
@@ -29497,17 +29505,26 @@ paths:
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/StartTeamRoleRequestBody'
+                            $ref: '#/components/schemas/RestartTeamRoleRequestBody'
                         example:
                             choice:
                                 client: antigravity
-                                model: Et voluptates occaecati consequatur eos.
-                                program: f
-                                thinking: Sapiente vero ut impedit.
-                                yolo: true
+                                model: Fugiat occaecati repudiandae aut.
+                                program: nh3
+                                thinking: Consequatur rerum corporis excepturi vero placeat autem.
+                            managed_terminal_ids:
+                                - 0ar
+                                - xce
+                                - i
             responses:
-                "204":
-                    description: No Content response.
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RestartTeamRoleResponseBody'
+                            example:
+                                outcome: kept_running
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -29522,18 +29539,31 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'role_not_running: The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.'
+                    description: |-
+                        conflict: More than one unlisted terminal is still live, or Highbay could not confirm the Skeptic stopped. Refresh the role before confirming another restart.
+
+                        role_not_running: The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: role_not_running
-                                temporary: false
-                                timeout: false
+                            examples:
+                                conflict:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: conflict
+                                        temporary: false
+                                        timeout: false
+                                role_not_running:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: role_not_running
+                                        temporary: false
+                                        timeout: false
                 "422":
                     description: 'unprocessable: The selected coding-agent client is not installed or does not support the requested options.'
                     content:
@@ -29548,18 +29578,31 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, stop its current terminal, or start its replacement.'
+                    description: |-
+                        unavailable: The replacement did not start because launch options could not be read or herdr-core refused to start it. A terminal already ended stays stopped.
+
+                        team_unavailable: Highbay could not confirm terminal state, shutdown, or startup.
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: team_unavailable
-                                temporary: false
-                                timeout: false
+                            examples:
+                                team_unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: team_unavailable
+                                        temporary: false
+                                        timeout: false
+                                unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: unavailable
+                                        temporary: false
+                                        timeout: false
     /team/roles/{role}/start:
         post:
             tags:
@@ -29649,18 +29692,31 @@ paths:
                                 temporary: false
                                 timeout: false
                 "503":
-                    description: 'team_unavailable: Highbay could not check the chosen client''s launch options, read the assignments, or start the terminal.'
+                    description: |-
+                        unavailable: The requested terminal did not start because launch options could not be read or herdr-core refused to start it.
+
+                        team_unavailable: Highbay could not read the assignments or confirm terminal startup.
                     content:
                         application/vnd.goa.error:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                fault: false
-                                id: 123abc
-                                message: parameter 'p' must be an integer
-                                name: team_unavailable
-                                temporary: false
-                                timeout: false
+                            examples:
+                                team_unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: team_unavailable
+                                        temporary: false
+                                        timeout: false
+                                unavailable:
+                                    value:
+                                        fault: false
+                                        id: 123abc
+                                        message: parameter 'p' must be an integer
+                                        name: unavailable
+                                        temporary: false
+                                        timeout: false
     /team/roles/{role}/terminal:
         get:
             description: Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.
@@ -37162,6 +37218,8 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          managed_terminal_ids:
+                                            - c
                                           milestones:
                                             - detail: sh
                                               kind: slice_check_passed
@@ -37235,6 +37293,8 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          managed_terminal_ids:
+                                            - c
                                           milestones:
                                             - detail: sh
                                               kind: slice_check_passed
@@ -66360,6 +66420,49 @@ components:
             required:
                 - saved_commit
                 - commit
+        RestartTeamRoleRequestBody:
+            type: object
+            properties:
+                choice:
+                    $ref: '#/components/schemas/RoleAgentModel'
+                managed_terminal_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: 0ar
+                        minLength: 1
+                    description: Exact managed terminals the owner saw and authorized Highbay to end. Use an empty list when none were shown.
+                    example:
+                        - 0ar
+                        - xce
+                        - i
+            description: Request body for restart_team_role.
+            example:
+                choice:
+                    client: antigravity
+                    model: Fugiat occaecati repudiandae aut.
+                    program: nh3
+                    thinking: Consequatur rerum corporis excepturi vero placeat autem.
+                managed_terminal_ids:
+                    - 0ar
+                    - xce
+                    - i
+            required:
+                - managed_terminal_ids
+        RestartTeamRoleResponseBody:
+            type: object
+            properties:
+                outcome:
+                    type: string
+                    description: Whether Highbay launched a new session using the selected choice or kept an unlisted session without saving the choice.
+                    example: kept_running
+                    enum:
+                        - launched
+                        - kept_running
+            example:
+                outcome: kept_running
+            required:
+                - outcome
         RestoreDesignRevisionRequestBody:
             type: object
             properties:
@@ -88768,6 +88871,15 @@ components:
                     example: false
                 launched:
                     $ref: '#/components/schemas/ManagedAgentLaunch'
+                managed_terminal_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: c
+                        minLength: 1
+                    description: Observed terminals Highbay started that still hold this role. The page sends this list back to authorize ending those sessions. Empty when none hold the role.
+                    example:
+                        - c
                 milestones:
                     type: array
                     items:
@@ -88864,6 +88976,8 @@ components:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                managed_terminal_ids:
+                    - c
                 milestones:
                     - detail: sh
                       kind: slice_check_passed
@@ -88914,6 +89028,7 @@ components:
                 state_since: "1997-11-01T16:28:56Z"
                 terminal_managed: false
             required:
+                - managed_terminal_ids
                 - availability
                 - first_turn_without_tools
                 - role
@@ -89075,6 +89190,8 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_ids:
+                            - c
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -89148,6 +89265,8 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_ids:
+                            - c
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -89221,6 +89340,8 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_ids:
+                            - c
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -89294,6 +89415,8 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_ids:
+                            - c
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -89482,6 +89605,8 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -89555,6 +89680,8 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -89628,6 +89755,8 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -89701,6 +89830,8 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      managed_terminal_ids:
+                        - c
                       milestones:
                         - detail: sh
                           kind: slice_check_passed
@@ -103101,6 +103232,8 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_ids:
+                            - c
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
@@ -103174,6 +103307,8 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          managed_terminal_ids:
+                            - c
                           milestones:
                             - detail: sh
                               kind: slice_check_passed
