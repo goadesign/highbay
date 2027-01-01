@@ -44860,11 +44860,12 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
     }
   });
 
-  const overlapDetail = (path, { base, current, incoming, starting, patch } = {}) => ({
+  const defaultRefreshSources = [
+    { name: "Project commit bbbbbbb", before: "source_0_before", after: "source_0_after" },
+  ];
+  const overlapDetail = (path, { current, starting, patch } = {}) => ({
     path,
-    base: base ?? { content: { type: "absent", value: {} } },
     current: current ?? { content: { type: "text", value: "package stories\n// B\n" } },
-    incoming: incoming ?? { content: { type: "text", value: "package stories\n// A\n" } },
     starting_result: starting ?? { content: { type: "text", value: "package stories\n// A\n" } },
     patch: patch ?? { content: { type: "patch", value: "@@ -1,2 +1,2 @@\n package stories\n-// B\n+// A\n" } },
   });
@@ -44876,7 +44877,11 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
     input: { kind: "project_refresh", source: projectSource, instructions: "" },
     status: {
       state: "needs_attention",
-      attention: { kind: "conflict", request_revision: overrides.revision ?? rev1, files },
+      attention: {
+        kind: "conflict",
+        request_revision: overrides.revision ?? rev1,
+        files: files.map((file) => file.sources ? file : { ...file, sources: defaultRefreshSources }),
+      },
     },
     ...overrides,
   });
@@ -44968,9 +44973,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
   await t.test("History keeps compact timeline count + link while side overlap review owns files, themed selector, and pinned actions", async () => {
     const fileRequests = [];
     const goMod = overlapDetail("go.mod", {
-      base: { content: { type: "text", value: "module example.com/shop\n" } },
       current: { content: { type: "text", value: "module example.com/shop\nexclude x v1.0.2\n" } },
-      incoming: { content: { type: "text", value: "module example.com/shop\nexclude x v1.0.1\n" } },
       starting: { content: { type: "text", value: "module example.com/shop\nexclude x v1.0.1\n" } },
       patch: { content: { type: "patch", value: "@@ -1,2 +1,2 @@\n module example.com/shop\n-exclude x v1.0.2\n+exclude x v1.0.1\n" } },
     });
@@ -45016,7 +45019,11 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       // Escape while the Select listbox is open closes the menu without closing the DetailPane.
       const options = await h.openViewMenu();
       assert.deepEqual(options.map((el) => el.textContent.trim()), [
-        "Changes from current proposal", "Starting file", "Current proposal", "Project commit bbbbbbb", "Common base",
+        "Changes from current proposal",
+        "Starting file",
+        "Current proposal",
+        "Before: Project commit bbbbbbb",
+        "After: Project commit bbbbbbb",
       ]);
       await h.React.act(async () => {
         h.document.activeElement.dispatchEvent(new h.document.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -45045,7 +45052,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.ok(h.document.querySelector(".dp-foot")?.textContent.includes("Use these 2 starting files"));
       assert.ok(h.document.querySelector(".dp-foot")?.textContent.includes("Stop refresh"));
       assert.match(h.document.querySelector(".dp-foot")?.textContent ?? "",
-        /Stop keeps the current proposal\. If you continue, check the new proposal for both changes\. If one is missing, select ‘Request a change’\./);
+        /Stop keeps your current proposal\. Before agreeing, check that the new proposal keeps the edits you want\./);
 
       await h.React.act(async () => { h.btn("Use these 2 starting files").click(); });
       await h.React.act(async () => { h.btn("Stop refresh").click(); });
@@ -45155,12 +45162,9 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
   await t.test("overlap review distinguishes all six server starting_result descriptors and empty vs deleted views", async () => {
     const byPath = {
       "design/empty.go": overlapDetail("design/empty.go", {
-        base: { content: { type: "absent", value: {} } },
         starting: { content: { type: "text", value: "" } },
       }),
       "design/removed.go": overlapDetail("design/removed.go", {
-        base: { content: { type: "text", value: "package design\n" } },
-        incoming: { content: { type: "absent", value: {} } },
         starting: { content: { type: "absent", value: {} } },
       }),
     };
@@ -45197,9 +45201,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
     let releaseStaleCurrent;
     const staleCurrent = new Promise((resolve) => { releaseStaleCurrent = resolve; });
     const largeDetail = overlapDetail("design/large.go", {
-      base: { content: { type: "text", value: "package design\n" } },
       current: { content: { type: "omitted", value: "too_large" } },
-      incoming: { content: { type: "omitted", value: "too_large" } },
       starting: { content: { type: "omitted", value: "too_large" } },
       patch: { content: { type: "omitted", value: "too_large" } },
     });
@@ -45331,6 +45333,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       const manyFiles = Array.from({ length: 16 }, (_, idx) => ({
         path: `docs/design/part-${String(idx + 1).padStart(2, "0")}.md`,
         starting_result: "file",
+        sources: [{ name: "Saved update being undone", before: "source_0_before", after: "source_0_after" }],
       }));
       await h.render({
         update_id: "upd-undo-16", source: "undo", accepted_at: "2026-12-31T20:05:00Z",
@@ -45341,10 +45344,18 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.equal(h.document.querySelectorAll(".file-review-rows li").length, 16);
       assert.equal(h.document.querySelector('.overlap-file-list[data-scrollable="true"][role="region"]') !== null, true,
         "16-file list renders inside a keyboard-scrollable region");
+      assert.match(h.document.body.textContent,
+        /For conflicting lines, the Architect starts with the text from before this update\. You’ll review the new proposal before agreeing\./);
       assert.equal(h.btn("Continue undo (16 files)") !== undefined, true);
       assert.equal(h.btn("Stop undo") !== undefined, true);
       const undoOptions = await h.openViewMenu();
-      assert.ok(undoOptions.some((el) => el.textContent.trim() === "Before undone update"));
+      assert.deepEqual(undoOptions.map((el) => el.textContent.trim()), [
+        "Changes from current proposal",
+        "Starting file",
+        "Current proposal",
+        "Before: Saved update being undone",
+        "After: Saved update being undone",
+      ]);
       await h.React.act(async () => {
         h.document.activeElement.dispatchEvent(new h.document.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       });
@@ -45374,6 +45385,192 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.match(h.document.body.textContent, /# Saved words/);
       await h.React.act(async () => { h.btn("Stop edit").click(); });
       assert.deepEqual(h.resolved, [{ id: "upd-unreadable-doc", rev: rev1, choice: "stop" }]);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  await t.test("overlap review lists ordered multi-source Before/After versions, fetches opaque selectors on demand, and keeps changed-earlier-request unavailable Stop-only", async () => {
+    const textRequests = [];
+    const abortedVersions = [];
+    let failBillingAfterOnce = true;
+    let releaseSlowBefore;
+    const slowBefore = new Promise((resolve) => { releaseSlowBefore = resolve; });
+    const h = setupOverlapHarness(async (op, payload, signal) => {
+      if (op === "get_design_update_conflict_file") {
+        return { ok: true, result: overlapDetail(payload.path) };
+      }
+      assert.equal(op, "get_design_update_conflict_text");
+      textRequests.push(payload);
+      signal?.addEventListener("abort", () => abortedVersions.push(payload.version));
+      if (payload.path === "design/stories/flows.go" && payload.version === "source_1_before") {
+        return { ok: true, result: { content: { content: { type: "absent", value: {} } }, total_bytes: 0 } };
+      }
+      if (payload.path === "design/stories/flows.go" && payload.version === "source_1_after") {
+        return { ok: true, result: { content: { content: { type: "text", value: "package stories\n// Checkout flow\n" } }, total_bytes: 33 } };
+      }
+      if (payload.path === "go.mod" && payload.version === "source_2_before") {
+        await slowBefore;
+        return { ok: true, result: { content: { content: { type: "text", value: "STALE_ABORTED_SOURCE\n" } }, total_bytes: 21 } };
+      }
+      if (payload.path === "go.mod" && payload.version === "source_2_after") {
+        if (failBillingAfterOnce) {
+          failBillingAfterOnce = false;
+          return { ok: false, kind: "server", status: 503, message: "Source text temporarily unavailable." };
+        }
+        if (payload.cursor === undefined) {
+          return { ok: true, result: { content: { content: { type: "text", value: "module billing\n" } }, total_bytes: 30, next_cursor: "src-cur-2" } };
+        }
+        return { ok: true, result: { content: { content: { type: "text", value: "require v2.0.0\n" } }, total_bytes: 30 } };
+      }
+      return { ok: true, result: { content: { content: { type: "text", value: "ok\n" } }, total_bytes: 3 } };
+    });
+    try {
+      const multiSourceRefresh = {
+        update_id: "upd-multi-source",
+        source: "request",
+        accepted_at: "2026-12-31T20:10:00Z",
+        base: { from: { kind: "revision", request_revision: rev1 } },
+        input: {
+          kind: "project_refresh",
+          source: {
+            project_commit: "b".repeat(40),
+            earlier_revisions: [
+              { change_id: "chg-a", request_revision: "1".repeat(64) },
+              { change_id: "chg-b", request_revision: "2".repeat(64) },
+            ],
+          },
+          instructions: "",
+        },
+        status: {
+          state: "needs_attention",
+          attention: {
+            kind: "conflict",
+            request_revision: rev1,
+            files: [
+              {
+                path: "design/stories/flows.go",
+                starting_result: "replaced_file",
+                sources: [
+                  { name: "Project commit bbbbbbb", before: "source_0_before", after: "source_0_after" },
+                  { name: "Earlier request “Checkout” (chg-a)", before: "source_1_before", after: "source_1_after" },
+                ],
+              },
+              {
+                path: "go.mod",
+                starting_result: "file",
+                sources: [
+                  { name: "Project commit bbbbbbb", before: "source_0_before", after: "source_0_after" },
+                  { name: "Earlier request “Checkout” (chg-a)", before: "source_1_before", after: "source_1_after" },
+                  { name: "Earlier request “Billing” (chg-b)", before: "source_2_before", after: "source_2_after" },
+                ],
+              },
+            ],
+          },
+        },
+      };
+
+      // History summary uses updated-sources wording when earlier_revisions is non-empty.
+      await h.render(multiSourceRefresh, rev1, { initialConflictView: false, selected: undefined });
+      assert.match(h.document.body.textContent, /2 files conflict with the updated sources\./);
+      await h.React.act(async () => { h.btn("Review conflicting files").click(); });
+
+      assert.match(h.document.querySelector(".dp-sub")?.textContent ?? "", /Project commit bbbbbbb and 2 earlier requests/);
+      assert.match(h.document.body.textContent,
+        /Highbay applies project changes first, then earlier requests in order; where edits conflict, the last one wins\. You’ll review the new proposal before agreeing\./);
+      assert.match(h.document.body.textContent,
+        /Both sides added this file; the starting copy replaces it with the last applied source\./);
+
+      const flowOptions = await h.openViewMenu();
+      assert.deepEqual(flowOptions.map((el) => el.textContent.trim()), [
+        "Changes from current proposal",
+        "Starting file",
+        "Current proposal",
+        "Before: Project commit bbbbbbb",
+        "After: Project commit bbbbbbb",
+        "Before: Earlier request “Checkout” (chg-a)",
+        "After: Earlier request “Checkout” (chg-a)",
+      ]);
+      await h.React.act(async () => {
+        h.document.activeElement.dispatchEvent(new h.document.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+
+      // Absent source version renders plain-English absence without End of file noise.
+      await h.chooseView("Before: Earlier request “Checkout” (chg-a)");
+      assert.equal(textRequests.at(-1)?.version, "source_1_before");
+      assert.match(h.document.body.textContent, /This file wasn’t present before Earlier request “Checkout” \(chg-a\)\./);
+      assert.doesNotMatch(h.document.body.textContent, /End of file\./);
+
+      // Single-page source text renders cleanly without End of file or Load more noise.
+      await h.chooseView("After: Earlier request “Checkout” (chg-a)");
+      assert.equal(textRequests.at(-1)?.version, "source_1_after");
+      assert.match(h.document.body.textContent, /\/\/ Checkout flow/);
+      assert.doesNotMatch(h.document.body.textContent, /End of file\.|Load more/);
+
+      // Switching to go.mod resets to Changes from current proposal and lists all 3 sources in server order.
+      await h.React.act(async () => { h.document.querySelector('[data-file-key="go.mod"]').click(); });
+      assert.equal(h.currentViewLabel(), "Changes from current proposal");
+      const goModOptions = await h.openViewMenu();
+      assert.deepEqual(goModOptions.map((el) => el.textContent.trim()), [
+        "Changes from current proposal",
+        "Starting file",
+        "Current proposal",
+        "Before: Project commit bbbbbbb",
+        "After: Project commit bbbbbbb",
+        "Before: Earlier request “Checkout” (chg-a)",
+        "After: Earlier request “Checkout” (chg-a)",
+        "Before: Earlier request “Billing” (chg-b)",
+        "After: Earlier request “Billing” (chg-b)",
+      ]);
+      await h.React.act(async () => {
+        h.document.activeElement.dispatchEvent(new h.document.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+
+      // Failed source read holds Proceed, keeps Stop enabled, retries cleanly, and pages to End of file.
+      await h.chooseView("After: Earlier request “Billing” (chg-b)");
+      assert.equal(textRequests.at(-1)?.version, "source_2_after");
+      assert.match(h.document.body.textContent, /Source text temporarily unavailable\./);
+      assert.equal(h.btn("Use these 2 starting files").disabled, true, "Proceed held while source read failed");
+      assert.equal(h.btn("Stop refresh").disabled, false, "Stop stays available while source read failed");
+
+      // Switching away and back (A -> B -> A) clears transient source error and re-fetches cleanly.
+      await h.chooseView("Changes from current proposal");
+      assert.equal(h.btn("Use these 2 starting files").disabled, false);
+      await h.chooseView("After: Earlier request “Billing” (chg-b)");
+      assert.match(h.document.body.textContent, /module billing/);
+      assert.match(h.document.body.textContent, /More of this file remains\./);
+      assert.equal(h.btn("Use these 2 starting files").disabled, false);
+      await h.React.act(async () => { h.btn("Load more").click(); });
+      assert.equal(textRequests.at(-1)?.version, "source_2_after");
+      assert.equal(textRequests.at(-1)?.cursor, "src-cur-2");
+      assert.match(h.document.body.textContent, /require v2\.0\.0/);
+      assert.match(h.document.body.textContent, /End of file\./);
+
+      // Switching away from an in-flight source read aborts it and ignores late completion.
+      await h.chooseView("Before: Earlier request “Billing” (chg-b)");
+      assert.equal(h.btn("Use these 2 starting files").disabled, true, "Proceed held while source read loads");
+      await h.chooseView("Changes from current proposal");
+      assert.equal(abortedVersions.includes("source_2_before"), true, "switching away aborts in-flight source read");
+      await h.React.act(async () => { releaseSlowBefore(); await Promise.resolve(); });
+      assert.doesNotMatch(h.document.body.textContent, /STALE_ABORTED_SOURCE/);
+
+      // Changed earlier request turns the review into Stop-only conflict_unavailable with verbatim server reason.
+      const changedReason = "Earlier request “Checkout” changed while this review was open. Stop this update and request it again against the current earlier designs.";
+      await h.render({
+        ...multiSourceRefresh,
+        status: {
+          state: "needs_attention",
+          attention: { kind: "conflict_unavailable", request_revision: rev1, reason: changedReason },
+        },
+      });
+      assert.equal(h.document.querySelector(".dp h2")?.textContent, "Conflict review unavailable");
+      assert.match(h.document.body.textContent, /Earlier request “Checkout” changed while this review was open\./);
+      assert.equal(h.btn("Use these 2 starting files") === undefined, true, "Proceed is absent when conflict review is unavailable");
+      assert.equal(h.btn("Use this starting file") === undefined, true, "Single-file Proceed is absent when conflict review is unavailable");
+      assert.ok(h.btn("Stop refresh"));
+      assert.match(h.document.querySelector(".dp-foot")?.textContent ?? "", /Stop keeps your current proposal\./);
+      await h.React.act(async () => { h.btn("Stop refresh").click(); });
+      assert.deepEqual(h.resolved, [{ id: "upd-multi-source", rev: rev1, choice: "stop" }]);
     } finally {
       await h.cleanup();
     }
@@ -45457,7 +45654,13 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       // 1. Stale 409 + committed matching card refresh focuses #design-update-<id> in History and displays server's 409 message.
       const openConflict = (rev = rev1) => overlapRefreshUpdate([{ path: "go.mod", starting_result: "file" }], {
         update_id: "upd-live-1", revision: rev,
-        status: { state: "needs_attention", attention: { kind: "conflict", request_revision: rev, files: [{ path: "go.mod", starting_result: "file" }] } },
+        status: {
+          state: "needs_attention",
+          attention: {
+            kind: "conflict", request_revision: rev,
+            files: [{ path: "go.mod", starting_result: "file", sources: defaultRefreshSources }],
+          },
+        },
       });
       const live = setupLiveCompanion(h, openConflict(), (s) => {
         s.setUpdate(overlapRefreshUpdate([{ path: "go.mod", starting_result: "file" }], { update_id: "upd-live-1", status: { state: "pending" } }));
@@ -45606,8 +45809,6 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       ok: true,
       result: {
         path: "go.mod",
-        base: { content: { type: "text", value: "module a\n" } },
-        incoming: { content: { type: "text", value: "module b\n" } },
         current: { content: { type: "text", value: "module c\n" } },
         starting_result: { content: { type: "text", value: "module b\n" } },
         patch: { content: { type: "patch", value: "@@ -1 +1 @@\n-module c\n+module b\n" } },
@@ -45617,7 +45818,13 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       const rev2 = "b".repeat(64);
       const conflictUpdate = (rev = rev1) => overlapRefreshUpdate([{ path: "go.mod", starting_result: "file" }], {
         update_id: "upd-502-1", revision: rev,
-        status: { state: "needs_attention", attention: { kind: "conflict", request_revision: rev, files: [{ path: "go.mod", starting_result: "file" }] } },
+        status: {
+          state: "needs_attention",
+          attention: {
+            kind: "conflict", request_revision: rev,
+            files: [{ path: "go.mod", starting_result: "file", sources: defaultRefreshSources }],
+          },
+        },
       });
       const live = setupLiveCompanion(h, conflictUpdate());
       const { companion } = live;
@@ -45672,7 +45879,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.equal(companion.state.settledDesignConflict, null);
       assert.equal(h.document.querySelector(".dp")?.dataset.place, "side");
       assert.ok(h.btn("Use this starting file") && h.btn("Stop refresh"));
-      assert.match(h.document.querySelector('.dp [role="alert"]')?.textContent ?? "", /We couldn’t confirm your earlier choice\. This overlap is still open\./);
+      assert.match(h.document.querySelector('.dp [role="alert"]')?.textContent ?? "", /We couldn’t confirm your choice\. Review the changes and choose again\./);
       assert.doesNotMatch(h.document.body.textContent, /failed|wasn’t applied|saved/i);
 
       live.setRefreshMode("fail");

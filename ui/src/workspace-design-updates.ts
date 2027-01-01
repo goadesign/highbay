@@ -166,7 +166,7 @@ export function createDesignUpdatesActions(state: DesignUpdatesControllerState, 
       if (sameOpenChoice) {
         // Only the exact same card, update, revision, and conflict kind reopens the choice.
         state.designUpdateError = pending.serverMessage ??
-          "We couldn’t confirm your earlier choice. This overlap is still open.";
+          "We couldn’t confirm your choice. Review the changes and choose again.";
         if (state.openDesignUpdates?.conflict === undefined) focusRow();
         return;
       }

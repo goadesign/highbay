@@ -101809,20 +101809,12 @@ DesignOverlapDetail: {
 type: "object",
 required: [
 "path",
-"base",
 "current",
-"incoming",
 "starting_result",
 "patch"
 ],
 properties: {
-base: {
-$ref: "#/$defs/FileText"
-},
 current: {
-$ref: "#/$defs/FileText"
-},
-incoming: {
 $ref: "#/$defs/FileText"
 },
 patch: {
@@ -101841,11 +101833,18 @@ DesignOverlapFile: {
 type: "object",
 required: [
 "path",
-"starting_result"
+"starting_result",
+"sources"
 ],
 properties: {
 path: {
 type: "string"
+},
+sources: {
+type: "array",
+items: {
+$ref: "#/$defs/DesignOverlapSource"
+}
 },
 starting_result: {
 type: "string",
@@ -101857,6 +101856,26 @@ enum: [
 "restored_empty_file",
 "deleted"
 ]
+}
+},
+additionalProperties: !1
+},
+DesignOverlapSource: {
+type: "object",
+required: [
+"name",
+"before",
+"after"
+],
+properties: {
+after: {
+type: "string"
+},
+before: {
+type: "string"
+},
+name: {
+type: "string"
 }
 },
 additionalProperties: !1
@@ -137279,7 +137298,7 @@ return;
 if (pending.operation === "resolve_design_update" && pending.conflictRevision !== void 0 && pending.updateID !== void 0) {
 let item = updates.find((entry) => entry.update_id === pending.updateID), attention = designUpdateConflictAttention(item);
 if (attention !== void 0 && attention.request_revision === pending.conflictRevision && attention.kind === (pending.conflictKind ?? "conflict")) {
-state.designUpdateError = pending.serverMessage ?? "We couldn\u2019t confirm your earlier choice. This overlap is still open.", state.openDesignUpdates?.conflict === void 0 && focusRow();
+state.designUpdateError = pending.serverMessage ?? "We couldn\u2019t confirm your choice. Review the changes and choose again.", state.openDesignUpdates?.conflict === void 0 && focusRow();
 return;
 }
 clearConflictView(changeID), state.designUpdateError = pending.serverMessage ?? null, focusRow();
@@ -143254,14 +143273,23 @@ replaced_file: "Replaces whole file",
 restored_file: "Restores deleted file",
 restored_empty_file: "Restores empty file",
 deleted: "Deletes file"
-}, VERSION_KEYS = /* @__PURE__ */ new Set([
-"starting_result",
-"current",
-"incoming",
-"base"
-]);
-function isOverlapVersionKey(value) {
-return VERSION_KEYS.has(value);
+};
+function buildSourceChoices(sources) {
+let choices = [];
+for (let source of sources)
+choices.push(
+{
+selector: source.before,
+label: "Before: ".concat(source.name),
+absent: "This file wasn\u2019t present before ".concat(source.name, ".")
+},
+{
+selector: source.after,
+label: "After: ".concat(source.name),
+absent: "This file isn\u2019t present after ".concat(source.name, ".")
+}
+);
+return choices;
 }
 function startingResultNote(effect, copy) {
 switch (effect) {
@@ -143280,10 +143308,27 @@ return null;
 }
 }
 function overlapCopy(input2, fileCount) {
-let plural2 = fileCount === 1 ? "file conflicts" : "files conflict", footerHelp = "Stop keeps the current proposal. If you continue, check the new proposal for both changes. If one is missing, select \u2018Request a change\u2019.", startingAction = fileCount === 1 ? "Use this starting file" : "Use these ".concat(fileCount, " starting files");
+let plural2 = fileCount === 1 ? "file conflicts" : "files conflict", footerHelp = "Stop keeps your current proposal. Before agreeing, check that the new proposal keeps the edits you want.", startingAction = fileCount === 1 ? "Use this starting file" : "Use these ".concat(fileCount, " starting files");
 switch (input2.kind) {
 case "project_refresh": {
-let commit = shortCommit(input2.source.project_commit);
+let commit = shortCommit(input2.source.project_commit), earlierCount = input2.source.earlier_revisions.length;
+if (earlierCount > 0) {
+let earlierLabel = earlierCount === 1 ? "1 earlier request" : "".concat(earlierCount, " earlier requests");
+return {
+countLine: "".concat(fileCount, " ").concat(plural2, " with the updated sources."),
+paneSub: /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
+"Request to update proposal \xB7 Project commit ",
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("code", { title: input2.source.project_commit, children: commit }),
+" and ",
+earlierLabel
+] }),
+lead: "Highbay applies project changes first, then earlier requests in order; where edits conflict, the last one wins. You\u2019ll review the new proposal before agreeing.",
+footerHelp,
+replacedNote: "Both sides added this file; the starting copy replaces it with the last applied source.",
+proceedLabel: startingAction,
+stopLabel: "Stop refresh"
+};
+}
 return {
 countLine: "".concat(fileCount, " ").concat(plural2, " with the project."),
 paneSub: /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
@@ -143292,8 +143337,6 @@ paneSub: /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.F
 ] }),
 lead: "The Architect starts with the project\u2019s version on conflicting lines. You\u2019ll review the new proposal before agreeing.",
 footerHelp,
-incomingLabel: "Project commit ".concat(commit),
-incomingAbsent: "This file isn\u2019t in project commit ".concat(commit, "."),
 replacedNote: "Both sides added this file; the starting copy replaces it with the project\u2019s file.",
 proceedLabel: startingAction,
 stopLabel: "Stop refresh"
@@ -143305,8 +143348,6 @@ countLine: "".concat(fileCount, " ").concat(plural2, " with the current proposal
 paneSub: "Saved design edit",
 lead: "The Architect starts with your saved edit on conflicting lines. You\u2019ll review the new proposal before agreeing.",
 footerHelp,
-incomingLabel: "Your saved edit",
-incomingAbsent: "Your saved edit removes this file.",
 replacedNote: "Both sides added this file; the starting copy replaces it with your saved edit.",
 proceedLabel: startingAction,
 stopLabel: "Stop edit"
@@ -143315,11 +143356,9 @@ default:
 return {
 countLine: "".concat(fileCount, " ").concat(plural2, " with the current proposal."),
 paneSub: "Undo an update",
-lead: "The Architect starts with the version before the undone update on conflicting lines. You\u2019ll review the new proposal before agreeing.",
+lead: "For conflicting lines, the Architect starts with the text from before this update. You\u2019ll review the new proposal before agreeing.",
 footerHelp,
-incomingLabel: "Before undone update",
-incomingAbsent: "This file wasn\u2019t present before the undone update.",
-replacedNote: "Both sides added this file; the starting copy replaces it with the version before the undone update.",
+replacedNote: "Both sides added this file; the starting copy replaces it with the version from before this update.",
 proceedLabel: fileCount === 1 ? "Continue undo" : "Continue undo (".concat(fileCount, " files)"),
 stopLabel: "Stop undo"
 };
@@ -143327,18 +143366,6 @@ stopLabel: "Stop undo"
 }
 function conflictTimelineSummary(input2, attention) {
 return attention.kind === "conflict_unavailable" ? attention.reason : overlapCopy(input2, attention.files.length).countLine;
-}
-function detailVersion(detail, version2) {
-switch (version2) {
-case "starting_result":
-return detail.starting_result;
-case "current":
-return detail.current;
-case "incoming":
-return detail.incoming;
-case "base":
-return detail.base;
-}
 }
 function useDesignUpdateConflict({
 changeID,
@@ -143353,7 +143380,12 @@ onResolve,
 onRefresh,
 onOpenHistory
 }) {
-let versionSelectID = (0, import_react75.useId)(), attention = designUpdateConflictAttention(update), updateID = update?.update_id ?? "", revision = attention?.request_revision ?? "", files = attention?.kind === "conflict" ? attention.files : [], [selectedPath, setSelectedPath] = (0, import_react75.useState)(""), [viewSelection, setViewSelection] = (0, import_react75.useState)({ fileKey: "", view: "diff" }), [detailAttempt, setDetailAttempt] = (0, import_react75.useState)(0), [pageAttempt, setPageAttempt] = (0, import_react75.useState)(0), [detailState, setDetailState] = (0, import_react75.useState)({ kind: "idle" }), [pagedState, setPagedState] = (0, import_react75.useState)(null), [showSavedDoc, setShowSavedDoc] = (0, import_react75.useState)(!1), pageAbortRef = (0, import_react75.useRef)(null), activePath = attention?.kind === "conflict" ? files.some((file2) => file2.path === selectedPath) ? selectedPath : files[0]?.path ?? "" : "", activeFileKey = activePath === "" ? "" : "".concat(updateID, ":").concat(revision, ":").concat(activePath), activeView = viewSelection.fileKey === activeFileKey ? viewSelection.view : "diff";
+let versionSelectID = (0, import_react75.useId)(), attention = designUpdateConflictAttention(update), updateID = update?.update_id ?? "", revision = attention?.request_revision ?? "", files = attention?.kind === "conflict" ? attention.files : [], [selectedPath, setSelectedPath] = (0, import_react75.useState)(""), [viewSelection, setViewSelection] = (0, import_react75.useState)({ fileKey: "", view: "diff" }), [detailAttempt, setDetailAttempt] = (0, import_react75.useState)(0), [pageAttempt, setPageAttempt] = (0, import_react75.useState)(0), [detailState, setDetailState] = (0, import_react75.useState)({ kind: "idle" }), [pagedState, setPagedState] = (0, import_react75.useState)(null), [showSavedDoc, setShowSavedDoc] = (0, import_react75.useState)(!1), pageAbortRef = (0, import_react75.useRef)(null), activePath = attention?.kind === "conflict" ? files.some((file2) => file2.path === selectedPath) ? selectedPath : files[0]?.path ?? "" : "", activeFile = files.find((file2) => file2.path === activePath), sourceChoices = buildSourceChoices(activeFile?.sources ?? []), viewOptions = [
+{ value: "diff", label: "Changes from current proposal" },
+{ value: "starting_result", label: "Starting file" },
+{ value: "current", label: "Current proposal" },
+...sourceChoices.map((choice) => ({ value: choice.selector, label: choice.label }))
+], activeFileKey = activePath === "" ? "" : "".concat(updateID, ":").concat(revision, ":").concat(activePath), activeView = viewSelection.fileKey === activeFileKey && viewOptions.some((option) => option.value === viewSelection.view) ? viewSelection.view : "diff";
 (0, import_react75.useEffect)(() => {
 if (request === void 0 || attention?.kind !== "conflict" || activePath === "") {
 setDetailState({ kind: "idle" });
@@ -143377,14 +143409,18 @@ let recovery = stale ? "reopen" : result.kind === "network" || result.status ===
 setDetailState({ kind: "failed", updateID, revision, path: activePath, message: result.message, recovery });
 }), () => controller.abort();
 }, [request, changeID, updateID, revision, attention?.kind, activePath, detailAttempt, onRefresh]);
-let activeFile = files.find((file2) => file2.path === activePath), matchesCurrent = detailState.kind !== "idle" && detailState.updateID === updateID && detailState.revision === revision && detailState.path === activePath, activeDetail = matchesCurrent && detailState.kind === "ready" ? detailState.detail : void 0, loadingCurrent = attention?.kind === "conflict" && request !== void 0 && activePath !== "" && (!matchesCurrent || detailState.kind === "loading"), failedCurrent = matchesCurrent && detailState.kind === "failed" ? detailState : void 0, activeVersionKey = isOverlapVersionKey(activeView) ? activeView : null, activeVersionInitial = activeDetail !== void 0 && activeVersionKey !== null ? detailVersion(activeDetail, activeVersionKey) : void 0, needsPagedText = activeVersionInitial !== void 0 && activeVersionInitial.content.type === "omitted" && activeVersionInitial.content.value === "too_large", activePagedKey = activeVersionKey === null || activeFileKey === "" ? "" : "".concat(activeFileKey, ":").concat(activeVersionKey);
+let matchesCurrent = detailState.kind !== "idle" && detailState.updateID === updateID && detailState.revision === revision && detailState.path === activePath, activeDetail = matchesCurrent && detailState.kind === "ready" ? detailState.detail : void 0, loadingCurrent = attention?.kind === "conflict" && request !== void 0 && activePath !== "" && (!matchesCurrent || detailState.kind === "loading"), failedCurrent = matchesCurrent && detailState.kind === "failed" ? detailState : void 0, activeSourceChoice = sourceChoices.find((choice) => choice.selector === activeView), activeDetailVersion = activeDetail === void 0 ? void 0 : activeView === "starting_result" ? activeDetail.starting_result : activeView === "current" ? activeDetail.current : void 0, tooLargeInitial = activeDetailVersion !== void 0 && activeDetailVersion.content.type === "omitted" && activeDetailVersion.content.value === "too_large", activeTextVersion = activeDetail === void 0 ? null : activeSourceChoice !== void 0 ? activeSourceChoice.selector : tooLargeInitial ? activeView : null, activePagedKey = activeTextVersion === null || activeFileKey === "" ? "" : "".concat(activeFileKey, ":").concat(activeTextVersion);
 if ((0, import_react75.useEffect)(() => {
-if (pageAbortRef.current?.abort(), pageAbortRef.current = null, !needsPagedText || request === void 0 || activeVersionKey === null || attention?.kind !== "conflict") return;
+if (pageAbortRef.current?.abort(), pageAbortRef.current = null, activeTextVersion === null || request === void 0 || attention?.kind !== "conflict") {
+setPagedState(null);
+return;
+}
 let controller = new AbortController();
 return pageAbortRef.current = controller, setPagedState({
 key: activePagedKey,
 text: "",
 contentType: "pending",
+paged: tooLargeInitial,
 loading: !0,
 error: null,
 recovery: "none"
@@ -143393,7 +143429,7 @@ change_id: changeID,
 update_id: updateID,
 request_revision: revision,
 path: activePath,
-version: activeVersionKey
+version: activeTextVersion
 }, controller.signal).then((result) => {
 if (controller.signal.aborted) return;
 if (!result.ok) {
@@ -143404,6 +143440,7 @@ setPagedState({
 key: activePagedKey,
 text: "",
 contentType: "pending",
+paged: tooLargeInitial,
 loading: !1,
 error: result.message,
 recovery
@@ -143416,6 +143453,7 @@ key: activePagedKey,
 text: content.content.value,
 contentType: "text",
 nextCursor,
+paged: tooLargeInitial || nextCursor !== void 0,
 loading: !1,
 error: null,
 recovery: "none"
@@ -143423,6 +143461,7 @@ recovery: "none"
 key: activePagedKey,
 text: "",
 contentType: "absent",
+paged: !1,
 loading: !1,
 error: null,
 recovery: "none"
@@ -143431,6 +143470,7 @@ key: activePagedKey,
 text: "",
 contentType: "omitted",
 omittedReason: content.content.value,
+paged: !1,
 loading: !1,
 error: null,
 recovery: "none"
@@ -143438,7 +143478,7 @@ recovery: "none"
 }), () => {
 controller.abort(), pageAbortRef.current === controller && (pageAbortRef.current = null);
 };
-}, [needsPagedText, request, changeID, updateID, revision, attention?.kind, activePath, activeVersionKey, activePagedKey, pageAttempt, onRefresh]), update === void 0 || attention === void 0) return null;
+}, [activeTextVersion, tooLargeInitial, request, changeID, updateID, revision, attention?.kind, activePath, activePagedKey, pageAttempt, onRefresh]), update === void 0 || attention === void 0) return null;
 let copy = overlapCopy(update.input, attention.kind === "conflict" ? files.length : 1), headerAction = onOpenHistory === void 0 ? void 0 : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(LinkButton, { variant: "text", onClick: onOpenHistory, children: "History" }), settledMatch = settled !== void 0 && settled.updateID === updateID && settled.revision === revision ? settled : void 0;
 if (attention.kind === "conflict_unavailable") {
 let unavailableBody = /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { className: "overlap-review", "aria-label": "Overlap review unavailable", children: [
@@ -143460,7 +143500,7 @@ onClick: () => onResolve(updateID, revision, "stop", "conflict_unavailable"),
 children: copy.stopLabel
 }
 ) }),
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-foot-help", children: "Stop keeps the current proposal." })
+/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-foot-help", children: "Stop keeps your current proposal." })
 ] });
 return {
 title: "Conflict review unavailable",
@@ -143471,9 +143511,9 @@ body: unavailableBody,
 footer: unavailableFooter
 };
 }
-let currentPaged = pagedState !== null && pagedState.key === activePagedKey ? pagedState : null, pagedLoadingInitial = needsPagedText && request !== void 0 && (currentPaged === null || currentPaged.loading && currentPaged.contentType === "pending"), pagedFailed = needsPagedText && currentPaged !== null && currentPaged.error !== null;
+let currentPaged = pagedState !== null && pagedState.key === activePagedKey ? pagedState : null, pagedLoadingInitial = activeTextVersion !== null && request !== void 0 && (currentPaged === null || currentPaged.loading && currentPaged.contentType === "pending"), pagedFailed = activeTextVersion !== null && currentPaged !== null && currentPaged.error !== null;
 async function loadNextPage() {
-if (request === void 0 || activeVersionKey === null || currentPaged === null || currentPaged.loading || currentPaged.nextCursor === void 0) return;
+if (request === void 0 || activeTextVersion === null || currentPaged === null || currentPaged.loading || currentPaged.nextCursor === void 0) return;
 let cursor = currentPaged.nextCursor, key = activePagedKey;
 pageAbortRef.current?.abort();
 let controller = new AbortController();
@@ -143488,7 +143528,7 @@ change_id: changeID,
 update_id: updateID,
 request_revision: revision,
 path: activePath,
-version: activeVersionKey,
+version: activeTextVersion,
 cursor
 }, controller.signal);
 if (controller.signal.aborted) return;
@@ -143510,6 +143550,7 @@ setPagedState((prev) => prev === null || prev.key !== key ? prev : {
 text: content.content.type === "text" ? prev.text + content.content.value : prev.text,
 contentType: content.content.type === "text" ? "text" : prev.contentType,
 nextCursor,
+paged: !0,
 loading: !1,
 error: null,
 recovery: "none"
@@ -143519,19 +143560,11 @@ let proceedHeldReason = loadingCurrent || pagedLoadingInitial ? "Wait for the se
 key: file2.path,
 name: file2.path,
 status: STARTING_RESULT_LABEL[file2.starting_result]
-})), effectNote = activeFile === void 0 ? null : startingResultNote(activeFile.starting_result, copy), scrollableList = files.length > 4, viewOptions = [
-{ value: "diff", label: "Changes from current proposal" },
-{ value: "starting_result", label: "Starting file" },
-{ value: "current", label: "Current proposal" },
-{ value: "incoming", label: copy.incomingLabel },
-{ value: "base", label: "Common base" }
-];
-function renderVersionContent(versionKey2, name, initial, absent) {
-if (initial.content.type !== "omitted" || initial.content.value !== "too_large")
-return /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(FileVersion, { name, version: initial, absent });
+})), effectNote = activeFile === void 0 ? null : startingResultNote(activeFile.starting_result, copy), scrollableList = files.length > 4;
+function renderPagedText(versionKey2, name, absent) {
 if (request === void 0)
-return /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: "Open this overlap in Highbay to inspect the full text in pages." });
-let state = activeVersionKey === versionKey2 ? currentPaged : null, renderedVersion = state === null ? null : state.contentType === "text" ? { content: { type: "text", value: state.text } } : state.contentType === "absent" ? { content: { type: "absent", value: {} } } : state.contentType === "omitted" && state.omittedReason !== void 0 ? { content: { type: "omitted", value: state.omittedReason } } : null;
+return /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: "Open this overlap in Highbay to inspect this version." });
+let state = activeTextVersion === versionKey2 ? currentPaged : null, renderedVersion = state === null ? null : state.contentType === "text" ? { content: { type: "text", value: state.text } } : state.contentType === "absent" ? { content: { type: "absent", value: {} } } : state.contentType === "omitted" && state.omittedReason !== void 0 ? { content: { type: "omitted", value: state.omittedReason } } : null;
 return /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "overlap-paged", children: [
 renderedVersion === null && (state === null || state.loading) ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { role: "status", children: "Loading file text\u2026" }) : null,
 renderedVersion === null ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(FileVersion, { name, version: renderedVersion, absent }),
@@ -143541,54 +143574,38 @@ state.recovery === "retry" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(Link
 state.contentType === "pending" ? setPageAttempt((count3) => count3 + 1) : loadNextPage();
 }, children: "Try again" }) : null
 ] }),
-state === null || state.contentType !== "text" ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("div", { className: "overlap-paging", children: state.nextCursor === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { role: "status", children: "End of file." }) : /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.Fragment, { children: [
+state === null || state.contentType !== "text" ? null : state.nextCursor !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("div", { className: "overlap-paging", children: [
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(Button, { variant: "secondary", busy: state.loading, onClick: () => void loadNextPage(), children: state.loading ? "Loading\u2026" : "Load more" }),
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { role: "status", children: "More of this file remains." })
-] }) })
+] }) : state.paged ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("div", { className: "overlap-paging", children: /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { role: "status", children: "End of file." }) }) : null
 ] });
 }
+function renderVersionContent(versionKey2, name, initial, absent) {
+return initial.content.type !== "omitted" || initial.content.value !== "too_large" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(FileVersion, { name, version: initial, absent }) : renderPagedText(versionKey2, name, absent);
+}
 function renderEvidence(detail) {
-switch (activeView) {
-case "diff":
-return detail.patch.content.type === "omitted" && detail.patch.content.value === "too_large" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p", { children: [
+return activeView === "diff" ? detail.patch.content.type === "omitted" && detail.patch.content.value === "too_large" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("p", { children: [
 "This diff is too large to display at once. Choose ",
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: "Starting file" }),
 ",",
 " ",
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: "Current proposal" }),
-", or ",
-/* @__PURE__ */ (0, import_jsx_runtime101.jsx)("strong", { children: copy.incomingLabel }),
-" above to inspect the full text in pages."
-] }) : detail.patch.content.type === "unchanged" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: "The starting file matches the current proposal." }) : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(FileComparison, { label: "Changes from current proposal: ".concat(detail.path), patch: detail.patch, hideHeading: !0 });
-case "starting_result":
-return renderVersionContent(
+", or a source version above to inspect the full text in pages."
+] }) : detail.patch.content.type === "unchanged" ? /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { children: "The starting file matches the current proposal." }) : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)(FileComparison, { label: "Changes from current proposal: ".concat(detail.path), patch: detail.patch, hideHeading: !0 }) : activeView === "starting_result" ? renderVersionContent(
 "starting_result",
 "Starting file: ".concat(detail.path),
 detail.starting_result,
 "This file will be deleted from the starting copy."
-);
-case "current":
-return renderVersionContent(
+) : activeView === "current" ? renderVersionContent(
 "current",
 "Current proposal: ".concat(detail.path),
 detail.current,
 "This file isn\u2019t in the current proposal."
-);
-case "incoming":
-return renderVersionContent(
-"incoming",
-"".concat(copy.incomingLabel, ": ").concat(detail.path),
-detail.incoming,
-copy.incomingAbsent
-);
-case "base":
-return renderVersionContent(
-"base",
-"Common base: ".concat(detail.path),
-detail.base,
-"This file wasn\u2019t in the common base."
-);
-}
+) : activeSourceChoice !== void 0 ? renderPagedText(
+activeSourceChoice.selector,
+"".concat(activeSourceChoice.label, ": ").concat(detail.path),
+activeSourceChoice.absent
+) : null;
 }
 let body = /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)("section", { className: "overlap-review", "aria-label": "Overlapping files review", children: [
 error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("p", { className: "overlap-alert", role: "alert", children: error62 }),
@@ -143625,7 +143642,7 @@ size: "sm",
 value: activeView,
 options: viewOptions,
 onValueChange: (next) => {
-(next === "diff" || isOverlapVersionKey(next)) && setViewSelection({ fileKey: activeFileKey, view: next });
+viewOptions.some((option) => option.value === next) && setViewSelection({ fileKey: activeFileKey, view: next });
 }
 }
 )

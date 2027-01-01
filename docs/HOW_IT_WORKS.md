@@ -546,13 +546,14 @@ or **History**) to open the side review pane. It lists every overlapping file
 together with whether its starting copy updates, replaces, restores, leaves
 empty, or deletes the file. Select each file to inspect the changes from the
 current proposal first, or switch the **View** selector to the starting file,
-the current proposal, the incoming version, or the common base; large files open
-in pages so you can read the full text. Highbay states which side's lines win
-where edits overlap and does not automatically preserve both sides. Choose to
-proceed with those starting files—then review the new proposal before agreeing,
-or send a change request if you need changes from both versions—or stop the
-request to record it as **Not applied** in History and keep the current proposal
-unchanged.
+the current proposal, or the **Before** and **After** versions of each source
+that changed that file; large files open in pages so you can read the full
+text. For a proposal refresh with earlier requests, Highbay applies project
+changes first and then earlier requests in order; where edits conflict, the
+last one wins. Continue with those starting files—and before agreeing, check
+that the new proposal keeps the edits you want or select **Request a change**—or
+stop the request to record it as **Not applied** in History and keep the current
+proposal unchanged.
 An applied update links to the design it produced. **Undo** requests a reversal
 of one update. **Restore this version** requests a new proposal based on that
 version. If another update changes the proposal first, the restore appears in
@@ -750,17 +751,16 @@ can still read the instructions you sent in History.
 If another request was designed from the earlier Agreement, it may need
 to be checked again before both can enter one Build. Start with the
 earlier request, or set the later one aside if you want to proceed without
-it. After the earlier request merges, use **Request updated proposal** to bring
-that committed design into the later request's proposal. If files in the committed
-project overlap with the current proposal, choose **Review conflicting files**
-(from the proposal or **History**) to inspect every overlapping file, its
-changes from the current proposal, and its exact starting file before choosing
-whether to continue or stop the refresh and keep the current proposal.
-Continuing uses the committed project on conflicting lines and does not
-automatically preserve both behaviors; check the new proposal for both changes
-and select **Request a change** if anything from your current proposal is
-missing, or stop the refresh to keep the current proposal. Review the new
-proposal before agreeing again.
+it. After an earlier request changes or merges, use **Request updated proposal** to
+bring the project and selected earlier designs into this proposal. If those
+sources overlap with the current proposal, choose **Review conflicting files**
+(from the proposal or **History**) to inspect each overlapping file, its changes
+from the current proposal, its starting file, and each contributing source.
+Highbay applies project changes first, then earlier requests in order; where
+edits conflict, the last one wins. Continue to build from those starting
+files—and before agreeing, check that the new proposal keeps the edits you want
+or select **Request a change**—or stop the refresh to keep the current proposal
+unchanged.
 
 If Highbay marks the review **Review incomplete**, open the proposal
 from **Needs you** or **Work**. **Overview** shows how to connect the
