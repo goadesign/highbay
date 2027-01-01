@@ -789,7 +789,7 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 		return exp
 	}
 
-	t.Run("capability_unavailable_when_version_unset", func(t *testing.T) {
+	t.Run("worked_example_unavailable_when_version_unset", func(t *testing.T) {
 		exp := withTrackedSpans(t)
 		root := t.TempDir()
 		wsDir := filepath.Join(root, "ws")
@@ -805,7 +805,8 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 
 		shopModule := "example.com/shop"
 		_, err = cp.InitProject(aliceCtx, &genhighbay.InitProjectPayload{
-			ModulePath: &shopModule,
+			ModulePath:    &shopModule,
+			WorkedExample: true,
 		})
 		var svcErr *goa.ServiceError
 		require.ErrorAs(t, err, &svcErr)
@@ -813,6 +814,9 @@ func TestInitProjectErrorAndSpanClassificationAndEndToEndTransition(t *testing.T
 		spans := exp.GetSpans()
 		require.Len(t, spans, 1)
 		assert.Equal(t, codes.Unset, spans[0].Status.Code)
+		entries, err := os.ReadDir(wsDir)
+		require.NoError(t, err)
+		assert.Empty(t, entries, "refusing the worked example leaves the workspace empty")
 	})
 
 	t.Run("invalid_input_returns_unprocessable_with_unset_span_status", func(t *testing.T) {
