@@ -25,6 +25,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 )
 
 type (
@@ -95,7 +96,7 @@ func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
 		return proposeWithBriefFixture(t, cp, alice, "private-prompt-secret", &genhighbay.ProposeChangePayload{ChangeID: changeID, Analysis: analysis})
 	}
 	revise := func(changeID, rev string, analysis *genhighbay.CP1RevisionAnalysis) (*genhighbay.ChangeCard, error) {
-		return cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{ChangeID: changeID, RequestRevision: rev, Prompt: "private-prompt-secret", RevisionNote: "Revise the change.", Analysis: analysis})
+		return testchange.OpenedDesignCard(cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{ChangeID: changeID, RequestRevision: rev, Prompt: "private-prompt-secret", RevisionNote: "Revise the change.", Analysis: analysis}))
 	}
 
 	// Success over HTTP, so the bearer token reaches the server.
@@ -107,13 +108,12 @@ func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
 	})))
 	require.Equal(t, http.StatusOK, status, body)
 	assertSummary(t, exp, "highbay.controlplane.propose_change", "Proposed Change Card (needs_confirmation).", codes.Unset)
-	card, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, alice, "chg")
 
 	// A repeated option breaks a proposal rule: refused, not a server failure.
 	duplicate := secretAnalysis()
 	duplicate.Ambiguities[0].Options[1] = duplicate.Ambiguities[0].Options[0]
-	_, err = propose("chg-dup", duplicate)
+	_, err := propose("chg-dup", duplicate)
 	assertServiceError(t, err, "unprocessable")
 	assertSummary(t, exp, "highbay.controlplane.propose_change",
 		"Change Card analysis broke a proposal rule (this request did not save a Change Card); correct the analysis and retry propose_change.", codes.Unset)
@@ -269,8 +269,7 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 		assertServiceError(t, awaitHeld(t, done), "conflict")
 		assertSummary(t, s.exp, "highbay.controlplane.propose_change",
 			"This brief already has a Change Card. Read it with get_change and update it with revise_change.", codes.Unset)
-		got, err := s.cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg-race"})
-		require.NoError(t, err)
+		got := mustGetChange(t, s.cp, alice, "chg-race")
 		assert.Equal(t, winner.RequestRevision, got.RequestRevision)
 	})
 
@@ -321,7 +320,7 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 		require.Equal(t, []string{corrected}, opened.Outcomes.Direction.Outcomes)
 		proposal.OutcomesRevision = opened.Outcomes.Revision
 		proposal.Analysis = refundAnalysis(corrected)
-		saved, err := s.cp.ProposeChange(guide, proposal)
+		saved, err := testchange.OpenedDesignCard(s.cp.ProposeChange(guide, proposal))
 		require.NoError(t, err)
 		assert.Equal(t, id, saved.ChangeID)
 	})
@@ -330,16 +329,15 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 		s := newSetup(t, "highbay.controlplane.revise_change")
 		unknown := "check_09"
 		done := heldRevise(t, s, revision("Request A", &unknown))
-		winner, err := s.cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
+		winner, err := testchange.OpenedDesignCard(s.cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{
 			ChangeID: "chg", RequestRevision: s.card.RequestRevision, Prompt: "Request B", RevisionNote: "Revise the change.", Analysis: revision("Request B", &check01),
-		})
+		}))
 		require.NoError(t, err)
 		s.hold.releaseOnce()
 		errA := awaitHeld(t, done)
 		assertServiceError(t, errA, "unprocessable")
 		assert.NotContains(t, errA.Error(), "Request B")
-		got, err := s.cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
-		require.NoError(t, err)
+		got := mustGetChange(t, s.cp, alice, "chg")
 		assert.Equal(t, winner.RequestRevision, got.RequestRevision, "the refused request leaves the other request's revision intact")
 	})
 

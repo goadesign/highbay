@@ -25,7 +25,6 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	genprojectclient "github.com/goadesign/highbay/gen/http/project/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
@@ -339,7 +338,7 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 		AnswerDecisionsEndpoint:         transport.AnswerDecisions(),
 		ReviewVerificationEndpoint:      transport.ReviewVerification(),
 		GetLiveTargetEndpoint:           transport.GetLiveTarget(),
-		StopLiveTargetEndpoint:          transport.StopLiveTarget(),
+		StopResultEndpoint:              transport.StopResult(),
 		ListTargetVerificationsEndpoint: transport.ListTargetVerifications(),
 		PrepareMergeReviewEndpoint:      transport.PrepareMergeReview(),
 		ApproveAndMergeEndpoint:         transport.ApproveAndMerge(),
@@ -440,7 +439,7 @@ func (j *wholeJourney) startRepositoryRequest(t *testing.T, request genhighbay.S
 // the proposal must cite.
 func (j *wholeJourney) readJourneyBrief(t *testing.T, changeID string) *genhighbay.ArchitectBrief {
 	t.Helper()
-	args, err := genhighbaytools.MarshalGetBriefPayload(&genhighbaytools.GetBriefPayload{ChangeID: changeID})
+	args, err := genhighbay.EncodeGetBriefPayload(&genhighbay.GetBriefPayload{ChangeID: changeID})
 	require.NoError(t, err)
 	brief, err := genhighbay.DecodeArchitectBrief(
 		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "get_brief", args))
@@ -787,8 +786,9 @@ func (j *wholeJourney) approvePassedRun(t *testing.T) {
 	}
 	assert.Equal(t, j.confirmed, approved.RequestRevision, "approval does not change the revision")
 	assert.Equal(t, want, approved.Approval)
-	read, err := j.user.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: j.changeID})
+	readDetail, err := j.user.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: j.changeID})
 	require.NoError(t, err)
+	read := readDetail.Card
 	assert.Equal(t, want, read.Approval, "the user's next read of the change returns the approval")
 	assert.Nil(t, read.UnverifiedApproval)
 }
@@ -834,8 +834,9 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	assert.Equal(t, j.testsCommit, earlier.SuiteCommit, "it ran the earlier tests")
 	assert.False(t, earlier.InputsCurrent, "the earlier run did not use the newly accepted tests")
 
-	read, err := j.user.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: j.changeID})
+	readDetail, err := j.user.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: j.changeID})
 	require.NoError(t, err)
+	read := readDetail.Card
 	assert.Nil(t, read.Approval, "the approval of the earlier tests is no longer shown")
 	assert.Nil(t, read.UnverifiedApproval)
 	branch := strings.TrimSpace(runTestGit(t, j.dir, "branch", "--show-current"))

@@ -174,7 +174,7 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 	if err != nil {
 		return ArchitectTask{}, err
 	}
-	if _, err := c.migrationReady(ctx, migration, inspection, target, saved); err != nil {
+	if err := c.migrationReady(ctx, migration, inspection, target, saved); err != nil {
 		if expectedRequestRefusal(err) {
 			return ArchitectTask{}, nil
 		}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/require"
 )
 
@@ -59,7 +60,7 @@ func proposeWithBriefFixture(
 		strings.TrimSpace(payload.ChangeID) != "" {
 		saveBriefFixture(t, cp, principal.ID, payload.ChangeID, words)
 	}
-	return cp.ProposeChange(ctx, payload)
+	return testchange.OpenedDesignCard(cp.ProposeChange(ctx, payload))
 }
 
 // saveProposedCardFixture stores an authored proposal without reading a

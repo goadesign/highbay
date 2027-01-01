@@ -563,7 +563,7 @@ func answersContext(
 		return text.String()
 	}
 	text.WriteString("\n\n**Revise the draft to implement my answers**" + where + ":" + waiting.String() +
-		"\n\nget_change reports each exact answer in pending_answers." +
+		"\n\nRead my exact answers with get_change before revising the proposal." +
 		" Edit these saved questions by ID in question_edits, include my exact answer in the options, set its draft_option to it," +
 		" change the design, Story, examples and preserved behaviors to match, and submit the revision with revise_change," +
 		" which is refused until it implements every answer above.")

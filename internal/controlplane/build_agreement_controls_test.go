@@ -16,6 +16,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -64,7 +65,7 @@ func TestDeferProposal(t *testing.T) {
 	assert.Equal(t, deferred, reopened)
 
 	payload := revisionPayload(card.ChangeID, card.RequestRevision, "Use a lower refund limit", card.Examples[0].ID)
-	updated, err := cp.ReviseChange(guide, payload)
+	updated, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, payload))
 	require.NoError(t, err)
 	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
@@ -177,8 +178,7 @@ func TestSetAsideAndRestoreAnOpenAgreement(t *testing.T) {
 	a := orderedAgreementFixture(t, cp, "a-refunds")
 	b := orderedAgreementFixture(t, cp, "b-receipt", a)
 	c := orderedAgreementFixture(t, cp, "c-audit", a, b)
-	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: c.ChangeID})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, user, c.ChangeID)
 	saved := numberedTargetFixture(t, cp, card, 1)
 	saved.Targets[0].Agreements = []buildAgreement{a, b, c}
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
@@ -308,14 +308,13 @@ func TestSetAsideFinishesAPublishedSave(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: "alice@example.com", Service: team}})
 			user := asCaller("alice@example.com", CallerUser)
 			a := orderedAgreementFixture(t, cp, "a-refunds")
-			card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: a.ChangeID})
-			require.NoError(t, err)
+			card := mustGetChange(t, cp, user, a.ChangeID)
 			saved := numberedTargetFixture(t, cp, card, 1)
 			saved.Targets[0].Agreements = []buildAgreement{a}
 			saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
 			tc.fail(t, cp)
 
-			_, err = cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
+			_, err := cp.SetAsideChange(user, &genhighbay.SetAsideChangePayload{
 				Agreement: a.reference(),
 				From: genhighbay.NewAgreementPlacementCurrentTarget(&genhighbay.AgreementPlacementBranchCurrentTarget{
 					TargetID: genhighbay.BuildTargetID(saved.AttemptID),
@@ -590,10 +589,10 @@ func TestBuildMembershipKeepsStoppedPredecessor(t *testing.T) {
 	a := orderedAgreementFixture(t, cp, "a-refunds")
 	b := orderedAgreementFixture(t, cp, "b-receipt", a)
 	c := orderedAgreementFixture(t, cp, "c-audit", a, b)
-	card, err := cp.GetChange(owner, &genhighbay.GetChangePayload{ChangeID: a.ChangeID})
-	require.NoError(t, err)
+	card := mustGetChange(t, cp, owner, a.ChangeID)
 	saved := numberedTargetFixture(t, cp, card, 1)
 	failed := saved.Targets[0].buildTarget
+	var err error
 	failed.ID, err = newStudioAttemptID()
 	require.NoError(t, err)
 	failed.Agreements = []buildAgreement{a, b}

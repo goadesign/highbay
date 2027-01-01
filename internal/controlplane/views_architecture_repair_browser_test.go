@@ -60,8 +60,7 @@ func TestArchitectureRepairRecoveryInARealBrowser(t *testing.T) {
 	driveArchitectureRepairBrowser(t, node, ps.server.URL, proposed.ChangeID, proposed.RequestRevision)
 	require.Equal(t, branch, productionBuildGit(t, directory, "branch", "--show-current"))
 
-	agreed, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: proposed.ChangeID})
-	require.NoError(t, err)
+	agreed := mustGetChange(t, cp, user, proposed.ChangeID)
 	require.Equal(t, StatusConfirmed, agreed.Status)
 	require.NotNil(t, agreed.EarlyAgreementReview)
 	assert.Equal(t, proposed.RequestRevision, agreed.EarlyAgreementReview.ProposalRevision)

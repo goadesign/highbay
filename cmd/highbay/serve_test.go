@@ -25,6 +25,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/selfexe"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/goadesign/highbay/internal/verify"
 )
 
@@ -165,7 +166,7 @@ func TestServeProposesWithoutAModelAndConfigureModelSwitchesTheLiveTargetModel(t
 	// 1. propose_change succeeds with the caller's analysis and no model.
 	status, body := post("/changes/begin", `{"brief":"VIP customers get instant store credit up to $150."}`)
 	require.Equal(t, http.StatusCreated, status, string(body))
-	brief, err := genhighbay.DecodeBegunChange(body)
+	brief, err := testchange.OpenedRequest(genhighbay.DecodeBegunChange(body))
 	require.NoError(t, err)
 	status, body = post("/changes/propose", `{"change_id":"`+brief.ChangeID+`","outcomes_revision":0,`+
 		`"analysis":{"summary":"Give VIP customers instant store credit up to $150.","ambiguities":[],`+
@@ -173,16 +174,8 @@ func TestServeProposesWithoutAModelAndConfigureModelSwitchesTheLiveTargetModel(t
 		`"expected_outcome":"Instant store credit, no manager approval","verification_kind":"deterministic"}],`+
 		`"preserved_behaviors":["Non-VIP refunds over $50.00 still wait for a manager."]}}`)
 	require.Equal(t, http.StatusOK, status, string(body))
-	var card struct {
-		Status          string  `json:"status"`
-		Prompt          string  `json:"prompt"`
-		ConfirmedBy     *string `json:"confirmed_by"`
-		RequestRevision string  `json:"request_revision"`
-		Examples        []struct {
-			ID string `json:"id"`
-		} `json:"examples"`
-	}
-	require.NoError(t, json.Unmarshal(body, &card))
+	card, err := testchange.OpenedDesignCard(genhighbay.DecodeSavedDesign(body))
+	require.NoError(t, err)
 	assert.Equal(t, controlplane.StatusNeedsConfirmation, card.Status)
 	assert.Equal(t, "VIP customers get instant store credit up to $150.", card.Prompt)
 	assert.Nil(t, card.ConfirmedBy)

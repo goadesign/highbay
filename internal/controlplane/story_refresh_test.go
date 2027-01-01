@@ -518,7 +518,7 @@ func TestSlowStoryRefreshDoesNotBlockGetChangeVerifyChangeOrProposeChange(t *tes
 	// propose_change, get_change, and verify_change do not block on the running evaluation.
 	var (
 		propErr error
-		gotCard *genhighbay.ChangeCard
+		gotCard *genhighbay.ChangeDetail
 		getErr  error
 		verErr  error
 	)
@@ -544,7 +544,7 @@ func TestSlowStoryRefreshDoesNotBlockGetChangeVerifyChangeOrProposeChange(t *tes
 	assertServiceError(t, propErr, "unprocessable")
 	assert.ErrorContains(t, propErr, "story_refresh_op_id is required")
 	require.NoError(t, getErr)
-	assert.Equal(t, existing.RequestRevision, gotCard.RequestRevision)
+	assert.Equal(t, existing.RequestRevision, gotCard.Card.RequestRevision)
 	assertServiceError(t, verErr, "not_implemented")
 
 	status, err := cp.GetStoryRefresh(alice)

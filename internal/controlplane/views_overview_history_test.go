@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/require"
 )
 
@@ -44,11 +45,11 @@ func TestViewsPageRestoresOverviewAfterPublication(t *testing.T) {
 		next.TraceTicks = nil
 		nextOp := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("5", 32), "removed-read-flow", &next,
 			map[string]string{"docs/design/incidents.md": "# Incidents\n\nRecord each responder's report."})
-		saved, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		saved, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 			RevisionNote: "Record incidents instead of describing rollback.", StoryRefreshOpID: &nextOp,
 			Analysis: studioCP1RevisionAnalysis(card.Examples),
-		})
+		}))
 		require.NoError(t, err)
 		require.NotEqual(t, card.RequestRevision, saved.RequestRevision)
 	})

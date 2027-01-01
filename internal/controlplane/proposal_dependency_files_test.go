@@ -10,6 +10,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goa "goa.design/goa/v3/pkg"
@@ -246,10 +247,10 @@ func TestAgreementRecoversAfterDependencyReadFailure(t *testing.T) {
 		revise := func(prior, summary string) (*genhighbay.ChangeCard, error) {
 			analysis := studioCP1RevisionAnalysis(agreement.Examples)
 			analysis.Summary = summary
-			return cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			return testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 				ChangeID: card.ChangeID, RequestRevision: prior, Prompt: card.Prompt,
 				RevisionNote: summary, Analysis: analysis,
-			})
+			}))
 		}
 		first, err := revise(agreement.RequestRevision, "Explain when the system records the order.")
 		require.NoError(t, err)
@@ -319,10 +320,10 @@ func TestAgreementRecoversAfterDependencyReadFailure(t *testing.T) {
 		refreshed := mustRefreshStory(t, cp, guide)
 		analysis := studioCP1RevisionAnalysis(agreement.Examples)
 		analysis.Summary = "Review the dependency on a fresh design"
-		revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		revised, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: stored.card.RequestRevision, Prompt: card.Prompt,
 			RevisionNote: analysis.Summary, StoryRefreshOpID: refreshed.OpID, Analysis: analysis,
-		})
+		}))
 		require.NoError(t, err)
 		require.NotNil(t, revised.ProposedRevision)
 		available, err := cp.GetStudioSnapshot(owner, &genhighbay.GetStudioSnapshotPayload{

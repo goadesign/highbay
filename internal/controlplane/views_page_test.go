@@ -11,6 +11,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -422,8 +423,7 @@ func TestViewsPageCarriesAnswerWhenReviewingRevision(t *testing.T) {
 				assert.NoError(t, err)
 			})
 			ps.act("revise-again", func() {
-				current, err := cp.GetChange(guide, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
-				require.NoError(t, err)
+				current := mustGetChange(t, cp, guide, card.ChangeID)
 				op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("f", 32), "delivery-third", revised)
 				analysis := studioCP1RevisionAnalysis(current.Examples)
 				analysis.Summary = "Make delivery updates clearer"
@@ -464,7 +464,7 @@ const draftKey = (revision) => "highbay." + input.draftScope + ".proposal-answer
 const newerWords = "Send an update when the parcel leaves the depot.";
 if (input.hasNewDraft) {
   const latest = page.sent("GET", "/changes/" + input.change).filter((read) => read.status === 200).at(-1);
-  const revision = JSON.parse(latest.answer).request_revision;
+  const revision = JSON.parse(latest.answer).card.request_revision;
   expect(revision !== input.revision, "the page did not read the latest revision");
   page.win.localStorage.setItem(draftKey(revision), JSON.stringify({choice:"custom", words:newerWords}));
 }
@@ -565,7 +565,7 @@ if (input.keep && !input.fromWork) {
   expect(inputField(later)?.value === retry && !later.$(draftCard),
     "another publication lost or split the edited draft");
   const latestRead = later.sent("GET", "/changes/" + input.change).filter(({ status }) => status === 200).at(-1);
-  const laterRevision = JSON.parse(latestRead.answer).request_revision;
+  const laterRevision = JSON.parse(latestRead.answer).card.request_revision;
   const focused = await openPage(origin, {
     search: "?change=" + input.change + "&revision=" + laterRevision + "&decision=notify_delay",
     storage: later.win.localStorage,
@@ -1086,8 +1086,7 @@ try {
 }
 page.close();
 `)
-	saved, err := cp.GetChange(guide, &genhighbay.GetChangePayload{ChangeID: change.ChangeID})
-	require.NoError(t, err)
+	saved := mustGetChange(t, cp, guide, change.ChangeID)
 	assert.Equal(t, StatusConfirmed, saved.Status)
 	team.mu.Lock()
 	defer team.mu.Unlock()
@@ -1106,9 +1105,9 @@ func TestViewsPageDeclinesOnlyTheWaitingProposal(t *testing.T) {
 		Answers: map[string]string{}, Examples: first.Examples,
 	})
 	require.NoError(t, err)
-	newer, err := cp.ReviseChange(guide, revisionPayload(
+	newer, err := testchange.OpenedDesignCard(cp.ReviseChange(guide, revisionPayload(
 		first.ChangeID, agreed.RequestRevision, "Ask before large refunds", first.Examples[0].ID,
-	))
+	)))
 	require.NoError(t, err)
 	require.NotNil(t, newer.ProposedRevision)
 	ps := startPageServer(t, cp)
@@ -1134,8 +1133,7 @@ expect(new page.win.URLSearchParams(page.win.location.search).get("revision") ==
   "declining did not reopen the exact saved agreement");
 page.close();
 `)
-	current, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: first.ChangeID})
-	require.NoError(t, err)
+	current := mustGetChange(t, cp, user, first.ChangeID)
 	assert.Nil(t, current.ProposedRevision)
 	assert.Equal(t, agreed.RequestRevision, current.RequestRevision)
 }

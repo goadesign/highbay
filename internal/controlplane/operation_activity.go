@@ -101,12 +101,26 @@ func (c *ControlPlane) beginOperationActivity(
 			end = RoleStepRetain
 			switch name {
 			case "propose_change":
-				savedChangeID = result.(*genhighbay.ChangeCard).ChangeID
-			case "get_brief":
+				// A successful save always belongs to the submitted request,
+				// even when Highbay could not reopen the card afterwards.
+				savedChangeID = req.(*genhighbay.ProposeChangePayload).ChangeID
+			case "begin_change", "begin_migration_change", "get_brief":
+				var brief *genhighbay.ArchitectBrief
+				if name == "get_brief" {
+					brief = result.(*genhighbay.ArchitectBrief)
+				} else {
+					request := result.(*genhighbay.BegunChange).Request
+					if saved, ok := request.AsSavedOnly(); ok {
+						// The Architect still needs to open this request.
+						savedChangeID = saved.GetBrief.ChangeID
+						break
+					}
+					brief, _ = request.AsOpened()
+					savedChangeID = brief.ChangeID
+				}
 				// A result that tells the Architect to wait hands the next action
 				// to the person or Highbay, so the read is no longer its work. A
 				// Skeptic's read stays its own work.
-				brief := result.(*genhighbay.ArchitectBrief)
 				if principal.Kind == CallerGuide && architectToldToWait(brief.NextAction) {
 					end = RoleStepClear
 				}
@@ -141,6 +155,8 @@ func (c *ControlPlane) beginOperationActivity(
 // change yet. For a worker an empty ID selects its current owned build.
 func agentWorkStep(name string, req any) (changeID, step string) {
 	switch name {
+	case "begin_change", "begin_migration_change":
+		return "", "Reading the brief"
 	case "get_brief":
 		return req.(*genhighbay.GetBriefPayload).ChangeID, "Reading the brief"
 	case "record_brief_outcomes":
