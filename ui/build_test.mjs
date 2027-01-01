@@ -28062,6 +28062,13 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     "a replacement observed during model save does not change the confirmation");
   assert.equal(ctrl.unconfirmedLaunch("builder", "orders"), undefined,
     "the new session clears the notice on observation");
+  lostRestartReply = true;
+  await ctrl.restartTerminal(replacement);
+  ctrl.confirmRestart();
+  await flushRestart();
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders")?.kind, "restart");
+  ctrl.reconcileRoles([crashedManagedBuilder], []);
+  assert.equal(ctrl.unconfirmedLaunch("builder", "orders"), undefined, "a removed Builder leaves no restart notice for a future role");
 
   // 3b. start_team_role 409 reconciliation across all four owners:
   // - Sibling service running never clears this service's Start refusal.

@@ -142,9 +142,9 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     onReconcileRoles?.(roles);
     state.unconfirmedLaunches = state.unconfirmedLaunches.filter((launch) => {
       if (launch.kind === "start") return !matchesResolvedRole(roles, launch.role, launch.serviceKey);
-      return !roles.some((role) => role.role === launch.role && role.service_key === launch.serviceKey &&
-        (role.availability === "connected" ||
-          role.managed_terminal_id !== undefined && role.managed_terminal_id !== launch.previousTerminalID));
+      const role = roles.find((item) => item.role === launch.role && item.service_key === launch.serviceKey);
+      return role !== undefined && role.availability !== "connected" &&
+        (role.managed_terminal_id === undefined || role.managed_terminal_id === launch.previousTerminalID);
     });
     const failure = state.modelActionFailure;
     if (failure !== null && failure.target.kind === "start" &&
