@@ -13039,7 +13039,7 @@ paths:
                             temporary: false
                             timeout: false
                 "503":
-                    description: 'unavailable: The folder was not moved. The reason includes the saved folder path.'
+                    description: 'unavailable: The folder was not moved. The message explains why the move was refused.'
                     schema:
                         $ref: '#/definitions/HighbayTrashDiscardedRepairUnavailableResponseBody'
                     examples:

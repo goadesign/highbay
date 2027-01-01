@@ -103,27 +103,31 @@ function DiscardedRepairRemovalDialog({ copy, error, pending, disabled, returnFo
   onConfirm: () => void;
 }) {
   const cancel = useRef<HTMLButtonElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const trash = copy.removal === "trash";
+  useLayoutEffect(() => {
+    if (error !== null && body.current !== null) body.current.scrollTop = 0;
+  }, [error]);
   return <ModalDialog id="discarded-repair-removal" open title={trash ? "Move copy to Trash?" : "Remove from Discarded repairs?"}
-    initialFocus={cancel} returnFocusTo={returnFocusTo} dismissible={!pending} onClose={onClose}
+    bodyRef={body} initialFocus={cancel} returnFocusTo={returnFocusTo} dismissible={!pending} onClose={onClose}
     footer={<>
       <Button ref={cancel} disabled={pending} onClick={onClose}>Cancel</Button>
       <WorkspaceWriteButton variant="primary" busy={pending} busyLabel={trash ? "Moving…" : "Removing…"}
         disabled={disabled} onClick={onConfirm}>{trash ? "Move to Trash" : "Remove from list"}</WorkspaceWriteButton>
     </>}>
     <div className="discarded-repair-removal-details">
+      {error === null ? null : <Alert variant="warning" role="alert">{error}</Alert>}
       {trash ? <>
         <dl className="discarded-repair-details">
           <div><dt>Folder</dt><dd><code>{copy.folder}</code></dd></div>
           <div><dt>Branch kept</dt><dd><code>{copy.branch}</code></dd></div>
         </dl>
-        <p>Highbay moves this folder to your system Trash so you can restore it later. Branch <code>{copy.branch}</code> stays in your repository until you delete it. Close editors or terminals using this folder first.</p>
+        <p>Highbay moves this folder to your system Trash so you can restore it later. The branch stays in your repository until you delete it. Close editors or terminals using this folder first.</p>
       </> : copy.removal === "remove_missing" ? (
         <p>This removes the entry from Work. Branch <code>{copy.branch}</code> stays in your repository.</p>
       ) : (
         <p>This removes the entry from Work only. Highbay won’t touch <code>{copy.folder}</code> or branch <code>{copy.branch}</code>.</p>
       )}
-      {error === null ? null : <Alert variant="warning" role="alert">{error}</Alert>}
     </div>
   </ModalDialog>;
 }

@@ -15,13 +15,13 @@ import (
 
 // move uses the user's Trash on the home volume. Other volumes are refused
 // because Highbay promises a single move without a cross-volume fallback.
-func (trash Trash) move(ctx context.Context, folder string, verify func() error) error {
+func (trash Trash) move(ctx context.Context, folder Folder, verify func() error) error {
 	return moveOnMac(ctx, folder, trash.homeDir, verify, runTrashCommand)
 }
 
 // moveOnMac checks the home volume and calls the system command once.
 func moveOnMac(
-	ctx context.Context, folder, home string, verify func() error,
+	ctx context.Context, folder Folder, home string, verify func() error,
 	run func(context.Context, string, ...string) ([]byte, error),
 ) error {
 	if !filepath.IsAbs(home) {
@@ -31,17 +31,16 @@ func moveOnMac(
 	if err := unix.Stat(home, &userHome); err != nil {
 		return fmt.Errorf("read the server user's home folder: %w", err)
 	}
-	source, err := folderID(folder)
-	if err != nil {
-		return err
-	}
-	if source.Dev != userHome.Dev {
+	if folder.Device != uint64(userHome.Dev) {
 		return errors.New("the folder is on a different volume from the user's Trash")
 	}
 	if err := verify(); err != nil {
 		return err
 	}
-	output, err := run(ctx, "/usr/bin/trash", "-s", folder)
+	if err := folder.verifyPath(); err != nil {
+		return err
+	}
+	output, err := run(ctx, "/usr/bin/trash", "-s", folder.Path)
 	if errors.Is(err, os.ErrNotExist) {
 		return errors.New("this macOS version does not have /usr/bin/trash")
 	}

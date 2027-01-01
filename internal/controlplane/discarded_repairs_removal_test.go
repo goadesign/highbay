@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/foldertrash"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -61,7 +62,8 @@ func TestDiscardedRepairTrashOnlyClearsConfirmedMove(t *testing.T) {
 			entry := cp.cards.discardedRepairPath(row.ID)
 			moved := filepath.Join(realTempDir(t), "trashed")
 			moves := 0
-			cp.moveRepairFolderToTrash = func(_ context.Context, folder string, verify func() error) error {
+			cp.moveRepairFolderToTrash = func(_ context.Context, folder foldertrash.Folder, verify func() error) error {
+				assert.Equal(t, foldertrash.Folder{Path: row.Folder, Device: record.Copy.Directory.Device, Inode: record.Copy.Directory.Inode}, folder)
 				if err := verify(); err != nil {
 					return err
 				}
@@ -69,7 +71,7 @@ func TestDiscardedRepairTrashOnlyClearsConfirmedMove(t *testing.T) {
 					return errors.New("Trash is unavailable on this volume")
 				}
 				moves++
-				if err := os.Rename(folder, moved); err != nil {
+				if err := os.Rename(folder.Path, moved); err != nil {
 					return err
 				}
 				switch mode {
@@ -86,7 +88,7 @@ func TestDiscardedRepairTrashOnlyClearsConfirmedMove(t *testing.T) {
 			switch mode {
 			case "refused":
 				assertServiceError(t, err, "unavailable")
-				assert.ErrorContains(t, err, row.Folder)
+				assert.ErrorContains(t, err, "Highbay couldn’t move this folder to Trash (Trash is unavailable on this volume). Nothing was changed.")
 				assert.FileExists(t, filepath.Join(row.Folder, "notes.txt"))
 				assert.Equal(t, "trash", onlyDiscardedRepair(t, cp, owner).Removal)
 				assert.Zero(t, moves)
@@ -179,7 +181,7 @@ func TestDiscardedRepairTrashRefusesOutsideWorktree(t *testing.T) {
 	adoptionTestGit(t, nested, "commit", "--allow-empty", "-m", "nested repository")
 	outside := filepath.Join(realTempDir(t), "outside")
 	adoptionTestGit(t, nested, "worktree", "add", "-b", "outside", outside)
-	cp.moveRepairFolderToTrash = func(_ context.Context, _ string, verify func() error) error { return verify() }
+	cp.moveRepairFolderToTrash = func(_ context.Context, _ foldertrash.Folder, verify func() error) error { return verify() }
 	err = cp.TrashDiscardedRepair(owner, &genhighbay.TrashDiscardedRepairPayload{ID: row.ID, RetentionID: row.RetentionID})
 	assertServiceError(t, err, "unavailable")
 	assert.ErrorContains(t, err, outside)

@@ -19,7 +19,7 @@ import (
 )
 
 // move writes the restore information before publishing the folder in Trash.
-func (trash Trash) move(ctx context.Context, folder string, verify func() error) (moveErr error) {
+func (trash Trash) move(ctx context.Context, folder Folder, verify func() error) (moveErr error) {
 	if !filepath.IsAbs(trash.dataHome) {
 		return errors.New("the server user's Trash is unavailable")
 	}
@@ -38,7 +38,7 @@ func (trash Trash) move(ctx context.Context, folder string, verify func() error)
 		return err
 	}
 	defer func() { moveErr = errors.Join(moveErr, unix.Close(info)) }()
-	parent, err := unix.Open(filepath.Dir(folder), unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+	parent, err := unix.Open(filepath.Dir(folder.Path), unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return err
 	}
@@ -48,11 +48,7 @@ func (trash Trash) move(ctx context.Context, folder string, verify func() error)
 	if err := unix.Fstat(files, &destination); err != nil {
 		return err
 	}
-	source, err := folderID(folder)
-	if err != nil {
-		return err
-	}
-	if source.Dev != destination.Dev {
+	if folder.Device != uint64(destination.Dev) {
 		return errors.New("the folder is on a different filesystem from the user's Trash")
 	}
 	if err := ctx.Err(); err != nil {
@@ -74,18 +70,24 @@ func (trash Trash) move(ctx context.Context, folder string, verify func() error)
 		}
 	}()
 	record := os.NewFile(uintptr(fd), infoName)
-	escaped := (&url.URL{Path: folder}).EscapedPath()
+	escaped := (&url.URL{Path: folder.Path}).EscapedPath()
 	_, err = fmt.Fprintf(record, "[Trash Info]\nPath=%s\nDeletionDate=%s\n", escaped, time.Now().Format("2006-01-02T15:04:05"))
 	if err := errors.Join(err, record.Sync(), record.Close(), unix.Fsync(info)); err != nil {
 		return fmt.Errorf("save Trash restore information: %w", err)
 	}
+	// The path used by verify can diverge from the opened parent. Both must
+	// still identify the saved folder. Another process can still race a rename
+	// by path after these checks.
+	if err := folder.verifyPath(); err != nil {
+		return err
+	}
 	var current unix.Stat_t
-	base := filepath.Base(folder)
+	base := filepath.Base(folder.Path)
 	if err := unix.Fstatat(parent, base, &current, unix.AT_SYMLINK_NOFOLLOW); err != nil {
 		return err
 	}
-	if source.Dev != current.Dev || source.Ino != current.Ino || current.Mode&unix.S_IFMT != unix.S_IFDIR {
-		return errors.New("the original folder changed before the move")
+	if !folder.matches(current) {
+		return fmt.Errorf("the opened parent no longer contains the original folder at %q", folder.Path)
 	}
 	if err := renameat.NoReplace(parent, base, files, name); err != nil {
 		return fmt.Errorf("rename the folder into Trash: %w", err)

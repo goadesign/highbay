@@ -11,6 +11,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/foldertrash"
 	"go.opentelemetry.io/otel/codes"
 	goa "goa.design/goa/v3/pkg"
 )
@@ -90,9 +91,11 @@ func (c *ControlPlane) removeDiscardedRepair(
 		defer cancel()
 		folder := record.Checkout.Directory
 		if c.moveRepairFolderToTrash == nil {
-			return discardedTrashRefusal(folder, errors.New("the server user's Trash is unavailable"))
+			return discardedTrashRefusal(errors.New("the server user's Trash is unavailable"))
 		}
-		err := c.moveRepairFolderToTrash(work, folder, func() error {
+		original := record.Copy.Directory
+		saved := foldertrash.Folder{Path: original.Path, Device: original.Device, Inode: original.Inode}
+		err := c.moveRepairFolderToTrash(work, saved, func() error {
 			if err := checkNestedWorktrees(work, folder); err != nil {
 				return err
 			}
@@ -107,7 +110,7 @@ func (c *ControlPlane) removeDiscardedRepair(
 			if record.Copy.Directory.verify() != nil {
 				return fmt.Errorf("could not confirm whether %q moved to Trash: %w", folder, err)
 			}
-			return discardedTrashRefusal(folder, err)
+			return discardedTrashRefusal(err)
 		}
 	}
 	if err := c.cards.removeDiscardedRepair(record); err != nil {
@@ -168,11 +171,11 @@ func discardedRepairRemovalBlocked(reason string) discardedRepairRemoval {
 	return discardedRepairRemoval{action: "unavailable", blocker: &reason}
 }
 
-// discardedTrashRefusal tells the owner where they can move the folder by hand.
-func discardedTrashRefusal(folder string, err error) error {
+// discardedTrashRefusal tells the owner how to finish with the folder shown in Work.
+func discardedTrashRefusal(err error) error {
 	return genhighbay.MakeUnavailable(fmt.Errorf(
-		"Highbay couldn't move this folder to Trash (%v). Nothing was changed. Remove the folder at %s yourself, then remove this entry from the list.",
-		err, folder,
+		"Highbay couldn’t move this folder to Trash (%v). Nothing was changed. Remove the folder yourself, then remove this entry from the list.",
+		err,
 	))
 }
 

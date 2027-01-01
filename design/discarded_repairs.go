@@ -46,7 +46,7 @@ func discardedRepairMethods() {
 		Error("forbidden")
 		Error("not_found", ErrorResult, "There is no retained repair with this ID.")
 		Error("conflict", ErrorResult, "The discard is changing or the confirmed Trash action no longer applies.")
-		Error("unavailable", ErrorResult, "The folder was not moved. The reason includes the saved folder path.")
+		Error("unavailable", ErrorResult, "The folder was not moved. The message explains why the move was refused.")
 		Error("trash_entry_not_removed", ErrorResult, "The folder moved to Trash, but Highbay could not save the removal of its entry from Work.")
 		HTTP(func() {
 			POST("/workspace/discarded-repairs/{id}/trash")

@@ -18,6 +18,16 @@ type Trash struct {
 	mounts   func() ([]string, error)
 }
 
+// Folder identifies the physical directory its owner approved for the move.
+type Folder struct {
+	// Path is the absolute path saved when the owner kept the copy.
+	Path string
+	// Device identifies the filesystem that contains the original directory.
+	Device uint64
+	// Inode identifies the original directory on that filesystem.
+	Inode uint64
+}
+
 // New binds the host user's home and freedesktop data directories to the mover.
 func New(homeDir, dataHome string) Trash {
 	if !filepath.IsAbs(dataHome) && filepath.IsAbs(homeDir) {
@@ -28,11 +38,12 @@ func New(homeDir, dataHome string) Trash {
 
 // Move moves folder once. Verify runs after the host checks and before any
 // Trash writes, to let its owner check the saved folder and Git metadata.
-func (trash Trash) Move(ctx context.Context, folder string, verify func() error) error {
-	if !filepath.IsAbs(folder) || filepath.Clean(folder) != folder || filepath.Dir(folder) == folder {
+func (trash Trash) Move(ctx context.Context, folder Folder, verify func() error) error {
+	if !filepath.IsAbs(folder.Path) || filepath.Clean(folder.Path) != folder.Path ||
+		filepath.Dir(folder.Path) == folder.Path {
 		return errors.New("the saved folder has no movable absolute path")
 	}
-	resolved, err := filepath.EvalSymlinks(folder)
+	resolved, err := filepath.EvalSymlinks(folder.Path)
 	if err != nil {
 		return err
 	}
@@ -41,11 +52,29 @@ func (trash Trash) Move(ctx context.Context, folder string, verify func() error)
 		return fmt.Errorf("check mounted folders: %w", err)
 	}
 	for _, path := range paths {
-		if pathWithin(folder, path) || pathWithin(resolved, path) {
+		if pathWithin(folder.Path, path) || pathWithin(resolved, path) {
 			return fmt.Errorf("a filesystem is mounted at %q", path)
 		}
 	}
 	return trash.move(ctx, folder, verify)
+}
+
+// verifyPath checks that the original path still names the approved folder.
+func (folder Folder) verifyPath() error {
+	stat, err := folderID(folder.Path)
+	if err != nil {
+		return err
+	}
+	if !folder.matches(stat) {
+		return fmt.Errorf("the original folder at %q changed before the move", folder.Path)
+	}
+	return nil
+}
+
+// matches checks the saved identity against a physical directory's metadata.
+func (folder Folder) matches(stat unix.Stat_t) bool {
+	return stat.Mode&unix.S_IFMT == unix.S_IFDIR && uint64(stat.Dev) == folder.Device &&
+		uint64(stat.Ino) == folder.Inode
 }
 
 // pathWithin includes the directory itself when checking for a mounted path.

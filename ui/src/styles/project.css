@@ -193,14 +193,14 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
 .discarded-repair-details > div {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 8px;
+  gap: 6px 8px;
 }
 
 @media (min-width: 481px) {
   .discarded-repair-details {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
-    gap: 2px 8px;
+    gap: 6px 8px;
   }
 
   .discarded-repair-details > div {
@@ -222,7 +222,14 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
 }
 
 .discarded-repair-removal-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   overflow-wrap: anywhere;
+}
+
+.discarded-repair-removal-details :is(dl, p) {
+  margin: 0;
 }
 
 .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) {

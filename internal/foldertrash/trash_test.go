@@ -20,11 +20,19 @@ func TestMoveRefusesNestedMount(t *testing.T) {
 	trash := New(home, "")
 	trash.mounts = func() ([]string, error) { return []string{mount}, nil }
 	called := false
-	err := trash.Move(t.Context(), folder, func() error {
+	err := trash.Move(t.Context(), savedFolder(t, folder), func() error {
 		called = true
 		return errors.New("test must never invoke the host Trash")
 	})
 	assert.ErrorContains(t, err, mount)
 	assert.False(t, called)
 	assert.DirExists(t, mount)
+}
+
+// savedFolder captures the directory identity before a test changes its path.
+func savedFolder(t *testing.T, path string) Folder {
+	t.Helper()
+	stat, err := folderID(path)
+	require.NoError(t, err)
+	return Folder{Path: path, Device: uint64(stat.Dev), Inode: uint64(stat.Ino)}
 }

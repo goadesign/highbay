@@ -10205,13 +10205,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .discarded-repair-details > div {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px 8px;
+    gap: 6px 8px;
   }
   @media (min-width: 481px) {
     .discarded-repair-details {
       display: grid;
       grid-template-columns: max-content minmax(0, 1fr);
-      gap: 2px 8px;
+      gap: 6px 8px;
     }
     .discarded-repair-details > div {
       display: grid;
@@ -10229,7 +10229,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     color: var(--muted);
   }
   .discarded-repair-removal-details {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     overflow-wrap: anywhere;
+  }
+  .discarded-repair-removal-details :is(dl, p) {
+    margin: 0;
   }
   .workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant=navigation])) {
     width: 100%;
@@ -133083,7 +133089,7 @@ let result = await host.request(trash ? "trash_discarded_repair" : "remove_disca
 id: copy.id,
 retention_id: copy.retention_id
 });
-state.discarded === action && (action.pending = null, result.ok ? (host.acceptDiscardRemoval(copy.retention_id), action.dialog = null, action.notice = { visit: visit2, check: null, message: trash ? "Moved folder to Trash. Branch ".concat(copy.branch, " stays in your repository.") : "Removed entry from Discarded repairs." }) : replyUnconfirmed(result) ? (action.dialog = null, action.notice = { visit: visit2, check: copy, message: trash ? "Highbay couldn\u2019t confirm whether ".concat(copy.folder, " moved to Trash. It may already have moved.") : "Highbay couldn\u2019t confirm whether it removed this entry. The entry may already be gone." }) : result.body !== void 0 && "name" in result.body && result.body.name === "trash_entry_not_removed" ? (action.dialog = null, action.notice = { visit: visit2, check: copy, message: result.message }) : dialog.error = result.message, host.render(), (result.ok || result.status === 404 || result.status === 409) && await host.rereadAfterAction());
+state.discarded === action && (action.pending = null, result.ok ? (host.acceptDiscardRemoval(copy.retention_id), action.error?.retentionID === copy.retention_id && (action.error = null), action.dialog = null, action.notice = { visit: visit2, check: null, message: trash ? "Moved folder to Trash. Branch ".concat(copy.branch, " stays in your repository.") : "Removed entry from Discarded repairs." }) : replyUnconfirmed(result) ? (action.dialog = null, action.notice = { visit: visit2, check: copy, message: trash ? "Highbay couldn\u2019t confirm whether ".concat(copy.folder, " moved to Trash. It may already have moved.") : "Highbay couldn\u2019t confirm whether it removed this entry. The entry may already be gone." }) : result.body !== void 0 && "name" in result.body && result.body.name === "trash_entry_not_removed" ? (action.dialog = null, action.notice = { visit: visit2, check: copy, message: result.message }) : dialog.error = result.message, host.render(), (result.ok || result.status === 404 || result.status === 409) && await host.rereadAfterAction());
 }
 async function checkDiscardRemoval() {
 let action = state.discarded, notice = discardRemovalNotice();
@@ -133096,7 +133102,7 @@ action.pending = null;
 let workspace = host.workspace();
 if (read === !0 && workspace !== null) {
 let remains = workspace.discarded_repairs.some((row) => row.retention_id === check2.retention_id);
-action.notice = remains ? null : { visit: notice.visit, check: null, message: "This entry is no longer in Discarded repairs." };
+!remains && action.error?.retentionID === check2.retention_id && (action.error = null), action.notice = remains ? null : { visit: notice.visit, check: null, message: "This entry is no longer in Discarded repairs." };
 } else
 notice.message = "Highbay couldn\u2019t check Discarded repairs. Try Check discarded repairs.";
 host.render();
@@ -149755,13 +149761,16 @@ onConfirm: onConfirmRemoval
 ] });
 }
 function DiscardedRepairRemovalDialog({ copy, error: error62, pending, disabled, returnFocusTo, onClose, onConfirm }) {
-let cancel = (0, import_react91.useRef)(null), trash = copy.removal === "trash";
-return /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(
+let cancel = (0, import_react91.useRef)(null), body = (0, import_react91.useRef)(null), trash = copy.removal === "trash";
+return (0, import_react91.useLayoutEffect)(() => {
+error62 !== null && body.current !== null && (body.current.scrollTop = 0);
+}, [error62]), /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(
 ModalDialog,
 {
 id: "discarded-repair-removal",
 open: !0,
 title: trash ? "Move copy to Trash?" : "Remove from Discarded repairs?",
+bodyRef: body,
 initialFocus: cancel,
 returnFocusTo,
 dismissible: !pending,
@@ -149781,6 +149790,7 @@ children: trash ? "Move to Trash" : "Remove from list"
 )
 ] }),
 children: /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { className: "discarded-repair-removal-details", children: [
+error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(Alert, { variant: "warning", role: "alert", children: error62 }),
 trash ? /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)(import_jsx_runtime120.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("dl", { className: "discarded-repair-details", children: [
 /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("div", { children: [
@@ -149792,11 +149802,7 @@ trash ? /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)(import_jsx_runtime120.Fr
 /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("code", { children: copy.branch }) })
 ] })
 ] }),
-/* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("p", { children: [
-"Highbay moves this folder to your system Trash so you can restore it later. Branch ",
-/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("code", { children: copy.branch }),
-" stays in your repository until you delete it. Close editors or terminals using this folder first."
-] })
+/* @__PURE__ */ (0, import_jsx_runtime120.jsx)("p", { children: "Highbay moves this folder to your system Trash so you can restore it later. The branch stays in your repository until you delete it. Close editors or terminals using this folder first." })
 ] }) : copy.removal === "remove_missing" ? /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)("p", { children: [
 "This removes the entry from Work. Branch ",
 /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("code", { children: copy.branch }),
@@ -149807,8 +149813,7 @@ trash ? /* @__PURE__ */ (0, import_jsx_runtime120.jsxs)(import_jsx_runtime120.Fr
 " or branch ",
 /* @__PURE__ */ (0, import_jsx_runtime120.jsx)("code", { children: copy.branch }),
 "."
-] }),
-error62 === null ? null : /* @__PURE__ */ (0, import_jsx_runtime120.jsx)(Alert, { variant: "warning", role: "alert", children: error62 })
+] })
 ] })
 }
 );

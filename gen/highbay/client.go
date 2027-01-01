@@ -1524,7 +1524,7 @@ func (c *Client) ReopenDiscardedRepair(ctx context.Context, p *ReopenDiscardedRe
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - "not_found" (type *goa.ServiceError): There is no retained repair with this ID.
 //   - "conflict" (type *goa.ServiceError): The discard is changing or the confirmed Trash action no longer applies.
-//   - "unavailable" (type *goa.ServiceError): The folder was not moved. The reason includes the saved folder path.
+//   - "unavailable" (type *goa.ServiceError): The folder was not moved. The message explains why the move was refused.
 //   - "trash_entry_not_removed" (type *goa.ServiceError): The folder moved to Trash, but Highbay could not save the removal of its entry from Work.
 //   - error: internal error
 func (c *Client) TrashDiscardedRepair(ctx context.Context, p *TrashDiscardedRepairPayload) (err error) {

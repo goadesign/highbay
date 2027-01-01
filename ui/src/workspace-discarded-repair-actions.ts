@@ -185,6 +185,7 @@ export function createDiscardedRepairActions(host: DiscardedRepairActionsHost) {
     action.pending = null;
     if (result.ok) {
       host.acceptDiscardRemoval(copy.retention_id);
+      if (action.error?.retentionID === copy.retention_id) action.error = null;
       action.dialog = null;
       action.notice = { visit, check: null, message: trash
         ? `Moved folder to Trash. Branch ${copy.branch} stays in your repository.`
@@ -221,6 +222,7 @@ export function createDiscardedRepairActions(host: DiscardedRepairActionsHost) {
     const workspace = host.workspace();
     if (read === true && workspace !== null) {
       const remains = workspace.discarded_repairs.some((row) => row.retention_id === check.retention_id);
+      if (!remains && action.error?.retentionID === check.retention_id) action.error = null;
       action.notice = remains ? null : { visit: notice.visit, check: null, message: "This entry is no longer in Discarded repairs." };
     } else {
       notice.message = "Highbay couldn’t check Discarded repairs. Try Check discarded repairs.";
