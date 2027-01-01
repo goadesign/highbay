@@ -16786,7 +16786,7 @@ paths:
             tags:
                 - highbay
             summary: decline_revision highbay
-            description: Decline the revision the guide proposed beside a confirmed Checkpoint 1 Change Card. The proposal is removed and the confirmed revision in force stays exactly as it was, with its answers, confirmation, approval, Stories and design source. Only the user may decline; the guide replaces a proposal by revising again. The result is the change as get_change returns it.
+            description: Decline the revision the guide proposed beside a confirmed Checkpoint 1 Change Card. The proposal is removed and the confirmed revision in force stays exactly as it was, with its answers, confirmation, approval, Stories and design source. Unfinished Design updates based on proposals newer than the confirmed revision end; change requests and updates based on the confirmed revision stay open. Only the user may decline; the guide replaces a proposal by revising again. The result is the change as get_change returns it.
             operationId: highbay#decline_revision
             requestBody:
                 description: Request body for decline_revision.

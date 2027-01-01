@@ -132,19 +132,28 @@ func (u *savedDesignUpdate) retireDeclinedAnswer(declined string, restored store
 		return nil
 	}
 
-	// The history entry records the original acceptance time. It never becomes
-	// queued work or receives a new delivery to the Architect.
-	historyID := newOperationID()
-	history := &savedDesignUpdate{
-		Item: genhighbay.DesignUpdate{
-			UpdateID: historyID, AcceptedAt: u.Item.AcceptedAt, Source: u.Item.Source, Base: u.Item.Base,
-			Status: genhighbay.NewDesignUpdateStateNotApplied(&genhighbay.DesignUpdateNotApplied{}),
-		},
-		RetryKey: "retired-answer-" + historyID,
-	}
-	setGroupedAnswers(&history.Item, ended, endedReply)
+	history := finishedAnswers(u.Item.AcceptedAt, u.Item.Base,
+		genhighbay.NewDesignUpdateStateNotApplied(&genhighbay.DesignUpdateNotApplied{}), ended, endedReply)
 	setGroupedAnswers(&u.Item, kept, keptReply)
 	u.reviewAnswersOn(restored.card.RequestRevision, " Answers to Decisions missing from this design are in History.")
+	return history
+}
+
+// finishedAnswers returns a History entry for answers that leave their update.
+// It records the original acceptance time. It never becomes queued work or
+// receives a new delivery to the Architect.
+func finishedAnswers(
+	acceptedAt string, base *genhighbay.DesignTextOrigin, status genhighbay.DesignUpdateState,
+	choices []*genhighbay.DesignAnswer, reply *genhighbay.DesignAnswer,
+) *savedDesignUpdate {
+	id := newOperationID()
+	history := &savedDesignUpdate{
+		Item: genhighbay.DesignUpdate{
+			UpdateID: id, AcceptedAt: acceptedAt, Source: "answer", Base: base, Status: status,
+		},
+		RetryKey: "retired-answer-" + id,
+	}
+	setGroupedAnswers(&history.Item, choices, reply)
 	return history
 }
 

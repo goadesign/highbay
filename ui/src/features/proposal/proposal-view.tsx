@@ -9,6 +9,7 @@ import {
   type DocumentEdits,
 } from "../../ui";
 import { matchesCorrectionRow, proposalRefreshDraftKey, rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
+import { isCurrentUpdate } from "../../domain/design-note";
 import { designNoteSaveNotice, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import { flowTitleQualifiers } from "../../domain/flow-titles";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath } from "../../domain/design-path";
@@ -627,7 +628,9 @@ export function ProposalView({
       availability={availability}
       onClose={() => setDeclining(false)} footer={<Button variant="primary" availability={writes}
         onClick={() => { setDeclining(false); onDecline?.(); }}>{declineLabel}</Button>}>
-      <p>Continue with the design you already agreed to.</p>
+      <p>{designUpdates.some(isCurrentUpdate)
+        ? "Your agreed design stays in place. Work based on newer proposals stops. Change requests and work on the agreed design stay open. History keeps what you submitted."
+        : "Continue with the design you already agreed to."}</p>
     </ModalDialog>
   );
 

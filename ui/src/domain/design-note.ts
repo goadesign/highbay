@@ -52,6 +52,13 @@ export interface DesignUpdateFocusTarget {
   readonly seq: number;
 }
 
+// isCurrentUpdate is the single open-work predicate shared by History
+// grouping and the decline confirmation dialog, identifying saved updates
+// that can still change the design.
+export function isCurrentUpdate({ status }: DesignUpdate): boolean {
+  return status.state === "pending" || status.state === "applying" || status.state === "needs_attention";
+}
+
 // designUpdateConflictAttention is the single predicate shared by proposal
 // blockers, History timeline rows, and the overlap review pane.
 export function designUpdateConflictAttention(

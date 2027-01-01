@@ -117754,6 +117754,9 @@ return;
 }
 }
 
+function isCurrentUpdate({ status }) {
+return status.state === "pending" || status.state === "applying" || status.state === "needs_attention";
+}
 function designUpdateConflictAttention(update) {
 if (update?.status.state !== "needs_attention") return;
 let { attention } = update.status;
@@ -143874,9 +143877,6 @@ default:
 return address.kind;
 }
 }
-function isCurrentUpdate({ status }) {
-return status.state === "pending" || status.state === "applying" || status.state === "needs_attention";
-}
 function formatUpdatePath(filePath) {
 let base = filePath.split("/").pop()?.replace(/\.md$/i, "") ?? filePath;
 if (base === "README" || base === "DESIGN") return "Design overview";
@@ -156451,7 +156451,7 @@ setDeclining(!1), onDecline?.();
 children: declineLabel
 }
 ),
-children: /* @__PURE__ */ (0, import_jsx_runtime144.jsx)("p", { children: "Continue with the design you already agreed to." })
+children: /* @__PURE__ */ (0, import_jsx_runtime144.jsx)("p", { children: designUpdates.some(isCurrentUpdate) ? "Your agreed design stays in place. Work based on newer proposals stops. Change requests and work on the agreed design stay open. History keeps what you submitted." : "Continue with the design you already agreed to." })
 }
 ), detailPane = (returnTo) => {
 let closeDetail = () => setDetail(void 0);

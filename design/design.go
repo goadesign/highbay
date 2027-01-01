@@ -872,7 +872,7 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("decline_revision", func() {
-		Description("Decline the revision the guide proposed beside a confirmed Checkpoint 1 Change Card. The proposal is removed and the confirmed revision in force stays exactly as it was, with its answers, confirmation, approval, Stories and design source. Only the user may decline; the guide replaces a proposal by revising again. The result is the change as get_change returns it.")
+		Description("Decline the revision the guide proposed beside a confirmed Checkpoint 1 Change Card. The proposal is removed and the confirmed revision in force stays exactly as it was, with its answers, confirmation, approval, Stories and design source. Unfinished Design updates based on proposals newer than the confirmed revision end; change requests and updates based on the confirmed revision stay open. Only the user may decline; the guide replaces a proposal by revising again. The result is the change as get_change returns it.")
 		Payload(DeclineRevisionPayload)
 		Result(ChangeCard)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")

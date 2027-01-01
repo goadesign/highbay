@@ -825,6 +825,10 @@ agreed design. You can adopt the proposal or decline it. Your design decision
 carries forward if the new proposal preserves what you chose and passes its
 checks. If the choice changes, you choose again.
 
+Declining keeps your agreed design in place and stops work based on newer
+proposals. Change requests and work on the agreed design stay open. **History**
+keeps what you submitted.
+
 Open a question from **Needs you** to jump straight to it in the
 proposal it came from. If the proposal changes while you are answering,
 open the latest proposal to continue the question with your unsent answer.

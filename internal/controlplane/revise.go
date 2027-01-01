@@ -828,59 +828,9 @@ func (c *ControlPlane) declineRevision(
 	record.rememberDesign(declined)
 	// The recorded answers and proposal-only revision tracking belonged to the declined proposal.
 	record.answers = nil
-	var retired []*savedDesignUpdate
-	var withHistory []savedDesignUpdate
-	nextUncopied := 0
-	for i := range record.designUpdates {
-		update := &record.designUpdates[i]
-		if request, ok := update.Item.Input.AsChangeRequest(); ok {
-			if update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying || update.AppliedFrom != declinedRev {
-				continue
-			}
-			// The owner declined a revision, so retire its assignment and keep
-			// the request on its original subject.
-			attention, err := record.designChangeRequestAttention(record.revisionInForce(), request.Subject.Target)
-			if err != nil {
-				return storedChangeCard{}, err
-			}
-			previous := *update
-			retired = append(retired, &previous)
-			update.AppliedFrom = ""
-			if attention == nil {
-				update.returnToQueue()
-			} else {
-				update.Item.Status = genhighbay.NewDesignUpdateStateNeedsAttention(&genhighbay.DesignUpdateAttention{
-					Attention: *attention,
-				})
-			}
-			continue
-		}
-		kind := update.Item.Input.Kind()
-		answerOnDeclined := kind == genhighbay.DesignUpdateEditKindAnswer &&
-			(update.AppliedFrom == declinedRev || update.answersOn(declinedRev))
-		if !cardOnlyDesignUpdate(kind) && !answerOnDeclined {
-			continue
-		}
-		switch update.Item.Status.Kind() {
-		case genhighbay.DesignUpdateStateKindPending, genhighbay.DesignUpdateStateKindApplying,
-			genhighbay.DesignUpdateStateKindNeedsAttention:
-			previous := *update
-			if answerOnDeclined {
-				if history := update.retireDeclinedAnswer(declinedRev, agreed); history != nil {
-					// Group the retired words after their original receipt in
-					// acceptance order. Existing update IDs keep their position.
-					withHistory = append(withHistory, record.designUpdates[nextUncopied:i+1]...)
-					withHistory = append(withHistory, *history)
-					nextUncopied = i + 1
-				}
-			} else {
-				update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
-			}
-			retired = append(retired, &previous)
-		}
-	}
-	if nextUncopied != 0 {
-		record.designUpdates = append(withHistory, record.designUpdates[nextUncopied:]...)
+	retired, err := record.settleDesignUpdatesOnDecline(declinedRev, agreed)
+	if err != nil {
+		return storedChangeCard{}, err
 	}
 	if declinedRev != record.card.RequestRevision && declinedRev != record.earlyAgreementReview.ProposalRevision {
 		delete(record.revisionTargets, declinedRev)
