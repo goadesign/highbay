@@ -10859,8 +10859,17 @@ async function checkRetainedRepairInBrowser(tab, input, { retained, savedAddress
   await must(bothCopies, "Work did not list both discarded copies before restart");
 
   await postRepairFixture(input, "restart-retained-repair");
-  const link = await fetch(input.origin + "/__test/link", { method: "POST" }).then((reply) => reply.text());
-  await navigate(tab, input.origin + "/views#link=" + link);
+  const link = await fetch(input.origin + "/__test/link", { method: "POST" });
+  if (!link.ok) throw new Error(`Could not mint the restarted project's browser link: ${link.status}`);
+  const requestStart = tab.requests.length;
+  await evaluate(tab, `location.hash = ${JSON.stringify("link=" + await link.text())}`);
+  const replayed = (request) => tab.requests.indexOf(request) >= requestStart &&
+    (pathOf(request.url) === "/project/browser-session" && request.method === "POST" ||
+      pathOf(request.url) === "/workspace/overview");
+  if (!await settle(tab, replayed, 2) || !tab.requests.slice(requestStart).some((request) =>
+    pathOf(request.url) === "/workspace/overview" && request.status === 200)) {
+    throw new Error("The browser did not read the discarded copies from the restarted server");
+  }
   await must(bothCopies, "Restart changed the discarded list");
   await press(button(row(removed.folder), "Delete copy permanently"), "The separately retained copy could not be deleted");
   const dialog = "document.querySelector('[role=dialog]')";
