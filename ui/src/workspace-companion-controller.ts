@@ -766,7 +766,8 @@ export function createCompanionController(host: CompanionControllerHost) {
   }
 
   const {
-    showDesignUpdates, toggleDesignUpdates, changeDesignUpdate, refreshDesignUpdates,
+    showDesignUpdates, toggleDesignUpdates, openDesignConflict, exitDesignConflict,
+    changeDesignUpdate, refreshDesignUpdates,
   } = createDesignUpdatesActions(state, host);
 
   function requestDesignAction(changeID: string, revision: string, action: "undo" | "restore", target: string) {
@@ -959,7 +960,8 @@ export function createCompanionController(host: CompanionControllerHost) {
     cancelUnbackedSend, dismissPendingDesignNoteAttempt,
     requestProposalRefresh, pendingProposalRefreshAttempts, dismissProposalRefreshAttempt, cancelUnbackedProposalRefresh,
     hasUnsentDesignNote, hasTabOnlyEmptyPendingRequest, designNoteTextAtRisk, designNoteStorageChanged, sendDesignNote,
-    showDesignUpdates, toggleDesignUpdates, changeDesignUpdate, refreshDesignUpdates,
+    showDesignUpdates, toggleDesignUpdates, openDesignConflict, exitDesignConflict,
+    changeDesignUpdate, refreshDesignUpdates,
     requestDesignAction, copyEditablePath,
     diagramLayoutStorageChanged, followCommit, hasTabOnlyDiagramDraft: layouts.hasTabOnly, diagramLayoutEditor,
     openSupport, readSupport,

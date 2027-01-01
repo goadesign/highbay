@@ -7,6 +7,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
   DesignChangeSubject, DesignUpdate, DesignUpdates as SavedDesignUpdates, Operations, RevisionDecision,
 } from "../../types";
+import type { DesignConflictView } from "../../workspace-design-updates";
 import type { WorkspaceRequest } from "../../workspace-route";
 import { shortCommit } from "../../domain/adoption";
 import {
@@ -33,9 +34,11 @@ interface DesignUpdatesProps {
   shownReceipt?: string;
   open: boolean;
   selected?: string;
-  // initialConflictView opens the dedicated side overlap review directly for
-  // selected (when the person chose Review conflicting files on the stage).
-  initialConflictView?: boolean;
+  // conflictView is owned by OpenDesignUpdates and names the overlapping
+  // update open in the side pane plus whether it was entered from History.
+  conflictView?: DesignConflictView;
+  onOpenConflict?: (updateID: string) => void;
+  onExitConflict?: () => void;
   returnTo?: string;
   returnFocusTo?: HTMLElement;
   // availability keeps history server actions focusable during transient
@@ -68,11 +71,6 @@ interface DesignUpdatesProps {
   onRestore: (revision: string) => void;
 }
 
-interface ActiveConflictReview {
-  readonly updateID: string;
-  readonly fromHistory: boolean;
-}
-
 const STATUS: Record<DesignUpdate["status"]["state"], string> = {
   pending: "Pending", applying: "Applying", needs_attention: needsYouLabel,
   applied: "Applied", not_applied: "Not applied", cancelled: "Cancelled",
@@ -81,11 +79,6 @@ const STATUS: Record<DesignUpdate["status"]["state"], string> = {
 /** DesignUpdates keeps the History timeline and side overlap review under one DetailPane owner. */
 export function DesignUpdates(props: DesignUpdatesProps) {
   const narrow = useNarrowViewport();
-  const [reviewState, setReviewState] = useState<ActiveConflictReview | null>(() =>
-    props.open && props.initialConflictView && props.selected !== undefined
-      ? { updateID: props.selected, fromHistory: false }
-      : null,
-  );
   const [expanded, setExpanded] = useState(false);
 
   const headingRef = useRef<HTMLHeadingElement | null>(null);
@@ -94,62 +87,51 @@ export function DesignUpdates(props: DesignUpdatesProps) {
   const historyScrollRef = useRef(0);
   const returningFromReviewRef = useRef<{ updateID: string; restoreAction: boolean } | null>(null);
   const lastFocusSeqRef = useRef(0);
-  const previousShowingConflictRef = useRef(false);
+  const previousConflictIDRef = useRef<string | null>(null);
   const lastReviewedUpdateRef = useRef<string | null>(null);
 
-  const reviewedUpdate = !props.open || reviewState === null
+  const conflictView = props.open ? props.conflictView : undefined;
+  const reviewedUpdate = conflictView === undefined
     ? undefined
     : props.updates.items.find((item) =>
-        item.update_id === reviewState.updateID && designUpdateConflictAttention(item) !== undefined,
+        item.update_id === conflictView.updateID && designUpdateConflictAttention(item) !== undefined,
       );
-  const showingConflict = reviewedUpdate !== undefined;
-  if (reviewedUpdate !== undefined) lastReviewedUpdateRef.current = reviewedUpdate.update_id;
+  const activeConflictID = reviewedUpdate?.update_id ?? null;
+  const showingConflict = activeConflictID !== null;
+  if (activeConflictID !== null) lastReviewedUpdateRef.current = activeConflictID;
 
-  // Keep reviewState aligned with direct Review conflicting files entries and
-  // clear it once a reviewed update leaves its conflict state so a later
-  // conflict on the same update never reopens the side pane unexpectedly.
+  // Reset expanded sheet layout when leaving overlap review, and clear a stale
+  // conflict view on the owner if the update left conflict state externally.
   useEffect(() => {
     if (!props.open) {
-      setReviewState(null);
       setExpanded(false);
       returningFromReviewRef.current = null;
       return;
     }
-    if (props.initialConflictView && props.selected !== undefined) {
-      const targetIsConflict = props.updates.items.some((item) =>
-        item.update_id === props.selected && designUpdateConflictAttention(item) !== undefined,
-      );
-      if (targetIsConflict) {
-        setReviewState((current) =>
-          current?.updateID === props.selected ? current : { updateID: props.selected!, fromHistory: false },
-        );
-        return;
-      }
+    if (!showingConflict) setExpanded(false);
+    if (conflictView !== undefined && reviewedUpdate === undefined) {
+      props.onExitConflict?.();
     }
-    if (reviewState !== null && reviewedUpdate === undefined) {
-      setReviewState(null);
-      setExpanded(false);
-    }
-  }, [props.open, props.initialConflictView, props.selected, props.updates.items, reviewState, reviewedUpdate]);
+  }, [props.open, conflictView, reviewedUpdate, showingConflict, props.onExitConflict]);
 
   const openHistoryFromDirectReview = () => {
-    if (reviewState === null) return;
-    returningFromReviewRef.current = { updateID: reviewState.updateID, restoreAction: false };
+    if (conflictView === undefined) return;
+    returningFromReviewRef.current = { updateID: conflictView.updateID, restoreAction: false };
     setExpanded(false);
-    setReviewState(null);
+    props.onExitConflict?.();
   };
 
   const returnToHistory = () => {
-    if (reviewState === null) return;
-    returningFromReviewRef.current = { updateID: reviewState.updateID, restoreAction: reviewState.fromHistory };
+    if (conflictView === undefined) return;
+    returningFromReviewRef.current = { updateID: conflictView.updateID, restoreAction: conflictView.fromHistory };
     setExpanded(false);
-    setReviewState(null);
+    props.onExitConflict?.();
   };
 
   const openConflictFromHistory = (updateID: string) => {
     historyScrollRef.current = bodyRef.current?.scrollTop ?? 0;
     setExpanded(false);
-    setReviewState({ updateID, fromHistory: true });
+    props.onOpenConflict?.(updateID);
   };
 
   const settled = props.settledConflict?.changeID === props.changeID ? props.settledConflict : undefined;
@@ -164,22 +146,22 @@ export function DesignUpdates(props: DesignUpdatesProps) {
     refreshing: props.refreshing,
     onResolve: props.onResolve,
     onRefresh: props.onRefresh,
-    onOpenHistory: reviewState?.fromHistory === false ? openHistoryFromDirectReview : undefined,
+    onOpenHistory: conflictView?.fromHistory === false ? openHistoryFromDirectReview : undefined,
   });
 
   // Restore focus and scroll cleanly across History <-> Overlap Review transitions.
   useLayoutEffect(() => {
-    const wasShowingConflict = previousShowingConflictRef.current;
-    previousShowingConflictRef.current = showingConflict;
+    const previousConflictID = previousConflictIDRef.current;
+    previousConflictIDRef.current = activeConflictID;
     if (!props.open) return;
 
-    if (showingConflict && !wasShowingConflict) {
+    if (activeConflictID !== null && activeConflictID !== previousConflictID) {
       if (bodyRef.current !== null) bodyRef.current.scrollTop = 0;
       headingRef.current?.focus({ preventScroll: true });
       return;
     }
 
-    if (!showingConflict && wasShowingConflict) {
+    if (activeConflictID === null && previousConflictID !== null) {
       const pendingReturn = returningFromReviewRef.current;
       returningFromReviewRef.current = null;
       if (pendingReturn !== null) {
@@ -196,7 +178,7 @@ export function DesignUpdates(props: DesignUpdatesProps) {
         row?.scrollIntoView?.({ block: "nearest" });
       }
     }
-  }, [props.open, showingConflict]);
+  }, [props.open, activeConflictID]);
 
   // Focus the exact History item after a pane-originated mutation refreshes cleanly,
   // never stealing focus if the person moved to another active view.
@@ -265,20 +247,20 @@ export function DesignUpdates(props: DesignUpdatesProps) {
 
   if (!props.open) return null;
 
-  if (showingConflict && conflict !== null && reviewState !== null) {
+  if (showingConflict && conflict !== null && conflictView !== undefined) {
     return (
       <DetailPane
         place={expanded ? "sheet" : "side"}
         title={conflict.title}
         sub={conflict.sub}
-        returnTo={reviewState.fromHistory ? "History" : (props.returnTo ?? "your request")}
+        returnTo={conflictView.fromHistory ? "History" : (props.returnTo ?? "your request")}
         returnFocusTo={props.returnFocusTo}
         headingRef={headingRef}
         bodyRef={bodyRef}
         sourcePositionKey={conflict.sourcePositionKey}
         onExpand={expanded ? undefined : () => setExpanded(true)}
         onCollapse={expanded ? () => setExpanded(false) : undefined}
-        back={reviewState.fromHistory ? { onClick: returnToHistory, ref: backRef } : undefined}
+        back={conflictView.fromHistory ? { onClick: returnToHistory, ref: backRef } : undefined}
         readingHeader={{ action: conflict.headerAction }}
         onClose={props.onClose}
         footer={conflict.footer}

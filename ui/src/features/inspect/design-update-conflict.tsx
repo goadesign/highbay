@@ -62,12 +62,12 @@ export interface OverlapReviewPresentation {
 }
 
 const STARTING_RESULT_LABEL: Record<StartingResultKind, string> = {
-  file: "Updated file",
+  file: "Updates file",
   empty_file: "Leaves empty file",
   replaced_file: "Replaces whole file",
   restored_file: "Restores deleted file",
   restored_empty_file: "Restores empty file",
-  deleted: "Deleted",
+  deleted: "Deletes file",
 };
 
 const VERSION_KEYS: ReadonlySet<string> = new Set<OverlapVersionKey>([
@@ -100,6 +100,9 @@ function startingResultNote(effect: StartingResultKind, copy: OverlapCopy): stri
 /** overlapCopy derives concise, evidence-first headings, labels, and actions from the update input. */
 function overlapCopy(input: DesignUpdate["input"], fileCount: number): OverlapCopy {
   const plural = fileCount === 1 ? "file conflicts" : "files conflict";
+  const footerHelp =
+    "Stop keeps the current proposal. If you continue, check the new proposal for both changes. If one is missing, select ‘Request a change’.";
+  const startingAction = fileCount === 1 ? "Use this starting file" : `Use these ${fileCount} starting files`;
   switch (input.kind) {
     case "project_refresh": {
       const commit = shortCommit(input.source.project_commit);
@@ -107,11 +110,11 @@ function overlapCopy(input: DesignUpdate["input"], fileCount: number): OverlapCo
         countLine: `${fileCount} ${plural} with the project.`,
         paneSub: <>Request to update proposal · Project commit <code title={input.source.project_commit}>{commit}</code></>,
         lead: "The Architect starts with the project’s version on conflicting lines. You’ll review the new proposal before agreeing.",
-        footerHelp: "Stop keeps the current proposal. Need both changes? Use Request a change on the new proposal, or coordinate in Project channel.",
+        footerHelp,
         incomingLabel: `Project commit ${commit}`,
         incomingAbsent: `This file isn’t in project commit ${commit}.`,
         replacedNote: "Both sides added this file; the starting copy replaces it with the project’s file.",
-        proceedLabel: fileCount === 1 ? "Use this starting file" : `Use these ${fileCount} starting files`,
+        proceedLabel: startingAction,
         stopLabel: "Stop refresh",
       };
     }
@@ -120,11 +123,11 @@ function overlapCopy(input: DesignUpdate["input"], fileCount: number): OverlapCo
         countLine: `${fileCount} ${plural} with the current proposal.`,
         paneSub: "Saved design edit",
         lead: "The Architect starts with your saved edit on conflicting lines. You’ll review the new proposal before agreeing.",
-        footerHelp: "Stop keeps the current proposal. Need both changes? Use Request a change on the new proposal.",
+        footerHelp,
         incomingLabel: "Your saved edit",
         incomingAbsent: "Your saved edit removes this file.",
         replacedNote: "Both sides added this file; the starting copy replaces it with your saved edit.",
-        proceedLabel: "Apply merged file",
+        proceedLabel: startingAction,
         stopLabel: "Stop edit",
       };
     default:
@@ -132,7 +135,7 @@ function overlapCopy(input: DesignUpdate["input"], fileCount: number): OverlapCo
         countLine: `${fileCount} ${plural} with the current proposal.`,
         paneSub: "Undo an update",
         lead: "The Architect starts with the version before the undone update on conflicting lines. You’ll review the new proposal before agreeing.",
-        footerHelp: "Stop keeps the current proposal. Need both changes? Use Request a change on the new proposal.",
+        footerHelp,
         incomingLabel: "Before undone update",
         incomingAbsent: "This file wasn’t present before the undone update.",
         replacedNote: "Both sides added this file; the starting copy replaces it with the version before the undone update.",
@@ -417,7 +420,7 @@ export function useDesignUpdateConflict({
   const proceedHeldReason = loadingCurrent || pagedLoadingInitial
     ? "Wait for the selected file comparison to finish loading, or stop to keep the current proposal."
     : failedCurrent !== undefined || pagedFailed
-      ? "Retry or inspect an available comparison before proceeding, or stop to keep the current proposal."
+      ? "Retry or inspect an available comparison before continuing, or stop to keep the current proposal."
       : null;
 
   const entries: FileReviewEntry[] = files.map((file) => ({

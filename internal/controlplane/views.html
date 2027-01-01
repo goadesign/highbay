@@ -137221,16 +137221,29 @@ let pane = document.querySelector("[data-detail-pane]"), active = document.activ
 return pane !== null && active !== null && pane.contains(active);
 }
 function clearConflictView(changeID) {
-state.openDesignUpdates?.changeID === changeID && state.openDesignUpdates.reviewConflict && (state.openDesignUpdates = { ...state.openDesignUpdates, reviewConflict: !1 });
+return state.openDesignUpdates?.changeID !== changeID || state.openDesignUpdates.conflict === void 0 ? !1 : (state.openDesignUpdates = { ...state.openDesignUpdates, conflict: void 0 }, !0);
 }
 function showDesignUpdates(changeID, updateID, options) {
 state.openDesignUpdates = {
 changeID,
 updateID,
-reviewConflict: options?.reviewConflict,
+conflict: options?.reviewConflict && updateID !== void 0 ? { updateID, fromHistory: !1 } : void 0,
 returnTo: options?.returnTo,
 opener: options?.opener
 }, state.designUpdateError = null, host.render();
+}
+function openDesignConflict(changeID, updateID) {
+let current = state.openDesignUpdates?.changeID === changeID ? state.openDesignUpdates : null;
+state.openDesignUpdates = {
+changeID,
+updateID: current?.updateID,
+conflict: { updateID, fromHistory: !0 },
+returnTo: current?.returnTo,
+opener: current?.opener
+}, state.designUpdateError = null, host.render();
+}
+function exitDesignConflict(changeID) {
+clearConflictView(changeID) && host.render();
 }
 function toggleDesignUpdates(changeID, opener) {
 state.openDesignUpdates = state.openDesignUpdates?.changeID === changeID ? null : { changeID, opener }, state.designUpdateError = null, host.render();
@@ -137260,7 +137273,14 @@ outcome: "stale",
 serverMessage: outcome.message
 }), state.designUpdateError = "".concat(outcome.message, " Highbay couldn\u2019t refresh History yet.")) : state.designUpdateError = outcome.message, host.render();
 }
-return { showDesignUpdates, toggleDesignUpdates, changeDesignUpdate, refreshDesignUpdates };
+return {
+showDesignUpdates,
+toggleDesignUpdates,
+openDesignConflict,
+exitDesignConflict,
+changeDesignUpdate,
+refreshDesignUpdates
+};
 }
 
 function modelDraftMatchesPayload(draft, payload) {
@@ -137697,6 +137717,8 @@ state.designNote = { ...current, pendingAttempts: remaining, error: result.messa
 let {
 showDesignUpdates,
 toggleDesignUpdates,
+openDesignConflict,
+exitDesignConflict,
 changeDesignUpdate,
 refreshDesignUpdates
 } = createDesignUpdatesActions(state, host);
@@ -137822,6 +137844,8 @@ designNoteStorageChanged,
 sendDesignNote,
 showDesignUpdates,
 toggleDesignUpdates,
+openDesignConflict,
+exitDesignConflict,
 changeDesignUpdate,
 refreshDesignUpdates,
 requestDesignAction,
@@ -143140,12 +143164,12 @@ var import_react76 = __toESM(require_react(), 1);
 
 var import_react75 = __toESM(require_react(), 1);
 var import_jsx_runtime101 = __toESM(require_jsx_runtime(), 1), STARTING_RESULT_LABEL = {
-file: "Updated file",
+file: "Updates file",
 empty_file: "Leaves empty file",
 replaced_file: "Replaces whole file",
 restored_file: "Restores deleted file",
 restored_empty_file: "Restores empty file",
-deleted: "Deleted"
+deleted: "Deletes file"
 }, VERSION_KEYS = /* @__PURE__ */ new Set([
 "starting_result",
 "current",
@@ -143172,7 +143196,7 @@ return null;
 }
 }
 function overlapCopy(input2, fileCount) {
-let plural2 = fileCount === 1 ? "file conflicts" : "files conflict";
+let plural2 = fileCount === 1 ? "file conflicts" : "files conflict", footerHelp = "Stop keeps the current proposal. If you continue, check the new proposal for both changes. If one is missing, select \u2018Request a change\u2019.", startingAction = fileCount === 1 ? "Use this starting file" : "Use these ".concat(fileCount, " starting files");
 switch (input2.kind) {
 case "project_refresh": {
 let commit = shortCommit(input2.source.project_commit);
@@ -143183,11 +143207,11 @@ paneSub: /* @__PURE__ */ (0, import_jsx_runtime101.jsxs)(import_jsx_runtime101.F
 /* @__PURE__ */ (0, import_jsx_runtime101.jsx)("code", { title: input2.source.project_commit, children: commit })
 ] }),
 lead: "The Architect starts with the project\u2019s version on conflicting lines. You\u2019ll review the new proposal before agreeing.",
-footerHelp: "Stop keeps the current proposal. Need both changes? Use Request a change on the new proposal, or coordinate in Project channel.",
+footerHelp,
 incomingLabel: "Project commit ".concat(commit),
 incomingAbsent: "This file isn\u2019t in project commit ".concat(commit, "."),
 replacedNote: "Both sides added this file; the starting copy replaces it with the project\u2019s file.",
-proceedLabel: fileCount === 1 ? "Use this starting file" : "Use these ".concat(fileCount, " starting files"),
+proceedLabel: startingAction,
 stopLabel: "Stop refresh"
 };
 }
@@ -143196,11 +143220,11 @@ return {
 countLine: "".concat(fileCount, " ").concat(plural2, " with the current proposal."),
 paneSub: "Saved design edit",
 lead: "The Architect starts with your saved edit on conflicting lines. You\u2019ll review the new proposal before agreeing.",
-footerHelp: "Stop keeps the current proposal. Need both changes? Use Request a change on the new proposal.",
+footerHelp,
 incomingLabel: "Your saved edit",
 incomingAbsent: "Your saved edit removes this file.",
 replacedNote: "Both sides added this file; the starting copy replaces it with your saved edit.",
-proceedLabel: "Apply merged file",
+proceedLabel: startingAction,
 stopLabel: "Stop edit"
 };
 default:
@@ -143208,7 +143232,7 @@ return {
 countLine: "".concat(fileCount, " ").concat(plural2, " with the current proposal."),
 paneSub: "Undo an update",
 lead: "The Architect starts with the version before the undone update on conflicting lines. You\u2019ll review the new proposal before agreeing.",
-footerHelp: "Stop keeps the current proposal. Need both changes? Use Request a change on the new proposal.",
+footerHelp,
 incomingLabel: "Before undone update",
 incomingAbsent: "This file wasn\u2019t present before the undone update.",
 replacedNote: "Both sides added this file; the starting copy replaces it with the version before the undone update.",
@@ -143407,7 +143431,7 @@ error: null,
 recovery: "none"
 });
 }
-let proceedHeldReason = loadingCurrent || pagedLoadingInitial ? "Wait for the selected file comparison to finish loading, or stop to keep the current proposal." : failedCurrent !== void 0 || pagedFailed ? "Retry or inspect an available comparison before proceeding, or stop to keep the current proposal." : null, entries = files.map((file2) => ({
+let proceedHeldReason = loadingCurrent || pagedLoadingInitial ? "Wait for the selected file comparison to finish loading, or stop to keep the current proposal." : failedCurrent !== void 0 || pagedFailed ? "Retry or inspect an available comparison before continuing, or stop to keep the current proposal." : null, entries = files.map((file2) => ({
 key: file2.path,
 name: file2.path,
 status: STARTING_RESULT_LABEL[file2.starting_result]
@@ -143584,32 +143608,22 @@ not_applied: "Not applied",
 cancelled: "Cancelled"
 };
 function DesignUpdates(props) {
-let narrow = useNarrowViewport(), [reviewState, setReviewState] = (0, import_react76.useState)(
-() => props.open && props.initialConflictView && props.selected !== void 0 ? { updateID: props.selected, fromHistory: !1 } : null
-), [expanded, setExpanded] = (0, import_react76.useState)(!1), headingRef = (0, import_react76.useRef)(null), bodyRef = (0, import_react76.useRef)(null), backRef = (0, import_react76.useRef)(null), historyScrollRef = (0, import_react76.useRef)(0), returningFromReviewRef = (0, import_react76.useRef)(null), lastFocusSeqRef = (0, import_react76.useRef)(0), previousShowingConflictRef = (0, import_react76.useRef)(!1), lastReviewedUpdateRef = (0, import_react76.useRef)(null), reviewedUpdate = !props.open || reviewState === null ? void 0 : props.updates.items.find(
-(item) => item.update_id === reviewState.updateID && designUpdateConflictAttention(item) !== void 0
-), showingConflict = reviewedUpdate !== void 0;
-reviewedUpdate !== void 0 && (lastReviewedUpdateRef.current = reviewedUpdate.update_id), (0, import_react76.useEffect)(() => {
+let narrow = useNarrowViewport(), [expanded, setExpanded] = (0, import_react76.useState)(!1), headingRef = (0, import_react76.useRef)(null), bodyRef = (0, import_react76.useRef)(null), backRef = (0, import_react76.useRef)(null), historyScrollRef = (0, import_react76.useRef)(0), returningFromReviewRef = (0, import_react76.useRef)(null), lastFocusSeqRef = (0, import_react76.useRef)(0), previousConflictIDRef = (0, import_react76.useRef)(null), lastReviewedUpdateRef = (0, import_react76.useRef)(null), conflictView = props.open ? props.conflictView : void 0, reviewedUpdate = conflictView === void 0 ? void 0 : props.updates.items.find(
+(item) => item.update_id === conflictView.updateID && designUpdateConflictAttention(item) !== void 0
+), activeConflictID = reviewedUpdate?.update_id ?? null, showingConflict = activeConflictID !== null;
+activeConflictID !== null && (lastReviewedUpdateRef.current = activeConflictID), (0, import_react76.useEffect)(() => {
 if (!props.open) {
-setReviewState(null), setExpanded(!1), returningFromReviewRef.current = null;
+setExpanded(!1), returningFromReviewRef.current = null;
 return;
 }
-if (props.initialConflictView && props.selected !== void 0 && props.updates.items.some(
-(item) => item.update_id === props.selected && designUpdateConflictAttention(item) !== void 0
-)) {
-setReviewState(
-(current2) => current2?.updateID === props.selected ? current2 : { updateID: props.selected, fromHistory: !1 }
-);
-return;
-}
-reviewState !== null && reviewedUpdate === void 0 && (setReviewState(null), setExpanded(!1));
-}, [props.open, props.initialConflictView, props.selected, props.updates.items, reviewState, reviewedUpdate]);
+showingConflict || setExpanded(!1), conflictView !== void 0 && reviewedUpdate === void 0 && props.onExitConflict?.();
+}, [props.open, conflictView, reviewedUpdate, showingConflict, props.onExitConflict]);
 let openHistoryFromDirectReview = () => {
-reviewState !== null && (returningFromReviewRef.current = { updateID: reviewState.updateID, restoreAction: !1 }, setExpanded(!1), setReviewState(null));
+conflictView !== void 0 && (returningFromReviewRef.current = { updateID: conflictView.updateID, restoreAction: !1 }, setExpanded(!1), props.onExitConflict?.());
 }, returnToHistory = () => {
-reviewState !== null && (returningFromReviewRef.current = { updateID: reviewState.updateID, restoreAction: reviewState.fromHistory }, setExpanded(!1), setReviewState(null));
+conflictView !== void 0 && (returningFromReviewRef.current = { updateID: conflictView.updateID, restoreAction: conflictView.fromHistory }, setExpanded(!1), props.onExitConflict?.());
 }, openConflictFromHistory = (updateID) => {
-historyScrollRef.current = bodyRef.current?.scrollTop ?? 0, setExpanded(!1), setReviewState({ updateID, fromHistory: !0 });
+historyScrollRef.current = bodyRef.current?.scrollTop ?? 0, setExpanded(!1), props.onOpenConflict?.(updateID);
 }, settled = props.settledConflict?.changeID === props.changeID ? props.settledConflict : void 0, conflict = useDesignUpdateConflict({
 changeID: props.changeID,
 update: reviewedUpdate,
@@ -143621,16 +143635,16 @@ actionBusy: !!(props.pending || props.disabled),
 refreshing: props.refreshing,
 onResolve: props.onResolve,
 onRefresh: props.onRefresh,
-onOpenHistory: reviewState?.fromHistory === !1 ? openHistoryFromDirectReview : void 0
+onOpenHistory: conflictView?.fromHistory === !1 ? openHistoryFromDirectReview : void 0
 });
 (0, import_react76.useLayoutEffect)(() => {
-let wasShowingConflict = previousShowingConflictRef.current;
-if (previousShowingConflictRef.current = showingConflict, !!props.open) {
-if (showingConflict && !wasShowingConflict) {
+let previousConflictID = previousConflictIDRef.current;
+if (previousConflictIDRef.current = activeConflictID, !!props.open) {
+if (activeConflictID !== null && activeConflictID !== previousConflictID) {
 bodyRef.current !== null && (bodyRef.current.scrollTop = 0), headingRef.current?.focus({ preventScroll: !0 });
 return;
 }
-if (!showingConflict && wasShowingConflict) {
+if (activeConflictID === null && previousConflictID !== null) {
 let pendingReturn = returningFromReviewRef.current;
 if (returningFromReviewRef.current = null, pendingReturn !== null) {
 bodyRef.current !== null && (bodyRef.current.scrollTop = pendingReturn.restoreAction ? historyScrollRef.current : 0);
@@ -143642,7 +143656,7 @@ let row = document.getElementById("design-update-" + lastReviewedUpdateRef.curre
 }
 }
 }
-}, [props.open, showingConflict]), (0, import_react76.useLayoutEffect)(() => {
+}, [props.open, activeConflictID]), (0, import_react76.useLayoutEffect)(() => {
 if (!props.open || showingConflict) return;
 let req = props.focusRequest;
 if (req == null || req.changeID !== props.changeID || req.seq === lastFocusSeqRef.current) return;
@@ -143684,21 +143698,21 @@ let viewVersion = (next) => {
 previewKeptRef.current = !0, (props.onViewVersion ?? props.onNavigate)(next);
 };
 if (!props.open) return null;
-if (showingConflict && conflict !== null && reviewState !== null)
+if (showingConflict && conflict !== null && conflictView !== void 0)
 return /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
 DetailPane,
 {
 place: expanded ? "sheet" : "side",
 title: conflict.title,
 sub: conflict.sub,
-returnTo: reviewState.fromHistory ? "History" : props.returnTo ?? "your request",
+returnTo: conflictView.fromHistory ? "History" : props.returnTo ?? "your request",
 returnFocusTo: props.returnFocusTo,
 headingRef,
 bodyRef,
 sourcePositionKey: conflict.sourcePositionKey,
 onExpand: expanded ? void 0 : () => setExpanded(!0),
 onCollapse: expanded ? () => setExpanded(!1) : void 0,
-back: reviewState.fromHistory ? { onClick: returnToHistory, ref: backRef } : void 0,
+back: conflictView.fromHistory ? { onClick: returnToHistory, ref: backRef } : void 0,
 readingHeader: { action: conflict.headerAction },
 onClose: props.onClose,
 footer: conflict.footer,
@@ -145839,7 +145853,9 @@ decisions: selected?.design?.snapshot.request_revision === latestRevision ? sele
 shownReceipt: shownReceipt?.kind === "update" ? shownReceipt.updateID : void 0,
 open: openedUpdates !== null || addressedUpdate !== void 0,
 selected: selectedUpdate,
-initialConflictView: openedUpdates?.reviewConflict,
+conflictView: openedUpdates?.conflict,
+onOpenConflict: (updateID) => companion.openDesignConflict(card.change_id, updateID),
+onExitConflict: () => companion.exitDesignConflict(card.change_id),
 returnTo: openedUpdates?.returnTo,
 returnFocusTo: openedUpdates?.opener,
 availability: actionAvailability,

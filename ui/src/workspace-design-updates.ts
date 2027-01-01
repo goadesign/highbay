@@ -6,11 +6,18 @@ import type { DesignUpdateFocusTarget, SettledDesignConflict } from "./domain/de
 import type { Operations } from "./types";
 import type { WorkspaceRequest } from "./workspace-route";
 
+// DesignConflictView names the overlapping update open in the side pane and
+// whether the person entered it from History or directly from the stage.
+export interface DesignConflictView {
+  readonly updateID: string;
+  readonly fromHistory: boolean;
+}
+
 // OpenDesignUpdates identifies the open History or direct conflict-review pane.
 export interface OpenDesignUpdates {
   readonly changeID: string;
   readonly updateID?: string;
-  readonly reviewConflict?: boolean;
+  readonly conflict?: DesignConflictView;
   readonly returnTo?: string;
   readonly opener?: HTMLElement;
 }
@@ -51,10 +58,12 @@ export function createDesignUpdatesActions(state: DesignUpdatesControllerState, 
     return pane !== null && active !== null && pane.contains(active);
   }
 
-  function clearConflictView(changeID: string) {
-    if (state.openDesignUpdates?.changeID === changeID && state.openDesignUpdates.reviewConflict) {
-      state.openDesignUpdates = { ...state.openDesignUpdates, reviewConflict: false };
+  function clearConflictView(changeID: string): boolean {
+    if (state.openDesignUpdates?.changeID !== changeID || state.openDesignUpdates.conflict === undefined) {
+      return false;
     }
+    state.openDesignUpdates = { ...state.openDesignUpdates, conflict: undefined };
+    return true;
   }
 
   function showDesignUpdates(
@@ -65,12 +74,35 @@ export function createDesignUpdatesActions(state: DesignUpdatesControllerState, 
     state.openDesignUpdates = {
       changeID,
       updateID,
-      reviewConflict: options?.reviewConflict,
+      conflict: options?.reviewConflict && updateID !== undefined
+        ? { updateID, fromHistory: false }
+        : undefined,
       returnTo: options?.returnTo,
       opener: options?.opener,
     };
     state.designUpdateError = null;
     host.render();
+  }
+
+  // openDesignConflict opens the side overlap review from a History row while
+  // preserving the History pane's existing selection, return label, and opener.
+  function openDesignConflict(changeID: string, updateID: string) {
+    const current = state.openDesignUpdates?.changeID === changeID ? state.openDesignUpdates : null;
+    state.openDesignUpdates = {
+      changeID,
+      updateID: current?.updateID,
+      conflict: { updateID, fromHistory: true },
+      returnTo: current?.returnTo,
+      opener: current?.opener,
+    };
+    state.designUpdateError = null;
+    host.render();
+  }
+
+  // exitDesignConflict leaves the side overlap review for the History timeline
+  // on the same request without discarding the selected update or page opener.
+  function exitDesignConflict(changeID: string) {
+    if (clearConflictView(changeID)) host.render();
   }
 
   // toggleDesignUpdates opens the history pane, or closes it when the same
@@ -171,5 +203,8 @@ export function createDesignUpdatesActions(state: DesignUpdatesControllerState, 
     host.render();
   }
 
-  return { showDesignUpdates, toggleDesignUpdates, changeDesignUpdate, refreshDesignUpdates };
+  return {
+    showDesignUpdates, toggleDesignUpdates, openDesignConflict, exitDesignConflict,
+    changeDesignUpdate, refreshDesignUpdates,
+  };
 }

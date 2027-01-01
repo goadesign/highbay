@@ -490,7 +490,9 @@ export function WorkspaceOverlays({
           shownReceipt={shownReceipt?.kind === "update" ? shownReceipt.updateID : undefined}
           open={openedUpdates !== null || addressedUpdate !== undefined}
           selected={selectedUpdate}
-          initialConflictView={openedUpdates?.reviewConflict}
+          conflictView={openedUpdates?.conflict}
+          onOpenConflict={(updateID) => companion.openDesignConflict(card.change_id, updateID)}
+          onExitConflict={() => companion.exitDesignConflict(card.change_id)}
           returnTo={openedUpdates?.returnTo}
           returnFocusTo={openedUpdates?.opener}
           availability={actionAvailability}

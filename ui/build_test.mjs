@@ -29237,13 +29237,25 @@ test("Project channel and live workspace rows preserve reading and focus", async
           files: [{ path: "docs/design.md", starting_result: "file" }],
         } },
       };
-      const renderReconnectUpdates = (availability, pending = false) => React.act(() => root.render(React.createElement(DesignUpdates, {
+      let reconnectConflict = undefined;
+      let reconnectAvailability = "available";
+      let reconnectPending = false;
+      const drawReconnectUpdates = () => root.render(React.createElement(DesignUpdates, {
         key: "reconnect-updates", changeID: "chg-1", revision: "r2",
         updates: { items: [secondRequest, conflictEdit, docEdit] },
-        open: true, availability, pending, error: null, onClose() {}, onNavigate() {},
+        open: true, availability: reconnectAvailability, pending: reconnectPending, error: null,
+        conflictView: reconnectConflict,
+        onOpenConflict(updateID) { reconnectConflict = { updateID, fromHistory: true }; drawReconnectUpdates(); },
+        onExitConflict() { reconnectConflict = undefined; drawReconnectUpdates(); },
+        onClose() {}, onNavigate() {},
         onCancel() { reconnectCalls++; }, onResolve() { reconnectCalls++; },
         onUndo() { reconnectCalls++; }, onRestore() { reconnectCalls++; },
-      })));
+      }));
+      const renderReconnectUpdates = (availability, pending = false) => {
+        reconnectAvailability = availability;
+        reconnectPending = pending;
+        React.act(() => drawReconnectUpdates());
+      };
       const uBtn = (text) => Array.from(host.querySelectorAll("button")).find((b) => b.textContent.trim() === text);
       renderReconnectUpdates("available");
       for (const label of ["Withdraw request", "Undo", "Restore this version", "Review conflicting files"]) {
@@ -29262,7 +29274,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       assert.match(host.textContent, /My lines\./, "DesignUpdates Read saved text remains local during reconnect");
       renderReconnectUpdates("available");
       React.act(() => uBtn("Review conflicting files").click());
-      for (const label of ["Apply merged file", "Stop edit"]) {
+      for (const label of ["Use this starting file", "Stop edit"]) {
         const target = uBtn(label);
         target.focus();
         renderReconnectUpdates("reconnecting");
@@ -44895,10 +44907,12 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
     const resolved = [];
     let refreshes = 0;
     let closedCount = 0;
-    const render = async (item, rev = rev1, options = {}) => React.act(async () => {
+    let lastArgs = null;
+    let localConflictView = undefined;
+    const renderSync = (item, rev = rev1, options = {}) => {
       const {
+        changeID = "chg-deps",
         open = true,
-        initialConflictView = true,
         selected = item.update_id,
         error = null,
         focusRequest = null,
@@ -44907,8 +44921,27 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
         returnFocusTo,
         onClose = () => { closedCount += 1; },
       } = options;
+      const controlled = Object.prototype.hasOwnProperty.call(options, "conflictView");
+      if (!controlled) {
+        if (!open) localConflictView = undefined;
+        else if (options.initialConflictView === false) localConflictView = undefined;
+        else if (options.initialConflictView !== false) {
+          localConflictView = { updateID: item.update_id, fromHistory: false };
+        }
+      }
+      lastArgs = { item, rev, options };
+      const conflictView = controlled ? options.conflictView : localConflictView;
+      const onOpenConflict = options.onOpenConflict ?? ((id) => {
+        localConflictView = { updateID: id, fromHistory: true };
+        renderSync(lastArgs.item, lastArgs.rev, { ...lastArgs.options, conflictView: localConflictView });
+      });
+      const onExitConflict = options.onExitConflict ?? (() => {
+        localConflictView = undefined;
+        renderSync(lastArgs.item, lastArgs.rev, { ...lastArgs.options, conflictView: undefined });
+      });
       root.render(React.createElement(DesignUpdates, {
-        changeID: "chg-deps", revision: rev, open, selected, initialConflictView, error,
+        key: changeID,
+        changeID, revision: rev, open, selected, conflictView, onOpenConflict, onExitConflict, error,
         updates: { items: [item], pending_count: 0, attention_count: 1 },
         focusRequest, settledConflict, refreshing, returnFocusTo,
         request: requestHandler,
@@ -44917,12 +44950,15 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
         onResolve: (id, revision, choice) => resolved.push({ id, rev: revision, choice }),
         onUndo() {}, onRestore() {},
       }));
+    };
+    const render = async (item, rev = rev1, options = {}) => React.act(async () => {
+      renderSync(item, rev, options);
     });
     const renderClosed = async (item, rev = rev1) => render(item, rev, { open: false });
     return {
       React, document, btn, viewPicker, currentViewLabel, openViewMenu, chooseView,
       cleanup, createCompanionController, ROUTES, resolved,
-      refreshes: () => refreshes, closedCount: () => closedCount, render, renderClosed,
+      refreshes: () => refreshes, closedCount: () => closedCount, render, renderSync, renderClosed,
     };
   };
 
@@ -45002,8 +45038,11 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       assert.equal(h.document.querySelector('[data-file-key="design/stories/flows.go"]')?.getAttribute("aria-current"), null);
       assert.match(h.document.body.textContent, /exclude x v1\.0\.1/);
       assert.match(h.document.body.textContent, /Replaces whole file/, "server row label persists after switching files");
+      assert.match(h.document.body.textContent, /Updates file/, "normal file effect uses present tense");
       assert.ok(h.document.querySelector(".dp-foot")?.textContent.includes("Use these 2 starting files"));
       assert.ok(h.document.querySelector(".dp-foot")?.textContent.includes("Stop refresh"));
+      assert.match(h.document.querySelector(".dp-foot")?.textContent ?? "",
+        /Stop keeps the current proposal\. If you continue, check the new proposal for both changes\. If one is missing, select ‘Request a change’\./);
 
       await h.React.act(async () => { h.btn("Use these 2 starting files").click(); });
       await h.React.act(async () => { h.btn("Stop refresh").click(); });
@@ -45015,6 +45054,96 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       // Closing returns focus to the real page opener.
       await h.renderClosed(twoFileUpdate, rev1);
       assert.ok(h.document.activeElement === pageOpener, "Closing overlap review restores focus to real page opener");
+
+      // 3. Direct Overview entry -> inline History -> rerenders -> intentional direct re-entry -> Back -> Close -> different request.
+      const overviewBtn = h.document.createElement("button");
+      overviewBtn.textContent = "Review conflicting files";
+      h.document.body.appendChild(overviewBtn);
+      let activeChangeID = "chg-deps";
+      let liveUpdate = twoFileUpdate;
+      let syncLive = () => {};
+      const liveCompanion = h.createCompanionController({
+        draftScope: "f".repeat(64),
+        request: async () => ({ ok: true, result: {} }),
+        refresh: async () => true,
+        refreshDesign: async () => true,
+        render: () => syncLive(), canAct: () => true, readError: () => null,
+        announceStatus() {}, address: () => ({ kind: "change", id: activeChangeID }),
+        navigateDesignNote() {},
+        agents: { openChannel() {}, rememberAcceptedMessage() {} },
+      });
+      syncLive = () => {
+        const opened = liveCompanion.state.openDesignUpdates?.changeID === activeChangeID
+          ? liveCompanion.state.openDesignUpdates : null;
+        h.renderSync(liveUpdate, rev1, {
+          changeID: activeChangeID,
+          open: opened !== null,
+          conflictView: opened?.conflict,
+          selected: opened?.updateID,
+          returnFocusTo: opened?.opener,
+          onOpenConflict: (id) => liveCompanion.openDesignConflict(activeChangeID, id),
+          onExitConflict: () => liveCompanion.exitDesignConflict(activeChangeID),
+          onClose: () => { liveCompanion.state.openDesignUpdates = null; syncLive(); },
+        });
+      };
+      await h.React.act(async () => {
+        liveCompanion.showDesignUpdates("chg-deps", twoFileUpdate.update_id, { opener: overviewBtn, reviewConflict: true });
+      });
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "side", "Overview entry opens side conflict review directly");
+      assert.equal(h.document.querySelector(".dp h2")?.textContent, "2 conflicting files");
+      const inlineHistoryBtn = h.document.querySelector(".dp-sub button");
+      assert.equal(inlineHistoryBtn?.textContent?.trim(), "History");
+      await h.React.act(async () => { inlineHistoryBtn.click(); });
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "rail",
+        "clicking inline History from direct review switches to History timeline");
+      assert.equal(h.document.querySelector(".dp h2")?.textContent, "History");
+      assert.equal(liveCompanion.state.openDesignUpdates?.conflict, undefined, "single owner clears conflict view on History switch");
+      assert.equal(h.document.activeElement?.id, "design-update-upd-overlap-1",
+        "inline History focuses the reviewed update row inside the timeline");
+      assert.equal(h.document.querySelector("#design-update-upd-overlap-1")?.closest("article")?.dataset.selected, "true",
+        "inline History preserves the selected update row");
+
+      // Unrelated updates.items rerender must keep History open without snapping back to conflict review.
+      liveUpdate = { ...twoFileUpdate };
+      await h.React.act(async () => { syncLive(); });
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "rail",
+        "unrelated updates.items refresh must not reopen side conflict review");
+      assert.equal(h.document.querySelector("#design-update-upd-overlap-1")?.closest("article")?.dataset.selected, "true");
+
+      // Intentional direct re-entry from Overview while History is open opens the side pane again.
+      await h.React.act(async () => {
+        liveCompanion.showDesignUpdates("chg-deps", twoFileUpdate.update_id, { opener: overviewBtn, reviewConflict: true });
+      });
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "side", "direct Overview re-entry while pane is open works");
+      assert.equal(h.document.querySelector(".dp h2")?.textContent, "2 conflicting files");
+
+      // Inline History -> Review conflicting files inside History -> Back to History -> Close restores Overview opener.
+      await h.React.act(async () => { h.document.querySelector(".dp-sub button").click(); });
+      await h.React.act(async () => { h.btn("Review conflicting files").click(); });
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "side");
+      assert.ok(h.document.querySelector('button[aria-label="Back to History"]'), "History entry provides Back to History");
+      await h.React.act(async () => { h.document.querySelector('button[aria-label="Back to History"]').click(); });
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "rail");
+      assert.ok(h.document.activeElement === h.btn("Review conflicting files"), "Back from History-entered review restores row button");
+      await h.React.act(async () => { h.document.querySelector(".dp-close").click(); });
+      assert.equal(h.document.querySelector(".dp"), null, "Close unmounts History pane");
+      assert.ok(h.document.activeElement === overviewBtn, "Close restores focus to real Overview opener");
+
+      // Direct entry on a different request opens cleanly, and external conflict exit clears owner state.
+      const otherBtn = h.document.createElement("button");
+      otherBtn.textContent = "Review other conflicting files";
+      h.document.body.appendChild(otherBtn);
+      activeChangeID = "chg-other";
+      liveUpdate = overlapRefreshUpdate([{ path: "go.mod", starting_result: "file" }], { update_id: "upd-other-1" });
+      await h.React.act(async () => {
+        liveCompanion.showDesignUpdates("chg-other", "upd-other-1", { opener: otherBtn, reviewConflict: true });
+      });
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "side", "direct entry from a different request opens side review");
+      assert.equal(h.document.querySelector(".dp h2")?.textContent, "1 conflicting file");
+      liveUpdate = { ...liveUpdate, status: { state: "not_applied" } };
+      await h.React.act(async () => { syncLive(); });
+      assert.equal(h.document.querySelector(".dp")?.dataset.place, "rail", "external conflict resolution exits side pane cleanly");
+      assert.equal(liveCompanion.state.openDesignUpdates?.conflict, undefined, "external conflict exit clears owner conflict state");
     } finally {
       await h.cleanup();
     }
@@ -45043,7 +45172,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       const text = h.document.body.textContent;
       assert.match(text, /Leaves empty file/);
       assert.match(text, /The starting copy leaves this file empty\./);
-      assert.match(text, /Deleted/);
+      assert.match(text, /Deletes file/);
       assert.match(text, /Restores deleted file/);
       assert.match(text, /Restores empty file/);
       await h.chooseView("Starting file");
@@ -45233,6 +45362,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
       });
       assert.equal(h.document.querySelector(".dp h2")?.textContent, "Conflict review unavailable");
       assert.match(h.document.body.textContent, /docs\/design\/notes\.md/);
+      assert.equal(h.btn("Use this starting file"), undefined);
       assert.equal(h.btn("Apply merged file"), undefined);
       assert.equal(h.btn("Cancel update"), undefined);
       assert.ok(h.btn("Stop edit"));
@@ -45272,11 +45402,13 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
         navigateDesignNote() {},
         agents: { openChannel() {}, rememberAcceptedMessage() {} },
       });
-      const renderLive = async (overrideRequest) => h.render(
+      const renderLive = async () => h.render(
         overlapRefreshUpdate([{ path: "go.mod", starting_result: "file" }], { update_id: "upd-live-1", status: currentStatus }),
         rev1,
         {
-          initialConflictView: companion.state.openDesignUpdates?.reviewConflict ?? false,
+          conflictView: companion.state.openDesignUpdates?.conflict,
+          onOpenConflict: (id) => companion.openDesignConflict("chg-deps", id),
+          onExitConflict: () => companion.exitDesignConflict("chg-deps"),
           selected: companion.state.openDesignUpdates?.updateID,
           error: companion.state.designUpdateError,
           focusRequest: companion.state.designUpdateFocus,
