@@ -27,7 +27,12 @@ func TestLinuxTrashMovesWholeFolder(t *testing.T) {
 	require.NoError(t, err)
 	trash := New(home, data)
 	refused := errors.New("copy changed")
-	err = trash.Move(t.Context(), folder, func() error { return refused })
+	err = trash.Move(t.Context(), folder, func() error {
+		entries, err := os.ReadDir(info)
+		require.NoError(t, err)
+		assert.Empty(t, entries)
+		return refused
+	})
 	assert.ErrorIs(t, err, refused)
 	assert.FileExists(t, notes)
 	names, err := os.ReadDir(info)

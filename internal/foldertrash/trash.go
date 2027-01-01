@@ -26,8 +26,8 @@ func New(homeDir, dataHome string) Trash {
 	return Trash{homeDir: homeDir, dataHome: dataHome, mounts: mountPaths}
 }
 
-// Move moves folder once. Verify runs after the host checks and just before
-// moving the folder, to let its owner check the saved folder and Git metadata.
+// Move moves folder once. Verify runs after the host checks and before any
+// Trash writes, to let its owner check the saved folder and Git metadata.
 func (trash Trash) Move(ctx context.Context, folder string, verify func() error) error {
 	if !filepath.IsAbs(folder) || filepath.Clean(folder) != folder || filepath.Dir(folder) == folder {
 		return errors.New("the saved folder has no movable absolute path")

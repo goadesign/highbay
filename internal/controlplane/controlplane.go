@@ -129,7 +129,7 @@ type (
 		// the bound workspace.
 		ObserveWorkspace ObserveWorkspace
 		// MoveRepairFolderToTrash moves one verified folder into the server user's
-		// Trash. It checks mounts before calling verify just before the move. When
+		// Trash. It checks mounts before calling verify, then moves the folder. When
 		// absent, the server cannot move retained repair folders.
 		MoveRepairFolderToTrash func(context.Context, string, func() error) error
 		// InitStageDir is an optional operator-owned staging parent directory

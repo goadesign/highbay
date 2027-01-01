@@ -58,6 +58,9 @@ func (trash Trash) move(ctx context.Context, folder string, verify func() error)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if err := verify(); err != nil {
+		return err
+	}
 	name := "highbay-" + rand.Text()
 	infoName := name + ".trashinfo"
 	fd, err := unix.Openat(info, infoName, unix.O_CREAT|unix.O_EXCL|unix.O_WRONLY|unix.O_CLOEXEC, 0o600)
@@ -75,9 +78,6 @@ func (trash Trash) move(ctx context.Context, folder string, verify func() error)
 	_, err = fmt.Fprintf(record, "[Trash Info]\nPath=%s\nDeletionDate=%s\n", escaped, time.Now().Format("2006-01-02T15:04:05"))
 	if err := errors.Join(err, record.Sync(), record.Close(), unix.Fsync(info)); err != nil {
 		return fmt.Errorf("save Trash restore information: %w", err)
-	}
-	if err := verify(); err != nil {
-		return err
 	}
 	var current unix.Stat_t
 	base := filepath.Base(folder)
