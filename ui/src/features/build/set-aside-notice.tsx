@@ -193,7 +193,15 @@ function noticeText(notice: SetAsideNotice, home: string, onHome: boolean): stri
     return `${request} was set aside${back ? "" : ` from ${sourceNames[notice.from]}`}.${build}${place}`;
   }
   if (notice.kind === "refused") return `Couldn’t set ${request} aside from ${sourceNames[notice.from]}. ${notice.message}`;
-  const check = ` Before trying again, check${onHome ? "" : ` in ${home}`} whether it is ${placeNames[notice.from]}` +
-    " or under Set aside.";
-  return `Highbay couldn’t confirm whether ${request} was set aside.${notice.place === "unread" ? place + check : place || check}`;
+  const unsure = `Highbay couldn’t confirm whether ${request} was set aside.`;
+  // A read that lists this version nowhere answers where it was without
+  // proving why it left: it may have merged, or a newer one may have its place.
+  if (notice.place === undefined) {
+    return `${unsure} That version is no longer ${placeNames[notice.from]}.${onHome ? "" : ` Check ${home} for its current state.`}`;
+  }
+  if (notice.place !== "unread") return unsure + place;
+  // A request that left the build may have a newer agreed version instead of
+  // an entry under Set aside, so the build itself is where to check.
+  return `${unsure}${place} Before trying again, check${onHome ? "" : ` in ${home}`} whether it is ` +
+    (notice.from === "build" ? "still in the build." : `${placeNames[notice.from]} or under Set aside.`);
 }
