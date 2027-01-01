@@ -332,10 +332,10 @@ func TestStartBuildChecksTheChangeAgainAfterPreparing(t *testing.T) {
 }
 
 // TestTestAssignmentKeepsTheStoryAgreedAtTheBuiltRevision builds a change
-// whose Story has one finished and one unfinished flow, revises the change
-// to another Story, and checks that the test writer's assignment still
-// carries the agreed Story and one required test per finished flow, named as
-// the generator names them.
+// whose Story has one finished and one unfinished flow, agrees to a newer
+// version with another Story, and checks that the test writer's assignment
+// still carries the Story agreed for the build and one required test per
+// finished flow, named as the generator names them.
 func TestTestAssignmentKeepsTheStoryAgreedAtTheBuiltRevision(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
@@ -347,7 +347,12 @@ func TestTestAssignmentKeepsTheStoryAgreedAtTheBuiltRevision(t *testing.T) {
 
 	revised := refundStory("Refund over the new limit")
 	revised[0].Flows = append(revised[0].Flows, designeval.StoryFlow{Key: "store-credit", Title: "Store credit", Complete: true})
-	saveBuildStoryCard(t, cp, "chg", StatusNeedsConfirmation, revised)
+	built := loadMetadataRecord(t, cp, "chg").revisionInForce()
+	saveBuildStoryCard(t, cp, "chg", StatusConfirmed, revised)
+	// Agreeing keeps the version the build uses. The fixture replaces the card.
+	newer := loadMetadataRecord(t, cp, "chg")
+	newer.rememberDesign(built)
+	saveMetadataRecord(t, cp, newer)
 
 	assignment, err := getTestWriterMaterial(cp, tests)
 	require.NoError(t, err)
@@ -360,7 +365,7 @@ func TestTestAssignmentKeepsTheStoryAgreedAtTheBuiltRevision(t *testing.T) {
 	assert.NotEmpty(t, assignment.WorkingFolder, "the build has its own test-writer project folder")
 	assert.True(t, assignment.Progress.Read)
 	build := mustStartedBuild(t, cp, user, "chg")
-	assert.False(t, build.InForce, "a revision awaiting confirmation leaves the build for an earlier revision")
+	assert.False(t, build.InForce, "a newer agreement leaves the build for an earlier version")
 	assert.Equal(t, assignment.RequiredTests, build.RequiredTests, "the build read retains the saved required tests after the card changes")
 }
 
