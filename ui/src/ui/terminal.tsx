@@ -14,12 +14,9 @@ import {
   ROLE_TITLES,
   AgentRole,
   type ChangeTitle,
-  type RoleAttentionMap,
   canRestartErroredRole,
   canStartRoleSession,
   describeRoleChip,
-  describeRoleError,
-  roleNeedsUserInput,
 } from "../domain/roles";
 import { Button } from "./primitives";
 import { WorkspaceReloadContext, WorkspaceWriteButton } from "./workspace-recovery";
@@ -127,7 +124,6 @@ interface TerminalPaneProps {
   role: AgentRole;
   roleState: TeamRoleState | undefined;
   working: boolean;
-  roleAttention?: RoleAttentionMap;
   changes: readonly ChangeTitle[];
   autoFocus: boolean;
   restartSeq: number;
@@ -153,7 +149,6 @@ export function TerminalPane({
   role,
   roleState,
   working,
-  roleAttention = new Map(),
   changes,
   autoFocus,
   restartSeq,
@@ -203,8 +198,8 @@ export function TerminalPane({
   const hadTerminalRef = useRef(hasTerminal);
   const isManaged = roleState?.terminal_managed ?? false;
   const isReadOnly = hasTerminal && !isManaged;
-  const needsInput = hasTerminal && isManaged && roleState !== undefined && roleNeedsUserInput(roleState, roleAttention);
-  const chip = describeRoleChip(roleState, role, changes, roleAttention);
+  const needsInput = roleState?.agent_state.type === "needs_terminal_input" && roleState.agent_state.value.terminal === "managed";
+  const chip = describeRoleChip(roleState, role, changes);
   const pulseWorking = !disabled && isManaged && working;
 
   useEffect(() => {
@@ -597,14 +592,13 @@ export function TerminalPane({
   );
 
   if (!hasTerminal) {
-    const isStarting = roleState?.state === "starting";
-    const isUnknown = !isStarting && (roleState?.state === "unknown" || roleState?.availability === "unknown");
+    const isStarting = roleState?.agent_state.type === "starting";
+    const isUnknown = roleState?.agent_state.type === "status_unavailable";
     const isConnected = !isStarting && roleState?.availability === "connected";
     const canRestartError = roleState !== undefined && canRestartErroredRole(roleState) && onRestart !== undefined;
     const canStartStopped = !canRestartError && roleState !== undefined && canStartRoleSession(roleState) && onStart !== undefined;
     const hasEmptyError = toolbarError !== undefined && toolbarError !== null;
-    const architectTerminalMessage = roleState?.state === "ended"
-      ? "The Architect’s terminal stopped." : "Architect has no terminal yet.";
+    const stopped = roleState?.agent_state.type === "idle" && roleState.agent_state.value.session === "stopped";
     const emptyMessage = isStarting
       ? `${ROLE_TITLES[role]} is starting…`
       : isUnknown
@@ -616,12 +610,12 @@ export function TerminalPane({
       : role === "legacy_cleanup"
       ? "Legacy cleanup starts from Discover after a migration lands."
       : canRestartError
-      ? `${ROLE_TITLES[role]} ${describeRoleError(roleState.availability).toLowerCase()}.`
-      : role === "guide"
-      ? architectTerminalMessage
-      : canStartStopped && roleState.assignment === "nothing_owed"
+      ? `${ROLE_TITLES[role]} ${chip.statusLabel.toLowerCase()}.`
+      : stopped && role !== "skeptic"
       ? `${ROLE_TITLES[role]}’s terminal stopped.`
-      : canStartStopped && roleState.state === "not_started"
+      : role === "guide"
+      ? "Architect has no terminal yet."
+      : canStartStopped && roleState.agent_state.type === "idle" && roleState.agent_state.value.session === "not_started"
       ? `${ROLE_TITLES[role]} is assigned and ready to start.`
       : canStartStopped
       ? `${ROLE_TITLES[role]} stopped before finishing its current assignment.`

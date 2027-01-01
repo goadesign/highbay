@@ -28,7 +28,6 @@ import { displayFilePath } from "./domain/file-paths";
 import { agentStartResolved, matchesStart } from "./domain/launch-choices";
 import {
   canInspectTerminal, formatSenderName, isConfigurableAgentRole,
-  serverRoleAttentionByHandle, type RoleAttentionMap,
 } from "./domain/roles";
 import { changeRevisionKey, workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import type { BrowserSession, ChangeCard, StudioSnapshot, TeamRoleState, UpdateStatusResult, WorkspaceActivity as ObservedActivity, WorkspaceOverview } from "./types";
@@ -177,7 +176,6 @@ export interface WorkspaceOverlaysProps {
   buildStatus: string | undefined;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey: string | undefined;
-  settledWorkerHandles?: ReadonlySet<string>;
   adoption: AdoptionController;
   request: Transport;
   agents: AgentsController;
@@ -259,7 +257,7 @@ export function WorkspaceOverlays({
   actionAvailability, buildAvailability, buildToPause,
   onClosePauseBuild, setAside, setAsideOutcome, setAsideOffers, onCloseSetAside, setAsideNotices, onDismissSetAsideNotice, home,
   card, selected, subjectLoadFailed = false, mergedDesign, session, workspace, working, changes, buildStatus,
-  serviceTitles, singleServiceKey, settledWorkerHandles, adoption, request, agents, companion, onNavigate, onRender,
+  serviceTitles, singleServiceKey, adoption, request, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
   const disabled = actionAvailability !== "available";
   const { team } = workspace;
@@ -294,7 +292,6 @@ export function WorkspaceOverlays({
       line.focus({ preventScroll: true });
     });
   }
-  const roleAttention = serverRoleAttentionByHandle(workspace.waiting, settledWorkerHandles);
   const agentsState = agents.state;
   const companionState = companion.state;
   const changeUpdates = card?.design_updates;
@@ -308,7 +305,7 @@ export function WorkspaceOverlays({
   const openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id
     ? companionState.openDesignUpdates : null;
   const selectedUpdate = openedUpdates?.updateID ?? addressedUpdate;
-  const deliveryTracker = agents.deliveryTracker(team, roleAttention);
+  const deliveryTracker = agents.deliveryTracker(team);
   const quickStage = stageKeyFor(stage);
   const backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : undefined;
   const channelVisible = agents.channelVisible(useAgentsWaiting());
@@ -593,7 +590,6 @@ export function WorkspaceOverlays({
       >
         <ModelsView
           team={team}
-          roleAttention={roleAttention}
           options={agentsState.options}
           draft={agentsState.modelDraft}
           discoveryError={agentsState.optionsError}
@@ -737,7 +733,6 @@ export function WorkspaceOverlays({
         terminals={(
           <WorkspaceTerminals
             roles={team.roles}
-            roleAttention={roleAttention}
             agents={agents}
             working={working}
             changes={changes}
@@ -753,10 +748,9 @@ export function WorkspaceOverlays({
 
 // WorkspaceTerminals shows one exact terminal and switches among the whole team.
 function WorkspaceTerminals({
-  roles, roleAttention, agents, working, changes, disabled, serviceTitles, singleServiceKey,
+  roles, agents, working, changes, disabled, serviceTitles, singleServiceKey,
 }: Pick<WorkspaceOverlaysProps, "agents" | "working" | "changes" | "serviceTitles" | "singleServiceKey"> & {
   roles: readonly TeamRoleState[];
-  roleAttention: RoleAttentionMap;
   disabled: boolean;
 }) {
   const switcher = React.useRef<HTMLButtonElement>(null);
@@ -780,7 +774,6 @@ function WorkspaceTerminals({
         role={terminalRole.role}
         roleState={terminalRole}
         working={working.has(terminalRole.handle)}
-        roleAttention={roleAttention}
         changes={changes}
         autoFocus={agentsState.focusTerminalHandle === terminalRole.handle}
         restartSeq={agentsState.terminalRevisions.get(terminalRole.handle) ?? 0}

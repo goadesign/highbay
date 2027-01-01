@@ -692,12 +692,43 @@ func TestStartRoleRefusesTerminalThatBecameAvailable(t *testing.T) {
 
 // restartRoleError reads the refusal in tests that inspect the resulting session separately.
 func restartRoleError(server *Server, ctx context.Context, payload *genhighbay.RestartTeamRolePayload) error {
+	if payload.AgentHandle == "" {
+		record, roles := server.currentTeam()
+		switch {
+		case payload.ServiceKey != nil:
+			role, _ := server.resolveBuilderForService(ctx, roles, *payload.ServiceKey)
+			payload.AgentHandle = role.Handle
+		case payload.Role == "guide":
+			payload.AgentHandle = server.guide(record, roles).Handle
+		case payload.Role == "skeptic":
+			payload.AgentHandle = server.skeptic(record, roles).Handle
+		default:
+			for _, role := range roles {
+				if role.Role == payload.Role {
+					payload.AgentHandle = role.Handle
+					break
+				}
+			}
+		}
+	}
 	_, err := server.RestartRole(ctx, payload)
 	return err
 }
 
 // TestRestartRole checks each outcome of restarting one role.
 func TestRestartRole(t *testing.T) {
+	t.Run("a stale agent handle cannot end the terminal", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		owner := userContext(server.state)
+		require.NoError(t, server.StartRole(owner, &genhighbay.StartTeamRolePayload{Role: "guide"}))
+		_, err := server.RestartRole(owner, &genhighbay.RestartTeamRolePayload{
+			Role: "guide", AgentHandle: "old-guide", ManagedTerminalIDs: []string{"t1"},
+		})
+		require.Equal(t, "conflict", errorName(err))
+		assert.Empty(t, fakes.core.kills)
+		assert.Empty(t, fakes.core.removes)
+	})
+
 	t.Run("a launch refusal is distinct from an unknown outcome", func(t *testing.T) {
 		for _, test := range []struct {
 			name string
@@ -716,7 +747,10 @@ func TestRestartRole(t *testing.T) {
 				fakes.core.runErr = test.err
 				fakes.core.mu.Unlock()
 
-				_, err := server.RestartRole(owner, &genhighbay.RestartTeamRolePayload{Role: "guide", ManagedTerminalIDs: []string{"t1"}})
+				guide := server.guide(server.currentTeam())
+				_, err := server.RestartRole(owner, &genhighbay.RestartTeamRolePayload{
+					Role: "guide", AgentHandle: guide.Handle, ManagedTerminalIDs: []string{"t1"},
+				})
 				assert.Equal(t, test.want, errorName(err))
 				assert.Equal(t, []string{"t1"}, fakes.core.removes)
 			})
@@ -805,7 +839,7 @@ func TestRestartRole(t *testing.T) {
 				before, err := server.ReadTeam(t.Context())
 				require.NoError(t, err)
 				result, err := server.RestartRole(user, &genhighbay.RestartTeamRolePayload{
-					Role: "builder", ManagedTerminalIDs: tc.shown,
+					Role: "builder", AgentHandle: original.Labels["chorus.handle"], ManagedTerminalIDs: tc.shown,
 					Choice: &genhighbay.RoleAgentModel{Client: "codex", Program: "/bin/codex"},
 				})
 				if tc.outcome == "" {

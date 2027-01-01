@@ -168,12 +168,11 @@ function checkTypeScript(file, source, classes, docs, errors) {
   if (/\bdecision_answers\s*\.\s*filter\([\s\S]{0,160}\.status\b/.test(source)) {
     errors.push(`${file}: read open questions from workspace.waiting instead of filtering decision_answers by status`);
   }
-  if (file !== "domain/launch-choices.ts" &&
-    /\.state\s*===\s*"needs_you"/.test(source)) {
-    errors.push(`${file}: read server waiting via serverRoleAttentionByHandle/roleNeedsUserInput instead of raw .state === "needs_you"`);
+  if (/\.state\s*===\s*["']needs_you["']/.test(source)) {
+    errors.push(`${file}: use agent_state for a terminal block`);
   }
-  if (/\b(?:role|roleState|agent)\.attention\b/.test(source)) {
-    errors.push(`${file}: read server waiting via serverRoleAttentionByHandle instead of raw role.attention`);
+  if (/\b(?:agent|architect|builder|candidate|instance|matching|role|roleState|testerRole|worker)\??\.(?:state|attention)\b/.test(source)) {
+    errors.push(`${file}: use agent_state instead of raw agent observation`);
   }
   const checkImport = (node, specifier) => {
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier));

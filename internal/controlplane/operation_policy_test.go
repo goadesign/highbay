@@ -259,17 +259,17 @@ func TestArchitectStepEndsWithItsResult(t *testing.T) {
 				facts := ObservedWorkspaceWork{LaunchTask: session.launch}
 				during, ended := running, after
 				during.Availability, ended.Availability = session.availability, session.availability
-				work, _ := selectAgentActivity(&during, facts, briefs, nil, "", false)
+				work, _ := activityForObservedRole(&during, facts, briefs, nil)
 				require.NotNil(t, work)
 				shown, ok := work.State.AsCurrent()
 				require.True(t, ok)
 				assert.Equal(t, new(tt.running), shown.Headline, "%s: the step while it runs", session.availability)
 
-				work, _ = selectAgentActivity(&ended, facts, briefs, nil, "", false)
+				work, _ = activityForObservedRole(&ended, facts, briefs, nil)
 				assert.Nil(t, work, "%s: no Architect row without a title of its own", session.availability)
 
 				ended.ObservedActivity = new("Answering in the terminal")
-				work, changeID := selectAgentActivity(&ended, facts, briefs, nil, "", false)
+				work, changeID := activityForObservedRole(&ended, facts, briefs, nil)
 				require.NotNil(t, work)
 				shown, ok = work.State.AsCurrent()
 				require.True(t, ok)

@@ -3,12 +3,12 @@
 // tests, or verification attempts,
 // persistent repair causes, and the in-place completion hero.
 import React, { useId, useRef, useState } from "react";
-import { agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine } from "../../domain/activity";
+import { agentActivityRestartLabel, agentReportHeading, agentReportHistoryLine } from "../../domain/activity";
 import { displayFilePath } from "../../domain/file-paths";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { unconfirmedLaunchMessage, type UnconfirmedAgentLaunch } from "../../domain/launch-choices";
 import {
-  agentActivityIsWorking, formatRelativeTime, formatSenderName, humanizeSlug,
+  formatRelativeTime, formatSenderName, humanizeSlug,
 } from "../../domain/roles";
 import { startupAttention, type StartupChanges } from "../../domain/service-startup";
 import { attemptMissingTestsOnly, missingTestsNoun } from "../../domain/verification";
@@ -700,7 +700,7 @@ export function BuildDetailPane({
     onMessageTester !== undefined;
   const missingOnlyNext = missingNoun === undefined ? "" : `Every check that ran passed. ${askTester
     ? `Ask the Tester to add the ${missingNoun} and submit again.`
-    : acceptedTests && testerRole?.state === "ended"
+    : acceptedTests && testerRole?.agent_state.type === "idle" && testerRole.agent_state.value.session === "stopped"
       ? `The Tester’s session has ended. The ${missingNoun} must pass before approval.`
       : `The ${missingNoun} must pass before approval.`}`;
   const waitingActions = onOpenRow === undefined ? null : waits.map(({ key, title }) => (
@@ -912,8 +912,8 @@ function BuildWorkerControls({ role, activity, actions, wait, availability, serv
   const launch = role === undefined ? undefined : actions?.unconfirmedLaunch?.(role.role, role.service_key);
   const name = role === undefined ? undefined : formatSenderName(role.role, role.service_key, serviceTitles);
   const restart = role === undefined || name === undefined ? undefined
-    : launch?.kind === "restart" && role.availability !== "connected" ? "Restart" : agentActivityRestartLabel(role, state, name);
-  const needsTerminal = restart === undefined && agentActivityTone(state) === "you";
+    : launch?.kind === "restart" && role.availability !== "connected" ? "Restart" : agentActivityRestartLabel(role, name);
+  const needsTerminal = restart === undefined && role?.agent_state.type === "needs_terminal_input" && role.agent_state.value.terminal === "managed";
   const messageable = role !== undefined && actions !== undefined;
   return <>
     {launch === undefined || name === undefined ? null : (
@@ -958,7 +958,7 @@ function describeWorkerReport(
   serviceTitles?: ReadonlyMap<string, string>,
 ) {
   const { state } = activity;
-  const working = agentActivityIsWorking(state);
+  const working = role?.agent_state.type === "working";
   const scope: WorkspaceActivity["subject"] = targetID === undefined ? { type: "project", value: {} } : { type: "build", value: targetID };
   // A dated report keeps its checklist under the line that dates it.
   const steps = state.type === "current" ? state.value.steps : state.type === "reported" ? state.value.last_report.steps : undefined;

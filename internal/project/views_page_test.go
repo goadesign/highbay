@@ -759,6 +759,8 @@ func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighb
 				State:              "waiting",
 				Attention:          "none",
 				Assignment:         "no_work",
+				AgentState:         genhighbay.NewAgentStateIdle(&genhighbay.AgentIdle{Session: "waiting"}),
+				LaunchAction:       genhighbay.NewAgentLaunchActionRestart(&genhighbay.AgentRestart{}),
 			},
 			{
 				Availability:       "running",
@@ -770,6 +772,10 @@ func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighb
 				State:              "needs_you",
 				Attention:          "permission",
 				Assignment:         "nothing_owed",
+				AgentState: genhighbay.NewAgentStateNeedsTerminalInput(&genhighbay.TerminalInput{
+					Reason: "permission", Terminal: "managed",
+				}),
+				LaunchAction: genhighbay.NewAgentLaunchActionRestart(&genhighbay.AgentRestart{}),
 			},
 		},
 		SavedChoices:     map[string]*genhighbay.SavedAgentChoice{},

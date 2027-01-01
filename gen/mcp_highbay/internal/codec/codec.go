@@ -20160,6 +20160,12 @@ type GetBuildResultBuildTargetProgressTransport struct {
 	Paused *bool `json:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*GetBuildResultBuildWorkerTransport `json:"running_attached_workers"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*GetBuildResultQueuedServiceWorkTransport `json:"queued_services"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*GetBuildResultBuildWorkerTransport `json:"assigned_workers"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*GetBuildResultBuildWorkerBlockerTransport `json:"worker_blockers"`
@@ -20197,6 +20203,12 @@ func ValidateGetBuildResultBuildTargetProgressTransport(value *GetBuildResultBui
 	if value.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
+	if value.QueuedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_services", "body"))
+	}
+	if value.AssignedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assigned_workers", "body"))
+	}
 	if value.WorkerBlockers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
@@ -20221,6 +20233,20 @@ func ValidateGetBuildResultBuildTargetProgressTransport(value *GetBuildResultBui
 		}
 	}
 	for _, e := range value.RunningAttachedWorkers {
+		if e != nil {
+			if err2 := ValidateGetBuildResultBuildWorkerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.QueuedServices {
+		if e != nil {
+			if err2 := ValidateGetBuildResultQueuedServiceWorkTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.AssignedWorkers {
 		if e != nil {
 			if err2 := ValidateGetBuildResultBuildWorkerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
@@ -20959,6 +20985,46 @@ func ValidateGetBuildResultPausedBuildResumeTransport(value *GetBuildResultPause
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// GetBuildResultQueuedServiceWorkTransport stores JSON fields until they have been validated.
+type GetBuildResultQueuedServiceWorkTransport struct {
+	// Build target the saved service work belongs to.
+	TargetID *GetBuildResultBuildTargetIDTransport `json:"target_id"`
+	// Service the Builder will work on once it can start.
+	ServiceKey *string `json:"service_key"`
+	// The prerequisite holding the service work.
+	Reason *string `json:"reason"`
+}
+
+// ValidateGetBuildResultQueuedServiceWorkTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultQueuedServiceWorkTransport(value *GetBuildResultQueuedServiceWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "builder_slot" || *value.Reason == "build_setup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"builder_slot", "build_setup"}))
+		}
+	}
 	return err
 }
 
@@ -87318,6 +87384,22 @@ func encodeBuildTargetProgressToGetBuildResultBuildTargetProgressTransport(v *hi
 		}
 		res.RunningAttachedWorkers[i] = encodeBuildWorkerToGetBuildResultBuildWorkerTransport(val)
 	}
+	res.QueuedServices = make([]*GetBuildResultQueuedServiceWorkTransport, len(v.QueuedServices))
+	for i, val := range v.QueuedServices {
+		if val == nil {
+			res.QueuedServices[i] = nil
+			continue
+		}
+		res.QueuedServices[i] = encodeQueuedServiceWorkToGetBuildResultQueuedServiceWorkTransport(val)
+	}
+	res.AssignedWorkers = make([]*GetBuildResultBuildWorkerTransport, len(v.AssignedWorkers))
+	for i, val := range v.AssignedWorkers {
+		if val == nil {
+			res.AssignedWorkers[i] = nil
+			continue
+		}
+		res.AssignedWorkers[i] = encodeBuildWorkerToGetBuildResultBuildWorkerTransport2(val)
+	}
 	res.WorkerBlockers = make([]*GetBuildResultBuildWorkerBlockerTransport, len(v.WorkerBlockers))
 	for i, val := range v.WorkerBlockers {
 		if val == nil {
@@ -87440,7 +87522,7 @@ func encodeBuildWorkerBlockNeedsAttentionToGetBuildResultBuildWorkerBlockNeedsAt
 
 func encodeBuildWorkerBlockerToGetBuildResultBuildWorkerBlockerTransport(v *highbay.BuildWorkerBlocker) *GetBuildResultBuildWorkerBlockerTransport {
 	res := &GetBuildResultBuildWorkerBlockerTransport{}
-	res.Worker = encodeBuildWorkerToGetBuildResultBuildWorkerTransport2(v.Worker)
+	res.Worker = encodeBuildWorkerToGetBuildResultBuildWorkerTransport3(v.Worker)
 	var blockerValue GetBuildResultBuildWorkerBlockTransport
 	switch string(v.Blocker.Kind()) {
 	case "ended_managed":
@@ -87496,6 +87578,16 @@ func encodeBuildWorkerToGetBuildResultBuildWorkerTransport(v *highbay.BuildWorke
 }
 
 func encodeBuildWorkerToGetBuildResultBuildWorkerTransport2(v *highbay.BuildWorker) *GetBuildResultBuildWorkerTransport {
+	res := &GetBuildResultBuildWorkerTransport{
+		Role:       &v.Role,
+		Handle:     &v.Handle,
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
+func encodeBuildWorkerToGetBuildResultBuildWorkerTransport3(v *highbay.BuildWorker) *GetBuildResultBuildWorkerTransport {
 	res := &GetBuildResultBuildWorkerTransport{
 		Role:       &v.Role,
 		Handle:     &v.Handle,
@@ -102089,6 +102181,17 @@ func encodeQuestionCarryToReviseChangeResultQuestionCarryTransport4(v *highbay.Q
 		Option:      &v.Option,
 	}
 	res.Previous = encodeRecordedQuestionAnswerToReviseChangeResultRecordedQuestionAnswerTransport8(v.Previous)
+
+	return res
+}
+
+func encodeQueuedServiceWorkToGetBuildResultQueuedServiceWorkTransport(v *highbay.QueuedServiceWork) *GetBuildResultQueuedServiceWorkTransport {
+	res := &GetBuildResultQueuedServiceWorkTransport{
+		ServiceKey: &v.ServiceKey,
+		Reason:     &v.Reason,
+	}
+	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
 
 	return res
 }

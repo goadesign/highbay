@@ -3,6 +3,7 @@
 package project
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -351,7 +352,7 @@ func TestRoleState(t *testing.T) {
 		{
 			name:      "two live terminals claim the role",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Labels[labelManaged] = "true" }), live(func(t *hc.Terminal) { t.Address = "t2"; t.Labels[labelManaged] = "true" })},
-			want:      want{availability: "running", state: "unknown", attention: "none", terminal: true, managedIDs: []string{"t1", "t2"}},
+			want:      want{availability: "running", state: "unknown", attention: "none", managedIDs: []string{"t1", "t2"}},
 		},
 		{
 			name:      "a terminal of another role",
@@ -372,6 +373,57 @@ func TestRoleState(t *testing.T) {
 			}, got)
 		})
 	}
+}
+
+// TestTerminalPromptFollowsTheObservedProgram checks the live report after a
+// snapshot, an ordinary event, and a transition to work and back to a prompt.
+func TestTerminalPromptFollowsTheObservedProgram(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1_700_000_000, 0).UTC()
+	role := teamRole{Role: "builder", Handle: "builder-1"}
+	terminal := hc.Terminal{
+		Address: "t1", State: hc.StateLive, Reported: true, StatusMS: uint64(now.UnixMilli()),
+		Labels: map[string]string{labelRole: role.Role, labelManaged: "true"},
+		Status: &hc.Status{State: "blocked", Kind: "permission", Title: "Run checks?", Msg: "Please review."},
+	}
+	var observation teamObservation
+	observation.applyTerminals(hc.Snapshot{Terminals: []hc.Terminal{terminal}}, "project")
+	read := func() *genhighbay.TerminalInput {
+		t.Helper()
+		_, _, _, work := observation.observeRole(now, role, "/bin/zsh")
+		return work.Observation.Prompt
+	}
+	assert.Equal(t, &genhighbay.TerminalInput{
+		Reason: "permission", Terminal: "managed", Title: new("Run checks?"),
+		Message: new("Please review."), Since: new(now.Format(time.RFC3339Nano)),
+	}, read())
+	status := func(report *hc.Status, at uint64) {
+		observation.applyTerminals(hc.Event{Terminal: terminal.Address, Change: hc.StatusChanged{
+			Status: report, Reported: true, StatusMS: at,
+		}}, "project")
+	}
+	status(&hc.Status{State: "blocked", Kind: "question", Msg: "Which account?"}, 0)
+	assert.Equal(t, &genhighbay.TerminalInput{
+		Reason: "question", Terminal: "managed", Message: new("Which account?"),
+		Since: new(now.Format(time.RFC3339Nano)),
+	}, read(), "an omitted timestamp leaves the known start of this blocked state intact")
+	status(&hc.Status{State: "working"}, uint64(now.Add(time.Second).UnixMilli()))
+	assert.Nil(t, read(), "a working program has no prompt")
+	status(&hc.Status{State: "blocked", Kind: "auth"}, 0)
+	assert.Equal(t, &genhighbay.TerminalInput{Reason: "auth", Terminal: "managed"}, read(),
+		"the older event supplies neither prompt words nor the time it blocked")
+	later := now.Add(2 * time.Second)
+	status(&hc.Status{
+		State: "blocked", Kind: "auth", Title: strings.Repeat("é", 161), Msg: strings.Repeat("✓", 513),
+	}, uint64(later.UnixMilli()))
+	assert.Equal(t, &genhighbay.TerminalInput{
+		Reason: "auth", Terminal: "managed", Title: new(strings.Repeat("é", 160)),
+		Message: new(strings.Repeat("✓", 512)), Since: new(later.Format(time.RFC3339Nano)),
+	}, read(), "a stamped event supplies the bounded report from that same terminal")
+	other := terminal
+	other.Address = "t2"
+	observation.applyTerminals(hc.Event{Terminal: other.Address, Change: hc.Created{Terminal: other}}, "project")
+	assert.Nil(t, read(), "two live claimants cannot share either prompt")
 }
 
 // TestRoleStateWhileWatching verifies that only a foreground wait explains
@@ -854,7 +906,7 @@ func TestSkepticReviewDelivery(t *testing.T) {
 			if test.launchMode != "" {
 				finish := observed.beginManagedLaunch(test.role, true)
 				if test.launchMode == "awaiting_snapshot" {
-					finish(termAddr)
+					finish(termAddr, false)
 				}
 			}
 			var terminals []hc.Terminal

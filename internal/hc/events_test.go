@@ -294,11 +294,12 @@ func TestDecodeChange(t *testing.T) {
 		{
 			kind: "status",
 			data: `{"status":{"state":"blocked","kind":"permission","app":"claude","title":"Run tests?","msg":"",` +
-				`"progress":40},"records":{"sub":{"state":"working"}},"reported":true}`,
+				`"progress":40},"records":{"sub":{"state":"working"}},"reported":true,"status_ms":1700000000123}`,
 			want: StatusChanged{
 				Status:   &Status{State: "blocked", Kind: "permission", App: "claude", Title: "Run tests?", Progress: &progress},
 				Records:  map[string]Status{"sub": {State: "working"}},
 				Reported: true,
+				StatusMS: 1700000000123,
 			},
 		},
 		{kind: "status", data: `{"status":null,"records":{},"reported":true}`, want: StatusChanged{Records: map[string]Status{}, Reported: true}},

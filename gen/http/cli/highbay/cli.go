@@ -3468,7 +3468,7 @@ func highbayRestartTeamRoleUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restart-team-role --body '{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"managed_terminal_ids\": [\n         \"0ar\",\n         \"xce\",\n         \"i\"\n      ]\n   }' --role \"skeptic\" --service-key \"vml\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restart-team-role --body '{\n      \"agent_handle\": \"5\",\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"managed_terminal_ids\": [\n         \"0ar\",\n         \"xce\",\n         \"i\"\n      ]\n   }' --role \"skeptic\" --service-key \"vml\"")
 }
 
 func highbayCreateTerminalTicketUsage() {

@@ -35,6 +35,7 @@ type projectChanges struct {
 	held               *genhighbay.StartedBuild
 	heldID             string
 	target             *genhighbay.BuildTargetProgress
+	agentBuild         *buildFile
 	agreements         agreementPlacements
 	checkableMerges    []*genhighbay.BuildTarget
 	mergedChanges      []*genhighbay.MergedChange
@@ -510,7 +511,7 @@ func (c *ControlPlane) readProjectChanges(
 		}
 		team = workspaceTeam.Snapshot
 		retireSettledDesignWork(team, workspaceTeam.PendingActivities, records)
-		if principal.Kind == CallerGuide || !architectWork && architectRecoveryNeedsWork(team.Roles) {
+		if principal.Kind == CallerGuide || !architectWork && architectRecoveryNeedsWork(workspaceTeam) {
 			c.mu.RLock()
 			refreshes, err := c.pendingDrawingRefreshes(ctx, records)
 			c.mu.RUnlock()
@@ -674,7 +675,7 @@ func (c *ControlPlane) readProjectChanges(
 			InitializingPhase: initializing, DraftState: draftState, TargetBranch: targetBranch, OpenBuild: openBuild,
 		},
 		records: records, pendingBriefs: briefs.pending, briefSubmissions: submissions,
-		held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
+		held: held, heldID: saved.ChangeID, target: target, agentBuild: projectBuild.Current, agreements: agreements,
 		checkableMerges: checkable, mergedChanges: merged, currentDesign: currentDesign, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, requiredFixes: requiredFixes,
 		workspaceTeam: workspaceTeam, testRepair: testRepair, discardedRepairs: discardedRepairs,

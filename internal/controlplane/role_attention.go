@@ -11,174 +11,88 @@ import (
 // roleAttentionContext supplies the project-level state that determines whether
 // a role's observed terminal state requires user input or error recovery.
 type roleAttentionContext struct {
+	build             *buildFile
 	buildPaused       bool
+	targetPreparing   bool
 	activeTargetID    genhighbay.BuildTargetID
 	restartingWorkers map[string]genhighbay.BuildTargetID
 	architectOwesWork bool
+	pendingBriefs     []briefRecord
 	testerOwesWork    bool
 }
 
-// workerIsRestarting reports whether handle has an automatic restart due or
-// underway for the active build target.
-func workerIsRestarting(
-	restarting map[string]genhighbay.BuildTargetID,
-	handle string,
-	activeTargetID genhighbay.BuildTargetID,
-) bool {
-	if handle == "" {
-		return false
-	}
-	targetID := restarting[handle]
-	if targetID == "" {
-		return false
-	}
-	return activeTargetID == "" || targetID == activeTargetID
-}
-
-// roleSuppressed reports whether user-facing attention or recovery for role is
-// suppressed because its worker is automatically restarting or its build is paused.
-func roleSuppressed(role *genhighbay.TeamRoleState, ctx roleAttentionContext) bool {
-	if role == nil {
-		return true
-	}
-	if workerIsRestarting(ctx.restartingWorkers, role.Handle, ctx.activeTargetID) {
-		return true
-	}
-	return ctx.buildPaused && (role.Role == "builder" || role.Role == "test_writer")
-}
-
-// roleNeedsUserInput reports whether role is waiting for terminal input and
-// returns the canonical attention kind ("auth", "permission", "question",
-// or "unknown").
-//
-// Explicit terminal prompts ("auth", "permission", "question") always surface
-// on GetWorkspace and ProjectStatus unless suppressed—even for a finished
-// worker (assignment == "no_work"), such as a Builder the owner asked to try
-// something in the running app on Try it live. BuildTargetProgress.WorkerBlockers intentionally
-// excludes no_work workers because the open build is no longer waiting on them.
-//
-// An unspecified blocked terminal ("unknown") surfaces for the Architect
-// while design work is owed, for helper roles, and for assignment-bearing
-// workers only while their assignment is active ("unread" or "nothing_owed").
-func roleNeedsUserInput(role *genhighbay.TeamRoleState, ctx roleAttentionContext) (string, bool) {
-	if roleSuppressed(role, ctx) || role.State != "needs_you" {
-		return "", false
-	}
-	switch role.Attention {
-	case "auth", "permission", "question":
-		return role.Attention, true
-	case "unknown":
-		if roleOwesUnknownBlock(role, ctx) {
-			return "unknown", true
-		}
-		return "", false
-	default:
-		return "", false
-	}
-}
-
-// roleOwesUnknownBlock reports whether an unspecified blocked terminal needs
-// the user. Assignment-bearing workers only need attention while they have an
-// active assignment ("unread" or "nothing_owed"). The Architect needs
-// attention only while it owes design work.
-func roleOwesUnknownBlock(role *genhighbay.TeamRoleState, ctx roleAttentionContext) bool {
-	switch role.Role {
-	case "builder", "test_writer", "skeptic":
-		return role.Assignment == "unread" || role.Assignment == "nothing_owed"
-	case "guide":
-		return ctx.architectOwesWork
-	default:
-		return true
-	}
-}
-
-// roleOwesErrorRecovery reports whether an errored role still owns active work
-// and therefore needs user recovery. Settled assignment-bearing workers
-// (builder, test_writer, skeptic with assignment == "no_work"), paused build
-// workers, and automatically restarting workers stay quiet. An Architect's
-// failed session requires recovery only when it owes design work.
-func roleOwesErrorRecovery(role *genhighbay.TeamRoleState, ctx roleAttentionContext) bool {
-	if roleSuppressed(role, ctx) || role.State != "error" {
-		return false
-	}
-	switch role.Role {
-	case "builder", "test_writer", "skeptic":
-		return role.Assignment != "no_work"
-	case "guide":
-		return ctx.architectOwesWork
-	default:
-		return true
-	}
-}
-
-// workspaceRoleAttention projects one role's terminal attention or failure onto
-// GetWorkspace's Waiting list.
-func workspaceRoleAttention(role *genhighbay.TeamRoleState, ctx roleAttentionContext) (kind, summary string, ok bool) {
-	if reason, needs := roleNeedsUserInput(role, ctx); needs {
-		switch reason {
+// workspaceRoleAttention projects the typed state onto the requests the owner
+// can act on in the workspace. Missing observation is informational.
+func workspaceRoleAttention(state genhighbay.AgentState) (kind, summary string, ok bool) {
+	if prompt, blocked := state.AsNeedsTerminalInput(); blocked {
+		switch prompt.Reason {
 		case "auth":
 			return "auth", "Sign-in requested", true
 		case "permission":
 			return "permission", "Permission requested", true
 		case "question":
 			return "question", "Question for you", true
-		case "unknown":
+		default:
 			return "unknown", "Waiting for input in terminal", true
 		}
 	}
-	if !roleSuppressed(role, ctx) && role.FirstTurnWithoutTools {
-		return "first_turn_without_tools", "Finished the first turn without using Highbay's tools", true
-	}
-	if roleOwesErrorRecovery(role, ctx) {
-		return "error", "Agent session failed", true
+	if recovery, needed := state.AsRecovery(); needed {
+		switch recovery.Reason {
+		case "first_turn_without_tools":
+			return "first_turn_without_tools", "Finished the first turn without using Highbay's tools", true
+		case "launch_failed":
+			return "error", "Agent could not start", true
+		case "not_started":
+			return "error", "An agent needs to start", true
+		case "stopped_while_owed", "stopped_before_open":
+			return "error", "Agent stopped with work left", true
+		default:
+			return "error", "Agent session failed", true
+		}
 	}
 	return "", "", false
 }
 
-// buildWorkerBlocker projects one assigned build worker's observed state onto
-// BuildTargetProgress.WorkerBlockers using the same attention and recovery rules
-// as GetWorkspace and ProjectStatus.
+// buildWorkerBlocker projects the shared state of a worker assigned to the
+// exact target. A working-copy review is handled by the build's saved records.
 func buildWorkerBlocker(
-	role *genhighbay.TeamRoleState,
-	team WorkspaceTeam,
-	ctx roleAttentionContext,
+	role *genhighbay.TeamRoleState, team WorkspaceTeam, ctx roleAttentionContext,
 ) (genhighbay.BuildWorkerBlock, bool) {
-	if roleSuppressed(role, ctx) {
+	state := teamAgentState(team, role, ctx)
+	kind, _, needs := workspaceRoleAttention(state)
+	if !needs {
 		return genhighbay.BuildWorkerBlock{}, false
 	}
-	// A stopped or missing Tester blocks build progress only when it currently
-	// owes an actionable assignment; live terminal prompts still surface.
-	absenceBlocks := role.Role != "test_writer" || ctx.testerOwesWork
-	if absenceBlocks && team.EndedManagedWorkers[role.Handle] {
-		return genhighbay.NewBuildWorkerBlockEndedManaged(&genhighbay.EndedManagedWorker{}), true
-	}
-	if kind, _, needs := workspaceRoleAttention(role, ctx); needs {
-		if role.HasTerminal {
-			return genhighbay.NewBuildWorkerBlockNeedsAttention(&genhighbay.BuildWorkerBlockBranchNeedsAttention{Reason: kind}), true
+	if role.Role != "test_writer" || ctx.testerOwesWork {
+		if team.EndedManagedWorkers[role.Handle] {
+			return genhighbay.NewBuildWorkerBlockEndedManaged(&genhighbay.EndedManagedWorker{}), true
 		}
-		if absenceBlocks && kind == "error" {
+		if recovery, ok := state.AsRecovery(); ok && !role.HasTerminal && recovery.Reason != "first_turn_without_tools" {
 			return genhighbay.NewBuildWorkerBlockUnavailable(&genhighbay.UnavailableBuildWorker{}), true
 		}
 	}
-	if absenceBlocks && (role.State == "ended" || role.State == "not_started") {
-		return genhighbay.NewBuildWorkerBlockUnavailable(&genhighbay.UnavailableBuildWorker{}), true
+	if role.HasTerminal {
+		return genhighbay.NewBuildWorkerBlockNeedsAttention(&genhighbay.BuildWorkerBlockBranchNeedsAttention{Reason: kind}), true
 	}
 	return genhighbay.BuildWorkerBlock{}, false
 }
 
-// projectStatusRoleAttention summarizes the first role needing user input or
-// error recovery for ProjectStatus.
-func projectStatusRoleAttention(role *genhighbay.TeamRoleState, ctx roleAttentionContext) string {
-	switch kind, _, _ := workspaceRoleAttention(role, ctx); kind {
-	case "":
-		return ""
-	case "error":
-		return projectRoleErrorAttention(role.Role)
-	case "first_turn_without_tools":
-		return "Restart the managed agent that finished its first turn without using Highbay's tools."
-	default:
-		return projectRoleAttention(role.Role)
+// projectStatusRoleAttention renders the attention recommendation for the CLI.
+func projectStatusRoleAttention(role string, state genhighbay.AgentState) string {
+	if _, blocked := state.AsNeedsTerminalInput(); blocked {
+		return projectRoleAttention(role)
 	}
+	if recovery, needed := state.AsRecovery(); needed {
+		switch recovery.Reason {
+		case "first_turn_without_tools":
+			return "Restart the managed agent that finished its first turn without using Highbay's tools."
+		case "session_failed":
+			return projectRoleErrorAttention(role)
+		default:
+			return projectRoleAttention(role)
+		}
+	}
+	return ""
 }
 
 // projectStatusPersonQuestionAttention summarizes the first open person
@@ -236,16 +150,16 @@ func projectRoleErrorAttention(role string) string {
 	}
 }
 
-// architectRecoveryNeedsWork checks whether the observed role needs its owed
-// work resolved before the project can decide to show terminal recovery.
-func architectRecoveryNeedsWork(roles []*genhighbay.TeamRoleState) bool {
-	active := roleAttentionContext{architectOwesWork: true}
-	for _, role := range roles {
+// architectRecoveryNeedsWork checks whether an observed failure needs the
+// drawing-refresh read to establish that there is still owed work.
+func architectRecoveryNeedsWork(team WorkspaceTeam) bool {
+	for _, role := range team.Snapshot.Roles {
 		if role == nil || role.Role != "guide" {
 			continue
 		}
-		reason, needsInput := roleNeedsUserInput(role, active)
-		return roleOwesErrorRecovery(role, active) || needsInput && reason == "unknown"
+		state := teamAgentState(team, role, roleAttentionContext{architectOwesWork: true})
+		recovery, failed := state.AsRecovery()
+		return failed && recovery.Reason == "session_failed"
 	}
 	return false
 }

@@ -113,7 +113,7 @@ func TestManagedToolCallBeforeRunReturns(t *testing.T) {
 			var observed teamObservation
 			finish := observed.beginManagedLaunch(role, true)
 			observed.managedToolAdmitted(role.Handle, test.caller)
-			finish(terminal.Address)
+			finish(terminal.Address, false)
 			assert.Equal(t, test.warning, observed.needsManagedToolRecovery(role, terminal))
 		})
 	}
@@ -158,10 +158,11 @@ func TestObserveArchitectDuringManagedLaunch(t *testing.T) {
 			assert.Equal(t, "starting", starting.State)
 			assert.EqualValues(t, "unknown", starting.Availability)
 			assert.False(t, starting.HasTerminal)
-			refused("")
-			stopped := observed.roleState(now, role, "")
+			refused("", true)
+			stopped, _, _, work := observed.observeRole(now, role, "")
 			assert.Equal(t, test.idleState, stopped.State)
 			assert.EqualValues(t, "stopped", stopped.Availability)
+			assert.True(t, work.Observation.LaunchFailed)
 
 			accepted := observed.beginManagedLaunch(role, true)
 			observed.terminals = map[string]observedTerminal{
@@ -174,7 +175,7 @@ func TestObserveArchitectDuringManagedLaunch(t *testing.T) {
 			assert.Equal(t, "starting", live.State)
 			assert.EqualValues(t, "running", live.Availability)
 			assert.True(t, live.HasTerminal)
-			accepted("t2")
+			accepted("t2", false)
 		})
 	}
 }

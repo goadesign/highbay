@@ -16,6 +16,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
+	"github.com/goadesign/highbay/internal/agentstate"
 	"github.com/goadesign/highbay/internal/designeval"
 	goahttp "goa.design/goa/v3/http"
 	goa "goa.design/goa/v3/pkg"
@@ -62,7 +63,12 @@ func TestWorkspaceReadIdentifiesReplacedDirectory(t *testing.T) {
 func TestWorkspaceDeliversDistinctRequests(t *testing.T) {
 	t.Parallel()
 	const handle = "repair-0123456789abcdef01234567"
+	prompt := &genhighbay.TerminalInput{
+		Reason: "permission", Terminal: "attached", Title: new("Run the check?"),
+		Message: new("The check uses <test>."), Since: new("2026-01-01T00:00:02Z"),
+	}
 	team := &TeamBinding{Owner: "alice", Service: &teamServiceFixture{
+		observedWork: map[string]ObservedWorkspaceWork{handle: {Observation: agentstate.Observation{Prompt: prompt}}},
 		snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
 			{Role: "test_repair", Handle: handle, Availability: "connected", State: "needs_you", Attention: "permission", Assignment: "no_work", HasTerminal: true},
 			{Role: "guide", Handle: "architect", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
@@ -102,6 +108,20 @@ func TestWorkspaceDeliversDistinctRequests(t *testing.T) {
 	client := &genhighbay.Client{GetWorkspaceEndpoint: transport.GetWorkspace()}
 	workspace, err := client.GetWorkspace(t.Context())
 	require.NoError(t, err)
+	observed, ok := workspace.Team.Roles[0].AgentState.AsNeedsTerminalInput()
+	require.True(t, ok)
+	assert.Equal(t, handle, workspace.Team.Roles[0].Handle)
+	assert.Equal(t, prompt, observed)
+	for _, principal := range []Principal{
+		{ID: team.Owner, CallerID: "architect", Kind: CallerGuide},
+		{ID: "another-owner", CallerID: "browser", Kind: CallerUser},
+	} {
+		denied := NewHTTPHandler(cp, func(*http.Request) (Principal, error) { return principal, nil })
+		response := httptest.NewRecorder()
+		denied.ServeHTTP(response, httptest.NewRequest("GET", genhttpclient.GetWorkspaceHighbayPath(), nil))
+		assert.Equal(t, http.StatusForbidden, response.Code)
+		assert.NotContains(t, response.Body.String(), *prompt.Message)
+	}
 	require.Len(t, workspace.Waiting, 6, "each active request contributes one item")
 	require.Len(t, proposal.Ambiguities, 2)
 	assert.NotEqual(t, proposal.Ambiguities[0].ID, proposal.Ambiguities[1].ID)
@@ -205,8 +225,8 @@ func TestDismissPersonQuestionAdvancesWorkspaceVersionAndForwardsOwner(t *testin
 }
 
 // TestWorkspaceDeliversOwedWorkerErrors verifies that errored assignment-bearing
-// workers surface in Waiting whenever they still owe work or their assignment
-// state is unknown, and one-off helper roles always surface when errored.
+// workers surface in Waiting when they still owe work, and one-off helper
+// roles always surface when errored. Missing assignment evidence stays quiet.
 func TestWorkspaceDeliversOwedWorkerErrors(t *testing.T) {
 	t.Parallel()
 	team := &TeamBinding{Owner: "alice", Service: &teamServiceFixture{
@@ -230,7 +250,7 @@ func TestWorkspaceDeliversOwedWorkerErrors(t *testing.T) {
 		assert.Equal(t, "error", req.Kind)
 		errored = append(errored, req.Handle)
 	}
-	assert.Equal(t, []string{"builder-unread", "tester-owed", "skeptic-unknown", "repair-err", "cleanup-err"}, errored)
+	assert.Equal(t, []string{"builder-unread", "tester-owed", "repair-err", "cleanup-err"}, errored)
 }
 
 // TestWorkspaceKeepsReadableChanges proves that a damaged card cannot hide
@@ -239,7 +259,7 @@ func TestWorkspaceKeepsReadableChanges(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{
 		Roles: []*genhighbay.TeamRoleState{{
-			Role: "builder", Handle: "builder", Availability: "connected", State: "needs_you", Attention: "permission",
+			Role: "builder", Handle: "builder", Availability: "connected", State: "needs_you", Attention: "permission", HasTerminal: true,
 		}},
 	}}
 	cp := newControlPlane(t, Options{

@@ -41,6 +41,8 @@ func (fixture *supportPageFixture) GetWorkspace(ctx context.Context) (*genhighba
 		Role: "builder", Handle: "shipment-builder", ServiceKey: new("shipment"),
 		Assignment: "unread", Availability: "running", State: "working", Attention: "none", TerminalManaged: true, HasTerminal: true,
 		ManagedTerminalIDs: []string{"shipment-worker-terminal"},
+		AgentState:         genhighbay.NewAgentStateWorking(&genhighbay.AgentWorking{}),
+		LaunchAction:       genhighbay.NewAgentLaunchActionRestart(&genhighbay.AgentRestart{}),
 	}}
 	return workspace, nil
 }

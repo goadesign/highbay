@@ -29,7 +29,7 @@ import { migrationHoldsComposer, migrationOffersImportReview } from "./domain/mi
 import type { Transport } from "./transport";
 import { LinkButton, WorkspaceLink } from "./ui";
 import {
-  describeRoleAttention, describeRoleError, roleAttentionKind, type RoleAttentionMap,
+  describeRoleChip, roleAttentionKind,
 } from "./domain/roles";
 import {
   baselineRepairUnderway, canStartTestRepair, discardedRepairNotice, isActiveTestRepair, originalProofDiverged,
@@ -142,7 +142,6 @@ export interface WorkspaceAdoptionCardsProps {
   migration: RepositoryMigration | undefined;
   designing?: readonly ServiceCheckRequest[];
   roles: readonly TeamRoleState[];
-  roleAttention: RoleAttentionMap;
   adoption: AdoptionController;
   request: Transport;
   // availability is the page's action availability. The cards disable their
@@ -190,19 +189,16 @@ export function CheckNotice({ message, adoption }: { message: string; adoption: 
 
 function workerAttentionTerminal(
   roles: readonly TeamRoleState[],
-  roleAttention: RoleAttentionMap,
   roleKind: "test_repair" | "legacy_cleanup",
   label: string,
   onOpenTerminal: (role: TeamRoleState) => void,
 ): RepairAttentionTerminal | undefined {
   const role = roles.find((item) => item.role === roleKind && item.has_terminal);
   if (role === undefined) return undefined;
-  const kind = roleAttentionKind(role, roleAttention);
+  const kind = roleAttentionKind(role);
   if (kind === undefined) return undefined;
   return {
-    detail: kind === "error"
-      ? `The ${label} worker ${describeRoleError(role.availability).toLowerCase()}. Open its terminal to inspect.`
-      : `${label} worker: ${describeRoleAttention(kind)}.`,
+    detail: `${label} worker: ${describeRoleChip(role, role.role, []).statusLabel}.`,
     onOpen: () => onOpenTerminal(role),
   };
 }
@@ -242,7 +238,6 @@ export function WorkspaceAdoptionCards({
   migration,
   designing,
   roles,
-  roleAttention,
   adoption,
   request,
   availability,
@@ -314,9 +309,9 @@ export function WorkspaceAdoptionCards({
     cleanupFeedback.id === migration?.cleanup?.cleanup_id && migration?.cleanup?.state !== "discarded" ? cleanupFeedback : null;
   if (checkNotice === null && unconfirmedCheck === undefined && !showAdoptionPanel && activeRepair === undefined &&
       !showMigrationPanel && discardedNotice === undefined && !showEarlierOutput && repairFeedback === null && cleanupFeedback === null) return null;
-  const repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal);
+  const repairAttention = workerAttentionTerminal(roles, "test_repair", "Test repair", onOpenTerminal);
   const evidence = adoption.state.evidence;
-  const cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal);
+  const cleanupAttention = workerAttentionTerminal(roles, "legacy_cleanup", "Legacy cleanup", onOpenTerminal);
   const serviceCheckCommit = checkAdoption?.repository.commit;
   const serviceCheckBrief = serviceCheckRequest(checkAdoption, designing, migration);
   const onRetryServiceCheck = onStartSavedBrief !== undefined && serviceCheckCommit !== undefined &&
@@ -565,7 +560,6 @@ export interface WorkspaceBriefStageProps {
   testRepair: TestRepair | undefined;
   migration: RepositoryMigration | undefined;
   team: TeamSnapshot;
-  roleAttention: RoleAttentionMap;
   adoption: AdoptionController;
   actionAvailability: WorkspaceActionAvailability;
   requestActions: RequestActions;
@@ -601,7 +595,7 @@ export interface WorkspaceBriefStageProps {
 // WorkspaceBriefStage renders a saved request with its repository readiness,
 // baseline repair, migrate-first cleanup, and saved start-parameter controls.
 export function WorkspaceBriefStage({
-  brief: savedBrief, draftScope, guideWork, designAddress, workspaceAdoption: checkoutAdoption, activity, testRepair, migration, team, roleAttention, adoption,
+  brief: savedBrief, draftScope, guideWork, designAddress, workspaceAdoption: checkoutAdoption, activity, testRepair, migration, team, adoption,
   actionAvailability, requestActions,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   onChangeSavedService, onChangeSavedStrategy,
@@ -725,7 +719,6 @@ export function WorkspaceBriefStage({
         testRepair={testRepair}
         migration={migrationForBrief}
         roles={team.roles}
-        roleAttention={roleAttention}
         adoption={adoption}
         request={request}
         availability={actionAvailability}

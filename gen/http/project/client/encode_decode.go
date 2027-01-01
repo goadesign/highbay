@@ -1462,14 +1462,13 @@ func unmarshalProjectTeamRoleResponseBodyToProjectProjectTeamRole(v *ProjectTeam
 // *project.RoleStatus from a value of type *RoleStatusResponseBody.
 func unmarshalRoleStatusResponseBodyToProjectRoleStatus(v *RoleStatusResponseBody) *project.RoleStatus {
 	res := &project.RoleStatus{
+		State:            *v.State,
 		Role:             *v.Role,
 		ServiceKey:       v.ServiceKey,
 		Handle:           *v.Handle,
 		HasTerminal:      *v.HasTerminal,
 		TerminalManaged:  *v.TerminalManaged,
-		State:            *v.State,
 		StateSince:       v.StateSince,
-		Attention:        *v.Attention,
 		Assignment:       *v.Assignment,
 		AttachedClient:   v.AttachedClient,
 		ActiveChangeID:   v.ActiveChangeID,

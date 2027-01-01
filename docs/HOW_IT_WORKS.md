@@ -1130,9 +1130,10 @@ operator action.
 
 Open **Needs you** to find proposals to review, unanswered questions even
 while the Architect is drafting their flows, agent requests (sign-in,
-permission, questions, blocked terminal input, non-responding
-agents that owe work, failed active sessions, and questions agents asked
-you), and passing verifications. **Open activity** takes you to
+permission, questions, blocked terminal input, failed active sessions, and
+questions agents asked you), and passing verifications. If Highbay cannot
+observe an agent that owes work, **Activity** shows **Status unavailable** and
+the last report if the agent sent one. **Open activity** takes you to
 the agent’s recovery control in **Build** or in **Activity**. Open **Agents**
 to see **Activity** and **Project channel**. Press `Command+J` (`Ctrl+J`)
 from any view to send a quick message. Everyone in **Project channel** can read

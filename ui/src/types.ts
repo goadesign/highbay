@@ -37,6 +37,14 @@ export interface AgentExecutable {
   program: string;
 }
 
+export interface AgentIdle {
+  session: "not_started" | "waiting" | "stopped" | "unknown";
+}
+
+export interface AgentLaunchBlocked {
+  reason: "attached_session" | "observation_unavailable" | "launch_in_progress" | "no_assignment" | "operation_owned";
+}
+
 export interface AgentPolicy {
   agent_id: string;
   cache_after_system: boolean;
@@ -48,12 +56,29 @@ export interface AgentPolicy {
   max_tool_calls: number;
 }
 
+export interface AgentRecovery {
+  reason: "not_started" | "session_failed" | "launch_failed" | "first_turn_without_tools" | "stopped_while_owed" | "stopped_before_open";
+}
+
 export interface AgentReport {
   headline: string;
   reported_at: string;
   steps: ProgressStep[];
   subject: ({ "type": "project"; "value": ProjectActivitySubject } | { "type": "request"; "value": string } | { "type": "build"; "value": AgentBuildReportSubject });
 }
+
+export type AgentRestart = Record<string, never>;
+
+export type AgentStart = Record<string, never>;
+
+export type AgentStarting = Record<string, never>;
+
+export interface AgentStatusUnavailable {
+  last_report?: AgentReport;
+  reason: "observation_unavailable" | "no_terminal_status" | "competing_terminals";
+}
+
+export type AgentWorking = Record<string, never>;
 
 export interface AgreedChangeSummary {
   change_id: string;
@@ -325,10 +350,12 @@ export interface BuildTargetChanged {
 
 export interface BuildTargetProgress {
   assembled_commit?: string;
+  assigned_workers: BuildWorker[];
   auto_verify_failure?: AutoVerifyFailure;
   paused: boolean;
   phase: "preparing" | "setup_blocked" | "implementing" | "verifying" | "verification_blocked" | "verification_unreadable" | "verification_failed" | "repairing" | "review_ready";
   previous_target?: BuildTarget;
+  queued_services: QueuedServiceWork[];
   running_attached_workers: BuildWorker[];
   service_startup?: ServiceStartupStatus;
   setup: BuildTargetSetup;
@@ -550,7 +577,7 @@ export interface ConversationPosition {
 
 export interface CurrentAgentActivity {
   headline?: string;
-  status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "auth" | "permission" | "question" | "error" | "input" | "first_turn_without_tools";
+  status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "auth" | "permission" | "question" | "error" | "input" | "first_turn_without_tools" | "queued" | "paused" | "status_unavailable";
   steps: ProgressStep[];
 }
 
@@ -1099,6 +1126,10 @@ export interface OutsideServiceDesignPackages {
 
 export type PassedDependencyCheck = Record<string, never>;
 
+export interface PausedAgentWork {
+  target_id: string;
+}
+
 export interface PendingBriefCorrection {
   subject: BriefCorrectionSubject;
 }
@@ -1227,6 +1258,12 @@ export interface QuestionCarry {
   decision_key: string;
   option: string;
   previous: RecordedQuestionAnswer;
+}
+
+export interface QueuedServiceWork {
+  reason: "builder_slot" | "build_setup";
+  service_key: string;
+  target_id: string;
 }
 
 export interface ReadCheckOutputPayload {
@@ -1474,6 +1511,7 @@ export interface ResolvedWorkingCopyIndex {
 }
 
 export interface RestartTeamRoleRequestBody {
+  agent_handle: string;
   choice?: RoleAgentModel;
   managed_terminal_ids: string[];
 }
@@ -2415,15 +2453,17 @@ export interface TeamRoleState {
   active_change_id?: string;
   activity?: string;
   activity_since?: string;
+  agent_state: ({ "type": "needs_terminal_input"; "value": TerminalInput } | { "type": "recovery"; "value": AgentRecovery } | { "type": "starting"; "value": AgentStarting } | { "type": "working"; "value": AgentWorking } | { "type": "queued"; "value": QueuedServiceWork } | { "type": "status_unavailable"; "value": AgentStatusUnavailable } | { "type": "paused"; "value": PausedAgentWork } | { "type": "idle"; "value": AgentIdle });
   assignment: "unread" | "nothing_owed" | "no_work" | "unknown";
   attached_client?: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
-  attention: "none" | "permission" | "question" | "auth" | "silent" | "unknown";
+  attention: "none" | "permission" | "question" | "auth" | "unknown";
   availability: "running" | "connected" | "stopped" | "unknown";
   channel_read_seq?: number;
   choice?: SavedAgentChoice;
   first_turn_without_tools: boolean;
   handle: string;
   has_terminal: boolean;
+  launch_action: ({ "type": "start"; "value": AgentStart } | { "type": "restart"; "value": AgentRestart } | { "type": "blocked"; "value": AgentLaunchBlocked });
   launched?: ManagedAgentLaunch;
   managed_terminal_ids: string[];
   milestones?: ProgressMilestone[];
@@ -2451,6 +2491,14 @@ export interface TeamSnapshot {
 
 export interface TerminalClientFrame {
   client_frame: ({ "data": string; "kind": "input" } | { "cols": number; "kind": "resize"; "rows": number } | { "focused": boolean; "kind": "focus" } | { "bytes": number; "kind": "credit" });
+}
+
+export interface TerminalInput {
+  message?: string;
+  reason: "permission" | "auth" | "question" | "unspecified";
+  since?: string;
+  terminal: "managed" | "attached";
+  title?: string;
 }
 
 export interface TerminalServerFrame {
@@ -5362,6 +5410,43 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "AgentIdle": {
+    "type": "object",
+    "required": [
+      "session"
+    ],
+    "properties": {
+      "session": {
+        "type": "string",
+        "enum": [
+          "not_started",
+          "waiting",
+          "stopped",
+          "unknown"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgentLaunchBlocked": {
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "properties": {
+      "reason": {
+        "type": "string",
+        "enum": [
+          "attached_session",
+          "observation_unavailable",
+          "launch_in_progress",
+          "no_assignment",
+          "operation_owned"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "AgentPolicy": {
     "type": "object",
     "required": [
@@ -5398,6 +5483,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "max_tool_calls": {
         "type": "integer"
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgentRecovery": {
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "properties": {
+      "reason": {
+        "type": "string",
+        "enum": [
+          "not_started",
+          "session_failed",
+          "launch_failed",
+          "first_turn_without_tools",
+          "stopped_while_owed",
+          "stopped_before_open"
+        ]
       }
     },
     "additionalProperties": false
@@ -5487,6 +5592,42 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         ]
       }
     },
+    "additionalProperties": false
+  },
+  "AgentRestart": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "AgentStart": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "AgentStarting": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "AgentStatusUnavailable": {
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "properties": {
+      "last_report": {
+        "$ref": "#/$defs/AgentReport"
+      },
+      "reason": {
+        "type": "string",
+        "enum": [
+          "observation_unavailable",
+          "no_terminal_status",
+          "competing_terminals"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgentWorking": {
+    "type": "object",
     "additionalProperties": false
   },
   "AgreedChangeSummary": {
@@ -6736,11 +6877,19 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "phase",
       "paused",
       "running_attached_workers",
+      "queued_services",
+      "assigned_workers",
       "worker_blockers"
     ],
     "properties": {
       "assembled_commit": {
         "type": "string"
+      },
+      "assigned_workers": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BuildWorker"
+        }
       },
       "auto_verify_failure": {
         "$ref": "#/$defs/AutoVerifyFailure"
@@ -6764,6 +6913,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "previous_target": {
         "$ref": "#/$defs/BuildTarget"
+      },
+      "queued_services": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/QueuedServiceWork"
+        }
       },
       "running_attached_workers": {
         "type": "array",
@@ -8321,7 +8476,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "question",
           "error",
           "input",
-          "first_turn_without_tools"
+          "first_turn_without_tools",
+          "queued",
+          "paused",
+          "status_unavailable"
         ]
       },
       "steps": {
@@ -11886,6 +12044,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "additionalProperties": false
   },
+  "PausedAgentWork": {
+    "type": "object",
+    "required": [
+      "target_id"
+    ],
+    "properties": {
+      "target_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "PendingBriefCorrection": {
     "type": "object",
     "required": [
@@ -12845,6 +13015,30 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "previous": {
         "$ref": "#/$defs/RecordedQuestionAnswer"
+      }
+    },
+    "additionalProperties": false
+  },
+  "QueuedServiceWork": {
+    "type": "object",
+    "required": [
+      "target_id",
+      "service_key",
+      "reason"
+    ],
+    "properties": {
+      "reason": {
+        "type": "string",
+        "enum": [
+          "builder_slot",
+          "build_setup"
+        ]
+      },
+      "service_key": {
+        "type": "string"
+      },
+      "target_id": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -14246,9 +14440,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "RestartTeamRoleRequestBody": {
     "type": "object",
     "required": [
+      "agent_handle",
       "managed_terminal_ids"
     ],
     "properties": {
+      "agent_handle": {
+        "type": "string"
+      },
       "choice": {
         "$ref": "#/$defs/RoleAgentModel"
       },
@@ -19161,6 +19359,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "TeamRoleState": {
     "type": "object",
     "required": [
+      "state",
+      "attention",
+      "agent_state",
+      "launch_action",
       "managed_terminal_ids",
       "availability",
       "first_turn_without_tools",
@@ -19168,8 +19370,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "handle",
       "has_terminal",
       "terminal_managed",
-      "state",
-      "attention",
       "assignment"
     ],
     "properties": {
@@ -19182,6 +19382,163 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "activity_since": {
         "type": "string",
         "format": "date-time"
+      },
+      "agent_state": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "needs_terminal_input"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/TerminalInput"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "recovery"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentRecovery"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "starting"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentStarting"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "working"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentWorking"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "queued"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/QueuedServiceWork"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "status_unavailable"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentStatusUnavailable"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "paused"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/PausedAgentWork"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "idle"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentIdle"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       },
       "assignment": {
         "type": "string",
@@ -19209,7 +19566,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "permission",
           "question",
           "auth",
-          "silent",
           "unknown"
         ]
       },
@@ -19237,6 +19593,68 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "has_terminal": {
         "type": "boolean"
+      },
+      "launch_action": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "start"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentStart"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "restart"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentRestart"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "blocked"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentLaunchBlocked"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       },
       "launched": {
         "$ref": "#/$defs/ManagedAgentLaunch"
@@ -19465,6 +19883,42 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "additionalProperties": false
           }
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "TerminalInput": {
+    "type": "object",
+    "required": [
+      "reason",
+      "terminal"
+    ],
+    "properties": {
+      "message": {
+        "type": "string"
+      },
+      "reason": {
+        "type": "string",
+        "enum": [
+          "permission",
+          "auth",
+          "question",
+          "unspecified"
+        ]
+      },
+      "since": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "terminal": {
+        "type": "string",
+        "enum": [
+          "managed",
+          "attached"
+        ]
+      },
+      "title": {
+        "type": "string"
       }
     },
     "additionalProperties": false

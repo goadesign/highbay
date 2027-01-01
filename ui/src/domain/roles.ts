@@ -5,7 +5,7 @@
 
 import type {
   BuildWorker, StudioAgreementBlocker, TeamMessage, TeamMessageRef, TeamRoleState, VerificationScenario,
-  WorkspaceActivity, WorkspaceAgentActivity, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceChange,
+  WorkspaceActivity, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceChange,
 } from "../types";
 
 // AgentRole identifies a role on the Highbay project team.
@@ -23,121 +23,59 @@ export function isConfigurableAgentRole(role: AgentRole): role is ConfigurableAg
   return role !== "test_repair" && role !== "legacy_cleanup";
 }
 
-// canStartRoleSession reports whether the stopped role can start on demand.
-export function canStartRoleSession(
-  role: Pick<TeamRoleState, "role" | "availability" | "assignment">,
-): boolean {
-  return role.availability === "stopped" && isConfigurableAgentRole(role.role) &&
-    (role.role === "guide" || role.assignment === "unread" || role.assignment === "nothing_owed");
+// canStartRoleSession reads the action Highbay admitted for this agent.
+export function canStartRoleSession(role: Pick<TeamRoleState, "launch_action">): boolean {
+  return role.launch_action.type === "start";
 }
 
-// canStartRoleInModels reports whether Models renders a Start action for this
-// observed role instance. Needs you and Activity own recovery for an existing
-// errored Architect terminal.
-export function canStartRoleInModels(
-  role: Pick<TeamRoleState, "role" | "state" | "availability" | "assignment" | "has_terminal">,
-): boolean {
-  const guideNeedsRestart = role.role === "guide" && role.state === "error" && role.has_terminal;
-  return canStartRoleSession(role) && !guideNeedsRestart;
+// canStartRoleInModels uses the same action offered by the workspace.
+export function canStartRoleInModels(role: Pick<TeamRoleState, "launch_action">): boolean {
+  return canStartRoleSession(role);
 }
 
-// canRestartErroredRole reports whether Highbay can restart an errored agent
-// directly from the UI.
-export function canRestartErroredRole(
-  role: Pick<TeamRoleState, "role" | "state" | "availability">,
-): boolean {
-  return role.state === "error" && isConfigurableAgentRole(role.role) &&
-    (role.availability === "running" || role.availability === "stopped");
+// canRestartErroredRole keeps recovery reachable when Highbay has admitted a restart.
+export function canRestartErroredRole(role: Pick<TeamRoleState, "agent_state" | "launch_action">): boolean {
+  return role.launch_action.type === "restart" &&
+    (role.agent_state.type === "recovery" || role.agent_state.type === "status_unavailable");
 }
 
-// terminalRestartCanStart reports whether a role's Restart press can go
-// straight to start_team_role: the role is stopped and startable, and a
-// Builder names the service_key the start call requires. The start call
-// refuses when a session is already live, so this route can never end one
-// unwarned. Every restart_team_role call sits behind a confirmation instead
-// (see restartTerminal in model-actions): running, unknown, and stopped
-// roles outside this set ask first; connected roles are not offered Restart
-// at all.
-export function terminalRestartCanStart(
-  role: Pick<TeamRoleState, "role" | "availability" | "assignment" | "service_key">,
-): boolean {
-  return canStartRoleSession(role) && (role.role !== "builder" || role.service_key !== undefined);
+// terminalRestartCanStart reports whether the stopped role can start without ending a session.
+export function terminalRestartCanStart(role: Pick<TeamRoleState, "launch_action">): boolean {
+  return canStartRoleSession(role);
 }
 
-// canInspectTerminal keeps a live terminal and existing first-start or error
-// recovery views reachable in the terminal switcher.
+// canInspectTerminal keeps the existing terminal or start/recovery view reachable.
 export function canInspectTerminal(role: TeamRoleState): boolean {
-  return role.has_terminal || canRestartErroredRole(role) ||
-    (role.state === "not_started" && canStartRoleSession(role));
+  const state = role.agent_state;
+  return role.has_terminal || canRestartErroredRole(role) || canStartRoleSession(role) &&
+    (state.type === "idle" && state.value.session === "not_started" ||
+      state.type === "recovery" && (state.value.reason === "not_started" || state.value.reason === "launch_failed"));
 }
 
 // ServerRoleAttentionKind names every non-message role attention decision
 // produced by the server in GetWorkspace.Waiting.
 export type ServerRoleAttentionKind = WorkspaceAgentRequest["kind"];
 
-// RoleAttentionMap indexes GetWorkspace.Waiting's per-handle decisions so every
-// UI surface shares one server-owned rule without client-side re-derivation.
-export type RoleAttentionMap = ReadonlyMap<string, ServerRoleAttentionKind>;
-
-// serverRoleAttentionByHandle projects GetWorkspace.Waiting onto a per-handle
-// map, suppressing settled build workers whose exited terminal already cleared.
-export function serverRoleAttentionByHandle(
-  waiting: readonly WorkspaceAttention[],
-  settledWorkerHandles?: ReadonlySet<string>,
-): RoleAttentionMap {
-  const map = new Map<string, ServerRoleAttentionKind>();
-  for (const { request } of waiting) {
-    if (request.type !== "agent") continue;
-    if (request.value.kind === "error" && settledWorkerHandles?.has(request.value.handle)) continue;
-    if (!map.has(request.value.handle)) {
-      map.set(request.value.handle, request.value.kind);
-    }
+// roleAttentionKind supplies the label key for the agent's observed request.
+export function roleAttentionKind(role: Pick<TeamRoleState, "agent_state">): ServerRoleAttentionKind | undefined {
+  const state = role.agent_state;
+  if (state.type === "needs_terminal_input") {
+    return state.value.reason === "unspecified" ? "unknown" : state.value.reason;
   }
-  return map;
+  if (state.type === "recovery" && state.value.reason === "session_failed") {
+    return "error";
+  }
+  if (state.type === "recovery" && state.value.reason === "first_turn_without_tools") {
+    return state.value.reason;
+  }
+  return undefined;
 }
 
-// roleAttentionKind returns the server's waiting attention kind for role.
-export function roleAttentionKind(
-  role: Pick<TeamRoleState, "handle">,
-  roleAttention: RoleAttentionMap,
-): ServerRoleAttentionKind | undefined {
-  return roleAttention.get(role.handle);
-}
-
-// roleOwesRestart reports whether GetWorkspace.Waiting offers session recovery.
-export function roleOwesRestart(
-  role: Pick<TeamRoleState, "handle">,
-  roleAttention: RoleAttentionMap,
-): boolean {
-  const kind = roleAttention.get(role.handle);
-  return kind === "error" || kind === "first_turn_without_tools";
-}
-
-// hasCompetingManagedTerminals identifies roles the person can recover by
-// confirming a restart of the competing Highbay sessions.
+// hasCompetingManagedTerminals indicates that the restart confirmation lists multiple sessions.
 export function hasCompetingManagedTerminals(
-  role: Pick<TeamRoleState, "role" | "availability" | "managed_terminal_ids">,
+  role: Pick<TeamRoleState, "launch_action" | "managed_terminal_ids">,
 ): boolean {
-  return isConfigurableAgentRole(role.role) && role.availability !== "connected" && role.managed_terminal_ids.length > 1;
-}
-
-// roleNeedsUserInput reports whether GetWorkspace.Waiting flags role for human
-// terminal input (permission, auth, question, or an unspecified prompt).
-export function roleNeedsUserInput(
-  role: Pick<TeamRoleState, "handle">,
-  roleAttention: RoleAttentionMap,
-): boolean {
-  const kind = roleAttention.get(role.handle);
-  return kind !== undefined && !roleOwesRestart(role, roleAttention);
-}
-
-// roleNeedsRecovery reports whether GetWorkspace.Waiting flags role for either
-// terminal user input or active error recovery.
-export function roleNeedsRecovery(
-  role: Pick<TeamRoleState, "handle">,
-  roleAttention: RoleAttentionMap,
-): boolean {
-  return roleAttention.has(role.handle);
+  return role.launch_action.type === "restart" && role.managed_terminal_ids.length > 1;
 }
 
 // roleMatchesChangeScope checks whether role activity belongs to the change or
@@ -163,47 +101,25 @@ export function roleMatchesChangeScope(
   return true;
 }
 
-// agentActivityIsWorking identifies the server-selected states that count as live work.
-export function agentActivityIsWorking(state: WorkspaceAgentActivity["state"]): boolean {
-  if (state.type !== "current") return false;
-  const { status } = state.value;
-  return status === "starting" || status === "reading" || status === "working";
-}
-
-// workingAgentHandles selects agents with current work for the workspace's indicators.
-export function workingAgentHandles(activity: readonly WorkspaceActivity[]): ReadonlySet<string> {
-  const handles = new Set<string>();
-  for (const group of activity) {
-    for (const { actor } of group.work) {
-      if (actor.type === "agent" && agentActivityIsWorking(actor.value.state)) handles.add(actor.value.handle);
-    }
-  }
-  return handles;
+// workingAgentHandles selects the agents that Highbay currently observes working.
+export function workingAgentHandles(
+  roles: readonly TeamRoleState[], activity?: readonly WorkspaceActivity[],
+): ReadonlySet<string> {
+  const scoped = activity === undefined ? undefined : new Set(activity.flatMap(({ work }) =>
+    work.flatMap(({ actor }) => actor.type === "agent" ? [actor.value.handle] : [])));
+  return new Set(roles.filter((role) => role.agent_state.type === "working" &&
+    (scoped === undefined || scoped.has(role.handle))).map((role) => role.handle));
 }
 
 // terminalActivityNotice describes a working terminal without attributing its
 // activity to a particular request or message.
 export function terminalActivityNotice(role: TeamRoleState): string | undefined {
-  return role.has_terminal && role.state === "working" ? "Terminal active" : undefined;
+  return role.has_terminal && role.agent_state.type === "working" ? "Terminal active" : undefined;
 }
 
-// hasAgentAttentionWaiting reports whether server GetWorkspace.Waiting holds
-// an active agent request (permission/auth/question prompt, active role error
-// not already settled, or an open person question). Driving the top-bar
-// Agents attention dot from server waiting guarantees it never contradicts
-// "Nothing needs you."
-export function hasAgentAttentionWaiting(
-  waiting: readonly WorkspaceAttention[],
-  settledWorkerHandles?: ReadonlySet<string>,
-): boolean {
-  return waiting.some(({ request }) => {
-    if (request.type === "person_question") return true;
-    if (request.type !== "agent") return false;
-    if (request.value.kind === "error" && settledWorkerHandles?.has(request.value.handle)) {
-      return false;
-    }
-    return true;
-  });
+// hasAgentAttentionWaiting reports whether the server has an agent request or an open question.
+export function hasAgentAttentionWaiting(waiting: readonly WorkspaceAttention[]): boolean {
+  return waiting.some(({ request }) => request.type === "person_question" || request.type === "agent");
 }
 
 // hasLiveManagedWork reports whether any Highbay-managed agent has active live
@@ -487,7 +403,7 @@ function findChangeTitle(
 
 // describeRoleAttention explains why an agent needs user input in plain English.
 export function describeRoleAttention(
-  attention: ServerRoleAttentionKind | TeamRoleState["attention"],
+  attention: ServerRoleAttentionKind,
 ): string {
   switch (attention) {
     case "permission":
@@ -544,125 +460,58 @@ export function agreementBlockerPersonText(blocker: StudioAgreementBlocker): str
   }
 }
 
-// describeRoleChip computes the Studio header and terminal tab summary for a role.
+// describeRoleChip presents the same state in a role chip, the status bar, and its activity row.
 export function describeRoleChip(
   roleState: TeamRoleState | undefined,
   role: AgentRole,
   changes: readonly ChangeTitle[],
-  roleAttention: RoleAttentionMap = new Map(),
 ): RoleChipPresentation {
-  const title = ROLE_TITLES[role];
-  if (roleState === undefined || roleState.state === "not_started") {
-    return {
-      role,
-      title,
-      statusLabel: "Not started",
-      detail: null,
-      tone: "idle",
-      isActive: false,
-      needsAttention: false,
-      hasTerminal: false,
-    };
-  }
-  const attention = roleAttentionKind(roleState, roleAttention);
-  if (roleState.state === "ended") {
-    return {
-      role,
-      title,
-      statusLabel: "Stopped",
-      detail: null,
-      tone: "idle",
-      isActive: false,
-      needsAttention: false,
-      hasTerminal: roleState.has_terminal,
-    };
-  }
-  if (attention === "error" || roleState.state === "error") {
-    return {
-      role,
-      title,
-      statusLabel: describeRoleError(roleState.availability),
-      detail: null,
-      tone: "error",
-      isActive: false,
-      needsAttention: attention === "error",
-      hasTerminal: roleState.has_terminal,
-    };
-  }
-  if (attention !== undefined) {
-    const reason = describeRoleAttention(attention);
-    const changeTitle = findChangeTitle(roleState.active_change_id, changes);
-    return {
-      role,
-      title,
-      statusLabel: reason,
-      detail: changeTitle !== null ? changeTitle + " · " + reason : reason,
-      tone: "attention",
-      isActive: true,
-      needsAttention: true,
-      hasTerminal: roleState.has_terminal,
-    };
-  }
-  if (roleState.state === "starting") {
-    return {
-      role,
-      title,
-      statusLabel: "Starting…",
-      detail: "Starting…",
-      tone: "working",
-      isActive: true,
-      needsAttention: false,
-      hasTerminal: roleState.has_terminal,
-    };
-  }
-  if (roleState.state === "working") {
-    const changeTitle = findChangeTitle(roleState.active_change_id, changes);
-    const step =
-      role === "guide"
-        ? "Working"
-        : roleState.activity ?? "Working";
-    const detailText =
-      role === "guide" && roleState.activity !== undefined
-        ? "Working · last step: " + roleState.activity
-        : step;
-    return {
-      role,
-      title,
-      statusLabel: step,
-      detail: changeTitle !== null ? changeTitle + " · " + detailText : detailText,
-      tone: "working",
-      isActive: true,
-      needsAttention: false,
-      hasTerminal: roleState.has_terminal,
-    };
-  }
-  if (roleState.state === "unknown") {
-    return {
-      role,
-      title,
-      statusLabel: "Status unavailable",
-      detail: "Status unavailable",
-      tone: "idle",
-      isActive: false,
-      needsAttention: false,
-      hasTerminal: roleState.has_terminal,
-    };
-  }
-  // "waiting": idle, the word the Studio's Team rail uses too. It never says
-  // "Ready", which is what the Studio's bar says of a design.
-  const changeTitle = findChangeTitle(roleState.active_change_id, changes);
-  return {
-    role,
-    title,
-    statusLabel: "Idle",
-    detail: roleState.activity !== undefined
-      ? (changeTitle !== null
-          ? changeTitle + " · last step: " + roleState.activity
-          : "Last step: " + roleState.activity)
-      : null,
-    tone: "idle",
-    isActive: false,
-    needsAttention: false,
-    hasTerminal: roleState.has_terminal,
+  const common = {
+    role, title: ROLE_TITLES[role], detail: null,
+    isActive: false, needsAttention: false, hasTerminal: roleState?.has_terminal === true,
   };
+  if (roleState === undefined) return { ...common, statusLabel: "Not started", tone: "idle" };
+  const state = roleState.agent_state;
+  const changeTitle = findChangeTitle(roleState.active_change_id, changes);
+  const onChange = (text: string) => changeTitle === null ? text : `${changeTitle} · ${text}`;
+  switch (state.type) {
+    case "needs_terminal_input": {
+      const reason = state.value.reason;
+      const statusLabel = reason === "unspecified" ? "Waiting in terminal" : describeRoleAttention(reason);
+      const detail = state.value.terminal === "attached" ? "Respond in your own terminal" : statusLabel;
+      return { ...common, statusLabel, detail: onChange(detail), tone: "attention", needsAttention: true };
+    }
+    case "recovery": {
+      const statusLabel = {
+        not_started: "Not started",
+        session_failed: describeRoleError(roleState.availability),
+        launch_failed: "Couldn’t start",
+        first_turn_without_tools: "First turn used no Highbay tools",
+        stopped_while_owed: "Stopped unexpectedly",
+        stopped_before_open: "Stopped before opening your request",
+      }[state.value.reason];
+      return { ...common, statusLabel, tone: "error", needsAttention: true };
+    }
+    case "starting":
+      return { ...common, statusLabel: "Starting…", tone: "idle" };
+    case "working": {
+      const step = role === "guide" ? "Working" : roleState.activity ?? "Working";
+      return { ...common, statusLabel: step, detail: onChange(step), tone: "working", isActive: true };
+    }
+    case "queued":
+      return { ...common, statusLabel: "Queued", tone: "idle" };
+    case "status_unavailable": {
+      const report = state.value.last_report;
+      const detail = report === undefined ? null : `${report.headline} · ${formatRelativeTime(Date.parse(report.reported_at))}`;
+      return { ...common, statusLabel: "Status unavailable", detail, tone: "idle" };
+    }
+    case "paused":
+      return { ...common, statusLabel: "Paused", tone: "idle" };
+    case "idle": {
+      const statusLabel = state.value.session === "stopped" ? "Stopped" :
+        state.value.session === "not_started" ? "Not started" : "Idle";
+      const detail = roleState.activity === undefined ? null : onChange(`Last step: ${roleState.activity}`);
+      return { ...common, statusLabel, detail, tone: "idle" };
+    }
+  }
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/agentstate"
 	"go.opentelemetry.io/otel/codes"
 )
 
@@ -185,7 +186,11 @@ type (
 	// ObservedWorkspaceWork records which saved work the observed role owns.
 	ObservedWorkspaceWork struct {
 		AssignedTarget genhighbay.BuildTargetID
-		LaunchTask     ArchitectTask
+		// BoundBuild tracks registration while no assignment is served, such as during pause.
+		BoundBuild BuildIdentity
+		LaunchTask ArchitectTask
+		// Observation carries session signals that do not belong on the wire.
+		Observation agentstate.Observation
 		// LastReport is the saved report Activity shows as dated history for
 		// a role Highbay does not see working. Nil when the role has none, or
 		// when a new program, assignment or completed turn ended it.
@@ -422,8 +427,17 @@ func (c *ControlPlane) GetTeam(ctx context.Context) (*genhighbay.TeamSnapshot, e
 	if err != nil {
 		return nil, err
 	}
-	c.retireSettledDesignWorkForRoles(ctx, wt.Snapshot, wt.PendingActivities)
+	selected, err := c.projectStatusCard()
+	if err != nil {
+		return nil, err
+	}
+	if err := c.observeProjectStatusBuild(ctx, &selected); err != nil {
+		return nil, err
+	}
 	c.composeProgressMilestonesForSnapshot(ctx, wt.Snapshot, wt.PendingActivities)
+	if err := c.composeStatusAgentStates(ctx, selected, wt); err != nil {
+		return nil, err
+	}
 	return wt.Snapshot, nil
 }
 

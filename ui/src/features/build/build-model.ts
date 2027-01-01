@@ -5,7 +5,7 @@ import { startupAttention } from "../../domain/service-startup";
 import { attemptMissingTestsOnly, requiredTestsMissingLabel } from "../../domain/verification";
 import type { BuildStatusTone } from "../../ui";
 import {
-  ROLE_TITLES, agentActivityIsWorking, canStartRoleSession, describeRoleAttention, firstTurnWithoutTools, hasLiveManagedWork,
+  ROLE_TITLES, canStartRoleSession, describeRoleAttention, describeRoleChip, firstTurnWithoutTools, hasLiveManagedWork,
   needsYouLabel,
   roleMatchesChangeScope, workingAgentHandles,
 } from "../../domain/roles";
@@ -127,9 +127,9 @@ export interface BuildStageListItem {
 }
 
 // buildWorkerStep describes the saved current step of working agents.
-export function buildWorkerStep(activity: WorkspaceAgentActivity | undefined): BuildStageListItem["currentStep"] {
+export function buildWorkerStep(activity: WorkspaceAgentActivity | undefined, role: TeamRoleState | undefined): BuildStageListItem["currentStep"] {
   const state = activity?.state;
-  if (state?.type !== "current" || !agentActivityIsWorking(state)) return undefined;
+  if (state?.type !== "current" || role?.agent_state.type !== "working") return undefined;
   const step = agentReportStep({ steps: state.value.steps });
   return step.title === undefined ? { title: "Working" } : { title: step.title, count: step.count };
 }
@@ -227,44 +227,51 @@ export function workerBlockerForTester(blockers: readonly BuildWorkerBlocker[]):
 }
 
 // buildServices shows checks only when they were observed for the displayed target.
-export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["build"] | null): BuildServiceSummary[] {
+export function buildServices(
+  target: BuildTargetProgress, saved: ChangeBuild["build"] | null, roles: readonly TeamRoleState[],
+): BuildServiceSummary[] {
   const current = buildDetailsForTarget(target.target.id, saved);
   if (target.setup.progress.state !== "ready" || current === null) return [];
   const attached = new Set(target.running_attached_workers.map((worker) => worker.service_key));
   return (current.slices ?? []).map((slice) => {
     const onPreviousTarget = slice.adopted_target_id !== undefined && slice.adopted_target_id !== target.target.id;
     const update = slice.update_state ?? (onPreviousTarget ? "waiting" : undefined);
-    const blocker = sliceBlocker(target, slice);
+    const worker = target.assigned_workers.find((item) => item.role === "builder" &&
+      (item.service_key === slice.service_key || item.service_key === undefined && item.handle === slice.worker_handle));
+    const blocker = sliceBlocker(target, slice, worker !== undefined);
+    const agent = roles.find((item) => item.handle === worker?.handle);
+    const queued = target.queued_services.find((item) => item.service_key === slice.service_key);
+    const checked = slice.state === "checked" && update === undefined && slice.conflict_paths.length === 0 &&
+      blocker === undefined && worker === undefined;
     let detail = sliceStatus[slice.state];
     if (slice.conflict_paths.length > 0) {
       detail = "Resolve conflicts";
     } else if (blocker !== undefined) {
       detail = workerBlockerSummary(blocker.blocker);
+    } else if (!checked && target.paused) {
+      detail = attached.has(slice.service_key) ? "Paused · terminal open" : "Paused";
+    } else if (queued !== undefined) {
+      detail = queued.reason === "builder_slot" ? "Queued · Waiting for Builder slot" : "Queued · Waiting for setup";
+    } else if (agent !== undefined && agent.agent_state.type !== "idle") {
+      detail = describeRoleChip(agent, agent.role, []).statusLabel;
     } else if (update !== undefined) {
       detail = updateStatus[update];
-    } else if (sliceIsWorking(slice.state)) {
-      if (target.paused) {
-        detail = attached.has(slice.service_key) ? "Terminal open" : "Paused";
-      } else if (target.phase === "repairing") {
-        detail = "Repairing";
-      }
+    } else if (worker !== undefined) {
+      detail = slice.state === "checked" ? "Repair assigned" : "Between steps";
     }
-    const checked = slice.state === "checked" && update === undefined && slice.conflict_paths.length === 0 &&
-      blocker === undefined;
     const attention = !checked && (
       slice.conflict_paths.length > 0 ||
       blocker !== undefined ||
       (slice.state === "needs_changes" && target.paused)
     );
-    const active = !checked && !attention && !target.paused &&
-      (sliceIsWorking(slice.state) || update === "updating" || update === "rechecking");
+    const active = !checked && !attention && !target.paused && agent?.agent_state.type === "working";
     return {
       id: slice.service_key,
       title: slice.service_key,
       detail,
       state: slice.state,
       sliceCommit: slice.state === "checked" ? slice.slice_commit : undefined,
-      workerHandle: slice.worker_handle,
+      workerHandle: worker?.handle ?? slice.worker_handle,
       conflicts: slice.conflict_paths,
       checked,
       active,
@@ -407,49 +414,6 @@ export function testerTakesMessage(
 ): role is TeamRoleState {
   return role !== undefined && !paused && (agentIsRunning(role) ||
     ((status?.owesWork === true || (status?.asksForReport === true && !checkHeld)) && canStartRoleSession(role)));
-}
-
-// settledBuildWorkerHandles returns Builder or Tester handles whose work on the
-// active build is already settled. Keeps activity and top-bar attention
-// aligned with BuildView even before an assignment refresh transitions to "no_work".
-export function settledBuildWorkerHandles(
-  target: BuildTargetProgress | undefined,
-  saved: ChangeBuild["build"] | null,
-  roles: readonly TeamRoleState[],
-): ReadonlySet<string> {
-  const settled = new Set<string>();
-  if (target === undefined) return settled;
-  const current = buildDetailsForTarget(target.target.id, saved);
-  if (current === null) return settled;
-  const slices = current.slices ?? [];
-  const unresolvedHandles = new Set<string>();
-  const checkedHandles = new Set<string>();
-  let hasUnassignedUnchecked = false;
-  for (const slice of slices) {
-    const isChecked = slice.state === "checked" && slice.conflict_paths.length === 0 && slice.update_state === undefined;
-    const builder = builderRoleForSlice(roles, { id: slice.service_key, workerHandle: slice.worker_handle }, slices.length);
-    if (isChecked) {
-      if (builder !== undefined) checkedHandles.add(builder.handle);
-    } else if (builder !== undefined) {
-      unresolvedHandles.add(builder.handle);
-    } else {
-      hasUnassignedUnchecked = true;
-    }
-  }
-  if (!hasUnassignedUnchecked) {
-    for (const handle of checkedHandles) {
-      if (!unresolvedHandles.has(handle)) settled.add(handle);
-    }
-  }
-  if (current.test_writer.tests.state === "accepted" || current.test_writer.tests.state === "not_used") {
-    const buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id));
-    for (const role of roles) {
-      if (role.role === "test_writer" && roleMatchesChangeScope(role, undefined, buildChangeIDs)) {
-        settled.add(role.handle);
-      }
-    }
-  }
-  return settled;
 }
 
 // activeAutoVerifyFailure returns the persisted auto-verification start error
@@ -632,7 +596,7 @@ export function buildStageWork(
   if (testerReport !== undefined) displayed.add(testerReport);
   const testerActivity = tester?.value ??
     (testerRole !== undefined && testerBlocker?.worker.handle === testerRole.handle ? live.get(testerRole.handle) : undefined);
-  const rows = buildServices(target, saved);
+  const rows = buildServices(target, saved, roles);
   const services = rows.map((row) => {
     // The Builder a blocker names is the one working on this service now.
     const blocked = row.blocker === undefined ? undefined
@@ -652,7 +616,7 @@ export function buildStageWork(
     testerReport: testerReport?.value,
     services,
     displayed,
-    working: workingAgentHandles(subject === undefined ? [] : [subject]),
+    working: workingAgentHandles(roles, subject === undefined ? [] : [subject]),
   };
 }
 
@@ -811,9 +775,9 @@ function buildDetailsForTarget(targetID: string, details: ChangeBuild["build"] |
 // waiting for the person applies even to a checked slice, because between
 // slices the server names the last one that Builder checked; any other blocker
 // applies only to a slice not yet checked.
-function sliceBlocker(target: BuildTargetProgress, slice: BuilderSliceProgress): BuildWorkerBlocker | undefined {
+function sliceBlocker(target: BuildTargetProgress, slice: BuilderSliceProgress, assigned: boolean): BuildWorkerBlocker | undefined {
   if (target.paused) return undefined;
   const found = target.worker_blockers.find(({ worker }) =>
     worker.role === "builder" && worker.service_key === slice.service_key);
-  return found !== undefined && (found.blocker.kind === "needs_attention" || slice.state !== "checked") ? found : undefined;
+  return found !== undefined && (assigned || found.blocker.kind === "needs_attention" || slice.state !== "checked") ? found : undefined;
 }

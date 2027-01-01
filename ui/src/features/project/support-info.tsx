@@ -1,6 +1,6 @@
 // Support info presents the observed project state and recent operations.
 import React, { useState } from "react";
-import { describeRoleChip, serverRoleAttentionByHandle, type ChangeTitle } from "../../domain/roles";
+import { describeRoleChip, type ChangeTitle } from "../../domain/roles";
 import type { BrowserSession, TraceSpan, WorkspaceOverview } from "../../types";
 import { Button, ModalDialog, type ActionAvailability } from "../../ui";
 
@@ -28,7 +28,6 @@ export function SupportInfo({ open, session, workspace, changes, buildStatus, tr
     workspace.designing.length > 0 ? `${workspace.designing.length} designing` : "",
     waiting.size > 0 ? `${waiting.size} waiting` : "",
   ].filter(Boolean);
-  const roleAttention = serverRoleAttentionByHandle(workspace.waiting);
   const facts = [
     ["Project", session.project_name],
     ["Highbay version", session.version],
@@ -36,7 +35,7 @@ export function SupportInfo({ open, session, workspace, changes, buildStatus, tr
     ["Requests", active.size === 0 ? undefined : `${active.size} active · ${bands.join(", ")}`],
     ["Active build", buildStatus],
     ["Roles", workspace.team.roles.map((role) => {
-      const { title, statusLabel } = describeRoleChip(role, role.role, changes, roleAttention);
+      const { title, statusLabel } = describeRoleChip(role, role.role, changes);
       return (role.service_key === undefined ? title : `${title} · ${role.service_key}`) + ": " + statusLabel;
     }).join(" · ")],
   ].filter((fact): fact is [string, string] => fact[1] !== undefined && fact[1] !== "");

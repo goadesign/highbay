@@ -298,7 +298,8 @@ func (c *ControlPlane) composeProgressMilestoneEntries(
 			changeID = skepticBoundChangeID(role, facts.skepticRecords)
 			// A completion row belongs to the previous review. Do not
 			// attach it to a different change's live work or attention.
-			_, needsInput := roleNeedsUserInput(role, roleAttentionContext{})
+			state := teamAgentState(WorkspaceTeam{PendingActivities: facts.pendingActivities}, role, roleAttentionContext{})
+			_, needsInput := state.AsNeedsTerminalInput()
 			if role.ActiveChangeID != nil && *role.ActiveChangeID != changeID &&
 				(facts.pendingActivities[RoleActivityKey(role.Role, role.Handle)] ||
 					role.Assignment == "unread" || role.Assignment == "nothing_owed" || needsInput) {

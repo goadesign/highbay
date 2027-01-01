@@ -4761,6 +4761,12 @@ func ValidateBuildTargetProgressTransport(body *BuildTargetProgressTransport) (e
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
+	if body.QueuedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_services", "body"))
+	}
+	if body.AssignedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assigned_workers", "body"))
+	}
 	if body.WorkerBlockers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
@@ -4785,6 +4791,20 @@ func ValidateBuildTargetProgressTransport(body *BuildTargetProgressTransport) (e
 		}
 	}
 	for _, e := range body.RunningAttachedWorkers {
+		if e != nil {
+			if err2 := ValidateBuildWorkerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.QueuedServices {
+		if e != nil {
+			if err2 := ValidateQueuedServiceWorkTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.AssignedWorkers {
 		if e != nil {
 			if err2 := ValidateBuildWorkerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
@@ -8473,6 +8493,33 @@ func ValidateQuestionEditReviseTransport(body *QuestionEditReviseTransport) (err
 func ValidateQuestionSubjectChangeIDTransport(body QuestionSubjectChangeIDTransport) (err error) {
 	if utf8.RuneCountInString(string(body)) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(body), utf8.RuneCountInString(string(body)), 1, true))
+	}
+	return
+}
+
+// ValidateQueuedServiceWorkTransport runs the validations defined on QueuedServiceWorkTransport.
+func ValidateQueuedServiceWorkTransport(body *QueuedServiceWorkTransport) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*body.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "builder_slot" || *body.Reason == "build_setup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"builder_slot", "build_setup"}))
+		}
 	}
 	return
 }

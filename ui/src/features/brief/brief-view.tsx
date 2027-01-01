@@ -287,7 +287,7 @@ export function BriefView({
       adoption.next_action === "checking_service_imports");
   const architectStopped = !hasArchitectProgress && !hasDesign && !adoptionLeads && !staleDelivery &&
     architect?.availability === "stopped" &&
-    (architect.state === "ended" || architect.state === "error" || sent);
+    (architect.agent_state.type === "recovery" || architect.agent_state.type === "idle" && architect.agent_state.value.session === "stopped" || sent);
   const architectNeedsStart = !retryCheckNotice && (brief.architect_read_at !== undefined || recheckPlan) && !hasDesign && !adoptionLeads && sent &&
     architect !== undefined && canStartRoleSession(architect);
   const showManualRetry = brief.actions.notice === "retry" &&

@@ -2,7 +2,7 @@
 import "./zod-jitless";
 import React from "react";
 import { createPortal } from "react-dom";
-import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
+import { buildBarStatus, buildHeading, buildStageStatus } from "./features/build/build-model";
 import type { PausableBuild } from "./features/build/build-view";
 import { workspaceReload } from "./features/project/update-view";
 import { unsentProposalAnswers } from "./features/proposal/proposal-answer-drafts";
@@ -719,8 +719,7 @@ function openWorkspace(
       address, workspace, subjectError === null || selected?.design !== undefined ? selected : null,
       buildDetails, showBuild, disconnected, verdictError === null ? verdict : null);
     const barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles, buildWork?.working ?? new Set());
-    const settledWorkers = showBuild ? settledBuildWorkerHandles(targetProgress, buildDetails, team.roles) : undefined;
-    const agentsAttention = !disconnected && hasAgentAttentionWaiting(waiting, settledWorkers);
+    const agentsAttention = !disconnected && hasAgentAttentionWaiting(waiting);
     const mergedVerdict = verdict !== null && verdict.history.merged_branch?.run_id === verdict.result.run_id;
     const baseTitle = subject !== undefined ? `${subject} · ${session.project_name} · Highbay` : `${session.project_name} · Highbay`;
     document.title = document.hidden && agentsAttention
@@ -936,7 +935,7 @@ function openWorkspace(
           onDismissSetAsideNotice={setAsides.dismissNotice}
           home={hasCurrentDesign || address.kind === "project-design" ? "Work" : session.project_name}
           card={card} selected={selected} subjectLoadFailed={shownSubjectError !== null} mergedDesign={mergedDesign} session={session} workspace={workspace} working={working} changes={changes}
-          buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} settledWorkerHandles={settledWorkers}
+          buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
           adoption={adoption} request={request} agents={agents} companion={companion} onNavigate={navigate} onRender={render}
         />
         </DesignNoteEditorScope>

@@ -26977,6 +26977,116 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("queued_services")},
+		JSONType:    "array",
+		Description: "Saved service work waiting for setup or an available Builder. Unassigned work carries the service key without an agent handle.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("queued_services"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Saved service work waiting for setup or an available Builder. Unassigned work carries the service key without an agent handle.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("queued_services"), tools.DynamicField{}, tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Build target the saved service work belongs to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("queued_services"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Service the Builder will work on once it can start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("queued_services"), tools.DynamicField{}, tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "The prerequisite holding the service work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("assigned_workers")},
+		JSONType:    "array",
+		Description: "Exact workers with unfinished work on this target, including a Builder asked to repair a previously checked service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("assigned_workers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Exact workers with unfinished work on this target, including a Builder asked to repair a previously checked service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("assigned_workers"), tools.DynamicField{}, tools.FixedField("role")},
+		JSONType:    "string",
+		Description: "The worker's build role.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("assigned_workers"), tools.DynamicField{}, tools.FixedField("handle")},
+		JSONType:    "string",
+		Description: "The worker's registered project handle.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("assigned_workers"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "The service a Builder is assigned to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers")},
 		JSONType:    "array",
 		Description: "Assigned workers observed unable to continue after setup. An open working copy review remains visible when the build is paused.",
@@ -122165,6 +122275,13 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
+		case "assigned_workers":
+			if err := validateGetBuildResultBuildTargetProgressTransportAssignedWorkersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact workers with unfinished work on this target, including a Builder asked to repair a previously checked service.",
+			); err != nil {
+				return err
+			}
 		case "auto_verify_failure":
 			if err := validateGetBuildResultAutoVerifyFailureTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -122193,8 +122310,15 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
+		case "queued_services":
+			if err := validateGetBuildResultBuildTargetProgressTransportQueuedServicesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved service work waiting for setup or an available Builder. Unassigned work carries the service key without an agent handle.",
+			); err != nil {
+				return err
+			}
 		case "running_attached_workers":
-			if err := validateGetBuildResultBuildTargetProgressTransportRunningAttachedWorkersJSONValue(
+			if err := validateGetBuildResultBuildTargetProgressTransportAssignedWorkersJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "User-owned worker sessions still observed running after a pause.",
 			); err != nil {
@@ -122238,16 +122362,94 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"assembled_commit",
+				"assigned_workers",
 				"auto_verify_failure",
 				"paused",
 				"phase",
 				"previous_target",
+				"queued_services",
 				"running_attached_workers",
 				"service_startup",
 				"setup",
 				"target",
 				"verification",
 				"worker_blockers",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildTargetProgressTransportAssignedWorkersJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildTargetProgressTransportAssignedWorkersJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBuildResultBuildWorkerTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildWorkerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildWorkerTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "handle":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The worker's registered project handle.",
+			); err != nil {
+				return err
+			}
+		case "role":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The worker's build role.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The service a Builder is assigned to.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"handle",
+				"role",
+				"service_key",
 			})
 		}
 	}
@@ -122358,8 +122560,8 @@ func validateGetBuildResultBuildTargetTransportJSONValue(path string, value any,
 	return nil
 }
 
-// validateGetBuildResultBuildTargetProgressTransportRunningAttachedWorkersJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetBuildResultBuildTargetProgressTransportRunningAttachedWorkersJSONValue(path string, value any, description string) error {
+// validateGetBuildResultBuildTargetProgressTransportQueuedServicesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildTargetProgressTransportQueuedServicesJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122372,7 +122574,7 @@ func validateGetBuildResultBuildTargetProgressTransportRunningAttachedWorkersJSO
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetBuildResultBuildWorkerTransportJSONValue(
+		if err := validateGetBuildResultQueuedServiceWorkTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -122382,8 +122584,8 @@ func validateGetBuildResultBuildTargetProgressTransportRunningAttachedWorkersJSO
 	return nil
 }
 
-// validateGetBuildResultBuildWorkerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetBuildResultBuildWorkerTransportJSONValue(path string, value any, description string) error {
+// validateGetBuildResultQueuedServiceWorkTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultQueuedServiceWorkTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122402,32 +122604,32 @@ func validateGetBuildResultBuildWorkerTransportJSONValue(path string, value any,
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "handle":
+		case "reason":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The worker's registered project handle.",
-			); err != nil {
-				return err
-			}
-		case "role":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The worker's build role.",
+				typed[key], "The prerequisite holding the service work.",
 			); err != nil {
 				return err
 			}
 		case "service_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The service a Builder is assigned to.",
+				typed[key], "Service the Builder will work on once it can start.",
+			); err != nil {
+				return err
+			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Build target the saved service work belongs to.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"handle",
-				"role",
+				"reason",
 				"service_key",
+				"target_id",
 			})
 		}
 	}
@@ -133806,6 +134008,22 @@ func decodeBuildTargetProgressTransportToBuildTargetProgress(v *toolhttp.BuildTa
 		}
 		res.RunningAttachedWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
 	}
+	res.QueuedServices = make([]*QueuedServiceWork, len(v.QueuedServices))
+	for i, val := range v.QueuedServices {
+		if val == nil {
+			res.QueuedServices[i] = nil
+			continue
+		}
+		res.QueuedServices[i] = decodeQueuedServiceWorkTransportToQueuedServiceWork(val)
+	}
+	res.AssignedWorkers = make([]*BuildWorker, len(v.AssignedWorkers))
+	for i, val := range v.AssignedWorkers {
+		if val == nil {
+			res.AssignedWorkers[i] = nil
+			continue
+		}
+		res.AssignedWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
+	}
 	res.WorkerBlockers = make([]*BuildWorkerBlocker, len(v.WorkerBlockers))
 	for i, val := range v.WorkerBlockers {
 		if val == nil {
@@ -133910,6 +134128,15 @@ func decodeBuildWorkerTransportToBuildWorker(v *toolhttp.BuildWorkerTransport) *
 		Role:       *v.Role,
 		Handle:     *v.Handle,
 		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+func decodeQueuedServiceWorkTransportToQueuedServiceWork(v *toolhttp.QueuedServiceWorkTransport) *QueuedServiceWork {
+	res := &QueuedServiceWork{
+		TargetID:   BuildTargetID(*v.TargetID),
+		ServiceKey: *v.ServiceKey,
+		Reason:     *v.Reason,
 	}
 
 	return res
@@ -134972,6 +135199,22 @@ func encodeBuildTargetProgressToBuildTargetProgressTransport(v *BuildTargetProgr
 		}
 		res.RunningAttachedWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
 	}
+	res.QueuedServices = make([]*toolhttp.QueuedServiceWorkTransport, len(v.QueuedServices))
+	for i, val := range v.QueuedServices {
+		if val == nil {
+			res.QueuedServices[i] = nil
+			continue
+		}
+		res.QueuedServices[i] = encodeQueuedServiceWorkToQueuedServiceWorkTransport(val)
+	}
+	res.AssignedWorkers = make([]*toolhttp.BuildWorkerTransport, len(v.AssignedWorkers))
+	for i, val := range v.AssignedWorkers {
+		if val == nil {
+			res.AssignedWorkers[i] = nil
+			continue
+		}
+		res.AssignedWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
+	}
 	res.WorkerBlockers = make([]*toolhttp.BuildWorkerBlockerTransport, len(v.WorkerBlockers))
 	for i, val := range v.WorkerBlockers {
 		if val == nil {
@@ -135080,6 +135323,16 @@ func encodeBuildWorkerToBuildWorkerTransport(v *BuildWorker) *toolhttp.BuildWork
 		Handle:     &v.Handle,
 		ServiceKey: v.ServiceKey,
 	}
+
+	return res
+}
+func encodeQueuedServiceWorkToQueuedServiceWorkTransport(v *QueuedServiceWork) *toolhttp.QueuedServiceWorkTransport {
+	res := &toolhttp.QueuedServiceWorkTransport{
+		ServiceKey: &v.ServiceKey,
+		Reason:     &v.Reason,
+	}
+	targetID := toolhttp.BuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
 
 	return res
 }

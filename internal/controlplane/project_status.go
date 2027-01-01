@@ -66,18 +66,9 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 		return nil, err
 	}
 	team := wt.Snapshot
-	c.retireSettledDesignWorkForRoles(ctx, team, wt.PendingActivities)
-	if !selected.work.architectOwesWork && architectRecoveryNeedsWork(team.Roles) {
-		c.mu.RLock()
-		refreshes, err := c.pendingDrawingRefreshes(ctx, selected.readable)
-		c.mu.RUnlock()
-		if err != nil {
-			return nil, err
-		}
-		selected.work.architectOwesWork = slices.ContainsFunc(refreshes, drawingRefreshOwesArchitect)
+	if err := c.composeStatusAgentStates(ctx, selected, wt); err != nil {
+		return nil, err
 	}
-
-	selected.work.restartingWorkers = wt.RestartingWorkers
 	status := &genproject.ProjectStatus{
 		ProjectName: filepath.Base(c.initialWorkspaceRoot),
 		Directory:   c.initialWorkspaceRoot,
@@ -104,8 +95,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 			ServiceKey:      role.ServiceKey,
 			HasTerminal:     role.HasTerminal,
 			TerminalManaged: role.TerminalManaged,
-			State:           role.State,
-			Attention:       role.Attention,
+			State:           string(role.AgentState.Kind()),
 			Assignment:      role.Assignment,
 			Choice:          projectSavedChoice(role.Choice),
 			AttachedClient:  role.AttachedClient,
@@ -114,13 +104,34 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 			Activity:        role.Activity,
 		})
 		if status.Attention == "" {
-			status.Attention = projectStatusRoleAttention(role, selected.work)
+			status.Attention = projectStatusRoleAttention(role.Role, role.AgentState)
 		}
 	}
 	if status.Attention == "" {
 		status.Attention = projectStatusPersonQuestionAttention(wt.PersonQuestions)
 	}
 	return status, nil
+}
+
+// composeStatusAgentStates enriches a team read with the work already selected
+// for the project. A saved drawing refresh may still be owed by an Architect
+// whose current terminal failed.
+func (c *ControlPlane) composeStatusAgentStates(
+	ctx context.Context, selected projectStatusSelection, team WorkspaceTeam,
+) error {
+	c.retireSettledDesignWorkForRoles(ctx, team.Snapshot, team.PendingActivities)
+	if !selected.work.architectOwesWork && architectRecoveryNeedsWork(team) {
+		c.mu.RLock()
+		refreshes, err := c.pendingDrawingRefreshes(ctx, selected.readable)
+		c.mu.RUnlock()
+		if err != nil {
+			return err
+		}
+		selected.work.architectOwesWork = slices.ContainsFunc(refreshes, drawingRefreshOwesArchitect)
+	}
+	selected.work.restartingWorkers = team.RestartingWorkers
+	composeAgentStates(team, selected.work)
+	return nil
 }
 
 // projectSavedChoice copies a role's saved choice from the team snapshot into
@@ -216,6 +227,7 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 		return projectStatusSelection{}, err
 	}
 	selected.work.architectOwesWork = architectOwesWork(briefs.pending, selected.readable, starts)
+	selected.work.pendingBriefs = briefs.pending
 	return selected, nil
 }
 
@@ -272,7 +284,9 @@ func (c *ControlPlane) observeProjectStatusBuild(
 	// GetWorkspace shows the pause and target of an open build only for a
 	// card whose brief reads, and only once the build has a target.
 	if target := build.newestAcceptedTarget(); target != nil && selected.shown {
+		selected.work.build = build
 		selected.work.buildPaused = build.Paused
+		selected.work.targetPreparing = build.TargetSetup.State == "preparing"
 		selected.work.activeTargetID = genhighbay.BuildTargetID(target.ID)
 	}
 	return nil

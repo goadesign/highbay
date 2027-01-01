@@ -13,6 +13,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/agentstate"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"go.opentelemetry.io/otel"
@@ -228,8 +229,12 @@ func (s *Server) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePaylo
 	if err != nil {
 		return err
 	}
-	if availability == "running" || availability == "connected" {
+	switch agentstate.StartRefusal(agentstate.LaunchFacts{Role: target.Role, Availability: availability, HasAssignment: true}) {
+	case "":
+	case "already_running", "attached_session":
 		return genhighbay.MakeConflict(&occupiedRoleStart{availability: availability})
+	default:
+		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
 	requested := map[string]*genhighbay.RoleAgentChoice{}
 	if p.Choice != nil {
@@ -297,6 +302,9 @@ func (s *Server) RestartRole(ctx context.Context, p *genhighbay.RestartTeamRoleP
 		} else {
 			return nil, genhighbay.MakeRoleNotRunning(errors.New("that role is not part of this project's team yet; it joins when a build starts"))
 		}
+	}
+	if target.Handle != p.AgentHandle {
+		return nil, genhighbay.MakeConflict(errors.New("the selected agent changed; read the team before restarting"))
 	}
 	return s.restartTargetLocked(ctx, record, target, p)
 }
@@ -433,8 +441,12 @@ func (s *Server) restartTargetLocked(
 	if err != nil {
 		return nil, err
 	}
-	if availability == "connected" {
+	switch agentstate.RestartRefusal(agentstate.LaunchFacts{Role: target.Role, Availability: availability}) {
+	case "":
+	case "attached_session":
 		return nil, genhighbay.MakeRoleNotRunning(errors.New("that role runs in a session Highbay did not start; restart it there"))
+	default:
+		return nil, userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
 	var ending, finished, stopped []hc.Terminal
 	var unlisted int
@@ -750,11 +762,12 @@ func (s *Server) runRole(
 		return userTeamError(stateUnavailable(ctx, "release_report", s.recordWriteFailure(err)))
 	}
 	var observedAddress string
+	var launchRefused bool
 	switch role.Role {
 	case "guide", "skeptic", "builder", "test_writer":
 		tasked := role.Role != "guide" || (launch.firstTask != nil && launch.firstTask.instruction != "")
 		finish := s.team.observed.beginManagedLaunch(role, tasked)
-		defer func() { finish(observedAddress) }()
+		defer func() { finish(observedAddress, launchRefused) }()
 	}
 	env := make(map[string]string, len(launchEnv)+1)
 	maps.Copy(env, launchEnv)
@@ -778,6 +791,7 @@ func (s *Server) runRole(
 		// an "unavailable" answer after a start the core could not save: the
 		// previous program then stays refused.
 		if hc.RunRefused(err) {
+			launchRefused = true
 			if undoErr := s.state.undoProgramStart(start); undoErr != nil {
 				return userTeamError(stateUnavailable(ctx, "restore_report", s.recordWriteFailure(undoErr)))
 			}

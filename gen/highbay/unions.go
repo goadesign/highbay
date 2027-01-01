@@ -1084,6 +1084,205 @@ func (u *AgentActivityState) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// AgentLaunchAction holds exactly one of its branch values.
+type AgentLaunchAction struct {
+	kind    AgentLaunchActionKind
+	start   *AgentStart
+	restart *AgentRestart
+	blocked *AgentLaunchBlocked
+}
+
+// AgentLaunchActionKind records which AgentLaunchAction branch is selected.
+type AgentLaunchActionKind string
+
+const (
+	// AgentLaunchActionKindStart identifies the start branch.
+	AgentLaunchActionKindStart AgentLaunchActionKind = "start"
+	// AgentLaunchActionKindRestart identifies the restart branch.
+	AgentLaunchActionKindRestart AgentLaunchActionKind = "restart"
+	// AgentLaunchActionKindBlocked identifies the blocked branch.
+	AgentLaunchActionKindBlocked AgentLaunchActionKind = "blocked"
+)
+
+// Kind returns the selected branch.
+func (u AgentLaunchAction) Kind() AgentLaunchActionKind {
+	return u.kind
+}
+
+// NewAgentLaunchActionStart constructs AgentLaunchAction with the start branch set.
+func NewAgentLaunchActionStart(v *AgentStart) AgentLaunchAction {
+	return AgentLaunchAction{
+		kind:  AgentLaunchActionKindStart,
+		start: v,
+	}
+}
+
+// AsStart returns the value when the start branch is selected.
+func (u AgentLaunchAction) AsStart() (_ *AgentStart, ok bool) {
+	if u.kind != AgentLaunchActionKindStart {
+		return
+	}
+	return u.start, true
+}
+
+// SetStart selects the start branch and stores v.
+func (u *AgentLaunchAction) SetStart(v *AgentStart) {
+	*u = AgentLaunchAction{
+		kind:  AgentLaunchActionKindStart,
+		start: v,
+	}
+}
+
+// NewAgentLaunchActionRestart constructs AgentLaunchAction with the restart branch set.
+func NewAgentLaunchActionRestart(v *AgentRestart) AgentLaunchAction {
+	return AgentLaunchAction{
+		kind:    AgentLaunchActionKindRestart,
+		restart: v,
+	}
+}
+
+// AsRestart returns the value when the restart branch is selected.
+func (u AgentLaunchAction) AsRestart() (_ *AgentRestart, ok bool) {
+	if u.kind != AgentLaunchActionKindRestart {
+		return
+	}
+	return u.restart, true
+}
+
+// SetRestart selects the restart branch and stores v.
+func (u *AgentLaunchAction) SetRestart(v *AgentRestart) {
+	*u = AgentLaunchAction{
+		kind:    AgentLaunchActionKindRestart,
+		restart: v,
+	}
+}
+
+// NewAgentLaunchActionBlocked constructs AgentLaunchAction with the blocked branch set.
+func NewAgentLaunchActionBlocked(v *AgentLaunchBlocked) AgentLaunchAction {
+	return AgentLaunchAction{
+		kind:    AgentLaunchActionKindBlocked,
+		blocked: v,
+	}
+}
+
+// AsBlocked returns the value when the blocked branch is selected.
+func (u AgentLaunchAction) AsBlocked() (_ *AgentLaunchBlocked, ok bool) {
+	if u.kind != AgentLaunchActionKindBlocked {
+		return
+	}
+	return u.blocked, true
+}
+
+// SetBlocked selects the blocked branch and stores v.
+func (u *AgentLaunchAction) SetBlocked(v *AgentLaunchBlocked) {
+	*u = AgentLaunchAction{
+		kind:    AgentLaunchActionKindBlocked,
+		blocked: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentLaunchAction) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentLaunchAction) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentLaunchActionKindStart),
+			string(AgentLaunchActionKindRestart),
+			string(AgentLaunchActionKindBlocked),
+		})
+	case AgentLaunchActionKindStart:
+		if u.start == nil {
+			return nil, goa.MissingFieldError("value", "AgentLaunchAction")
+		}
+		return u.start, nil
+	case AgentLaunchActionKindRestart:
+		if u.restart == nil {
+			return nil, goa.MissingFieldError("value", "AgentLaunchAction")
+		}
+		return u.restart, nil
+	case AgentLaunchActionKindBlocked:
+		if u.blocked == nil {
+			return nil, goa.MissingFieldError("value", "AgentLaunchAction")
+		}
+		return u.blocked, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentLaunchActionKindStart),
+			string(AgentLaunchActionKindRestart),
+			string(AgentLaunchActionKindBlocked),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentLaunchAction) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentLaunchAction) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentLaunchAction")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentLaunchActionKindStart):
+		var v *AgentStart
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStart(v)
+	case string(AgentLaunchActionKindRestart):
+		var v *AgentRestart
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRestart(v)
+	case string(AgentLaunchActionKindBlocked):
+		var v *AgentLaunchBlocked
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBlocked(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentLaunchAction")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentLaunchActionKindStart),
+			string(AgentLaunchActionKindRestart),
+			string(AgentLaunchActionKindBlocked),
+		})
+	}
+	return nil
+}
+
 // AgentReportSubject holds exactly one of its branch values.
 type AgentReportSubject struct {
 	kind    AgentReportSubjectKind
@@ -1275,6 +1474,410 @@ func (u *AgentReportSubject) UnmarshalJSON(data []byte) error {
 			string(AgentReportSubjectKindProject),
 			string(AgentReportSubjectKindRequest),
 			string(AgentReportSubjectKindBuild),
+		})
+	}
+	return nil
+}
+
+// AgentState holds exactly one of its branch values.
+type AgentState struct {
+	kind               AgentStateKind
+	needsTerminalInput *TerminalInput
+	recovery           *AgentRecovery
+	starting           *AgentStarting
+	working            *AgentWorking
+	queued             *QueuedServiceWork
+	statusUnavailable  *AgentStatusUnavailable
+	paused             *PausedAgentWork
+	idle               *AgentIdle
+}
+
+// AgentStateKind records which AgentState branch is selected.
+type AgentStateKind string
+
+const (
+	// AgentStateKindNeedsTerminalInput identifies the needs_terminal_input branch.
+	AgentStateKindNeedsTerminalInput AgentStateKind = "needs_terminal_input"
+	// AgentStateKindRecovery identifies the recovery branch.
+	AgentStateKindRecovery AgentStateKind = "recovery"
+	// AgentStateKindStarting identifies the starting branch.
+	AgentStateKindStarting AgentStateKind = "starting"
+	// AgentStateKindWorking identifies the working branch.
+	AgentStateKindWorking AgentStateKind = "working"
+	// AgentStateKindQueued identifies the queued branch.
+	AgentStateKindQueued AgentStateKind = "queued"
+	// AgentStateKindStatusUnavailable identifies the status_unavailable branch.
+	AgentStateKindStatusUnavailable AgentStateKind = "status_unavailable"
+	// AgentStateKindPaused identifies the paused branch.
+	AgentStateKindPaused AgentStateKind = "paused"
+	// AgentStateKindIdle identifies the idle branch.
+	AgentStateKindIdle AgentStateKind = "idle"
+)
+
+// Kind returns the selected branch.
+func (u AgentState) Kind() AgentStateKind {
+	return u.kind
+}
+
+// NewAgentStateNeedsTerminalInput constructs AgentState with the needs_terminal_input branch set.
+func NewAgentStateNeedsTerminalInput(v *TerminalInput) AgentState {
+	return AgentState{
+		kind:               AgentStateKindNeedsTerminalInput,
+		needsTerminalInput: v,
+	}
+}
+
+// AsNeedsTerminalInput returns the value when the needs_terminal_input branch is selected.
+func (u AgentState) AsNeedsTerminalInput() (_ *TerminalInput, ok bool) {
+	if u.kind != AgentStateKindNeedsTerminalInput {
+		return
+	}
+	return u.needsTerminalInput, true
+}
+
+// SetNeedsTerminalInput selects the needs_terminal_input branch and stores v.
+func (u *AgentState) SetNeedsTerminalInput(v *TerminalInput) {
+	*u = AgentState{
+		kind:               AgentStateKindNeedsTerminalInput,
+		needsTerminalInput: v,
+	}
+}
+
+// NewAgentStateRecovery constructs AgentState with the recovery branch set.
+func NewAgentStateRecovery(v *AgentRecovery) AgentState {
+	return AgentState{
+		kind:     AgentStateKindRecovery,
+		recovery: v,
+	}
+}
+
+// AsRecovery returns the value when the recovery branch is selected.
+func (u AgentState) AsRecovery() (_ *AgentRecovery, ok bool) {
+	if u.kind != AgentStateKindRecovery {
+		return
+	}
+	return u.recovery, true
+}
+
+// SetRecovery selects the recovery branch and stores v.
+func (u *AgentState) SetRecovery(v *AgentRecovery) {
+	*u = AgentState{
+		kind:     AgentStateKindRecovery,
+		recovery: v,
+	}
+}
+
+// NewAgentStateStarting constructs AgentState with the starting branch set.
+func NewAgentStateStarting(v *AgentStarting) AgentState {
+	return AgentState{
+		kind:     AgentStateKindStarting,
+		starting: v,
+	}
+}
+
+// AsStarting returns the value when the starting branch is selected.
+func (u AgentState) AsStarting() (_ *AgentStarting, ok bool) {
+	if u.kind != AgentStateKindStarting {
+		return
+	}
+	return u.starting, true
+}
+
+// SetStarting selects the starting branch and stores v.
+func (u *AgentState) SetStarting(v *AgentStarting) {
+	*u = AgentState{
+		kind:     AgentStateKindStarting,
+		starting: v,
+	}
+}
+
+// NewAgentStateWorking constructs AgentState with the working branch set.
+func NewAgentStateWorking(v *AgentWorking) AgentState {
+	return AgentState{
+		kind:    AgentStateKindWorking,
+		working: v,
+	}
+}
+
+// AsWorking returns the value when the working branch is selected.
+func (u AgentState) AsWorking() (_ *AgentWorking, ok bool) {
+	if u.kind != AgentStateKindWorking {
+		return
+	}
+	return u.working, true
+}
+
+// SetWorking selects the working branch and stores v.
+func (u *AgentState) SetWorking(v *AgentWorking) {
+	*u = AgentState{
+		kind:    AgentStateKindWorking,
+		working: v,
+	}
+}
+
+// NewAgentStateQueued constructs AgentState with the queued branch set.
+func NewAgentStateQueued(v *QueuedServiceWork) AgentState {
+	return AgentState{
+		kind:   AgentStateKindQueued,
+		queued: v,
+	}
+}
+
+// AsQueued returns the value when the queued branch is selected.
+func (u AgentState) AsQueued() (_ *QueuedServiceWork, ok bool) {
+	if u.kind != AgentStateKindQueued {
+		return
+	}
+	return u.queued, true
+}
+
+// SetQueued selects the queued branch and stores v.
+func (u *AgentState) SetQueued(v *QueuedServiceWork) {
+	*u = AgentState{
+		kind:   AgentStateKindQueued,
+		queued: v,
+	}
+}
+
+// NewAgentStateStatusUnavailable constructs AgentState with the status_unavailable branch set.
+func NewAgentStateStatusUnavailable(v *AgentStatusUnavailable) AgentState {
+	return AgentState{
+		kind:              AgentStateKindStatusUnavailable,
+		statusUnavailable: v,
+	}
+}
+
+// AsStatusUnavailable returns the value when the status_unavailable branch is selected.
+func (u AgentState) AsStatusUnavailable() (_ *AgentStatusUnavailable, ok bool) {
+	if u.kind != AgentStateKindStatusUnavailable {
+		return
+	}
+	return u.statusUnavailable, true
+}
+
+// SetStatusUnavailable selects the status_unavailable branch and stores v.
+func (u *AgentState) SetStatusUnavailable(v *AgentStatusUnavailable) {
+	*u = AgentState{
+		kind:              AgentStateKindStatusUnavailable,
+		statusUnavailable: v,
+	}
+}
+
+// NewAgentStatePaused constructs AgentState with the paused branch set.
+func NewAgentStatePaused(v *PausedAgentWork) AgentState {
+	return AgentState{
+		kind:   AgentStateKindPaused,
+		paused: v,
+	}
+}
+
+// AsPaused returns the value when the paused branch is selected.
+func (u AgentState) AsPaused() (_ *PausedAgentWork, ok bool) {
+	if u.kind != AgentStateKindPaused {
+		return
+	}
+	return u.paused, true
+}
+
+// SetPaused selects the paused branch and stores v.
+func (u *AgentState) SetPaused(v *PausedAgentWork) {
+	*u = AgentState{
+		kind:   AgentStateKindPaused,
+		paused: v,
+	}
+}
+
+// NewAgentStateIdle constructs AgentState with the idle branch set.
+func NewAgentStateIdle(v *AgentIdle) AgentState {
+	return AgentState{
+		kind: AgentStateKindIdle,
+		idle: v,
+	}
+}
+
+// AsIdle returns the value when the idle branch is selected.
+func (u AgentState) AsIdle() (_ *AgentIdle, ok bool) {
+	if u.kind != AgentStateKindIdle {
+		return
+	}
+	return u.idle, true
+}
+
+// SetIdle selects the idle branch and stores v.
+func (u *AgentState) SetIdle(v *AgentIdle) {
+	*u = AgentState{
+		kind: AgentStateKindIdle,
+		idle: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentState) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentState) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentStateKindNeedsTerminalInput),
+			string(AgentStateKindRecovery),
+			string(AgentStateKindStarting),
+			string(AgentStateKindWorking),
+			string(AgentStateKindQueued),
+			string(AgentStateKindStatusUnavailable),
+			string(AgentStateKindPaused),
+			string(AgentStateKindIdle),
+		})
+	case AgentStateKindNeedsTerminalInput:
+		if u.needsTerminalInput == nil {
+			return nil, goa.MissingFieldError("value", "AgentState")
+		}
+		return u.needsTerminalInput, nil
+	case AgentStateKindRecovery:
+		if u.recovery == nil {
+			return nil, goa.MissingFieldError("value", "AgentState")
+		}
+		return u.recovery, nil
+	case AgentStateKindStarting:
+		if u.starting == nil {
+			return nil, goa.MissingFieldError("value", "AgentState")
+		}
+		return u.starting, nil
+	case AgentStateKindWorking:
+		if u.working == nil {
+			return nil, goa.MissingFieldError("value", "AgentState")
+		}
+		return u.working, nil
+	case AgentStateKindQueued:
+		if u.queued == nil {
+			return nil, goa.MissingFieldError("value", "AgentState")
+		}
+		return u.queued, nil
+	case AgentStateKindStatusUnavailable:
+		if u.statusUnavailable == nil {
+			return nil, goa.MissingFieldError("value", "AgentState")
+		}
+		return u.statusUnavailable, nil
+	case AgentStateKindPaused:
+		if u.paused == nil {
+			return nil, goa.MissingFieldError("value", "AgentState")
+		}
+		return u.paused, nil
+	case AgentStateKindIdle:
+		if u.idle == nil {
+			return nil, goa.MissingFieldError("value", "AgentState")
+		}
+		return u.idle, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentStateKindNeedsTerminalInput),
+			string(AgentStateKindRecovery),
+			string(AgentStateKindStarting),
+			string(AgentStateKindWorking),
+			string(AgentStateKindQueued),
+			string(AgentStateKindStatusUnavailable),
+			string(AgentStateKindPaused),
+			string(AgentStateKindIdle),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentState) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentState) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentState")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentStateKindNeedsTerminalInput):
+		var v *TerminalInput
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNeedsTerminalInput(v)
+	case string(AgentStateKindRecovery):
+		var v *AgentRecovery
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecovery(v)
+	case string(AgentStateKindStarting):
+		var v *AgentStarting
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStarting(v)
+	case string(AgentStateKindWorking):
+		var v *AgentWorking
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorking(v)
+	case string(AgentStateKindQueued):
+		var v *QueuedServiceWork
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetQueued(v)
+	case string(AgentStateKindStatusUnavailable):
+		var v *AgentStatusUnavailable
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStatusUnavailable(v)
+	case string(AgentStateKindPaused):
+		var v *PausedAgentWork
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPaused(v)
+	case string(AgentStateKindIdle):
+		var v *AgentIdle
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetIdle(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentState")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentStateKindNeedsTerminalInput),
+			string(AgentStateKindRecovery),
+			string(AgentStateKindStarting),
+			string(AgentStateKindWorking),
+			string(AgentStateKindQueued),
+			string(AgentStateKindStatusUnavailable),
+			string(AgentStateKindPaused),
+			string(AgentStateKindIdle),
 		})
 	}
 	return nil

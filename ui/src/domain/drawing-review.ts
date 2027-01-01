@@ -1,6 +1,6 @@
 // Shared drawing-review target identity, pending Work titles, and status copy
 // across Proposal, Work, and Needs you so every surface reflects one server decision.
-import { agentActivityRestartAction } from "./activity";
+import { agentActivityRestartLabel } from "./activity";
 import { ROLE_TITLES, canStartRoleInModels } from "./roles";
 import type {
   DrawingReviewPrerequisiteBlocker, ProposalArchitecture, SeparateArchitectureRepairAvailable, TeamRoleState,
@@ -116,7 +116,7 @@ export type ArchitectRefreshRecovery =
 // to a live control the person can actually take. Activity Restart takes
 // precedence over Models Start so errored sessions never split prompts.
 export function architectRefreshRecovery(
-  roles: readonly Pick<TeamRoleState, "role" | "handle" | "state" | "availability" | "assignment" | "has_terminal" | "managed_terminal_ids">[],
+  roles: readonly Pick<TeamRoleState, "role" | "handle" | "agent_state" | "launch_action" | "has_terminal" | "managed_terminal_ids">[],
   activity: readonly WorkspaceActivity[] = [],
 ): ArchitectRefreshRecovery | undefined {
   const guide = roles.find((role) => role.role === "guide");
@@ -124,7 +124,7 @@ export function architectRefreshRecovery(
   for (const group of activity) {
     for (const { actor } of group.work) {
       if (actor.type !== "agent" || actor.value.handle !== guide.handle) continue;
-      const label = agentActivityRestartAction(guide, actor.value.state, ROLE_TITLES.guide);
+      const label = agentActivityRestartLabel(guide, ROLE_TITLES.guide);
       if (label !== undefined) {
         return { kind: "restart", handle: guide.handle, label };
       }

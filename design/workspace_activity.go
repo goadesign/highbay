@@ -35,7 +35,7 @@ var CurrentAgentActivity = Type("CurrentAgentActivity", func() {
 	Description("A registered agent's current work, waiting state, or need for input.")
 	Attribute("status", String, "Observed status. Between steps keeps the checklist of the role's current build assignment while the role waits between turns.", func() {
 		Enum("starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission",
-			"question", "error", "input", "first_turn_without_tools")
+			"question", "error", "input", "first_turn_without_tools", "queued", "paused", "status_unavailable")
 	})
 	Attribute("headline", String, "The latest reported or observed work description when one exists.")
 	Attribute("steps", ArrayOf(ProgressStep), "Ordered steps the role reported for this work. Empty until the role reports a checklist.")

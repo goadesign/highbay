@@ -4,7 +4,7 @@
 
 import type { TeamMessage, TeamMessageMention, TeamMessageRef, TeamRoleState } from "../types";
 import {
-  formatSenderName, roleAttentionKind, terminalActivityNotice, type RoleAttentionMap,
+  formatSenderName, roleAttentionKind, terminalActivityNotice,
   type ServerRoleAttentionKind,
 } from "./roles";
 
@@ -214,7 +214,6 @@ export function messageDeliveryStatus(
   messages: readonly TeamMessage[],
   roles: readonly TeamRoleState[],
   channel?: string,
-  roleAttention: RoleAttentionMap = new Map(),
 ): MessageDeliveryTracker | undefined {
   if (roles.length === 0 || messages.length === 0) return undefined;
   const channelMessages = channel === undefined
@@ -262,13 +261,13 @@ export function messageDeliveryStatus(
       return undefined;
     }
   }
-  const blockedReason = roleAttentionKind(agent, roleAttention);
+  const blockedReason = roleAttentionKind(agent);
 
   if (!readByAgent) {
     if (blockedReason !== undefined) {
       return { phase: "blocked", sent, agent, queuedCount, readByAgent: false, blockedReason };
     }
-    if (agent.state === "starting") {
+    if (agent.agent_state.type === "starting") {
       return { phase: "waking", sent, agent, queuedCount, readByAgent: false };
     }
     if (agent.availability === "stopped" || agent.availability === "unknown") {
@@ -282,7 +281,7 @@ export function messageDeliveryStatus(
   }
   // For an attached agent outside Herdr, the server reports working only
   // during a pending Highbay operation. A terminal's state is independent.
-  const projectWork = !agent.has_terminal && agent.availability === "connected" && agent.state === "working";
+  const projectWork = !agent.has_terminal && agent.availability === "connected" && agent.agent_state.type === "working";
   return {
     phase: projectWork ? "working" : "read", sent, agent, queuedCount, readByAgent: true,
     terminalActivity: terminalActivityNotice(agent),

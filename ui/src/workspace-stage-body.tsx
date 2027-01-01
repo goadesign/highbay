@@ -45,7 +45,7 @@ import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
 import { designUpdateConflictAttention } from "./domain/design-note";
 import { isActiveTestRepair } from "./domain/test-repair";
 import { architectRefreshRecovery } from "./domain/drawing-review";
-import { roleNeedsUserInput, serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
+import { type ConfigurableAgentRole } from "./domain/roles";
 import {
   agreementArchitectureForProposal, canOfferAgreementAction, type ArchitectRefreshAction,
 } from "./features/proposal/proposal-architecture";
@@ -211,9 +211,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError);
 
   const { team, waiting } = workspace;
-  const askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting")
+  const askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.agent_state.type === "idle" && role.agent_state.value.session === "waiting")
     ? agents.openChannel : undefined;
-  const roleAttention = serverRoleAttentionByHandle(waiting);
   const workspaceAdoption = workspace.adoption;
   const workspaceMigration = workspace.migration;
   const activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : undefined;
@@ -225,7 +224,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       migration={showMigration ? workspaceMigration : undefined}
       designing={workspace.designing}
       roles={team.roles}
-      roleAttention={roleAttention}
       adoption={adoption} request={request}
       availability={actionAvailability}
       primaryBaselineAction={false}
@@ -666,7 +664,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision);
     const recovery = editableFeedback ? currentReviewRecovery(workProposal?.review_recovery, design.snapshot.review_recovery) : undefined;
     const reviewStatus = design.snapshot.review_recovery === undefined ? design.snapshot.skeptic_status : undefined;
-    const reviewDelivery = workspace.team.roles.find((role) => role.role === "skeptic" && !(role.review_delivery === "joining" && roleNeedsUserInput(role, roleAttention)))?.review_delivery;
+    const reviewDelivery = workspace.team.roles.find((role) => role.role === "skeptic" && !(role.review_delivery === "joining" && role.agent_state.type === "needs_terminal_input"))?.review_delivery;
     const navigateWithinProposal = (destination: WorkspaceAddress) => onNavigate(destination, selected);
     const reviewRecovery = recovery === undefined
       ? editableFeedback ? pendingReviewText(reviewStatus, reviewDelivery) : undefined
@@ -948,7 +946,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         testRepair={workspace.test_repair}
         migration={workspaceMigration}
         team={team}
-        roleAttention={roleAttention}
         adoption={adoption}
         actionAvailability={subjectError === null ? actionAvailability : "unavailable"}
         requestActions={requestActions}
